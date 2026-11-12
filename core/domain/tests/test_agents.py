@@ -149,6 +149,35 @@ def test_each_agent_declared_is_known_by_its_function_the_cores_completed_by_the
     assert "une fonction parmi chief, runner" in next(a for a in world.assignments.agents().agents if a.id == "scout").error
 
 
+def labelled(world, *agents, labels=None, posts=lambda: ()):
+    world.assignments = agent_brick.Assignments(
+        world.ledger,
+        world.sessions,
+        core=agents,
+        functions=("chief", "runner", "bare"),
+        labels={"chief": "Chef", "runner": "Coureur"} if labels is None else labels,
+        posts=posts,
+    )
+
+
+def test_a_function_is_shown_by_its_word_and_its_label_in_every_view_the_word_alone_when_none_is_given(world):
+    labelled(world, Agent("a", function="chief"), Agent("b", function="runner"), Agent("c", function="bare"), Agent("d"))
+    seen = {a.id: (a.function, a.function_name) for a in world.assignments.agents().agents}
+    assert seen == {"a": ("chief", "Chef"), "b": ("runner", "Coureur"), "c": ("bare", "bare"), "d": ("", "")}
+    assert world.assignments.agent("a").agent.function_name == "Chef"
+    assert world.assignments.agent("d").agent.function_name == ""
+
+
+def test_a_persona_and_a_post_box_say_the_function_by_its_label_too(world):
+    labelled(world, Agent("a", function="chief"), Agent("c", function="bare"), Agent("d"), posts=lambda: [holding("a", 1, 100)])
+    for role, word, shown in (("a", "chief", "Chef"), ("c", "bare", "bare"), ("d", "", "")):
+        tell(world, f"{role}-1", "x", Birth(role=role, owner="ticket:7"))
+        persona = world.assignments.persona(f"assignment:{world.assignments.get(f'{role}-1').assignment.id}")
+        assert (persona.function, persona.function_name) == (word, shown)
+    [box] = world.assignments.agents().posts
+    assert (box.function, box.function_name) == ("chief", "Chef")
+
+
 def test_a_bare_instance_declares_only_the_cores_roles(world):
     bare = agent_brick.Assignments(world.ledger, world.sessions, core=(Agent("lead"),))
     assert [r.id for r in bare.agents().agents] == ["lead"]

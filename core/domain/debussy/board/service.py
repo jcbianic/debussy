@@ -70,6 +70,7 @@ from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.board.rules import Rules, agents_read, core_agent, declared
 from debussy.board.store import BoardStore
 from debussy.board.views import (
+    ApplyPreset,
     BoardDetail,
     BoardLineView,
     BoardListing,
@@ -530,6 +531,40 @@ class Boards:
             self._store.set_state_pause(b.id, req.state, at)
         return PauseView(board=b.id, state=req.state, paused=req.paused)
 
+    def apply_preset(self, key: str, req: ApplyPreset, caller: Caller = DIRECTOR) -> BoardView:
+        """One of the board's presets (ADR 0054) applied in one transaction: it sets what it names, the board's capacity, the capacity
+        of its states, its paused states (the others are resumed), and leaves the rest, the board's pause included. Kept by the ledger,
+        the machine's: the file is not rewritten. Returns the board."""
+        del caller  # a setting of this machine, not of the instance's history
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            known = () if _problem(b.definition) else _parsed(b.definition).presets
+            p = next((x for x in known if x.id == req.preset), None)
+            if p is None:
+                raise not_found(
+                    "PRESET", f"le board « {b.id} » n'a pas de preset {req.preset!r} : {', '.join(x.id for x in known) or 'aucun'}"
+                )
+            if p.capacity is not None:
+                self._store.set_capacity(b.id, p.capacity)
+            for state, n in p.states:
+                self._store.set_state_capacity(b.id, state, n)
+            if p.paused is not None:
+                now, held = self._clock(), self._store.state_pause(b.id)
+                for state in held.keys() - set(p.paused):
+                    self._store.set_state_pause(b.id, state, "")
+                for state in p.paused:
+                    self._store.set_state_pause(b.id, state, now)
+            self._store.set_preset(b.id, p.id)
+            return self._view(
+                b,
+                self._names(b),
+                capacity=self._store.capacity(b.id),
+                by_state=self._store.state_capacity(b.id),
+                paused=self._store.state_pause(b.id),
+                halted=bool(self._store.board_paused(b.id)),
+                applied=p.id,
+            )
+
     def paused(self, key: str) -> bool:
         """Whether the board is paused. What the Card brick holds its cards and routines to."""
         with self._lock:
@@ -648,12 +683,13 @@ class Boards:
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
+            applied = self._store.preset(b.id)
             journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
         talks = _conversations(owned.assignments, b.id)
         names = self._actors(journal)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, self._place(b.id)),
+            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=(a.current if (a := _live(talks)) else None),
@@ -711,11 +747,14 @@ class Boards:
             by_state = {b.id: self._store.state_capacity(b.id) for b in found}
             paused = {b.id: self._store.state_pause(b.id) for b in found}
             halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
+            applied = {b.id: self._store.preset(b.id) for b in found}
         names = self._names(*found)
         places = self._places()
         return BoardListing(
             boards=[
-                self._view(b, names, groups[b.id], capacities[b.id], by_state[b.id], paused[b.id], halted[b.id], places(b.id))
+                self._view(
+                    b, names, groups[b.id], capacities[b.id], by_state[b.id], paused[b.id], halted[b.id], applied[b.id], places(b.id)
+                )
                 for b in found
             ],
             total=total,
@@ -835,6 +874,7 @@ class Boards:
         by_state: Mapping[str, int] | None = None,
         paused: Mapping[str, str] | None = None,
         halted: bool = False,
+        applied: str = "",
         place: tuple[str, int] = ("", 0),
     ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
@@ -843,7 +883,7 @@ class Boards:
         problem = _problem(b.definition)
         if problem:
             return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place)
-        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused, halted, place)
+        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused, halted, place, applied)
 
     def _places(self) -> Callable[[str], tuple[str, int]]:
         """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group

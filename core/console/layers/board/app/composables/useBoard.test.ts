@@ -87,6 +87,21 @@ test("a state is paused or resumed by its name and the lines of the board read a
   await unmount();
 });
 
+test("a preset is applied by its name, and the cards and the boards' list read again follow it", async () => {
+  const { result, unmount } = await open();
+  gateway.on("PUT /api/boards/b1/preset", { id: "b1" });
+  gateway.on("GET /api/cards/board/b1", cards(0, false));
+  const lists = gateway.to("GET /api/boards").length;
+  await result.applyPreset("construction");
+  assert.deepEqual(gateway.to("PUT /api/boards/b1/preset")[0]?.body, { name: "construction" });
+  assert.ok(gateway.to("GET /api/boards").length > lists);
+  assert.equal(result.turns.value.capacity, 0);
+  gateway.on("PUT /api/boards/b1/preset", () => { throw gateway.failure(404, "preset inconnu"); });
+  await result.applyPreset("nul");
+  assert.match(result.capacitating.failure.value, /preset inconnu/);
+  await unmount();
+});
+
 const routine = { routine: { id: "hygiene", label: "Hygiène", every: 30, title: "T", type: "", brief: "", quota: "", places: 0 }, on: true, card: 0, last_at: "", next_at: "", held: "", why: "" };
 const routined = async () => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1", routines: [routine.routine] }, definition: "" });

@@ -257,6 +257,9 @@ _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, sub
 **Function**:
 The kind of **post** an agent may hold, one at most: Instance Master, Board Master, Lane Master, Stage Master, Task Master or Orchestrator. An agent
 without one holds no post and takes only delegations. French: *fonction*.
+Its words, and what the console shows for each: `instance-master` (Instance Master), `board-master` (Board Master), `lane-master` (Lane Master),
+`stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label, which
+the Agent brick serves as `function_name` beside `function`.
 _Avoid_: Type (a card's, a lane's), kind, role
 
 **Department**:
@@ -525,6 +528,13 @@ cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0
 others stay at it in its line. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,
 those that were keep their places, and the others wait in its line until it is resumed. French: *capacité*, *pause*.
 _Avoid_: Limit, quota (the account's), WIP
+
+**Preset**:
+A named set of a board's pace settings, declared in its file (`[[presets]]`) and applied at once (ADR 0054): the board's capacity, the
+capacity of the states it names and the states paused (the others resumed). It is complete on what it names and leaves the rest, the
+board's own pause included; applying it writes the machine's settings, never the file, and the ledger keeps only the last one applied,
+which the board shows as *modified* once a setting it names has moved. French: *preset*.
+_Avoid_: Profile, mode
 
 **Routine**:
 A card a board opens by itself, every so often, under conditions (ADR 0041): declared in the board's file (`[[routines]]`: an interval

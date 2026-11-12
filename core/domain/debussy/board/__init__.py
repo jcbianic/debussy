@@ -23,6 +23,7 @@ another brick, an extension):
     boards.test_steps("livraison")               # [TestStepView]: the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052)
     boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
     boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
+    boards.apply_preset("livraison", ApplyPreset(preset="cadrage"))   # a preset of its file applied at once (ADR 0054)
     boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
@@ -72,7 +73,7 @@ another brick, an extension):
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V10                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V11                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -129,9 +130,11 @@ from debussy.board.store import (
     SCHEMA_V8,
     SCHEMA_V9,
     SCHEMA_V10,
+    SCHEMA_V11,
 )
 from debussy.board.views import (
     CAPACITY_MAX,
+    ApplyPreset,
     ArtifactTypeView,
     BoardDetail,
     BoardLimits,
@@ -159,6 +162,7 @@ from debussy.board.views import (
     NewType,
     Orchestration,
     PauseView,
+    PresetView,
     QueueShareView,
     RetypeView,
     RoutineView,
@@ -236,7 +240,9 @@ __all__ = [
     "SCHEMA_V8",
     "SCHEMA_V9",
     "SCHEMA_V10",
+    "SCHEMA_V11",
     "ActivityWord",
+    "ApplyPreset",
     "ArtifactTypeView",
     "BoardDetail",
     "BoardFiles",
@@ -272,6 +278,7 @@ __all__ = [
     "Orchestration",
     "PauseView",
     "Post",
+    "PresetView",
     "Pull",
     "QueueShareView",
     "RetypeView",

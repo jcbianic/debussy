@@ -2137,6 +2137,36 @@ test("a state's capacity is set from the chip in its column's head: the second c
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
 });
 
+test("a board's preset is applied from its page: Construction then Cadrage change the states' capacities and pauses on screen", async () => {
+  writeFileSync(join(instance, "boards", "allure.toml"),
+    '[board]\nname = "Allure"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n'
+    + '[[presets]]\nid = "construction"\nlabel = "Construction"\n[presets.states]\nbuild = 0\n[presets.paused]\nstates = ["scope"]\n'
+    + '[[presets]]\nid = "cadrage"\nlabel = "Cadrage"\n[presets.states]\nscope = 0\nbuild = 1\n[presets.paused]\nstates = ["build"]\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/allure")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  await page.goto(`${BASE}/boards/allure`);
+  const pressed = (id) => page.locator(`[data-test=board-preset-${id}][aria-pressed=true]`);
+  const limit = async (state) => {   // a state's capacity as its popover says it
+    await page.locator(`[data-test=column-limit-${state}]`).click();
+    const value = await page.locator("[data-test=column-limit-value]").innerText();
+    await page.keyboard.press("Escape");
+    return value;
+  };
+  await page.click("[data-test=board-preset-construction]");
+  await pressed("construction").waitFor();
+  await page.locator("[data-test=column-limit-scope][data-paused]").waitFor();
+  assert.equal(await page.locator("[data-test=column-limit-build][data-paused]").count(), 0);
+  assert.equal(await limit("build"), "∞");
+  await page.click("[data-test=board-preset-cadrage]");
+  await pressed("cadrage").waitFor();
+  await page.locator("[data-test=column-limit-build][data-paused]").waitFor();
+  await page.locator("[data-test=column-limit-scope]:not([data-paused])").waitFor();   // Cadrage resumes what Construction held
+  assert.equal(await limit("build"), "1");
+  assert.equal(await page.locator("[data-test=board-presets-modified]").count(), 0);
+  await page.locator("[data-test=column-limit-build]").click();   // a setting it names moves: the page says it is modified
+  await page.click("[data-test=column-limit-more]");
+  await page.locator("[data-test=board-presets-modified]").waitFor();
+});
+
 test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
     '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');

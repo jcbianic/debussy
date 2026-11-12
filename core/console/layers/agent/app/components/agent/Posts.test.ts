@@ -7,16 +7,16 @@ import Posts from "./Posts.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], function: "", error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", conversation: false, reports: [], line_error: "", ...o,
+    disallowed_tools: [], function: "", function_name: "", error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", conversation: false, reports: [], line_error: "", ...o,
   }) as AgentView;
 
 test("a box per post, where it is and its function, its agents each with its weight and its share, the one on duty said", async () => {
   const posts = [{
-    scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef", function: "chief",
+    scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef", function: "chief", function_name: "Chef de poste",
     agents: [{ id: "ravel", name: "Maurice Ravel", weight: 2, share: 67, on_duty: true }, { id: "ghost", name: "ghost", weight: 1, share: 33, on_duty: false }], requests: "",
   }];
   const { find, findAll } = await mount(Posts, { posts, agents: [agent("ravel", { name: "Maurice Ravel" })] });
-  assert.match(find("[data-test=org-post]")!.textContent!, /Chef[\s\S]*Le ticket 7[\s\S]*chief/);
+  assert.match(find("[data-test=org-post]")!.textContent!, /Chef[\s\S]*Le ticket 7[\s\S]*Chef de poste/);
   const held = findAll("[data-test=org-post-agent]");
   assert.match(held[0]!.textContent!, /Maurice Ravel[\s\S]*de garde[\s\S]*poids 2 · 67 %/);
   assert.equal(held[1]!.querySelector("[data-test=org-post-duty]"), null);
@@ -30,7 +30,7 @@ test("no post says so", async () => {
 });
 
 test("a post that holds requests leads to them from its box, and one that has none does not", async () => {
-  const box = { scope: "flux:1", scope_name: "Flux", post: "Maître", function: "master", agents: [], requests: "poste-master-flux" };
+  const box = { scope: "flux:1", scope_name: "Flux", post: "Maître", function: "master", function_name: "Master", agents: [], requests: "poste-master-flux" };
   const { findAll } = await mount(Posts, { posts: [box, { ...box, post: "Task Master", requests: "" }], agents: [] });
   const boxes = findAll("[data-test=org-post]");
   assert.equal(boxes[0]!.querySelector("[data-test=org-post-requests]")!.getAttribute("href")!.endsWith("/poste-master-flux"), true);

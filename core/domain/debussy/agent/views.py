@@ -182,12 +182,21 @@ class AgentPersona(AgentLink):
 
     has_face: bool
     function: str
+    function_name: str
 
     @classmethod
-    def of(cls, id: str, core: Agent | None, instance: Agent | None) -> AgentPersona:
-        """The role `id` as the core and the instance declare it (None: not there), the core's completed by the instance's."""
+    def of(cls, id: str, core: Agent | None, instance: Agent | None, labels: Mapping[str, str]) -> AgentPersona:
+        """The role `id` as the core and the instance declare it (None: not there), the core's completed by the instance's; `labels`:
+        what a person reads for each function."""
         r = (core or Agent(id)).over(instance)
-        return cls(id=id, name=r.persona.name or id, has_face=bool(r.persona.face), function=r.function or "")
+        word = r.function or ""
+        return cls(
+            id=id,
+            name=r.persona.name or id,
+            has_face=bool(r.persona.face),
+            function=word,
+            function_name=labels.get(word, word),
+        )
 
 
 LINE_BROKEN = {
@@ -212,6 +221,7 @@ class AgentView(View):
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
+    function_name: str = ""  # what a person reads for it (the word itself when no brick gave a label); empty: none
     error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
     department: str = ""
     reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
@@ -233,9 +243,10 @@ class AgentView(View):
         cost_usd: float,
         place: d.Place,
         names: Mapping[str, str],
+        labels: Mapping[str, str],
     ) -> AgentView:
         """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's;
-        `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it."""
+        `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it; `labels`: each function's."""
         r = (core or Agent(id)).over(instance)
         broken = LINE_BROKEN.get(place.broken)
         return cls(
@@ -251,6 +262,7 @@ class AgentView(View):
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             function=r.function or "",
+            function_name=labels.get(r.function or "", r.function or ""),
             error=error,
             department=r.department or "",
             reports_to=place.reports_to,
@@ -281,17 +293,26 @@ class PostBox(View):
     scope_name: str
     post: str
     function: str
+    function_name: str
     agents: list[PostBoxHolder]
     requests: str = ""  # an opaque ref of what holds the requests made of the post; empty: none
 
     @classmethod
-    def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str]) -> list[PostBox]:
-        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `names`: each agent's."""
+    def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str], labels: Mapping[str, str]) -> list[PostBox]:
+        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `names`: each agent's; `labels`: each function's."""
         found: dict[tuple[str, str], PostBox] = {}
         for p in held:
             box = found.setdefault(
                 (p.scope, p.post),
-                cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[], requests=p.requests),
+                cls(
+                    scope=p.scope,
+                    scope_name=p.scope_name,
+                    post=p.post,
+                    function=p.function,
+                    function_name=labels.get(p.function, p.function),
+                    agents=[],
+                    requests=p.requests,
+                ),
             )
             box.agents.append(
                 PostBoxHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty)
