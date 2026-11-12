@@ -1075,7 +1075,12 @@ def test_a_folder_made_by_debussy_for_another_repository_is_refused_not_used(wor
 def test_the_origin_is_not_asked_of_a_path_designated_nor_when_the_board_is_read(world, tmp_path, monkeypatch):
     asked = []
     origin = clones.origin
-    monkeypatch.setattr(clones, "origin", lambda path: asked.append(path) or origin(path))
+
+    def counted(path):
+        asked.append(path)
+        return origin(path)
+
+    monkeypatch.setattr(clones, "origin", counted)
     world.remote("acme/app")
     world.define("b", APP_API)
     mine = tmp_path / "mine"
