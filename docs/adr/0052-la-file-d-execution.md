@@ -29,10 +29,14 @@ aucune arête. (Écarté : la placer au-dessus de Host, une arête de plus.)
 job est exécuté par un superviseur dans son propre groupe de processus, sa sortie écrite dans `<runtime>/jobs/<id>.out`. Le propriétaire est
 l'appelant dérivé (`DEBUSSY_SESSION_ID`, sinon le Directeur). Livré : la table (`SCHEMA_V1`, avec `group_key` et `timeout_s` pour la suite), les états (`model.STATES`), `Queue.list()` (tranche 1) ; `submit`, `get`, `wait`, `output`, la passe, le superviseur et `debussy run` (tranche 2).
 
-**D4. Admission, à venir.** Pure, comme `session.gates.admit` : PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand une
-place se libère, dans l'ordre d'arrivée) ; le niveau de Host retient au-delà d'un seuil `warn` configurable (le niveau `bad` retient toujours). Baisser la capacité n'interrompt rien (ADR 0034 D5).
-Le niveau de Host est un échantillon de 5 minutes : la passe ne démarre qu'un job par tour à `warn`, pour ne pas s'enchaîner sur une mesure périmée
-(limite connue). Le seuil configurable : précisé dans les tranches suivantes.
+**D4. Admission, pure** comme `session.gates.admit` (`queue/model.py`). Le PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand
+une place se libère, dans l'ordre d'arrivée) ; **la machine retient** (livré, tranche 5) : un niveau au moins égal à `hold_at` (réglage d'instance, `bad` par défaut ;
+`warn` le fait retenir dès `warn`) garde le job en attente, jamais un job qui court n'est interrompu ; à `warn`, quand la file retient à `bad`, la passe ne démarre
+qu'**un** job par tour. Baisser la capacité n'interrompt rien (ADR 0034 D5). Queue ne nomme pas Host : `build.py` lui remet `queue_pressure(host)`, un rappel
+`() -> Pressure` (niveau, et en mots ce qui est chargé) qui lit **le pire du CPU et de la mémoire** dans les mesures de Host, non son niveau global, qui compte aussi le swap
+(en `warn` à lui seul, d'ordinaire) et le disque : attendre ne libère ni l'un ni l'autre. Le rappel est appelé **sans le verrou du grand livre**, une fois par passe et
+par `get` ; `list`, que la console sonde, ne lit pas la machine et ne dit que la capacité (« en attente de la passe du moteur » sinon) ; `run show` dit « machine saturée :
+cpu 91 % : en attente ». Limite connue : les mesures de CPU de Host retardent d'un échantillon, d'où le job par tour à `warn`.
 
 **D5. Les réglages d'instance sont une ligne du grand livre** (livré, tranche 4). La table `queue_ceilings` (`id` = 1 ; `cap`, `timeout_s`, `hold_at`, nuls
 tant que rien n'est réglé) est celle de la brique Queue. Précédence de l'ADR 0049 D2 : le grand livre, puis `DEBUSSY_QUEUE_CAP`, `DEBUSSY_QUEUE_TIMEOUT`,

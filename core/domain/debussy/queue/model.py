@@ -6,10 +6,11 @@ may start now (ADR 0052).
     CAP_*            how many jobs run at once, instance-wide: 1 by default, 1 to 8
     TIMEOUT_*        how long a job that asks for no timeout may run, in seconds: 30 minutes by default, 1 minute to 24 hours (the job's own
                      `timeout_s` is what it was born with)
-    HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default); stored here, read by the gate after
+    HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default)
+    Pressure         how loaded the machine is, as the composition root reads it for the queue: a level and, in words, what is loaded
     baseline(env)    the ceilings the code and the environment give (`DEBUSSY_QUEUE_CAP`, `_TIMEOUT`, `_HOLD_AT`), the ledger's come over them
     START_GRACE      how long a claimed job may wait for its pid before it is lost, in seconds
-    admit(facts)     Go, Held (kept, the pass starts it when a place is free) or Refused (the pause)"""
+    admit(facts)     Go, Held (kept, the pass starts it when a place is free and the machine allows) or Refused (the pause)"""
 
 from __future__ import annotations
 
@@ -26,6 +27,8 @@ type State = Literal["queued", "running", "done", "cancelled", "expired"]
 STATES: tuple[State, ...] = ("queued", "running", "done", "cancelled", "expired")
 ENDED: tuple[State, ...] = ("done", "cancelled", "expired")
 type Source = Literal["ledger", "env", "default"]
+type Level = Literal["ok", "warn", "bad"]
+LEVELS: tuple[Level, ...] = ("ok", "warn", "bad")
 
 CAP_DEFAULT, CAP_MIN, CAP_MAX = 1, 1, 8
 TIMEOUT_DEFAULT, TIMEOUT_MIN, TIMEOUT_MAX = 30 * 60, 60, 24 * 3600
@@ -104,12 +107,24 @@ def baseline(env: Mapping[str, str]) -> Baseline:
 
 
 @dataclass(frozen=True)
+class Pressure:
+    """How loaded the machine is: its level, and what is loaded (`cpu 91 %`, empty when nothing is)."""
+
+    level: Level = "ok"
+    why: str = ""
+
+
+@dataclass(frozen=True)
 class Facts:
-    """What decides a start: PAUSE is set, how many jobs run, the instance's cap."""
+    """What decides a start: PAUSE is set, how many jobs run, the instance's cap, the machine's pressure and the level the line holds at,
+    and how many jobs this pass has started already."""
 
     paused: bool = False
     running: int = 0
     cap: int = CAP_DEFAULT
+    machine: Pressure = Pressure()
+    hold_at: str = HOLD_DEFAULT
+    started: int = 0
 
 
 @dataclass(frozen=True)
@@ -133,9 +148,15 @@ type Verdict = Go | Held | Refused
 
 
 def admit(f: Facts) -> Verdict:
-    """The first gate that objects wins: the pause refuses, a full queue holds."""
+    """The first gate that objects wins: the pause refuses; a full queue holds; a machine as loaded as the line holds at holds; a machine at
+    `warn` (the line holding at `bad`) lets one job start per pass, its reading being no fresher than the Host's last sample."""
     if f.paused:
         return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
     if f.running >= f.cap:
         return Held("CAPACITY", f"{f.running} job{'s' if f.running > 1 else ''} en cours sur {f.cap} : en attente d'une place")
+    level = LEVELS.index(f.machine.level)
+    if level and level >= LEVELS.index("warn" if f.hold_at == "warn" else "bad"):
+        return Held("MACHINE", f"machine saturée : {f.machine.why} : en attente")
+    if f.machine.level == "warn" and f.started:
+        return Held("MACHINE_STEP", f"machine chargée : {f.machine.why} : un job par passe")
     return Go()
