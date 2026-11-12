@@ -191,3 +191,9 @@ def test_inside_a_session_only_its_own_jobs_are_cancelled(world, cli):
     r = cli("run", "cancel", "--id", "1", env={"DEBUSSY_SESSION_ID": other})
     assert r.exit_code == 3 and "NOT_YOURS" in r.output
     assert cli("run", "cancel", "--id", "1", env={"DEBUSSY_SESSION_ID": mine}).exit_code == 0
+
+
+def test_the_help_of_run_says_to_send_heavy_commands_through_it_and_to_detach_a_long_one(world, cli):
+    out = " ".join(cli("run", "--help").output.split())
+    assert "Heavy commands" in out and "go through the line" in out and "--detach" in out and "debussy run wait --id N" in out
+    assert "not a boundary" in out
