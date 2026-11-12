@@ -143,6 +143,7 @@ def build(settings: Settings | None = None) -> Debussy:
         sessions,
         core=(*board.core_agents(), *instance.CORE_AGENTS),
         functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
+        labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work

@@ -257,6 +257,9 @@ _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, sub
 **Function**:
 The kind of **post** an agent may hold, one at most: Instance Master, Board Master, Lane Master, Stage Master, Task Master or Orchestrator. An agent
 without one holds no post and takes only delegations. French: *fonction*.
+Its words, and what the console shows for each: `instance-master` (Instance Master), `board-master` (Board Master), `lane-master` (Lane Master),
+`stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label, which
+the Agent brick serves as `function_name` beside `function`.
 _Avoid_: Type (a card's, a lane's), kind, role
 
 **Department**:

@@ -14,7 +14,7 @@ const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
     <section v-for="p in posts" :key="`${p.scope} ${p.post}`" class="org-post" data-test="org-post">
       <header class="org-post-head"><b>{{ p.post }}</b><span>{{ p.scope_name }}</span></header>
       <NuxtLink v-if="p.requests" :to="boardPath(p.requests)" class="agent-link" data-test="org-post-requests">Ses requêtes</NuxtLink>
-      <span class="agent-title mono">{{ p.function }}</span>
+      <span class="agent-title" :title="p.function">{{ p.function_name }}</span>
       <ul class="org-post-agents">
         <li v-for="h in p.agents" :key="h.id" data-test="org-post-agent">
           <AgentBadge v-if="byId.get(h.id)" :agent="byId.get(h.id)!" />

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy import account, board, build, host, session
+from debussy import account, board, build, host, instance, session
 from debussy.agent import Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
@@ -77,6 +77,19 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
     assert (swept["sessions"], swept["boards"]) == (session.Swept(), board.Synced())
     assert swept["host"] != host.Sampled()  # the machine sampled, the first in its slot of 5 minutes
     assert swept["quota"] == account.QuotaSampled()  # no quota read yet: nothing kept
+
+
+def test_the_labels_of_the_functions_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
+    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
+    shown = {a.function: a.function_name for a in d.assignments.agents().agents if a.function}
+    assert shown == {
+        "board-master": "Board Master",
+        "orchestrator": "Orchestrateur",
+        "lane-master": "Lane Master",
+        "instance-master": "Instance Master",
+    }
+    assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-master", "task-master"}  # the six words, each with its label
+    assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
 
 
 def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
