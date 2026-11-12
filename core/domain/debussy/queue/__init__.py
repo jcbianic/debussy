@@ -5,26 +5,37 @@ Its interface is this package, and nothing else may be imported from outside the
 another brick, an extension):
 
     from debussy.queue import Queue
-    queue.list()            # [JobView]: every job, in the order it was asked
+    queue.submit(["pnpm", "e2e"], cwd, caller)   # JobView: queued, or already running
+    queue.get(id); queue.list()                  # JobView: its state, its place in line, why it waits, its return code
+    queue.wait(id, timeout)                      # the pass until the job ends (or `timeout` seconds): its JobView
+    queue.output(id, offset)                     # what it wrote from `offset` on
+    queue.sweep()                                # the engine's pass: ends, lost ones, starts (Swept)
 
-    wire(ledger)            the brick on the ledger
+    wire(ledger, settings)  the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
     SCHEMA_V1               its table, an entry of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (the states and the bounds: pure), store.py (its table), service.py (`Queue`), views.py
-(what crosses the interface). Refusals are `kernel.errors.DomainError`s. The skeleton only lists; running, capacity and cancelling are
-the slices after."""
+DEBUSSY_QUEUE_CAP   the most jobs running at once (default: 1, from 1 to 8)
+
+Behind it, the brick's own files: model.py (the states, the bounds, the admission: pure), views.py (pure), store.py (its table),
+service.py (`Queue`), runner.py + _supervise.py (the real executor, a supervisor per job in its own process group), fake.py (the
+executor of tests). Refusals are `kernel.errors.DomainError`s. Cancelling, the timeout, the settings and the gates on the machine's
+level are the slices after."""
 
 from __future__ import annotations
 
+from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.queue.fake import FakeExecutor
+from debussy.queue.model import env_cap
+from debussy.queue.runner import Local
 from debussy.queue.service import Queue
 from debussy.queue.store import SCHEMA_V1
-from debussy.queue.views import JobView
+from debussy.queue.views import JobView, Swept
 
 
-def wire(ledger: Ledger) -> Queue:
-    """The brick on the ledger."""
-    return Queue(ledger)
+def wire(ledger: Ledger, settings: Settings) -> Queue:
+    """The brick on the ledger and on this machine; its cap is `DEBUSSY_QUEUE_CAP` (refused outside its bounds)."""
+    return Queue(ledger, Local(settings.runtime / "jobs"), cap=env_cap(settings.env.get("DEBUSSY_QUEUE_CAP")), paused=settings.paused)
 
 
-__all__ = ["SCHEMA_V1", "JobView", "Queue", "wire"]
+__all__ = ["SCHEMA_V1", "FakeExecutor", "JobView", "Queue", "Swept", "wire"]

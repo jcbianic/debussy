@@ -1,19 +1,87 @@
-"""`debussy run …` through typer, on the in-memory bricks: each verb calls `Queue` and prints its view."""
+"""`debussy run …` through typer, on the in-memory bricks and a fake executor: each verb calls `Queue` and prints its view."""
 
 import json
 
 
-def test_list_says_when_the_queue_is_empty(world, cli):
-    r = cli("run", "list")
-    assert (r.exit_code, r.output.strip()) == (0, "no job")
+def test_a_command_run_here_prints_its_output_and_exits_with_its_return_code(world, cli):
+    world.executor.answers["make"] = ("built\n", 0)
+    r = cli("run", "--", "make")
+    assert (r.exit_code, r.stdout) == (0, "built\n")
+    world.executor.answers["false"] = ("no\n", 1)
+    assert cli("run", "--", "false").exit_code == 1
+    world.executor.answers["nope"] = ("not found\n", 127)
+    assert cli("run", "--", "nope").exit_code == 127
+
+
+def test_what_follows_the_dashes_is_the_command_even_when_it_is_a_verb_of_run(world, cli):
+    world.executor.answers["list"] = ("it ran\n", 0)
+    assert cli("run", "--", "list").stdout == "it ran\n"
+    assert world.queue.list()[0].command == "list"
+
+
+def test_the_command_keeps_its_options_and_the_job_is_the_callers(world, cli):
+    cli("run", "--", "pnpm", "e2e", "--grep", "a b", env={"DEBUSSY_SESSION_ID": "nobody"})
+    job = world.queue.list()[0]
+    assert (job.command, job.owner) == ("pnpm e2e --grep 'a b'", "director")  # an unknown session is the Director
+
+
+def test_detach_prints_the_id_and_leaves_the_job_in_line(world, cli):
+    world.executor.stay = True
+    assert cli("run", "--detach", "--", "sleep", "5").output.strip() == "1"
+    assert cli("run", "--detach", "--timeout", "60", "--", "sleep", "5").output.strip() == "2"
+    assert [(j.state, j.timeout_s) for j in world.queue.list()] == [("running", 1800), ("queued", 60)]
+
+
+def test_a_lost_job_says_so_and_exits_1(world, cli):
+    world.executor.stay = True
+
+    def vanish(seconds):
+        world.executor.vanish(1)
+
+    world.queue._sleep = vanish  # the wait's sleep: the process goes while the CLI waits
+    r = cli("run", "--", "x")
+    assert r.exit_code == 1 and "lost" in r.output
+
+
+def test_without_a_command_run_says_how_it_is_used(world, cli):
+    r = cli("run")
+    assert r.exit_code == 2 and "debussy run" in r.output
+
+
+def test_list_says_when_the_queue_is_empty_and_prints_a_line_per_job(world, cli):
+    assert cli("run", "list").output.strip() == "no job"
     assert json.loads(cli("run", "list", "--json").output) == []
-
-
-def test_list_prints_a_line_per_job_and_as_json(world, cli):
-    world.ledger.db.execute(
-        "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s) VALUES ('director', 'pnpm e2e', '/w', 'queued', '2026-11-11T10:00:00Z', 1800)"
-    )
-    r = cli("run", "list")
-    assert r.exit_code == 0
-    assert r.output.strip() == "1  queued   director  2026-11-11T10:00:00Z  pnpm e2e"
+    cli("run", "--", "pnpm", "e2e")
+    line = cli("run", "list").output.strip()
+    assert line.startswith("1  done     director  ") and line.endswith("  pnpm e2e")
     assert json.loads(cli("run", "list", "--json").output)[0]["command"] == "pnpm e2e"
+
+
+def test_show_says_the_state_the_place_and_why_it_waits(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    cli("run", "--detach", "--", "b")
+    lines = cli("run", "show", "--id", "2").output.splitlines()
+    assert lines[0] == "job 2  queued"
+    assert "place     1 in line: 1 job en cours sur 1 : en attente d'une place" in lines
+    world.executor.finish(1, 5)
+    world.queue.sweep()
+    assert "return    5" in cli("run", "show", "--id", "1").output
+    assert json.loads(cli("run", "show", "--id", "1", "--json").output)["returncode"] == 5
+    assert cli("run", "show", "--id", "9").exit_code == 1
+
+
+def test_output_prints_what_a_job_wrote_from_an_offset(world, cli):
+    world.executor.answers["say"] = ("hello\n", 0)
+    cli("run", "--", "say")
+    assert cli("run", "output", "--id", "1").stdout == "hello\n"
+    assert cli("run", "output", "--id", "1", "--offset", "3").stdout == "lo\n"
+
+
+def test_wait_prints_the_job_and_exits_with_its_return_code_or_124_while_it_runs(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    assert cli("run", "wait", "--id", "1", "--timeout", "0").exit_code == 124
+    world.executor.finish(1, 4)
+    r = cli("run", "wait", "--id", "1")
+    assert r.exit_code == 4 and "job 1  done" in r.output

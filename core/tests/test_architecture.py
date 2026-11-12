@@ -81,7 +81,7 @@ ADAPTERS = {
     "card": {"service", "store", "git"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
-    "queue": {"service", "store"},
+    "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
 }
@@ -322,7 +322,7 @@ FOR_TESTS = {
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
     "lane": set(),
     "host": {"Reading"},  # what the World's machine says
-    "queue": set(),
+    "queue": {"FakeExecutor"},  # the executor of tests: nothing runs, a test plays the jobs
     "account": set(),
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
