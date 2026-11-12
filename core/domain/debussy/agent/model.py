@@ -507,3 +507,43 @@ def delegated(trees: Sequence[tuple[str, float]], own_usd: float) -> list[Delega
         for role, c in by.items()
     ]
     return sorted(rows, key=lambda x: (-x.cost_usd, x.agent))
+
+
+RESOLVED = "success"  # how the brick above says an owner's work ended well (its `OwnerWork.outcome`); any other word is a work not resolved
+
+
+@dataclass(frozen=True)
+class Pile:
+    """A bar of the runs' histogram: the assignments that took `runs` runs."""
+
+    runs: int
+    count: int
+
+
+@dataclass(frozen=True)
+class Runs:
+    """How many runs it takes to solve a task: over the assignments resolved, their number, the mean and the median of their runs and a
+    bar for each number of runs from the least to the most; the others told apart, never averaged: those not resolved (they ended
+    otherwise) and those under way."""
+
+    resolved: int
+    mean: float
+    median: float
+    histogram: tuple[Pile, ...]
+    unresolved: int
+    under_way: int
+
+
+def runs_to_solve(assignments: Sequence[tuple[str, int]]) -> Runs:
+    """The runs of whole assignments (`(outcome, runs)`, "" while under way), measured on those resolved alone: the work under way
+    is counted, never measured, so that agents compare at equal work, and a run lost or stopped is a run, it cost."""
+    solved = sorted(n for o, n in assignments if o == RESOLVED)
+    counts = Counter(solved)
+    return Runs(
+        resolved=len(solved),
+        mean=round(sum(solved) / len(solved), 4) if solved else 0.0,
+        median=round(quantile(solved, 0.5), 4) if solved else 0.0,
+        histogram=tuple(Pile(n, counts[n]) for n in range(solved[0], solved[-1] + 1)) if solved else (),
+        unresolved=sum(1 for o, _ in assignments if o and o != RESOLVED),
+        under_way=sum(1 for o, _ in assignments if not o),
+    )

@@ -16,7 +16,8 @@
         the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
     debussy agent costs --name ID [--since DAY] [--until DAY] [--all] [--version N] [--json]
         what a session of an agent costs: mean, median, p90, histogram and the days' series, by default over the last 30 days;
-        its own cost and its delegations' (by agent delegated to: how many, cost, mean, share)
+        its own cost and its delegations' (by agent delegated to: how many, cost, mean, share);
+        how many runs its resolved assignments took: mean, median and a bar per number of runs
     debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
         the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
     debussy agent talk --id ID [--conversation N] [--new] [--json] TEXT…
@@ -226,7 +227,8 @@ def costs_agent(
     """What a session of an agent costs, a session alone counted whole on the day it started, in a window of days: how many, the mean,
     the median and the p90 of their cost, the histogram of it (each bar from-to, how many) and the cost day by day; then what its own
     sessions cost and what its delegations cost (the tree of each, by agent delegated to: how many, the cost, the mean, the share of
-    what the agent cost in all)."""
+    what the agent cost in all); last, how many runs its assignments take to be resolved (a whole assignment's, from its first message to its
+    end: the mean, the median and a bar per number of runs, over those resolved; those not resolved and those under way counted apart)."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --name <id>")
 
@@ -238,6 +240,11 @@ def costs_agent(
         lines += [
             f"  to {x.agent}  {x.count} delegation(s)  ${x.cost_usd:.2f}  mean ${x.mean_usd:.2f}  {x.share:.0%}" for x in c.delegations
         ]
+        r = c.runs
+        lines.append(
+            f"runs to solve: {r.resolved} resolved, mean {r.mean:g}  median {r.median:g}  ({r.unresolved} unresolved, {r.under_way} under way)"
+        )
+        lines += [f"  {p.runs} run(s)  {p.count}" for p in r.histogram]
         lines += [f"  ${b.low:.2f} to ${b.high:.2f}  {b.count}" for b in s.histogram]
         return "\n".join([*lines, *[f"{x.day}  {x.sessions} session(s)  ${x.cost_usd:.2f}" for x in c.series if x.sessions]])
 

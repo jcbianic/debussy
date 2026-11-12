@@ -96,3 +96,5 @@
 /* The delegations' cost: what the agent's own sessions cost and what it delegated, then each agent delegated to. */
 .agent-costs__delegations { display: flex; flex-direction: column; gap: 12px; }
 .agent-costs__delegations-tiles { grid-template-columns: repeat(2, 1fr); }
+.agent-costs__runs { display: flex; flex-direction: column; gap: 12px; }
+.agent-costs__runs-tiles { grid-template-columns: repeat(5, 1fr); }
