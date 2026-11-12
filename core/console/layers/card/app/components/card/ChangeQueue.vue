@@ -16,19 +16,19 @@ function save(i: number) {
 </script>
 
 <template>
-  <section class="card-queue" aria-label="Commentaires en attente" data-test="card-queue">
+  <section class="card-review-queue" aria-label="Commentaires en attente" data-test="card-queue">
     <h3 data-test="card-queue-title">En attente ({{ queue.length }})</h3>
-    <p v-if="!queue.length" class="card-queue__none">Aucun commentaire en file. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer le lot ».</p>
+    <p v-if="!queue.length" class="card-review-queue__none">Aucun commentaire en file. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer le lot ».</p>
     <ul v-else role="list">
       <li v-for="(c, i) in queue" :key="i" data-test="card-queued">
         <code class="mono">{{ c.path }}:{{ c.line }}</code>
         <template v-if="editing === i">
           <textarea v-model="draft" class="card-composer__text" aria-label="Modifier le commentaire" @keydown.esc="editing = null" />
-          <span class="card-queue__acts"><button type="button" data-test="card-queued-save" @click="save(i)">Enregistrer</button><button type="button" @click="editing = null">Annuler</button></span>
+          <span class="card-review-queue__acts"><button type="button" data-test="card-queued-save" @click="save(i)">Enregistrer</button><button type="button" @click="editing = null">Annuler</button></span>
         </template>
         <template v-else>
           <span>{{ c.text }}</span>
-          <span class="card-queue__acts">
+          <span class="card-review-queue__acts">
             <button type="button" data-test="card-queued-edit" @click="edit(i, c.text)">Modifier</button>
             <button type="button" aria-label="Retirer ce commentaire" data-test="card-queued-discard" @click="emit('discard', i)">Retirer</button>
           </span>

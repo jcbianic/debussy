@@ -44,15 +44,15 @@ watch(() => props.file.path, () => { open.value = null; draft.value = ""; });
           <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code>{{ x.r.text || " " }}</code>
         </div>
         <div v-if="x.sent.length || x.queued.length || (x.spot && open === x.key)" class="card-notes" data-test="card-notes">
-          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ c.at }}</small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}</small>{{ c.text }}</p>
           <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé</small>{{ c.text }}</p>
           <form v-if="x.spot && open === x.key" class="card-composer" data-test="card-composer" @submit.prevent="add(x.spot)">
             <textarea v-model="draft" class="card-composer__text" :aria-label="`Votre commentaire sur ${file.path}:${x.spot.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.ctrl.enter.prevent="add(x.spot)" @keydown.meta.enter.prevent="add(x.spot)" @keydown.esc="ask(x.key)" />
-            <span class="card-composer__row">
+            <div class="card-composer__row">
               <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">Mettre en file</button>
               <button type="button" @click="ask(x.key)">Annuler</button>
               <small>Ctrl+Entrée met en file ; rien n'est envoyé.</small>
-            </span>
+            </div>
           </form>
         </div>
       </template>

@@ -72,10 +72,22 @@ test("an empty field emits nothing", async () => {
   assert.equal(emitted.comment, undefined);
 });
 
+test("the composer's buttons are in a row that `.diff span` (block, no gap) cannot reach, so the CSS' gap spaces them", async () => {
+  const { find } = await mount(Changes, { files: CHANGES });
+  (find("[data-test=card-comment-add]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  const row = find("[data-test=card-composer] .card-composer__row")!;
+  assert.ok(row.closest(".diff"), "the row is inside the diff, whose `span` rule would flatten it");
+  assert.notEqual(row.tagName, "SPAN");
+  assert.deepEqual([...row.querySelectorAll("button")].map((b) => b.textContent), ["Mettre en file", "Annuler"]);
+});
+
 test("sent comments sit under their line, queued ones too, and a file's badge counts its queue", async () => {
   const queue = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "À revoir" }, { path: "notes.md", line: 1, side: "new" as const, text: "ok" }];
   const { findAll, find } = await mount(Changes, { files: [{ ...CHANGES[0]!, comments: [SENT] }, CHANGES[1]!], queue });
   assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur.*Pourquoi trier \?/);
+  assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur · 10\/11 10:00/);   // the date as the console writes one, not the ledger's stamp
+  assert.doesNotMatch(find("[data-test=card-note-sent]")!.textContent!, /2026-11-10T/);
   assert.match(find("[data-test=card-note-queued]")!.textContent!, /En file.*À revoir/);
   assert.equal(findAll("[data-test=card-change-pending]").map((b) => b.textContent).join(), "1,1");
   const rows = findAll("[data-test=card-row]");
@@ -94,6 +106,7 @@ test("the queue lists what waits, with Retirer, Modifier and Envoyer le lot; it 
   const queue = [{ path: "a.py", line: 3, side: "new" as const, text: "un" }, { path: "b.py", line: 4, side: "old" as const, text: "deux" }];
   const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES, queue, sendFailure: "Fichier absent du diff" });
   assert.match(find("[data-test=card-queue-title]")!.textContent!, /En attente \(2\)/);
+  assert.equal(find("[data-test=card-queue]")!.classList.contains("card-queue"), false, "`.card-queue` is the captures' footer: the review's queue has a class of its own");
   const items = findAll("[data-test=card-queued]");
   assert.match(items[1]!.textContent!, /b\.py:4.*deux/);
   assert.match(find("[data-test=card-queue]")!.textContent!, /Fichier absent du diff/);
