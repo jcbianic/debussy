@@ -97,19 +97,23 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
 });
 
-test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused", async () => {
-  for (const [script, template] of [
-    ["", '<NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`">x</NuxtLink>'],
-    ["", '<NuxtLink to="/sessions/demo">x</NuxtLink>'],
-    ['await navigateTo("/sessions/" + name);', "<AppPage />"],
-    ["await navigateTo(`/sessions/${name}`);", "<AppPage />"],
-  ]) {
-    const path = template === "<AppPage />" ? "layers/card/app/pages/cards/bad.vue" : "layers/card/app/components/card/Bad.vue";
-    assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/session-link"), script || template);
+test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused, at the new prefix and at the old", async () => {
+  for (const prefix of ["/observability/sessions/", "/sessions/"]) {
+    for (const [script, template] of [
+      ["", `<NuxtLink :to="\`${prefix}\${encodeURIComponent(s.name)}\`">x</NuxtLink>`],
+      ["", `<NuxtLink to="${prefix}demo">x</NuxtLink>`],
+      [`await navigateTo("${prefix}" + name);`, "<AppPage />"],
+      [`await navigateTo(\`${prefix}\${name}\`);`, "<AppPage />"],
+    ]) {
+      const path = template === "<AppPage />" ? "layers/card/app/pages/cards/bad.vue" : "layers/card/app/components/card/Bad.vue";
+      assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/session-link"), script || template);
+    }
+    assert.ok((await eslintRules("layers/instance/app/utils/bad.ts", `export const p = (n: string) => \`${prefix}\${n}\`;\n`)).includes("debussy/session-link"), prefix);
   }
-  assert.ok((await eslintRules("layers/instance/app/utils/bad.ts", "export const p = (n: string) => `/sessions/${n}`;\n")).includes("debussy/session-link"));
   assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">x</NuxtLink>')), []);
-  assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/sessions/${encodeURIComponent(s.id)}`;\n"), []);
+  assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/observability/sessions/${encodeURIComponent(s.id)}`;\n"), []);
+  assert.deepEqual(await eslintRules("layers/session/nuxt.config.ts", "export default { to: '/sessions/:rest(.*)*', from: '/observability/sessions/' };\n"), []);   // where the old address is redirected
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">Sessions</NuxtLink>')), []);   // the tab, not a session's page
 });
 
 test("a layer calls neither the composable nor the component of another layer, which Nuxt's auto-imports let through without an import", async () => {
