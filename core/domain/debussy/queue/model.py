@@ -1,43 +1,150 @@
 """model: the Queue brick's words and rules, pure: the states a job goes through, the bounds of the instance's cap, and whether a job
 may start now (ADR 0052).
 
-    STATES           queued → running → done, or cancelled or expired (the last two come with the cancelling); a job that `done` with
-                     no return code is a lost one: its supervisor vanished without writing it
-    CAP_*            how many jobs run at once, instance-wide: 1 by default, 1 to 8 (`env_cap`: `DEBUSSY_QUEUE_CAP`)
-    TIMEOUT_DEFAULT  how long a job may run, in seconds: 30 minutes
-    admit(facts)     Go, Held (kept, the pass starts it when a place is free) or Refused (the pause)"""
+    STATES           queued → running → done, or cancelled (by a party) or expired (past its timeout); a job that `done` with no
+                     return code is a lost one: its supervisor vanished without writing it, or its start never ended (START_GRACE)
+    CAP_*            how many jobs run at once, instance-wide: 1 by default, 1 to 8
+    TIMEOUT_*        how long a job that asks for no timeout may run, in seconds: 30 minutes by default, 1 minute to 24 hours (the job's own
+                     `timeout_s` is what it was born with)
+    HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default)
+    JOB_ENV          the variable the supervisor sets in a job's environment (its id): `inside_a_job(env)` tells a command that it runs under one
+    Terms            what the owner's group asks of its jobs, as the composition root reads it: a group (a board's id) and its share
+    Pressure         how loaded the machine is, as the composition root reads it for the queue: a level and, in words, what is loaded
+    baseline(env)    the ceilings the code and the environment give (`DEBUSSY_QUEUE_CAP`, `_TIMEOUT`, `_HOLD_AT`), the ledger's come over them
+    START_GRACE      how long a claimed job may wait for its pid before it is lost, in seconds
+    admit(facts)     Go, Held (kept, the pass starts it when a place is free and the machine allows) or Refused (the pause)"""
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from debussy.kernel.errors import invalid
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, invalid, refused
 
 type State = Literal["queued", "running", "done", "cancelled", "expired"]
 
 STATES: tuple[State, ...] = ("queued", "running", "done", "cancelled", "expired")
 ENDED: tuple[State, ...] = ("done", "cancelled", "expired")
+type Source = Literal["ledger", "env", "default"]
+type Level = Literal["ok", "warn", "bad"]
+LEVELS: tuple[Level, ...] = ("ok", "warn", "bad")
+
 CAP_DEFAULT, CAP_MIN, CAP_MAX = 1, 1, 8
-TIMEOUT_DEFAULT = 30 * 60
+TIMEOUT_DEFAULT, TIMEOUT_MIN, TIMEOUT_MAX = 30 * 60, 60, 24 * 3600
+HOLD_LEVELS = ("warn", "bad")
+HOLD_DEFAULT = "bad"
+CEILINGS = ("cap", "timeout", "hold_at")  # what the Director sets, and hands back by these names
+START_GRACE = 60
+JOB_ENV = "DEBUSSY_JOB_ID"
 
 
-def env_cap(raw: str | None) -> int:
-    """The cap `DEBUSSY_QUEUE_CAP` says (its value, None when unset), the default when unset; refused when it is not within the bounds."""
-    if raw is None:
-        return CAP_DEFAULT
-    if raw.isdecimal() and CAP_MIN <= int(raw) <= CAP_MAX:
-        return int(raw)
-    raise invalid("QUEUE_CAP", f"DEBUSSY_QUEUE_CAP doit être un entier de {CAP_MIN} à {CAP_MAX} : « {raw} »")
+def inside_a_job(env: Mapping[str, str]) -> bool:
+    """Whether a process runs under a job of the queue: a command it asks to run goes in line, since the job holds the place it would wait for."""
+    return bool(env.get(JOB_ENV))
+
+
+def duration(text: str) -> int:
+    """A duration in seconds: a number of seconds, or with a unit (`90s`, `5m`, `2h`); an invalid request otherwise."""
+    if not (found := re.fullmatch(r"(\d+)([smh]?)", text)):
+        raise invalid("DURATION", f"durée illisible : « {text} » (90, 90s, 5m, 2h)")
+    return int(found[1]) * {"": 1, "s": 1, "m": 60, "h": 3600}[found[2]]
+
+
+def checked_cap(cap: int) -> int:
+    if not CAP_MIN <= cap <= CAP_MAX:
+        raise invalid("CAP", f"le plafond de la file va de {CAP_MIN} à {CAP_MAX}, pas {cap}")
+    return cap
+
+
+def checked_timeout(seconds: int) -> int:
+    if not TIMEOUT_MIN <= seconds <= TIMEOUT_MAX:
+        raise invalid("TIMEOUT", f"le délai par défaut va d'une minute à 24 heures, pas {seconds} s")
+    return seconds
+
+
+def checked_hold_at(level: str) -> str:
+    if level not in HOLD_LEVELS:
+        raise invalid("HOLD_AT", f"le niveau qui retient est {' ou '.join(HOLD_LEVELS)}, pas « {level} »")
+    return level
+
+
+def ceilings_director_only(caller: Caller) -> None:
+    """The ceilings are the Director's (ADR 0049, D3, as Session's): a session that sets one is refused. A right against a mistake,
+    never a boundary (ADR 0018)."""
+    if caller.kind == "session":
+        raise refused("DIRECTOR_ONLY", "seul le Directeur règle la file")
+
+
+@dataclass(frozen=True)
+class Baseline:
+    """What the code and the environment say of the ceilings, and from which of the two each comes."""
+
+    cap: int = CAP_DEFAULT
+    timeout_s: int = TIMEOUT_DEFAULT
+    hold_at: str = HOLD_DEFAULT
+    sources: Mapping[str, Source] | None = None
+
+    def source(self, name: str) -> Source:
+        return (self.sources or {}).get(name, "default")
+
+
+def baseline(env: Mapping[str, str]) -> Baseline:
+    """The ceilings of the code, the environment's over them: `DEBUSSY_QUEUE_CAP`, `_TIMEOUT` (seconds, or `45m`), `_HOLD_AT`. A value
+    outside its bounds is refused, and names its variable: Debussy does not start on it."""
+
+    def read[T](var: str, parse: Callable[[str], T]) -> T | None:
+        if var not in env:
+            return None
+        try:
+            return parse(env[var])
+        except DomainError as e:
+            raise invalid(e.code, f"{var} : {e.why}") from None
+
+    cap = read("DEBUSSY_QUEUE_CAP", lambda raw: checked_cap(int(raw) if raw.isdecimal() else CAP_MIN - 1))
+    timeout = read("DEBUSSY_QUEUE_TIMEOUT", lambda raw: checked_timeout(duration(raw)))
+    hold_at = read("DEBUSSY_QUEUE_HOLD_AT", checked_hold_at)
+    return Baseline(
+        cap=CAP_DEFAULT if cap is None else cap,
+        timeout_s=TIMEOUT_DEFAULT if timeout is None else timeout,
+        hold_at=HOLD_DEFAULT if hold_at is None else hold_at,
+        sources={name: "env" for name, value in (("cap", cap), ("timeout", timeout), ("hold_at", hold_at)) if value is not None},
+    )
+
+
+@dataclass(frozen=True)
+class Pressure:
+    """How loaded the machine is: its level, and what is loaded (`cpu 91 %`, empty when nothing is)."""
+
+    level: Level = "ok"
+    why: str = ""
+
+
+@dataclass(frozen=True)
+class Terms:
+    """What an owner's group asks of its jobs: the `group` it belongs to (a board's id; empty: none) and the `share` of the jobs running at
+    once that the group may have (0: none, only the instance's cap). Copied on each job when it is queued."""
+
+    group: str = ""
+    share: int = 0
 
 
 @dataclass(frozen=True)
 class Facts:
-    """What decides a start: PAUSE is set, how many jobs run, the instance's cap."""
+    """What decides a start: PAUSE is set, how many jobs run, the instance's cap, the machine's pressure and the level the line holds at,
+    how many jobs this pass has started already, and for a job of a group: how many of the group run and the share the job was born with."""
 
     paused: bool = False
     running: int = 0
     cap: int = CAP_DEFAULT
+    machine: Pressure = Pressure()
+    hold_at: str = HOLD_DEFAULT
+    started: int = 0
+    group: str = ""
+    group_running: int = 0
+    group_share: int = 0
 
 
 @dataclass(frozen=True)
@@ -61,9 +168,21 @@ type Verdict = Go | Held | Refused
 
 
 def admit(f: Facts) -> Verdict:
-    """The first gate that objects wins: the pause refuses, a full queue holds."""
+    """The first gate that objects wins: the pause refuses; a full queue holds; a group at its share holds (and only its own jobs: the
+    ones behind may pass); a machine as loaded as the line holds at holds; a machine at
+    `warn` (the line holding at `bad`) lets one job start per pass, its reading being no fresher than the Host's last sample."""
     if f.paused:
         return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
     if f.running >= f.cap:
         return Held("CAPACITY", f"{f.running} job{'s' if f.running > 1 else ''} en cours sur {f.cap} : en attente d'une place")
+    if f.group and f.group_share and f.group_running >= f.group_share:
+        return Held(
+            "GROUP",
+            f"{f.group_running} job{'s' if f.group_running > 1 else ''} du groupe « {f.group} » en cours sur {f.group_share} : en attente d'une place",
+        )
+    level = LEVELS.index(f.machine.level)
+    if level and level >= LEVELS.index("warn" if f.hold_at == "warn" else "bad"):
+        return Held("MACHINE", f"machine saturée : {f.machine.why} : en attente")
+    if f.machine.level == "warn" and f.started:
+        return Held("MACHINE_STEP", f"machine chargée : {f.machine.why} : un job par passe")
     return Go()

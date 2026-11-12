@@ -3,7 +3,10 @@ console takes their shapes from the gateway's (`core/console/layers/queue/app/ut
 
 from __future__ import annotations
 
+from pydantic import BaseModel, StrictInt
+
 from debussy.kernel.views import View
+from debussy.queue import model as d
 from debussy.queue.model import State
 
 
@@ -23,6 +26,8 @@ class JobView(View):
     pid: int | None
     returncode: int | None
     timeout_s: int
+    group_key: str  # the group it was born in (a board's id; empty: none) and the share of the jobs running at once that group had
+    group_share: int
     place: int | None  # a job that waits: its place in line, 1 the next to start
     held_by: str  # a job that waits: why, in words
     lost: bool  # it ended with no return code: its supervisor vanished
@@ -36,8 +41,36 @@ class OutputView(View):
 
 
 class Swept(View):
-    """What the pass did: jobs started, jobs that ended, of them those found lost."""
+    """What the pass did: jobs started, jobs that ended, of them those found lost, jobs expired (past their timeout)."""
 
     started: int = 0
     ended: int = 0
     lost: int = 0
+    expired: int = 0
+
+
+class Ceilings(View):
+    """The instance's ceilings: the cap on the jobs running at once, the timeout a job gets when it asks for none (seconds), the level of
+    the machine that holds the line, each with where it comes from (`ledger`: the Director set it; `env`; `default`), and the bounds they
+    may be set within, so the console never copies them."""
+
+    cap: int
+    cap_source: d.Source
+    cap_min: int = d.CAP_MIN
+    cap_max: int = d.CAP_MAX
+    timeout_s: int
+    timeout_source: d.Source
+    timeout_min: int = d.TIMEOUT_MIN
+    timeout_max: int = d.TIMEOUT_MAX
+    hold_at: str
+    hold_at_source: d.Source
+
+
+class SetCeilings(BaseModel):
+    """A ceiling set: `cap`, `timeout_s`, `hold_at`; and what is handed back to the environment's (else the code's), by name, in `reset`
+    (`cap`, `timeout`, `hold_at`). At least one thing, and no ceiling both set and handed back."""
+
+    cap: StrictInt | None = None  # strict: `true` is not a cap of 1
+    timeout_s: StrictInt | None = None
+    hold_at: str | None = None
+    reset: list[str] = []

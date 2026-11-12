@@ -1,11 +1,13 @@
 """store: the Queue brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`): its jobs. It writes only
 its own table, `jobs`.
 
-    store.add(...)      a job, queued; its id
+    store.add(...)      a job, queued, with the group, the share and the environment it was born with; its id
     store.jobs()        every job, in the order it was asked
-    store.running()     the jobs that run; store.next_queued() the first that waits
-    store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid)
-    store.end(id, state, at, rc)   a running job ended, once"""
+    store.running()     the jobs that run; store.queued() those that wait, in the order they were asked
+    store.get(id)       a job, or None
+    store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
+    store.ceilings()    the ceilings the Director set (a row of `queue_ceilings`, or None); store.set_ceiling(name, value|None)
+    store.end(id, state, at, rc, was=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
 
 from __future__ import annotations
 
@@ -25,6 +27,26 @@ SCHEMA_V1 = """
       timeout_s INTEGER NOT NULL);
 """
 
+# The instance's ceilings: one row, a column each, null for what was not set (the environment's, else the code's). The bounds are
+# `model.CAP_*`, `TIMEOUT_*` and `HOLD_LEVELS`, written twice: these constraints are the hard ones (a migration is never rewritten).
+SCHEMA_V2 = """
+    CREATE TABLE queue_ceilings (
+      id INTEGER PRIMARY KEY CHECK (id = 1), cap INTEGER CHECK (cap BETWEEN 1 AND 8),
+      timeout_s INTEGER CHECK (timeout_s BETWEEN 60 AND 86400), hold_at TEXT CHECK (hold_at IN ('warn', 'bad')));
+"""
+
+# The terms of a job's group, copied when it was queued (a board's id and its share of the jobs running at once; empty and 0: none).
+SCHEMA_V3 = """
+    ALTER TABLE jobs ADD COLUMN group_share INTEGER NOT NULL DEFAULT 0;
+"""
+
+# The environment a job was asked in, as JSON: the caller's (its PATH, its variables), which the job runs in whichever process starts it.
+SCHEMA_V4 = """
+    ALTER TABLE jobs ADD COLUMN env TEXT NOT NULL DEFAULT '{}';
+"""
+
+_CEILING_COLUMNS = {"cap": "cap", "timeout": "timeout_s", "hold_at": "hold_at"}  # what the Director names, the column that holds it
+
 
 class QueueStore:
     def __init__(self, ledger: Ledger):
@@ -35,13 +57,30 @@ class QueueStore:
         """One write transaction on the ledger (BEGIN IMMEDIATE), kept whole or not at all."""
         return self._ledger.transaction()
 
-    def add(self, owner: str, command: str, cwd: str, requested_at: str, timeout_s: int) -> int:
+    def add(
+        self, owner: str, command: str, cwd: str, requested_at: str, timeout_s: int, group: str = "", share: int = 0, env: str = "{}"
+    ) -> int:
         cursor = self._db.execute(
-            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s) VALUES (?, ?, ?, 'queued', ?, ?)",
-            (owner, command, cwd, requested_at, timeout_s),
+            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env)"
+            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
+            (owner, command, cwd, requested_at, timeout_s, group, share, env),
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid
+
+    def ceilings(self) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self._db.execute("SELECT * FROM queue_ceilings WHERE id = 1").fetchone()
+        return row
+
+    def set_ceiling(self, name: str, value: int | str | None) -> None:
+        column = _CEILING_COLUMNS[name]  # a name of `model.CEILINGS`: never the caller's text in the SQL
+        self._db.execute(
+            f"INSERT INTO queue_ceilings (id, {column}) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET {column} = excluded.{column}", (value,)
+        )
+
+    def get(self, id: int) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self._db.execute("SELECT * FROM jobs WHERE id = ?", (id,)).fetchone()
+        return row
 
     def jobs(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM jobs ORDER BY id").fetchall()
@@ -49,19 +88,21 @@ class QueueStore:
     def running(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM jobs WHERE state = 'running' ORDER BY id").fetchall()
 
-    def next_queued(self) -> sqlite3.Row | None:
-        row: sqlite3.Row | None = self._db.execute("SELECT * FROM jobs WHERE state = 'queued' ORDER BY id LIMIT 1").fetchone()
-        return row
+    def queued(self) -> list[sqlite3.Row]:
+        return self._db.execute("SELECT * FROM jobs WHERE state = 'queued' ORDER BY id").fetchall()
 
     def claim(self, id: int, at: str) -> bool:
         return (
             self._db.execute("UPDATE jobs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'", (at, id)).rowcount == 1
         )
 
-    def set_pid(self, id: int, pid: int) -> None:
-        self._db.execute("UPDATE jobs SET pid = ? WHERE id = ?", (pid, id))
+    def set_pid(self, id: int, pid: int) -> bool:
+        return self._db.execute("UPDATE jobs SET pid = ? WHERE id = ? AND state = 'running'", (pid, id)).rowcount == 1
 
-    def end(self, id: int, state: str, at: str, returncode: int | None) -> None:
-        self._db.execute(
-            "UPDATE jobs SET state = ?, ended_at = ?, returncode = ? WHERE id = ? AND state = 'running'", (state, at, returncode, id)
+    def end(self, id: int, state: str, at: str, returncode: int | None, was: str = "running") -> bool:
+        return (
+            self._db.execute(
+                "UPDATE jobs SET state = ?, ended_at = ?, returncode = ? WHERE id = ? AND state = ?", (state, at, returncode, id, was)
+            ).rowcount
+            == 1
         )

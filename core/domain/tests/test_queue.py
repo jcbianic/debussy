@@ -57,7 +57,7 @@ def test_with_a_cap_of_one_the_second_job_waits_its_turn_and_starts_when_the_fir
 
 
 def test_with_a_cap_of_two_two_run_and_the_third_waits(world):
-    queue = Queue(world.ledger, world.executor, cap=2)
+    queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_CAP": "2"})
     world.executor.stay = True
     states = [queue.submit(["x"], "/w", DIRECTOR).state for _ in range(3)]
     assert states == ["running", "running", "queued"]
@@ -102,10 +102,10 @@ def test_wait_runs_the_pass_until_the_job_ends_or_the_time_is_up(world):
     first = world.queue.submit(["a"], "/w", DIRECTOR)
     second = world.queue.submit(["b"], "/w", DIRECTOR)
     assert world.queue.wait(second.id, timeout=0).state == "queued"  # time is up at once
-    queue = Queue(world.ledger, world.executor, sleep=lambda s: world.executor.finish(world.queue.get(1).id, 0))
+    queue = Queue(world.ledger, world.executor, clock=world.clock, sleep=lambda s: world.executor.finish(world.queue.get(1).id, 0))
     queue.wait(first.id)
     assert world.queue.get(first.id).state == "done"
-    queue = Queue(world.ledger, world.executor, sleep=lambda s: world.executor.finish(2, 7))
+    queue = Queue(world.ledger, world.executor, clock=world.clock, sleep=lambda s: world.executor.finish(2, 7))
     assert queue.wait(second.id).returncode == 7  # the first's end let the second start, which the sleep then ended
 
 
@@ -157,3 +157,165 @@ def test_a_state_the_model_does_not_name_is_refused_by_the_table():
         ledger.db.execute(
             "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s) VALUES ('d', 'x', '/w', 'lost', '2026-11-11T10:00:00Z', 1)"
         )
+
+
+# --- cancelling, the timeout, and a start that never ended (ADR 0052, D6)
+
+
+def test_a_job_that_waits_and_is_cancelled_never_starts(world):
+    world.executor.stay = True
+    first = world.queue.submit(["a"], "/w", DIRECTOR)
+    waiting = world.queue.submit(["b"], "/w", DIRECTOR)
+    cancelled = world.queue.cancel(waiting.id)
+    assert (cancelled.state, cancelled.place, cancelled.held_by, cancelled.started_at) == ("cancelled", None, "", None)
+    assert cancelled.ended_at
+    world.executor.finish(first.id, 0)
+    world.queue.sweep()
+    assert world.executor.started == [first.id] and world.executor.stopped == []  # no process was ever touched
+
+
+def test_a_running_job_that_is_cancelled_has_its_process_group_stopped(world):
+    world.executor.stay = True
+    job = world.queue.submit(["a"], "/w", DIRECTOR)
+    pid = job.pid
+    cancelled = world.queue.cancel(job.id)
+    assert (cancelled.state, cancelled.returncode, cancelled.lost) == ("cancelled", None, False)
+    assert world.executor.stopped == [pid]
+    assert world.queue.sweep().ended == 0  # a cancelled job is not reaped as a lost one
+    assert world.queue.submit(["b"], "/w", DIRECTOR).state == "running"  # its place is free
+
+
+def test_a_group_that_survives_the_stop_is_said_and_the_job_stays_cancelled(world):
+    world.executor.stay = True
+    world.executor.stubborn = True
+    job = world.queue.submit(["a"], "/w", DIRECTOR)
+    with pytest.raises(DomainError, match="n'a pas disparu") as e:
+        world.queue.cancel(job.id)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "SURVIVORS")
+    assert world.queue.get(job.id).state == "cancelled"
+
+
+def test_a_job_that_ended_or_does_not_exist_cannot_be_cancelled(world):
+    done = world.queue.submit(["a"], "/w", DIRECTOR)
+    world.queue.sweep()
+    with pytest.raises(DomainError, match="déjà terminé") as e:
+        world.queue.cancel(done.id)
+    assert e.value.kind == Kind.REFUSED
+    with pytest.raises(DomainError) as e:
+        world.queue.cancel(99)
+    assert e.value.kind == Kind.NOT_FOUND
+
+
+def test_a_job_that_runs_past_its_timeout_expires_and_its_group_is_stopped(world):
+    world.executor.stay = True
+    world.at = "2026-11-11T10:00:00Z"
+    job = world.queue.submit(["a"], "/w", DIRECTOR, timeout_s=60)
+    world.at = "2026-11-11T10:00:59Z"
+    assert world.queue.sweep().expired == 0 and world.queue.get(job.id).state == "running"
+    world.at = "2026-11-11T10:01:00Z"
+    assert world.queue.sweep().expired == 1
+    expired = world.queue.get(job.id)
+    assert (expired.state, expired.returncode, expired.lost, expired.ended_at) == ("expired", None, False, "2026-11-11T10:01:00Z")
+    assert world.executor.stopped == [job.pid]
+
+
+def test_the_timeout_is_the_jobs_own_and_defaults_to_thirty_minutes(world):
+    world.executor.stay = True
+    world.at = "2026-11-11T10:00:00Z"
+    short = world.queue.submit(["a"], "/w", DIRECTOR, timeout_s=10)
+    world.at = "2026-11-11T10:29:59Z"
+    world.queue.sweep()
+    assert world.queue.get(short.id).state == "expired"
+    queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_CAP": "2"}, clock=lambda: world.at)
+    world.at = "2026-11-11T11:00:00Z"
+    default = queue.submit(["b"], "/w", DIRECTOR)
+    world.at = "2026-11-11T11:29:59Z"
+    queue.sweep()
+    assert queue.get(default.id).state == "running"
+    world.at = "2026-11-11T11:30:00Z"
+    queue.sweep()
+    assert queue.get(default.id).state == "expired"
+
+
+def test_an_expired_job_frees_its_place_in_the_same_pass(world):
+    world.executor.stay = True
+    world.at = "2026-11-11T10:00:00Z"
+    world.queue.submit(["a"], "/w", DIRECTOR, timeout_s=5)
+    waiting = world.queue.submit(["b"], "/w", DIRECTOR)
+    world.at = "2026-11-11T10:00:05Z"
+    swept = world.queue.sweep()
+    assert (swept.expired, swept.started) == (1, 1)
+    assert world.queue.get(waiting.id).state == "running"
+
+
+def test_a_job_claimed_but_never_started_is_lost_after_a_minute(world):
+    world.at = "2026-11-11T10:00:00Z"
+    world.ledger.db.execute(
+        "INSERT INTO jobs (owner, command, cwd, state, requested_at, started_at, timeout_s)"
+        " VALUES ('director', 'x', '/w', 'running', '2026-11-11T10:00:00Z', '2026-11-11T10:00:00Z', 1800)"
+    )  # a pass claimed it, then died before the process started: no pid
+    world.at = "2026-11-11T10:00:59Z"
+    assert world.queue.sweep().lost == 0
+    world.at = "2026-11-11T10:01:00Z"
+    assert world.queue.sweep().lost == 1
+    lost = world.queue.get(1)
+    assert (lost.state, lost.lost, lost.ended_at) == ("done", True, "2026-11-11T10:01:00Z")
+    assert world.queue.submit(["y"], "/w", DIRECTOR).state == "running"
+
+
+def test_a_job_cancelled_while_it_starts_is_stopped_the_moment_its_process_exists(world):
+    class Racing(FakeExecutor):
+        def start(self, job, command, cwd, env):
+            world.queue.cancel(job)  # someone cancels between the claim and the start
+            return super().start(job, command, cwd, env)
+
+    racing = Racing()
+    racing.stay = True
+    queue = Queue(world.ledger, racing)
+    job = queue.submit(["a"], "/w", DIRECTOR)
+    assert queue.get(job.id).state == "cancelled" and racing.stopped == [5001]
+
+
+# --- the environment a job runs in is its caller's, not the process that sweeps (ADR 0052)
+
+
+def test_a_job_started_by_the_pass_of_another_process_runs_in_the_environment_of_its_caller(world):
+    world.executor.stay = True
+    world.queue.submit(["first"], "/w", DIRECTOR)
+    waiting = world.queue.submit(["second"], "/w", DIRECTOR, env={"PATH": "/session/bin", "FOO": "1"})
+    assert world.executor.envs == {1: None}  # the first came with no environment: the executor's own
+    world.executor.finish(1, 0)
+    other = Queue(world.ledger, world.executor, clock=world.clock)  # the gateway's pass, a process that never saw the caller's environment
+    assert other.sweep().started == 1
+    assert world.executor.envs[waiting.id] == {"PATH": "/session/bin", "FOO": "1"}
+
+
+def test_the_environment_of_a_job_is_kept_by_the_ledger_and_never_shown(world):
+    world.executor.stay = True
+    job = world.queue.submit(["x"], "/w", DIRECTOR, env={"TOKEN": "secret"})
+    assert "env" not in type(job).model_fields
+    assert "secret" not in job.model_dump_json() and "secret" not in world.queue.list()[0].model_dump_json()
+
+
+def test_a_job_asked_with_an_empty_environment_runs_in_the_executors(world):
+    world.executor.stay = True
+    job = world.queue.submit(["x"], "/w", DIRECTOR, env={})
+    assert world.executor.envs[job.id] is None
+
+
+# --- who may cancel a job: its owner, or the Director (declared, never proven: ADR 0018)
+
+
+def test_a_job_is_cancelled_by_its_owner_or_the_director_and_by_no_other_session(world):
+    world.executor.stay = True
+    mine = Caller("session", "ab12")
+    job = world.queue.submit(["a"], "/w", mine)
+    with pytest.raises(DomainError) as e:
+        world.queue.cancel(job.id, Caller("session", "other"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert world.queue.get(job.id).state == "running"  # nothing was stopped
+    assert world.queue.cancel(job.id, mine).state == "cancelled"
+    second = world.queue.submit(["b"], "/w", mine)
+    assert world.queue.cancel(second.id, DIRECTOR).state == "cancelled"  # the Director's, whoever owns it
+    third = world.queue.submit(["c"], "/w", DIRECTOR)
+    assert world.queue.cancel(third.id, Caller("engine", "sweep")).state == "cancelled"  # the engine is no session

@@ -55,6 +55,13 @@ class SetCapacity(BaseModel):
     state: str = ""  # empty: the board's own capacity
 
 
+class SetQueueShare(BaseModel):
+    """A board's share of the queue, set: how many of the jobs its sessions ask to run may run at once, from 0 (none: only the instance's cap)
+    to `CAPACITY_MAX`."""
+
+    value: int = Field(ge=0, le=CAPACITY_MAX)
+
+
 class Describe(BaseModel):
     """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
     is, an empty icon or colour goes back to its default."""
@@ -83,6 +90,11 @@ class CapacityView(View):
     board: str
     capacity: int = 0  # 0: no limit
     state: str = ""  # empty: the board's own
+
+
+class QueueShareView(View):
+    board: str
+    share: int = 0  # 0: none, only the instance's cap holds its jobs
 
 
 class NewType(BaseModel):
@@ -263,6 +275,22 @@ class RoutineView(View):
     @classmethod
     def of(cls, r: definition.Routine) -> RoutineView:
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
+
+
+class TestStepView(View):
+    """A step of the suite `debussy test` runs for the board (ADR 0052): its `argv`, run without a shell in `cwd` (relative to the
+    repository's root, empty: the root), through the queue when `heavy`."""
+
+    __test__ = False  # not a test of pytest's
+
+    id: str
+    argv: list[str]
+    cwd: str = ""
+    heavy: bool = False
+
+    @classmethod
+    def of(cls, s: definition.TestStep) -> TestStepView:
+        return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy)
 
 
 class WatchView(View):

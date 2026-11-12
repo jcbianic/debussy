@@ -80,37 +80,34 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
 .card-focus button { display: grid; place-items: center; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; }
-/* The talk and its tree want the page's whole width: its tabs go above it, in a row, as they do on a narrow screen. */
-.card-split[data-wide] { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.card-split[data-wide] .card-tabs { flex-direction: row; gap: 16px; max-height: none; overflow: auto hidden; background: var(--sk-docked); border-bottom: 1px solid var(--sk-line); }
-.card-split[data-wide] .card-tabs ul { flex-direction: row; }
-.card-split[data-wide] .card-tab { white-space: nowrap; }
 @media (max-width: 900px) {
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .card-tabs { flex-direction: row; gap: 16px; max-height: none; overflow: auto hidden; background: var(--sk-docked); border-bottom: 1px solid var(--sk-line); }
   .card-tabs ul { flex-direction: row; }
   .card-tab { white-space: nowrap; }
 }
-/* Tabs in a row (the talk, or under 900 px) stand in the scroll padding too: a focus clears them. */
-html:has(.card-split[data-wide]) { --sk-card-tabs-row-h: 44px; }
+/* Tabs in a row (under 900 px) stand in the scroll padding too: a focus clears them. */
 @media (max-width: 900px) { html:has(.card-dash) { --sk-card-tabs-row-h: 44px; } }
 
-/* The talk is one panel the page does not scroll (the window's height less the bar): the header, the course, the tabs and the brief keep their
-   height, the thread takes what is left and alone scrolls, its composer at the panel's foot; the tree and an empty panel scroll by themselves.
-   On a window shorter than 520 px (a phone on its side) that would leave the thread nothing: the page scrolls, as it does on any tab. */
+/* The talk (`data-talk`) is one panel the page does not scroll (the window's height less the bar): the header, the course and the brief keep
+   their height, the thread takes what is left and alone scrolls, its composer at the panel's foot; the tabs, in their column, scroll by
+   themselves, and so do the tree and an empty panel. On a window shorter than 520 px (a phone on its side) that would leave the thread
+   nothing: the page scrolls, as it does on any tab. */
 @media (min-height: 521px) {
-  .page:has(.card-split[data-wide]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
-  .page:has(.card-split[data-wide]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
-  .page:has(.card-split[data-wide]) .page-head { flex: none; }
-  .page__main > .card-dash:has(.card-split[data-wide]) { flex: 1; min-height: 0; }
-  .card-dash:has(.card-split[data-wide]) > * { flex: none; }
-  .card-dash:has(.card-split[data-wide]) > .card-brief { max-height: 20dvh; overflow-y: auto; }
-  .card-dash:has(.card-split[data-wide]) > .card-totals { flex-wrap: nowrap; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card-dash:has(.card-split[data-wide]) > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
-  .card-dash > .card-split[data-wide] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: auto minmax(0, 1fr); }
-  .card-split[data-wide] .card-panel { min-height: 0; overflow-y: auto; }
-  .card-split[data-wide] .card-panel > header { flex: none; }
-  .card-split[data-wide] .card-panel .chat { flex: 1; height: auto; min-height: 0; }
+  .page:has(.card-split[data-talk]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
+  .page:has(.card-split[data-talk]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+  .page:has(.card-split[data-talk]) .page-head { flex: none; }
+  .page__main > .card-dash:has(.card-split[data-talk]) { flex: 1; min-height: 0; }
+  .card-dash:has(.card-split[data-talk]) > * { flex: none; }
+  .card-dash:has(.card-split[data-talk]) > .card-brief { max-height: 20dvh; overflow-y: auto; }
+  .card-dash:has(.card-split[data-talk]) > .card-totals { flex-wrap: nowrap; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-dash:has(.card-split[data-talk]) > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
+  .card-dash > .card-split[data-talk] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .card-split[data-talk] .card-tabs { position: static; max-height: none; min-height: 0; }
+  .card-split[data-talk] .card-panel { min-height: 0; overflow-y: auto; }
+  .card-split[data-talk] .card-panel > header { flex: none; }
+  .card-split[data-talk] .card-panel .chat { flex: 1; height: auto; min-height: 0; }
+  @media (max-width: 900px) { .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); } }
 }
 
 /* CardVersions: a type's versions, the newest open; each deposit drawn (an image, a text as it is) and named. */

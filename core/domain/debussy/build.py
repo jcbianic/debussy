@@ -8,6 +8,9 @@ Debussy builds a brick.
     debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota, the one expected (`debussy.account`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
+`queue_pressure(host)`: how loaded the machine is, as the queue reads it (the worst of the CPU and the memory). `queue_terms(cards, boards)`: what
+an owner's board asks of its jobs (its id, its share of the queue).
+
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.queue import Queue, Swept  # by name: on `Debussy`, `queue` is the field
+from debussy.queue import Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
 
 
@@ -95,6 +98,41 @@ class Debussy:
         }
 
 
+LEVELS = ("ok", "warn", "bad")
+LOADED = {"cpu": "cpu", "mem": "mémoire"}  # the measures whose load a job's wait can relieve, as the queue says them
+
+
+def queue_pressure(machine: Host) -> Callable[[], Pressure]:
+    """How loaded the machine is, for the queue (which names no Host): the worst of the CPU and the memory, not the host's level, which
+    counts the swap and the disk too: a job's waiting frees neither. Read from Host's measures at each ask."""
+
+    def pressure() -> Pressure:
+        loaded = [m for m in machine.now().measures if m.key in LOADED]
+        worst = max(loaded, key=lambda m: (LEVELS.index(m.level), m.pct), default=None)
+        if worst is None or worst.level == "ok":
+            return Pressure("ok", "")
+        return Pressure(worst.level, f"{LOADED[worst.key]} {worst.pct:.0f} %")
+
+    return pressure
+
+
+def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Terms]:
+    """What an owner's board asks of its jobs, for the queue (which names no board): the board its session works for, through Card's home
+    (the card it belongs to, or the board whose master it is), and that board's share of the queue, which Board keeps. The Director, an
+    engine entry, a session of no board or one that does not exist: no group."""
+
+    def terms(owner: str) -> Terms:
+        if ":" in owner or owner in ("director", "external"):  # a session is its bare id: any other party is no session's
+            return Terms()
+        try:
+            home = cards.home(owner)
+        except DomainError:
+            return Terms()
+        return Terms(home.board, boards.queue_share(home.board)) if home.board else Terms()
+
+    return terms
+
+
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
@@ -122,14 +160,17 @@ def build(settings: Settings | None = None) -> Debussy:
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
     )  # a routine asks the quota; a request wakes its post
+    machine = host.wire(ledger, s)
     return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
         cards=cards,
         lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
-        host=host.wire(ledger, s),
-        queue=queue.wire(ledger, s),
+        host=machine,
+        queue=queue.wire(
+            ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
+        ),  # the root reads the machine and the boards for it
         instance=keeper,
         account=accounts,
     )
