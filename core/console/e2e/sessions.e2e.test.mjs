@@ -103,7 +103,7 @@ async function atSession(name) {
     session = (await (await gateway(`/sessions/${name}`)).json()).session;
     if (!session) await new Promise((r) => setTimeout(r, 100));
   }
-  await page.waitForURL(`**/sessions/${session.id}`);
+  await page.waitForURL(`**/observability/sessions/${session.id}`);
   return session.id;
 }
 // The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
@@ -123,12 +123,12 @@ test("the console opens to the Director's key alone: the link `debussy start` pr
   for (const url of [`http://127.0.0.1:${GATEWAY}/sessions`, `${BASE}/api/sessions`]) assert.equal((await fetch(url)).status, 401, url);
   const wrong = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key: "pas la clé" }) });
   assert.equal((await wrong.json()).code, "WRONG_KEY");
-  await page.goto(`${BASE}/sessions`);
-  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);
+  await page.goto(`${BASE}/observability/sessions`);
+  await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);
   await page.locator("[data-test=director-door]").waitFor();
   assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
   await page.goto(`${BASE}/login#${key}`);
-  await page.waitForURL(/\/sessions$/);   // the link, its key with it, left for the home
+  await page.waitForURL(/\/observability\/sessions$/);   // the link, its key with it, left for the home
   const kept = (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-"));
   assert.ok(kept && kept.value !== key, "the browser keeps a session, not the key, in a cookie no script reads");
   assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
@@ -138,10 +138,10 @@ test("a session over, the console goes back to its door, and the key given there
   await page.locator("[data-test=capacity]").waitFor();
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });   // as a day ends
-  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);   // the next read is refused: back to the door
+  await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);   // the next read is refused: back to the door
   await page.fill("[data-test=director-key-input]", key);
   await page.click("[data-test=director-give]");
-  await page.waitForURL(/\/sessions$/);
+  await page.waitForURL(/\/observability\/sessions$/);
   await page.locator("[data-test=capacity]").waitFor();
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the reads refused, which the browser said
 });
@@ -154,8 +154,8 @@ test("once the Director has set their login, the door asks it, and the key no mo
   assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
-  await page.goto(`${BASE}/sessions`);
-  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);
+  await page.goto(`${BASE}/observability/sessions`);
+  await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);
   await page.locator("[data-test=director-name]").waitFor();
   assert.equal(await page.locator("[data-test=director-key-input]").count(), 0);
   await page.fill("[data-test=director-name]", "jc");
@@ -164,9 +164,23 @@ test("once the Director has set their login, the door asks it, and the key no mo
   await page.locator("[role=alert]", { hasText: "identifiant ou mot de passe incorrect" }).waitFor();   // after a pause
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
-  await page.waitForURL(/\/sessions$/);
+  await page.waitForURL(/\/observability\/sessions$/);
   await page.getByText("Aucune session.").waitFor();
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
+});
+
+test("the old address of the sessions redirects, its query with it, and so does the return of the login", async () => {
+  const before = errors.length;
+  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
+  await page.goto(`${BASE}/sessions/demo?view=tree`);   // the redirection comes before the door: `then` is already the new address
+  await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions(%2F|\/)demo(%3F|\?)view(%3D|=)tree$/);
+  // a `then` written before the move, followed in the browser by the login itself (a rule of the server would not read it)
+  await page.goto(`${BASE}/login?then=%2Fsessions%2Fdemo%3Fview%3Dtree`);
+  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-password]", "un mot de passe");
+  await page.click("[data-test=director-give]");
+  await page.waitForURL(/\/observability\/sessions\/demo\?view=tree$/);
+  errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
@@ -174,17 +188,19 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions, Organisation and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Organisation", "Observabilité"]);
+  // Organisation and Observabilité (the Sessions are a tab of the latter); a board defined has its own entry too, once the engine's pass has registered it
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Organisation", "Observabilité"]);
+  assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "0");   // the runs going, the badge of the tab
   // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
   assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo");   // the brand is the instance's
-  assert.equal(await page.title(), "Sessions · Démo");
+  assert.equal(await page.title(), "Sessions · Observabilité · Démo");
   assert.deepEqual(await page.locator("link[rel=icon]").evaluateAll((l) => l.map((e) => e.getAttribute("href"))), ["/debussy.svg"]);   // no icon yet
-  assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
-  assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
+  assert.match(page.url(), /\/observability\/sessions$/);   // the home page leads to the first tab of Observabilité
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /^Observabilité\s+Sessions$/);
+  await page.locator("[data-test=nav-observability][aria-current=page]").waitFor();
 });
 
 test("creating a session lands on its page and the answer comes", async () => {
@@ -198,7 +214,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.click("button[type=submit]:has-text('Démarrer')");
   await atSession("demo");
   await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("nav.crumbs").innerText(), /Sessions[\s\S]*demo/);   // reached by its id, shown by its name
+  assert.match(await page.locator("nav.crumbs").innerText(), /Observabilité[\s\S]*Sessions[\s\S]*demo/);   // reached by its id, shown by its name
   assert.equal(await page.title(), "demo · Démo");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
@@ -209,14 +225,14 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Agent/);
   // what the Director said is theirs, at the right
   assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
-  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+demo/);
 });
 
 test("a session's page has two tabs in its header: the conversation, and the tree, flat and saying so while there is no sub-session", async () => {
   assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
   assert.equal(await tab("Arbre").innerText(), "Arbre");   // no count: the session is alone in its tree
   await tab("Arbre").click();
-  await page.waitForURL(/\/sessions\/[^/?]+\?view=tree$/);   // by its id
+  await page.waitForURL(/\/observability\/sessions\/[^/?]+\?view=tree$/);   // by its id
   await page.locator("[data-test=tree-empty]").waitFor();
   await page.locator("[data-test=sequence]").waitFor();
   assert.equal(await page.locator("[data-test=column]").count(), 2, "flat: the Director's column and the session's own");
@@ -224,8 +240,25 @@ test("a session's page has two tabs in its header: the conversation, and the tre
   await page.reload();   // the tab lives in the URL
   await page.locator("[data-test=tree-empty]").waitFor();
   await tab("Conversation").click();
-  await page.waitForURL(/\/sessions\/[^/?]+$/);
+  await page.waitForURL(/\/observability\/sessions\/[^/?]+$/);
   await said("Réponse à : bonjour la session").waitFor();
+});
+
+test("the old address of a session leads to its page, its tab kept; `g s` and the tab Sessions go to the sessions", async () => {
+  const id = /\/sessions\/([^/?]+)/.exec(page.url())[1];
+  await page.goto(`${BASE}/sessions/${id}?view=tree`);
+  await page.waitForURL(`${BASE}/observability/sessions/${id}?view=tree`);
+  await page.locator("[data-test=tree-empty]").waitFor();   // the query survived: the tree is the tab shown
+  await page.goto(`${BASE}/sessions`);
+  await page.waitForURL(`${BASE}/observability/sessions`);
+  await page.goto(`${BASE}/observability`);   // the first tab of Observabilité
+  await page.waitForURL(`${BASE}/observability/sessions`);
+  assert.equal(await page.locator("[data-test=tab-Sessions]").getAttribute("aria-current"), "page");
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=nav-instance]").waitFor();
+  await page.keyboard.press("g");
+  await page.keyboard.press("s");   // go.sessions, its id and its keys kept by the tab that moved
+  await page.waitForURL(`${BASE}/observability/sessions`);
 });
 
 test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
@@ -314,7 +347,7 @@ test("a message sent from the detail page is answered by a new run", async () =>
 });
 
 test("what every run did is folded beside the agent, and unfolds on a click: its words and its tools, in order", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   const all = page.locator("[data-test=work]");
   await all.first().waitFor();
   assert.equal(await all.count(), 3);   // demo has three runs: each keeps its own steps, not only the latest
@@ -335,7 +368,7 @@ test("what every run did is folded beside the agent, and unfolds on a click: its
 });
 
 test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
   await hydrated();   // the bar is drawn by the server: a click before the page is hydrated does nothing
   const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
@@ -346,7 +379,7 @@ test("the thread opens on the latest message, and the run bar jumps between runs
 });
 
 test("the rail says where the session works, how full its context is, its permissions and its skills", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   const env = page.locator("[data-test=env]");
   await env.waitFor();
   assert.match(await env.innerText(), /example\/demo/);   // the repository, from the folder's remote
@@ -362,7 +395,7 @@ test("the rail says where the session works, how full its context is, its permis
 });
 
 test("the files the session changed are listed and unfold into their diff", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   const changes = page.locator("[data-test=changes]");
   await changes.waitFor();
   assert.match(await changes.innerText(), /notes\.md/);
@@ -375,7 +408,7 @@ test("the files the session changed are listed and unfold into their diff", asyn
 });
 
 test("the rail folds as a whole and section by section", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=env]").waitFor();
   assert.match(await page.locator("[data-test=metrics]").innerText(), /coût/i);
   await page.getByRole("button", { name: "Tout replier" }).click();
@@ -389,7 +422,7 @@ test("the rail folds as a whole and section by section", async () => {
 });
 
 test("a page opened while a run is live hydrates without error and shows the run going", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   await page.fill("[data-test=message]", "un run un peu long [lent]");
   await page.click("button:has-text('Envoyer')");
   await page.locator(".bubble__typing").waitFor();
@@ -403,12 +436,12 @@ test("a page opened while a run is live hydrates without error and shows the run
 });
 
 test("an unknown session says so", async () => {
-  await page.goto(`${BASE}/sessions/fantome`);
+  await page.goto(`${BASE}/observability/sessions/fantome`);
   await page.getByText("Session introuvable : fantome").waitFor();
 });
 
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   await page.fill("[data-test=message]", "encore un");
   await page.click("button:has-text('Envoyer')");
   await page.click("button:has-text('Arrêter')");
@@ -416,7 +449,7 @@ test("stopping interrupts the run and keeps the session; archiving takes it off 
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
   await said("arrêté : arrêtée depuis la console").waitFor();   // the reason of the stop, in the thread
   await page.click("button:has-text('Archiver')");
-  await page.waitForURL(`${BASE}/sessions`);
+  await page.waitForURL(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();
   await page.locator("[data-test=show-archived]").check();
   await row("demo").waitFor();
@@ -433,7 +466,7 @@ test("an archived session is woken by a message, and stays archived", async () =
 });
 
 test("a file joined to a message is drawn in the conversation, and the run is told where it is", async () => {
-  await page.goto(`${BASE}/sessions/demo`);
+  await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=message]").waitFor();
   const png = solid(240, 140, [30, 120, 160]);
   await page.setInputFiles("[data-test=picker]", [{ name: "photo.png", mimeType: "image/png", buffer: png }, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("des notes") }]);
@@ -476,7 +509,7 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
   try {
     for (const w of [1120, 1280, 1600]) {
       await page.setViewportSize({ width: w, height: 800 });
-      await page.goto(`${BASE}/sessions/demo`);
+      await page.goto(`${BASE}/observability/sessions/demo`);
       await page.locator("[data-test=chat]").waitFor();
       await rail.getByText("Environnement").waitFor();
       assert.equal(await page.locator("[data-test=aside-open]").count(), 0);   // no button in the header: the rail keeps its own
@@ -499,7 +532,7 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
       await page.locator("[data-test=metrics]").waitFor();
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");
       await fold.click();
-      await page.goto(`${BASE}/sessions`);   // another page with a rail: folded too, with its own sections, and after a reload
+      await page.goto(`${BASE}/observability/sessions`);   // another page with a rail: folded too, with its own sections, and after a reload
       await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Capacité" }).waitFor();
       await page.reload();
       await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Capacité" }).waitFor();
@@ -520,10 +553,10 @@ test("on a wide screen the page takes the whole main column, beside the sidebar 
     return main.right - document.querySelector(".page").getBoundingClientRect().right;
   });
   try {
-    await page.goto(`${BASE}/sessions/demo`);
+    await page.goto(`${BASE}/observability/sessions/demo`);
     await page.locator("[data-test=chat]").waitFor();
     assert.equal(await gap(), 0);
-    await page.goto(`${BASE}/sessions`);
+    await page.goto(`${BASE}/observability/sessions`);
     await page.locator("[data-test=capacity]").waitFor();
     assert.equal(await gap(), 0);
   } finally {
@@ -536,7 +569,7 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
   const rail = page.locator("[data-test=page-rail]");
   const open = page.locator("[data-test=aside-open]");
   try {
-    await page.goto(`${BASE}/sessions/demo`);
+    await page.goto(`${BASE}/observability/sessions/demo`);
     await page.locator("[data-test=chat]").waitFor();
     await rail.waitFor({ state: "hidden" });
     await open.click();
@@ -552,7 +585,7 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
     await rail.waitFor({ state: "visible" });
     await page.keyboard.press("Escape");
     await rail.waitFor({ state: "hidden" });
-    await page.goto(`${BASE}/sessions`);   // the index's rail too: the state of the sessions, in a panel
+    await page.goto(`${BASE}/observability/sessions`);   // the index's rail too: the state of the sessions, in a panel
     await open.waitFor();
     await rail.waitFor({ state: "hidden" });
     await open.click();
@@ -562,7 +595,7 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
   } finally {
     await page.setViewportSize({ width: 1200, height: 800 });
   }
-  await page.goto(`${BASE}/sessions/demo`);   // wide again: the rail is a column beside the chat, and no button
+  await page.goto(`${BASE}/observability/sessions/demo`);   // wide again: the rail is a column beside the chat, and no button
   await rail.waitFor({ state: "visible" });
   assert.equal(await open.count(), 0);
 });
@@ -605,7 +638,7 @@ test("the skin remembered before the split is read as the palette and the style 
   try {
     await context.addCookies([{ name: "debussy-skin", value: "partition", url: BASE }, { name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
     const old = await context.newPage();
-    await old.goto(`${BASE}/sessions`);
+    await old.goto(`${BASE}/observability/sessions`);
     await old.locator("#rail").waitFor();
     assert.equal(await old.evaluate(() => document.documentElement.dataset.palette), "partition");
     assert.equal(await old.evaluate(() => document.documentElement.dataset.style), "partition");
@@ -624,7 +657,7 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
   await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
   await page.click("button[type=submit]:has-text('Démarrer')");
-  await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);   // its page, by its id
+  await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);   // its page, by its id
   await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
   assert.match(await page.locator("nav.crumbs").innerText(), /session-[0-9a-f]+/);   // and the name the brick gave it
   assert.match(await page.locator("[data-test=env]").innerText(), /Opus 5\.5 · high/);   // asked opus: the model served and the effort are in the rail
@@ -663,7 +696,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
 
 test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
   await page.setViewportSize({ width: 600, height: 800 });
-  await page.goto(`${BASE}/sessions/mere?view=tree`);
+  await page.goto(`${BASE}/observability/sessions/mere?view=tree`);
   await page.locator("[data-test=tree]").waitFor();
   assert.equal(await page.locator("[data-test=link-panel]").isVisible(), false);
   await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
@@ -678,7 +711,7 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
 });
 
 test("the title is edited from the page header and the tree shows the new one", async () => {
-  await page.goto(`${BASE}/sessions/sous-a`);
+  await page.goto(`${BASE}/observability/sessions/sous-a`);
   assert.equal(await page.locator("[data-test=title-text]").innerText(), "Partie A : le store");
   await page.click("[data-test=title-edit]");
   await page.fill("[data-test=title-input]", "Partie A, revue");
@@ -702,7 +735,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
   assert.ok(total > 10);
   const rows = page.locator("[data-test=session-row]");
   const range = page.locator("[data-test=range]");
-  await page.goto(`${BASE}/sessions?size=10`);
+  await page.goto(`${BASE}/observability/sessions?size=10`);
   await range.waitFor();
   assert.equal((await range.innerText()).trim(), `1–10 sur ${total}`);
   assert.equal(await rows.count(), 10);
@@ -764,7 +797,7 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 
 test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", async () => {
   const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=search]").waitFor();
   await keys("g", "o");
   await page.waitForURL(/\/observability\/\w+$/);
@@ -794,7 +827,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await palette.waitFor({ state: "detached" });
   // « / » puts the focus on the page's search, where a key is a letter, not a command; ⌘B folds the sidebar, even there
   await keys("g", "s");
-  await page.waitForURL(/\/sessions/);
+  await page.waitForURL(/\/observability\/sessions/);
   const search = page.locator("[data-test=search]");
   await search.waitFor();   // the address changes before the page is drawn
   await keys("/");
@@ -819,7 +852,7 @@ const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title
 const crumbs = () => page.locator("nav[aria-label=\"Fil d'Ariane\"]");
 
 test("every card is explored from a tab of Observabilité, none at first", async () => {
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("#rail nav a:has-text('Observabilité')");
   await page.click("[data-test=tab-Cartes]");
   await page.waitForURL(/\/observability\/cards$/);
@@ -880,7 +913,7 @@ test("the sessions a card owns are in its rail", async () => {
   });
   assert.equal(r.status, 201);
   await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).click();
-  await page.waitForURL(/\/sessions\//);
+  await page.waitForURL(/\/observability\/sessions\//);
   // A session of a card is drawn under it, under its board: Board › Carte › Session, and the card's crumb leads back to it.
   await crumbs().locator("[aria-current=page]", { hasText: "orch-1" }).waitFor();
   // the page's own crumbs (Sessions › orch-1) stand until the card's trail is read, in the browser: wait for it, not for its name
@@ -1345,7 +1378,7 @@ test("a board without a card type takes no card: it asks its master for one", as
   await page.fill("[data-test=board-new-type-id]", "carte");
   await page.fill("[data-test=board-new-type-brief]", "De todo à todo.");
   await page.click("button:has-text('Demander au master')");
-  await page.waitForURL("**/sessions/**");
+  await page.waitForURL("**/observability/sessions/**");
   await said("De todo à todo.").first().waitFor();
 });
 
@@ -1763,7 +1796,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
   await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second sub-agent
-  await page.waitForURL((url) => /^\/sessions\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(first));   // another session, by its id
+  await page.waitForURL((url) => /^\/observability\/sessions\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(first));   // another session, by its id
   await said("Écris le README.").first().waitFor();
   await page.goto(`${BASE}/instance`);
   const rows = page.locator("[data-test=instance-session-row]");
@@ -1799,7 +1832,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   // a session of the instance on its shortcuts: told the console's commands and their keys, then what the Director writes
   await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
   await page.getByRole("button", { name: "Ouvrir la session" }).click();
-  await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);
+  await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
   await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
   await said("g p pour le board produit").first().waitFor();
 });
@@ -1813,7 +1846,7 @@ test("the header's card opens the machine's measures, and leads to its page", as
 });
 
 test("Observabilité opens on its tab Machine: the measures now and their history, which the pass began", async () => {
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("#rail nav a:has-text('Observabilité')");
   await page.waitForURL(/\/observability\/host$/);   // the page leads to its first tab
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
@@ -1863,7 +1896,7 @@ test("an icon sent from the page and a definition changed are announced, and the
 });
 
 test("the Organisation page, reached from the sidebar, draws the agents the core declares in its views, the one chosen kept", async () => {
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
   // its posts first: each board's Board Master, its agent and its share
@@ -1909,14 +1942,14 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.locator("[data-test=agent-learnings] [data-test=assignment-row]").first().waitFor();
   assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /hr-1/);
   // the learning is an assignment of the agent hr: its session says who speaks in it by its persona, not by a role
-  await page.goto(`${BASE}/sessions/hr-1`);
+  await page.goto(`${BASE}/observability/sessions/hr-1`);
   await page.locator("[data-test=meta]").waitFor();
   await page.locator("[data-test=meta]:not(:has-text('rôle'))").waitFor();   // read once the session is, so after it
   assert.match(await page.locator("[data-test=meta]").innerText(), /(^|\n)hr(\n|$)/);   // its own line, not « owner hr-1 »
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
   await page.waitForURL(/\/account$/);
   assert.match(await page.locator("[data-test=account-verdict]").innerText(), /Connecté : jean@example\.org/);
@@ -1944,7 +1977,7 @@ test("the account, reached from the sidebar's foot, is shown, expected, logged o
 });
 
 test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", async () => {
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   const card = page.locator("[data-test=quota-card]");
   await card.waitFor();
   assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
@@ -1968,7 +2001,7 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
 
 test("the cap on the runs at once is set from the Sessions' rail: with one place, a second message is held by CAPACITY, and raising the cap delivers it", async () => {
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs: the places are free
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   const cap = page.locator("[data-test=ceilings-cap]");
   await cap.waitFor();
   assert.equal((await cap.innerText()).trim(), "4");
@@ -2014,7 +2047,7 @@ test("the header's capacity card shows the runs over the cap on any page, and it
 });
 
 test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", async () => {
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=ceilings-budget]").fill("0.01");   // a cent: the fake claude's runs cost 0.03 each, the ones before count too
   await page.selectOption("[data-test=ceilings-period]", "week");
   await page.click("[data-test=ceilings-budget-set]");
@@ -2028,7 +2061,7 @@ test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, 
   assert.match(await page.locator("[data-test=capacity-budget]").innerText(), /budget \$\d+\.\d\d \/ \$0\.01 \(7 j\)/);
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=attention-budget]", { hasText: "Budget atteint : rien de nouveau ne démarre" }).waitFor({ timeout: 20000 });
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=ceilings-no-budget]");   // lifting it delivers what was held, and the line goes
   await page.locator("[data-test=capacity-budget]").waitFor({ state: "detached", timeout: 20000 });
   assert.equal((await (await gateway("/sessions/ceilings")).json()).budget_usd, null);
