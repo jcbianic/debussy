@@ -469,6 +469,7 @@ class TreeNode(View):
     started_at: str
     ended_at: str | None = None
     cost_usd: float = 0.0
+    tree_cost_usd: float = 0.0  # what this session and everything below it in the tree cost
     runs: list[TreeRun] = []
     link: int | None = None
 

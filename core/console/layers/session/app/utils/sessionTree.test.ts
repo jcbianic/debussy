@@ -6,7 +6,7 @@ import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, hm, pairCo
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({
-  title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: T(0), ended_at: null, cost_usd: 0, runs: [], link: null, ...o,
+  title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: T(0), ended_at: null, cost_usd: 0, tree_cost_usd: 0, runs: [], link: null, ...o,
 });
 const msg = (o: Partial<TreeMessage> & { id: number; sender: string; session: string; body: string; at: string }): TreeMessage => ({
   sender_name: o.sender, sender_run: null, run: 1, state: "delivered", delivered_at: o.at, link: null, ...o,
@@ -248,4 +248,10 @@ test("the panel is beside the diagram only when the tree is wide enough; the dia
   assert.equal(sequenceWidth(0), 0);
   assert.equal(sequenceWidth(BESIDE_MIN - 1), BESIDE_MIN - 1);
   assert.equal(sequenceWidth(1400), 1400 - 396);
+});
+
+test("a session's column says its own cost, and the cost of what is below it only when that is more", () => {
+  const t: Tree = { ...tree, sessions: [node({ id: "p", name: "p", cost_usd: 0.25, tree_cost_usd: 0.75 }), node({ id: "q", name: "q", cost_usd: 0.5, tree_cost_usd: 0.5 })], messages: [], links: [] };
+  const l = sequence(t, buildPairs(t));
+  assert.deepEqual(l.columns.map((c) => c.cost), ["", "$0.25 · sous-arbre $0.75", "$0.50"]);
 });
