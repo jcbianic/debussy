@@ -1,3 +1,4 @@
+import os
 import shutil
 import signal
 import socket
@@ -563,3 +564,64 @@ def test_switching_puts_the_console_built_aside_in_place_of_the_one_that_served(
 
 def test_nuxt_builds_where_it_is_told():
     assert "process.env.CONSOLE_OUTPUT_DIR" in (Path(stack.__file__).resolve().parents[2] / "console" / "nuxt.config.ts").read_text()
+
+
+# ---- the services of a start that was lost
+
+
+def test_listeners_finds_the_process_that_listens_on_a_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        assert os.getpid() in stack.listeners(sock.getsockname()[1])
+
+
+def test_nobody_is_found_on_a_port_nothing_listens_on():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    assert stack.listeners(port) == []
+
+
+def fake_proc(tmp_path, s, *, runtime=None, cwd=None):
+    """/proc as `orphans` reads it: pid 10 listens on the gateway port with `runtime` in its environment, pid 20 on the console's, in `cwd`."""
+    proc = tmp_path / "proc"
+    (proc / "10").mkdir(parents=True)
+    (proc / "10" / "environ").write_text(f"A=1\0DEBUSSY_RUNTIME={runtime or s.runtime}\0")
+    (proc / "20").mkdir()
+    (proc / "20" / "cwd").symlink_to(cwd or s.console_dir)
+    return proc
+
+
+def owners_of(s):
+    return lambda port: {s.gateway_port: [10], s.console_port: [20]}.get(port, [])
+
+
+def test_the_orphans_are_the_gateway_of_this_runtime_and_the_console_of_this_site(tmp_path):
+    s = settings(tmp_path)
+    assert stack.orphans(s, owners=owners_of(s), proc=fake_proc(tmp_path, s)) == [10, 20]
+
+
+def test_what_else_listens_on_those_ports_is_left_alone(tmp_path):
+    s = settings(tmp_path)
+    proc = fake_proc(tmp_path, s, runtime="/elsewhere", cwd=tmp_path)
+    assert stack.orphans(s, owners=owners_of(s), proc=proc) == []
+
+
+def test_reap_stops_the_orphans_by_their_process_group(tmp_path):
+    s, h, gone = settings(tmp_path), Host(alive={10, 20}), [10, 20]
+
+    def kill(pid, sig):
+        h.kill(pid, sig)
+
+    assert stack.reap(s, find=lambda _: [p for p in gone if p in h.alive], kill=kill, sleep=h.sleep) == [10, 20]
+    assert h.signals == [(10, signal.SIGTERM), (20, signal.SIGTERM)]
+
+
+def test_reap_kills_what_resists_and_does_nothing_without_orphans(tmp_path):
+    s, h = settings(tmp_path), Host(alive={10}, obeys=False)
+    clock = lambda: h.t  # noqa: E731
+    stack.reap(s, find=lambda _: [10], kill=h.kill, clock=clock, sleep=h.sleep, timeout=1)
+    assert h.signals == [(10, signal.SIGTERM), (10, signal.SIGKILL)]
+    h.signals.clear()
+    assert stack.reap(s, find=lambda _: [], kill=h.kill, sleep=h.sleep) == [] and h.signals == []

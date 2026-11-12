@@ -59,6 +59,8 @@ def start(
     if (pid := stack.running(s)) is not None:
         typer.echo(f"START: debussy is already up (pid {pid}); `debussy stop` stops it", err=True)
         raise typer.Exit(1)
+    if lost := stack.reap(s):  # a start that was killed leaves its services listening, with no pid file: stop them, then start
+        typer.echo(f"START: the services of a lost start were still listening (pids {', '.join(map(str, lost))}); stopped")
     i = settings.instance
     runs = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
     typer.echo(f"{runs} for {i.id} ({i.folder})" if i else runs)
@@ -67,7 +69,9 @@ def start(
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:
         return
-    previous = signal.signal(signal.SIGTERM, _as_ctrl_c)  # `debussy stop` (and systemd) stop it as Ctrl-C does
+    # `debussy stop` (SIGTERM, and systemd) and a closed terminal (SIGHUP) stop it as Ctrl-C does: the services, in their own sessions,
+    # would outlive a start that dies any other way
+    previous = {n: signal.signal(n, _as_ctrl_c) for n in (signal.SIGTERM, signal.SIGHUP)}
     try:
         st = wiring.stack(s)
         # until neither a restart nor an update is asked; the Director's key is made, or read, before each start of the gateway
@@ -80,7 +84,8 @@ def start(
             typer.echo(_ports_line(s))
             rebuild = False
     finally:
-        signal.signal(signal.SIGTERM, previous)
+        for n, h in previous.items():
+            signal.signal(n, h)
 
 
 def _site(settings: Settings, gateway: int | None, console: int | None) -> stack.Site:
@@ -237,4 +242,7 @@ def stop() -> None:
     except stack.StartError as e:
         typer.echo(f"STOP: {e}", err=True)
         raise typer.Exit(1) from None
+    if pid is None and (lost := stack.reap(s)):
+        typer.echo(f"stopped the orphaned services of a lost start (pids {', '.join(map(str, lost))})")
+        return
     typer.echo("debussy is not running" if pid is None else f"stopped (pid {pid})")

@@ -441,3 +441,65 @@ def _tail(path: Path, lines: int = 15) -> str:
         return "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
     except OSError:
         return ""
+
+
+def listeners(port: int, proc: Path = Path("/proc")) -> list[int]:
+    """The pids (of this user) that listen on the TCP `port` of this host: the socket inodes `proc/net/tcp*` lists in LISTEN state, found
+    again among the descriptors of each process. Linux only; elsewhere, or unreadable, nobody."""
+    inodes: set[str] = set()
+    for table in ("tcp", "tcp6"):
+        with contextlib.suppress(OSError):
+            for row in (proc / "net" / table).read_text().splitlines()[1:]:
+                f = row.split()
+                if len(f) > 9 and f[3] == "0A" and int(f[1].rsplit(":", 1)[1], 16) == port:
+                    inodes.add(f[9])
+    found: list[int] = []
+    if not inodes:
+        return found
+    for entry in proc.iterdir():
+        if not entry.name.isdecimal():
+            continue
+        with contextlib.suppress(OSError):
+            if any(os.readlink(fd) in {f"socket:[{i}]" for i in inodes} for fd in (entry / "fd").iterdir()):
+                found.append(int(entry.name))
+    return found
+
+
+def orphans(s: Site, *, owners: Callable[[int], list[int]] = listeners, proc: Path = Path("/proc")) -> list[int]:
+    """The services of a `debussy start` that is gone (killed, its terminal closed), still listening where Debussy would: the gateway
+    that has this runtime (its environment) and the console that runs in this site's console folder (its working directory). Whatever
+    else listens on those ports is not ours, and is left alone."""
+    out: list[int] = []
+    for pid in owners(s.gateway_port):
+        with contextlib.suppress(OSError):
+            if f"DEBUSSY_RUNTIME={s.runtime}" in (proc / str(pid) / "environ").read_text().split("\0"):
+                out.append(pid)
+    for pid in owners(s.console_port):
+        with contextlib.suppress(OSError):
+            if Path(os.readlink(proc / str(pid) / "cwd")) == s.console_dir:
+                out.append(pid)
+    return out
+
+
+def reap(
+    s: Site,
+    *,
+    find: Callable[[Site], list[int]] = orphans,
+    kill: Kill = os.killpg,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    timeout: float = 10.0,
+) -> list[int]:
+    """Stop the orphaned services of a lost `debussy start` (`orphans`): SIGTERM to each one's process group (they lead their own
+    session), SIGKILL after `timeout` seconds. The pids stopped; none when nothing was left."""
+    pids = find(s)
+    for pid in pids:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            kill(pid, signal.SIGTERM)
+    deadline = clock() + timeout
+    while find(s) and clock() < deadline:
+        sleep(0.2)
+    for pid in find(s):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            kill(pid, signal.SIGKILL)
+    return pids
