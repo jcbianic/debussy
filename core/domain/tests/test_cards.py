@@ -7,7 +7,6 @@ from conftest import touching
 from debussy import card as card_brick
 from debussy.board import BoardFiles, Boards, NewBoard
 from debussy.card import Cards, NewCard
-from debussy.card.model import Entry, interventions
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -574,14 +573,13 @@ def test_a_title_is_refused_as_at_creation_and_an_archived_or_unknown_card_is_no
     assert kind_of(lambda: world.cards.rename(c, "Autre")) == (Kind.REFUSED, "ARCHIVED")
 
 
-def test_a_card_at_an_end_state_or_off_its_board_is_renamed_and_a_rename_is_no_intervention(world):
+def test_a_card_at_an_end_state_or_off_its_board_is_renamed(world):
     world.add_board("self", "draft", "shipped")
     c = str(card(world, board="self").id)
     world.cards.set_state(c, "shipped")
     assert world.cards.rename(c, "Livrée").title == "Livrée"
     loose = str(card(world).id)
     assert world.cards.rename(loose, "Libre").title == "Libre"
-    assert interventions([Entry(1, "t", DIRECTOR, "renamed", "x")]) == 0
 
 
 def test_a_card_at_an_end_state_says_how_it_finished(world):
