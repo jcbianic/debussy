@@ -175,16 +175,37 @@ class Written(View):
 
 
 class Comment(BaseModel):
-    """A comment on a capture deposited on a card (its line in the journal)."""
+    """A comment on a capture deposited on a card (its line in the journal): a text, a verdict (`validated`, the Director's alone), or both."""
 
     artifact: int
-    text: str = Field(min_length=1)
+    text: str = ""
+    validated: bool = False
 
 
 class Commented(View):
-    """A comment written in the journal, and what telling the card's orchestrator came to (as `Answered`)."""
+    """Comments written in the journal (one line each: what each says, per capture), and what telling the card's orchestrator came to (as `Answered`)."""
 
     text: str
+    count: int = 1
+    told: str = ""
+    why: str = ""
+
+
+class ReviewComment(BaseModel):
+    """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
+    `old`: what was removed), and the comment."""
+
+    path: str = Field(min_length=1)
+    line: int = Field(ge=1)
+    side: Literal["new", "old"] = "new"
+    text: str = Field(min_length=1)
+
+
+class Reviewed(View):
+    """A review written in the journal (`count` comments), and what telling the card's orchestrator came to, once for all of them
+    (as `Answered`)."""
+
+    count: int
     told: str = ""
     why: str = ""
 
@@ -237,9 +258,10 @@ class QuestionView(View):
 
 
 class CommentView(View):
-    """A comment on a capture: its text, when and by whom."""
+    """A comment on a capture: its text (empty on a bare verdict), whether it validates the capture's key and config, when and by whom."""
 
     text: str
+    validated: bool = False
     at: str
     actor: str
     actor_name: str
@@ -273,12 +295,13 @@ class ArtifactView(View):
 
 class ProofView(View):
     """What a version proves, for one key in one config: the key's label (the description of its latest capture) and what to expect of
-    it, its config (`axis=value,…`), the last capture of each side (None: missing)."""
+    it, its config (`axis=value,…`), the last capture of each side (None: missing), and whether the Director validated it at this commit."""
 
     key: str
     label: str
     expect: str
     config: str = ""
+    validated: bool = False
     before: ArtifactView | None = None
     after: ArtifactView | None = None
 
@@ -307,6 +330,7 @@ class VersionView(View):
     decision: DecisionTaken | None = None
     commit: str = ""  # captures: the commit the version is (full hash) and its date; empty on a version from before
     commit_at: str = ""
+    validated: int = 0  # captures: how many of its keys and configs the Director validated at this commit
     proofs: list[
         ProofView
     ] = []  # captures: what the version proves, key by key and config by config, each with its two sides (a missing side is None)
@@ -505,25 +529,50 @@ class CardDetail(View):
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
 
 
-class CardChange(View):
-    """A file one of the card's sessions changed (the session's own `ChangeView`, said with its session): its lines added and removed,
-    the run that touched it last, and its diff."""
+class DiffRow(View):
+    """A line of a file's diff, addressable: `old` and `new` are its numbers on each side (None where it has none: a hunk header has
+    neither, an addition no `old`, a removal no `new`); `text` is the line without its marker, a hunk header whole."""
 
-    session: str
-    session_name: str
+    kind: Literal["hunk", "add", "del", "ctx"]
+    old: int | None
+    new: int | None
+    text: str
+
+
+class DiffComment(View):
+    """A comment of a review on a line of a file's diff, as the card shows it: where, what, when and by whom. `anchor` is the line's
+    text when it was made; `outdated`: that line is no longer in the diff read now (the branch moved), so it is shown at the file's end."""
+
+    line: int
+    side: Literal["new", "old"]
+    text: str
+    at: str
+    actor: str
+    actor_name: str
+    anchor: str
+    outdated: bool
+
+
+class CardChange(View):
+    """A file the card's branch changed: its lines added and removed, its rows, whether they were cut (the first 400 are kept), and the
+    comments of the reviews made on its lines."""
+
     path: str
     kind: Literal["edit", "write"]
     added: int
     removed: int
-    run: int
-    diff: list[str]
+    rows: list[DiffRow]
+    truncated: bool
+    comments: list[DiffComment] = []
 
 
 class CardDiff(View):
-    """What a card's sessions changed (`Cards.diff`): the files of its assignments' sessions, of those it owns directly and of what they
-    delegated, the oldest session first. Dearer than `get` (it reads each session's stream), so it is read apart."""
+    """What a card's branch changed (`Cards.diff`): its files, read from the clone of the card's board. `branch` is the branch read,
+    empty when the card has none (or its board or clone cannot say): then there is nothing to review. Dearer than `get` (it asks
+    `git`), so it is read apart."""
 
     card: int
+    branch: str = ""
     files: list[CardChange] = []
 
 
