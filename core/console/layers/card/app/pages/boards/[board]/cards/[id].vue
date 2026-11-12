@@ -4,7 +4,7 @@
 // journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, its facts, its state, its
 // orchestrator, its sessions and a way to archive it (or to unarchive it). A card that is not this board's is led to its page. It
 // alone reads and acts (useCardPage); the components present.
-definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "id" }] });
+definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "id" }], commands: CARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
@@ -38,8 +38,8 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       v-model:who="who" v-model:message="message" v-model:files="files" :detail="data" :timeline="timeline" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
       :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :replying="replying.busy.value" :reply-failure="replying.failure.value" :chat="chat" :tree="tree" :unread="unread" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
-      :changes="diff.files.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value"
-      @tab="setTab" @tell="tell" @focus="setFocus" @decide="decide" @answer="answer" @reply="reply" @comment="comment" @older="older" @links="links.read" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+      :changes="diff.files.value" :changes-file="diff.selected.value" :changes-branch="diff.branch.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value" :review="diff.queue.value" :reviewing="diff.sending.value" :review-failure="diff.sendFailure.value"
+      @tab="setTab" @file="diff.select" @review="diff.enqueue" @send-review="diff.send" @discard-review="diff.discard" @amend-review="diff.amend" @tell="tell" @focus="setFocus" @decide="decide" @answer="answer" @reply="reply" @comment="comment" @older="older" @links="links.read" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     />
     <template #rail>
       <CardRail

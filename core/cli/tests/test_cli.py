@@ -120,6 +120,30 @@ def test_show_prints_the_result_and_every_run(world, cli, spawn):
     assert "--- result\nle résultat" in out and f"run 1 {t.run} done" in out
 
 
+def test_show_prints_each_run_s_cost_by_model_estimated_ones_marked(world, cli, spawn):
+    t = spawn()
+    world.agent.served(t.run, "claude-opus-5-5", 0.6)
+    world.agent.served(t.run, "claude-haiku-5-5", 0.1)
+    world.agent.finish(t.run, cost=0.7)
+    world.sessions.sweep()
+    assert "claude-opus-5-5 $0.6 claude-haiku-5-5 $0.1" in cli("session", "show", "--name", "alpha", "--runs").output
+    u = spawn("beta")
+    world.agent.finish(u.run, cost=0.2)  # no `modelUsage`: the model asked for stands in
+    world.sessions.sweep()
+    assert "~sonnet $0.2" in cli("session", "show", "--name", "beta", "--runs").output
+
+
+def test_costs_splits_what_an_owner_s_sessions_cost_by_model(world, cli, spawn):
+    t = spawn("alpha", owner="ticket:1")
+    world.agent.served(t.run, "claude-opus-5-5", 0.6)
+    world.agent.finish(t.run, cost=0.6)
+    world.sessions.sweep()
+    out = cli("session", "costs", "--owner", "ticket:1").output
+    assert "total $0.60" in out and "opus $0.60" in out and "claude-opus-5-5 $0.60" in out
+    assert json.loads(cli("session", "costs", "--owner", "ticket:1", "--json").output)["models"][0]["family"] == "opus"
+    assert cli("session", "costs").exit_code == 2
+
+
 def test_show_steps_and_json(world, cli, spawn):
     t = spawn("a")
     world.agent.say(t.run, "je travaille")
@@ -526,23 +550,7 @@ def test_update_steps_never_rewrite_a_lockfile_and_build_for_the_gateway(monkeyp
     assert "--frozen-lockfile" in install.argv and build.env == {"CONSOLE_CORE_URL": s.gateway_url}
 
 
-def test_test_runs_every_check_in_order_on_the_terminal(tmp_path, verb, FakeStack):
-    (tmp_path / "core" / "console" / "node_modules").mkdir(parents=True)
-    fake = FakeStack()
-    r = verb(fake, "test")
-    names = ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e"]
-    assert r.exit_code == 0 and fake.calls == [("run, to the terminal", names)] and "all 9 checks passed" in r.output
-
-
-def test_test_installs_the_console_first_when_it_was_never_installed(verb, FakeStack):
-    fake = FakeStack()
-    verb(fake, "test")
-    assert fake.calls[0][1][0] == "install"
-
-
-def test_a_failing_check_is_exit_1_and_named(verb, FakeStack):
-    r = verb(FakeStack(fail="mypy failed (exit 1)"), "test")
-    assert r.exit_code == 1 and "TEST: mypy failed (exit 1)" in r.output
+# `debussy test`'s steps, their precedence, the queue and its failures: cli/tests/test_checkout.py
 
 
 def test_the_help_lists_the_verbs_of_no_brick(cli):
@@ -605,6 +613,7 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, cli, sp
     assert lines[2].startswith("│  └─ rev") and "checker" in lines[2] and "↓1 ↑0" in lines[2]
     assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
     assert lines[4] == "-- 4 sessions, 5 runs, $0.50, 4 running"
+    assert "$0.50 (tree $0.50)" in lines[1] and "$0.00 (tree $0.50)" in lines[0]  # alone, then with what is below
 
 
 def test_tree_links_prints_each_link_then_what_is_outside(world, cli, spawn):
@@ -814,7 +823,6 @@ def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout
     assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
     r = installed_verb(FakeStack(), "update", "apply")
     assert r.exit_code == 1 and "installed, not checked out" in r.output
-    assert installed_verb(FakeStack(), "test").exit_code == 1
 
 
 # ---- creating an instance: `debussy instance init`, and `debussy start` where there is none

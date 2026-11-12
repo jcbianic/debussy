@@ -428,7 +428,7 @@ class Routine:
 
 @dataclass(frozen=True)
 class Preset:
-    """A named set of settings of a board's pace (ADR 0053), applied at once: the board's `capacity` (None: not named, 0: no limit),
+    """A named set of settings of a board's pace (ADR 0054), applied at once: the board's `capacity` (None: not named, 0: no limit),
     the capacity of the states it names (`states`; 0 lifts it) and, when `paused` is not None, the states paused: the others resumed."""
 
     id: str
@@ -444,6 +444,19 @@ class Preset:
             and all(by_state.get(s, 0) == n for s, n in self.states)
             and (self.paused is None or set(self.paused) == set(paused))
         )
+
+
+@dataclass(frozen=True)
+class TestStep:
+    """One step of the suite `debussy test` runs for the board's cards (ADR 0052, D7): `argv`, its command split like a shell would and run
+    without one, in `cwd` (relative to the repository's root, empty: the root); `heavy`: it goes through the queue."""
+
+    __test__ = False  # not a test of pytest's
+
+    id: str
+    argv: tuple[str, ...]
+    cwd: str = ""
+    heavy: bool = False
 
 
 @dataclass(frozen=True)
@@ -467,9 +480,10 @@ class Definition:
     # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
-    presets: tuple[Preset, ...] = ()  # the named sets of settings of its pace the Director applies (ADR 0053)
+    presets: tuple[Preset, ...] = ()  # the named sets of settings of its pace the Director applies (ADR 0054)
     watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
+    tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
 
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""

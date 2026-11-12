@@ -87,3 +87,12 @@
 .agent-talk__body .chat { flex: 1; height: auto; min-height: 0; }
 .agent-talk__start { display: flex; flex-direction: column; gap: 14px; }
 .agent-talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+
+/* AgentCosts: the figures of what a session costs, then its distribution and its evolution, a section each. */
+.agent-costs { display: flex; flex-direction: column; gap: 20px; }
+.agent-costs__tiles { grid-template-columns: repeat(4, 1fr); }
+.agent-costs__head { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
+.agent-costs__window { display: flex; justify-content: flex-end; }
+/* The delegations' cost: what the agent's own sessions cost and what it delegated, then each agent delegated to. */
+.agent-costs__delegations { display: flex; flex-direction: column; gap: 12px; }
+.agent-costs__delegations-tiles { grid-template-columns: repeat(2, 1fr); }

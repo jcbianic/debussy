@@ -1,4 +1,4 @@
-"""A board's presets (ADR 0053): named sets of settings its file declares, applied at once to what the ledger keeps of its pace."""
+"""A board's presets (ADR 0054): named sets of settings its file declares, applied at once to what the ledger keeps of its pace."""
 
 import pytest
 from pydantic import ValidationError

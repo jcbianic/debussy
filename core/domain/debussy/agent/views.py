@@ -459,6 +459,75 @@ class PostComparison(View):
     agents: list[ComparedAgent] = []
 
 
+class CostBin(View):
+    """A bar of the histogram of what a session costs: from `low` to `high` (USD; `high` counts in the last bar only), `count` sessions."""
+
+    low: float
+    high: float
+    count: int
+
+
+class SessionCosts(View):
+    """What a session of an agent costs, over the sessions of the window: their number, mean, median, p90 (USD) and the bars of their histogram."""
+
+    count: int
+    mean_usd: float
+    median_usd: float
+    p90_usd: float
+    histogram: list[CostBin]
+
+    @classmethod
+    def of(cls, x: d.Distribution) -> SessionCosts:
+        return cls.model_validate(x)
+
+
+class CostDay(View):
+    """A day of the series: the sessions that started that day (`YYYY-MM-DD`) and what they cost together (USD)."""
+
+    day: str
+    sessions: int
+    cost_usd: float
+
+    @classmethod
+    def of(cls, x: d.Day) -> CostDay:
+        return cls.model_validate(x)
+
+
+class DelegatedCosts(View):
+    """What the delegations given to one agent cost an agent (USD): how many, the cost of their trees together and on average, and the
+    share (0 to 1) of what the agent cost in all."""
+
+    agent: str
+    agent_name: str
+    count: int
+    cost_usd: float
+    mean_usd: float
+    share: float
+
+    @classmethod
+    def of(cls, x: d.Delegated, names: Mapping[str, str]) -> DelegatedCosts:
+        return cls(
+            agent=x.agent, agent_name=names.get(x.agent, x.agent), count=x.count, cost_usd=x.cost_usd, mean_usd=x.mean_usd, share=x.share
+        )
+
+
+class AgentCosts(View):
+    """What an agent's sessions cost, as `Assignments.costs` answers it: the window it read (`since`, `until`: days; `since` empty when
+    it began with the first session), the version it was filtered to (None: all), the distribution and the series; then what the agent
+    cost in all: its own sessions (`own_usd`) and its delegations (`delegated_usd`, by agent delegated to in `delegations`, each tree
+    whole: what it delegated in its turn is in it)."""
+
+    agent: str
+    version: int | None = None
+    since: str
+    until: str
+    sessions: SessionCosts
+    series: list[CostDay]
+    own_usd: float
+    delegated_usd: float
+    delegations: list[DelegatedCosts]
+
+
 class AgentComparisons(View):
     """The agents of each post an agent holds compared, as `Assignments.compared` answers them."""
 

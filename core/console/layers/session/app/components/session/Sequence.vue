@@ -15,11 +15,12 @@ const emit = defineEmits<{ select: [pair: number, item: string] }>();
         <marker id="seq-result" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="seq__head" d="M0 4L4 0L8 4L4 8z" /></marker>
       </defs>
       <g v-for="c in layout.columns" :key="c.id" :data-hue="c.hue" :data-test="`column`">
-        <line class="seq__life" :x1="c.x" :x2="c.x" y1="64" :y2="layout.height" />
-        <rect class="seq__head-box" :x="c.x - layout.colWidth / 2 + 8" y="6" :width="layout.colWidth - 16" height="52" rx="3" />
+        <line class="seq__life" :x1="c.x" :x2="c.x" y1="70" :y2="layout.height" />
+        <rect class="seq__head-box" :x="c.x - layout.colWidth / 2 + 8" y="6" :width="layout.colWidth - 16" height="64" rx="3" />
         <text class="seq__name" :x="c.x" y="24" text-anchor="middle">{{ c.name }}</text>
         <text class="seq__role" :x="c.x" y="37" text-anchor="middle">{{ c.hue === "director" ? "humain" : c.role }}</text>
         <text class="seq__sub" :x="c.x" y="49" text-anchor="middle">{{ c.head }}<title>{{ c.title }}</title></text>
+        <text v-if="c.cost" class="seq__cost" :x="c.x" y="61" text-anchor="middle">{{ c.cost }}</text>
       </g>
       <g v-for="(b, i) in layout.bars" :key="`bar-${i}`" :data-hue="layout.columns.find((c) => c.id === b.session)?.hue">
         <rect class="seq__bar" :data-open="b.open || undefined" :x="b.x - 6" :y="b.y1" width="12" :height="Math.max(6, b.y2 - b.y1)" rx="2" />

@@ -34,7 +34,7 @@ _Avoid_: Backend, business layer
 
 **Brick**:
 A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*,
-*Agent*, *Board*, *Card*, *Lane*, *Host* and *Account*. Every instance has every brick. French: *brique*.
+*Agent*, *Board*, *Card*, *Lane*, *Host*, *Queue* and *Account*. Every instance has every brick. French: *brique*.
 _Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
 
 **Edge**:
@@ -306,6 +306,27 @@ How full a session's context may get before its assignment is relieved or starts
 window: the instance's, a model's over it, a post's over both (ADR 0042). French: *seuil*.
 _Avoid_: Limit, quota (the account's), capacity (a host's, a board's)
 
+### Queue
+
+**Queue**:
+The line of the long commands an instance's sessions and its Director ask to run (`pnpm e2e`, `debussy test`, a build), as its brick holds
+it: each waits its turn, runs when a place is free, and is kept with its output and its return code. It names no brick: its owners are
+opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0052). Declared, never proven: nothing stops a session from running
+a command itself (ADR 0018). French: *file*.
+_Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at once; a board's and Session's are theirs)
+
+**Job**:
+One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
+`expired`), when it was asked, started and ended, its return code. French: *travail*.
+_Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
+
+### Test step
+
+**Test step**:
+One command of the suite `debussy test` runs for a board's cards, declared in the board's file (`[[test]]`: an id, the command, its folder in the repository, whether it is
+**heavy**), run in order, the first failure stopping the suite. A heavy step goes through the queue, as a job. French: *étape de test*.
+_Avoid_: Check (the checkout's own, in `debussy test`'s default), job (what a heavy step becomes in the queue)
+
 ### Host
 
 **Host**:
@@ -337,7 +358,7 @@ _Avoid_: Ticket, task, issue, proposal
 **Own card**:
 The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
 delegate's (`--owner card:12`). A session writes on its own card alone: any other write verb (`state`, `type`, `archive`, `artifact`,
-`decide`, `write`, `answer`, `comment`, `tell`, `relaunch`, `progress`) is refused (`NOT_YOURS`, exit 3), and nothing is written in the
+`decide`, `write`, `answer`, `comment`, `review`, `tell`, `relaunch`, `progress`) is refused (`NOT_YOURS`, exit 3), and nothing is written in the
 refused card's journal. Reading any card, and creating or arming one, stay free; the Director, the engine and a session that belongs to
 no card (a master, an agent under a lane) are not held to one. Declared, never proven (ADR 0018, 0047): it guards against a mistake.
 French: *carte propre*.
@@ -414,6 +435,14 @@ orchestrator; it is a text, a verdict (`validated`, the Director's alone, for th
 and the Director sends several at once, all or none, told in one message. It moves nothing. French: *captures*, *clé*, *config*,
 *côté*, *commentaire*, *retour*, *valider*.
 _Avoid_: Screenshot set, proof, evidence
+
+**Review comment**:
+A comment on one line of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
+(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the line's text and the branch's last
+commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
+orchestrator in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
+activity. French: *commentaire de revue*, *revue*, *ancre*, *côté*.
+_Avoid_: Annotation, inline comment, code review (a verdict)
 
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
@@ -498,7 +527,7 @@ those that were keep their places, and the others wait in its line until it is r
 _Avoid_: Limit, quota (the account's), WIP
 
 **Preset**:
-A named set of a board's pace settings, declared in its file (`[[presets]]`) and applied at once (ADR 0053): the board's capacity, the
+A named set of a board's pace settings, declared in its file (`[[presets]]`) and applied at once (ADR 0054): the board's capacity, the
 capacity of the states it names and the states paused (the others resumed). It is complete on what it names and leaves the rest, the
 board's own pause included; applying it writes the machine's settings, never the file, and the ledger keeps only the last one applied,
 which the board shows as *modified* once a setting it names has moved. French: *preset*.

@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
-from debussy.session.model import Event, Listed, Message, Owner, Period, Run, SessionEntry
+from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -133,6 +133,13 @@ SCHEMA_V8 = """
 SCHEMA_V9 = """
     ALTER TABLE session_ceilings ADD COLUMN budget_usd REAL CHECK (budget_usd > 0);
     ALTER TABLE session_ceilings ADD COLUMN budget_period TEXT CHECK (budget_period IN ('day', 'week', 'month'));
+"""
+
+# 46. a run's cost by model: what each model served of it, written when the run ends and its `result` says it (`modelUsage`).
+SCHEMA_V10 = """
+    CREATE TABLE run_models (
+      run_id TEXT NOT NULL REFERENCES runs(id), model TEXT NOT NULL, cost_usd REAL NOT NULL,
+      input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (run_id, model));
 """
 
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
@@ -444,6 +451,36 @@ class SessionStore:
 
     def save_run(self, r: Run) -> None:
         self._db.execute(*_insert("runs", _row(r), upsert=True))
+
+    def save_run_models(self, run: str, served: Iterable[ModelUsage]) -> None:
+        """What each model served of this run, written once it has ended (a second write replaces the first)."""
+        self._db.execute("DELETE FROM run_models WHERE run_id=?", (run,))
+        for u in served:
+            self._db.execute("INSERT INTO run_models VALUES (?, ?, ?, ?, ?)", (run, u.model, u.cost_usd, u.input_tokens, u.output_tokens))
+
+    def served(self, runs: Iterable[str]) -> dict[str, list[ModelUsage]]:
+        """What each of these runs says its models served (a run that did not say is left out)."""
+        rows = self._db.execute(
+            "SELECT run_id, model, cost_usd, input_tokens, output_tokens FROM run_models"
+            " WHERE run_id IN (SELECT value FROM json_each(?)) ORDER BY run_id, model",
+            (json.dumps(sorted(set(runs))),),
+        )
+        found: dict[str, list[ModelUsage]] = {}
+        for r in rows:
+            found.setdefault(r["run_id"], []).append(ModelUsage(r["model"], r["cost_usd"], r["input_tokens"], r["output_tokens"]))
+        return found
+
+    def runs_below(self, owners: tuple[Owner, ...]) -> list[tuple[Run, str]]:
+        """The runs of the sessions these owners hold and of every session below them, each with the model its session asked for."""
+        rows = self._db.execute(
+            "WITH RECURSIVE t(id, depth) AS (SELECT s.id, 0 FROM sessions s"
+            f" WHERE (s.owner_kind, s.owner_ref) IN {_PAIRS}"
+            " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+            " SELECT r.*, s.model AS asked FROM (SELECT DISTINCT id FROM t) u JOIN sessions s ON s.id=u.id JOIN runs r ON r.session_id=s.id"
+            " ORDER BY r.started_at, r.id",
+            (json.dumps([[o.kind, o.ref] for o in owners]),),
+        )
+        return [(_load(Run, r), r["asked"]) for r in rows]
 
     # ------------------------------------------------------------------------------------------------------------- messages
 

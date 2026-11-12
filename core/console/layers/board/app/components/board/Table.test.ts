@@ -7,7 +7,7 @@ import Table from "./Table.vue";
 const board = (id: string, name: string, problem = ""): BoardView => ({
   id, name, description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", requester_name: "director", start: "todo",
   states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "", end: "success", fold: false, master: null, demandable: [] }],
-  columns: [], types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  columns: [], types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem, icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 });
 
 test("a board's row shows its states in order, its id links to its configuration, and a click on the row selects it", async () => {
@@ -32,4 +32,11 @@ test("a board whose definition no longer reads keeps its row, which says so and 
   assert.equal(row!.querySelector("[data-test=board-unreadable]")!.textContent, "définition illisible");
   (row!.querySelector(".board-states") as HTMLElement).click();
   assert.deepEqual(emitted.select, [["vieux"]]);
+});
+
+test("only the instance's own board wears the « self » capsule, beside its name", async () => {
+  const { findAll } = await mount(Table, { boards: [board("a", "A"), { ...board("self", "Soi"), is_self: true }] });
+  const [a, self] = findAll("[data-test=board-row]");
+  assert.equal(a!.querySelector("[data-test=board-self]"), null);
+  assert.equal(self!.querySelector("[data-test=board-self]")!.textContent, "self");
 });
