@@ -441,7 +441,22 @@ class _Reader:
         watch = self.watch(data["watch"]) if "watch" in data else None
         tests = self.tests(data.get("test", []))
         return Definition(
-            name, cards, columns, description, master, repository, icon, color, is_self, activity, agents, lanes, routines, watch, model, tests
+            name,
+            cards,
+            columns,
+            description,
+            master,
+            repository,
+            icon,
+            color,
+            is_self,
+            activity,
+            agents,
+            lanes,
+            routines,
+            watch,
+            model,
+            tests,
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
