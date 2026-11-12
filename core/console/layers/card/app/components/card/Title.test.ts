@@ -137,6 +137,8 @@ test("a send that went through closes it and the focus returns to the pencil; a 
   assert.match(why.textContent!, /titre invalide/);
   assert.equal(field(m), input);
   assert.equal(input.value, "x");
+  await nextTick();
+  assert.ok(document.activeElement === input, "the field takes the focus back, to correct the title from the keyboard");
   await m.set({ busy: true, failure: "" });
   await m.set({ title: "x", busy: false });
   await nextTick(); await nextTick();
@@ -153,5 +155,31 @@ test("an editor open on an archived card closes: there is nothing to rename", as
   await edit(m);
   await m.set({ editable: false });
   assert.equal(field(m), null);
+  m.unmount();
+});
+
+test("the why of a refused send is shown for that send alone: not again when the editor is opened anew", async () => {
+  const m = await mount(Title, base);
+  const input = await edit(m);
+  input.value = "x";
+  input.dispatchEvent(new Event("input"));
+  await m.set({ busy: true });
+  await m.set({ busy: false, failure: "titre invalide : il ne peut pas être vide" });
+  assert.notEqual(m.find("[role=alert]"), null);
+  key(input, "Escape");
+  await nextTick(); await nextTick();
+  await edit(m);
+  assert.equal(m.find("[role=alert]"), null, "the page still holds the old failure; the editor must not show it");
+  m.unmount();
+});
+
+test("an Enter that ends a composition (IME) sends nothing", async () => {
+  const m = await mount(Title, base);
+  const input = await edit(m);
+  input.value = "Un titre";
+  input.dispatchEvent(new Event("input"));
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+  assert.equal(m.emitted.rename, undefined);
+  assert.notEqual(field(m), null);
   m.unmount();
 });

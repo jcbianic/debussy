@@ -10,9 +10,11 @@ const pencil = ref<HTMLButtonElement | null>(null);
 const field = ref<HTMLInputElement | null>(null);
 const editing = ref(false);
 const draft = ref("");
+const refused = ref(false);   // the why on show is that of the send this editor made: the page keeps it until the next send
 
 async function open() {
   draft.value = props.title;
+  refused.value = false;
   editing.value = true;
   await nextTick();
   field.value?.focus();
@@ -37,7 +39,13 @@ function left(e: FocusEvent) {
 }
 const typed = (e: KeyboardEvent, act: () => void) => { if (!e.isComposing) act(); };
 
-watch(() => props.busy, (now, before) => { if (before && !now && !props.failure && editing.value) void close(); });
+watch(() => props.busy, async (now, before) => {
+  if (!before || now || !editing.value) return;
+  if (!props.failure) return void close();
+  refused.value = true;
+  await nextTick();   // the field was off while it went, and lost the focus: it takes it back, to correct the title
+  field.value?.focus();
+});
 watch(() => props.editable, (now) => { if (!now) editing.value = false; });
 </script>
 
@@ -50,7 +58,7 @@ watch(() => props.editable, (now) => { if (!now) editing.value = false; });
       >
       <UButton icon="i-lucide-check" size="xs" aria-label="Enregistrer le titre" :disabled="busy" data-test="card-title-save" @mousedown.prevent @click="send" />
       <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" aria-label="Annuler" :disabled="busy" data-test="card-title-cancel" @mousedown.prevent @click="close" />
-      <span v-if="failure" class="card-title__why" role="alert">{{ failure }}</span>
+      <span v-if="failure && refused" class="card-title__why" role="alert">{{ failure }}</span>
     </span>
     <template v-else>
       <span data-test="card-title">{{ title }}</span>
