@@ -141,11 +141,14 @@ const layerCalls = {
 /** Where the console builds a session's page: the only file allowed to write its path. */
 export const SESSION_PATH_HOME = "layers/session/app/utils/sessions.ts";
 
+/** The prefixes of a session's page, the current one and the old one (redirected, but a link written by hand to it would be unguarded). */
+const SESSION_PATHS = ["/observability/sessions/", "/sessions/"];
+
 const sessionLink = {
   meta: { type: "problem", docs: { description: "a session's page is sessionPath(session): its link follows its id, never its name" }, schema: [],
     messages: { path: "a session's page is `sessionPath(session)`: its link follows its id, never its name, which archiving frees (docs/GLOSSARY.md, « Party »)" } },
   create(context) {
-    const check = (node, text) => { if (typeof text === "string" && text.startsWith("/sessions/")) context.report({ node, messageId: "path" }); };
+    const check = (node, text) => { if (typeof text === "string" && SESSION_PATHS.some((p) => text.startsWith(p))) context.report({ node, messageId: "path" }); };
     const script = {
       Literal: (node) => check(node, node.value),
       TemplateLiteral: (node) => check(node, node.quasis[0]?.value.cooked),

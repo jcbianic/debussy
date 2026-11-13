@@ -3,10 +3,16 @@
 // a way to search, filter, sort, change page, create one; on the right the rail: the state of the sessions, or the preview of the one
 // chosen. What it shows (search, status, archived, order, page, size) is in the URL: it can be shared, reloaded. It alone speaks to the
 // brick's composables; the session/ components only show and emit.
-import { SESSIONS_COMMANDS } from "../../utils/sessions";
+import { SESSIONS_COMMANDS } from "../../../utils/sessions";
 
-definePageMeta({ crumbs: [{ label: "Sessions" }], commands: SESSIONS_COMMANDS });
-useHead({ title: "Sessions" });
+definePageMeta({
+  crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Sessions" }],
+  commands: SESSIONS_COMMANDS,
+  observability: { label: "Sessions", order: 0, command: "go.sessions", keys: ["g s"] },   // `go.sessions`, `g s`: what the instance's [shortcuts] already name
+});
+useHead({ title: "Sessions · Observabilité" });
+const tabs = useObservabilityTabs();
+const counts = useObservabilityCounts();
 
 const table = useSessionTable();
 const { listing, rows, total, bounds, error, state, text, open, subs, selected } = table;
@@ -30,11 +36,12 @@ async function create() {
 
 <template>
   <AppPage :rail-label="selected ? 'Aperçu de la session' : 'État des sessions'">
-    <template #title>Sessions</template>
+    <template #title>Observabilité</template>
     <template #actions>
       <SessionNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
     </template>
 
+    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="listing">
       <SessionFilters v-model:query="text" :status="state.status" :archived="state.archived" @update:status="table.setStatus" @update:archived="table.setArchived" />

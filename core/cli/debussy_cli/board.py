@@ -28,8 +28,9 @@
         a line of the board's journal, signed by who writes it: what its master sees or decides, what the Director notes
     debussy board tell --id ID (--prompt-file F | TEXT…)
         say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
-    debussy board designate --id ID [--path PATH] [--json]
-        the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
+    debussy board designate --id ID [--path PATH] [--repository RID] [--json]
+        the path of the clone of the board's repository (--repository: its id in the board; default: the default one) on this machine,
+        absolute; without --path, none: Debussy's, in the instance's runtime
     debussy board queue-share --id ID [--value N] [--json]      how many of the board's jobs the queue lets run at once (0: none); the Director's
     debussy board capacity --id ID [--state S] [--value N] [--pause | --resume] [--json]
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
@@ -47,10 +48,13 @@
     debussy board routine on|off --id ID --routine R [--json]
         the routine switched on again, or off, on this machine: off, the pass opens none of its cards; kept by the ledger, never in the
         board's file
-    debussy board clone --id ID [--json]
-        the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
-    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S] [--json]
-        one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of its repository by their
+    debussy board clone --id ID [--repository RID] [--json]
+        the clone of the board's repository (--repository: its id; default: the default one) made where it belongs, if no git clone is
+        there: `git clone` of it (exit 3 when git fails, or when the folder Debussy made is a clone of another repository)
+    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S]
+                        [--repository RID] [--json]
+        one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of one of its repositories (--repository:
+        its id in the board; default: the default one; exit 2 for one it does not have) by their
         filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
         one of the board's issue groups removed
@@ -80,6 +84,7 @@ from debussy.board import (
     FileView,
     GroupIssues,
     IssueGroups,
+    IssueGroupView,
     NewBoard,
     NewType,
     PresetView,
@@ -136,8 +141,17 @@ def board_text(b: BoardView) -> str:
     if b.activity.first != AWAITS or b.activity.late:
         late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
         lines.append(f"activity: {b.activity.first} first{late}")
-    lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
-    lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
+    lines += [
+        f"repository {r.repository} (the instance's Product)"
+        if r.product
+        else f"repository {r.id} {r.repository}" + (" (default)" if r.default else "") + (f": {r.role}" if r.role else "")
+        for r in b.repositories
+    ]
+    if not b.repositories:
+        lines.append("repository none")
+    if b.migration:
+        lines.append(migration_text(b.migration))
+    lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
         agents = ", ".join(h.agent for h in b.watch.master.agents)
@@ -149,8 +163,13 @@ def board_text(b: BoardView) -> str:
     return "\n".join(lines)
 
 
+def group_repository(g: IssueGroupView) -> str:
+    """Whose issues a group reads, said when it is not the default repository's."""
+    return f" (repository {g.repository})" if g.connected else ""
+
+
 def groups_text(x: IssueGroups) -> str:
-    return "\n".join([f"{g.id} « {g.label} »: {g.criteria}" for g in x.groups] or [f"{x.board}: no issue group"])
+    return "\n".join([f"{g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in x.groups] or [f"{x.board}: no issue group"])
 
 
 def type_lines(t: CardTypeView) -> list[str]:
@@ -176,11 +195,13 @@ def line_text(x: BoardLineView) -> str:
     return f"{x.at}  {x.actor_name:<20} {x.kind:<8} {' '.join(x.text.split())}".rstrip()
 
 
-def clone_text(c: CloneView) -> str:
+def clone_text(c: CloneView, named: bool = False) -> str:
+    """A clone on a line; `named`: it says whose repository it is (a board with several)."""
+    of = f" {c.repository}" if named and c.repository else ""
     if not c.path:
-        return "clone: nowhere (no instance, no path designated)"
+        return f"clone{of}: nowhere (no instance, no path designated)"
     whose = "designated" if c.designated else "Debussy's"
-    return f"clone {c.path} ({whose}): {'cloned' if c.present else 'not cloned yet'}"
+    return f"clone{of} {c.path} ({whose}): {'cloned' if c.present else 'not cloned yet'}"
 
 
 @app.command()
@@ -190,7 +211,12 @@ def create(
     name: Annotated[str, typer.Option(help="Its name (default: the id).")] = "",
     brief: Annotated[str, typer.Option(help="What the board is for: its states, what it takes to enter them…")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
-    repository: Annotated[str, typer.Option(help="The repository its cards move forward, owner/name (default: the Product).")] = "",
+    repository: Annotated[
+        str,
+        typer.Option(
+            help="The repository its cards move forward, owner/name (default: the Product); its file gets it as its default `[[repositories]]`."
+        ),
+    ] = "",
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: Debussy's, in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
@@ -202,6 +228,11 @@ def create(
     output(told, as_json, lambda t: f"creating {req.id.strip()}: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
 
 
+def migration_text(migration: str) -> str:
+    """What a file that still says `[board] repository` is to say instead."""
+    return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
+
+
 @app.command()
 @guarded
 def check(file: File = None, as_json: Json = False) -> None:
@@ -209,7 +240,13 @@ def check(file: File = None, as_json: Json = False) -> None:
     if file is None:
         raise invalid("FILE", "give --file")
     text = read_text(file)
-    output(wiring.debussy().boards.check(text), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
+    output(
+        wiring.debussy().boards.check(text),
+        as_json,
+        lambda c: (
+            f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})" + (f"\n{migration_text(c.migration)}" if c.migration else "")
+        ),
+    )
 
 
 @app.command()
@@ -238,7 +275,7 @@ def show(
     def text(d: BoardDetail) -> str:
         if definition:
             return d.definition.rstrip()
-        lines = [board_text(d.board), clone_text(d.clone)]
+        lines = [board_text(d.board), *(clone_text(c, len(d.clones) > 1) for c in d.clones)]
         if d.board.master is None:
             lines.append("master: no master (master = false)")
         else:
@@ -370,11 +407,16 @@ def note(
 def designate(
     id: Id = "",
     path: Annotated[str, typer.Option(help="The path of its clone, absolute (without: Debussy's, in the runtime).")] = "",
+    repository: Annotated[str, typer.Option(help="The id of the repository (default: the board's default one).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Designate the path of a board's clone on this machine."""
+    """Designate the path of the clone of a board's repository on this machine."""
     debussy = wiring.debussy()
-    output(debussy.boards.designate(_needed(id), path, caller_of(debussy)), as_json, clone_text)
+    output(
+        debussy.boards.designate(_needed(id), path, caller_of(debussy), repository),
+        as_json,
+        lambda c: clone_text(c, bool(repository)),
+    )
 
 
 @app.command()
@@ -529,10 +571,14 @@ def routine_off(id: Id = "", routine: Routine = "", as_json: Json = False) -> No
 
 @app.command("clone")
 @guarded
-def clone_(id: Id = "", as_json: Json = False) -> None:
-    """Make a board's clone where it belongs, if it is not there yet."""
+def clone_(
+    id: Id = "",
+    repository: Annotated[str, typer.Option(help="The id of the repository (default: the board's default one).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Make the clone of a board's repository where it belongs, if it is not there yet."""
     debussy = wiring.debussy()
-    output(debussy.boards.clone(_needed(id), caller_of(debussy)), as_json, clone_text)
+    output(debussy.boards.clone(_needed(id), caller_of(debussy), repository), as_json, lambda c: clone_text(c, bool(repository)))
 
 
 Group = Annotated[str, typer.Option("--group", help="The issue group, by id (a word).")]
@@ -550,11 +596,22 @@ def group(
     status: Annotated[
         str, typer.Option(help="The status their GitHub Project gives them, shown first in the arming dialog (default: none).")
     ] = "",
+    repository: Annotated[
+        str, typer.Option(help="The id of the board's repository whose issues it reads (default: the default one).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups (a new one, or its filters): a card may be armed from its issues."""
     req = GroupIssues.model_validate(
-        {"id": group, "label": label, "state": state, "assignee": assignee, "milestone": milestone, "status": status}
+        {
+            "id": group,
+            "label": label,
+            "state": state,
+            "assignee": assignee,
+            "milestone": milestone,
+            "status": status,
+            "repository": repository,
+        }
     )
     debussy = wiring.debussy()
     output(debussy.boards.group(_needed(id), req, caller_of(debussy)), as_json, groups_text)

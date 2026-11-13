@@ -226,6 +226,15 @@ def _described(id: str, d: Definition) -> list[str]:
     lines = [f"## Le board « {d.name} » (`{id}`)"]
     if d.description:
         lines += [d.description]
+    if d.migration:
+        lines += [
+            "",
+            f"Son fichier `boards/{id}.toml` dit encore `repository` dans `[board]` : il est à migrer. Retire cette clé et écris à la place :",
+            "",
+            d.migration.rstrip(),
+            "",
+            f"Puis `debussy board check --file boards/{id}.toml`, et commite.",
+        ]
     lines += ["", "Ses états, dans l'ordre :"]
     for s in d.cards.states:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
@@ -387,9 +396,9 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             "## Ce que le Directeur veut",
             brief.strip() or f"Un board « {name} » : pars de l'exemple ci-dessous et ajuste-le à son nom.",
             "",
-            f'Son dépôt : `{repository}` ; écris `repository = "{repository}"` dans `[board]`.'
+            f'Son dépôt : `{repository}` ; écris un `[[repositories]]` à `default = true` : `id = "…"` (un mot), `repository = "{repository}"`.'
             if repository
-            else "Son dépôt est le Product de l'instance : n'écris pas `repository`.",
+            else "Son dépôt est le Product de l'instance : n'écris aucun `[[repositories]]`.",
             "",
             "Donne-lui une allure dans `[board]`, une icône (`icon`) et une couleur (`color`) qui disent ce qu'il fait et le distinguent des"
             " autres boards de l'instance (les fichiers de `boards/`) : le Directeur le repère d'un coup d'œil dans la console.",
