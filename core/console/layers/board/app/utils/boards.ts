@@ -100,6 +100,9 @@ export function boardRepositoryFacts(b: BoardView): { label: string; value: stri
   }));
 }
 
+/** The repository a board's cards move forward first (owner/name); empty when there is none. */
+export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
+
 /** The board's clone in words: who put it where it is, and whether it is made. */
 export function boardCloneText(c: BoardClone): string {
   if (!c.path) return "nulle part : désignez un chemin";
