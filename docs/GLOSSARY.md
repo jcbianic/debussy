@@ -354,7 +354,8 @@ _Avoid_: Gauge (what draws it), health
 A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on and its
 **type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), the **issue** it was **armed** from, if any (fixed), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
-what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
+what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
+`card-<n>` exists (in the clone of each, ADR 0055): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
@@ -629,7 +630,7 @@ _Avoid_: Checkout, workspace (a session's), worktree
 A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0055): an **id** (a word, unique in the board),
 its `owner/name`, a **role** (what is found in it, one line, for the agents) and whether it is the board's default one. The **default
 repository** is the one a board's cards move forward first, its lanes' and the one meant when none is named: exactly one when the file declares
-any, else the instance's **Product**. The others are its **connected repositories**. The former `[board] repository = "owner/name"` is
+any, else the instance's **Product**. The others are its **connected repositories**: a card's orchestrator is told where each one's clone is, and its diff reads the branch `card-<n>` in each clone that is there. The former `[board] repository = "owner/name"` is
 read as the default repository alone, and said to be migrated. French: *dépôt*, *dépôt par défaut*, *dépôt connecté*.
 _Avoid_: Project, module (a repository of the instance's Product is not a repository of a board's), source
 
