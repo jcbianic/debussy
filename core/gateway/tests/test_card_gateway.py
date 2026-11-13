@@ -327,6 +327,18 @@ def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
     assert (past.status_code, past.json()["code"]) == (422, "COMMENT_LINE")
     assert client.post("/cards/1/comments", json={"artifact": n, "line": -1, "text": "x"}).status_code == 422
 
+def test_a_card_is_renamed_through_its_route_and_refused_when_invalid_unknown_or_archived(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Idée", "board": "self"})
+    got = client.post("/cards/1/title", json={"title": "Un titre précis"})
+    assert got.status_code == 200 and got.json()["title"] == "Un titre précis"
+    assert [(x["kind"], x["actor"]) for x in client.get("/cards/1").json()["journal"]][-1] == ("renamed", "director")
+    assert client.post("/cards/1/title", json={"title": ""}).status_code == 422
+    assert client.post("/cards/1/title", json={"title": "x" * 121}).status_code == 422
+    assert client.post("/cards/9/title", json={"title": "Autre"}).status_code == 404
+    client.post("/cards/1/archive")
+    assert client.post("/cards/1/title", json={"title": "Autre"}).status_code == 409
+
 
 def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture_is_404(client, world, tmp_path):
     world.define(

@@ -455,6 +455,18 @@ def type_(
 
 @app.command()
 @guarded
+def rename(
+    id: Id = "",
+    title: Annotated[str, typer.Option("--title", help="The new title: one line, 120 characters at most.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Change a card's title; the journal keeps the old one and says who renamed it. Its number, branch and orchestrator stay."""
+    debussy = wiring.debussy()
+    output(debussy.cards.rename(_needed(id), title, caller_of(debussy)), as_json, lambda c: f"renamed {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
 def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Archive a card: out of the default lists and off its board, kept with its journal, which says who and why."""
     debussy = wiring.debussy()
