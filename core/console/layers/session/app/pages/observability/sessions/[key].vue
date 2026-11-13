@@ -4,9 +4,9 @@
 // the input to write: even archived, a session wakes up), and the session's tree (its root and every sub-session: the sequence of the
 // messages and, beside it, the chosen link word for word: SessionTreeView). It alone reads and acts; the components
 // present.
-import { SESSION_COMMANDS, type SessionTab } from "../../utils/sessions";
+import { SESSION_COMMANDS, type SessionTab } from "../../../utils/sessions";
 
-definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Sessions", to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
 const route = useRoute();
 const router = useRouter();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix

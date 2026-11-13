@@ -86,6 +86,6 @@ test("a session started opens its page, and the draft is cleared", async () => {
   await settle();
   assert.deepEqual(gateway.to("POST /api/instance/sessions")[0]!.body, { text: "regarde le dépôt" });
   assert.equal(result.draft.value, "");
-  assert.deepEqual(nuxt.navigations, ["/sessions/s%207"]);
+  assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%207"]);
   await unmount();
 });
