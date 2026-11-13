@@ -1,0 +1,54 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ref } from "vue";
+import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
+import { detail, FRAMING, PR } from "../../test/fixtures.ts";
+import { useCardArtifactPage } from "./useCardArtifactPage.ts";
+
+startEach(import.meta.url);
+
+const card = detail({ groups: [{ label: "Cadrage", types: [FRAMING, PR] }], board_name: "Le Flux" });
+
+test("the version asked for is read from its type's shelf; an older one says so; an unknown one is none", async () => {
+  gateway.on("GET /api/cards/1", card);
+  gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage v2");
+  const n = ref(2);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), n));
+  await settle();
+  assert.equal(result.version.value?.n, 2);
+  assert.equal(result.latest.value, true);
+  assert.equal(result.deposit.value?.id, 5);
+  assert.equal(result.texts.value[5], "# Cadrage v2");
+  n.value = 1;
+  assert.equal(result.latest.value, false);
+  n.value = 9;
+  assert.equal(result.version.value, undefined);
+  assert.equal(result.deposit.value, undefined);
+  await unmount();
+});
+
+test("?f= chooses the file of a version, and choosing one keeps the rest of the address", async () => {
+  gateway.on("GET /api/cards/1", card);
+  gateway.on("GET /api/cards/1/artifacts/5", "x");
+  gateway.on("GET /api/cards/1/artifacts/8", "y");
+  const two = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [FRAMING.versions[1]!.deposits[0]!, { ...FRAMING.versions[1]!.deposits[0]!, id: 8, name: "annexe.md" }] }] };
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Cadrage", types: [two] }] }));
+  nuxt.route.query = { vue: "framing", f: "8" };
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.equal(result.deposit.value?.id, 8);
+  await result.select(5);
+  assert.deepEqual(nuxt.navigations.at(-1), { query: { vue: "framing", f: "5" } });
+  await unmount();
+});
+
+test("a link has no text to read, and the trail ends on the card with the tab", async () => {
+  gateway.on("GET /api/cards/1", card);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("pr"), ref(1)));
+  await settle();
+  assert.deepEqual(result.texts.value, {});
+  assert.equal(gateway.calls.filter((c) => c.path.includes("/artifacts/")).length, 0);
+  assert.deepEqual(result.crumbs.value?.slice(-2), [{ label: "La PR", to: "/boards/self/cards/1?vue=pr" }, { label: "version 1" }]);
+  assert.equal(result.back.value, "/boards/self/cards/1?vue=pr");
+  await unmount();
+});
