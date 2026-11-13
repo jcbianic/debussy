@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardArtifactCrumbs, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
@@ -372,6 +372,12 @@ test("card commands declare card.artifact.open with f, given only with an act", 
   assert.equal(cardActs(undefined, open)["card.artifact.open"], open);
 });
 
-test("a file and captures have a page of their own; a link, a prototype and a questionnaire keep their tab", () => {
-  assert.deepEqual(["file", "captures", "link", "prototype", "questionnaire"].map((form) => cardArtifactHasPage({ form })), [true, true, false, false, false]);
+test("every form has a page of its own but a link, which only points elsewhere", () => {
+  assert.deepEqual(["file", "captures", "link", "prototype", "questionnaire"].map((form) => cardArtifactHasPage({ form })), [true, true, false, true, true]);
+});
+
+test("drafts are read back whole or not at all: what is not sound is left out", () => {
+  const ok = { answers: { 7: { mobile: { option: "keep", other: false, note: "" }, bad: { option: 1 } } }, captures: { "board|mobile": { artifact: 4, validated: true, text: "" }, nope: { artifact: "4" } } };
+  assert.deepEqual(cardDraftsRead(JSON.stringify(ok)), { answers: { 7: { mobile: ok.answers[7].mobile } }, captures: { "board|mobile": ok.captures["board|mobile"] } });
+  for (const raw of [null, "not json", "[]", "3", JSON.stringify({ answers: 1, captures: [] })]) assert.deepEqual(cardDraftsRead(raw), { answers: {}, captures: {} });
 });

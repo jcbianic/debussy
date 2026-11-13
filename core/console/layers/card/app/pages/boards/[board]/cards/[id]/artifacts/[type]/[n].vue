@@ -8,7 +8,7 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back } = page;
+const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, frame, proposal, dropPrototype, sendPrototype } = page;
 await page.ready;
 useCrumbs(() => crumbs.value);
 if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardArtifactPath(data.value.card, type.value, n.value), { replace: true });
@@ -25,7 +25,12 @@ useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version 
         <span v-if="version?.commit || deposit.commit" data-test="artifact-commit">{{ (version?.commit || deposit.commit).slice(0, 7) }}</span>
       </BaseMeta>
     </template>
-    <CardArtifactPage :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts" @file="select" />
+    <CardArtifactPage
+      v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
+      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value"
+      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value"
+      @file="select" @answer="answer" @comment="comment" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+    />
     <template #rail>
       <BaseFold title="Retour" icon="i-lucide-arrow-left">
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" label="Retour à la carte" data-test="artifact-back" />
