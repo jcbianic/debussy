@@ -379,6 +379,54 @@ def test_a_bad_relief_is_invalid_and_says_where(tmp_path, table):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "relief" in e.value.why
 
 
+def test_without_an_archive_table_the_instance_reads_as_before_and_archives_nothing(tmp_path):
+    assert read(define(tmp_path)).archive is None
+
+
+@pytest.mark.parametrize(
+    ("after", "minutes"), [(None, 7 * 24 * 60), ("30m", 30), ("2h", 120), ("14d", 14 * 24 * 60), ("365d", 365 * 24 * 60)]
+)
+def test_the_archive_table_names_the_archivist_and_how_long_a_finished_card_waits(tmp_path, after, minutes):
+    text = TOML + '[archive]\nagent = "nadia"\n' + (f'after = "{after}"\n' if after else "")
+    a = read(define(tmp_path, text)).archive
+    assert a is not None and (a.agent, a.after) == (
+        "nadia",
+        minutes,
+    )  # a week when it says none, beyond master_after's week when it says so
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "archive = 3",
+        "[archive]\nafter = '7d'",  # no agent
+        "[archive]\nagent = ''",
+        "[archive]\nagent = 'Nadia Z'",
+        "[archive]\nagent = 4",
+        "[archive]\nagent = 'nadia'\nafter = 7",
+        "[archive]\nagent = 'nadia'\nafter = '0m'",
+        "[archive]\nagent = 'nadia'\nafter = '366d'",
+        "[archive]\nagent = 'nadia'\nafter = '7 days'",
+        "[archive]\nagent = 'nadia'\nprune = 'yes'",
+        "[archive]\nagent = 'nadia'\nprune = 1",
+        "[archive]\nagent = 'nadia'\nkeep = true",  # an unknown key
+    ],
+)
+def test_a_bad_archive_is_invalid_and_says_where(tmp_path, table):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive" in e.value.why
+
+
+def test_pruning_is_opt_in_and_a_boolean(tmp_path):
+    off, on = (read(define(tmp_path, TOML + f'[archive]\nagent = "nadia"\n{more}')).archive for more in ("", "prune = true\n"))
+    assert off is not None and on is not None and (off.prune, on.prune) == (False, True)
+
+
+def test_the_archive_is_the_engine_s_not_the_console_s(tmp_path):
+    assert "archive" not in read(define(tmp_path, TOML + '[archive]\nagent = "nadia"\n')).model_dump()
+
+
 def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
     made = init(tmp_path / "a", "Acme", "acme/app", debussy="0.0.0", upstream="u")
     text = (made.instance.folder / "boards" / "meta.toml").read_text(encoding="utf-8")

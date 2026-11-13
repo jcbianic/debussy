@@ -129,7 +129,7 @@ runtime de l'instance (`<runtime>/clones/<id>`). Le chemin désigné est propre 
 (`board_clones`, une ligne par id, posée dès la demande, avant que le board existe), pas dans le fichier versionné. Le clone est fait
 à la demande (`debussy board clone`, le bouton « Cloner »), verrou relâché ; un échec de git est un refus (409, sortie 3). Les
 sessions des cartes y travailleront quand elles existeront ; aujourd'hui, l'auteur et le master travaillent dans le dépôt de
-l'instance. *Amendé par l'ADR 0055 : un board a des dépôts, un par défaut ; ce qui précède vaut pour le dépôt par défaut.*
+l'instance. *Amendé par l'ADR 0056 : un board a des dépôts, un par défaut ; ce qui précède vaut pour le dépôt par défaut.*
 
 ## Amendement (2026-11-09, le Directeur : « on aura la plupart du temps trois colonnes, tu peux prévoir un rail à droite rétractable »)
 

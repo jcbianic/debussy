@@ -25,7 +25,7 @@ from debussy.board import (
 )
 from debussy.card import stats as st
 from debussy.card import timeline as tl
-from debussy.card.model import CardEntry, Part, issue_url
+from debussy.card.model import CardEntry, Entry, Part, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -291,6 +291,16 @@ class ArtifactView(View):
     commit: str = ""
     commit_at: str = ""
     comments: list[CommentView] = []
+    pruned: bool = False  # its file was dropped by pruning (`Cards.prune`): its line stays, there is nothing to open
+
+
+class Pruned(View):
+    """What `Cards.prune` did: the lines of the artifacts whose files it dropped, and those of earlier versions it kept because the Director
+    commented them."""
+
+    card: int
+    dropped: list[int]
+    kept: list[int]
 
 
 class ProofView(View):
@@ -450,6 +460,21 @@ class ArtifactFile(View):
     form: str
 
 
+class RecapView(View):
+    """The recap a finished card keeps (`Cards.recap_of`): the file's text, the archivist's words then Debussy's figures, when it was
+    written and by whom (a party, as every view shows one). The last one written stands."""
+
+    card: int
+    text: str
+    at: str
+    by: str
+    by_name: str
+
+    @classmethod
+    def of(cls, card: int, text: str, line: Entry, names: Mapping[str, str]) -> RecapView:
+        return cls(card=card, text=text, at=line.at, by=key(line.actor), by_name=shown(line.actor, names))
+
+
 class LinkState(View):
     """What GitHub says now of the link deposited at line `id` of a card's journal (`Cards.links`): `state` open, merged or closed, `title`
     its title, both empty when it cannot be said (not a pull request, no `gh`); `pull` whether the link is a pull request of GitHub, said
@@ -527,6 +552,7 @@ class CardDetail(View):
     waited: int = 0
     ask_steps: list[StepView] = []  # the steps a demand may aim at (ahead on its type's path, applying demands): what the console offers
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
+    recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
 
 
 class DiffRow(View):

@@ -122,7 +122,7 @@ name = "A brick's pure rules that read a brick below touch no file, no process, 
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["debussy.agent.identity", "debussy.agent.views", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
-    "debussy.card.views", "debussy.lane.views", "debussy.instance.attention"]
+    "debussy.card.recap", "debussy.card.prune", "debussy.card.views", "debussy.lane.views", "debussy.instance.attention"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",

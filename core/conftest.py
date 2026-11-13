@@ -22,6 +22,7 @@ from debussy.build import Debussy, waking
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
+from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane import Lanes
@@ -294,6 +295,7 @@ class World:
         self.groups: tuple[
             tuple[str, tuple[str, ...]], ...
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
+        self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids"):
@@ -306,6 +308,7 @@ class World:
             cwd=str(self.folder.parent),
             instance="Test",
             product="acme/produit",
+            archive=lambda: self.archive,
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
             cards=commands_on_board,

@@ -1,10 +1,10 @@
-# ADR 0055 — Un board a des dépôts : une liste `[[repositories]]`, un dépôt par défaut
+# ADR 0056 — Un board a des dépôts : une liste `[[repositories]]`, un dépôt par défaut
 
 **Statut** : proposé (2026-11-12), en attente de la confirmation du Directeur. Vient de la carte 69 : un produit en deux dépôts (l'app et
 l'API, le code et la doc) oblige aujourd'hui à deux boards, donc deux jeux de colonnes, deux capacités, deux files d'attention, pour un
 seul flux. Amende l'ADR 0017 (A6 : « un board a un dépôt et un clone ») et l'ADR 0024 (D7 : la lane et sa branche vivent dans le
 dépôt du board). Cette ADR est livrée en tranches (cadrage de la carte 69) ; la première pose la forme du fichier et sa lecture. Le
-numéro 0045, prévu par le plan, était déjà pris (le prototype) ; le suivant libre est 0055.
+numéro 0045, prévu par le plan, était déjà pris (le prototype) ; le suivant libre est 0056.
 
 ## Les décisions
 
