@@ -420,10 +420,11 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   await page.locator("[data-test=runnav]").waitFor();
   await hydrated();   // the bar is drawn by the server: a click before the page is hydrated does nothing
   const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
-  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 3");   // the bottom is the last run
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 3");   // the bottom is the last run
   assert.ok(await gap() < 40, "the latest message is at the bottom");
-  await page.locator("[data-test=runnav]").getByRole("button", { name: /run 1/ }).click();
-  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 1");
+  await page.locator("[data-test=runnav] .runnav__now").click();
+  await page.locator("[data-test=runnav] [role=option]").last().click();   // the list is newest first: the last is run 1
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 1");
 });
 
 test("the rail says where the session works, how full its context is, its permissions and its skills", async () => {
@@ -926,18 +927,19 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
-  assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
-  const clamp = page.locator("[data-test=card-brief]");   // markdown, held to a fixed height, unfolded by its button
-  assert.equal(await clamp.locator("h4", { hasText: "Détails" }).count(), 1);
-  assert.equal(await clamp.locator("li strong").count(), 10);
-  const folded = (await clamp.locator(".clamp__box").boundingBox()).height;
-  assert.ok(folded < 200);
+  const toggle = page.locator("[data-test=card-brief-toggle]");   // folded to a line by default, kept for the viewer
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
+  assert.match(await toggle.innerText(), /Description\s+Une page qui liste les cartes\./);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-1-folded.png") });   // for a demo, not a check
-  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Tout afficher" }).click();
-  assert.ok((await clamp.locator(".clamp__box").boundingBox()).height > folded + 100);
+  await toggle.click();
+  const brief = page.locator("[data-test=card-brief]");
+  assert.match(await brief.innerText(), /Une page qui liste les cartes\.\nEt une autre/);
+  assert.equal(await brief.locator("h4", { hasText: "Détails" }).count(), 1);
+  assert.equal(await brief.locator("li strong").count(), 10);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-2-unfolded.png") });
-  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Réduire" }).click();
-  assert.equal((await clamp.locator(".clamp__box").boundingBox()).height, folded);
+  await toggle.click();
+  assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
@@ -1829,6 +1831,7 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   const card = page.url().split("/").at(-1);
   assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");
   assert.equal(await page.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
+  await page.locator("[data-test=card-brief-toggle]").click();   // the description is folded by default
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
   await page.goto(`${BASE}/boards/produit`);
   await page.click("[data-test=board-arm]");
@@ -2893,8 +2896,8 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
     assert.ok(m.scroll <= m.window, `${width}×${height}: the page is ${m.scroll} px tall in a window of ${m.window}`);
     assert.ok(m.thread.scrollHeight > m.thread.clientHeight, `${width}×${height}: the thread does not scroll by itself`);
     assert.ok(m.tell <= m.window, `${width}×${height}: the composer ends at ${m.tell}, out of the window`);
-    // The brief unfolded scrolls by itself, and does not push the composer out.
-    const toggle = page.locator("[data-test=card-brief] [data-test=clamp-toggle]");
+    // The brief unfolded does not push the composer out.
+    const toggle = page.locator("[data-test=card-brief-toggle]");
     if (await toggle.count()) {
       await toggle.click();
       const open = await measure();
