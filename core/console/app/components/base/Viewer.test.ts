@@ -42,27 +42,14 @@ test("a key typed in a field is left to the field", async () => {
   assert.equal(emitted.step, undefined);
 });
 
-test("it goes full screen, from the button or the f key; the browser's own exit is followed", async () => {
+test("it has no full screen button or key: the page of an artifact is the large view", async () => {
   const { find } = await mount(Viewer);
   const root = find("[data-test=viewer]") as HTMLElement;
   let asked = 0;
   root.requestFullscreen = () => { asked++; return Promise.resolve(); };
-  click(find("[data-test=viewer-full]"));
+  assert.equal(find("[data-test=viewer-full]"), null);
   key(root, "f");
-  assert.equal(asked, 2);
-  Object.defineProperty(document, "fullscreenElement", { value: root, configurable: true });
-  document.dispatchEvent(new Event("fullscreenchange"));
-  await Promise.resolve();
-  assert.equal(root.getAttribute("data-full"), "true");
-  assert.equal(find("[data-test=viewer-full]")!.textContent!.trim(), "Quitter le plein écran");
-  let left = 0;
-  document.exitFullscreen = () => { left++; return Promise.resolve(); };
-  click(find("[data-test=viewer-full]"));
-  assert.equal(left, 1);
-  Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
-  document.dispatchEvent(new Event("fullscreenchange"));
-  await Promise.resolve();
-  assert.equal(root.getAttribute("data-full"), null);
+  assert.equal(asked, 0);
 });
 
 test("it takes the focus on opening when asked, so the arrows work without a click", async () => {

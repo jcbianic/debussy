@@ -132,29 +132,6 @@ test("with no capture deposited it says so, and a refusal is shown", async () =>
   assert.match(withPlan.find("[data-test=card-captures]")!.textContent!, /pas de capture/);
 });
 
-test("the captures go full screen, from the button or the f key, and say so; the browser's own exit is followed", async () => {
-  const { find } = await mount(Captures, props);
-  const root = find("[data-test=card-captures]") as HTMLElement;
-  let asked = 0;
-  root.requestFullscreen = () => { asked++; return Promise.resolve(); };
-  click(find("[data-test=viewer-full]"));
-  root.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true }));
-  assert.equal(asked, 2);
-  Object.defineProperty(document, "fullscreenElement", { value: root, configurable: true });
-  document.dispatchEvent(new Event("fullscreenchange"));
-  await Promise.resolve();
-  assert.equal(root.getAttribute("data-full"), "true");
-  assert.equal(find("[data-test=viewer-full]")!.textContent!.trim(), "Quitter le plein écran");
-  let left = 0;
-  document.exitFullscreen = () => { left++; return Promise.resolve(); };
-  click(find("[data-test=viewer-full]"));
-  assert.equal(left, 1);
-  Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
-  document.dispatchEvent(new Event("fullscreenchange"));
-  await Promise.resolve();
-  assert.equal(root.getAttribute("data-full"), null);
-});
-
 const two = { ...props, shelf: CAPTURES_AT_COMMITS };
 const button = (findAll: (s: string) => Element[], label: string) => findAll(".segmented button").find((b) => b.textContent === label) ?? null;
 

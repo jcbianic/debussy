@@ -2,7 +2,7 @@
 // A type of artifact on a card: its versions, the newest open and the older ones folded, each with its deposits (an image drawn, a
 // text shown as it is once the page has read it, a markdown formatted unless its source is asked for, a diff tinted, a prototype played in its own frame, any file opened; a link as a
 // row, with what GitHub says of it once the page has read it), and the decision that closed it with its note; the current one
-// says when a decision awaits on it. A click on an image opens the version's images in a BaseViewer (zoom, full screen, a step to the next).
+// says when a decision awaits on it. A click on an image opens the version's images in a BaseViewer (zoom, a step to the next).
 import type { CardArtifact, CardLinkState, CardShelf } from "../../utils/cards";
 
 defineProps<{ shelf: CardShelf; card: number; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>> }>();

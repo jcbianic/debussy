@@ -232,7 +232,7 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-awaiting:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
 
 /* CardCaptures: a proof plan's keys, one click apart; a key's two sides, side by side or stacked, each under a band of its own colour
-   that says its ref (zoomed and taken full screen by the BaseViewer around it); a comment under each side. */
+   that says its ref (zoomed by the BaseViewer around it); a comment under each side. */
 .card-captures__keys, .card-captures__configs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-key, .card-config { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; cursor: pointer; }
 .card-key small { margin-left: 4px; color: var(--sk-warn); }
@@ -268,7 +268,6 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-queue { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--sk-ink2); font-size: 13px; }
 .card-comments__new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
-.viewer[data-full] .card-shot__stage { max-height: calc(100vh - 260px); }
 
 /* CardTimeline: the journal told as time, as the V4 drew it. Three parts: the work full (the accent), the Director's wait hatched
    (his colour), the system dotted. Where the time went, in a box; then the frieze of the states, a node each on a line, a bar as long
