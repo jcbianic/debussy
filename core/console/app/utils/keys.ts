@@ -23,14 +23,16 @@ export interface Command extends CommandSpec { group: CommandGroup; run: () => v
 /** A command and the keys it answers to now. */
 export interface BoundCommand extends Command { keys: readonly string[] }
 
-/** A page the console goes to: an entry of the sidebar, a tab, a page apart; `keys`: the shortcut that goes there by default. */
-export interface Destination { to: string; label: string; icon?: string; keys?: readonly string[] }
+/** A page the console goes to: an entry of the sidebar, a tab, a page apart; `keys`: the shortcut that goes there by default; `command`:
+ * the id of its command, when it is not its address (a page that moved keeps the id the instance's `[shortcuts]` already name). */
+export interface Destination { to: string; label: string; icon?: string; keys?: readonly string[]; command?: string }
 
-/** The command that goes to a page: its id is its address, dotted (`/observability/host`: `go.observability.host`). */
+/** The command that goes to a page: its id is its address, dotted (`/observability/host`: `go.observability.host`), unless the
+ * destination names its command. */
 export const goId = (to: string): string => ["go", ...to.split("/").filter(Boolean)].join(".");
 
 export const goCommand = (d: Destination, go: (to: string) => void): Command =>
-  ({ id: goId(d.to), label: d.label, group: "go", icon: d.icon, keys: d.keys, run: () => go(d.to) });
+  ({ id: d.command ?? goId(d.to), label: d.label, group: "go", icon: d.icon, keys: d.keys, run: () => go(d.to) });
 
 /** The console's own gestures: the layout gives each its act, or none when it has nothing to do on this page. */
 export const CONSOLE_COMMANDS = {
@@ -67,7 +69,7 @@ export const pageCommands = (declared: PageCommands | undefined, acts: Readonly<
 
 /** Pages to go to (the sidebar's entries) with the keys that go there now, once the keymap resolved: what their tooltips show. */
 export const navWithKeys = <T extends Destination>(pages: readonly T[], bound: readonly BoundCommand[]): T[] =>
-  pages.map((p) => ({ ...p, keys: bound.find((c) => c.id === goId(p.to))?.keys ?? [] }));
+  pages.map((p) => ({ ...p, keys: bound.find((c) => c.id === (p.command ?? goId(p.to)))?.keys ?? [] }));
 
 /** The keymap: each command with its keys, the instance's when it chooses them (it may choose none), else its own, less those the
  * instance gives another command; a key two commands claim of their own goes to the first (the page's commands come first). */

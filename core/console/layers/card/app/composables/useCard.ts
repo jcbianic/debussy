@@ -1,4 +1,4 @@
-// An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide,
+// An open card: its read (read again and again) and its acts (change its state, its type or its title, archive it, unarchive it, decide,
 // ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
 // The detail page speaks to the gateway only through here.
 import type { CardAnswer, CardAnswers, CardChoice, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
@@ -14,6 +14,9 @@ export function useCard(id: Ref<string>) {
   const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
   /** Returns true when the type is changed; otherwise its board's refusal is in `failure`. */
   const setType = (to: string) => run(async () => { await api.setType(id.value, to); await refresh(); });
+  const renaming = useAct();
+  /** Returns true when the title is changed; otherwise the domain's why is in `renaming.failure`. */
+  const rename = (title: string) => renaming.run(async () => { await api.rename(id.value, title); await refresh(); });
   /** Archived, the page leads back to where the card is seen: its board, or the cards. */
   const archive = () => run(async () => { const home = data.value ? cardHome(data.value.card) : CARDS_LIST; await api.archive(id.value); await navigateTo(home); });
   /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
@@ -57,5 +60,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

@@ -17,7 +17,7 @@ const status = computed(() => boardArmingStatus(props.groups, form.value));
 const shown = computed(() => (props.armable ? boardArmableIssues(props.armable, form.value, status.value) : []));
 const statuses = computed(() => (props.armable ? props.armable.statuses : []));
 function setForm(change: Partial<BoardArming>) { form.value = { ...form.value, ...change }; }
-const tabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.label })));
+const tabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.connected ? `${g.label} · ${g.repository}` : g.label })));
 /** Another group: the issue chosen in the one before is dropped. */
 const tab = computed({ get: () => group.value?.id ?? "", set: (g: string) => { form.value = { ...form.value, group: g, issue: 0, status: null }; } });
 function choose(issue: number) { form.value = { ...form.value, issue }; }
