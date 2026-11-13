@@ -1102,6 +1102,41 @@ def test_a_group_set_again_takes_its_new_repository_and_keeps_its_place(world):
     assert [(g.id, g.repository) for g in again.groups] == [("one", "api"), ("two", "app")]
 
 
+def test_the_repositories_of_a_board_with_their_clones(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(clones, "origin", lambda path: pytest.fail("reading the repositories asks no origin"))
+    world.remote("acme/api")
+    swapped = TWO + (
+        '[[repositories]]\nid = "api"\nrepository = "acme/api"\nrole = "l\'API"\n'
+        '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\nrole = "l\'app"\n'
+    )
+    world.define("b", swapped)
+    runtime = world.folder.parent / "runtime" / "clones"
+    got = world.boards.repositories("b")
+    assert [(r.id, r.repository, r.role, r.default, r.path, r.present) for r in got] == [
+        ("app", "acme/app", "l'app", True, str(runtime / "b"), False),
+        ("api", "acme/api", "l'API", False, str(runtime / "b+api"), False),
+    ]  # the default one first, whatever its place in the file
+    world.boards.clone("b", repository="api")
+    world.boards.designate("b", str(tmp_path / "mine"))
+    got = world.boards.repositories("b")
+    assert [(r.id, r.path, r.present) for r in got] == [("app", str(tmp_path / "mine"), False), ("api", str(runtime / "b+api"), True)]
+
+
+def test_the_repositories_of_a_board_that_names_none_are_the_product_or_nothing(world):
+    world.define("b", TWO)
+    assert [(r.id, r.repository, r.default) for r in world.boards.repositories("b")] == [("product", "acme/produit", True)]
+    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
+    assert bare.repositories("b") == []
+    assert kind_of(lambda: world.boards.repositories("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_the_repositories_of_a_board_that_does_not_read_or_takes_a_model_are_none(world):
+    world.define("b", APP_API)
+    world.outdate("b", OLD)
+    assert world.boards.repositories("b") == []  # what the card asks waits for its file to be repaired
+    assert world.boards.repositories("poste-instance") == []  # a post's board has no repository (ADR 0051)
+
+
 def test_a_failed_git_clone_of_a_connected_repository_is_refused(world):
     world.define("b", APP_API)  # acme/api is nowhere
     assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")

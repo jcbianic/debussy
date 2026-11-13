@@ -28,6 +28,7 @@ another brick, an extension):
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its default repository's clone on this machine
+    boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.clone("livraison", caller, repository="api")           # a connected repository's, at <runtime>/clones/livraison+api
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
