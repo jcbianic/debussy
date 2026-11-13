@@ -42,6 +42,6 @@ test("a session of the instance on its shortcuts is told the console's commands,
   assert.equal(await result.ask(commands), true);
   assert.deepEqual(gateway.to("POST /api/instance/shortcuts/sessions")[0]!.body, { text: "g p pour le produit", commands });
   assert.equal(result.draft.value, "");
-  assert.deepEqual(nuxt.navigations, ["/sessions/s%209"]);
+  assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%209"]);
   await unmount();
 });
