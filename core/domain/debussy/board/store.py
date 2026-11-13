@@ -78,7 +78,7 @@ SCHEMA_V11 = """
     CREATE TABLE board_preset (board TEXT PRIMARY KEY, preset TEXT NOT NULL);
 """
 
-# The path designated for a repository's clone of a board (ADR 0055), set on this machine too: `repository` is '' for the board's default
+# The path designated for a repository's clone of a board (ADR 0056), set on this machine too: `repository` is '' for the board's default
 # repository (a role, not an id: the file may rename or change it), else the id of a connected one. The paths designated before it were the
 # default repository's: they are taken over. `board_clones` stays as it was, no longer read nor written.
 SCHEMA_V12 = """
@@ -87,7 +87,7 @@ SCHEMA_V12 = """
     INSERT OR IGNORE INTO board_repository_clones (board, repository, path) SELECT board, '', path FROM board_clones;
 """
 
-# The repository an issue group reads (ADR 0055), by its id in the board, set on this machine too: '' is the board's default repository, a role and
+# The repository an issue group reads (ADR 0056), by its id in the board, set on this machine too: '' is the board's default repository, a role and
 # not an id, as in `board_repository_clones`, so that a group follows the default one if its file renames it. The groups there were are the default's.
 SCHEMA_V13 = """
     ALTER TABLE board_issue_groups ADD COLUMN repository TEXT NOT NULL DEFAULT '';

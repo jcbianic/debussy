@@ -690,6 +690,19 @@ class CloneView(View):
     repository: str = ""  # the id, in the board, of the repository it is the clone of; empty: the board has none
 
 
+class RepositoryClone(View):
+    """One of a board's repositories with its clone on this machine, for the sessions that work on its cards: its id in the board,
+    its owner/name, its role, whether it is the default one, where its clone is (the path designated, or Debussy's; empty without a
+    runtime) and whether a git clone is there."""
+
+    id: str
+    repository: str
+    role: str = ""
+    default: bool = False
+    path: str = ""
+    present: bool = False
+
+
 class FileView(View):
     """The board's file beside its active definition: `same` (with a `problem` when that definition no longer reads), `changed`
     (valid, adopted at the engine's next pass), `invalid` (the board stays on its active definition; `problem` says why), `missing`."""

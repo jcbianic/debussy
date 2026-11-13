@@ -36,6 +36,8 @@ and, for the Card brick, which asks its card's board before it writes a state, a
                             Organisation and an agent's page show
   rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
+  repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
+                            orchestrators)
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
   issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
@@ -94,6 +96,7 @@ from debussy.board.views import (
     PauseView,
     Pending,
     QueueShareView,
+    RepositoryClone,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -871,6 +874,28 @@ class Boards:
         with self._lock:
             b = self._need(board)
         return poste.addressee(b.id) if not _problem(b.definition) and _parsed(b.definition).model == poste.NAME else None
+
+    def repositories(self, key: str) -> builtins.list[RepositoryClone]:
+        """The board's repositories, the default one first, each with where its clone is and whether it is there (a `stat`, with the lock
+        released): what its cards' orchestrators are told. None for a board that no longer reads or takes a model (no repository)."""
+        with self._lock:
+            b = self._need(key)
+            if _problem(b.definition) or _parsed(b.definition).model:
+                return []
+            found = definition.repositories_of(_parsed(b.definition), self._product)
+            ordered = [*(r for r in found if r.default), *(r for r in found if not r.default)]
+            where = [self._clone_path(b.id, "" if r.default else r.id) for r in ordered]
+        return [
+            RepositoryClone(
+                id=r.id,
+                repository=r.repository,
+                role=r.role,
+                default=r.default,
+                path=str(w or ""),
+                present=w is not None and clones.present(w),
+            )
+            for r, w in zip(ordered, where, strict=True)
+        ]
 
     def workdir(self, board: str) -> str:
         """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock

@@ -582,12 +582,21 @@ class Cards:
         return Reviewed(count=len(found), told=told, why=why)
 
     def _branch(self, c: CardEntry) -> tuple[str, list[patch.FilePatch], str]:
-        """The card's branch, its files as it changed them and its last commit, read now from the board's clone (empty: no branch)."""
+        """The card's branch, its files as it changed them and its last commit, read now from the board's clones (empty: no branch): the
+        default repository's, where its cards work (the instance's repository while it has no clone), then each connected repository's that
+        is cloned, its files named by its id (`api/src/x.py`). The branch and the commit are those of the first clone that has one."""
         if not c.board:
             return "", [], ""
-        repo = Path(self._boards.workdir(c.board))
-        branch, text = git.branch_diff(repo, c.id)
-        return branch, patch.parse(text), git.head(repo, branch) if branch else ""
+        default = Path(self._boards.workdir(c.board))
+        reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
+        branch, files, commit = "", [], ""
+        for prefix, repo in reads:
+            found, text = git.branch_diff(repo, c.id)
+            if not found:
+                continue
+            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in patch.parse(text)]
+            branch, commit = branch or found, commit or git.head(repo, found)
+        return branch, files, commit
 
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
@@ -752,7 +761,10 @@ class Cards:
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
-        return self._agents.tell(self._address(c, o, self._boards.workdir(c.board), text).model_copy(update={"files": files or []}), caller)
+        return self._agents.tell(
+            self._address(c, o, self._boards.workdir(c.board), text, self._repositories_brief(c)).model_copy(update={"files": files or []}),
+            caller,
+        )
 
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
         """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session
@@ -1372,7 +1384,11 @@ class Cards:
         if (o := rules.cards.orchestration(c.type)) is None or (orchestrator is not None and orchestrator.current is not None):
             return False
         try:
-            tell = AssignmentTell(name=orchestrator.key) if orchestrator else self._address(c, o, self._boards.workdir(c.board))
+            tell = (
+                AssignmentTell(name=orchestrator.key)
+                if orchestrator
+                else self._address(c, o, self._boards.workdir(c.board), "", self._repositories_brief(c))
+            )
             self._agents.tell(tell, caller)
         except DomainError:
             return False
@@ -1582,16 +1598,20 @@ class Cards:
             return False
         return True
 
+    def _repositories_brief(self, c: CardEntry) -> str:
+        """What the card's orchestrator is told of its board's repositories (nothing for a board with one), read with the lock released."""
+        return d.repositories_brief(c, self._boards.repositories(c.board) if c.board else [])
+
     @staticmethod
-    def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AssignmentTell:
+    def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "", repositories: str = "") -> AssignmentTell:
         """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
-        (its board's `workdir`), and its brief, what its board says and its card."""
+        (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
         birth = Birth(
             role=o.role,
             owner=f"card:{c.id}",
             title=f"Orchestrateur de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief),
+            brief=d.briefed(c, o.brief, repositories),
             default=o.default,
             over=o.over,
             threshold=o.threshold,

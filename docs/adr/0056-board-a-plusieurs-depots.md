@@ -47,6 +47,15 @@ prennent `''` : même lecture qu'avant, rien n'est réécrit. Un dépôt connect
 par défaut : si le fichier déplace `default = true` d'un dépôt à un autre, il lit le nouveau défaut, et un groupe posé sur l'id du nouveau défaut lit la même
 chose : la vue ne les distingue plus.
 
+**D8. L'orchestrateur d'une carte est dit les dépôts et leurs chemins ; une carte touche les dépôts où sa branche `card-<n>` existe.** Un board à
+plusieurs dépôts ajoute à son brief la liste des dépôts (id, `owner/name`, rôle, par défaut ou non, chemin du clone, présent ou non, et
+`debussy board clone --id B --repository R` s'il manque) et la consigne : sa branche `card-<n>` et son worktree sont dans le clone du dépôt concerné ;
+une carte qui touche deux dépôts a une branche dans chacun. Un board à un dépôt : le brief est inchangé, octet pour octet. Le core ne lie pas la carte
+à un dépôt, ni les PR entre elles : l'ordre de fusion est à l'orchestrateur, qui le dit au journal (ADR 0021). `Cards.diff` lit la branche dans
+le clone du dépôt par défaut (le dépôt de l'instance tant qu'il n'a pas de clone, comme avant) puis dans chaque clone présent d'un dépôt connecté, dont
+les fichiers sont nommés `<id>/<chemin>` ; un dépôt connecté sans clone n'est pas remplacé par celui de l'instance. La brique Lane ne lit aucun dépôt
+(D4) : `test_the_lane_reads_no_repository_so_that_a_lane_on_several_stays_open` le tient.
+
 ## Retour arrière
 
 Un cœur plus ancien refuse un ledger plus récent que son code (`kernel/sqlite.py`) : il ne tourne pas sur la base migrée. Rien dans le

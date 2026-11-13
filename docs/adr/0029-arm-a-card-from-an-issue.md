@@ -98,6 +98,6 @@ main ni jeton gardé ; `IssueView.projects` le porte, `IssueListing.statuses` di
 - **Un groupe peut nommer un statut** (`board_issue_groups.status`, `debussy board group --status`, la configuration du board) : c'est
   celui sur lequel la modale s'ouvre, tant que le Directeur n'en a pas choisi un autre. Vide : tous.
 
-**Amendement (ADR 0055).** Un groupe d'issues nomme le dépôt qu'il lit : l'id d'un dépôt du board, ou, vide, son dépôt par défaut (un rôle, pas
+**Amendement (ADR 0056).** Un groupe d'issues nomme le dépôt qu'il lit : l'id d'un dépôt du board, ou, vide, son dépôt par défaut (un rôle, pas
 un id : si le fichier renomme le défaut, le groupe le suit). Un groupe d'avant garde sa lecture. Un groupe dont le dépôt a quitté le fichier est
 refusé à la lecture, pas lu ailleurs. `card issues` et `card arm` ne changent pas : le groupe porte le dépôt, et une carte armée garde `owner/name#N`.
