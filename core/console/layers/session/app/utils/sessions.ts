@@ -53,9 +53,9 @@ export const STATUS_FILTERS: readonly StatusFilter[] = ["all", "ongoing", "ended
 export type SortKey = "started" | "cost" | "status" | "name";
 export const SORT_KEYS: readonly SortKey[] = ["started", "cost", "status", "name"];
 
-/** A session's page. Its link follows its id, never its name, which archiving frees for another session (docs/GLOSSARY.md,
- * « Party »): the one place the console builds it (ESLint's `debussy/session-link` holds it). */
-export const sessionPath = (s: Pick<SessionView, "id">): string => `/sessions/${encodeURIComponent(s.id)}`;
+/** A session's page, under the tab Sessions of Observabilité. Its link follows its id, never its name, which archiving frees for
+ * another session (docs/GLOSSARY.md, « Party »): the one place the console builds it (ESLint's `debussy/session-link` holds it). */
+export const sessionPath = (s: Pick<SessionView, "id">): string => `/observability/sessions/${encodeURIComponent(s.id)}`;
 
 /** An empty creation form. */
 export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });
