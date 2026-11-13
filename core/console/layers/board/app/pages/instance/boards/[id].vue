@@ -11,7 +11,7 @@ const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const now = useNow();
-const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, path, cloning, grouping, groupForm } = c;
+const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
 // Its master's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardMaster(data, c.refresh);
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
@@ -43,7 +43,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ BOARD_POST_MODEL_TEXT }}</BaseNotice>
     <BoardIssueGroups v-if="!boardIsPost(data.board)"
-      v-model:form="groupForm" :groups="data.board.issues" :repository="data.board.repository" :busy="grouping.busy.value" :failure="grouping.failure.value"
+      v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
       @set="c.setGroup" @remove="c.removeGroup"
     />
     <div v-if="!boardIsPost(data.board)" class="board-configure">
@@ -56,7 +56,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       </BaseFold>
       <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" here />
-      <BoardRepository v-model:path="path" :board="data.board" :clone="data.clone" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
+      <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"

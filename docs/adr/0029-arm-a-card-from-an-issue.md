@@ -19,7 +19,7 @@ n'était retrouvée qu'en relisant le texte des messages.
 
 **D1. Un board a des groupes d'issues, réglés à l'avance et gardés par le registre, pas par son fichier.** Le dépôt où il pioche est
 défini au niveau de l'instance : c'est le **dépôt du board** (ADR 0017, A6 : le Product de l'instance, ou celui que son fichier
-nomme). Les groupes et leurs filtres sont ceux de la machine, comme le chemin du clone : une table `board_issue_groups`, réglée depuis
+nomme ; son dépôt par défaut quand il en déclare plusieurs, ADR 0056). Les groupes et leurs filtres sont ceux de la machine, comme le chemin du clone : une table `board_issue_groups`, réglée depuis
 la configuration du board (console), `debussy board group|ungroup` ou `PUT /boards/{id}/groups`, `DELETE /boards/{id}/groups/{g}` ;
 rien n'est commité dans l'instance. Un groupe a un id (un mot), un libellé, et ses filtres, les trois que `gh issue list` sait
 appliquer :
@@ -98,3 +98,6 @@ main ni jeton gardé ; `IssueView.projects` le porte, `IssueListing.statuses` di
 - **Un groupe peut nommer un statut** (`board_issue_groups.status`, `debussy board group --status`, la configuration du board) : c'est
   celui sur lequel la modale s'ouvre, tant que le Directeur n'en a pas choisi un autre. Vide : tous.
 
+**Amendement (ADR 0056).** Un groupe d'issues nomme le dépôt qu'il lit : l'id d'un dépôt du board, ou, vide, son dépôt par défaut (un rôle, pas
+un id : si le fichier renomme le défaut, le groupe le suit). Un groupe d'avant garde sa lecture. Un groupe dont le dépôt a quitté le fichier est
+refusé à la lecture, pas lu ailleurs. `card issues` et `card arm` ne changent pas : le groupe porte le dépôt, et une carte armée garde `owner/name#N`.
