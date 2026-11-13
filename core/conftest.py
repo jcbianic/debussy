@@ -22,6 +22,7 @@ from debussy.build import Debussy, waking
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
+from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -364,6 +365,8 @@ class World:
             queue=self.queue,
             instance=self.instance,
             account=self.accounts,
+            settings=Settings(home=None, runtime=Path("/nonexistent/runtime")),
+            extensions=Extensions(),
         )
 
     def _accounts(self, at, clock=None):
@@ -429,6 +432,8 @@ class World:
             queue=self.queue,
             instance=self.keeper(settings),
             account=self.accounts,
+            settings=settings,
+            extensions=Extensions(),
         )
 
     def remote(self, repo):

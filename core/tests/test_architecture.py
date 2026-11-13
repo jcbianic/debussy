@@ -635,6 +635,58 @@ def test_the_instance_guard_bites():
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
 
 
+# ADR 0056: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
+# The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « voice »
+# is also the persona's, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
+# its table or folder (`extensions.<name>`, `extensions/<name>`); and its engine's name is held as a word.
+ENGINES = ("whisper",)  # what an extension runs on, which the core knows no more than the extension
+
+
+def extension_names() -> list[str]:
+    intents = re.findall(r"^\*\*(\w+)\.\*\*", (ROOT / "extensions" / "README.md").read_text(), re.M)
+    folders = [p.name for p in (ROOT / "extensions").iterdir() if p.is_dir() and p.name != "template"]
+    return sorted({n.lower() for n in [*intents, *folders]})
+
+
+def names_of_extensions_in(text: str, names: list[str]) -> list[str]:
+    """What `text` says of the extensions `names`: their package, their table or folder, and their engines' names."""
+    said = [n for n in names if re.search(rf"debussy[_-]{re.escape(n)}\b|\bextensions[./]{re.escape(n)}\b", text, re.IGNORECASE)]
+    return said + [e for e in ENGINES if re.search(rf"\b{e}\b", text, re.IGNORECASE)]
+
+
+def test_the_core_names_no_extension_and_holds_none_of_their_code():
+    names = extension_names()
+    assert {"voice", "vpn", "schedule"} <= set(names), "the intents of extensions/README.md are not read: the guard would hold nothing"
+    found = []
+    for path in files_of_the_core():
+        if path == Path(__file__).resolve():
+            continue  # this guard names the engines it holds out
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # a binary file
+        found += [f"{path.relative_to(CORE)}: {n}" for n in names_of_extensions_in(text, names)]
+    assert not found, "the core names an extension (it is discovered by entry point, ADR 0056):\n" + "\n".join(found)
+
+
+def test_the_core_ships_three_packages_and_no_extension_package():
+    packages = {p.parent.name for edge in ("domain", "cli", "gateway") for p in (CORE / edge).glob("*/__init__.py")}
+    assert packages == {"debussy", "debussy_cli", "debussy_gateway"}, "a package of the core that is not Debussy's: " + str(packages)
+
+
+def test_the_core_provides_no_extension_through_its_own_entry_points():
+    for edge in ("domain", "cli", "gateway"):
+        declared = tomllib.loads((CORE / edge / "pyproject.toml").read_text()).get("project", {}).get("entry-points", {})
+        assert "debussy.extensions" not in declared, f"core/{edge} provides an extension: only an extension's package does"
+
+
+def test_the_extension_guard_bites():
+    names = ["voice", "vpn"]
+    assert names_of_extensions_in("from debussy_voice import wire; [extensions.vpn]; Whisper", names) == ["voice", "vpn", "whisper"]
+    assert names_of_extensions_in("the persona's voice, a debussy_voiceover", names) == []
+    assert names_of_extensions_in("`extensions/voice/` and debussy-voice", names) == ["voice"]
+
+
 # The ledger's lock guards its connection (conftest: `Watched`, `outside`): production code uses the connection only with the lock held,
 # and what is slow and outside the ledger only with it released. The whole suite holds both; these prove the guard bites.
 
