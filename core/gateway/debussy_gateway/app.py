@@ -10,7 +10,8 @@
     /lanes/…        the Lane brick (lane.py)
     /host…          the Host brick: the machine now, and its history (host.py)
     /queue…         the Queue brick: the line of long commands (queue.py)
-    GET  /limits    the most a person may type where the console asks it, each brick's (limits.py)
+    GET  /limits    the most a person may type where the console asks it, each brick's and each extension's (limits.py)
+    …               the routes of the extensions that are loaded (extension.py, ADR 0056)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
 The director is the caller of every route, and whoever presents the Director's session alone reaches one: to anyone else, every
@@ -36,7 +37,7 @@ from debussy.build import Debussy, build
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy_gateway import account, agent, board, card, director, host, instance, lane, limits, queue, session
+from debussy_gateway import account, agent, board, card, director, extension, host, instance, lane, limits, queue, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
@@ -48,9 +49,8 @@ ROUTERS = (
     lane.router,
     host.router,
     queue.router,
-    limits.router,
     account.router,
-)  # one per brick, the instance's, the limits' and the account's: a function of `() -> Debussy` that returns an APIRouter
+)  # one per brick, the instance's and the account's: a function of `() -> Debussy` that returns an APIRouter
 
 
 def create_app(
@@ -59,9 +59,11 @@ def create_app(
     credentials: Credentials | None = None,
     sweep_every: float = 2.0,
     update_every: float = 6 * 3600,
+    found: extension.Found = extension.discover,
 ) -> FastAPI:
     """The gateway. `credentials`: the Director's, which it asks of whoever reaches it (`main` reads them in the runtime); None, it
-    asks nothing, as for the tests that speak to it directly."""
+    asks nothing, as for the tests that speak to it directly. `found`: where the extensions' gateway modules come from."""
+    edges = extension.Edges(found)
     key = credentials.key() if credentials else None
     holder: dict[str, Debussy] = {}
 
@@ -118,6 +120,8 @@ def create_app(
     app.include_router(director.router(credentials))
     for router in ROUTERS:
         app.include_router(router(bricks))
+    app.include_router(limits.router(bricks, edges))
+    edges.mount(app, bricks)
     return app
 
 
