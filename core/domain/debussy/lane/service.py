@@ -368,7 +368,6 @@ class Lanes:
             title=f"Orchestrateur de la lane {lane.id}",
             cwd=self._boards.workdir(lane.board),
             brief=d.briefed(lane, o.brief, cards),
-            default=o.default,
             over=o.over,
         )
         return AssignmentTell(name=d.orchestrator(lane.id), text=text, birth=birth)

@@ -201,8 +201,8 @@ class Held:
 
 def briefed(lane: LaneEntry, board: str, cards: Sequence[Held]) -> str:
     """What a lane's orchestrator is told first: what its board says (its rules' `orchestration`: its definition, rendered as the board
-    declares it), then the facts of the lane and the commands that read and move it. The instance's policy is in its agent's
-    instructions, never here."""
+    declares it), then the data of the lane and where to read it again. What to do with it, and the commands, are its agent's
+    instructions, never here (ADR 0017, A12)."""
     n = lane.id
     held = [f"- {c.id} « {c.title} », {'archivée' if c.archived else f'état `{c.state}`'}" for c in cards] or [
         "Aucune carte pour l'instant."
@@ -218,10 +218,7 @@ def briefed(lane: LaneEntry, board: str, cards: Sequence[Held]) -> str:
             "Ses cartes :",
             *held,
             "",
-            "## Les commandes",
-            f"- La lire, avec son journal, ses cartes et où elle peut aller : `debussy lane show --id {n}`.",
-            f"- La déplacer : `debussy lane state --id {n} --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.",
-            "- Lire une carte de la lane : `debussy card show --id <n°>`.",
+            f"Relis-la, avec son journal, ses cartes et où elle peut aller : `debussy lane show --id {n}`.",
         ]
     )
 

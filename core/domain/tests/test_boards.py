@@ -37,8 +37,6 @@ from debussy.board import (
 from debussy.board.github import Gh
 from debussy.board.grammar import starter
 from debussy.board.model import IssueProject
-from debussy.board.prompts import INSTRUCTIONS, ORCHESTRATION
-from debussy.board.rules import core_agent
 from debussy.board.store import BoardStore
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -360,9 +358,8 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
 def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
     o = world.boards.rules("auto").cards.orchestration()
-    assert o is not None and (o.role, o.default, o.over) == (
+    assert o is not None and (o.role, o.over) == (
         ORCHESTRATOR_ROLE,
-        Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION, function="orchestrator"),
         Agent(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
     )
     assert o.brief.startswith("## Le board « Auto » (`auto`)") and "debussy board show --id auto --workflow" in o.brief
@@ -466,7 +463,6 @@ def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_boar
     with pytest.raises(DomainError) as e:
         world.boards.check(TWO + '[agents.chef]\nmodele = "opus"\n')
     assert e.value.code == "DEFINITION" and e.value.why.startswith("agents.chef.modele : clé inconnue")
-    assert core_agent("chef") is None and core_agent(MASTER_ROLE) == Agent(MASTER_ROLE, instructions=INSTRUCTIONS, function="board-master")
 
 
 def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instance_declares_it(world):

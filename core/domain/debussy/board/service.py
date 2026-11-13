@@ -72,7 +72,7 @@ from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
 from debussy.board.records import BoardEntry, BoardLine, LineKind
-from debussy.board.rules import Rules, agents_read, core_agent, declared
+from debussy.board.rules import Rules, agents_read, declared
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -203,7 +203,6 @@ class Boards:
             title=clipped_title(f"Création du board {name}"),
             cwd=self._cwd,
             brief=prompt,
-            default=core_agent(d.AUTHOR_ROLE),
         )
         told = self._agents.tell(AssignmentTell(name=f"author-{id}", birth=author), caller)
         with self._lock, self._store.transaction():
@@ -328,7 +327,6 @@ class Boards:
             title=title,
             cwd=self._cwd,
             brief=brief,
-            default=core_agent(role),
             over=declared(x, role) if x else None,
             threshold=post.threshold if post else 0,
             relief=True,
@@ -389,7 +387,6 @@ class Boards:
             title=a.title,
             cwd=self.workdir(b.id),
             brief=o.brief,
-            default=o.default,
             over=o.over,
             threshold=o.threshold,
             relief=True,

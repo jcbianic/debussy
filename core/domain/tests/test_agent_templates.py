@@ -26,7 +26,7 @@ def agents_of(world):
 
 def test_the_package_carries_a_template_for_each_role_the_core_declares_and_each_reads_as_an_agent(world):
     listed = world.assignments.templates.list()
-    assert len(listed) == 9 and {"hr", "instance", "instance-master"} <= {t.id for t in listed}
+    assert len(listed) == 10 and {"hr", "instance", "instance-master"} <= {t.id for t in listed}
     assert {t.state for t in listed} == {"to_pull"}
     functions = sorted({t.function for t in listed if t.function})
     for t in listed:

@@ -89,14 +89,16 @@ def test_seven_stalled_cards_with_a_pool_of_five_are_kept_by_two_task_masters(wa
     assert first.owner == "board:veille"
 
 
-def test_the_message_names_the_card_since_when_and_what_to_do_and_asks_to_say_why(watched):
+def test_the_message_names_the_card_since_when_and_where_to_read_it_not_what_to_do(watched):
     (c,) = stall(watched)
     since = watched.cards.get(c).activity.since
     watched.cards.sweep()
     a = watched.assignments.get("task-veille-1").assignment
     said = watched.sessions.get(a.current.id).messages[-1].body
     assert f"La carte {c} « Carte 0 » est arrêtée depuis {since} (il y a 1 min), sans explication" in said
-    assert f"debussy card show --id {c}" in said and f"debussy card relaunch --id {c}" in said and "dire pourquoi" in said
+    assert (
+        f"debussy card show --id {c}" in said and "relaunch" not in said and "dire pourquoi" not in said
+    )  # the task master's template says
     assert "Tu gardes au plus" in watched.agent.launches[-1][0].prompt  # its opening: the data of its post
 
 
