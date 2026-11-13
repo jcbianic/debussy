@@ -76,7 +76,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
-    "agent": {"service", "store"},
+    "agent": {"service", "store", "templates"},
     "board": {"service", "store", "files", "clones", "github"},
     "card": {"service", "store", "git"},
     "lane": {"service", "store"},

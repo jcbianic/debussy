@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -215,6 +216,8 @@ class AgentView(View):
     face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
     instructions: str = ""
+    brief: str = ""  # what its session is told first, before the data of its birth
+    template: str = ""  # `<id>@<n>`: the template its file was pulled from; empty: none
     model: str = ""
     effort: str = ""
     skills: list[str] = []
@@ -256,6 +259,8 @@ class AgentView(View):
             face=r.persona.face or "",
             personality=r.persona.personality or "",
             instructions=(r.instructions or "").strip(),
+            brief=(r.brief or "").strip(),
+            template=r.template or "",
             model=r.model or "",
             effort=r.effort or "",
             skills=list(r.skills or ()),
@@ -596,3 +601,34 @@ class AgentDetail(View):
     proposals: list[AgentProposal] = []  # what they proposed, newest first
     conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
+
+
+class TemplateView(View):
+    """An agent template the package carries (ADR 0032, D6 bis), and where the instance stands with it: `to_pull` (no file of that id),
+    `current` (the file was pulled from this version), `behind` (from an older one), `own` (a file the instance wrote itself).
+    `pulled`: the reference (`<id>@<n>`) its file says it was pulled from, empty when it says none."""
+
+    id: str
+    version: int
+    template: str
+    function: str = ""
+    state: Literal["to_pull", "current", "behind", "own"]
+    pulled: str = ""
+
+
+class Citation(View):
+    """A command a file of the instance's agents cites: `command` as written, `words` (`thing show`) and `options` (`--id`)."""
+
+    agent: str
+    command: str
+    words: list[str]
+    options: list[str]
+
+
+class Unfilled(View):
+    """An agent that holds posts and has no file in the instance, and the template to pull for it: `posts` are the posts it holds, as
+    a person reads them."""
+
+    agent: str
+    template: str
+    posts: list[str]

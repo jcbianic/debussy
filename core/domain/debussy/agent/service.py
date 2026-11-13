@@ -58,6 +58,7 @@ from debussy.agent import model as d
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
 from debussy.agent.store import AssignmentStore
+from debussy.agent.templates import Templates
 from debussy.agent.views import (
     AgentAssignment,
     AgentComparisons,
@@ -88,6 +89,7 @@ from debussy.agent.views import (
     PostWork,
     RunsToSolve,
     SessionCosts,
+    Unfilled,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, key
 from debussy.kernel.clock import now
@@ -121,6 +123,7 @@ class Assignments:
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._core, self._functions, self._posts, self._relief = {r.id: r for r in core}, tuple(functions), posts, relief or Relief()
         self._works, self._labels = works, dict(labels or {})
+        self.templates = Templates(agents)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -357,6 +360,11 @@ class Assignments:
         return shown
 
     # ------------------------------------------------------------------------------------------------------------------- reads
+
+    def unfilled(self) -> list[Unfilled]:
+        """The agents that hold posts and have no file in the instance, each with the template to pull (a read of files and of the bricks
+        above's posts: the instance's upkeep, never a page that polls)."""
+        return self.templates.unfilled(list(self._posts()))
 
     def functions(self) -> dict[str, str]:
         """Each agent the core or the instance declares, by id, with its function, the core's completed by the instance's ("": none; a
@@ -742,7 +750,7 @@ class Assignments:
             model=role.model or "",
             effort=role.effort or "",
             cwd=birth.cwd,
-            brief=birth.brief.strip(),
+            brief="\n\n".join(x for x in ((role.brief or "").strip(), birth.brief.strip()) if x),
             args=json.dumps(role.args(), ensure_ascii=False),
             agent=role.kept(),
             threshold=birth.threshold,
