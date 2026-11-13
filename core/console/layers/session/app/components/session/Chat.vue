@@ -34,7 +34,9 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
       <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :who="chat.who" />
       <SessionQueue :queue="chat.queue" :session="session" :who="chat.who" />
     </div>
-    <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" label="Plus récent" @click="toBottom(true)" />
-    <div class="chat__footer"><slot name="footer" /></div>
+    <div class="chat__footer">
+      <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" label="Plus récent" @click="toBottom(true)" />
+      <slot name="footer" />
+    </div>
   </section>
 </template>
