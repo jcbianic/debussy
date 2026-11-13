@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactCrumbs, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
+import { parentPath } from "../../../../app/utils/nav.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -341,4 +342,32 @@ test("the pieces of a verdict are the types it is taken on, once each, as the bo
   assert.equal(cardTalkUnread(3, 2), true);
   assert.equal(cardTalkUnread(2, 2), false);
   assert.equal(cardTalkUnread(undefined, 0), false);
+});
+
+test("cardArtifactPath builds both addresses: on its board, and with none", () => {
+  assert.equal(cardArtifactPath({ id: 3, board: "le flux" }, "framing", 2), "/boards/le%20flux/cards/3/artifacts/framing/2");
+  assert.equal(cardArtifactPath({ id: 3, board: "" }, "framing", 2), "/cards/3/artifacts/framing/2");
+  assert.equal(cardArtifactPath({ id: 3, board: "x" }, "la démo", 1), "/boards/x/cards/3/artifacts/la%20d%C3%A9mo/1");
+});
+
+test("cardArtifactCrumbs ends on the card with the tab, so that up keeps ?vue=", () => {
+  const card = { id: 3, title: "Le flux", board: "le flux" };
+  const crumbs = cardArtifactCrumbs(card, "Le Flux", "framing", "Le cadrage", 2);
+  assert.deepEqual(crumbs, [
+    { label: "Le Flux", to: "/boards/le%20flux" },
+    { label: "Le flux", to: "/boards/le%20flux/cards/3" },
+    { label: "Le cadrage", to: "/boards/le%20flux/cards/3?vue=framing" },
+    { label: "version 2" },
+  ]);
+  assert.equal(parentPath(crumbs), "/boards/le%20flux/cards/3?vue=framing");
+  const free = cardArtifactCrumbs({ ...card, board: "" }, "", "framing", "Le cadrage", 1);
+  assert.deepEqual(free.map((c) => c.label), ["Observabilité", "Cartes", "Le flux", "Le cadrage", "version 1"]);
+  assert.equal(parentPath(free), "/cards/3?vue=framing");
+});
+
+test("card commands declare card.artifact.open with f, given only with an act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.artifact.open")?.keys, ["f"]);
+  assert.equal(cardActs()["card.artifact.open"], undefined);
+  const open = () => {};
+  assert.equal(cardActs(undefined, open)["card.artifact.open"], open);
 });

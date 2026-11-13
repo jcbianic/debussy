@@ -195,6 +195,21 @@ export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${en
 /** A card's page: in its board, or among the cards when it has none. */
 export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
 
+/** A version of an artifact type has a page of its own: `/boards/<board>/cards/<id>/artifacts/<type>/<n>` (or `/cards/<id>/…`), `n`
+ *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
+export const cardArtifactPath = (c: Pick<CardView, "id" | "board">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
+
+/** The trail of a version's page: where the card is seen (its board, or the cards), the card, the tab of its type (a link that keeps
+ *  the tab: « up » leads back to it), and the version. */
+export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number) {
+  return [
+    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: CARDS_LIST }]),
+    { label: card.title, to: cardPath(card) },
+    { label, to: `${cardPath(card)}?vue=${encodeURIComponent(type)}` },
+    { label: `version ${n}` },
+  ];
+}
+
 /** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
 export type CardJournalPage = Schemas["JournalPage"];
 /** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
@@ -315,15 +330,17 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   }
 }
 
-/** The Diff tab's commands (ADR 0031): the next file (j) and the previous one (k). The page declares them in its meta and gives them their acts. */
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, and the page of the open tab's artifact (f). The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
+  { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
 ] };
 
-/** Their acts: those of the Diff tab, and only with two files or more to go between (`step` takes 1 or −1). */
-export const cardActs = (step?: (by: number) => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)),
+/** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), and the artifact's page, only
+ *  when the open tab holds a version that has one (`open`). */
+export const cardActs = (step?: (by: number) => void, open?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open,
 });
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */
