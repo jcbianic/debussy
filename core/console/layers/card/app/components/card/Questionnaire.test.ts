@@ -222,3 +222,27 @@ test("a partial questionnaire has no « Modifier mes réponses »", async () => 
   assert.equal(find("[data-test=card-edit]"), null);
   assert.equal(find("[data-test=card-done]"), null);
 });
+
+test("draft comes from props: a page that is given the drafts shows them, and a question with none starts from its answer", async () => {
+  const first = await mount(Questionnaire, props);
+  await type(first.find("[data-test=card-answer-note-mobile]"), "Plus étroite.");
+  await click(first.find("[data-test=card-answer-mobile-keep]"));
+  const drafts = first.emitted["update:drafts"]!.at(-1)![0] as Record<string, Record<string, unknown>>;
+  assert.deepEqual(drafts, { 12: { mobile: { option: "keep", other: false, note: "Plus étroite." } } });
+  const again = await mount(Questionnaire, { ...props, drafts });
+  assert.equal((again.find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Plus étroite.");
+  await click(again.find("[data-test=card-next]"));
+  assert.equal(again.find("[data-test=card-question-tri]")!.getAttribute("data-open"), "true");   // « tri » has no draft and no answer
+  await click(again.find("[data-test=card-next]"));
+  assert.match(again.find("[data-test=card-recap-mobile]")!.textContent!, /La garder \(Plus étroite\.\)/);
+  assert.equal(again.find("[data-test=card-recap-tri]")!.getAttribute("data-open"), "true");
+  const other = await mount(Questionnaire, { ...props, drafts: { 99: drafts[12]! } });   // the drafts of another deposit are not this one's
+  assert.equal((other.find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Trop large.");
+});
+
+test("reopening a finished questionnaire drops its drafts, to start again from the answers", async () => {
+  const drafts = { 12: { mobile: { option: "keep", other: false, note: "Brouillon" } } };
+  const { find, emitted } = await mount(Questionnaire, { ...props, shelf: QUESTIONS_DONE, drafts });
+  await click(find("[data-test=card-edit]"));
+  assert.deepEqual(emitted["update:drafts"]!.at(-1), [{}]);
+});

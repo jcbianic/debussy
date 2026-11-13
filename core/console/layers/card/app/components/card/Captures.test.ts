@@ -200,3 +200,16 @@ test("the sweep puts both sides over each other, a range moves the curtain, and 
   assert.match(find("[data-test=card-sweep-why]")!.textContent!, /il manque l'avant ou l'après/);
   assert.ok(find("[data-test=card-sweep]") === null);
 });
+
+test("draft comes from props: what was queued is shown again by a page that is given it", async () => {
+  const first = await mount(Captures, props);
+  await type(first.find("[data-test=card-note]"), "Le bandeau manque.");
+  click(first.find("[data-test=card-validate]"));
+  await Promise.resolve();
+  const queue = first.emitted["update:queue"]!.at(-1)![0] as Record<string, unknown>;
+  assert.equal(Object.keys(queue).length, 1);
+  const again = await mount(Captures, { ...props, queue });
+  assert.equal((again.find("[data-test=card-note]") as HTMLTextAreaElement).value, "Le bandeau manque.");
+  assert.equal(sendButton(again.find).textContent!.replace(/\s+/g, " ").trim(), "Envoyer (1)");
+  assert.equal((again.find("[data-test=card-validate]") as HTMLButtonElement).getAttribute("aria-pressed"), "true");
+});
