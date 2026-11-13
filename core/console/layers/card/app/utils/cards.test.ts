@@ -16,6 +16,8 @@ test("a journal line says what happened", () => {
   assert.equal(cardLineText({ kind: "state", text: "on-hold" }), "a passé la carte à on-hold");
   assert.equal(cardLineText({ kind: "state", text: "build", state_label: "Construction" }), "a passé la carte à Construction");
   assert.equal(cardLineText({ kind: "type", text: "analyse" }), "a changé le type de la carte : analyse");
+  assert.equal(cardLineText({ kind: "renamed", text: "Un titre précis" }), "a renommé la carte : « Un titre précis »");
+  assert.equal(cardLineIcon({ kind: "renamed" }), "i-lucide-pencil-line");
   assert.equal(cardLineText({ kind: "archived", text: "" }), "a archivé la carte");
   assert.equal(cardLineText({ kind: "archived", text: "en double" }), "a archivé la carte : en double");
   assert.equal(cardLineText({ kind: "unarchived", text: "" }), "a désarchivé la carte");
