@@ -45,3 +45,11 @@ test("the header draws nothing for a master alone, and no +N when everything fit
   assert.equal((await mount(RecruitPills, { shown: [], more: [] })).find("[data-test=board-recruit-pills]"), null);
   assert.equal((await mount(RecruitPills, { shown: [recruit("satie")], more: [] })).find("[data-test=board-recruit-more]"), null);
 });
+
+test("the head always asks for the master's panel, even when its agent's file does not allow a conversation", async () => {
+  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("board-master", { conversation: false }), recruit("lucie", { conversation: false })], head: "board-master" });
+  assert.equal(findAll("[data-test=board-recruit-talk]").length, 1);   // the head's; lucie leads to her page
+  (findAll("[data-test=board-recruit-talk]")[0] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["board-master"]]);
+  assert.equal(findAll("[data-test=board-recruit-page]").length, 1);
+});
