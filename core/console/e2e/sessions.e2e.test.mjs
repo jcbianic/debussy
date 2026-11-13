@@ -3054,22 +3054,22 @@ test("the Director converses with an agent from its page: a message and its answ
   writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\nconversation = true\n[persona]\nname = "AIR"\n');
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
   await page.goto(`${BASE}/organisation/air`);
-  const open = page.locator("[data-test=agent-talk-open]");
+  const open = page.locator("[data-test=talk-open]");
   await open.waitFor();
   await hydrated();
   await shot("1-page.png");
   await open.click();
   const panel = page.locator("[role=dialog]");
-  await panel.locator("[data-test=agent-talk-start]").waitFor();
+  await panel.locator("[data-test=talk-start]").waitFor();
   await shot("2-panneau-vide.png");
-  await panel.locator("[data-test=agent-talk]").fill("Que sais-tu de nos agents ?");
+  await panel.locator("[data-test=talk]").fill("Que sais-tu de nos agents ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Que sais-tu de nos agents ?").first().waitFor();
   await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
   await shot("3-message-et-reponse.png");
-  const pick = panel.locator("[data-test=agent-talk-pick]");
+  const pick = panel.locator("[data-test=talk-pick]");
   await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
-  await panel.locator("[data-test=agent-talk]").fill("Un autre sujet.");
+  await panel.locator("[data-test=talk]").fill("Un autre sujet.");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
   assert.equal(await pick.getByRole("button").count(), 3);   // two conversations and the new one to begin
@@ -3079,7 +3079,7 @@ test("the Director converses with an agent from its page: a message and its answ
   const archived = await gateway(`/sessions/${names[1]}/archive`, { method: "POST", headers: json, body: "{}" });
   assert.equal(archived.status, 200);
   await page.goto(`${BASE}/organisation/air`);
-  await page.locator("[data-test=agent-talk-open]").click();
+  await page.locator("[data-test=talk-open]").click();
   await pick.getByRole("button", { name: `${names[1]} (archivée)` }).waitFor();
   await page.keyboard.press("Escape");
 });
