@@ -96,7 +96,7 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
-from debussy.card import git, patch, recap
+from debussy.card import git, patch, prune, recap
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import stats as st
@@ -142,6 +142,7 @@ from debussy.card.views import (
     LinkState,
     NewCard,
     PlacedCard,
+    Pruned,
     RecapView,
     Released,
     ReviewComment,
@@ -328,6 +329,35 @@ class Cards:
             self._media.drop(c.id, kept)
             raise
         return RecapView.of(c.id, rendered, line, self._names([caller]))
+
+    def prune(self, key: str, caller: Caller = DIRECTOR) -> Pruned:
+        """The files of the card's earlier versions dropped, each type of artifact keeping its last version (`card.prune`: a link has no
+        file, and a deposit the Director commented is kept). Irreversible, so it takes a card finished or archived, and its recap. A line
+        `pruned` of the journal says which, by whom and when; pruning again drops nothing and writes nothing. The files go once the line
+        is written, the lock released. A gesture free of the instance's `[archive] prune`, which only says whether the archivist is told
+        to do it by itself (ADR 0055, D4)."""
+        self._own(key, caller)
+        with self._lock, self._store.transaction():
+            c = self._need(key)
+            journal = self._store.journal(c.id)
+            rules = self._rules(c)
+            if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
+                raise refused("NOT_FINISHED", f"carte {c.id} en cours : on n'élague que les artefacts d'une carte finie, ou archivée")
+            if _last_recap(journal) is None:
+                raise refused(
+                    "NO_RECAP", f"carte {c.id} sans récap : il se garde d'abord (`debussy card recap`), l'élagage ne se défait pas"
+                )
+            words = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
+            plan = prune.droppable([t for g in j.groups(journal, words, {}) for t in g.types])
+            files = {e.id: j.deposited(e).file for e in journal if e.kind == "artifact"}
+            if plan.dropped:
+                text = f"{len(plan.dropped)} fichier{'s' * (len(plan.dropped) > 1)} retiré{'s' * (len(plan.dropped) > 1)}"
+                text += f", {len(plan.kept)} gardé{'s' * (len(plan.kept) > 1)} : commenté{'s' * (len(plan.kept) > 1)}" if plan.kept else ""
+                data = {"lines": ",".join(map(str, plan.dropped))}
+                self._store.write(Entry(c.id, self._clock(), caller, "pruned", text, data=data, state=c.state))
+        for n in plan.dropped:
+            self._media.drop(c.id, files[n])
+        return Pruned(card=c.id, dropped=plan.dropped, kept=plan.kept)
 
     def recap_of(self, key: str) -> RecapView | None:
         """The last recap written to the card, its file read now (apart from `get`, which polls: a file); None when it has none. Its file
@@ -805,8 +835,11 @@ class Cards:
         with self._lock:
             c = self._need(key)
             e = self._store.entry(c.id, int(n)) if n.isdigit() else None
+            gone = j.pruned(self._store.journal(c.id))
         if e is None or e.kind != "artifact":
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n!r}")
+        if e.id in gone:
+            raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} a été retiré par l'élagage")
         if not (file := j.deposited(e).file):
             raise not_found("ARTIFACT", f"carte {c.id} : l'artefact {n} est un lien, pas un fichier")
         path = self._media.path(c.id, file)
@@ -1444,7 +1477,9 @@ class Cards:
                 board,
                 f"stage-{board}-{c.state}",
                 f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}",
-                _archiving(c, rules.cards.outcome(c.state)) if o.archiving else f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
+                _archiving(c, rules.cards.outcome(c.state), o.pruning)
+                if o.archiving
+                else f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
                 o,
                 caller,
             ):
@@ -1699,16 +1734,22 @@ class Cards:
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
-def _archiving(c: CardEntry, outcome: str) -> str:
-    """What the archivist is told of a card that stayed at a final state: the card, and the three things to do, in order (ADR 0055)."""
+def _archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
+    """What the archivist is told of a card that stayed at a final state: the card, and what to do, in order (ADR 0055): read, recap,
+    prune when the instance asks (it needs the recap), archive."""
     how = "livrée" if outcome == "success" else "fermée sans être livrée"
-    return (
-        f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}. À toi de la ranger :\n"
-        f"1. relis-la : `debussy card show --id {c.id}` et `debussy card timeline --id {c.id}` ;\n"
-        f"2. écris son récap (ce qui a été demandé, fait, ce qui a surpris, ce qui se retient) dans un fichier, puis"
-        f" `debussy card recap --id {c.id} --file <fichier>` : Debussy y ajoute ses chiffres, n'en écris aucun ;\n"
-        f'3. archive-la : `debussy card archive --id {c.id} --reason "<pourquoi>"`.'
-    )
+    steps = [
+        f"relis-la : `debussy card show --id {c.id}` et `debussy card timeline --id {c.id}`",
+        "écris son récap (ce qui a été demandé, fait, ce qui a surpris, ce qui se retient) dans un fichier, puis"
+        f" `debussy card recap --id {c.id} --file <fichier>` : Debussy y ajoute ses chiffres, n'en écris aucun",
+    ]
+    if pruning:
+        steps.append(
+            f"élague ses artefacts : `debussy card prune --id {c.id}` (seule la dernière version de chaque type garde son fichier)"
+        )
+    steps.append(f'archive-la : `debussy card archive --id {c.id} --reason "<pourquoi>"`')
+    head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}. À toi de la ranger :"
+    return "\n".join([head, *(f"{n}. {s}" + (" ;" if n < len(steps) else ".") for n, s in enumerate(steps, 1))])
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:

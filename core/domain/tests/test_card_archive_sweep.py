@@ -95,6 +95,19 @@ def test_the_message_names_the_card_and_the_words_to_recap_then_archive_it(archi
     assert text.index("card recap") < text.index("card archive")  # the recap first
 
 
+def test_with_prune_the_message_adds_the_pruning_between_the_recap_and_the_archiving_without_it_not(archiving):
+    finish(archiving)
+    archiving.at = DAY.format(9)
+    archiving.cards.sweep()
+    assert "card prune" not in said(archiving)[-1]
+    archiving.archive = Archive(agent="nadia", prune=True)
+    c = finish(archiving, "beta")
+    archiving.at = DAY.format(19)
+    archiving.cards.sweep()
+    text = said(archiving, "beta")[-1]
+    assert f"carte {c}" in text and text.index("card recap") < text.index(f"card prune --id {c}") < text.index("card archive")
+
+
 def test_a_failure_is_told_as_a_delivery_is(archiving):
     finish(archiving, state="closed")
     archiving.at = DAY.format(9)

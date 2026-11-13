@@ -94,7 +94,7 @@ whose grammar is this module's:
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
-    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, recap, artifact, decision, reply, progress)
+    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 

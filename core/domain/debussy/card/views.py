@@ -291,6 +291,16 @@ class ArtifactView(View):
     commit: str = ""
     commit_at: str = ""
     comments: list[CommentView] = []
+    pruned: bool = False  # its file was dropped by pruning (`Cards.prune`): its line stays, there is nothing to open
+
+
+class Pruned(View):
+    """What `Cards.prune` did: the lines of the artifacts whose files it dropped, and those of earlier versions it kept because the Director
+    commented them."""
+
+    card: int
+    dropped: list[int]
+    kept: list[int]
 
 
 class ProofView(View):
