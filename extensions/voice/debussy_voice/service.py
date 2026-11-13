@@ -1,0 +1,81 @@
+"""service: `Voice`, the extension's behaviour: its status, a transcription, the fetch of its model. No HTTP, no ledger (it never opens
+one, so it never holds its lock while it transcribes); the gateway module calls it.
+
+    Voice(settings, engines).status()           ready | no-engine | no-model, read now (never polled)
+    Voice(...).transcribe(body)                        a `Transcription`: the audio's check, one at a time, a private file, the engine
+
+Refusals are `DomainError`s: NOT_FOUND ENGINE / MODEL (what it needs is not there), INVALID FORMAT / TOO_LONG (the audio), REFUSED BUSY
+(a transcription runs), TIMEOUT, ENGINE_FAILED. Neither the audio nor its text is logged or kept: the file
+is written 0600 in `<runtime>/extensions/voice/tmp` and removed whatever happens."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
+
+from debussy.kernel.errors import not_found, refused
+from debussy.kernel.extension import config as extension_config
+from debussy.kernel.settings import Settings
+from debussy_voice import wav
+from debussy_voice.config import Config, read
+from debussy_voice.engine import Engine, FasterWhisper
+from debussy_voice.views import Status, Transcription
+
+NAME = "voice"
+Engines = Callable[[Path], Engine]  # the engine for a model folder
+
+
+class Voice:
+    def __init__(self, settings: Callable[[], Settings], engines: Engines = FasterWhisper) -> None:
+        self._settings, self._engines = settings, engines
+        self._one = threading.Lock()
+
+    def _config(self) -> Config:
+        return read(extension_config(self._settings().instance, NAME))
+
+    def _home(self) -> Path:
+        return self._settings().runtime / "extensions" / NAME
+
+    def _model(self, config: Config) -> Path:
+        return Path(config.path) if config.path else self._home() / "models" / config.model
+
+    def status(self) -> Status:
+        config = self._config()
+        state: Literal["ready", "no-engine", "no-model"] = "ready"
+        if not self._engines(self._model(config)).installed():
+            state = "no-engine"
+        elif not (self._model(config) / "model.bin").is_file():
+            state = "no-model"
+        return Status(state=state, language=config.language, model=config.model)
+
+    def transcribe(self, body: bytes) -> Transcription:
+        config = self._config()
+        if (status := self.status().state) != "ready":
+            raise not_found("ENGINE" if status == "no-engine" else "MODEL", _MISSING[status])
+        seconds = wav.check(body)
+        if not self._one.acquire(blocking=False):
+            raise refused("BUSY", "une transcription est déjà en cours")
+        try:
+            tmp = self._home() / "tmp"
+            tmp.mkdir(parents=True, exist_ok=True, mode=0o700)
+            descriptor, name = tempfile.mkstemp(suffix=".wav", dir=tmp)  # 0600
+            path = Path(name)
+            try:
+                with os.fdopen(descriptor, "wb") as out:
+                    out.write(body)
+                text = self._engines(self._model(config)).transcribe(path, config.language)
+            finally:
+                path.unlink(missing_ok=True)
+        finally:
+            self._one.release()
+        return Transcription(text=text, language=config.language, duration_s=seconds)
+
+
+_MISSING = {
+    "no-engine": "le moteur de reconnaissance n'est pas installé (faster-whisper) : installez l'extension avec ses dépendances",
+    "no-model": "le modèle de reconnaissance n'est pas installé ",
+}
