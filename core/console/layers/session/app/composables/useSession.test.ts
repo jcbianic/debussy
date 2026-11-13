@@ -105,7 +105,7 @@ test("archiving takes the Director back to the sessions", async () => {
   const { result, unmount } = await open();
   await result.archive();
   await settle();
-  assert.deepEqual(nuxt.navigations, ["/sessions"]);
+  assert.deepEqual(nuxt.navigations, ["/observability/sessions"]);
   await unmount();
 });
 

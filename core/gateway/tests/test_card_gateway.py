@@ -268,6 +268,19 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
 ISSUES = '[board]\nname = "P"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n'
 
 
+def test_a_group_whose_repository_left_the_file_is_a_conflict_when_read(client, world):
+    world.define(
+        "p",
+        ISSUES
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n',
+    )
+    assert client.put("/boards/p/groups", json={"id": "back", "repository": "api"}).status_code == 200
+    world.define("p", ISSUES + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
+    r = client.get("/cards/board/p/issues", params={"group": "back"})
+    assert r.status_code == 409 and r.json()["code"] == "REPOSITORY"
+    assert client.put("/boards/p/groups", json={"id": "x", "repository": "web"}).status_code == 422  # setting one it lacks: malformed
+
+
 def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
     world.define("p", ISSUES)
     assert client.put("/boards/p/groups", json={"id": "backlog", "label": "À cadrer"}).json()["groups"][0]["assignee"] == "@me"
@@ -309,6 +322,19 @@ def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_do
     client.post(f"/cards/{made['id']}/state", json={"to": "done"})
     assert client.post(f"/cards/{made['id']}/type", json={"to": "b"}).json()["type"] == "b"
     assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"
+
+
+def test_a_card_is_renamed_through_its_route_and_refused_when_invalid_unknown_or_archived(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Idée", "board": "self"})
+    got = client.post("/cards/1/title", json={"title": "Un titre précis"})
+    assert got.status_code == 200 and got.json()["title"] == "Un titre précis"
+    assert [(x["kind"], x["actor"]) for x in client.get("/cards/1").json()["journal"]][-1] == ("renamed", "director")
+    assert client.post("/cards/1/title", json={"title": ""}).status_code == 422
+    assert client.post("/cards/1/title", json={"title": "x" * 121}).status_code == 422
+    assert client.post("/cards/9/title", json={"title": "Autre"}).status_code == 404
+    client.post("/cards/1/archive")
+    assert client.post("/cards/1/title", json={"title": "Autre"}).status_code == 409
 
 
 def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture_is_404(client, world, tmp_path):

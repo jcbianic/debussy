@@ -1,20 +1,24 @@
 <script setup lang="ts">
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, palette, style and mode, rail's panel) and passes it as props. Adding a brick: its layer in
-// layers/, and its navigation entry below when it has one (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
+// layers/, and its navigation entry below when it has one, in the section it belongs to (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
 // (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
-const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useAgentNav(), useObservabilityNav()];
-const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
+const boardsNav = useBoardNav();   // a board defined, an entry each
+const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
+const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Master closes it)
+  { id: "boards", label: "Boards", items: [...boardsNav.value, BOARDS_NAV] },
+  { id: "operation", label: "Opération", items: [...operationNav.map((b) => b.value), INSTANCE_MASTER_NAV] },
+]);
 
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
 const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), for its own path only
-const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
+const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
 const crumbs = computed(() => (trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
 
 const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
@@ -22,7 +26,7 @@ const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-provideObservabilityCounts({ Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
+provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
@@ -44,10 +48,10 @@ const palette = usePalette();
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
-const observability = useObservabilityTabs().map((t) => ({ to: t.to, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
+const observability = useObservabilityTabs().map((t) => ({ ...t, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
 const parent = computed(() => parentPath(crumbs.value));
 const bound = useKeymap({
-  destinations: () => [...nav.value, ...observability, instanceLink.value, BOARDS_PAGE, SHORTCUTS_PAGE, ACCOUNT_PAGE],
+  destinations: () => [...navItems(sections.value), ...observability, instanceLink.value, SHORTCUTS_PAGE, ACCOUNT_PAGE],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
@@ -66,7 +70,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">Aller au contenu</a>
-    <AppSidebar :items="navWithKeys(nav, bound)" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
+    <AppSidebar :sections="sections.map((s) => ({ ...s, items: navWithKeys(s.items, bound) }))" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
         <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />

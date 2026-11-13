@@ -48,7 +48,7 @@ const title = computed(() => (props.capacity ? `${props.capacity.running} sessio
           <UButton v-if="ceilings.cap_source === 'ledger'" color="neutral" variant="link" size="xs" :disabled="busy" data-test="capacity-reset" @click="$emit('reset')">Remettre la valeur de l'environnement</UButton>
         </template>
         <BaseNotice v-if="error" tone="bad" data-test="capacity-error">{{ error }}</BaseNotice>
-        <NuxtLink to="/sessions" class="capacity-pop__link" data-test="capacity-link" @click="open = false">
+        <NuxtLink to="/observability/sessions" class="capacity-pop__link" data-test="capacity-link" @click="open = false">
           Voir les sessions <UIcon name="i-lucide-arrow-right" class="icon-s" />
         </NuxtLink>
       </div>

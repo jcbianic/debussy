@@ -118,7 +118,7 @@ test("the talk tab draws the orchestrator's conversation, its page and what to t
   const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /Échange/);
   assert.ok(find("[data-test=thread]"));
-  assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/sessions/s1");   // by its id, never its name
+  assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
   find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.tell, [[]]);
 });

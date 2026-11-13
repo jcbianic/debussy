@@ -15,7 +15,8 @@
                             (`board:<id>` owns it, role `board-master`); by default the newest not archived, born if there is none
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
-  designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  designate(key, path, caller, repository)   the path of the clone of one of its repositories (its id; "": the default one) on this machine
+                            ("": none, Debussy's in the instance's runtime)
   set_pause(key, req, caller)   the board paused or resumed (ADR 0048), or one of its states (ADR 0037), kept by the ledger; paused(key)
                             and state_pause(key) read them
   test_steps(board)                the steps `debussy test` runs for the board's cards (`[[test]]`, ADR 0052), none when it declares none
@@ -24,7 +25,8 @@
                             limit); capacity(key) and state_capacity(key) read them
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
-  clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
+  clone(key, caller, repository)   a repository's clone made where it belongs, if none is there: `git clone` of it (its file's, or the Product);
+                            a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
                             a relief of its posts at its threshold, with messages waiting, relieved (ADR 0042, D5)
 
@@ -34,6 +36,8 @@ and, for the Card brick, which asks its card's board before it writes a state, a
                             Organisation and an agent's page show
   rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
+  repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
+                            orchestrators)
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
   issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
@@ -58,6 +62,7 @@ from __future__ import annotations
 
 import builtins
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -91,6 +96,7 @@ from debussy.board.views import (
     PauseView,
     Pending,
     QueueShareView,
+    RepositoryClone,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -209,7 +215,9 @@ class Boards:
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by it, the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.functions())
-        return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states], workflow=Workflow.of(x, text))
+        return Checked(
+            name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states], workflow=Workflow.of(x, text), migration=x.migration
+        )
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
@@ -413,15 +421,18 @@ class Boards:
             self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")  # not the whole prompt it was told
         return told
 
-    def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
-        """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
+    def designate(self, key: str, path: str, caller: Caller = DIRECTOR, repository: str = "") -> CloneView:
+        """The clone of one of the board's repositories (`repository`, its id in the board; "": the default one) at `path`, an absolute
+        path of this machine ("": none, Debussy's in the instance's runtime)."""
         del caller  # a path of this machine, not of the instance's history: nothing keeps who designated it
         p = _checked_path(path)
         with self._lock, self._store.transaction():
-            id = self._without_model(self._need(key))
-            self._store.designate(id, p)
-            where = self._clone_path(id)
-        return _clone_view(where, bool(p))
+            b = self._need(key)
+            self._without_model(b)
+            which, id, _ = self._which(b, repository, tolerant=True)
+            self._store.designate(b.id, p, which)
+            where = self._clone_path(b.id, which)
+        return _clone_view(where, bool(p), id)
 
     def set_capacity(self, key: str, req: SetCapacity, caller: Caller = DIRECTOR) -> CapacityView:
         """How many of the board's cards may work at once: 0 lifts the limit. Kept by the ledger, the machine's, not the file's: the
@@ -581,11 +592,13 @@ class Boards:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
         del caller  # the machine's setting, not the instance's history: nothing keeps who set it
-        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status)
+        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status, req.repository)
         with self._lock, self._store.transaction():
-            id = self._without_model(self._need(key))
-            self._store.set_group(id, g)
-            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
+            b = self._need(key)
+            id = self._without_model(b)
+            which, _, _ = self._which(b, g.repository, tolerant=True)  # the default one is kept as '', whatever its id
+            self._store.set_group(id, replace(g, repository=which))
+            return self._group_views(b)
 
     def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
@@ -594,19 +607,18 @@ class Boards:
             id = self._without_model(self._need(key))
             if not self._store.drop_group(id, group.strip()):
                 raise not_found("GROUP", f"le board {id} n'a pas de groupe d'issues {group!r}")
-            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
+            return self._group_views(self._need(key))
 
-    def clone(self, key: str, caller: Caller = DIRECTOR) -> CloneView:
-        """The board's clone made where it belongs, if no git clone is there: `git clone` of its repository, with the lock released."""
+    def clone(self, key: str, caller: Caller = DIRECTOR, repository: str = "") -> CloneView:
+        """The clone of one of the board's repositories (`repository`, its id in the board; "": the default one) made where it belongs, if
+        no git clone is there: `git clone` of it, with the lock released. A folder Debussy made for another repository than the one
+        the file now names is refused, not used (a path designated is no one's but its person's: not asked)."""
         del caller
         with self._lock:
             b = self._need(key)
             self._without_model(b)
-            repository, where, designated = (
-                _read(b).repository or self._product,
-                self._clone_path(b.id),
-                bool(self._store.clone(b.id)),
-            )
+            which, id, repository = self._which(b, repository)
+            where, designated = self._clone_path(b.id, which), bool(self._store.clone(b.id, which))
         if not repository:
             raise not_found(
                 "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
@@ -615,7 +627,13 @@ class Boards:
             raise not_found("NO_INSTANCE", "Debussy tourne pour aucune instance : désignez un chemin pour le clone du board")
         if not clones.present(where):
             clones.make(self._remote(repository), where)
-        return _clone_view(where, designated)
+        elif not designated and (made := clones.origin(where)) and made.casefold() != repository.casefold():
+            raise refused(
+                "CLONE",
+                f"le dossier {where}, fait par Debussy, est un clone de {made} et non de {repository} (le dépôt du board a changé ?) :"
+                " déplacez-le, ou désignez le chemin d'un autre clone",
+            )
+        return _clone_view(where, designated, id)
 
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
@@ -681,7 +699,7 @@ class Boards:
         """A board as the ledger keeps it, with its clone and the sessions of its assignments: cheap enough to poll, its file is `file`'s."""
         with self._lock:
             b = self._need(key)
-            where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
+            kept = [(id, self._clone_path(b.id, which), bool(self._store.clone(b.id, which))) for which, id in self._clone_ids(b)]
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
@@ -693,7 +711,7 @@ class Boards:
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
-            clone=_clone_view(where, designated),
+            clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             master=(a.current if (a := _live(talks)) else None),
             conversations=talks,
             sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
@@ -818,7 +836,12 @@ class Boards:
         if g is None:
             known = ", ".join(y.id for y in groups) or "il n'en a aucun : réglez-les dans sa configuration"
             raise invalid("GROUP", f"le board « {x.name} » n'a pas de groupe d'issues {group!r} : {known}")
-        repository = x.repository or self._product
+        found_in = definition.repositories_of(x, self._product)
+        if g.repository and not any(r.id == g.repository for r in found_in):
+            raise refused(
+                "REPOSITORY", f"le dépôt {g.repository} n'est plus dans le board « {x.name} » : refaites ou retirez son groupe {g.id!r}"
+            )
+        repository = next((r.repository for r in found_in if (r.id == g.repository if g.repository else r.default)), "")
         if not repository:
             raise not_found(
                 "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
@@ -826,7 +849,7 @@ class Boards:
         found = self._github(repository, g)
         return IssueListing(
             board=b.id,
-            group=IssueGroupView.of(g),
+            group=IssueGroupView.of(g, found_in),
             repository=repository,
             statuses=d.statuses(found),
             issues=[IssueView.of(repository, i) for i in found],
@@ -851,6 +874,28 @@ class Boards:
         with self._lock:
             b = self._need(board)
         return poste.addressee(b.id) if not _problem(b.definition) and _parsed(b.definition).model == poste.NAME else None
+
+    def repositories(self, key: str) -> builtins.list[RepositoryClone]:
+        """The board's repositories, the default one first, each with where its clone is and whether it is there (a `stat`, with the lock
+        released): what its cards' orchestrators are told. None for a board that no longer reads or takes a model (no repository)."""
+        with self._lock:
+            b = self._need(key)
+            if _problem(b.definition) or _parsed(b.definition).model:
+                return []
+            found = definition.repositories_of(_parsed(b.definition), self._product)
+            ordered = [*(r for r in found if r.default), *(r for r in found if not r.default)]
+            where = [self._clone_path(b.id, "" if r.default else r.id) for r in ordered]
+        return [
+            RepositoryClone(
+                id=r.id,
+                repository=r.repository,
+                role=r.role,
+                default=r.default,
+                path=str(w or ""),
+                present=w is not None and clones.present(w),
+            )
+            for r, w in zip(ordered, where, strict=True)
+        ]
 
     def workdir(self, board: str) -> str:
         """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
@@ -960,10 +1005,40 @@ class Boards:
         except DomainError:
             return None
 
-    def _clone_path(self, id: str) -> Path | None:
-        """Where the board's clone is: the path designated, or Debussy's in the instance's runtime (None without one)."""
-        designated = self._store.clone(id)
-        return Path(designated) if designated else self._clones / id if self._clones else None
+    def _clone_path(self, id: str, which: str = "") -> Path | None:
+        """Where the clone of the board's repository is (`which`: "" its default one, else its id): the path designated, or Debussy's in
+        the instance's runtime, `<board>` for the default repository and `<board>+<id>` for another (None without a runtime)."""
+        designated = self._store.clone(id, which)
+        if designated:
+            return Path(designated)
+        return self._clones / (f"{id}+{which}" if which else id) if self._clones else None
+
+    def _which(self, b: BoardEntry, repository: str, tolerant: bool = False) -> tuple[str, str, str]:
+        """A repository of the board by its id ("": the default one): what the ledger keys its clone by (empty for the default one,
+        whatever its id), its id, its owner/name. Refused (`invalid`) when the board has no such repository; `tolerant`: a board
+        that no longer reads, asked for its default one, has none to name."""
+        wanted = repository.strip()
+        if tolerant and not wanted and _problem(b.definition):
+            return "", "", ""
+        x = _read(b)
+        found = definition.repositories_of(x, self._product)
+        r = next((r for r in found if (r.id == wanted if wanted else r.default)), None)
+        if wanted and r is None:
+            known = ", ".join(r.id for r in found) or "il n'en a aucun"
+            raise invalid("REPOSITORY", f"le board « {x.name} » n'a pas de dépôt {wanted!r} : {known}")
+        return ("" if r is None or r.default else r.id), r.id if r else "", r.repository if r else ""
+
+    def _group_views(self, b: BoardEntry) -> IssueGroups:
+        """The board's issue groups, each on the id of the repository it reads (those of the file's, none when it no longer reads)."""
+        found = () if _problem(b.definition) else definition.repositories_of(_parsed(b.definition), self._product)
+        return IssueGroups(board=b.id, groups=[IssueGroupView.of(x, found) for x in self._store.groups(b.id)])
+
+    def _clone_ids(self, b: BoardEntry) -> builtins.list[tuple[str, str]]:
+        """The repositories whose clones a board shows: the default one first; (what the ledger keys it by, its id)."""
+        if _problem(b.definition):
+            return [("", "")]
+        found = definition.repositories_of(_parsed(b.definition), self._product)
+        return [("", r.id) for r in found if r.default] + [(r.id, r.id) for r in found if not r.default] or [("", "")]
 
     def _unloaded(self, known: set[str]) -> builtins.list[Unloaded]:
         """The files of the folder that are no board of `known` (read with the lock released), and why."""
@@ -996,9 +1071,11 @@ def _is_self(text: str) -> bool:
         return False
 
 
-def _clone_view(where: Path | None, designated: bool) -> CloneView:
+def _clone_view(where: Path | None, designated: bool, repository: str = "") -> CloneView:
     """The clone at `where`, looked at with the lock released (a stat of the folder)."""
-    return CloneView(path=str(where or ""), designated=designated, present=where is not None and clones.present(where))
+    return CloneView(
+        path=str(where or ""), designated=designated, present=where is not None and clones.present(where), repository=repository
+    )
 
 
 def _checked_path(text: str) -> str:

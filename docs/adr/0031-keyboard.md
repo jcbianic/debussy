@@ -18,10 +18,12 @@ avancer dans ce qu'elle montre (le lien suivant de l'arbre, la page suivante des
 la barre latérale ou le panneau, chercher, remonter d'un niveau). Chacune a un **id** stable, par lequel l'instance la nomme, un libellé,
 un groupe (« Cette page », « Aller à », « Console ») et ses touches par défaut. Qui la possède la déclare :
 
-- **aller à une page** : chaque page où l'on va a sa commande, dont l'id est son adresse pointée (`/sessions` : `go.sessions`,
-  `/observability/host` : `go.observability.host`, `/boards/flux` : `go.boards.flux`). Ce sont les entrées de la barre latérale, celles
-  de son pied, les onglets d'Observabilité, et les pages à part (les boards de l'instance, les raccourcis, le compte). Une brique donne la
-  touche de son entrée avec elle (`NavItem.keys`) ;
+- **aller à une page** : chaque page où l'on va a sa commande, dont l'id est son adresse pointée (`/observability/host` :
+  `go.observability.host`, `/boards/flux` : `go.boards.flux`), **sauf si la destination nomme sa commande** (`command`) : une page qui
+  a changé d'adresse garde l'id que les `[shortcuts]` de l'instance citent déjà (les Sessions, devenues un onglet d'Observabilité à
+  `/observability/sessions`, gardent `go.sessions` ; l'Instance Master, dont l'adresse porte un fragment, est `go.instance.master`). Ce sont les entrées de la barre latérale (rangées en sections, Boards et Opération), celles de son pied, les onglets
+  d'Observabilité (qui déclarent `command` et `keys` dans leur méta), et les pages à part (les raccourcis, le
+  compte). Une brique donne la touche de son entrée avec elle (`NavItem.keys`) ;
 - **les commandes d'une page** : la page les déclare dans sa méta, `definePageMeta({ commands: { page, list } })` (un id, un libellé,
   une icône, ses touches), comme un onglet d'Observabilité s'y déclare ; tant qu'elle est montée, elle leur donne leurs actes,
   `useCommands(() => ({ id: acte }))`. Une commande sans acte à cet instant (le lien suivant hors de l'arbre) n'est ni liée ni listée ;
@@ -98,12 +100,13 @@ AZERTY) :
 | Remonter d'un niveau (le fil d'Ariane) | `up` | `u` |
 | Barre latérale : replier, déplier (le tiroir, en étroit) | `sidebar` | `meta+b` |
 | Panneau de la page : replier, déplier (l'ouvrir, en étroit) | `rail` | `meta+shift+b` |
-| Sessions | `go.sessions` | `g s` |
+| Sessions (onglet d'Observabilité, `/observability/sessions`) | `go.sessions` | `g s` |
 | Le premier board | `go.boards.<id>` | `g b` |
 | Observabilité | `go.observability` | `g o` |
+| Instance Master (le dernier de la section Opération : `/instance#instance-sessions`, jamais la page courante) | `go.instance.master` | `g m` |
 | Instance | `go.instance` | `g i` |
 | Compte | `go.account` | `g c` |
-| Les onglets d'Observabilité, les autres boards, les boards de l'instance, les raccourcis | `go.…` | — (la palette) |
+| Les autres onglets d'Observabilité, les autres boards, « Gérer les boards » (`/instance/boards`), les raccourcis | `go.…` | — (la palette) |
 | Session : la conversation, l'arbre | `session.chat`, `session.tree` | `c`, `a` |
 | Session, dans l'arbre : le lien suivant, le précédent | `session.link.next`, `session.link.previous` | `j`, `k` |
 | Sessions : la page suivante, la précédente | `sessions.page.next`, `sessions.page.previous` | `n`, `p` |
