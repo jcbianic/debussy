@@ -21,7 +21,7 @@ test("each assignment shows its role, whom it works for, its current session lea
   const { findAll } = await mount(Table, { assignments });
   const [lead, keeper] = findAll("[data-test=assignment-row]");
   assert.match(lead!.textContent!, /lead-7[\s\S]*Mène le ticket 7[\s\S]*lead[\s\S]*ticket:7[\s\S]*running[\s\S]*\$0\.50/);
-  assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/sessions/id-0001");   // by its id, never its name
+  assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-0001");   // by its id, never its name
   assert.equal(lead!.querySelector(".pill")!.getAttribute("data-tone"), "active");
   assert.match(keeper!.textContent!, /keeper[\s\S]*instance-master[\s\S]*instance:demo[\s\S]*aucune encore[\s\S]*\$0\.00/);
   assert.equal(keeper!.querySelector("a"), null);

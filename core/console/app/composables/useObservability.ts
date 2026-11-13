@@ -2,7 +2,7 @@
 // entry in the sidebar.
 import { OBSERVABILITY_NAV, observabilityTabs } from "~/utils/observability";
 
-export function useObservabilityTabs(): { to: string; label: string }[] {
+export function useObservabilityTabs(): ReturnType<typeof observabilityTabs> {
   return observabilityTabs(useRouter().getRoutes());
 }
 
