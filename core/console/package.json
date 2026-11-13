@@ -7,7 +7,7 @@
     "dev": "nuxt dev --port 3150",
     "build": "nuxt build",
     "typecheck": "node scripts/gateway-types.mjs && nuxt typecheck",
-    "lint": "eslint --max-warnings 0 . && stylelint \"app/assets/css/**/*.css\"",
+    "lint": "eslint --max-warnings 0 . && stylelint \"app/assets/css/**/*.css\" \"e2e/probe/**/*.css\" \"../../extensions/*/debussy_*/console/**/*.css\" --allow-empty-input",
     "lint:fix": "eslint --fix . && stylelint --fix \"app/assets/css/**/*.css\"",
     "test": "node --test --experimental-test-isolation=none --test-force-exit --experimental-strip-types --disable-warning=ExperimentalWarning --import ./test/register.mjs \"app/**/*.test.ts\" \"layers/**/*.test.ts\" \"lint/*.test.mjs\" \"e2e/*.unit.test.mjs\"",
     "postinstall": "nuxt prepare",

@@ -1,7 +1,7 @@
 # ADR 0056 — Les extensions : déclarées par l'instance, découvertes par point d'entrée, jamais nommées par le core
 
-**Statut** : proposé (2026-11-13), carte 51 « Extensions Voix », tranches 1 (le modèle d'extension côté Python) et 2 (une route de passerelle). **Les décisions D1 à
-D9 sont à confirmer par le Directeur** : le cadrage les donnait « à confirmer ». Les tranches suivantes (une route, une couche de la
+**Statut** : proposé (2026-11-13), carte 51 « Extensions Voix », tranches 1 (le modèle d'extension côté Python), 2 (une route de passerelle) et 3 (la console). **Les décisions D1 à
+D12 sont à confirmer par le Directeur** : le cadrage les donnait « à confirmer ». Les tranches suivantes (une route, une couche de la
 console, une commande clavier, des contrats d'import étendus) amendent cet ADR au fil de leur écriture.
 
 ## Contexte
@@ -66,8 +66,43 @@ l'application : la route d'une extension est derrière elle (401 sans session), 
 **D9. `GET /limits` sert aussi les limites des extensions chargées** : `extensions: {<nom>: {<limite>: nombre}}`, vide sans elles.
 La console ne recopie aucun nombre ; une extension qui n'en déclare aucune n'y paraît pas.
 
+**D10. Une extension apporte une couche de console par un troisième point d'entrée, groupe `debussy.console`.** Le nom est celui de
+l'extension, la valeur son paquet (`debussy_<nom>`) : la couche est le dossier `console/` de ce paquet, une couche Nuxt ordinaire
+(`nuxt.config.ts`, `app/`). Elle est trouvée sans importer le paquet (une extension en faute n'arrête pas le build) et ne compte que si
+l'instance la déclare et ne l'éteint pas (`kernel.extension.console_layers`). `debussy start` en tire `Site.layers` et les passe par
+l'environnement du build et du serveur de dev, `DEBUSSY_CONSOLE_LAYERS` (dossiers joints par `os.pathsep`) ; `nuxt.config.ts` en fait
+son `extends`, sans en nommer aucune. Les sources de ces couches entrent dans `sources_key` (leurs fichiers, avec leur rang) : activer ou
+éteindre une extension, ou changer sa couche, refait le build. Le dossier `console/` étant dans le paquet, la roue de l'extension
+l'embarque comme n'importe quel fichier du paquet, sans `force-include` (vérifié : une roue hatch du paquet factice porte les cinq fichiers de sa couche) : installer une extension suffit.
+La couche est construite même si le `wire` Python de l'extension échoue (le build ne le sait pas) : sa route répond 404 (D8) et la
+couche doit alors ne rien dessiner. Prouvé par un prototype, puis par l'e2e (une extension factice, `core/console/e2e/probe/`).
+
+**D11. Ce que le core offre à une couche, sans connaître aucune d'elles.** (a) *Sa CSS* : la couche la déclare dans son `nuxt.config.ts`
+(`css`), jamais dans `app/assets/css/` ; stylelint la tient aux mêmes règles (aucune couleur écrite, les jetons `--sk-*` des palettes
+seuls) par un motif, `../../extensions/*/debussy_*/console/**/*.css`. ESLint, lui, ne l'atteint pas hors de `core/console/` (il cherche
+sa configuration depuis le dossier de chaque fichier) : l'extension s'en donne une, ou ses règles se tiennent à la revue ; ses `.vue`
+sous `core/console/e2e/probe/` y sont tenus. (b) *Une commande clavier* : la couche la déclare dans son `app.config.ts`
+(`extensionCommands`, des `CommandSpec` qui se fondent dans la liste du core) et son plugin lui donne un acte (`provideExtensionActs`) ;
+`useKeymap`, au layout seul, la lie comme toute commande : elle se choisit par id dans `[shortcuts]`, paraît dans la palette (tant
+qu'elle a un acte) et dans la page Raccourcis (toujours). Son id est préfixé du nom de l'extension (`<nom>.<verbe>`). (c) *Un point
+de montage* : le plugin donne un composant (`provideOverlay`) que le layout dessine par-dessus la page, côté navigateur seulement. (d)
+*L'accroche aux champs texte, par délégation d'événements* : `useActiveField` (un `focusin`/`focusout` sur le document, posés une fois,
+quand une couche le demande ; aucune page ni aucun champ n'est touché, un champ à venir est couvert ; nul au changement de page) donne
+le champ où l'on saisit, `writeField` y écrit comme la frappe (le setter natif de `value`, puis un événement `input`, ce que `v-model`
+écoute : UTextarea, UInput et un champ natif suivent). Sont des champs : `<textarea>` et `<input>` de type text, search, tel, url,
+modifiables ; les autres types (mot de passe, fichier, nombre, date…) ne le sont pas, et la marque `data-no-dictate`, sur le champ ou
+ce qui le tient, en exclut un (posée sur l'identifiant de la porte et l'éditeur TOML du board ; le mot de passe et la clé le sont par
+leur type). Une extension éteinte : aucune commande, aucun montage, aucun écouteur, rien de dessiné.
+
+**D12. Le core ne nomme toujours aucune extension : la sonde d'e2e en est une fausse.** `core/console/e2e/probe/` est un paquet
+`debussy_probe` avec ses points d'entrée (son `dist-info` à côté, qu'une variable `PYTHONPATH` « installe » pour l'e2e) et une couche
+(un bouton près du champ actif, une commande) ; l'e2e la déclare et prouve le build, l'accroche sur UTextarea et UInput, la commande
+dans la palette et la page Raccourcis. `test_the_core_names_no_extension_and_holds_none_of_their_code` reste vert : « probe » n'est pas
+une extension du dossier `extensions/`. Le mot `data-no-dictate` nomme la dictée, pas une extension (à confirmer : une marque plus
+générale, `data-no-attach`, ne dit pas ce que la carte veut).
+
 ## Ce qui n'est pas décidé
 
-La couche de console, sa CSS, une commande clavier et l'accroche aux champs (tranche 3) ; une commande CLI
+L'accroche d'ESLint aux couches hors de `core/console/` ; une commande CLI
 fournie par une extension ; un hôte de service d'extension ; la remontée de l'état des extensions dans la console (l'instance
 l'affichera quand une tranche en aura besoin).

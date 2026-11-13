@@ -163,3 +163,16 @@ test("the card's journal, drawn by two pages that are not the card layer's, is a
   // The debt is the journal's two names in those two pages, nothing more of the card layer.
   assert.ok((await eslintRules("layers/board/app/pages/boards/[id].vue", vue("const cards = useCardList();", "<AppPage><p>{{ cards }}</p><CardTable /></AppPage>"))).includes("debussy/layer-calls"));
 });
+
+test("the CSS of an extension's console layer is held to the palettes' tokens, as the console's own", async () => {
+  for (const path of ["e2e/probe/debussy_probe/console/assets/x.css", "../../extensions/some/debussy_some/console/assets/x.css"]) {
+    assert.ok((await styleRules(path, ".some-thing { color: #fff; }\n")).includes("color-no-hex"), path);
+    assert.deepEqual(await styleRules(path, ".some-thing { color: var(--sk-ink); }\n"), [], path);
+  }
+});
+
+test("a .vue file of an extension's console layer is held to the console's look: no <style>, no utility class", async () => {
+  const path = "e2e/probe/debussy_probe/console/app/components/Bad.vue";
+  assert.ok((await eslintRules(path, vue("", "<p>x</p>", "<style>p { color: red; }</style>\n"))).includes("vue/no-restricted-block"));
+  assert.ok((await eslintRules(path, vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
+});

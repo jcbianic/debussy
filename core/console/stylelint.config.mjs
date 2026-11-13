@@ -1,4 +1,4 @@
-// The console's stylelint, on app/assets/css/ (the only place where the look lives): stylelint-config-standard, relaxed where it
+// The console's stylelint, on app/assets/css/ (the only place where the look lives, with the CSS of the extensions' console layers): stylelint-config-standard, relaxed where it
 // contradicts Tailwind 4 (@theme, @import "tailwindcss") or the theme's style (BEM block__elem--mod, --sk-* tokens, dense rules on one
 // line). The project's rule: in components/ and in theme/styles/, no colour written out; everything goes through the palettes' var(--sk-*)
 // tokens (theme/palettes/), where colours are written.
@@ -33,7 +33,8 @@ export default {
   },
   overrides: [
     {
-      files: ["app/assets/css/components/**/*.css", "app/assets/css/theme/styles/**/*.css"],
+      // the CSS of an extension's console layer, declared by the layer (ADR 0056, D11), is held to the same: the palettes' tokens alone
+      files: ["app/assets/css/components/**/*.css", "app/assets/css/theme/styles/**/*.css", "e2e/probe/**/*.css", "../../extensions/*/debussy_*/console/**/*.css"],
       rules: {
         "color-no-hex": [true, { message: "a colour is written only in theme/palettes/: here, a var(--sk-*) token of the palettes" }],
         "color-named": ["never", { message: "a colour is written only in theme/palettes/: here, a var(--sk-*) token of the palettes" }],
