@@ -5,11 +5,13 @@ import { mount } from "../../../../../test/mount.ts";
 import IssueGroups from "./IssueGroups.vue";
 
 const GROUPS = [
-  { id: "backlog", label: "À cadrer", state: "open", assignee: "@me", milestone: "v5", status: "Todo", criteria: "ouvertes · assignées à vous (@me) · milestone « v5 »" },
-  { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "", criteria: "ouvertes ou fermées" },
+  { id: "backlog", label: "À cadrer", state: "open", assignee: "@me", milestone: "v5", status: "Todo", criteria: "ouvertes · assignées à vous (@me) · milestone « v5 »", repository: "app", connected: false },
+  { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "", criteria: "ouvertes ou fermées", repository: "app", connected: false },
 ];
-const EMPTY = { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" };
-const props = (more = {}) => ({ groups: GROUPS, repository: "acme/app", busy: false, failure: "", form: EMPTY, ...more });
+const EMPTY = { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" };
+const APP = { id: "app", repository: "acme/app", role: "", default: true, product: false };
+const API = { id: "api", repository: "acme/api", role: "", default: false, product: false };
+const props = (more = {}) => ({ groups: GROUPS, repositories: [APP], busy: false, failure: "", form: EMPTY, ...more });
 
 test("the groups are a table of their filters, in the board's repository", async () => {
   const { find, findAll } = await mount(IssueGroups, props());
@@ -45,10 +47,33 @@ test("« Modifier » fills the form with a group, « Retirer » removes it, and 
   const forms: unknown[] = [];
   const { find, emitted } = await mount(IssueGroups, props({ failure: "un login GitHub, ou @me", "onUpdate:form": (f: unknown) => forms.push(f) }));
   (find("[data-test=board-group-bugs] [data-test=board-group-edit]") as HTMLButtonElement).click();
-  assert.deepEqual(forms.at(-1), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "" });
+  assert.deepEqual(forms.at(-1), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "", repository: "" });
   (find("[data-test=board-group-backlog] [data-test=board-group-remove]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.remove, [["backlog"]]);
   assert.match(find("[data-test=board-group-error]")!.textContent!, /un login GitHub/);
+});
+
+test("with several repositories each group says which it reads, and the form chooses one among them, the default one first", async () => {
+  const forms: unknown[] = [];
+  const groups = [GROUPS[0]!, { ...GROUPS[1]!, repository: "api", connected: true }];
+  const { find, findAll } = await mount(IssueGroups, props({ groups, repositories: [APP, API], "onUpdate:form": (f: unknown) => forms.push(f) }));
+  assert.match(find("[data-test=board-groups]")!.textContent!, /Les issues du dépôt choisi pour chaque groupe/);
+  assert.deepEqual(findAll("[data-test=board-group-repository]").map((c) => c.textContent!.trim()), ["app", "api"]);
+  const choose = find("[data-test=board-group-repository-choice]") as HTMLSelectElement;
+  assert.deepEqual([...choose.options].map((o) => [o.value, o.textContent]), [["", "app (par défaut)"], ["api", "api"]]);
+  choose.value = "api";
+  choose.dispatchEvent(new Event("change"));
+  assert.deepEqual(forms.at(-1), { ...EMPTY, repository: "api" });
+  (find("[data-test=board-group-bugs] [data-test=board-group-edit]") as HTMLButtonElement).click();
+  assert.equal((forms.at(-1) as { repository: string }).repository, "api");  // a group of a connected repository is edited on it
+  (find("[data-test=board-group-backlog] [data-test=board-group-edit]") as HTMLButtonElement).click();
+  assert.equal((forms.at(-1) as { repository: string }).repository, "");  // the default's stays « the default one »
+});
+
+test("with one repository the groups say nothing of it and the form does not ask", async () => {
+  const { find, findAll } = await mount(IssueGroups, props());
+  assert.equal(findAll("[data-test=board-group-repository]").length, 0);
+  assert.equal(find("[data-test=board-group-repository-choice]"), null);
 });
 
 test("a board with no group says it arms no card from an issue yet", async () => {

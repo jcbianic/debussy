@@ -43,6 +43,7 @@ class GroupIssues(BaseModel):
     assignee: str = "@me"
     milestone: str = ""
     status: str = ""
+    repository: str = ""  # the id of one of the board's repositories; empty: its default one
 
 
 CAPACITY_MAX = d.CAPACITY_MAX
@@ -113,9 +114,17 @@ class NewType(BaseModel):
 
 
 class Designate(BaseModel):
-    """The path designated for a board's clone, absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
+    """The path designated for the clone of one of a board's repositories (`repository`, its id in the board; "": its default one),
+    absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
 
     path: str = ""
+    repository: str = ""
+
+
+class MakeClone(BaseModel):
+    """The clone of one of a board's repositories to make (`repository`, its id in the board; "": its default one)."""
+
+    repository: str = ""
 
 
 class HolderView(View):
@@ -399,11 +408,22 @@ class IssueGroupView(View):
     milestone: str = ""
     status: str = ""
     criteria: str = ""
+    repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
+    connected: bool = False  # it reads a connected repository, not the default one
 
     @classmethod
-    def of(cls, g: d.IssueGroup) -> IssueGroupView:
+    def of(cls, g: d.IssueGroup, repositories: Sequence[definition.Repository] = ()) -> IssueGroupView:
+        read = next((r.id for r in repositories if (r.id == g.repository if g.repository else r.default)), g.repository)
         return cls(
-            id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, status=g.status, criteria=d.criteria(g)
+            id=g.id,
+            label=g.label,
+            state=g.state,
+            assignee=g.assignee,
+            milestone=g.milestone,
+            status=g.status,
+            criteria=d.criteria(g),
+            repository=read,
+            connected=bool(g.repository) and not any(r.id == g.repository and r.default for r in repositories),
         )
 
 
@@ -510,11 +530,21 @@ class Orchestration(View):
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
-    pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0055)
-    archiving: bool = False  # the archivist's, the instance's (ADR 0055): a stage master of a final state no state of the board names
+    pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0056)
+    archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage master of a final state no state of the board names
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task master's: the cards it keeps at most
     stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
+
+
+class RepositoryView(View):
+    """One of a board's repositories (ADR 0056): its id in the board, its owner/name, what is found in it, and whether it is the default one."""
+
+    id: str
+    repository: str
+    role: str = ""
+    default: bool = False
+    product: bool = False  # the instance's Product, which a file that names no repository gets as its default one
 
 
 class BoardView(View):
@@ -533,13 +563,19 @@ class BoardView(View):
     states: list[StateView]
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
-    issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
+    issues: list[
+        IssueGroupView
+    ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
     master: PostView | None = PostView.of(d.MASTER_POST)  # its Board Master's post; None: it has none (`master = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
-    repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
-    product: bool = False  # the repository is the instance's Product (its file names none)
+    repositories: list[
+        RepositoryView
+    ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
+    migration: str = (
+        ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
+    )
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -607,6 +643,7 @@ class BoardView(View):
         groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
         too; `place`: the name and the rank of its group, from the instance's file; `applied`: the last preset applied, which the ledger keeps too."""
         last = next((p for p in x.presets if p.id == applied), None)
+        repositories = definition.repositories_of(x, product)
         return cls(
             id=b.id,
             name=x.name,
@@ -619,7 +656,7 @@ class BoardView(View):
             states=[StateView.of(s, x.cards) for s in x.cards.states],
             columns=[ColumnView.of(c) for c in x.columns],
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
-            issues=[IssueGroupView.of(g) for g in groups],
+            issues=[IssueGroupView.of(g, repositories) for g in groups],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
@@ -631,8 +668,8 @@ class BoardView(View):
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
-            repository=x.repository or product,
-            product=not x.repository and bool(product),
+            repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
+            migration=x.migration,
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -644,11 +681,25 @@ class BoardView(View):
 
 
 class CloneView(View):
-    """The board's clone on this machine: where it is (the path designated, or Debussy's in the instance's runtime; empty without an
+    """The clone of one of a board's repositories on this machine: where it is (the path designated, or Debussy's in the instance's runtime; empty without an
     instance), whether that path was designated, and whether a git clone is there."""
 
     path: str
     designated: bool = False
+    present: bool = False
+    repository: str = ""  # the id, in the board, of the repository it is the clone of; empty: the board has none
+
+
+class RepositoryClone(View):
+    """One of a board's repositories with its clone on this machine, for the sessions that work on its cards: its id in the board,
+    its owner/name, its role, whether it is the default one, where its clone is (the path designated, or Debussy's; empty without a
+    runtime) and whether a git clone is there."""
+
+    id: str
+    repository: str
+    role: str = ""
+    default: bool = False
+    path: str = ""
     present: bool = False
 
 
@@ -696,13 +747,13 @@ class BoardLineView(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its clone, and the sessions of its assignments (newest first, archived ones too, with
+    """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too, with
     those it owns directly), its master's current session among them, and its journal, oldest first. Its file is no part of it
     (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
-    clone: CloneView
+    clones: list[CloneView]  # one per repository, the default one first
     master: SessionView | None = None  # the current session of its newest conversation not archived
     conversations: list[AssignmentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
@@ -831,6 +882,7 @@ class Checked(View):
     start: str
     states: list[str]
     workflow: Workflow
+    migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
 
 
 class Synced(View):

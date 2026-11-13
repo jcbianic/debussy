@@ -462,6 +462,19 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
 ISSUES = '[board]\nname = "P"\n[[types]]\nid = "idea"\n[[types]]\nid = "fix"\n[[states]]\nid = "todo"\n'
 
 
+def test_a_group_whose_repository_left_the_file_is_refused_when_read(world, cli):
+    world.define(
+        "p",
+        ISSUES
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n',
+    )
+    assert cli("board", "group", "--id", "p", "--group", "back", "--repository", "api", "--assignee", "").exit_code == 0
+    world.define("p", ISSUES + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
+    r = cli("card", "issues", "--board", "p", "--group", "back")
+    assert r.exit_code == 3 and "REPOSITORY" in r.output and "n'est plus dans le board" in r.output  # well formed, the file changed
+    assert cli("board", "group", "--id", "p", "--group", "x", "--repository", "web").exit_code == 2  # a repository it lacks: malformed
+
+
 def test_issues_lists_a_groups_issues_and_arm_makes_a_card_of_one(world, cli):
     world.define("p", ISSUES)
     world.boards.group("p", GroupIssues(id="backlog", label="À cadrer", assignee="", milestone="v5"))

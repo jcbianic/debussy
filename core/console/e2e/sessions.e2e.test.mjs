@@ -3093,6 +3093,56 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
   }
 });
 
+test("a board of two repositories: its second is cloned, a group reads it, and a card's diff shows the files of both", async () => {
+  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "-c", "commit.gpgsign=false", ...args], { cwd });
+  const api = join(aside, "github", "acme", "api.git");   // the second repository, where `github.com/acme/api` is found
+  execFileSync("git", ["init", "-q", api]);
+  gitIn(api, "commit", "-q", "--allow-empty", "-m", "a");
+  writeFileSync(join(instance, "boards", "duo.toml"),
+    '[board]\nname = "Duo"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\nrole = "le produit"\ndefault = true\n'
+    + '[[repositories]]\nid = "api"\nrepository = "acme/api"\nrole = "l\'API"\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  let board;
+  for (let i = 0; i < 150 && !board; i++) {   // the engine's pass registers the file
+    const r = await gateway("/boards/duo");
+    if (r.ok) board = await r.json(); else await new Promise((r2) => setTimeout(r2, 200));
+  }
+  assert.deepEqual(board.board.repositories.map((r) => [r.id, r.repository, r.default]), [["demo", "acme/demo", true], ["api", "acme/api", false]]);
+  assert.deepEqual(board.clones.map((c) => [c.repository, c.present]), [["demo", false], ["api", false]]);
+  for (const body of [{}, { repository: "api" }]) {   // each repository is cloned apart
+    const r = await gateway("/boards/duo/clone", { method: "POST", headers: json, body: JSON.stringify(body) });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).present, true);
+  }
+  const clones = join(tmp, "runtime", "clones");
+  assert.ok(existsSync(join(clones, "duo", ".git")) && existsSync(join(clones, "duo+api", ".git")));
+  // A group of the second repository reads its issues.
+  const set = await gateway("/boards/duo/groups", { method: "PUT", headers: json, body: JSON.stringify({ id: "back", assignee: "", repository: "api" }) });
+  assert.equal(set.status, 200);
+  const read = await (await gateway("/cards/board/duo/issues?group=back")).json();
+  assert.equal(read.repository, "acme/api");
+  assert.deepEqual(read.issues.map((i) => i.issue.ref), ["acme/api#12", "acme/api#7"]);
+  // A card with a branch in each clone: its diff shows the files of both, the second's prefixed by its id.
+  const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Deux dépôts", board: "duo" }) });
+  assert.equal(made.status, 201);
+  const { id } = await made.json();
+  for (const [dir, file] of [["duo", "a.py"], ["duo+api", "src/x.py"]]) {
+    gitIn(join(clones, dir), "checkout", "-q", "-b", `card-${id}-work`);
+    mkdirSync(dirname(join(clones, dir, file)), { recursive: true });
+    writeFileSync(join(clones, dir, file), "print(1)\n");
+    gitIn(join(clones, dir), "add", "-A");
+    gitIn(join(clones, dir), "commit", "-q", "-m", "work");
+  }
+  const [name, value] = cookie.split("=");   // the Director's session, so that the test does not depend on the door's tests before it
+  await page.context().addCookies([{ name, value, url: BASE }]);
+  await page.goto(`${BASE}/cards/${id}`);
+  await page.click("[data-test=card-tab-diff]");
+  await page.locator("[data-test=card-change]").first().waitFor();
+  const shown = await page.locator("[data-test=card-change]").allInnerTexts();
+  assert.equal(shown.length, 2);
+  assert.match(shown[0], /^a\.py/);
+  assert.match(shown[1], /^x\.py\s+api\/src/);   // the console says a file, then its folder: the second repository's id leads it
+});
+
 test("a card is renamed in place from its header; the shortcut letters are text there, and Escape leaves the title as it was", async () => {
   const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une idée vague", board: "self" }) });
   assert.equal(made.status, 201);

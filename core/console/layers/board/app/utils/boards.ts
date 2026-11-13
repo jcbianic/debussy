@@ -89,11 +89,19 @@ export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
   id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
-/** The board's repository in words: its own, or the instance's Product. */
-export function boardRepositoryText(b: BoardView): string {
-  if (!b.repository) return "aucun : ni son fichier ni l'instance n'en nomme";
-  return b.product ? `${b.repository} (le Product de l'instance)` : b.repository;
+/** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role; the Product said. */
+export function boardRepositoryFacts(b: BoardView): { label: string; value: string; mono: boolean }[] {
+  const all = b.repositories;
+  if (!all.length) return [{ label: "Dépôt", value: "aucun : ni son fichier ni l'instance n'en nomme", mono: false }];
+  return all.map((r) => ({
+    label: all.length > 1 ? `Dépôt ${r.id}` : "Dépôt",
+    value: r.repository + (r.product ? " (le Product de l'instance)" : "") + (all.length > 1 && r.default ? " (par défaut)" : "") + (r.role ? ` — ${r.role}` : ""),
+    mono: true,
+  }));
 }
+
+/** The repository a board's cards move forward first (owner/name); empty when there is none. */
+export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 
 /** The board's clone in words: who put it where it is, and whether it is made. */
 export function boardCloneText(c: BoardClone): string {
@@ -205,13 +213,15 @@ export type BoardCardType = Schemas["CardTypeView"];
 /** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
 export type BoardIssueGroup = Schemas["IssueGroupView"];
 /** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
-export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string }
-export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" });
+/** The form of an issue group; `repository`: the id of the board's repository it reads, empty: the default one. */
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string; repository: string }
+export type BoardRepository = Schemas["RepositoryView"];
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
 /** The states a group may filter on, in words. */
 export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
 export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
 /** A group's form filled from the group, to change its label or filters. */
-export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status });
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status, repository: g.connected ? g.repository : "" });
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
 export type BoardArmable = Schemas["ArmableIssues"];
 export type BoardIssue = Schemas["IssueView"];
