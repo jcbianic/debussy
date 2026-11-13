@@ -9,13 +9,13 @@ startEach(import.meta.url);
 const store = new Map<string, string>();
 const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } };
 const keeping = (s: unknown) => Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: s });
-keeping(storage);
 
 const ANSWER = { option: "keep", other: false, note: "Trop large." };
 const SHOT = { artifact: 4, validated: false, text: "Déborde" };
 
 test("a draft survives a remount", async () => {
   store.clear();
+  keeping(storage);
   const first = await mountComposable(() => useCardDrafts(() => "42"));
   await tick(0);
   first.result.answers.value = { 7: { mobile: ANSWER } };
@@ -33,6 +33,7 @@ test("a draft survives a remount", async () => {
 
 test("a card's drafts are not another's", async () => {
   store.clear();
+  keeping(storage);
   store.set("debussy:card:43:drafts", JSON.stringify({ answers: {}, captures: { "page|desktop": SHOT } }));
   const id = ref("42");
   const { result, unmount } = await mountComposable(() => useCardDrafts(() => id.value));

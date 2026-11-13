@@ -34,6 +34,7 @@ from debussy.kernel.text import TITLE_MAX, checked_title
 type EntryKind = Literal[
     "created",
     "type",
+    "renamed",
     "state",
     "archived",
     "unarchived",
@@ -51,6 +52,7 @@ type EntryKind = Literal[
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
 LIFE: tuple[EntryKind, ...] = (
     "created",
+    "renamed",
     "archived",
     "unarchived",
     "recap",
