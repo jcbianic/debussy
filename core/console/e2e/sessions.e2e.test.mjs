@@ -972,7 +972,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
   assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
-  await page.goto(`${BASE}/observability/host`);   // the badges are on every tab of the page, so the tabs do not jump from one to the next
+  await page.goto(`${BASE}/observability/host`);   // the badges of Cartes and Affectations are on every tab of the page, so their tabs do not jump from one to the next
   await page.locator("[data-test=tab-count-Cartes]").waitFor();
   assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^[\d–]+$/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
@@ -1860,7 +1860,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.click("[data-test=tab-Machine]");
   await page.waitForURL(/\/observability\/host$/);
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
-  await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges are on every tab, so the tabs do not jump
+  await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges of Cartes and Affectations are on every tab
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started

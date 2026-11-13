@@ -1,6 +1,6 @@
 // The counts the Observabilité page's tabs wear (a badge each), by tab label. The layout reads them once, whichever page is shown, and
-// provides them; each page's tab bar draws them, so a badge is there on every tab of the page and the tabs do not jump when one is read.
-// A count not read yet is `null`: the badge says so ("–"), it is not missing. `undefined` is no badge: a tab that wears one only when it has something to say.
+// provides them; each page's tab bar draws them. A count not read yet is `null`: the badge says "–", so that tab does not jump when it is read.
+// `undefined` is no badge, by the rule of the tab's own count (the Sessions': only while a run goes): that tab has none until then, and its row may move once.
 import type { InjectionKey } from "vue";
 
 type Counts = Readonly<Record<string, MaybeRefOrGetter<number | null | undefined>>>;
