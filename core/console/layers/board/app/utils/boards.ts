@@ -6,7 +6,7 @@ import { lasting, usd } from "../../../../app/utils/format.ts";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
-import type { Destination, PageCommands } from "~/utils/keys";
+import type { PageCommands } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
 
 export type BoardState = Schemas["StateView"];
@@ -141,6 +141,9 @@ export const boardsOwn = <B extends Pick<BoardView, "post">>(boards: readonly B[
 /** The boards the core gives the posts: the page of the instance's boards lists them apart, read only. */
 export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
 
+/** Whether a board offers to arm a card from an issue: it has issue groups, and a type its cards can take (as « Nouvelle carte » asks). */
+export const boardArmOffered = (b: Pick<BoardView, "issues" | "types">): boolean => b.issues.length > 0 && b.types.length > 0;
+
 /** The words of a card on a board: a post's board holds requests, any other cards. */
 export const boardCardWord = (b: Pick<BoardView, "post">): { new: string } => ({ new: boardIsPost(b) ? "Nouvelle requête" : "Nouvelle carte" });
 
@@ -167,8 +170,9 @@ export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<Boa
 /** The word on the instance's own board (its file says `self = true`), in the sidebar and in the table of the instance's boards. */
 export const boardSelfTag = "self";
 
-/** The page of the instance's boards (asking for one, configuring each): a place to go, from its page and the palette. */
-export const BOARDS_PAGE: Destination = { to: "/instance/boards", label: "Boards de l'instance", icon: "i-lucide-kanban" };
+/** « Gérer les boards », the last entry of the Boards section: the page of the instance's boards (asking for one, configuring each). No key of its own;
+ * its command is `go.instance.boards`, from its address. */
+export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match: "/instance/boards", label: "Gérer les boards", icon: "i-lucide-kanban" };
 
 /** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
  * its cards wait for its file to be repaired, which its master helps with. Empty: it reads. */

@@ -3,7 +3,7 @@
 // and what a restart would change (`changes`) are computed by the domain; here, only words and shapes. Without Vue or Nuxt.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
-import type { Brand } from "~/utils/nav";
+import type { Brand, NavItem } from "~/utils/nav";
 import type { Tone } from "~/utils/tone";
 
 /** An instance's definition (its `debussy.toml`), the same for everyone who runs it. */
@@ -202,6 +202,10 @@ export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null
   if ((p.state === "asked" || p.state === "going") && p.kind) return { kind: p.kind, phase: prev?.phase === "down" && p.state === "going" ? "down" : p.state };
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
 }
+
+/** The Instance Master's entry, the last of the Opération section: the instance's sessions, where one talks to it. It is never the current page: `match` carries
+ * a fragment, which no path has, so that the Instance at the sidebar's foot stays the one that is. Its command is named, the address being no id (`go.instance.master`). */
+export const INSTANCE_MASTER_NAV: NavItem = { id: "instance-master", to: "/instance#instance-sessions", match: "/instance#instance-sessions", label: "Instance Master", icon: "i-lucide-bot-message-square", command: "go.instance.master", keys: ["g m"] };
 
 /** The Raccourcis page: the console's commands, their keys, and the instance's choice, edited (ADR 0031). */
 export const SHORTCUTS_PAGE = { to: "/instance/shortcuts", label: "Raccourcis clavier", icon: "i-lucide-keyboard" } as const satisfies Destination;
