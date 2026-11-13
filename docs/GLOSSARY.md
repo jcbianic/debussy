@@ -79,7 +79,7 @@ _Avoid_: Tick, tend
 **Extension**:
 An optional capability an instance turns on or off. It names the core, the core never names it, and removing it leaves Debussy
 whole. The instance declares it (`[extensions.<name>]` in its `debussy.toml`); its package says it provides one (an entry point of the
-group `debussy.extensions`), and Debussy finds it there, at start (ADR 0056).
+group `debussy.extensions`), and Debussy finds it there, at start (ADR 0057).
 _Avoid_: Module, plugin, integration
 
 **Instance**:

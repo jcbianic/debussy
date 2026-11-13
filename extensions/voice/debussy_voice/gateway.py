@@ -1,4 +1,4 @@
-"""gateway: the extension's routes, the module that speaks HTTP (found by the entry point `debussy.gateway`, ADR 0056 D8).
+"""gateway: the extension's routes, the module that speaks HTTP (found by the entry point `debussy.gateway`, ADR 0057 D8).
 
 GET  /voice/status               {state: ready | no-engine | no-model, language, model}: read when asked, never polled
 POST /voice/transcriptions       the body is the audio, raw `audio/wav` (16 kHz mono 16-bit PCM, no base64): {text, language, duration_s};

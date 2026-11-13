@@ -1,4 +1,4 @@
-"""fetch: the job that downloads a model, `python -m debussy_voice.fetch <model> <models folder>`; the queue runs it (ADR 0052, 0057).
+"""fetch: the job that downloads a model, `python -m debussy_voice.fetch <model> <models folder>`; the queue runs it (ADR 0052, 0058).
 
 Every file of the catalog is streamed to `<folder>/<model>.part/`, its size and sha256 checked against the catalog, and only when all
 match is the folder renamed to `<folder>/<model>`: a partial or a wrong file is never a model. It prints its progress (the queue's

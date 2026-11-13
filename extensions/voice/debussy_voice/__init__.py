@@ -1,7 +1,7 @@
 """debussy_voice: dictation. You speak into a text field of the console and the words are written in it, understood on this machine
 by a local whisper (faster-whisper): the audio never leaves it.
 
-An extension of Debussy (ADR 0056, ADR 0057); the core names none of it. Its files:
+An extension of Debussy (ADR 0057, ADR 0058); the core names none of it. Its files:
 
     config.py     `[extensions.voice]`: language, model, path (pure)       catalog.py   the models, pinned: commit, sizes, sha256 (pure)
     wav.py        what it asks of the audio, from the header (pure)         views.py     what its routes answer (pure)

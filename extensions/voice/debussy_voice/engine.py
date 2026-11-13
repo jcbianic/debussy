@@ -4,7 +4,7 @@
     Engine.transcribe(path, language)      the text said in the WAV file at `path`; `language` is a code, or "auto"
 
 `FasterWhisper` never runs in this process: the heavy libraries (CTranslate2…) load in a child, `worker.py`, one per dictation, in a
-process group of its own that is killed at the timeout, at exit, and by the child itself when its parent is gone (ADR 0057). Only a
+process group of its own that is killed at the timeout, at exit, and by the child itself when its parent is gone (ADR 0058). Only a
 failure's class name comes back from a child: never the audio's text but in the answer, never in a log."""
 
 from __future__ import annotations

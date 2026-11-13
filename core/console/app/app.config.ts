@@ -2,7 +2,7 @@
 // subtle; not ghost, not link) is a key, which a style may draw as one (components/base.css, .key).
 import type { CommandSpec } from "./utils/keys";
 
-// `extensionCommands`: the keyboard commands the console layers of extensions declare (ADR 0056, D11): their config merges into this list.
+// `extensionCommands`: the keyboard commands the console layers of extensions declare (ADR 0057, D11): their config merges into this list.
 export default defineAppConfig({
   extensionCommands: [] as CommandSpec[],
   ui: {

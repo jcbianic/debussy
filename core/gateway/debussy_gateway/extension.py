@@ -1,4 +1,4 @@
-"""extension: the routes the instance's extensions add to the gateway, found by entry point (ADR 0056, D7). The core names no extension.
+"""extension: the routes the instance's extensions add to the gateway, found by entry point (ADR 0057, D7). The core names no extension.
 
     # the extension's package, in its pyproject.toml: the entry point's name is the extension's, its value its gateway module
     [project.entry-points."debussy.gateway"]

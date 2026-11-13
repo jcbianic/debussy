@@ -1,4 +1,4 @@
-"""extension: the extensions an instance turns on, found by Python entry point and loaded at start (ADR 0056). The core never names an
+"""extension: the extensions an instance turns on, found by Python entry point and loaded at start (ADR 0057). The core never names an
 extension: the instance does, in `debussy.toml`, and a package says it provides one.
 
     # <the instance's repository>/debussy.toml
@@ -15,7 +15,7 @@ extension: the instance does, in `debussy.toml`, and a package says it provides 
     config(instance, name)                 an extension's own configuration (its table without `enabled`)
     console_layers(instance)               the console layers the extensions turned on bring, for `debussy start` to build the console with
 
-    # its console layer, if it has one (a Nuxt layer, ADR 0056 D10): the folder `console/` of its package, found by a third entry point
+    # its console layer, if it has one (a Nuxt layer, ADR 0057 D10): the folder `console/` of its package, found by a third entry point
     [project.entry-points."debussy.console"]
     <name> = "debussy_<name>"
 

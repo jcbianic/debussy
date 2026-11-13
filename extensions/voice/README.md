@@ -8,9 +8,9 @@ written in the field, as if typed. Nothing is sent: the Director reads, corrects
 The time and the hands that typing a long message to a session takes, and the cost of leaving the thread of a thought to write it.
 
 ## What it asks of the core
-Only what ADR 0056 gave it: a table `[extensions.voice]`, a route (`debussy.gateway`), its limits in `/limits`, a console layer
+Only what ADR 0057 gave it: a table `[extensions.voice]`, a route (`debussy.gateway`), its limits in `/limits`, a console layer
 (`debussy.console`), the queue (a job fetches its model) and the settings (the runtime). Nothing is missing for this slice. Known
-gap: no hook at the gateway's stop (the engine's child processes end by themselves, ADR 0057 D2).
+gap: no hook at the gateway's stop (the engine's child processes end by themselves, ADR 0058 D2).
 
 ## What it must never do
 Send the audio anywhere: it is understood on this machine by a local whisper (faster-whisper), kept in a private file only while the
@@ -22,7 +22,7 @@ Off (`enabled = false`) or not declared: no route, no limit, no process, no micr
 `<runtime>/extensions/voice/models`, which the Director may delete; nothing else is left.
 
 ## Not yet decided
-- A resident engine (a worker kept between dictations) if the latency of a process per dictation is too slow on the Director's machine (ADR 0057 D2).
+- A resident engine (a worker kept between dictations) if the latency of a process per dictation is too slow on the Director's machine (ADR 0058 D2).
 - The dictation's client in the console (the next slice): microphone, WAV encoding, button, command.
 - Reading the answers aloud: another card.
 
@@ -32,5 +32,5 @@ Off (`enabled = false`) or not declared: no route, no limit, no process, no micr
     debussy_voice/        the package; its docstring names each file
     tests/                its tests: a fake engine, stand-ins for faster-whisper in a real child process, no model, no network
 
-`uv run pytest` of the core runs them. The real engine is exercised by hand (a model is some hundreds of MB): ADR 0057 records what
+`uv run pytest` of the core runs them. The real engine is exercised by hand (a model is some hundreds of MB): ADR 0058 records what
 was measured.

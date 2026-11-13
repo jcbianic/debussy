@@ -11,7 +11,7 @@
     /host…          the Host brick: the machine now, and its history (host.py)
     /queue…         the Queue brick: the line of long commands (queue.py)
     GET  /limits    the most a person may type where the console asks it, each brick's and each extension's (limits.py)
-    …               the routes of the extensions that are loaded (extension.py, ADR 0056)
+    …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
 The director is the caller of every route, and whoever presents the Director's session alone reaches one: to anyone else, every
