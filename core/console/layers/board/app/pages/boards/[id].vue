@@ -60,10 +60,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
-      <BoardArm
-        v-if="!data.board.problem && tab === 'cards' && data.board.issues.length" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
-        :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues" @submit="b.arm"
-      />
       <UButton v-if="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" icon="i-lucide-settings-2" color="neutral" variant="outline" label="Configurer" data-test="board-configure" />
     </template>
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
@@ -83,6 +79,10 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
           <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board).new" :title="boardCardWord(data.board).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
+          <BoardArm
+            v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
+            :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues" @submit="b.arm"
+          />
         </template>
       </BaseColumns>
     </template>
