@@ -15,7 +15,8 @@ test("before any subject: « à démarrer », no face, no name", async () => {
   const { find } = await mount(MasterPill, props({ persona }));
   assert.equal(text(find("[data-test=master-name]")), "Instance Master");
   assert.equal(text(find("[data-test=master-text]")), "à démarrer");
-  assert.equal(find(".instance-master__face"), null);
+  assert.equal(find(".persona__face"), null);
+  assert.notEqual(find(".instance-master__crown"), null);
   assert.equal(find("[data-test=master-pill]")!.getAttribute("aria-label"), "Instance Master : à démarrer");
 });
 
@@ -23,14 +24,15 @@ test("once born: the persona on duty, its face, and what is at work", async () =
   const sessions = [session({ id: "a", status: "running", pending: 1 }), session({ id: "b", status: "starting", pending: 2 }), session({ id: "c" })];
   const { find } = await mount(MasterPill, props({ sessions, persona }));
   assert.equal(text(find("[data-test=master-name]")), "Claire");
-  assert.equal(find("img.instance-master__face")!.getAttribute("src"), "/api/agents/claire/face");
+  assert.equal(find("img.persona__face--s")!.getAttribute("src"), "/api/agents/claire/face");
   assert.equal(text(find("[data-test=master-text]")), "2 en cours · 3 en attente");
 });
 
 test("born, without a face or a persona read yet: an initial, and it rests when nothing runs", async () => {
   const { find, set } = await mount(MasterPill, props({ sessions: [session()], persona: { ...persona, has_face: false } }));
-  assert.equal(text(find(".instance-master__initial")), "C");
+  assert.equal(text(find(".persona__initial.persona__face--s")), "C");
   assert.equal(text(find("[data-test=master-text]")), "au repos");
   await set({ persona: null });
   assert.equal(text(find("[data-test=master-name]")), "Agent");
+  assert.equal(text(find(".persona__initial")), "A");   // never an empty disc
 });

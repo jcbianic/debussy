@@ -26,6 +26,7 @@ POST   /cards/{id}/prune                         the files of its earlier versio
                                                  Director commented, stay); 409 without a recap or on a card at work
 GET    /cards/{id}/timeline                     its journal told as time: a phase per state, its time as work, wait and system
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
+POST   /cards/{id}/title                        {title}  its title becomes `title`, one line (as at its creation); 422 if it is not, 409 if the card is archived
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
@@ -106,6 +107,10 @@ PROTOTYPE = {
 
 class To(BaseModel):
     to: str
+
+
+class Title(BaseModel):
+    title: str
 
 
 class CardWhy(BaseModel):
@@ -203,6 +208,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/state", response_model=CardView)
     def set_card_state(id: str, body: To) -> CardView:
         return bricks().cards.set_state(id, body.to, DIRECTOR)
+
+    @r.post("/{id}/title", response_model=CardView)
+    def rename_card(id: str, body: Title) -> CardView:
+        return bricks().cards.rename(id, body.title, DIRECTOR)
 
     @r.post("/{id}/type", response_model=CardView)
     def set_card_type(id: str, body: To) -> CardView:

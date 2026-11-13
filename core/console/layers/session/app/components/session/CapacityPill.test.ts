@@ -34,7 +34,7 @@ test("its popover says the fill, sets the cap one at a time within the bounds, a
   (find("[data-test=capacity-reset]") as HTMLElement).click();
   assert.deepEqual(emitted.set, [[5], [3]]);
   assert.equal(emitted.reset?.length, 1);
-  assert.equal(find("[data-test=capacity-link]")!.getAttribute("href"), "/sessions");
+  assert.equal(find("[data-test=capacity-link]")!.getAttribute("href"), "/observability/sessions");
   await set({ ceilings: ceilings({ cap: 8 }) });
   assert.equal(find("[data-test=capacity-more]")!.hasAttribute("disabled"), true);
   assert.equal(find("[data-test=capacity-reset]"), null);

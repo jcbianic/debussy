@@ -69,6 +69,7 @@ SESSION_ONLY = "session"  # a journal kind's `by`: a session only
 CORE_KINDS = (
     "created",
     "type",
+    "renamed",
     "state",
     "archived",
     "unarchived",
@@ -412,9 +413,9 @@ OFF = CardType("", "hors type")  # the type of a card whose board no longer decl
 
 @dataclass(frozen=True)
 class IssueGroup:
-    """Issues of the board's repository a card may be armed from, by their filters: their state (`ISSUE_STATES`), whom they are
+    """Issues of one of the board's repositories a card may be armed from, by their filters: their state (`ISSUE_STATES`), whom they are
     assigned to (a login, or `@me`; empty: anyone) and their milestone (its title; empty: any). Kept by the ledger, never by the board's
-    file; GitHub reads the issues, the core keeps none."""
+    file; GitHub reads the issues, the core keeps none. `repository`: the id of the board's repository it reads; empty: its default one."""
 
     id: str
     label: str
@@ -424,6 +425,7 @@ class IssueGroup:
     status: str = (
         ""  # a status on a GitHub Project (its column); empty: none. What the arming dialog first shows: a choice, not a filter of the read
     )
+    repository: str = ""
 
 
 @dataclass(frozen=True)
@@ -654,12 +656,14 @@ def checked_repository(text: str) -> str:
     return text
 
 
-def checked_group(id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "", status: str = "") -> IssueGroup:
+def checked_group(
+    id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "", status: str = "", repository: str = ""
+) -> IssueGroup:
     """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
     `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any),
-    its status one line (empty: none)."""
+    its status one line (empty: none), its repository a repository's id in the board (empty: the default one)."""
     id, label, assignee, milestone = id.strip(), label.strip() or id.strip(), assignee.strip(), milestone.strip()
-    status = status.strip()
+    status, repository = status.strip(), repository.strip()
     if not WORD.fullmatch(id):
         raise invalid("GROUP", f"id de groupe invalide {id!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
     if len(label) > LABEL_MAX or "\n" in label:
@@ -672,7 +676,9 @@ def checked_group(id: str, label: str = "", state: str = "open", assignee: str =
         raise invalid("MILESTONE", f"le titre d'un milestone : une ligne, {LABEL_MAX * 2} caractères au plus")
     if len(status) > LABEL_MAX or "\n" in status:
         raise invalid("STATUS", f"le statut d'une issue sur son projet : une ligne, {LABEL_MAX} caractères au plus")
-    return IssueGroup(id, label, state, assignee, milestone, status)
+    if repository and not WORD.fullmatch(repository):
+        raise invalid("REPOSITORY", f"l'id d'un dépôt du board : un mot, minuscules, chiffres, _ - (40 au plus), pas {repository!r}")
+    return IssueGroup(id, label, state, assignee, milestone, status, repository)
 
 
 def statuses(issues: tuple[Issue, ...]) -> list[str]:
