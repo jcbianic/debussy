@@ -42,7 +42,7 @@ origine qui n'est pas une adresse GitHub lisible est acceptée.
 
 **D7. Un groupe d'issues nomme son dépôt ; on ne lit pas d'issues hors d'un groupe.** `board_issue_groups.repository` vaut `''` pour le dépôt par
 défaut (comme D5 : un rôle), sinon l'id d'un dépôt du board. `Boards.issues` lit le dépôt du groupe ; `board group --repository` refuse un id qui
-n'est pas un dépôt du board (`invalid`), et un groupe dont le dépôt a quitté le fichier est refusé à la lecture (`invalid`). Les groupes déjà là
+n'est pas un dépôt du board (`invalid`), et un groupe dont le dépôt a quitté le fichier est refusé à la lecture (`refused`, code `REPOSITORY` : la demande est bien formée, c'est le fichier qui a changé). Les groupes déjà là
 prennent `''` : même lecture qu'avant, rien n'est réécrit. Un dépôt connecté qui change d'id perd ses groupes (clé = id), comme son chemin désigné.
 
 ## Retour arrière
