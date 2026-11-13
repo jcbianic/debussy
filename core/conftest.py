@@ -22,6 +22,7 @@ from debussy.build import Debussy, waking
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
+from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -364,6 +365,8 @@ class World:
             queue=self.queue,
             instance=self.instance,
             account=self.accounts,
+            settings=Settings(home=None, runtime=Path("/nonexistent/runtime")),
+            extensions=Extensions(),
         )
 
     def _accounts(self, at, clock=None):
@@ -397,7 +400,7 @@ class World:
             raise refused("GITHUB", self.github_down)
         return self.on_pulls.get(url)
 
-    def keeper(self, settings):
+    def keeper(self, settings, extensions=lambda: ()):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
@@ -410,6 +413,7 @@ class World:
             clock=self.clock,
             running="0.0.0",
             queue_held=lambda: self.queue.held(),
+            extensions=extensions,
         )
 
     def _tags(self, url):
@@ -418,8 +422,9 @@ class World:
         return self.published
 
     def debussy_for(self, settings):
-        """`Debussy` on the world's bricks, for the instance `settings` define."""
-        return Debussy(
+        """`Debussy` on the world's bricks, for the instance `settings` define, its extensions loaded as `build` does."""
+        extensions = Extensions()
+        d = Debussy(
             sessions=self.sessions,
             assignments=self.assignments,
             boards=self.boards,
@@ -427,9 +432,13 @@ class World:
             lanes=self.lanes,
             host=self.host,
             queue=self.queue,
-            instance=self.keeper(settings),
+            instance=self.keeper(settings, lambda: extensions.report),
             account=self.accounts,
+            settings=settings,
+            extensions=extensions,
         )
+        extensions.load(settings.instance, d)
+        return d
 
     def remote(self, repo):
         """A repository `repo` (owner/name) the boards' clones are made from: a git repository with one commit, in `world.remotes`."""

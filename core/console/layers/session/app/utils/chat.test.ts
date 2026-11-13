@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FLAT_MAX, buildChat, currentRun, isCompact, isSessionSender, senderSpeaker, runWork, toolIcon, toolName, toolSummary } from "./chat.ts";
+import { TICKS_AFTER, buildChat, currentRun, ticksShown, isSessionSender, senderSpeaker, runWork, toolIcon, toolName, toolSummary } from "./chat.ts";
 import type { Detail, MessageView, RunView, SessionView, ToolView, Trace, TracedRun } from "./sessions.ts";
 
 const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
@@ -82,9 +82,9 @@ test("the current run is the last whose marker has passed the top; at the bottom
   assert.equal(currentRun([], 0, true), 0);
 });
 
-test("the run bar is flat up to a few runs, then compact", () => {
-  assert.equal(isCompact(FLAT_MAX), false);
-  assert.equal(isCompact(FLAT_MAX + 1), true);
+test("the run bar draws its timeline of ticks only for a long thread", () => {
+  assert.equal(ticksShown(TICKS_AFTER), false);
+  assert.equal(ticksShown(TICKS_AFTER + 1), true);
 });
 
 test("a known tool has its icon, an unknown one a wrench", () => {

@@ -53,6 +53,7 @@ def test_the_limits_are_the_bricks_own(client):
     assert client.get("/limits").json() == {
         "session": {"title": limits.title, "file_bytes": limits.file_bytes, "files": limits.files},
         "board": {"id": BoardLimits().id, "icons": BoardLimits().icons, "colors": BoardLimits().colors},
+        "extensions": {},
     }
 
 

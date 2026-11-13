@@ -674,6 +674,58 @@ def test_the_instance_guard_bites():
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
 
 
+# ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
+# The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « voice »
+# is also the persona's, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
+# its table or folder (`extensions.<name>`, `extensions/<name>`); and its engine's name is held as a word.
+ENGINES = ("whisper",)  # what an extension runs on, which the core knows no more than the extension
+
+
+def extension_names() -> list[str]:
+    intents = re.findall(r"^\*\*(\w+)\.\*\*", (ROOT / "extensions" / "README.md").read_text(), re.M)
+    folders = [p.name for p in (ROOT / "extensions").iterdir() if p.is_dir() and p.name != "template"]
+    return sorted({n.lower() for n in [*intents, *folders]})
+
+
+def names_of_extensions_in(text: str, names: list[str]) -> list[str]:
+    """What `text` says of the extensions `names`: their package, their table or folder, and their engines' names."""
+    said = [n for n in names if re.search(rf"debussy[_-]{re.escape(n)}\b|\bextensions[./]{re.escape(n)}\b", text, re.IGNORECASE)]
+    return said + [e for e in ENGINES if re.search(rf"\b{e}\b", text, re.IGNORECASE)]
+
+
+def test_the_core_names_no_extension_and_holds_none_of_their_code():
+    names = extension_names()
+    assert {"voice", "vpn", "schedule"} <= set(names), "the intents of extensions/README.md are not read: the guard would hold nothing"
+    found = []
+    for path in files_of_the_core():
+        if path == Path(__file__).resolve():
+            continue  # this guard names the engines it holds out
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # a binary file
+        found += [f"{path.relative_to(CORE)}: {n}" for n in names_of_extensions_in(text, names)]
+    assert not found, "the core names an extension (it is discovered by entry point, ADR 0057):\n" + "\n".join(found)
+
+
+def test_the_core_ships_three_packages_and_no_extension_package():
+    packages = {p.parent.name for edge in ("domain", "cli", "gateway") for p in (CORE / edge).glob("*/__init__.py")}
+    assert packages == {"debussy", "debussy_cli", "debussy_gateway"}, "a package of the core that is not Debussy's: " + str(packages)
+
+
+def test_the_core_provides_no_extension_through_its_own_entry_points():
+    for edge in ("domain", "cli", "gateway"):
+        declared = tomllib.loads((CORE / edge / "pyproject.toml").read_text()).get("project", {}).get("entry-points", {})
+        assert "debussy.extensions" not in declared, f"core/{edge} provides an extension: only an extension's package does"
+
+
+def test_the_extension_guard_bites():
+    names = ["voice", "vpn"]
+    assert names_of_extensions_in("from debussy_voice import wire; [extensions.vpn]; Whisper", names) == ["voice", "vpn", "whisper"]
+    assert names_of_extensions_in("the persona's voice, a debussy_voiceover", names) == []
+    assert names_of_extensions_in("`extensions/voice/` and debussy-voice", names) == ["voice"]
+
+
 # The ledger's lock guards its connection (conftest: `Watched`, `outside`): production code uses the connection only with the lock held,
 # and what is slow and outside the ledger only with it released. The whole suite holds both; these prove the guard bites.
 
@@ -705,3 +757,62 @@ def test_the_lock_guard_bites(world):
     assert len(breaches) == 3
     assert all("debussy.board.service.f (line 1)" in b for b in breaches[:2])
     assert breaches[2] == "a process called with the ledger's lock held"
+
+
+# ADR 0057, D7: the import rules of an extension's package. import-linter reads packages it can import by name and the core names no
+# extension, so the contracts cannot list them: this walks `extensions/*/debussy_*` (a pattern, never a name) and holds the same three rules.
+EXTENSIONS = CORE.parent / "extensions"
+HTTP = {"fastapi", "starlette", "uvicorn", "httpx"}
+CLIS = {"debussy_cli", "typer", "click"}
+EDGE = "gateway"  # the module of an extension that may speak HTTP: `debussy_<name>/gateway.py` or `gateway/`
+
+
+def imported_by(source: str) -> set[str]:
+    """The modules `source` imports, whole dotted names."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            found.add(node.module)
+    return found
+
+
+def extension_faults(relative: str, source: str) -> list[str]:
+    """What the file `relative` (from its package: `gateway.py`, `engine/run.py`) imports against the rules: no HTTP outside its gateway
+    module, no CLI anywhere (a gateway never imports the CLI), and of the core's bricks their package alone (ADR 0014, D1)."""
+    edge = relative.split("/")[0].removesuffix(".py") == EDGE
+    faults = []
+    for module in sorted(imported_by(source)):
+        top = module.split(".")[0]
+        parts = module.split(".")
+        if top in CLIS:
+            faults.append(f"{relative}: {module} (an extension is no edge of the CLI)")
+        elif top in HTTP and not edge:
+            faults.append(f"{relative}: {module} (HTTP is the gateway module's alone)")
+        elif top == "debussy" and len(parts) > 2 and parts[1] != "kernel":
+            faults.append(f"{relative}: {module} (a brick is reached through its package)")
+    return faults
+
+
+def extension_packages() -> list[Path]:
+    return sorted(EXTENSIONS.glob("*/debussy_*"))
+
+
+def test_an_extension_s_package_holds_the_import_rules_of_the_core():
+    assert extension_packages(), "extensions/*/debussy_* finds nothing: the guard would hold nothing"
+    faults = [
+        fault
+        for package in extension_packages()
+        for file in package.rglob("*.py")
+        for fault in extension_faults(str(file.relative_to(package)), file.read_text(encoding="utf-8"))
+    ]
+    assert not faults, "an extension's package breaks a rule of the core (ADR 0057, D7):\n" + "\n".join(faults)
+
+
+def test_the_extension_import_guard_bites():
+    bad = "import fastapi\nfrom debussy_cli import app\nfrom debussy.session.store import Store\nfrom debussy.kernel.caller import engine\n"
+    assert len(extension_faults("engine.py", bad)) == 3
+    assert [f for f in extension_faults("gateway/routes.py", bad) if "fastapi" in f] == []
+    assert not extension_faults("engine.py", "from debussy.session import Sessions\nfrom debussy.kernel.extension import config\n")
+    assert len(extension_faults("gateway.py", bad)) == 2  # an edge may speak HTTP, never the CLI
