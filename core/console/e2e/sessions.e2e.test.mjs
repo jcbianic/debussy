@@ -2266,8 +2266,11 @@ test("the floating button puts a card on a board from a page that is none, and s
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
   const tops = [];
   for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Affectations"]]) {
-    await page.goto(`${BASE}/observability/${path}`);
-    await page.locator(`[data-test=tab-${tab}][aria-current=page]`).waitFor();
+    const res = await page.goto(`${BASE}/observability/${path}`);
+    // Where the page is when the tab is not current says why (a door, an error page, another address), which « waiting for » does not.
+    await page.locator(`[data-test=tab-${tab}][aria-current=page]`).waitFor().catch(async (cause) => {
+      throw new Error(`« ${tab} » is not the current tab: ${page.url()} (HTTP ${res?.status()}) shows « ${(await page.locator("body").innerText()).slice(0, 200).replace(/\s+/g, " ")} »`, { cause });
+    });
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `observability-${path}.png`) });   // for a demo, not a check
     tops.push((await page.locator("nav.tabs").boundingBox()).y);
   }
