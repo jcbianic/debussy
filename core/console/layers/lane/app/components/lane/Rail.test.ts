@@ -72,7 +72,7 @@ test("a lane whose type declares an orchestrator offers to start it with a first
 
 test("a started orchestrator leads to its session by its id, with its status, and is spoken to", async () => {
   const { find } = await mount(Rail, props(detail(null, { type: declared, orchestrator })));
-  assert.equal(find("[data-test=lane-orchestrator] a")!.getAttribute("href"), "/sessions/s1");   // by its id, never its name
+  assert.equal(find("[data-test=lane-orchestrator] a")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
   assert.equal(find("[data-test=lane-orchestrator] a")!.textContent, "lane-1.8.0");
   assert.equal(find("[data-test=lane-unstarted]"), null);
   assert.equal(find("[data-test=composer] button[type=submit]")!.textContent, "Lui parler");
@@ -92,5 +92,5 @@ test("what the lane is doing: its activity, its last progress and what its sessi
   assert.match(facts, /Avancement/);
   assert.match(facts, /Le scope est posé/);
   assert.match(facts, /\$1\.50/);
-  assert.equal(find("[data-test=lane-sessions] a")!.getAttribute("href"), "/sessions/s1");
+  assert.equal(find("[data-test=lane-sessions] a")!.getAttribute("href"), "/observability/sessions/s1");
 });

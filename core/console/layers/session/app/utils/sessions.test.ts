@@ -16,8 +16,8 @@ test("statusTone groups the statuses by what they mean", () => {
 });
 
 test("a session's page follows its id, never its name, which archiving frees", () => {
-  assert.equal(sessionPath({ id: "0b6a-41" }), "/sessions/0b6a-41");
-  assert.equal(sessionPath({ id: "a b" }), "/sessions/a%20b");
+  assert.equal(sessionPath({ id: "0b6a-41" }), "/observability/sessions/0b6a-41");
+  assert.equal(sessionPath({ id: "a b" }), "/observability/sessions/a%20b");
 });
 
 test("a new-session form starts empty, and each call gives a fresh one", () => {

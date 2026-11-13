@@ -672,7 +672,12 @@ def answer(
 def review(
     text: Annotated[list[str] | None, typer.Argument(help="The comment (words joined), with --path and --line.")] = None,
     id: Id = "",
-    path: Annotated[str, typer.Option("--path", help="The file of the diff of the card's branch.")] = "",
+    path: Annotated[
+        str,
+        typer.Option(
+            "--path", help="The file of the diff of the card's branch (a connected repository's file is led by its id: api/src/x.py)."
+        ),
+    ] = "",
     line: Annotated[int, typer.Option("--line", min=0, help="The line's number on its side (card diff shows the rows).")] = 0,
     side: Annotated[str, typer.Option("--side", help="new: a line added or kept (default); old: a line removed.")] = "new",
     batch: Annotated[

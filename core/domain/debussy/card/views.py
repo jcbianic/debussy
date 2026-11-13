@@ -592,7 +592,8 @@ class DiffComment(View):
 
 class CardChange(View):
     """A file the card's branch changed: its lines added and removed, its rows, whether they were cut (the first 400 are kept), and the
-    comments of the reviews made on its lines."""
+    comments of the reviews made on its lines. `path` is the file's in its repository; a connected (not default) repository's file is
+    led by that repository's id (`api/src/x.py`), the one name a review comment gives it."""
 
     path: str
     kind: Literal["edit", "write"]
@@ -604,7 +605,7 @@ class CardChange(View):
 
 
 class CardDiff(View):
-    """What a card's branch changed (`Cards.diff`): its files, read from the clone of the card's board. `branch` is the branch read,
+    """What a card's branch changed (`Cards.diff`): its files, read from the clones of the card's board (the default repository's, then each connected one's). `branch` is the branch read,
     empty when the card has none (or its board or clone cannot say): then there is nothing to review. Dearer than `get` (it asks
     `git`), so it is read apart."""
 
