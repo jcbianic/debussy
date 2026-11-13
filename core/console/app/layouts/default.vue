@@ -10,7 +10,7 @@ const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Master closes it)
   { id: "boards", label: "Boards", items: [...boardsNav.value, BOARDS_NAV] },
-  { id: "operation", label: "Opération", items: [...operationNav.map((b) => b.value)] },
+  { id: "operation", label: "Opération", items: [...operationNav.map((b) => b.value), INSTANCE_MASTER_NAV] },
 ]);
 
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
