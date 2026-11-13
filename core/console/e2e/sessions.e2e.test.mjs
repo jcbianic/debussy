@@ -192,7 +192,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.locator("#rail").waitFor();
   // Organisation and Observabilité (the Sessions are a tab of the latter); a board defined has its own entry too, once the engine's pass has registered it
   assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Organisation", "Observabilité"]);
-  assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "0");   // the runs going, the badge of the tab
+  assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
   // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
   assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
@@ -433,6 +433,11 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.locator(".bubble__typing").waitFor();
   await page.waitForTimeout(1500);
   assert.deepEqual(errors.slice(before), []);
+  // The run going is a badge on the tab Sessions, on any tab of Observabilité (the layout gives the count), and it goes when the run ends.
+  await page.goto(`${BASE}/observability/host`);
+  assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "1");
+  await page.locator("[data-test=tab-count-Sessions]").waitFor({ state: "detached", timeout: 20000 });
+  await page.goto(`${BASE}/observability/sessions/demo`);
   await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
   await page.locator(".bubble__typing").waitFor({ state: "hidden" });
 });
@@ -1855,7 +1860,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.click("[data-test=tab-Machine]");
   await page.waitForURL(/\/observability\/host$/);
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
-  await page.locator("[data-test=tab-count-Sessions]").waitFor();   // its badge is on every tab
+  await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges are on every tab, so the tabs do not jump
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started

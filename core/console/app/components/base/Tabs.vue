@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Tabs that are pages: a link each, the current one marked by the router (`aria-current`). `label` names them for screen readers;
-// `counts`, by tab label, a badge on the tab of what it holds; `null` is a count not read yet: the badge says "–", so the tabs do not jump.
-defineProps<{ tabs: readonly { to: string; label: string }[]; label: string; counts?: Readonly<Record<string, number | null>> }>();
+// `counts`, by tab label, a badge on the tab of what it holds; `null` is a count not read yet: the badge says "–", so the tabs do not jump; `undefined`, no badge.
+defineProps<{ tabs: readonly { to: string; label: string }[]; label: string; counts?: Readonly<Record<string, number | null | undefined>> }>();
 </script>
 
 <template>
