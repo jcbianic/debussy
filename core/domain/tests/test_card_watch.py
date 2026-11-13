@@ -97,7 +97,7 @@ def test_the_message_names_the_card_since_when_and_what_to_do_and_asks_to_say_wh
     said = watched.sessions.get(a.current.id).messages[-1].body
     assert f"La carte {c} « Carte 0 » est arrêtée depuis {since} (il y a 1 min), sans explication" in said
     assert f"debussy card show --id {c}" in said and f"debussy card relaunch --id {c}" in said and "dire pourquoi" in said
-    assert "Tu es un task master de ce board" in watched.agent.launches[-1][0].prompt  # its brief, what a board's watch says
+    assert "Tu gardes au plus" in watched.agent.launches[-1][0].prompt  # its opening: the data of its post
 
 
 def test_the_pass_replayed_tells_nothing_twice(watched):

@@ -206,7 +206,7 @@ def test_the_page_guard_bites():
 
 # A brick names only the bricks below it (ADR 0016), in what its code tells a session too: a brick's prompts never name a command of a
 # brick or a module above it (`debussy card …` in the Board brick): the brick above writes those words, the composition root hands them
-# down (`debussy.card.commands_on_board`, ADR 0017 A9), so they change with the commands they name.
+# down, so they change with the commands they name (ADR 0017 A9; since A12 no prompt carries a command to act on at all).
 
 
 def above(brick: str) -> list[str]:
@@ -246,7 +246,7 @@ def test_the_command_guard_bites():
 # What a brick names today is listed below, with why: the list only shrinks.
 NAMED_ABOVE = {
     # The card type's part of a board's prompts and the refusals of a journal line are Card's words, still written by Board: they move
-    # into Card with the Board/Card rework (handed down by the composition root, as `card.commands_on_board` is).
+    # into Card with the Board/Card rework (handed down by the composition root).
     ("domain/debussy/board/definition.py", "--to"),
     ("domain/debussy/board/prompts.py", "--to"),
     ("domain/debussy/board/prompts.py", "--url"),

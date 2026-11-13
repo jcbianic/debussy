@@ -603,7 +603,6 @@ def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(w
     assert [p.card.id for p in world.cards.on_board("flux").strays] == [c.id]  # a vite at doing: off its path
     assert world.cards.set_state(str(c.id), "dropped").state == "dropped"  # a stray goes anywhere on its path
     assert world.cards.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
-    assert "debussy card type --id N --to <type>" in card_brick.commands_on_board("flux")
 
 
 # ---- its orchestrator changes session at its post's threshold (ADR 0042, D5, D6)
