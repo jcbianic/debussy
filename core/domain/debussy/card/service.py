@@ -491,12 +491,21 @@ class Cards:
         return Reviewed(count=len(found), told=told, why=why)
 
     def _branch(self, c: CardEntry) -> tuple[str, list[patch.FilePatch], str]:
-        """The card's branch, its files as it changed them and its last commit, read now from the board's clone (empty: no branch)."""
+        """The card's branch, its files as it changed them and its last commit, read now from the board's clones (empty: no branch): the
+        default repository's, where its cards work (the instance's repository while it has no clone), then each connected repository's that
+        is cloned, its files named by its id (`api/src/x.py`). The branch and the commit are those of the first clone that has one."""
         if not c.board:
             return "", [], ""
-        repo = Path(self._boards.workdir(c.board))
-        branch, text = git.branch_diff(repo, c.id)
-        return branch, patch.parse(text), git.head(repo, branch) if branch else ""
+        default = Path(self._boards.workdir(c.board))
+        reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
+        branch, files, commit = "", [], ""
+        for prefix, repo in reads:
+            found, text = git.branch_diff(repo, c.id)
+            if not found:
+                continue
+            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in patch.parse(text)]
+            branch, commit = branch or found, commit or git.head(repo, found)
+        return branch, files, commit
 
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
