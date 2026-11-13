@@ -3,11 +3,13 @@ absent or at fault stops nothing: `debussy instance show` says why (ADR 0057).""
 
 from __future__ import annotations
 
+from importlib.metadata import EntryPoint
 from pathlib import Path
 from typing import Any
 
 from debussy.build import build
-from debussy.kernel.extension import Extension, Extensions, config
+from debussy.kernel import extension
+from debussy.kernel.extension import Extension, Extensions, config, console_layers, discover_layers
 from debussy.kernel.instance import read
 from debussy.kernel.settings import Settings
 
@@ -105,3 +107,24 @@ def test_build_without_a_declaration_loads_nothing_and_with_one_nobody_provides_
     d = build(Settings(home=None, runtime=tmp_path / "b", instance=inst))
     [e] = d.instance.about().extensions
     assert (e.name, e.state) == ("nothing-provides-this", "absent")
+
+
+def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on_and_no_other(tmp_path):
+    inst = instance_with(
+        tmp_path / "acme",
+        '[extensions.on]\n[extensions.off]\nenabled = false\n[extensions.plain]\n[extensions.absent]\n[extensions."Bad Name"]\n',
+    )
+    provided = {"on": tmp_path / "on", "off": tmp_path / "off", "stranger": tmp_path / "stranger"}
+    # `plain` has no layer, `absent` is declared and installed nowhere, `stranger` is installed and not declared: none adds a layer
+    assert console_layers(inst, found=lambda: provided) == (tmp_path / "on",)
+    assert console_layers(None, found=lambda: provided) == ()
+
+
+def test_a_layer_is_the_console_folder_of_the_package_an_entry_point_names(tmp_path, monkeypatch):
+    for name, console in (("debussy_with", True), ("debussy_without", False), ("debussy_broken", False)):
+        (tmp_path / name / ("console" if console else "")).mkdir(parents=True, exist_ok=True)
+        (tmp_path / name / "__init__.py").write_text("raise RuntimeError('never imported to find its layer')")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    points = [EntryPoint(n, f"debussy_{n}", extension.CONSOLE_GROUP) for n in ("with", "without", "missing")]
+    monkeypatch.setattr(extension, "entry_points", lambda group: points)
+    assert discover_layers() == {"with": tmp_path / "debussy_with" / "console"}

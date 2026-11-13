@@ -49,4 +49,15 @@ extension's own configuration, which its `wire` validates and refuses by raising
 
 `wire(debussy)` receives `Debussy`: every brick's interface, `debussy.settings` (the runtime, the instance) and
 `debussy.extensions`. It is called once, at start. An extension that is not declared is not loaded, installed or not.
-How an extension adds a route or a console layer is not decided yet: the skeleton assumes nothing about it.
+A route is added by a second entry point (`debussy.gateway`, ADR 0057 D8).
+
+A console layer is added by a third, `debussy.console`, whose value is the package: the layer is the folder `debussy_<name>/console/`
+of the package, a Nuxt layer (the wheel carries it, being in the package):
+
+    [project.entry-points."debussy.console"]
+    <name> = "debussy_<name>"
+
+Its `nuxt.config.ts` declares its CSS (`css`: the palettes' tokens only, no colour written), its `app/app.config.ts` its keyboard
+commands (`extensionCommands`, ids `<name>.<verb>`), and a plugin gives them their acts (`provideExtensionActs`), draws over the page
+(`provideOverlay`) and acts on the text field being typed in (`useActiveField`, `writeField`; a field says it takes nothing with
+`data-no-dictate`). `core/console/e2e/probe/` is a working one.

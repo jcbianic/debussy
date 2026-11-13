@@ -6,7 +6,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import zlib from "node:zlib";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { cleanEnv } from "./env.mjs";
@@ -50,7 +50,8 @@ before(async () => {
   mkdirSync(instance);
   // It chooses one shortcut of the console (ADR 0031): « g d » goes to its page, in place of « g i ».
   writeFileSync(join(instance, "debussy.toml"),
-    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[shortcuts]\ngo.instance = "g d"\n');
+    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[extensions.probe]\n\n[shortcuts]\ngo.instance = "g d"\n');
+  // It turns on an extension, « probe » (e2e/probe: a fake one that brings a console layer): its package is « installed » by the PYTHONPATH below.
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
@@ -68,7 +69,7 @@ before(async () => {
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...cleanEnv(process.env), DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
-    DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
+    DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
@@ -3316,6 +3317,34 @@ test("on an 800 px window the composer's area grows with the lines typed", async
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
+
+test("an extension's console layer is in the build, attaches to the text fields by delegation, writes in them, and adds its command to the keyboard", async () => {
+  const probe = page.locator("[data-test=probe-button]");
+  const typed = async (selector, shown) => {   // a field of Nuxt UI, focused: the layer's button comes near it and writes in it
+    await page.goto(`${BASE}/instance/shortcuts`);
+    await hydrated();
+    await page.locator(selector).first().focus();
+    await probe.waitFor();
+    await probe.click();   // its pointer down does not take the focus: the field is still the one that is active
+    assert.equal(await page.locator(selector).first().inputValue(), shown);
+    await page.keyboard.type("+");   // the binding followed (v-model): were it stale, the next render would put back the old text
+    assert.equal(await page.locator(selector).first().inputValue(), `${shown}+`);
+  };
+  await typed("[data-test=shortcuts-ask]", "sonde");   // a UTextarea
+  assert.equal(await page.getByRole("button", { name: "Ouvrir la session" }).isDisabled(), false);   // the text counts as typed
+  await typed("[data-test=\"shortcut-field-go.sessions\"]", "sonde");   // a UInput
+  await page.locator("h1.page-title").click();
+  await probe.waitFor({ state: "detached" });   // the focus left the field: no button, no listener acting
+  // the layer's command is in the keyboard: chosen by id, listed in the palette and in the Raccourcis page, and writes in the active field
+  assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /sonde/);
+  const empty = page.locator("[data-test=\"shortcut-field-go.instance\"]");
+  await empty.fill("");
+  await page.keyboard.press("Control+Shift+U");   // the chord acts while a field is typed in
+  assert.equal(await empty.inputValue(), "sonde");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();   // in the palette (the page already lists it)
+  await page.keyboard.press("Escape");
+});
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });

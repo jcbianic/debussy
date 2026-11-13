@@ -64,6 +64,46 @@ def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
     assert stack.sources_key(c) == stack.sources_key(c)
 
 
+def with_layer(tmp_path, files=None):
+    """A site that builds with the console layer of an extension turned on, a folder outside the console's sources."""
+    layer = tmp_path / "ext" / "console"
+    layer.mkdir(parents=True)
+    for name, text in (files or {"nuxt.config.ts": "export default {}"}).items():
+        (layer / name).write_text(text)
+    return replace(settings(tmp_path), layers=(layer,)), layer
+
+
+def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s, layer = with_layer(tmp_path)
+    assert [x.name for x in stack.prepare_steps(s)] == ["build"]  # turning an extension on rebuilds
+    [build] = stack.prepare_steps(s)
+    assert build.env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151", stack.LAYERS: str(layer)}
+    assert build.marker == (c / ".output" / ".core-url", f"http://127.0.0.1:3151 {stack.sources_key(c, s.layers)}")
+    [dev] = [x for x in stack.commands(s, dev=True) if x.name == "console"]
+    assert dev.env[stack.LAYERS] == str(layer)
+    [nxt] = stack.next_console_steps(s)
+    assert nxt.env[stack.LAYERS] == str(layer) and nxt.env["CONSOLE_OUTPUT_DIR"]
+
+
+def test_a_layer_of_an_extension_turned_off_leaves_the_build_as_it_was(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s = settings(tmp_path)
+    assert stack.prepare_steps(s) == [] and stack.LAYERS not in stack.prepare_steps(s, build=True)[0].env
+    assert stack.sources_key(c) == stack.sources_key(c, ())
+
+
+def test_the_key_of_the_sources_follows_the_layers_files_and_their_place(tmp_path):
+    c = console(tmp_path)
+    one, layer = with_layer(tmp_path)
+    before = stack.sources_key(c, one.layers)
+    (layer / "plugin.ts").write_text("export default 1")  # a change in the extension's layer is a change of the sources
+    assert stack.sources_key(c, one.layers) != before != stack.sources_key(c)
+    other = tmp_path / "other"
+    other.mkdir()
+    assert stack.sources_key(c, (layer, other)) != stack.sources_key(c, (other, layer))
+
+
 def test_dependencies_from_another_lockfile_are_installed_again(tmp_path):
     c = console(tmp_path, built_for="http://127.0.0.1:3151")
     (c / "pnpm-lock.yaml").write_text("lock v2")

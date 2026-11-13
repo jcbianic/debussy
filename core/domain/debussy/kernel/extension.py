@@ -13,6 +13,11 @@ extension: the instance does, in `debussy.toml`, and a package says it provides 
     Extensions().load(instance, debussy)   at start (`build`): each extension the instance declares is found and wired with `debussy`
     Extensions().report                    each declared extension and how it went: loaded, off, absent or failed, and why
     config(instance, name)                 an extension's own configuration (its table without `enabled`)
+    console_layers(instance)               the console layers the extensions turned on bring, for `debussy start` to build the console with
+
+    # its console layer, if it has one (a Nuxt layer, ADR 0057 D10): the folder `console/` of its package, found by a third entry point
+    [project.entry-points."debussy.console"]
+    <name> = "debussy_<name>"
 
 An extension absent from the environment or at fault stays in the report and stops nothing, as a table of the instance that does not
 read does not (ADR 0031, D5): `debussy instance show` says why. One installed and not declared is not loaded."""
@@ -21,12 +26,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from importlib.metadata import entry_points
+from importlib.util import find_spec
+from pathlib import Path
 from typing import Any, Literal
 
 from debussy.kernel.instance import ID, Instance
 from debussy.kernel.views import View
 
 GROUP = "debussy.extensions"
+CONSOLE_GROUP = "debussy.console"
 
 Found = Callable[[], Mapping[str, Callable[[], Any]]]  # what provides extensions: their names, each the loader of its `wire`
 
@@ -42,6 +50,29 @@ class Extension(View):
 def discover() -> dict[str, Callable[[], Any]]:
     """The extensions the environment provides: the entry points of the group, by name, each loaded only when asked."""
     return {e.name: e.load for e in entry_points(group=GROUP)}
+
+
+def discover_layers() -> dict[str, Path]:
+    """The console layers the environment provides, by extension name: the folder `console/` of the package each entry point of the
+    group names (found without importing it, so that an extension at fault does not stop the build)."""
+    found: dict[str, Path] = {}
+    for e in entry_points(group=CONSOLE_GROUP):
+        try:
+            spec = find_spec(e.value)
+        except ImportError, ValueError:
+            continue
+        for place in spec.submodule_search_locations or [] if spec else []:
+            if (Path(place) / "console").is_dir():
+                found[e.name] = Path(place) / "console"
+    return found
+
+
+def console_layers(instance: Instance | None, found: Callable[[], Mapping[str, Path]] = discover_layers) -> tuple[Path, ...]:
+    """The console layers of the extensions the instance turns on (declared, not `enabled = false`) and whose package brings one, in the
+    order the instance declares them. The console is built with these and no other: an extension turned off adds nothing to it."""
+    wanted = {n: t for n, t in declared(instance).items() if isinstance(t, dict) and t.get("enabled", True) is not False}
+    provided = found() if wanted else {}
+    return tuple(provided[n] for n in wanted if n in provided)
 
 
 def declared(instance: Instance | None) -> dict[str, dict[str, Any] | str]:

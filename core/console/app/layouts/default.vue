@@ -45,6 +45,7 @@ const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.v
 useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
 
 const palette = usePalette();
+const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observability = useObservabilityTabs().map((t) => ({ ...t, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
@@ -96,5 +97,6 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <AppPalette v-model:open="palette" :commands="bound" @run="run" />
+    <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>
 </template>
