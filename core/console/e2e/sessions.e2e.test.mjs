@@ -2286,8 +2286,11 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
 });
 
 test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", async () => {
-  await page.goto(`${BASE}/observability/host`);
+  await page.goto(`${BASE}/observability/sessions`);   // beside its rail the row has less room than on a page with none
   const row = page.locator("nav.tabs");
+  await hydrated();   // the fade is measured by the browser, once the page is its own
+  const { scrollWidth, clientWidth } = await row.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+  assert.ok(scrollWidth > clientWidth, `the six tabs overflow at 1200 px (${scrollWidth} > ${clientWidth})`);
   assert.equal(await row.getAttribute("data-fade"), "end");   // « File » is out of sight: the row says there is more
   assert.notEqual(await row.evaluate((el) => getComputedStyle(el).maskImage), "none");
   await row.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
