@@ -25,9 +25,8 @@ export function useSession(key: Ref<string>) {
   // Who speaks in it: the agent that owns it, read once (an owner that is no assignment has none).
   const { persona } = usePersona(() => data.value?.session.owner ?? "");
   // And who wrote to it: the Director, and the agent behind each session that did.
-  const { director } = useDirectorSpeaker();
-  const { agents } = useSessionSenders(() => [...new Set(data.value?.messages.map((m) => m.sender).filter(isSessionSender))].sort());
-  const chat = computed(() => (data.value ? buildChat(data.value, trace.value, persona.value, { director: director.value, agents: agents.value }) : null));
+  const who = useChatWho(() => data.value?.messages);
+  const chat = computed(() => (data.value ? buildChat(data.value, trace.value, persona.value, who.value) : null));
 
   // One act, one state: each has its own busy and failure, shown by the presenter of that act.
   const send = () => sending.run(async () => {
