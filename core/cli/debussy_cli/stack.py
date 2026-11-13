@@ -10,7 +10,8 @@ clock and the probe are injected, so the tests run it on fakes and once on a rea
 
 The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
 and a build for another address is redone, as is a build from other sources (`sources_key`: after a pull, a change, a new version),
-and the dependencies are installed again when the lockfile changes (`lock_key`). In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
+and the dependencies are installed again when the lockfile changes (`lock_key`). The console is built with the layers of the extensions the
+instance turns on (`Site.layers`, `DEBUSSY_CONSOLE_LAYERS`: nuxt.config.ts extends them; ADR 0056 D10), whose sources are part of `sources_key`. In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
 dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
 state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
 
@@ -36,6 +37,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from debussy.kernel.errors import invalid
+from debussy.kernel.extension import console_layers
 from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Instance, Ports, debussy_version, is_port
 from debussy.kernel.settings import Settings
 
@@ -47,6 +49,7 @@ SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lo
 SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
+LAYERS = "DEBUSSY_CONSOLE_LAYERS"  # for the build and the dev server: the extensions' console layers, folders joined by `os.pathsep`
 Origin = Literal["option", "environment", "debussy.toml", "default"]
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
@@ -91,6 +94,7 @@ class Site:
     instance: Path | None = None  # the instance's folder, handed to the gateway, so the sessions it runs know it too
     gateway_from: Origin = "default"  # where each port came from
     console_from: Origin = "default"
+    layers: tuple[Path, ...] = ()  # the console layers of the extensions the instance turns on (`kernel.extension.console_layers`)
 
     @classmethod
     def of(cls, s: Settings) -> Site:
@@ -101,11 +105,16 @@ class Site:
             _port(s.env, "DEBUSSY_CONSOLE_PORT", "console", s.instance),
         )
         folder = s.instance.folder if s.instance else None
-        return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from)
+        return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from, console_layers(s.instance))
 
     @property
     def console_dir(self) -> Path:
         return self.home / "core" / "console" if self.home else self.runtime / "console"
+
+    @property
+    def console_env(self) -> dict[str, str]:
+        """What the console's build and dev server read of the site: the gateway's address and, if any, the extensions' layers."""
+        return {"CONSOLE_CORE_URL": self.gateway_url} | ({LAYERS: os.pathsep.join(map(str, self.layers))} if self.layers else {})
 
     @property
     def logs(self) -> Path:
@@ -156,13 +165,15 @@ def stage_console(s: Site, shipped: Path | None = None, version: str | None = No
     return True
 
 
-def sources_key(c: Path) -> str:
-    """A fingerprint of the console's sources (`SOURCES`, their paths and contents): a build made from other sources is redone."""
+def sources_key(c: Path, layers: tuple[Path, ...] = ()) -> str:
+    """A fingerprint of the console's sources (`SOURCES`, their paths and contents) and of the extensions' layers it is built with (each
+    by its place in the list and its files): a build made from other sources, or with other layers, is redone."""
     h = hashlib.sha256()
-    for name in SOURCES:
-        p = c / name
+    for root, name in [(c, n) for n in SOURCES] + [(layer, ".") for layer in layers]:
+        p = root / name
         for f in sorted(x for x in p.rglob("*") if x.is_file()) if p.is_dir() else [p] if p.is_file() else []:
-            h.update(f"{f.relative_to(c)}\0".encode() + f.read_bytes() + b"\0")
+            label = f.relative_to(c) if root == c else Path("layer", str(layers.index(root)), f.relative_to(root))
+            h.update(f"{label}\0".encode() + f.read_bytes() + b"\0")
     return h.hexdigest()[:16]
 
 
@@ -173,7 +184,7 @@ def lock_key(c: Path) -> str:
 
 def built_for(s: Site) -> str:
     """What a build is made for: the gateway's address, and the sources as they are."""
-    return f"{s.gateway_url} {sources_key(s.console_dir)}"
+    return f"{s.gateway_url} {sources_key(s.console_dir, s.layers)}"
 
 
 def next_console_steps(s: Site) -> list[Command]:
@@ -187,7 +198,7 @@ def next_console_steps(s: Site) -> list[Command]:
     marker = c / ".output" / MARKER
     if not marker.is_file() or marker.read_text().strip() != built_for(s):
         nxt = c / NEXT
-        env = {"CONSOLE_CORE_URL": s.gateway_url, "CONSOLE_OUTPUT_DIR": str(nxt)}
+        env = {**s.console_env, "CONSOLE_OUTPUT_DIR": str(nxt)}
         steps.append(Command("build", ("pnpm", "build"), c, env, marker=(nxt / MARKER, built_for(s))))
     return steps
 
@@ -209,7 +220,7 @@ def install_step(s: Site) -> Command:
 def build_step(s: Site) -> Command:
     """The console's build, for this gateway address and these sources (the marker says which)."""
     marker = s.console_dir / ".output" / MARKER
-    return Command("build", ("pnpm", "build"), s.console_dir, {"CONSOLE_CORE_URL": s.gateway_url}, marker=(marker, built_for(s)))
+    return Command("build", ("pnpm", "build"), s.console_dir, s.console_env, marker=(marker, built_for(s)))
 
 
 def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Command]:
@@ -242,7 +253,7 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
         )
     ]
     if console:
-        env = {"CONSOLE_CORE_URL": s.gateway_url, "HOST": "127.0.0.1"}
+        env = {**s.console_env, "HOST": "127.0.0.1"}
         argv = (
             ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", "127.0.0.1")
             if dev

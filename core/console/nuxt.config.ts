@@ -2,9 +2,14 @@
 // (/api/** -> CONSOLE_CORE_URL, read at build), with no business rule.
 // app/ is the shell (layout, sidebar, header, base components, theme); each brick is a Nuxt layer in layers/<brick>/,
 // registered on its own (layers/session/ today).
+import { delimiter } from "node:path";
+
 const core = process.env.CONSOLE_CORE_URL ?? "http://127.0.0.1:3151";
 
 export default defineNuxtConfig({
+  // The console layers of the extensions the instance turns on: `debussy start` computes them (core/cli/debussy_cli/stack.py) and hands
+  // them over by the environment, never named here (ADR 0056, D10). None: the console is the one of Debussy alone.
+  extends: (process.env.DEBUSSY_CONSOLE_LAYERS ?? "").split(delimiter).filter(Boolean),
   compatibilityDate: "2026-10-01",
   modules: ["@nuxt/ui", "@nuxt/fonts", "@nuxt/eslint"],
   // ESLint (eslint.config.mjs) thus knows the auto-imports and the layers; no formatting rule.
