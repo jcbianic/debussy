@@ -1,4 +1,4 @@
-// End to end, Voice's dictation (ADR 0057): `debussy start` with the extension declared, its console layer built in, a real Chromium whose
+// End to end, Voice's dictation (ADR 0058): `debussy start` with the extension declared, its console layer built in, a real Chromium whose
 // microphone is a file (the browser's fake device), and faster-whisper replaced by a stand-in (e2e/stubs: the real engine is tried by hand).
 // Prerequisites: `uv sync` in core/ and `pnpm install` in core/console. Run with the console's e2e: `pnpm e2e` there (one file at a time:
 // the console is built for the layers each instance turns on). `E2E_KEEP=1` keeps the folders.

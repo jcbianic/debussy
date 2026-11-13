@@ -1,4 +1,4 @@
-// What Voice's layer does once the console is up (ADR 0057): draws the microphone near the active field, and gives its command an act.
+// What Voice's layer does once the console is up (ADR 0058): draws the microphone near the active field, and gives its command an act.
 // In the browser only, and only where it can record: elsewhere nothing is drawn, no status is read, no command is offered.
 import DictationOverlay from "../components/DictationOverlay.vue";
 import { useDictation } from "../composables/useDictation";

@@ -1,4 +1,4 @@
-// Dictation, from the gesture to the text in the field (ADR 0057): what the Director sees (`state`, `message`, where to draw it) and what
+// Dictation, from the gesture to the text in the field (ADR 0058): what the Director sees (`state`, `message`, where to draw it) and what
 // the gesture does (`toggle`, `download`). The microphone is opened by `toggle` alone, and closed when the Director stops, when the field
 // loses the focus (the page changing included: the active field is then none), when the tab is hidden, and at the longest dictation the
 // server allows (`/limits`). Nothing polls: the status is read when the layer is up, and again when a field takes the focus while something

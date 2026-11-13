@@ -4,7 +4,7 @@ it, the instance's versions (`update`), its upkeep (`upkeep`: its session, its r
     about()             which Debussy runs (its version, the checkout it runs from and its commit, whether the console may update
                         it), for which instance (None: bare), its state's folder, read once: what runs does not change under a
                         process; the instance's mode on this machine (`dev`: the checkout it runs from, or None), read
-                        each time from the ledger; and how its extensions loaded (ADR 0056)
+                        each time from the ledger; and how its extensions loaded (ADR 0057)
     set_dev(dev, caller, checkout=)
                         the instance runs on this machine as a dev instance, from `checkout` (default: the one this Debussy runs
                         from), or (False) in production: every `debussy` command for it then runs Debussy from that checkout

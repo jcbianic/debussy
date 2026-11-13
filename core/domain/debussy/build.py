@@ -38,7 +38,7 @@ class Debussy:
     both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `lanes`
     above the cards: a lane asks its board which state it may be born in; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), and the instance they run for (`debussy.instance`: what runs, its versions, its subjects, its restart).
-    An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0056)."""
+    An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
 
     sessions: session.Sessions
     assignments: agent.Assignments
@@ -50,7 +50,7 @@ class Debussy:
     instance: instance.Keeper
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
-    extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0056)
+    extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
 
     def ranking(self) -> session.Rank | None:
         """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by the function of the agent

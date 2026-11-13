@@ -1,4 +1,4 @@
-// What the console sends to Voice's route: a WAV, 16 kHz, mono, 16-bit PCM (ADR 0057, D4), built from samples already at that rate.
+// What the console sends to Voice's route: a WAV, 16 kHz, mono, 16-bit PCM (ADR 0058, D4), built from samples already at that rate.
 // Pure; tested by `pnpm test`.
 
 export const VOICE_RATE = 16000;

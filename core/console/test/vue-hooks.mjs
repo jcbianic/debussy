@@ -100,7 +100,7 @@ export async function load(href, context, next) {
   return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, await autoImports()) };
 }
 
-/** A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0056): looked for from the console. */
+/** A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0057): looked for from the console. */
 export async function resolve(specifier, context, next) {
   try { return await next(specifier, context); } catch (error) {
     if (error?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^node:|^file:/.test(specifier)) throw error;
