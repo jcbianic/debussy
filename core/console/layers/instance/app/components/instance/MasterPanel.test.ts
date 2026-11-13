@@ -22,7 +22,7 @@ test("each subject leads to its session; the way to the Instance page", async ()
   assert.equal(rows.length, 2);
   assert.match(rows[0]!.textContent!, /Icône/);
   assert.match(rows[1]!.textContent!, /\+2 en attente/);
-  assert.equal(rows[0]!.querySelector("a")!.getAttribute("href"), "/sessions/a");
+  assert.equal(rows[0]!.querySelector("a")!.getAttribute("href"), "/observability/sessions/a");
   assert.equal(find("[data-test=master-link]")!.getAttribute("href"), "/instance");
 });
 
