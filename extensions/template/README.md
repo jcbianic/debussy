@@ -26,13 +26,27 @@ The questions still open. One line each. Leave this section empty only when noth
 
 ## The code skeleton
 
-    debussy_template/__init__.py       the package: NAME, and one placeholder using the core's public verbs
+    debussy_template/__init__.py       the package: NAME, `wire(debussy)` (what Debussy calls at start), one placeholder using the core's public verbs
     tests/test_template.py             its tests, on the core's fake agent and an in-memory ledger
+    pyproject.toml                     (to add) the package's, with its entry point, below
 
 To start an extension called `<name>`, copy the folder to `extensions/<name>/`, rename `debussy_template/` to `debussy_<name>/` and
 `tests/test_template.py` to `tests/test_<name>.py`, and replace `template` with `<name>` in those files. Then write the intent above
 first, and the first test before the first line of code. The core's `pytest` runs every `extensions/*/tests`, so the tests of a new
 extension run with the rest; keep test file names unique across extensions (`test_<name>.py`).
 
-How the core discovers, turns on and removes an extension is not decided: nothing in the core loads an extension yet, and the skeleton
-assumes nothing about it.
+An extension is found, not registered (ADR 0056). Its package declares an entry point in the group `debussy.extensions`, named
+after it, that designates `wire`:
+
+    [project.entry-points."debussy.extensions"]
+    <name> = "debussy_<name>:wire"
+
+and the instance turns it on by declaring a table in its `debussy.toml` (`enabled = false` turns it off; the rest is the
+extension's own configuration, which its `wire` validates and refuses by raising: Debussy then starts without it and
+`debussy instance show` says why):
+
+    [extensions.<name>]
+
+`wire(debussy)` receives `Debussy`: every brick's interface, `debussy.settings` (the runtime, the instance) and
+`debussy.extensions`. It is called once, at start. An extension that is not declared is not loaded, installed or not.
+How an extension adds a route or a console layer is not decided yet: the skeleton assumes nothing about it.
