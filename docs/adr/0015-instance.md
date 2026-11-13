@@ -233,3 +233,15 @@ Livré :
 - **Deux checkouts côte à côte** : la version de Debussy dépendrait de l'état d'un dossier, pas d'une épingle.
 - **L'état dans `<instance>/runtime/`** : sous le dossier de travail des sessions (voir D6).
 - **Le retard en commits de `v5`** : sans versions, ni l'instance ni le Directeur ne savent ce qu'ils prennent en mettant à jour.
+
+## Amendement (2026-11-13, carte 74 « Agent du Core »)
+
+*Proposé, à confirmer par le Directeur.*
+
+**Les agents sont à l'instance ; Debussy lui propose des templates.** Une instance neuve ne déclare aucun agent et tourne en
+générique ; `init` n'en écrit pas et rien n'est copié au démarrage. Le paquet Debussy porte des **templates d'agent** ; l'instance les
+**tire** quand le Directeur le demande (`debussy instance agents list|pull|diff`) : le template est copié dans `agents/<id>.toml` avec
+`template = "<id>@<n>"`, refusé si le fichier existe, et le fichier fait foi à partir de là. Mettre à jour Debussy peut changer un
+template, jamais un fichier tiré : un diff, laissé au Directeur, montre l'écart avec la version tirée. L'attention de l'instance liste
+les templates à tirer pour les postes non pourvus, et une mise à jour appliquée le dit. Les commandes d'un template vieillissent
+avec le CLI : `instance agents check` les relit.
