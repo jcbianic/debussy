@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCurrent, parentPath, resolveCrumbs } from "./nav.ts";
+import { isCurrent, navItems, parentPath, resolveCrumbs, type NavSection } from "./nav.ts";
 
 test("crumbs keep their fixed labels and take a param's value from the route", () => {
   const specs = [{ label: "Sessions", to: "/sessions" }, { param: "name" }];
@@ -38,4 +38,11 @@ test("up leads to the nearest crumb above the page that is a link, and nowhere f
   assert.equal(parentPath([{ label: "Observabilité" }, { label: "Machine" }]), null);
   assert.equal(parentPath([{ label: "flux" }]), null);
   assert.equal(parentPath([]), null);
+});
+
+test("the sections' entries make one flat list, in the order of the sidebar: what the keymap and the palette go through", () => {
+  const item = (id: string) => ({ id, to: `/${id}`, label: id, icon: "i-lucide-box", match: `/${id}` });
+  const sections: NavSection[] = [{ id: "boards", label: "Boards", items: [item("a"), item("b")] }, { id: "operation", label: "Opération", items: [item("c")] }];
+  assert.deepEqual(navItems(sections).map((i) => i.id), ["a", "b", "c"]);
+  assert.deepEqual(navItems([]), []);
 });

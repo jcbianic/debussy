@@ -1,10 +1,10 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
-kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
+kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0056), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
-its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
-this machine (Debussy's, in the instance's runtime, when none is), its **issue groups**, the issues of its repository on GitHub,
+its active definition, the last valid text of its file, the path designated for the **clone** of each of its repositories, a git clone
+on this machine (Debussy's, in the instance's runtime, when none is), its **issue groups**, the issues of its repository on GitHub,
 by their filters, that a card may be armed from (both this machine's, never in the file), and its **journal**, what happened to it,
 each line signed. Boards live in an instance only.
 
@@ -27,7 +27,9 @@ another brick, an extension):
     boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
-    boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
+    boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its default repository's clone on this machine
+    boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
+    boards.clone("livraison", caller, repository="api")           # a connected repository's, at <runtime>/clones/livraison+api
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
@@ -73,7 +75,7 @@ another brick, an extension):
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V11                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V13                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -131,6 +133,8 @@ from debussy.board.store import (
     SCHEMA_V9,
     SCHEMA_V10,
     SCHEMA_V11,
+    SCHEMA_V12,
+    SCHEMA_V13,
 )
 from debussy.board.views import (
     CAPACITY_MAX,
@@ -157,6 +161,7 @@ from debussy.board.views import (
     IssueGroupView,
     IssueView,
     JournalKindView,
+    MakeClone,
     MoveView,
     NewBoard,
     NewType,
@@ -242,6 +247,8 @@ __all__ = [
     "SCHEMA_V9",
     "SCHEMA_V10",
     "SCHEMA_V11",
+    "SCHEMA_V12",
+    "SCHEMA_V13",
     "ActivityWord",
     "ApplyPreset",
     "ArtifactTypeView",
@@ -273,6 +280,7 @@ __all__ = [
     "IssueView",
     "JournalKindView",
     "Line",
+    "MakeClone",
     "MoveView",
     "NewBoard",
     "NewType",

@@ -3,6 +3,7 @@ awaits that the Director alone takes, the sessions it owns and their trees; sinc
 journal; relaunching it. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
 import subprocess
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -459,6 +460,77 @@ def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
     rows = [(r.kind, r.old, r.new, r.text) for r in files["keep.txt"].rows]
     assert rows == [("hunk", None, None, "@@ -1 +1,2 @@"), ("ctx", 1, 1, "a"), ("add", None, 2, "b")]
     assert not files["keep.txt"].truncated
+
+
+APP_API = (
+    ACT + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
+)
+
+
+def branched(clone, card, files):
+    """A branch of the card in a clone, with `files` (path: text) committed on it."""
+    _git(clone, "checkout", "-q", "-b", f"card-{card}-work")
+    for path, text in files.items():
+        (Path(clone) / path).parent.mkdir(parents=True, exist_ok=True)
+        (Path(clone) / path).write_text(text)
+    _git(clone, "add", "-A"), _git(clone, "commit", "-qm", "work")
+
+
+def two_clones(world):
+    for repo in ("acme/app", "acme/api"):
+        world.remote(repo)
+    world.define("act", APP_API)
+    return world.boards.clone("act").path, world.boards.clone("act", repository="api").path
+
+
+def test_the_diff_reads_the_branch_in_every_clone_the_connected_ones_paths_prefixed(world):
+    app, api = two_clones(world)
+    c = new(world)
+    branched(app, c, {"a.py": "1\n"})
+    branched(api, c, {"src/x.py": "1\n2\n"})
+    d = world.cards.diff(c)
+    assert d.branch == f"card-{c}-work"
+    assert [(f.path, f.added) for f in d.files] == [("a.py", 1), ("api/src/x.py", 2)]  # the default one first, unprefixed
+    assert [r.text for r in d.files[1].rows if r.kind == "add"] == ["1", "2"]
+
+
+def test_a_card_with_a_branch_only_in_the_default_clone_has_unprefixed_paths(world):
+    app, _ = two_clones(world)
+    c = new(world)
+    branched(app, c, {"a.py": "1\n"})
+    assert [f.path for f in world.cards.diff(c).files] == ["a.py"]
+
+
+def test_a_card_with_a_branch_only_in_a_connected_clone_shows_it_prefixed(world):
+    _, api = two_clones(world)
+    c = new(world)
+    branched(api, c, {"src/x.py": "1\n"})
+    d = world.cards.diff(c)
+    assert (d.branch, [f.path for f in d.files]) == (f"card-{c}-work", ["api/src/x.py"])
+
+
+def test_a_connected_repository_with_no_clone_does_not_read_the_instances_repository_instead(world):
+    world.define("act", APP_API)
+    c = new(world)
+    repo = world.folder.parent  # the instance's: where the default repository is read while it has no clone
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "keep.txt").write_text("a\n")
+    _git(repo, "add", "."), _git(repo, "commit", "-qm", "base")
+    (
+        _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
+        _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
+    )
+    branched(repo, c, {"new.py": "x\n"})
+    assert [f.path for f in world.cards.diff(c).files] == ["new.py"]  # once, as the default's: never again as `api/new.py`
+
+
+def test_a_review_comments_a_line_of_a_connected_repositorys_file_by_its_prefixed_path(world):
+    _, api = two_clones(world)
+    c = new(world)
+    branched(api, c, {"x.py": "a\nb\n"})
+    told = world.cards.review(c, rc(path="api/x.py", line=2))
+    assert told.count == 1
+    assert kinded(lambda: world.cards.review(c, rc(path="x.py", line=2))) == (Kind.INVALID, "DIFF_FILE")
 
 
 # ---- the review: comments on lines of the diff (ADR 0053)

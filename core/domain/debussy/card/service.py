@@ -168,7 +168,7 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
-ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0055)
+ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 
@@ -280,6 +280,22 @@ class Cards:
         self._tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
 
+    def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
+        """The card's title becomes `title`, one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
+        `created` line is never rewritten. The title is a label: nothing is derived from it. Told to its orchestrator, unless it renamed it."""
+        self._own(key, caller)
+        title = checked_title(title, required=True)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            if c.title == title:
+                return self._view(c)
+            at = self._clock()
+            self._store.set_title(c.id, title, at)
+            self._store.write(Entry(c.id, at, caller, "renamed", title, data={"from": c.title}, state=c.state))
+            old, c = c.title, self._need(key)
+        self._tell_orchestrator(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
+        return self._view(c)
+
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
         Idempotent: the first archiving stays. Nothing is stopped: its assignments and their sessions stay its own."""
@@ -335,7 +351,7 @@ class Cards:
         file, and a deposit the Director commented is kept). Irreversible, so it takes a card finished or archived, and its recap. A line
         `pruned` of the journal says which, by whom and when; pruning again drops nothing and writes nothing. The files go once the line
         is written, the lock released. A gesture free of the instance's `[archive] prune`, which only says whether the archivist is told
-        to do it by itself (ADR 0055, D4)."""
+        to do it by itself (ADR 0056, D4)."""
         self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)
@@ -566,12 +582,21 @@ class Cards:
         return Reviewed(count=len(found), told=told, why=why)
 
     def _branch(self, c: CardEntry) -> tuple[str, list[patch.FilePatch], str]:
-        """The card's branch, its files as it changed them and its last commit, read now from the board's clone (empty: no branch)."""
+        """The card's branch, its files as it changed them and its last commit, read now from the board's clones (empty: no branch): the
+        default repository's, where its cards work (the instance's repository while it has no clone), then each connected repository's that
+        is cloned, its files named by its id (`api/src/x.py`). The branch and the commit are those of the first clone that has one."""
         if not c.board:
             return "", [], ""
-        repo = Path(self._boards.workdir(c.board))
-        branch, text = git.branch_diff(repo, c.id)
-        return branch, patch.parse(text), git.head(repo, branch) if branch else ""
+        default = Path(self._boards.workdir(c.board))
+        reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
+        branch, files, commit = "", [], ""
+        for prefix, repo in reads:
+            found, text = git.branch_diff(repo, c.id)
+            if not found:
+                continue
+            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in patch.parse(text)]
+            branch, commit = branch or found, commit or git.head(repo, found)
+        return branch, files, commit
 
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
@@ -736,7 +761,10 @@ class Cards:
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
-        return self._agents.tell(self._address(c, o, self._boards.workdir(c.board), text).model_copy(update={"files": files or []}), caller)
+        return self._agents.tell(
+            self._address(c, o, self._boards.workdir(c.board), text, self._repositories_brief(c)).model_copy(update={"files": files or []}),
+            caller,
+        )
 
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
         """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session
@@ -1356,7 +1384,11 @@ class Cards:
         if (o := rules.cards.orchestration(c.type)) is None or (orchestrator is not None and orchestrator.current is not None):
             return False
         try:
-            tell = AssignmentTell(name=orchestrator.key) if orchestrator else self._address(c, o, self._boards.workdir(c.board))
+            tell = (
+                AssignmentTell(name=orchestrator.key)
+                if orchestrator
+                else self._address(c, o, self._boards.workdir(c.board), "", self._repositories_brief(c))
+            )
             self._agents.tell(tell, caller)
         except DomainError:
             return False
@@ -1449,7 +1481,7 @@ class Cards:
     def _stage(self, board: str, caller: Caller, archivable: int = ARCHIVED_PER_PASS) -> int:
         """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
         agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that
-        long). A final state that names none has the instance's archivist (ADR 0055), told at most `archivable` cards; how many it was told.
+        long). A final state that names none has the instance's archivist (ADR 0056), told at most `archivable` cards; how many it was told.
         A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
             rules = self._boards.rules(board)
@@ -1566,16 +1598,20 @@ class Cards:
             return False
         return True
 
+    def _repositories_brief(self, c: CardEntry) -> str:
+        """What the card's orchestrator is told of its board's repositories (nothing for a board with one), read with the lock released."""
+        return d.repositories_brief(c, self._boards.repositories(c.board) if c.board else [])
+
     @staticmethod
-    def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AssignmentTell:
+    def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "", repositories: str = "") -> AssignmentTell:
         """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
-        (its board's `workdir`), and its brief, what its board says and its card."""
+        (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
         birth = Birth(
             role=o.role,
             owner=f"card:{c.id}",
             title=f"Orchestrateur de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief),
+            brief=d.briefed(c, o.brief, repositories),
             default=o.default,
             over=o.over,
             threshold=o.threshold,
@@ -1735,7 +1771,7 @@ JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
 def _archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
-    """What the archivist is told of a card that stayed at a final state: the card, and what to do, in order (ADR 0055): read, recap,
+    """What the archivist is told of a card that stayed at a final state: the card, and what to do, in order (ADR 0056): read, recap,
     prune when the instance asks (it needs the recap), archive."""
     how = "livrée" if outcome == "success" else "fermée sans être livrée"
     steps = [

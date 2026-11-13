@@ -6,7 +6,7 @@ import { lasting, usd } from "../../../../app/utils/format.ts";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
-import type { Destination, PageCommands } from "~/utils/keys";
+import type { PageCommands } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
 
 export type BoardState = Schemas["StateView"];
@@ -89,11 +89,19 @@ export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
   id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
-/** The board's repository in words: its own, or the instance's Product. */
-export function boardRepositoryText(b: BoardView): string {
-  if (!b.repository) return "aucun : ni son fichier ni l'instance n'en nomme";
-  return b.product ? `${b.repository} (le Product de l'instance)` : b.repository;
+/** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role; the Product said. */
+export function boardRepositoryFacts(b: BoardView): { label: string; value: string; mono: boolean }[] {
+  const all = b.repositories;
+  if (!all.length) return [{ label: "Dépôt", value: "aucun : ni son fichier ni l'instance n'en nomme", mono: false }];
+  return all.map((r) => ({
+    label: all.length > 1 ? `Dépôt ${r.id}` : "Dépôt",
+    value: r.repository + (r.product ? " (le Product de l'instance)" : "") + (all.length > 1 && r.default ? " (par défaut)" : "") + (r.role ? ` — ${r.role}` : ""),
+    mono: true,
+  }));
 }
+
+/** The repository a board's cards move forward first (owner/name); empty when there is none. */
+export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 
 /** The board's clone in words: who put it where it is, and whether it is made. */
 export function boardCloneText(c: BoardClone): string {
@@ -159,8 +167,9 @@ export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<Boa
 /** The word on the instance's own board (its file says `self = true`), in the sidebar and in the table of the instance's boards. */
 export const boardSelfTag = "self";
 
-/** The page of the instance's boards (asking for one, configuring each): a place to go, from its page and the palette. */
-export const BOARDS_PAGE: Destination = { to: "/instance/boards", label: "Boards de l'instance", icon: "i-lucide-kanban" };
+/** « Gérer les boards », the last entry of the Boards section: the page of the instance's boards (asking for one, configuring each). No key of its own;
+ * its command is `go.instance.boards`, from its address. */
+export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match: "/instance/boards", label: "Gérer les boards", icon: "i-lucide-kanban" };
 
 /** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
  * its cards wait for its file to be repaired, which its master helps with. Empty: it reads. */
@@ -204,13 +213,15 @@ export type BoardCardType = Schemas["CardTypeView"];
 /** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
 export type BoardIssueGroup = Schemas["IssueGroupView"];
 /** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
-export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string }
-export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" });
+/** The form of an issue group; `repository`: the id of the board's repository it reads, empty: the default one. */
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string; repository: string }
+export type BoardRepository = Schemas["RepositoryView"];
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
 /** The states a group may filter on, in words. */
 export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
 export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
 /** A group's form filled from the group, to change its label or filters. */
-export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status });
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status, repository: g.connected ? g.repository : "" });
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
 export type BoardArmable = Schemas["ArmableIssues"];
 export type BoardIssue = Schemas["IssueView"];

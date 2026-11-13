@@ -92,6 +92,44 @@ def test_a_card_not_armed_keeps_no_issue(armed):
     assert (c.issue, c.issue_url) == ("", "")
 
 
+APP_API = (
+    PRODUIT
+    + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n'
+    + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
+)
+ROUTE = Issue(3, "Une route", "https://github.com/acme/api/issues/3", "Elle sert l'app.", "open", ("octocat",))
+
+
+def test_a_group_of_a_connected_repository_arms_a_card_of_that_repository(world):
+    world.define("p", APP_API)
+    world.boards.group("p", GroupIssues(id="back", assignee="", repository="api"))
+    world.on_github["acme/api"] = [ROUTE]
+    found = world.cards.armable("p", "back")
+    assert (found.repository, [i.issue.ref for i in found.issues]) == ("acme/api", ["acme/api#3"])
+    assert world.github_asked[-1][0] == "acme/api"
+    c = world.cards.arm(Arm(board="p", group="back", issue=3))
+    assert (c.issue, c.issue_url, c.title) == ("acme/api#3", "https://github.com/acme/api/issues/3", "Une route")
+    assert world.cards.armable("p", "back").issues[0].card == c.id
+
+
+def test_a_group_without_a_repository_reads_the_default_one(world):
+    world.define("p", APP_API)
+    world.boards.group("p", GroupIssues(id="front", assignee=""))
+    world.on_github["acme/app"] = [AUTRE]
+    assert world.cards.armable("p", "front").repository == "acme/app"
+    assert world.cards.arm(Arm(board="p", group="front", issue=7)).issue == "acme/app#7"
+
+
+def test_a_group_whose_repository_left_the_file_arms_nothing(world):
+    world.define("p", APP_API)
+    world.boards.group("p", GroupIssues(id="back", assignee="", repository="api"))
+    world.define("p", PRODUIT)  # no repository declared any more: the Product
+    world.github_asked.clear()
+    assert (refusal(lambda: world.cards.armable("p", "back")).kind, world.github_asked) == (Kind.REFUSED, [])
+    assert refusal(lambda: world.cards.arm(Arm(board="p", group="back", issue=3))).kind is Kind.REFUSED
+    assert world.cards.list(board="p").total == 0
+
+
 def test_a_long_title_is_cut_to_one_line_and_an_empty_one_is_the_issues_reference(armed):
     armed.on_github["acme/produit"] = [Issue(3, "Un titre\nsur deux lignes " + "x" * 200), Issue(4, "")]
     long = armed.cards.arm(Arm(board="p", issue=3)).title

@@ -34,7 +34,8 @@ defineEmits<{ save: []; reset: [] }>();
     </form>
     <details class="board-grammar">
       <summary>La grammaire d'un board</summary>
-      <pre>[board]                       name (requis), description, repository = "owner/name"   (sans : le Product)
+      <pre>[board]                       name (requis), description
+[[repositories]]              id (un mot), repository = "owner/name", role, default = true   (un seul par défaut ; sans : le Product)
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
                               master = "…"   (le poste de Board Master ; sans : board-master, celui du core)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)

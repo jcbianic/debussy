@@ -107,6 +107,7 @@
 .board-talk__layout { display: grid; grid-template-columns: var(--sk-talk-list) minmax(0, 1fr); gap: 16px; height: 100%; min-height: 0; }
 .board-talk__chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .board-talk__chat .chat { flex: 1; height: auto; min-height: 0; }
+.board-talk__chat .chat__footer { position: relative; background: none; }   /* the panel already holds the foot at its bottom: it keeps the panel's ground, not the docked one */
 .board-talk__start { display: flex; flex-direction: column; gap: 14px; }
 @media (max-width: 1100px) {
   .board-talk__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }

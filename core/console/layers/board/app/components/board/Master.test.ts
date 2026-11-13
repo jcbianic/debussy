@@ -23,7 +23,7 @@ test("without a master, the panel says the first message makes it born, and send
 test("a master leads to its session page by its id, while its conversation is read", async () => {
   const { find } = await mount(Master, { ...base, master });
   assert.equal(find("[data-description]")!.textContent, "master-flux");
-  assert.equal(find("[data-test=board-master-page]")!.getAttribute("href"), "/sessions/s1");
+  assert.equal(find("[data-test=board-master-page]")!.getAttribute("href"), "/observability/sessions/s1");
   assert.match(find("[data-test=board-talk-start]")!.textContent!, /La conversation se lit/);
 });
 
