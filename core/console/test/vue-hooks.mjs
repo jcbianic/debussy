@@ -3,15 +3,15 @@
 // is taken from stubs.mjs. Vue itself, wherever it is imported from, first imports window.mjs: it reads `document` as it loads.
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const NUXT = resolve(ROOT, ".nuxt");
-const url = (path) => pathToFileURL(resolve(ROOT, path)).href;
+const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
+const NUXT = resolvePath(ROOT, ".nuxt");
+const url = (path) => pathToFileURL(resolvePath(ROOT, path)).href;
 
 function generated(file) {
-  try { return readFileSync(resolve(NUXT, file), "utf8"); }
+  try { return readFileSync(resolvePath(NUXT, file), "utf8"); }
   catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
 }
 
@@ -25,17 +25,17 @@ async function autoImports() {
   for (const [, names, src] of generated("imports.d.ts").matchAll(/^export \{ (.+) \} from '(.+)';$/gm)) {
     if (/^\.\.\/(app|layers\/\w+\/app)\/composables\//.test(src)) {
       // A composable is not imported here (loading it would ask for these very maps): its names are taken as they stand.
-      for (const name of names.split(", ")) composables.set(name, pathToFileURL(resolve(NUXT, `${src}.ts`)).href);
+      for (const name of names.split(", ")) composables.set(name, pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href);
       continue;
     }
-    const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolve(NUXT, `${src}.ts`)).href : null;
+    const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href : null;
     if (!from) continue;
     const runtime = await import(from);
     for (const name of names.split(", ")) if (name in runtime) values.set(name, from);
   }
   const components = new Map();
   for (const [, name, path] of generated("components.d.ts").matchAll(/^export const (\w+): typeof import\("(\.\.\/(?:app|layers)\/[^"]+\.vue)"\)\['default'\]$/gm))
-    components.set(name, pathToFileURL(resolve(NUXT, path)).href);
+    components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);
   const stubs = new Set(Object.keys(await import("./stubs.mjs")));
   // What a composable may use of Nuxt: the stand-ins of test/nuxt.ts.
   const nuxt = new Set(Object.keys(await import("./nuxt.ts")).filter((n) => /^(use|navigate|refresh)[A-Z]/.test(n)));
@@ -98,4 +98,12 @@ export async function load(href, context, next) {
   if (!href.endsWith(".vue")) return next(href, context);
   const filename = fileURLToPath(href);
   return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, await autoImports()) };
+}
+
+/** A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0056): looked for from the console. */
+export async function resolve(specifier, context, next) {
+  try { return await next(specifier, context); } catch (error) {
+    if (error?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^node:|^file:/.test(specifier)) throw error;
+    return next(specifier, { ...context, parentURL: pathToFileURL(`${ROOT}/`).href });
+  }
 }
