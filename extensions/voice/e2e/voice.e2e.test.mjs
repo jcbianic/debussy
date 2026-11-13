@@ -86,7 +86,8 @@ before(async () => {
     };
   });
   await page.goto(`${BASE}/login#${key}`);
-  await page.waitForURL(/\/sessions$/);
+  await page.waitForURL(`${BASE}/`);   // the home, a placeholder: the sessions are a tab of Observabilité
+  await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
 });
 
@@ -129,7 +130,7 @@ test("dictating in a UTextarea: the text is in the field, the bound value follow
   assert.equal(await field.inputValue(), "Salut bonjour à tous");
   await live(0);
   assert.equal(posts, 1);
-  assert.match(page.url(), /\/sessions$/);   // nothing was validated
+  assert.match(page.url(), /\/observability\/sessions$/);   // nothing was validated
   assert.equal(await page.locator("button[type=submit]:has-text('Démarrer')").isDisabled(), false);   // the field counts as typed (v-model followed)
   await field.press("End");
   await page.keyboard.type("!");
@@ -157,8 +158,8 @@ test("a page change drops it too", async () => {
   await page.locator("[data-test=shortcuts-ask]").focus();   // a UTextarea of the instance layer
   await mark().click();
   await live(1);
-  await page.locator("#rail a[href='/sessions']").first().click();   // the router changes the page, the field is gone
-  await page.waitForURL(/\/sessions$/);
+  await page.locator("#rail a[href='/observability']").first().click();   // the router changes the page, the field is gone
+  await page.waitForURL(/\/observability(\/sessions)?$/);
   await live(0);
   assert.equal(posts, 1);
 });
@@ -197,7 +198,7 @@ test("a field that takes no dictation has no microphone: a password, and a field
 test("what is missing is said in French: no engine has no microphone; no model offers its download, which only asks the queue", async () => {
   const answer = (state) => page.route("**/api/voice/status", (route) => route.fulfill({ json: { state, language: "fr", model: "small" } }));
   await answer("no-engine");
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.click("[data-test=new-session]");
   await page.locator("textarea").first().focus();
@@ -207,7 +208,7 @@ test("what is missing is said in French: no engine has no microphone; no model o
   await page.unroute("**/api/voice/status");
   await answer("no-model");
   await page.route("**/api/voice/model", (route) => route.fulfill({ json: { job: 3, model: "small" } }));
-  await page.goto(`${BASE}/sessions`);
+  await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.click("[data-test=new-session]");
   await page.locator("textarea").first().focus();
@@ -223,7 +224,7 @@ test("a browser without MediaRecorder offers no microphone and reads no status",
   const asked = [];
   bare.on("request", (r) => r.url().includes("/api/voice/") && asked.push(r.url()));
   await bare.addInitScript(() => { delete window.MediaRecorder; });
-  await bare.goto(`${BASE}/sessions`);
+  await bare.goto(`${BASE}/observability/sessions`);
   await bare.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await bare.click("[data-test=new-session]");
   await bare.locator("textarea").first().focus();
