@@ -21,8 +21,8 @@ un groupe (« Cette page », « Aller à », « Console ») et ses touches par d
 - **aller à une page** : chaque page où l'on va a sa commande, dont l'id est son adresse pointée (`/observability/host` :
   `go.observability.host`, `/boards/flux` : `go.boards.flux`), **sauf si la destination nomme sa commande** (`command`) : une page qui
   a changé d'adresse garde l'id que les `[shortcuts]` de l'instance citent déjà (les Sessions, devenues un onglet d'Observabilité à
-  `/observability/sessions`, gardent `go.sessions`). Ce sont les entrées de la barre latérale, celles de son pied, les onglets
-  d'Observabilité (qui déclarent `command` et `keys` dans leur méta), et les pages à part (les boards de l'instance, les raccourcis, le
+  `/observability/sessions`, gardent `go.sessions` ; l'Instance Master, dont l'adresse porte un fragment, est `go.instance.master`). Ce sont les entrées de la barre latérale (rangées en sections, Boards et Opération), celles de son pied, les onglets
+  d'Observabilité (qui déclarent `command` et `keys` dans leur méta), et les pages à part (les raccourcis, le
   compte). Une brique donne la touche de son entrée avec elle (`NavItem.keys`) ;
 - **les commandes d'une page** : la page les déclare dans sa méta, `definePageMeta({ commands: { page, list } })` (un id, un libellé,
   une icône, ses touches), comme un onglet d'Observabilité s'y déclare ; tant qu'elle est montée, elle leur donne leurs actes,
@@ -103,9 +103,10 @@ AZERTY) :
 | Sessions (onglet d'Observabilité, `/observability/sessions`) | `go.sessions` | `g s` |
 | Le premier board | `go.boards.<id>` | `g b` |
 | Observabilité | `go.observability` | `g o` |
+| Instance Master (le dernier de la section Opération : `/instance#instance-sessions`, jamais la page courante) | `go.instance.master` | `g m` |
 | Instance | `go.instance` | `g i` |
 | Compte | `go.account` | `g c` |
-| Les autres onglets d'Observabilité, les autres boards, les boards de l'instance, les raccourcis | `go.…` | — (la palette) |
+| Les autres onglets d'Observabilité, les autres boards, « Gérer les boards » (`/instance/boards`), les raccourcis | `go.…` | — (la palette) |
 | Session : la conversation, l'arbre | `session.chat`, `session.tree` | `c`, `a` |
 | Session, dans l'arbre : le lien suivant, le précédent | `session.link.next`, `session.link.previous` | `j`, `k` |
 | Sessions : la page suivante, la précédente | `sessions.page.next`, `sessions.page.previous` | `n`, `p` |
