@@ -38,7 +38,7 @@ test("a key, a config and the arrows change what is shown; a missing side says s
 
 test("the sides are shown side by side, or stacked under both bands with the after blended, shown alone or hidden", async () => {
   const { find, findAll } = await mount(Captures, props);
-  assert.equal(find("[data-test=card-overlay]"), null);
+  assert.ok(find("[data-test=card-overlay]") === null);
   click(findAll(".segmented button").find((b) => b.textContent === "Superposition") ?? null);
   await Promise.resolve();
   assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), "overlay");
@@ -122,7 +122,7 @@ test("what was sent is shown, not editable: a validated state, the version's cou
   assert.match(find("[data-test=card-validated]")!.textContent!, /validée/i);
   assert.match(find("[data-test=card-validated-count]")!.textContent!, /1 \/ 3/);
   assert.match(find("[data-test=card-comments]")!.textContent!, /director · .* — Le bandeau déborde\./);
-  assert.equal(find("[data-test=card-comments] textarea"), null);
+  assert.ok(find("[data-test=card-comments] textarea") === null);
 });
 
 test("with no capture deposited it says so, and a refusal is shown", async () => {
@@ -137,7 +137,7 @@ const button = (findAll: (s: string) => Element[], label: string) => findAll(".s
 
 test("the frame has the focus on opening, and counts the keys it steps through", async () => {
   const { find } = await mount(Captures, props);
-  assert.equal(document.activeElement, find("[data-test=card-captures]"));
+  assert.ok(document.activeElement === find("[data-test=card-captures]"));
   assert.equal(find("[data-test=viewer-count]")!.textContent, "1 / 2");
   click(find("[data-test=viewer-next]"));
   await Promise.resolve();
@@ -179,7 +179,7 @@ test("between commits shows the same key and config of two versions, on the side
 
 test("between commits is offered only when there are two versions", async () => {
   const { findAll } = await mount(Captures, props);
-  assert.equal(button(findAll, "Entre commits"), null);
+  assert.ok(button(findAll, "Entre commits") === null);
 });
 
 test("the sweep puts both sides over each other, a range moves the curtain, and it is greyed, with why, when a side is missing", async () => {
@@ -198,5 +198,5 @@ test("the sweep puts both sides over each other, a range moves the curtain, and 
   await Promise.resolve();
   assert.equal((button(findAll, "Balayage") as HTMLButtonElement).disabled, true);
   assert.match(find("[data-test=card-sweep-why]")!.textContent!, /il manque l'avant ou l'après/);
-  assert.equal(find("[data-test=card-sweep]"), null);
+  assert.ok(find("[data-test=card-sweep]") === null);
 });

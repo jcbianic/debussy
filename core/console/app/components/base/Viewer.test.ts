@@ -16,7 +16,7 @@ test("the arrows and the buttons ask for a step; a single image has no step to t
   key(many.find("[data-test=viewer]"), "ArrowLeft");
   assert.deepEqual(many.emitted.step, [[1], [-1], [1], [-1]]);
   const one = await mount(Viewer, { count: 1 });
-  assert.equal(one.find("[data-test=viewer-next]"), null);
+  assert.ok(one.find("[data-test=viewer-next]") === null);
 });
 
 test("zoom steps in and out with the buttons and the keys, goes back to 100 %, and is given to the stage", async () => {
@@ -47,15 +47,15 @@ test("it has no full screen button or key: the page of an artifact is the large 
   const root = find("[data-test=viewer]") as HTMLElement;
   let asked = 0;
   root.requestFullscreen = () => { asked++; return Promise.resolve(); };
-  assert.equal(find("[data-test=viewer-full]"), null);
+  assert.ok(find("[data-test=viewer-full]") === null);
   key(root, "f");
   assert.equal(asked, 0);
 });
 
 test("it takes the focus on opening when asked, so the arrows work without a click", async () => {
   const focused = await mount(Viewer, { autofocus: true });
-  assert.equal(document.activeElement, focused.find("[data-test=viewer]"));
+  assert.ok(document.activeElement === focused.find("[data-test=viewer]"));
   focused.unmount();
   const other = await mount(Viewer);
-  assert.notEqual(document.activeElement, other.find("[data-test=viewer]"));
+  assert.ok(document.activeElement !== other.find("[data-test=viewer]"));
 });

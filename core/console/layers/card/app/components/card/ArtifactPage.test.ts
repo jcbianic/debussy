@@ -12,7 +12,7 @@ const of = (shelf: typeof FRAMING, n: number, more = {}) => {
 test("draws the text of a version: a markdown formatted unless its source is asked for", async () => {
   const { find, findAll } = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# Cadrage v2" } }));
   assert.equal(find("[data-test=artifact-page] .md h3")!.textContent, "Cadrage v2");
-  assert.equal(find("[data-test=artifact-older]"), null);
+  assert.ok(find("[data-test=artifact-older]") === null);
   (findAll(".segmented button").find((b) => b.textContent === "Source") as HTMLButtonElement).click();
   await new Promise((r) => setTimeout(r, 0));
   assert.match(find("pre.card-doc")!.textContent!, /# Cadrage v2/);
