@@ -213,6 +213,11 @@ export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board"
   ];
 }
 
+/** What the Director starts a talk with the author of a version with: the artifact cited by its card, type, version and name. The
+ *  Director completes it and sends it; nothing goes before. */
+export const cardAuthorMessage = (card: Pick<CardView, "id">, type: string, version: number, name: string) =>
+  `À propos de ton artefact « ${name} » (${type}, version ${version}, carte ${card.id}) : `;
+
 /** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
 export type CardJournalPage = Schemas["JournalPage"];
 /** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
