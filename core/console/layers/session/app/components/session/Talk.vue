@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Director's conversation with an agent, in a panel (ADR 0049, 0050), drawn by the agent's page and by a board's: the conversations
+// The Director's conversation with an agent, in a panel (ADR 0049, 0050), drawn by any page that holds a conversation: the conversations
 // side by side (a new one to begin), what was said and done in it, run by run, drawn by this layer's components, what to say below (the
 // first message makes it born, in the instance's repository), and its session page one click away. It names no brick: who speaks is its
 // `title`, the conversations and the session are read as names and ids. Presenter: the page reads the conversation.
