@@ -22,3 +22,10 @@ class Transcription(View):
     text: str
     language: str
     duration_s: float
+
+
+class Download(View):
+    """The job of the queue that fetches the model, to follow in the queue's page."""
+
+    job: int
+    model: str

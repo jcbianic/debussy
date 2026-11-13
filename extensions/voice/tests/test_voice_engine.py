@@ -1,6 +1,8 @@
 """The real engine's shape without the real model: a child process (`worker`) over stand-ins for faster-whisper and numpy, killed at the
-delay, with its own children."""
+delay, with its own children; and the job that fetches a model, over a made-up catalog and a made-up download."""
 
+import hashlib
+import io
 import json
 import os
 import time
@@ -10,7 +12,7 @@ import pytest
 
 import debussy_voice
 from debussy.kernel.errors import DomainError
-from debussy_voice import engine, wav, worker
+from debussy_voice import catalog, engine, fetch, wav, worker
 from debussy_voice.engine import FasterWhisper
 
 FASTER_WHISPER = """
@@ -144,3 +146,50 @@ def test_the_engine_is_installed_when_its_library_is_found(monkeypatch):
     assert FasterWhisper(Path("m")).installed()
     monkeypatch.setattr(engine, "find_spec", lambda name: None)
     assert not FasterWhisper(Path("m")).installed()
+
+
+# --- fetch
+
+
+def tiny(monkeypatch, **overrides):
+    """A made-up model of two files in the catalog, and what the made-up download serves for each."""
+    served = {"a.bin": b"abc" * 1000, "b.json": b"{}"}
+    served.update(overrides)
+    files = {n: (len(b), hashlib.sha256(b).hexdigest()) for n, b in {"a.bin": b"abc" * 1000, "b.json": b"{}"}.items()}
+    monkeypatch.setitem(catalog.MODELS, "tiny", catalog.Model("r/tiny", "abc123", files))
+
+    def opener(address):
+        assert address.startswith("https://huggingface.co/r/tiny/resolve/abc123/")
+        return io.BytesIO(served[address.rsplit("/", 1)[1]])
+
+    return opener
+
+
+def test_a_model_is_fetched_checked_and_renamed_only_when_whole(monkeypatch, tmp_path, capsys):
+    fetch.fetch("tiny", tmp_path, tiny(monkeypatch))
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["tiny"] and (tmp_path / "tiny" / "a.bin").read_bytes() == b"abc" * 1000
+    assert "installé" in capsys.readouterr().out
+    fetch.fetch("tiny", tmp_path, lambda address: pytest.fail("fetched twice"))
+    assert "déjà là" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("wrong", [b"abd" * 1000, b"abc" * 999], ids=["same size, other bytes", "short"])
+def test_a_file_that_does_not_match_the_catalog_is_refused_and_nothing_is_left(monkeypatch, tmp_path, wrong):
+    (tmp_path / "tiny.part").mkdir()  # the rest of an earlier try
+    with pytest.raises(ValueError, match=r"a\.bin"):
+        fetch.fetch("tiny", tmp_path, tiny(monkeypatch, **{"a.bin": wrong}))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_job_exits_zero_on_success_and_one_with_its_reason(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(fetch, "_open", tiny(monkeypatch, **{"b.json": b"[]"}))
+    assert fetch.main(["tiny", str(tmp_path)]) == 1
+    assert "échec" in capsys.readouterr().out and list(tmp_path.iterdir()) == []
+    monkeypatch.setattr(fetch, "_open", tiny(monkeypatch))
+    assert fetch.main(["tiny", str(tmp_path)]) == 0
+
+
+def test_the_download_goes_through_urllib_with_a_delay(monkeypatch):
+    seen = []
+    monkeypatch.setattr("urllib.request.urlopen", lambda address, timeout: seen.append((address, timeout)) or "answer")
+    assert fetch._open("https://x/y") == "answer" and seen == [("https://x/y", 60)]
