@@ -461,7 +461,7 @@ class TestStep:
 
 @dataclass(frozen=True)
 class Repository:
-    """A repository a board's cards move forward (ADR 0055): its `id` (a word, which names it in the board), `repository` (owner/name), its `role`
+    """A repository a board's cards move forward (ADR 0056): its `id` (a word, which names it in the board), `repository` (owner/name), its `role`
     (what is found in it, one line, for the agents), and whether it is the board's `default` one."""
 
     id: str

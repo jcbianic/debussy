@@ -19,7 +19,7 @@ n'était retrouvée qu'en relisant le texte des messages.
 
 **D1. Un board a des groupes d'issues, réglés à l'avance et gardés par le registre, pas par son fichier.** Le dépôt où il pioche est
 défini au niveau de l'instance : c'est le **dépôt du board** (ADR 0017, A6 : le Product de l'instance, ou celui que son fichier
-nomme ; son dépôt par défaut quand il en déclare plusieurs, ADR 0055). Les groupes et leurs filtres sont ceux de la machine, comme le chemin du clone : une table `board_issue_groups`, réglée depuis
+nomme ; son dépôt par défaut quand il en déclare plusieurs, ADR 0056). Les groupes et leurs filtres sont ceux de la machine, comme le chemin du clone : une table `board_issue_groups`, réglée depuis
 la configuration du board (console), `debussy board group|ungroup` ou `PUT /boards/{id}/groups`, `DELETE /boards/{id}/groups/{g}` ;
 rien n'est commité dans l'instance. Un groupe a un id (un mot), un libellé, et ses filtres, les trois que `gh issue list` sait
 appliquer :

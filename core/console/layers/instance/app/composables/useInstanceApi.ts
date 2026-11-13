@@ -1,4 +1,5 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
+import type { Persona } from "~/utils/persona";
 import type { About, DirectorPersona, Instance, InstanceMaster, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   about: () => gateway<About>("/api/instance"),
@@ -9,6 +10,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   upkeep: () => gateway<Upkeep>("/api/instance/upkeep"),
   /** The assignment of the instance's master, by its name; 404 until a first session of the instance has made it born. */
   master: () => gateway<InstanceMaster>("/api/assignments/instance-master"),
+  /** Who speaks for an assignment (its `key`, `assignment:<id>`): its agent's name, face and function. */
+  assignmentPersona: (key: string) => gateway<Persona | null>(`/api/assignments/${encodeURIComponent(key)}/persona`),
   /** Does the Product answer? Checked now (a few seconds): read as the page opens and on demand, never on a tick. */
   product: () => gateway<ProductCheck>("/api/instance/product"),
   /** A new session of the instance: its brief, then the text (which may be empty). */

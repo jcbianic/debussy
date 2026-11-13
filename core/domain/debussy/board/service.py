@@ -103,7 +103,7 @@ from debussy.board.views import (
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.kernel.instance import Group
+from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Attachment, Sessions, Told
@@ -158,6 +158,7 @@ class Boards:
         pulls: Callable[[str], d.Pull | None] | None = None,
         chance: d.Draw = d.weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
+        archive: Callable[[], Archive | None] = lambda: None,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
@@ -167,10 +168,11 @@ class Boards:
         root); `github`: the issues of a group in a repository, read on GitHub
         (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
         `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
-        read at each ask so that a change applies at once (default: none)."""
+        read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
+        holds the stage master's post at the final states (default: none)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, assignments, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
-        self._cards, self._chance, self._groups = cards, chance, groups
+        self._cards, self._chance, self._groups, self._archive = cards, chance, groups, archive
         gh = Gh()
         self._github, self._pulls = github or gh.issues, pulls or gh.pull
         self._lock = ledger.lock
@@ -769,7 +771,7 @@ class Boards:
         on its facts. A board still being written by its author session is not there yet, and says so; refused when its definition
         no longer reads."""
         id, x = self._active(board)
-        return Rules.of(id, x, self._chance)
+        return Rules.of(id, x, self._chance, self._archive())
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger

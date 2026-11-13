@@ -15,9 +15,15 @@ test("a journal line says what happened", () => {
   assert.equal(cardLineText({ kind: "state", text: "on-hold" }), "a passé la carte à on-hold");
   assert.equal(cardLineText({ kind: "state", text: "build", state_label: "Construction" }), "a passé la carte à Construction");
   assert.equal(cardLineText({ kind: "type", text: "analyse" }), "a changé le type de la carte : analyse");
+  assert.equal(cardLineText({ kind: "renamed", text: "Un titre précis" }), "a renommé la carte : « Un titre précis »");
+  assert.equal(cardLineIcon({ kind: "renamed" }), "i-lucide-pencil-line");
   assert.equal(cardLineText({ kind: "archived", text: "" }), "a archivé la carte");
   assert.equal(cardLineText({ kind: "archived", text: "en double" }), "a archivé la carte : en double");
   assert.equal(cardLineText({ kind: "unarchived", text: "" }), "a désarchivé la carte");
+  assert.equal(cardLineText({ kind: "recap", text: "Ce qui a été fait." }), "a écrit le récap : Ce qui a été fait.");
+  assert.equal(cardLineIcon({ kind: "recap" }), "i-lucide-scroll-text");
+  assert.equal(cardLineText({ kind: "pruned", text: "2 fichiers retirés" }), "a élagué les anciennes versions : 2 fichiers retirés");
+  assert.equal(cardLineIcon({ kind: "pruned" }), "i-lucide-scissors");
   assert.equal(cardLineText({ kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
   assert.equal(cardLineText({ kind: "artifact", text: "demo.gif" }), "a déposé « demo.gif »");
   assert.equal(cardLineText({ kind: "decision", text: "Validation : Corriger" }), "a décidé : Validation : Corriger");
@@ -82,7 +88,7 @@ test("a time spent is said short", () => {
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
   type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0, questions: 0, answered: 0,
-  versions: ids.length ? [{ n: 1, validated: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [] })), commit: "", commit_at: "" }] : [],
+  versions: ids.length ? [{ n: 1, validated: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], pruned: false })), commit: "", commit_at: "" }] : [],
   ...more,
 });
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
