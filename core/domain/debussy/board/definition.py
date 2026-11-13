@@ -524,6 +524,11 @@ class Definition:
         return found
 
 
+def repositories_of(x: Definition, product: str) -> tuple[Repository, ...]:
+    """The repositories of a board: its file's, or the instance's Product alone when its file names none (none without a Product)."""
+    return x.repositories or ((Repository("product", product, "", True),) if product else ())
+
+
 def stage_post(label: str) -> str:
     """What a person reads of the Stage Master's post of a state, by its label (`Definition.posts`)."""
     return f"Stage Master de l'état « {label} »"

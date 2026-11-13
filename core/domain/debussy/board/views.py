@@ -43,6 +43,7 @@ class GroupIssues(BaseModel):
     assignee: str = "@me"
     milestone: str = ""
     status: str = ""
+    repository: str = ""  # the id of one of the board's repositories; empty: its default one
 
 
 CAPACITY_MAX = d.CAPACITY_MAX
@@ -407,11 +408,22 @@ class IssueGroupView(View):
     milestone: str = ""
     status: str = ""
     criteria: str = ""
+    repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
+    connected: bool = False  # it reads a connected repository, not the default one
 
     @classmethod
-    def of(cls, g: d.IssueGroup) -> IssueGroupView:
+    def of(cls, g: d.IssueGroup, repositories: Sequence[definition.Repository] = ()) -> IssueGroupView:
+        read = next((r.id for r in repositories if (r.id == g.repository if g.repository else r.default)), g.repository)
         return cls(
-            id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, status=g.status, criteria=d.criteria(g)
+            id=g.id,
+            label=g.label,
+            state=g.state,
+            assignee=g.assignee,
+            milestone=g.milestone,
+            status=g.status,
+            criteria=d.criteria(g),
+            repository=read,
+            connected=bool(g.repository) and not any(r.id == g.repository and r.default for r in repositories),
         )
 
 
@@ -551,7 +563,9 @@ class BoardView(View):
     states: list[StateView]
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
-    issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
+    issues: list[
+        IssueGroupView
+    ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
     master: PostView | None = PostView.of(d.MASTER_POST)  # its Board Master's post; None: it has none (`master = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
@@ -629,6 +643,7 @@ class BoardView(View):
         groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
         too; `place`: the name and the rank of its group, from the instance's file; `applied`: the last preset applied, which the ledger keeps too."""
         last = next((p for p in x.presets if p.id == applied), None)
+        repositories = definition.repositories_of(x, product)
         return cls(
             id=b.id,
             name=x.name,
@@ -641,7 +656,7 @@ class BoardView(View):
             states=[StateView.of(s, x.cards) for s in x.cards.states],
             columns=[ColumnView.of(c) for c in x.columns],
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
-            issues=[IssueGroupView.of(g) for g in groups],
+            issues=[IssueGroupView.of(g, repositories) for g in groups],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
@@ -653,8 +668,7 @@ class BoardView(View):
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
-            repositories=[RepositoryView(**vars(r)) for r in x.repositories]
-            or ([RepositoryView(id="product", repository=product, default=True, product=True)] if product else []),
+            repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
             icon=x.icon,
             color=x.color,

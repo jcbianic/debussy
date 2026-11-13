@@ -327,6 +327,21 @@ def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, c
     assert cli("board", "ungroup", "--id", "p").exit_code == 2
 
 
+def test_board_group_for_a_repository(world, cli):
+    world.define("b", LIVRAISON + TWO_REPOSITORIES)
+    plain = cli("board", "group", "--id", "b", "--group", "front")
+    assert plain.exit_code == 0 and plain.output.strip() == "front « front »: ouvertes · assignées à vous (@me)"  # the default one: unsaid
+    r = cli("board", "group", "--id", "b", "--group", "back", "--repository", "api", "--assignee", "")
+    assert r.exit_code == 0 and r.output.strip().splitlines()[-1] == "back « back »: ouvertes (repository api)"
+    assert "issue group back « back »: ouvertes (repository api)" in cli("board", "show", "--id", "b").output
+    assert "issue group front « front »: ouvertes · assignées à vous (@me)\n" in cli("board", "show", "--id", "b").output
+    assert cli("board", "group", "--id", "b", "--group", "x", "--repository", "web").exit_code == 2
+    assert [g["repository"] for g in json.loads(cli("board", "group", "--id", "b", "--group", "back", "--json").output)["groups"]] == [
+        "app",
+        "app",
+    ]
+
+
 def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
     world.define(
         "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'

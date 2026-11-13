@@ -612,9 +612,9 @@ journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a s
 _Avoid_: Demand, ticket, task
 
 **Issue group**:
-Issues of a board's repository on GitHub, named in advance by their filters: their state (open, closed or both), whom they are
+Issues of one of a board's repositories on GitHub (the default one unless the group names another, ADR 0055), named in advance by their filters: their state (open, closed or both), whom they are
 assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this
-machine's, never in its file. A card is **armed** from one of their issues, one at a time. GitHub is read when the group is shown,
+machine's, never in its file; a group on a repository the file no longer declares is refused when read, never read on another. A card is **armed** from one of their issues, one at a time. GitHub is read when the group is shown,
 through the `gh` of the host, logged in there; Debussy keeps neither a token nor an issue (ADR 0029). French: *groupe d'issues*.
 _Avoid_: Intake, backlog, query, filter
 

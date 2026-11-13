@@ -33,7 +33,8 @@ PUT    /boards/{id}/clone            {path, repository?}  the path of the clone 
                                      machine, absolute ("": Debussy's, in the runtime); 422 for a repository it does not have
 POST   /boards/{id}/clone            {repository?}  that clone made where it belongs, if none is there (`git clone` of it); 409 CLONE,
                                      also for a folder Debussy made that is a clone of another repository; 422 for a repository it does not have
-PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?}  one of its issue groups set (kept by the ledger)
+PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?, repository?}  one of its issue groups set (kept by the
+                                     ledger), on one of the board's repositories (its id; none: the default one; 422 for one it does not have)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422

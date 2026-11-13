@@ -144,6 +144,23 @@ def test_a_folder_made_for_another_repository_is_a_conflict(client, world):
     assert refused.status_code == 409 and refused.json()["code"] == "CLONE"
 
 
+def test_a_group_carries_its_repository(client, world):
+    world.define(
+        "b",
+        FLOW
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n',
+    )
+    r = client.put("/boards/b/groups", json={"id": "back", "assignee": "", "repository": "api"})
+    assert r.status_code == 200 and [(g["id"], g["repository"], g["connected"]) for g in r.json()["groups"]] == [("back", "api", True)]
+    client.put("/boards/b/groups", json={"id": "front", "assignee": ""})
+    assert [(g["id"], g["repository"], g["connected"]) for g in client.get("/boards/b").json()["board"]["issues"]] == [
+        ("back", "api", True),
+        ("front", "app", False),
+    ]
+    assert client.put("/boards/b/groups", json={"id": "x", "repository": "web"}).status_code == 422
+    assert client.put("/boards/b/groups", json={"id": "x", "repository": "Deux mots"}).status_code == 422
+
+
 def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     world.define("b", FLOW)
     assert client.get("/boards/absent").status_code == 404 and client.get("/boards/absent/file").status_code == 404

@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import builtins
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -588,11 +589,13 @@ class Boards:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
         del caller  # the machine's setting, not the instance's history: nothing keeps who set it
-        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status)
+        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status, req.repository)
         with self._lock, self._store.transaction():
-            id = self._without_model(self._need(key))
-            self._store.set_group(id, g)
-            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
+            b = self._need(key)
+            id = self._without_model(b)
+            which, _, _ = self._which(b, g.repository, tolerant=True)  # the default one is kept as '', whatever its id
+            self._store.set_group(id, replace(g, repository=which))
+            return self._group_views(b)
 
     def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
@@ -601,7 +604,7 @@ class Boards:
             id = self._without_model(self._need(key))
             if not self._store.drop_group(id, group.strip()):
                 raise not_found("GROUP", f"le board {id} n'a pas de groupe d'issues {group!r}")
-            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
+            return self._group_views(self._need(key))
 
     def clone(self, key: str, caller: Caller = DIRECTOR, repository: str = "") -> CloneView:
         """The clone of one of the board's repositories (`repository`, its id in the board; "": the default one) made where it belongs, if
@@ -830,7 +833,12 @@ class Boards:
         if g is None:
             known = ", ".join(y.id for y in groups) or "il n'en a aucun : réglez-les dans sa configuration"
             raise invalid("GROUP", f"le board « {x.name} » n'a pas de groupe d'issues {group!r} : {known}")
-        repository = x.default_repository or self._product
+        found_in = definition.repositories_of(x, self._product)
+        if g.repository and not any(r.id == g.repository for r in found_in):
+            raise refused(
+                "REPOSITORY", f"le dépôt {g.repository} n'est plus dans le board « {x.name} » : refaites ou retirez son groupe {g.id!r}"
+            )
+        repository = next((r.repository for r in found_in if (r.id == g.repository if g.repository else r.default)), "")
         if not repository:
             raise not_found(
                 "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
@@ -838,7 +846,7 @@ class Boards:
         found = self._github(repository, g)
         return IssueListing(
             board=b.id,
-            group=IssueGroupView.of(g),
+            group=IssueGroupView.of(g, found_in),
             repository=repository,
             statuses=d.statuses(found),
             issues=[IssueView.of(repository, i) for i in found],
@@ -988,18 +996,23 @@ class Boards:
         if tolerant and not wanted and _problem(b.definition):
             return "", "", ""
         x = _read(b)
-        found = _repositories(x, self._product)
+        found = definition.repositories_of(x, self._product)
         r = next((r for r in found if (r.id == wanted if wanted else r.default)), None)
         if wanted and r is None:
             known = ", ".join(r.id for r in found) or "il n'en a aucun"
             raise invalid("REPOSITORY", f"le board « {x.name} » n'a pas de dépôt {wanted!r} : {known}")
         return ("" if r is None or r.default else r.id), r.id if r else "", r.repository if r else ""
 
+    def _group_views(self, b: BoardEntry) -> IssueGroups:
+        """The board's issue groups, each on the id of the repository it reads (those of the file's, none when it no longer reads)."""
+        found = () if _problem(b.definition) else definition.repositories_of(_parsed(b.definition), self._product)
+        return IssueGroups(board=b.id, groups=[IssueGroupView.of(x, found) for x in self._store.groups(b.id)])
+
     def _clone_ids(self, b: BoardEntry) -> builtins.list[tuple[str, str]]:
         """The repositories whose clones a board shows: the default one first; (what the ledger keys it by, its id)."""
         if _problem(b.definition):
             return [("", "")]
-        found = _repositories(_parsed(b.definition), self._product)
+        found = definition.repositories_of(_parsed(b.definition), self._product)
         return [("", r.id) for r in found if r.default] + [(r.id, r.id) for r in found if not r.default] or [("", "")]
 
     def _unloaded(self, known: set[str]) -> builtins.list[Unloaded]:
@@ -1031,11 +1044,6 @@ def _is_self(text: str) -> bool:
         return _parsed(text).is_self
     except DomainError:
         return False
-
-
-def _repositories(x: definition.Definition, product: str) -> tuple[definition.Repository, ...]:
-    """The repositories of a board: its file's, or the instance's Product alone when its file names none (empty without a Product)."""
-    return x.repositories or ((definition.Repository("product", product, "", True),) if product else ())
 
 
 def _clone_view(where: Path | None, designated: bool, repository: str = "") -> CloneView:
