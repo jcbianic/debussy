@@ -8,7 +8,8 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, frame, proposal, dropPrototype, sendPrototype } = page;
+const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk } = page;
+const now = useNow();
 await page.ready;
 useCrumbs(() => crumbs.value);
 if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardArtifactPath(data.value.card, type.value, n.value), { replace: true });
@@ -31,9 +32,16 @@ useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version 
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value"
       @file="select" @answer="answer" @comment="comment" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     />
+    <CardArtifactTalk
+      v-if="deposit?.actor_kind === 'session'" v-model:open="talking" v-model:message="talk.message.value" v-model:files="talk.files.value"
+      :name="deposit.actor_name" :chat="talk.chat.value" :now="now" :archived="talk.session.value?.archived" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value" @tell="talk.tell"
+    />
     <template #rail>
       <BaseFold title="Retour" icon="i-lucide-arrow-left">
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" label="Retour à la carte" data-test="artifact-back" />
+      </BaseFold>
+      <BaseFold v-if="deposit" title="Auteur" icon="i-lucide-user-round">
+        <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="talk.session.value?.archived" @discuss="talking = true" />
       </BaseFold>
     </template>
   </AppPage>
