@@ -26,3 +26,24 @@ Directeur le réécrit. La coupure (l'ancienne forme refusée) est une tranche �
 
 **D4. Les lanes restent à un seul dépôt, le dépôt par défaut, pour l'instant.** Une lane à plusieurs dépôts est une suite voulue. Rien
 ici ne la ferme : la brique Lane ne lit aucun dépôt, la définition n'expose que `default_repository`, et les ids de dépôt sont stables.
+
+**D5. Un clone par dépôt ; le chemin désigné se garde par dépôt, et le dépôt par défaut est la clé `''`.** Le dépôt par défaut garde le
+dossier `<runtime>/clones/<board>` : les clones existants ne bougent pas. Un dépôt connecté est à `<runtime>/clones/<board>+<id>` (le `+`
+n'est ni dans un id de board ni dans un id de dépôt). Le chemin désigné (propre à la machine : ADR 0017, A6) vit dans
+`board_repository_clones (board, repository, path)`, où `repository` vaut `''` pour le dépôt par défaut : c'est un rôle, pas un nom, si
+bien que le Directeur peut renommer ou changer le dépôt par défaut sans perdre le chemin désigné. `board_clones` reste, plus lue ni
+écrite : ses lignes sont reprises à `''` par la migration (`INSERT OR IGNORE`). `Boards.workdir` reste le clone du dépôt par défaut.
+
+**D6. La garde de l'origine ne vaut que pour un dossier fait par Debussy, et seulement quand on clone.** Si le dépôt par défaut du
+board change, `<runtime>/clones/<board>` contient le clone de l'ancien : `Boards.clone` compare le `owner/name` de son `origin` (https ou
+ssh, `.git` facultatif, sans la casse) à celui du fichier, et refuse (`CLONE`, avec le chemin) au lieu de s'en servir en silence. Ni `get`
+ni `workdir`, que la console sonde, ne lisent `git` ; ni un chemin désigné, dont le clone est celui d'un humain (origine ssh, fork). Une
+origine qui n'est pas une adresse GitHub lisible est acceptée.
+
+## Retour arrière
+
+Un cœur plus ancien refuse un ledger plus récent que son code (`kernel/sqlite.py`) : il ne tourne pas sur la base migrée. Rien dans le
+code ne copie le ledger. **Avant le premier `debussy start` du cœur qui porte la migration 54, copier `runtime/debussy.sqlite`**
+(`cp runtime/debussy.sqlite runtime/debussy.sqlite.avant-0055`) ; revenir à l'ancien cœur, c'est rétablir cette copie. La migration est
+transactionnelle : un échec laisse la base à la version d'avant. Les fichiers de board se rétablissent par `git revert` (l'ancienne
+forme, `[board] repository`, reste lisible).

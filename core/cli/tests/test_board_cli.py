@@ -270,6 +270,31 @@ def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
     assert "to migrate" not in cli("board", "check", "--file", str(f)).output
 
 
+def test_board_clone_a_connected_repository(world, cli, tmp_path):
+    world.remote("acme/app")
+    world.remote("acme/api")
+    world.define("b", LIVRAISON + TWO_REPOSITORIES)
+    runtime = world.folder.parent / "runtime" / "clones"
+    shown = cli("board", "show", "--id", "b").output
+    assert f"clone app {runtime / 'b'} (Debussy's): not cloned yet" in shown and f"clone api {runtime / 'b+api'}" in shown
+    r = cli("board", "clone", "--id", "b", "--repository", "api")
+    assert r.exit_code == 0 and r.output.strip() == f"clone api {runtime / 'b+api'} (Debussy's): cloned"
+    assert (runtime / "b+api" / ".git").is_dir() and not (runtime / "b").exists()
+    assert cli("board", "clone", "--id", "b", "--repository", "web").exit_code == 2  # no such repository: invalid
+    assert json.loads(cli("board", "clone", "--id", "b", "--repository", "api", "--json").output)["repository"] == "api"
+    assert cli("board", "clone", "--id", "b", "--repository", "app").exit_code == 0
+
+
+def test_board_designate_for_a_repository(world, cli, tmp_path):
+    world.define("b", LIVRAISON + TWO_REPOSITORIES)
+    r = cli("board", "designate", "--id", "b", "--repository", "api", "--path", str(tmp_path / "api"))
+    assert r.exit_code == 0 and r.output.strip() == f"clone api {tmp_path / 'api'} (designated): not cloned yet"
+    shown = cli("board", "show", "--id", "b").output
+    assert f"clone api {tmp_path / 'api'} (designated)" in shown and "clone app" in shown
+    assert cli("board", "designate", "--id", "b", "--repository", "web", "--path", str(tmp_path / "x")).exit_code == 2
+    assert cli("board", "designate", "--id", "b", "--repository", "api").output.strip().startswith("clone api ")  # none: Debussy's again
+
+
 def test_a_clone_nowhere_says_so():
     assert clone_text(CloneView(path="")) == "clone: nowhere (no instance, no path designated)"
 

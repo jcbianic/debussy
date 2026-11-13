@@ -1,6 +1,6 @@
 """store: the Board brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
-valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
+valid text of its file (a file edited into a mistake leaves the board on it); `board_repository_clones`, the path designated for the clone of a board's repository (`''` its default one; `board_clones` is no longer read nor written),
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
 `board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_preset`, the last preset applied to it; `board_issue_groups`, a board's issue groups and
 their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each
@@ -78,6 +78,15 @@ SCHEMA_V11 = """
     CREATE TABLE board_preset (board TEXT PRIMARY KEY, preset TEXT NOT NULL);
 """
 
+# The path designated for a repository's clone of a board (ADR 0055), set on this machine too: `repository` is '' for the board's default
+# repository (a role, not an id: the file may rename or change it), else the id of a connected one. The paths designated before it were the
+# default repository's: they are taken over. `board_clones` stays as it was, no longer read nor written.
+SCHEMA_V12 = """
+    CREATE TABLE board_repository_clones (
+      board TEXT NOT NULL, repository TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (board, repository));
+    INSERT OR IGNORE INTO board_repository_clones (board, repository, path) SELECT board, '', path FROM board_clones;
+"""
+
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
 # before it are given theirs, signed by who registered them, when they did.
 SCHEMA_V5 = """
@@ -122,19 +131,21 @@ class BoardStore:
     def adopt(self, id: str, name: str, definition: str, at: str) -> None:
         self._db.execute("UPDATE boards SET name=?, definition=?, updated_at=? WHERE id=?", (name, definition, at, id))
 
-    def clone(self, id: str) -> str:
-        """The path designated for the board's clone, or "" for none."""
-        r = self._db.execute("SELECT path FROM board_clones WHERE board=?", (id,)).fetchone()
+    def clone(self, id: str, repository: str = "") -> str:
+        """The path designated for the clone of the board's repository (`repository` "": its default one), or "" for none."""
+        r = self._db.execute("SELECT path FROM board_repository_clones WHERE board=? AND repository=?", (id, repository)).fetchone()
         return str(r[0]) if r else ""
 
-    def designate(self, id: str, path: str) -> None:
-        """The board's clone at `path`; "" designates none."""
+    def designate(self, id: str, path: str, repository: str = "") -> None:
+        """The clone of the board's repository at `path`; "" designates none."""
         if path:
             self._db.execute(
-                "INSERT INTO board_clones (board, path) VALUES (?, ?) ON CONFLICT(board) DO UPDATE SET path=excluded.path", (id, path)
+                "INSERT INTO board_repository_clones (board, repository, path) VALUES (?, ?, ?)"
+                " ON CONFLICT(board, repository) DO UPDATE SET path=excluded.path",
+                (id, repository, path),
             )
         else:
-            self._db.execute("DELETE FROM board_clones WHERE board=?", (id,))
+            self._db.execute("DELETE FROM board_repository_clones WHERE board=? AND repository=?", (id, repository))
 
     def capacity(self, id: str) -> int:
         """How many cards the board lets work at once, or 0 for no limit."""
