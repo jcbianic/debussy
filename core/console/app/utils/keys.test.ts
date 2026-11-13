@@ -16,6 +16,21 @@ test("the command that goes to a page is named by its address, dotted, and goes 
   assert.deepEqual(went, ["/instance"]);
 });
 
+test("a destination that names its command keeps that id, whatever its address; the instance's keys for it follow", () => {
+  const sessions = { to: "/observability/sessions", command: "go.sessions", label: "Sessions", keys: ["g s"] };
+  const went: string[] = [];
+  const c = goCommand(sessions, (to) => went.push(to));
+  assert.equal(c.id, "go.sessions");
+  c.run();
+  assert.deepEqual(went, ["/observability/sessions"]);
+  assert.equal(goCommand({ to: "/observability/host", label: "Machine" }, () => {}).id, "go.observability.host");
+  assert.equal(goId("/observability/host"), "go.observability.host");
+  assert.deepEqual(navWithKeys([sessions], keymap([command("go.sessions", ["g s"], "go")])).map((i) => i.keys), [["g s"]]);
+  const chosen = keymap([command("go.sessions", ["g s"], "go"), command("go.other", ["g x"], "go")], { "go.sessions": ["g x"] });
+  assert.deepEqual(chosen.map((k) => [k.id, k.keys]), [["go.sessions", ["g x"]], ["go.other", []]]);
+  assert.deepEqual(navWithKeys([sessions], chosen).map((i) => i.keys), [["g x"]]);
+});
+
 test("each command keeps its own keys while the instance chooses nothing", () => {
   const bound = keymap([command("palette", ["meta+k", "?"]), command("go.sessions", ["g s"]), command("up")]);
   assert.deepEqual(bound.map((c) => [c.id, c.keys]), [["palette", ["meta+k", "?"]], ["go.sessions", ["g s"]], ["up", []]]);
