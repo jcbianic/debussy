@@ -93,7 +93,7 @@ whose grammar is this module's:
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
-    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, artifact, decision, reply, progress)
+    id = "question"                     # a word, none of the core's (created, renamed, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
@@ -133,7 +133,7 @@ whose grammar is this module's:
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
 
-    [[repositories]]                    # optional: the repositories its cards move forward (ADR 0055); none: the instance's Product alone
+    [[repositories]]                    # optional: the repositories its cards move forward (ADR 0056); none: the instance's Product alone
     id = "app"                          # a word, unique in the board
     repository = "acme/app"             # owner/name, one each
     role = "the mobile app"             # optional: what is found in it, one line, for the agents
@@ -516,7 +516,7 @@ class _Reader:
         return text
 
     def repositories(self, value: Any, former: str) -> tuple[Repository, ...]:
-        """The board's repositories: `[[repositories]]`, or `[board] repository` (`former`, the form before ADR 0055) read as the default one."""
+        """The board's repositories: `[[repositories]]`, or `[board] repository` (`former`, the form before ADR 0056) read as the default one."""
         raw = self.tables(value, "repositories")
         if former and raw:
             raise self.bad("repositories", "une seule forme : [[repositories]] remplace board.repository, retirez celui-ci")

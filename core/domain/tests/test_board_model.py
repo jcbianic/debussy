@@ -705,7 +705,7 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
         assert e.value.kind == Kind.INVALID and e.value.code == "ID"
 
 
-BRIEF_BEFORE_ADR_0055 = (
+BRIEF_BEFORE_ADR_0056 = (
     "## Le board « B » (`b`)\nUn board.\n\nSes états, dans l'ordre :\n- `todo` todo (une carte y naît)\n"
     "- `done` done (une carte y a fini, réussie) ; depuis todo\n\n"
     "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :\n"
@@ -721,9 +721,9 @@ def test_the_brief_of_a_board_not_to_migrate_is_what_it_was_before_the_repositor
     body = '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\nend = "success"\n[[types]]\nid = "t"\nlabel = "Type"\n'
     for head in ("", 'repository = ""\n'):
         d = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{head}{body}')
-        assert prompts.brief("b", d, cards="CARDS") == BRIEF_BEFORE_ADR_0055
+        assert prompts.brief("b", d, cards="CARDS") == BRIEF_BEFORE_ADR_0056
     declared = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{body}' + REPOSITORIES)
-    assert prompts.brief("b", declared, cards="CARDS") == BRIEF_BEFORE_ADR_0055
+    assert prompts.brief("b", declared, cards="CARDS") == BRIEF_BEFORE_ADR_0056
 
 
 def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
@@ -1000,6 +1000,11 @@ def test_the_orchestrator_is_told_which_states_are_end_states():
         and "- `x` x (une carte y a fini, échouée)" in text
         and "- `a` a (une carte y naît)\n" in text + "\n"
     )
+
+
+def test_renamed_is_a_kind_of_the_core_a_type_may_not_declare():
+    assert "renamed" in m.CORE_KINDS
+    assert "renamed" in refused(minimal(TYPE + '[[types.journal]]\nid = "renamed"\n'))
 
 
 def test_progress_is_a_kind_of_the_core_a_type_may_not_declare():
