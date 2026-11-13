@@ -142,6 +142,69 @@ SCHEMA_V10 = """
       input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (run_id, model));
 """
 
+# 59. a run's cost is its own: Claude Code reports a total over the whole session, so what a run costs is that total minus the one its
+# session's last run ended on (`sessions.cost_base_usd`, and per model `session_model_base`). This rewrites every run's cost and every
+# run's cost by model from the cumulative totals kept so far, irreversibly (the old figures are not kept): a series that goes down is a
+# new cumulative, a run with no cost stays as it is. A run still going keeps its base out: it moves at its end. The first run that has
+# models, of a session whose earlier runs have none, read their cost too: its models are scaled to the run's (`model_deltas`).
+# `session_ceilings.recomputed` says that the ledger's costs were recomputed (set only when there was something to recompute); the
+# first read stamps it (`recomputed_at`), for the line of the Director's attention.
+SCHEMA_V11 = """
+    ALTER TABLE sessions ADD COLUMN cost_base_usd REAL NOT NULL DEFAULT 0;
+    CREATE TABLE session_model_base (
+      session_id TEXT NOT NULL REFERENCES sessions(id), model TEXT NOT NULL, cost_usd REAL NOT NULL,
+      input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (session_id, model));
+    ALTER TABLE session_ceilings ADD COLUMN recomputed INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE session_ceilings ADD COLUMN recomputed_at TEXT;
+
+    CREATE TEMP TABLE cum_run AS
+      SELECT id, session_id, n, status, cost_usd AS cum,
+        LAG(cost_usd) OVER (PARTITION BY session_id ORDER BY n) AS prev
+      FROM runs WHERE cost_usd > 0;
+    CREATE TEMP TABLE cum_model AS
+      SELECT r.id AS run_id, r.session_id, r.n, r.status, m.model, m.cost_usd AS cum, m.input_tokens AS cum_in, m.output_tokens AS cum_out,
+        LAG(m.cost_usd) OVER w AS prev, LAG(m.input_tokens) OVER w AS prev_in, LAG(m.output_tokens) OVER w AS prev_out
+      FROM run_models m JOIN runs r ON r.id = m.run_id
+      WINDOW w AS (PARTITION BY r.session_id, m.model ORDER BY r.n);
+
+    INSERT INTO session_model_base
+      SELECT session_id, model, cum, cum_in, cum_out FROM (
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY session_id, model ORDER BY n DESC) AS k
+        FROM cum_model WHERE status NOT IN ('starting', 'running')) WHERE k = 1;
+    UPDATE sessions SET cost_base_usd = COALESCE((
+      SELECT cum FROM cum_run WHERE session_id = sessions.id AND status NOT IN ('starting', 'running') ORDER BY n DESC LIMIT 1), 0);
+
+    -- the first run of a session that has models, when an earlier run of it cost something and has none: its models say the whole past
+    CREATE TEMP TABLE scaled AS
+      SELECT f.run_id, CASE WHEN w.whole > 0 THEN
+        (CASE WHEN c.prev IS NOT NULL AND c.cum >= c.prev THEN c.cum - c.prev ELSE c.cum END) / w.whole ELSE 0 END AS k
+      FROM (SELECT run_id, session_id, MIN(n) AS n FROM cum_model GROUP BY session_id) f
+      JOIN cum_run c ON c.id = f.run_id
+      JOIN (SELECT run_id, SUM(cum) AS whole FROM cum_model GROUP BY run_id) w ON w.run_id = f.run_id
+      WHERE EXISTS (SELECT 1 FROM cum_run e WHERE e.session_id = f.session_id AND e.n < f.n);
+    UPDATE run_models SET
+      cost_usd = ROUND((SELECT CASE WHEN x.prev IS NOT NULL AND x.cum >= x.prev THEN x.cum - x.prev ELSE x.cum END
+                        FROM cum_model x WHERE x.run_id = run_models.run_id AND x.model = run_models.model)
+                       * COALESCE((SELECT k FROM scaled WHERE run_id = run_models.run_id), 1), 7),
+      input_tokens = CAST(ROUND((SELECT CASE WHEN x.prev_in IS NOT NULL AND x.cum_in >= x.prev_in THEN x.cum_in - x.prev_in ELSE x.cum_in END
+                                 FROM cum_model x WHERE x.run_id = run_models.run_id AND x.model = run_models.model)
+                                * COALESCE((SELECT k FROM scaled WHERE run_id = run_models.run_id), 1)) AS INTEGER),
+      output_tokens = CAST(ROUND((SELECT CASE WHEN x.prev_out IS NOT NULL AND x.cum_out >= x.prev_out THEN x.cum_out - x.prev_out ELSE x.cum_out END
+                                  FROM cum_model x WHERE x.run_id = run_models.run_id AND x.model = run_models.model)
+                                 * COALESCE((SELECT k FROM scaled WHERE run_id = run_models.run_id), 1)) AS INTEGER);
+
+    UPDATE runs SET cost_usd = ROUND((SELECT CASE WHEN c.prev IS NOT NULL AND c.cum >= c.prev THEN c.cum - c.prev ELSE c.cum END
+                                      FROM cum_run c WHERE c.id = runs.id), 7)
+      WHERE id IN (SELECT id FROM cum_run);
+    UPDATE sessions SET cost_usd = ROUND(COALESCE((SELECT SUM(cost_usd) FROM runs WHERE session_id = sessions.id), 0), 6);
+
+    INSERT INTO session_ceilings (id, recomputed) SELECT 1, 1 WHERE EXISTS (SELECT 1 FROM cum_run)
+      ON CONFLICT(id) DO UPDATE SET recomputed = 1;
+    DROP TABLE scaled;
+    DROP TABLE cum_model;
+    DROP TABLE cum_run;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -457,6 +520,33 @@ class SessionStore:
         self._db.execute("DELETE FROM run_models WHERE run_id=?", (run,))
         for u in served:
             self._db.execute("INSERT INTO run_models VALUES (?, ?, ?, ?, ?)", (run, u.model, u.cost_usd, u.input_tokens, u.output_tokens))
+
+    def model_bases(self, session: str) -> dict[str, ModelUsage]:
+        """The cumulative cost and tokens each model had at the end of the session's last run that named it (what the next run subtracts)."""
+        rows = self._db.execute(
+            "SELECT model, cost_usd, input_tokens, output_tokens FROM session_model_base WHERE session_id=?", (session,)
+        )
+        return {r["model"]: ModelUsage(r["model"], r["cost_usd"], r["input_tokens"], r["output_tokens"]) for r in rows}
+
+    def save_model_bases(self, session: str, read: Iterable[ModelUsage]) -> None:
+        """The cumulatives a run ended on, per model: the models it did not name keep theirs."""
+        for u in read:
+            self._db.execute(
+                "INSERT INTO session_model_base VALUES (?, ?, ?, ?, ?) ON CONFLICT(session_id, model) DO UPDATE SET"
+                " cost_usd = excluded.cost_usd, input_tokens = excluded.input_tokens, output_tokens = excluded.output_tokens",
+                (session, u.model, u.cost_usd, u.input_tokens, u.output_tokens),
+            )
+
+    def recomputed_at(self, now: str) -> str | None:
+        """When the ledger's costs were recomputed (the migration marks it, the first read here stamps it with `now`), or None: never."""
+        row = self._db.execute("SELECT recomputed, recomputed_at FROM session_ceilings WHERE id = 1").fetchone()
+        if row is None or not row[0]:
+            return None
+        if row[1] is None:
+            with self.transaction():  # read again inside: another process may have stamped it
+                self._db.execute("UPDATE session_ceilings SET recomputed_at = ? WHERE id = 1 AND recomputed_at IS NULL", (now,))
+                return str(self._db.execute("SELECT recomputed_at FROM session_ceilings WHERE id = 1").fetchone()[0])
+        return str(row[1])
 
     def served(self, runs: Iterable[str]) -> dict[str, list[ModelUsage]]:
         """What each of these runs says its models served (a run that did not say is left out)."""
