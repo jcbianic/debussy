@@ -91,3 +91,16 @@ test("a prototype is played in a frame, with its link kept below it to open it a
   assert.deepEqual(emitted.frame?.map(([el, on]) => [el === find("iframe"), on]), [[true, true]]);   // its frame is said to the page
   assert.equal((await mount(Versions, { shelf: FRAMING, card: 1, texts: {} })).find("iframe"), null);
 });
+
+test("a version of a file leads to its page, on its board or none; a link keeps its tab", async () => {
+  const { findAll } = await mount(Versions, { shelf: FRAMING, card: 1, board: "self", texts: {} });
+  assert.deepEqual(findAll("a[data-test^=card-version-open]").map((a) => [a.getAttribute("data-test"), a.getAttribute("href")]), [
+    ["card-version-open-2", "/boards/self/cards/1/artifacts/framing/2"], ["card-version-open-1", "/boards/self/cards/1/artifacts/framing/1"],
+  ]);
+  assert.equal((await mount(Versions, { shelf: FRAMING, card: 1, texts: {} })).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/cards/1/artifacts/framing/2");
+  assert.equal((await mount(Versions, { shelf: PR, card: 1, board: "self", texts: {} })).find("[data-test^=card-version-open]"), null);
+  const gone = { ...FRAMING, versions: [{ ...FRAMING.versions[0]!, deposits: [{ ...FRAMING.versions[0]!.deposits[0]!, pruned: true }] }] };
+  assert.equal((await mount(Versions, { shelf: gone, card: 1, texts: {} })).find("[data-test^=card-version-open]"), null, "pruned");
+  for (const form of ["prototype", "questionnaire"] as const)
+    assert.equal((await mount(Versions, { shelf: { ...FRAMING, form }, card: 1, texts: {} })).find("[data-test^=card-version-open]"), null, form);
+});

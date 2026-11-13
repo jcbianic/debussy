@@ -29,10 +29,10 @@ export function useCardPage(id: Ref<string>) {
   const moved = () => data.value && [data.value.activity.word, data.value.activity.active, data.value.activity.cost_usd, data.value.journal.length];
   const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
-  /** The page of the open tab's artifact, its last version: given when the tab holds a version that has a page (a link has none). */
+  /** The page of the open tab's artifact, its last version: given when the tab holds a version that has a page. */
   const openArtifact = () => {
     const last = shelf.value?.versions.at(-1);
-    return data.value && shelf.value && last && shelf.value.form !== "link" ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, last.n)) : undefined;
+    return data.value && shelf.value && last && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, last.n)) : undefined;
   };
   // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page.
   useCommands(() => cardActs(tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined, openArtifact()));

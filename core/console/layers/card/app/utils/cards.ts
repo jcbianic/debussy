@@ -199,6 +199,10 @@ export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${car
  *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
 export const cardArtifactPath = (c: Pick<CardView, "id" | "board">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
 
+/** Whether a type's versions have a page that reads them: a file (text, markdown, diff, image) and captures do. The others (a link, a
+ *  prototype, a questionnaire) keep their tab. */
+export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form === "file" || shelf.form === "captures";
+
 /** The trail of a version's page: where the card is seen (its board, or the cards), the card, the tab of its type (a link that keeps
  *  the tab: « up » leads back to it), and the version. */
 export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number) {
