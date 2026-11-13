@@ -52,6 +52,15 @@ export const consoleSpecs = (): (CommandSpec & { group: CommandGroup; id: Consol
 export const consoleCommands = (acts: Partial<Record<ConsoleCommandId, () => void>>): Command[] =>
   consoleSpecs().flatMap((c) => { const run = acts[c.id]; return run ? [{ ...c, run }] : []; });
 
+/** The commands an extension's console layer declares (in its app config, `extensionCommands`), with the group of the console's own gestures:
+ * what the catalogue lists, whether the extension has given them an act yet or not. Their ids are the extension's own (`<name>.<verb>`). */
+export const extensionSpecs = (declared: readonly CommandSpec[]): (CommandSpec & { group: CommandGroup })[] =>
+  declared.map((c) => ({ ...c, group: "console" as const }));
+
+/** Those of them that have an act now (an extension gives them while its layer is up), in the order declared. */
+export const extensionCommands = (declared: readonly CommandSpec[], acts: Readonly<Record<string, (() => void) | undefined>>): Command[] =>
+  extensionSpecs(declared).flatMap((c) => { const run = acts[c.id]; return run ? [{ ...c, run }] : []; });
+
 /** A page's commands that have an act now (those it gives while it is shown), in the order it declared them. */
 export const pageCommands = (declared: PageCommands | undefined, acts: Readonly<Record<string, (() => void) | undefined>>): Command[] =>
   (declared?.list ?? []).flatMap((c) => { const run = acts[c.id]; return run ? [{ ...c, group: "page" as const, run }] : []; });

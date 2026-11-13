@@ -4,10 +4,10 @@
 // before each of its tests and `stop()` after.
 import { afterEach, beforeEach, mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createApp, defineComponent, nextTick, type App } from "vue";
+import { createApp, defineComponent, nextTick, shallowRef, type App } from "vue";
 import { gateway, nuxt, reset } from "./nuxt.ts";
 
-export { gateway, nuxt };
+export { gateway, nuxt, shallowRef };   // shallowRef: for a layer outside the console, which cannot import vue itself
 
 /** Fresh state, and the clock under the test's hand. */
 export function start() {
