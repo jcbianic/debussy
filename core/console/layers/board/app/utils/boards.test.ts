@@ -376,7 +376,7 @@ test("a post's board between two groups does not break them: the groups are read
 });
 
 test("a card is armed from an issue only on a board that has issue groups and a card type", () => {
-  const group = { id: "backlog", label: "À cadrer", criteria: "", state: "open", assignee: "", milestone: "", status: "" };
+  const group = { id: "backlog", label: "À cadrer", criteria: "", state: "open", assignee: "", milestone: "", status: "", repository: "app", connected: false };
   const type = { id: "carte" } as BoardView["types"][number];
   assert.equal(boardArmOffered({ ...BOARD, issues: [group], types: [type] }), true);
   assert.equal(boardArmOffered({ ...BOARD, issues: [], types: [type] }), false);   // no issue group: nothing to arm from
