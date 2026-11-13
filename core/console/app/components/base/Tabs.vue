@@ -1,11 +1,31 @@
 <script setup lang="ts">
 // Tabs that are pages: a link each, the current one marked by the router (`aria-current`). `label` names them for screen readers;
 // `counts`, by tab label, a badge on the tab of what it holds; `null` is a count not read yet: the badge says "–", so the tabs do not jump; `undefined`, no badge.
-defineProps<{ tabs: readonly { to: string; label: string }[]; label: string; counts?: Readonly<Record<string, number | null | undefined>> }>();
+// The row scrolls when its tabs do not all fit, and fades at the edge where tabs are left to see (`data-fade`: start, end or both; none when
+// they all fit): measured as it scrolls, as it is resized and as its tabs change.
+const props = defineProps<{ tabs: readonly { to: string; label: string }[]; label: string; counts?: Readonly<Record<string, number | null | undefined>> }>();
+
+const row = ref<HTMLElement | null>(null);
+const fade = ref<"start" | "end" | "both" | undefined>();
+function measure() {
+  const el = row.value;
+  if (!el) return;
+  const before = el.scrollLeft > 1;
+  const after = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+  fade.value = before && after ? "both" : before ? "start" : after ? "end" : undefined;
+}
+watch(() => [props.tabs, props.counts], () => nextTick(measure));
+onMounted(() => {
+  measure();
+  if (typeof ResizeObserver === "undefined" || !row.value) return;
+  const watching = new ResizeObserver(measure);
+  watching.observe(row.value);
+  onBeforeUnmount(() => watching.disconnect());
+});
 </script>
 
 <template>
-  <nav class="tabs" :aria-label="label">
+  <nav ref="row" class="tabs" :aria-label="label" :data-fade="fade" @scroll.passive="measure">
     <NuxtLink v-for="t in tabs" :key="t.to" :to="t.to" class="tabs__tab" :data-test="`tab-${t.label}`">{{ t.label }}<span v-if="counts?.[t.label] !== undefined" class="tabs__count" :data-test="`tab-count-${t.label}`">{{ counts[t.label] ?? "–" }}</span></NuxtLink>
   </nav>
 </template>

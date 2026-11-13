@@ -2285,6 +2285,19 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^\d+$/);
 });
 
+test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", async () => {
+  await page.goto(`${BASE}/observability/host`);
+  const row = page.locator("nav.tabs");
+  assert.equal(await row.getAttribute("data-fade"), "end");   // « File » is out of sight: the row says there is more
+  assert.notEqual(await row.evaluate((el) => getComputedStyle(el).maskImage), "none");
+  await row.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+  await page.waitForSelector("nav.tabs[data-fade=start]");   // at the end: the first ones are the ones left
+  await page.setViewportSize({ width: 2400, height: 900 });
+  await page.waitForSelector("nav.tabs:not([data-fade])");   // every tab fits: no fade
+  assert.equal(await row.evaluate((el) => getComputedStyle(el).maskImage), "none");
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {
   writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"\naxes = { device = ["mobile", "desktop"] }', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
   for (let i = 0; i < 100 && (await gateway(`/boards/demos`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
