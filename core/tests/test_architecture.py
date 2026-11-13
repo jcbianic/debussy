@@ -635,7 +635,7 @@ def test_the_instance_guard_bites():
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
 
 
-# ADR 0056: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
+# ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
 # The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « voice »
 # is also the persona's, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
 # its table or folder (`extensions.<name>`, `extensions/<name>`); and its engine's name is held as a word.
@@ -666,7 +666,7 @@ def test_the_core_names_no_extension_and_holds_none_of_their_code():
         except UnicodeDecodeError:
             continue  # a binary file
         found += [f"{path.relative_to(CORE)}: {n}" for n in names_of_extensions_in(text, names)]
-    assert not found, "the core names an extension (it is discovered by entry point, ADR 0056):\n" + "\n".join(found)
+    assert not found, "the core names an extension (it is discovered by entry point, ADR 0057):\n" + "\n".join(found)
 
 
 def test_the_core_ships_three_packages_and_no_extension_package():
@@ -720,7 +720,7 @@ def test_the_lock_guard_bites(world):
     assert breaches[2] == "a process called with the ledger's lock held"
 
 
-# ADR 0056, D7: the import rules of an extension's package. import-linter reads packages it can import by name and the core names no
+# ADR 0057, D7: the import rules of an extension's package. import-linter reads packages it can import by name and the core names no
 # extension, so the contracts cannot list them: this walks `extensions/*/debussy_*` (a pattern, never a name) and holds the same three rules.
 EXTENSIONS = CORE.parent / "extensions"
 HTTP = {"fastapi", "starlette", "uvicorn", "httpx"}
@@ -768,7 +768,7 @@ def test_an_extension_s_package_holds_the_import_rules_of_the_core():
         for file in package.rglob("*.py")
         for fault in extension_faults(str(file.relative_to(package)), file.read_text(encoding="utf-8"))
     ]
-    assert not faults, "an extension's package breaks a rule of the core (ADR 0056, D7):\n" + "\n".join(faults)
+    assert not faults, "an extension's package breaks a rule of the core (ADR 0057, D7):\n" + "\n".join(faults)
 
 
 def test_the_extension_import_guard_bites():

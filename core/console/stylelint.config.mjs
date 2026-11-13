@@ -33,7 +33,7 @@ export default {
   },
   overrides: [
     {
-      // the CSS of an extension's console layer, declared by the layer (ADR 0056, D11), is held to the same: the palettes' tokens alone
+      // the CSS of an extension's console layer, declared by the layer (ADR 0057, D11), is held to the same: the palettes' tokens alone
       files: ["app/assets/css/components/**/*.css", "app/assets/css/theme/styles/**/*.css", "e2e/probe/**/*.css", "../../extensions/*/debussy_*/console/**/*.css"],
       rules: {
         "color-no-hex": [true, { message: "a colour is written only in theme/palettes/: here, a var(--sk-*) token of the palettes" }],

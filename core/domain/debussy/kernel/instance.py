@@ -33,7 +33,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
     prune = true                # optional: the archivist also prunes: only the last version of each type of artifact keeps its file (default false)
 
-    [extensions.<name>]         # optional: an extension the instance turns on, its own configuration in the table (ADR 0056; `kernel.extension`)
+    [extensions.<name>]         # optional: an extension the instance turns on, its own configuration in the table (ADR 0057; `kernel.extension`)
     language = "fr"             # `enabled = false` turns it off; the kernel keeps the rest as written and the extension validates it
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None

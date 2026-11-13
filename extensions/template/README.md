@@ -35,7 +35,7 @@ To start an extension called `<name>`, copy the folder to `extensions/<name>/`, 
 first, and the first test before the first line of code. The core's `pytest` runs every `extensions/*/tests`, so the tests of a new
 extension run with the rest; keep test file names unique across extensions (`test_<name>.py`).
 
-An extension is found, not registered (ADR 0056). Its package declares an entry point in the group `debussy.extensions`, named
+An extension is found, not registered (ADR 0057). Its package declares an entry point in the group `debussy.extensions`, named
 after it, that designates `wire`:
 
     [project.entry-points."debussy.extensions"]
@@ -49,7 +49,7 @@ extension's own configuration, which its `wire` validates and refuses by raising
 
 `wire(debussy)` receives `Debussy`: every brick's interface, `debussy.settings` (the runtime, the instance) and
 `debussy.extensions`. It is called once, at start. An extension that is not declared is not loaded, installed or not.
-A route is added by a second entry point (`debussy.gateway`, ADR 0056 D8).
+A route is added by a second entry point (`debussy.gateway`, ADR 0057 D8).
 
 A console layer is added by a third, `debussy.console`, whose value is the package: the layer is the folder `debussy_<name>/console/`
 of the package, a Nuxt layer (the wheel carries it, being in the package):
