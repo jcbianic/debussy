@@ -1806,6 +1806,9 @@ test("a board's issue group is set on its configuration, not in its file", async
 
 test("a card is armed from one issue of the group, seen before it is armed; it keeps the issue, which then shows its card", async () => {
   await page.goto(`${BASE}/boards/produit`);
+  await page.locator("[data-test=board-state-framing] [data-test=board-arm]").waitFor();   // under « Nouvelle carte », in the birth state, not in the header
+  assert.equal(await page.locator("[data-test=board-arm]").count(), 1);
+  assert.equal(await page.locator("[data-test=board-new-card] + [data-test=board-arm]").count(), 1);
   await page.click("[data-test=board-arm]");
   const issue = (title) => page.locator("[data-test=board-arm-issue]", { hasText: title });
   await issue("Le tableau des issues").waitFor();   // read on GitHub when the dialog opens
