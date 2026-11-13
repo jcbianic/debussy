@@ -58,6 +58,35 @@ def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     assert "budget" not in kinds(k)  # the gate opened: the line goes
 
 
+def test_recomputed_costs_wait_with_a_budget_for_one_period_and_leave_when_it_is_over(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    world.ledger.db.execute("INSERT INTO session_ceilings (id, recomputed) VALUES (1, 1) ON CONFLICT(id) DO UPDATE SET recomputed = 1")
+    world.at = "2026-11-08T10:00:00Z"
+    assert "budget_recomputed" not in kinds(k)  # no budget: nothing it counts
+    world.sessions.set_ceilings(SetCeilings(budget_usd=50.0, period="day"), DIRECTOR)
+    [a] = [a for a in k.state().attention if a.kind == "budget_recomputed"]  # the first read stamps it
+    assert (a.tone, a.act) == ("warn", "") and "sans le cumul de la session" in a.text
+    assert "budget" not in kinds(k)  # it does not hang on the budget being reached
+    world.at = "2026-11-09T09:00:00Z"
+    assert "budget_recomputed" in kinds(k)  # within the day
+    world.at = "2026-11-09T10:01:00Z"
+    assert "budget_recomputed" not in kinds(k)  # a day later: what the budget counts has none of the old rule
+    world.sessions.set_ceilings(SetCeilings(budget_usd=50.0, period="month"), DIRECTOR)
+    assert "budget_recomputed" in kinds(k)  # a longer period still holds the day it began in
+
+
+def test_recomputed_costs_and_a_reached_budget_can_both_show(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    world.ledger.db.execute("INSERT INTO session_ceilings (id, recomputed) VALUES (1, 1) ON CONFLICT(id) DO UPDATE SET recomputed = 1")
+    world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
+    t = world.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w", model="sonnet")))
+    world.agent.finish(t.run, cost=1.5)
+    world.sessions.sweep()
+    assert {"budget", "budget_recomputed"} <= set(kinds(k))
+
+
 def test_a_line_held_by_the_machine_waits_for_the_director_with_nothing_to_press(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     k.start("")
@@ -133,6 +162,7 @@ def test_a_dev_instance_is_behind_by_commits():
         cycle=Phase(),
         paused=False,
         budget_held=False,
+        budget_recomputed=False,
         queue_held="",
         update=u,
         product=None,

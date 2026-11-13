@@ -8,6 +8,8 @@
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
+        budget_recomputed warn the budget counts costs recomputed without the     —
+                               sessions' cumulative, for one period
         queue_held      warn   the machine holds the line of long commands      —
         unreachable     warn   the Product does not answer                     check (again)
         no_product      warn   the instance has no Product                     start
@@ -52,6 +54,7 @@ class Attention(View):
         "session_failed",
         "paused",
         "budget",
+        "budget_recomputed",
         "queue_held",
         "unreachable",
         "no_product",
@@ -109,6 +112,7 @@ def attention(
     cycle: Phase,
     paused: bool,
     budget_held: bool,
+    budget_recomputed: bool,
     queue_held: str,
     update: UpdateCheck | None,
     product: ProductCheck | None,
@@ -158,6 +162,15 @@ def attention(
                 tone="warn",
                 text="Budget atteint : rien de nouveau ne démarre",
                 detail="dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions",
+            )
+        )
+    if budget_recomputed:
+        out.append(
+            Attention(
+                kind="budget_recomputed",
+                tone="warn",
+                text="Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session",
+                detail="la dépense du budget a baissé d'un coup, son montant n'a pas bougé ; à revoir dans le rail des Sessions",
             )
         )
     if queue_held:
