@@ -1,5 +1,5 @@
 """Extensions: an instance declares them in `[extensions.<name>]`, Debussy discovers each by entry point and loads it, and one that is
-absent or at fault stops nothing: `debussy instance show` says why (ADR 0056)."""
+absent or at fault stops nothing: `debussy instance show` says why (ADR 0057)."""
 
 from __future__ import annotations
 

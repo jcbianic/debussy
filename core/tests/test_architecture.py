@@ -635,7 +635,7 @@ def test_the_instance_guard_bites():
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
 
 
-# ADR 0056: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
+# ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
 # The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « voice »
 # is also the persona's, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
 # its table or folder (`extensions.<name>`, `extensions/<name>`); and its engine's name is held as a word.
@@ -666,7 +666,7 @@ def test_the_core_names_no_extension_and_holds_none_of_their_code():
         except UnicodeDecodeError:
             continue  # a binary file
         found += [f"{path.relative_to(CORE)}: {n}" for n in names_of_extensions_in(text, names)]
-    assert not found, "the core names an extension (it is discovered by entry point, ADR 0056):\n" + "\n".join(found)
+    assert not found, "the core names an extension (it is discovered by entry point, ADR 0057):\n" + "\n".join(found)
 
 
 def test_the_core_ships_three_packages_and_no_extension_package():

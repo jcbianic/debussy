@@ -1,4 +1,4 @@
-"""extension: the extensions an instance turns on, found by Python entry point and loaded at start (ADR 0056). The core never names an
+"""extension: the extensions an instance turns on, found by Python entry point and loaded at start (ADR 0057). The core never names an
 extension: the instance does, in `debussy.toml`, and a package says it provides one.
 
     # <the instance's repository>/debussy.toml

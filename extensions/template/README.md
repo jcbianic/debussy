@@ -35,7 +35,7 @@ To start an extension called `<name>`, copy the folder to `extensions/<name>/`, 
 first, and the first test before the first line of code. The core's `pytest` runs every `extensions/*/tests`, so the tests of a new
 extension run with the rest; keep test file names unique across extensions (`test_<name>.py`).
 
-An extension is found, not registered (ADR 0056). Its package declares an entry point in the group `debussy.extensions`, named
+An extension is found, not registered (ADR 0057). Its package declares an entry point in the group `debussy.extensions`, named
 after it, that designates `wire`:
 
     [project.entry-points."debussy.extensions"]
