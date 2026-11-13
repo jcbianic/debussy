@@ -66,6 +66,7 @@ from debussy.instance.upkeep import (
     UpkeepState,
 )
 from debussy.kernel.clock import now
+from debussy.kernel.extension import Extension
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -88,18 +89,31 @@ def wire(
     clock: Callable[[], str] = now,
     running: str = "",
     queue_held: Callable[[], str] = lambda: "",
+    extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
 ) -> Keeper:
     """The instance's module on the ledger (its mode on this machine) and the settings: its definition, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a
     dev instance the commits to take; `ls` asks the Product for its head), the instance's sessions and assignments. `running`: the version
     updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version);
-    `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it (the instance's page says it)."""
+    `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it (the instance's page says it);
+    `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired."""
     updates: dict[By, Updates] = {
         "tag": Updates(releases(upstream(settings), running=running or debussy_version(), tags=tags), clock=clock),
         "commit": Updates(commits(settings.home, git=git), clock=clock),
     }
     upkeep = Upkeep(sessions, assignments, settings.instance, settings.runtime, clock=clock, paused=settings.paused, queue_held=queue_held)
-    return Keeper(ledger, settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, git=git, clock=clock)
+    return Keeper(
+        ledger,
+        settings.instance,
+        settings.home,
+        updates,
+        upkeep,
+        runtime=settings.runtime,
+        ls=ls,
+        git=git,
+        clock=clock,
+        extensions=extensions,
+    )
 
 
 def runs_from(settings: Settings) -> Path | None:

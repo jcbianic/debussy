@@ -61,4 +61,4 @@ def test_a_copy_renamed_as_the_readme_says_passes_its_own_tests(tmp_path):
         text=True,
     )
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "2 passed" in r.stdout
+    assert "3 passed" in r.stdout

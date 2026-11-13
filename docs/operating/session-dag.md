@@ -138,7 +138,7 @@ Scénarios qui fixent les bords :
 
 ```python
 sessions.tell(Tell(name="impl-a", text=brief, start=Start(cwd=".", title="Tranche A : le store", role="implementer")), caller)
-sessions.tree("impl-a")      # -> Tree : l'arbre entier, depuis sa racine, `focus` sur la session demandée
+sessions.tree("impl-a")  # -> Tree : l'arbre entier, depuis sa racine, `focus` sur la session demandée
 ```
 
 ```text
