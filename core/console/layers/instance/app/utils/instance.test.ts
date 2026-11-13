@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
-  nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
+  INSTANCE_MASTER_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
+import { isCurrent } from "../../../../app/utils/nav.ts";
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
@@ -220,4 +221,15 @@ test("the console's commands are told a session of the instance by id, label, pa
   assert.equal(instanceShortcutsSaid({ chosen: {}, problem: "" }), "Les touches de la console : l'instance n'en choisit aucune");
   assert.equal(instanceShortcutsSaid({ chosen: { a: ["x"], b: [] }, problem: "" }), "2 commandes aux touches choisies par l'instance");
   assert.match(instanceShortcutsSaid({ chosen: {}, problem: "bad" }), /^Les tables \[shortcuts\] ne se lisent pas : la console garde ses touches\. bad$/);
+});
+
+test("the Instance Master's entry goes to the instance's sessions, names its command and keys, and is never the current page (the Instance at the foot is)", () => {
+  assert.equal(INSTANCE_MASTER_NAV.to, "/instance#instance-sessions");
+  assert.equal(INSTANCE_MASTER_NAV.match, "/instance#instance-sessions");
+  assert.equal(INSTANCE_MASTER_NAV.command, "go.instance.master");
+  assert.deepEqual(INSTANCE_MASTER_NAV.keys, ["g m"]);
+  for (const path of ["/instance", "/instance/boards", "/instance/shortcuts"]) {
+    assert.equal(isCurrent(INSTANCE_MASTER_NAV, path), false, path);   // a path never has a fragment
+    assert.equal(isCurrent({ match: "/instance" }, path), true, path);
+  }
 });

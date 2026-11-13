@@ -4,7 +4,8 @@ GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most
                                      files that are no board
 POST   /boards                       {id, name?, brief?, repository?, clone?}  a board asked for (201): its author session starts in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
-GET    /boards/{id}                  one board: its active definition, its clone, its master and the sessions it owns, its
+GET    /boards/{id}                  one board: its active definition (its `repositories`, one by default; `migration`, what to write
+                                     when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its
                                      journal (no file: the console polls it); `problem` says why its active definition no longer
                                      reads
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
@@ -28,9 +29,12 @@ GET    /boards/{id}/test            the steps `debussy test` runs for its cards 
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
 POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
 PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0054; 404 PRESET), the ledger's; answers the board
-PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
-POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
-PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?}  one of its issue groups set (kept by the ledger)
+PUT    /boards/{id}/clone            {path, repository?}  the path of the clone of its repository (its id; none: the default one) on this
+                                     machine, absolute ("": Debussy's, in the runtime); 422 for a repository it does not have
+POST   /boards/{id}/clone            {repository?}  that clone made where it belongs, if none is there (`git clone` of it); 409 CLONE,
+                                     also for a folder Debussy made that is a clone of another repository; 422 for a repository it does not have
+PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?, repository?}  one of its issue groups set (kept by the
+                                     ledger), on one of the board's repositories (its id; none: the default one; 422 for one it does not have)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
@@ -58,6 +62,7 @@ from debussy.board import (
     FileView,
     GroupIssues,
     IssueGroups,
+    MakeClone,
     NewBoard,
     NewType,
     PauseView,
@@ -185,11 +190,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:
-        return bricks().boards.designate(id, body.path, DIRECTOR)
+        return bricks().boards.designate(id, body.path, DIRECTOR, body.repository)
 
     @r.post("/{id}/clone", response_model=CloneView)
-    def make_clone(id: str) -> CloneView:
-        return bricks().boards.clone(id, DIRECTOR)
+    def make_clone(id: str, body: MakeClone | None = None) -> CloneView:
+        return bricks().boards.clone(id, DIRECTOR, body.repository if body else "")
 
     @r.put("/{id}/groups", response_model=IssueGroups)
     def set_issue_group(id: str, body: GroupIssues) -> IssueGroups:

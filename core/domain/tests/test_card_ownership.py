@@ -123,6 +123,7 @@ def two(world, tmp_path):
 WRITES = {
     "state": lambda w, k, c: w.cards.set_state(k, "build", c),
     "type": lambda w, k, c: w.cards.set_type(k, "fix", c),
+    "rename": lambda w, k, c: w.cards.rename(k, "Autre titre", c),
     "archive": lambda w, k, c: w.cards.archive(k, c),
     "unarchive": lambda w, k, c: w.cards.unarchive(k, c),
     "deposit": lambda w, k, c: w.cards.deposit_set(k, "framing", [w.file], c),
