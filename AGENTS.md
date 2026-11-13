@@ -5,7 +5,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 
 ## What the repository is
 
-`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`, and holds their import rules: `test_an_extension_s_package_holds_the_import_rules_of_the_core`); an extension is declared by the instance, found by entry point, and **never named by the core** (ADR 0056; `test_the_core_names_no_extension_and_holds_none_of_their_code`); `instance/` holds one folder per instance (`guildery`, `mauricio`), a README each, until each instance has its own repository (ADR 0015: an instance is a repository of its own, with its `debussy.toml` and Debussy as a pinned uv dependency); `docs/` is the glossary, the ADRs and the design notes.
+`core/` is Debussy; `extensions/` holds the intent of each extension, the template for a new one with its code skeleton, and the code of those that have one (`voice/`, ADR 0057; the core's `pytest` also runs `extensions/*/tests`, and holds their import rules: `test_an_extension_s_package_holds_the_import_rules_of_the_core`); an extension is declared by the instance, found by entry point, and **never named by the core** (ADR 0056; `test_the_core_names_no_extension_and_holds_none_of_their_code`); `instance/` holds one folder per instance (`guildery`, `mauricio`), a README each, until each instance has its own repository (ADR 0015: an instance is a repository of its own, with its `debussy.toml` and Debussy as a pinned uv dependency); `docs/` is the glossary, the ADRs and the design notes.
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; **Session**, **Board**, **Card** and
 **Lane**) and three **edges** that serve it: the CLI, the gateway, the console.
 
@@ -176,7 +176,7 @@ typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the palettes' tokens; `console/lint/`).
-`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start`, of the checkout `DEBUSSY_HOME` names (a session of an instance has it on its own clone: set it to the worktree under test) (so the start command is tested too, and builds the console as a real start does: when
+`pnpm test` also runs the tests of the extensions' console layers (`extensions/*/debussy_*/console`), and `pnpm e2e` their e2e (`extensions/*/e2e`), one file at a time: each instance builds the console for the layers it turns on. `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start`, of the checkout `DEBUSSY_HOME` names (a session of an instance has it on its own clone: set it to the worktree under test) (so the start command is tested too, and builds the console as a real start does: when
 its sources or the gateway's address changed since its last build) with a fake
 `claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand, start it for a dev instance outside the checkout (it
 holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
