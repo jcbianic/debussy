@@ -3084,6 +3084,43 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
+test("a board lists its recruits: the master and two pills in its header, +N for the others, all in the rail; a recruit is conversed with from its pill", async () => {
+  // the agents that hold its posts; only those whose file writes `conversation = true` are conversed with (ADR 0050), the others lead to their page
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  const agent = (name) => `conversation = true\n[persona]\nname = "${name}"\n`;
+  writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
+  writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
+  writeFileSync(join(instance, "boards", "equipe.toml"), [
+    '[board]\nname = "Équipe"\nmaster = "ravel"',
+    '[[states]]\nid = "todo"\nmaster = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]',
+    '[[types]]\nid = "carte"\norchestrator = "lucie"',
+    '[watch]\nmaster = "faure"\nstalled = "30m"',
+    ...[["ravel", "board-master"], ["satie", "stage-master"], ["lucie", "orchestrator"], ["faure", "task-master"]].map(([id, f]) => `[agents.${id}]\nfunction = "${f}"`),
+  ].join("\n") + "\n");
+  await page.goto(`${BASE}/boards/equipe`);
+  await hydrated();
+  const pills = page.locator("[data-test=board-recruit-pills]");
+  await pills.waitFor();
+  // four recruits: the master's pill (the first), then the pills of two others, then « +1 »
+  assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").allInnerTexts(), ["SATIE", "lucie"]);
+  assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
+  assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
+  await page.locator("[data-test=board-recruit-page]", { hasText: "Sa page" }).first().waitFor();   // lucie may not converse: her page
+  await pills.locator("[data-test=board-recruit-pill]", { hasText: "SATIE" }).click();
+  const panel = page.locator("[role=dialog]");
+  await panel.locator("[data-test=talk-start]").waitFor();
+  await panel.locator("[data-test=talk]").fill("Où en sont tes états ?");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
+  await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  // the head, from the rail, opens the master's own panel
+  await page.locator("[data-test=board-recruit]", { hasText: "RAVEL" }).locator("[data-test=board-recruit-talk]").click();
+  await page.locator("[role=dialog] [data-test=board-talk-start], [role=dialog] [data-test=board-talk]").first().waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
   const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
   try {

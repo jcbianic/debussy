@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -386,4 +386,24 @@ test("a card is armed from an issue only on a board that has issue groups and a 
 test("« Gérer les boards » closes the boards' section: the page of the boards, current under it, with no key of its own; an instance with no board has it alone", () => {
   assert.deepEqual([BOARDS_NAV.to, BOARDS_NAV.match, BOARDS_NAV.label, BOARDS_NAV.keys], ["/instance/boards", "/instance/boards", "Gérer les boards", undefined]);
   assert.deepEqual([...boardNavItems([]), BOARDS_NAV].map((i) => i.label), ["Gérer les boards"]);
+});
+
+const recruit = (agent: string, conversation = true) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], on_duty: false, conversation });
+
+test("the header draws the master and two other recruits, then folds the rest into +N; without a master, three recruits", () => {
+  const all = ["ravel", "satie", "lucie", "faure", "debussy"].map((a) => recruit(a));
+  const pills = boardRecruitPills(all, "ravel");
+  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie"]);   // the master's pill is the third
+  assert.deepEqual(pills.more.map((r) => r.agent), ["faure", "debussy"]);
+  assert.deepEqual(boardRecruitPills(all, undefined).shown.map((r) => r.agent), ["ravel", "satie", "lucie"]);
+  assert.deepEqual(boardRecruitPills(all.slice(0, 2), "ravel"), { shown: [all[1]], more: [] });   // it all fits: no +N
+  assert.deepEqual(boardRecruitPills([all[0]!], "ravel"), { shown: [], more: [] });   // the master alone
+});
+
+test("the head of a board is the first holder of its master's post, none without one; a recruit says where its button leads", () => {
+  const held = (...agents: string[]) => ({ function: "board-master", agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
+  assert.equal(boardHeadOf({ ...BOARD, master: held("ravel", "satie") }), "ravel");
+  assert.equal(boardHeadOf({ ...BOARD, master: undefined } as never), undefined);
+  assert.equal(boardRecruitText(recruit("ravel")), "Converser avec RAVEL");
+  assert.equal(boardRecruitText(recruit("ravel", false)), "Voir RAVEL : sa page");
 });

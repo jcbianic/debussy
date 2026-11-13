@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The rail of a board, beside its cards and on its definition's page: where its definition is (a link, unless it is the page one is on),
-// what its page does not say (how late a card waits for the Director, who watches its cards), and the agents that hold a post of it,
-// in a fold that starts folded. Its master is the rail's head (MasterRail). Presenter.
+// what its page does not say (how late a card waits for the Director, who watches its cards), and, on its definition's page, the agents that hold a post of it,
+// in a fold that starts folded (its page's rail has them as the recruits). Its master is the rail's head (MasterRail). Presenter.
 import type { BoardDetail } from "../../utils/boards";
 
 const props = defineProps<{ detail: BoardDetail; here?: boolean }>();
@@ -22,7 +22,7 @@ const agentsOpen = ref(false);
     <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">Voir la définition</NuxtLink></p>
     <BaseFacts :facts="facts" data-test="board-facts" />
   </BaseFold>
-  <BaseFold v-if="agents.length" v-model:open="agentsOpen" title="Agents du board" icon="i-lucide-users" :count="agents.length">
+  <BaseFold v-if="here && agents.length" v-model:open="agentsOpen" title="Agents du board" icon="i-lucide-users" :count="agents.length">
     <ul class="board-agents" data-test="board-agents">
       <li v-for="a in agents" :key="a.agent">
         <NuxtLink :to="agentPath(a.agent)" class="board-link">{{ a.agent }}</NuxtLink>
