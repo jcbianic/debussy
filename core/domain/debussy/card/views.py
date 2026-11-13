@@ -269,7 +269,8 @@ class CommentView(View):
 
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
-    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
+    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom (`actor_kind`: a
+    session, the director or the engine, which tells whether there is an author to talk to); a questionnaire's
     questions, each with its last answer; a proof plan (`plan`), or a capture: its key, description, config, side, what to expect, ref, the commit it is tied to (and its date), and the comments on it."""
 
     id: int
@@ -280,6 +281,7 @@ class ArtifactView(View):
     at: str
     actor: str
     actor_name: str = ""
+    actor_kind: str = ""
     questions: list[QuestionView] = []
     plan: bool = False
     key: str = ""

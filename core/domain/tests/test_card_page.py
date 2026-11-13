@@ -976,3 +976,12 @@ def test_a_config_is_refused_when_the_board_declares_no_axis(world, tmp_path):
         put(world, tmp_path, shot("a.png", config="device=mobile"))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "CONFIG") and "aucun axe" in e.value.why
     assert [x.config for x in put(world, tmp_path, shot("a.png"))] == [""]
+
+
+def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_engine(auto, tmp_path):
+    for who, name in ((ORCHESTRATOR, "a.png"), (DIRECTOR, "b.png"), (Caller("engine"), "c.png")):
+        f = tmp_path / name
+        f.write_text("x")
+        auto.cards.deposit("1", "demo", f, who)
+    made = [a for v in shelves(auto)["demo"].versions for a in v.deposits]
+    assert [(a.actor, a.actor_kind) for a in made] == [("id-0001", "session"), ("director", "director"), ("engine", "engine")]

@@ -469,3 +469,13 @@ def test_a_finished_card_is_pruned_once_it_has_a_recap_and_the_route_says_what_l
     world.cards.recap(n, "Fait.")
     assert client.post(f"/cards/{n}/prune").json() == {"card": int(n), "dropped": [], "kept": []}
     assert client.post("/cards/99/prune").status_code == 404
+
+
+def test_the_card_view_says_who_made_each_artifact(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    world.cards.deposit("1", "demo", f)
+    shelf = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "demo")
+    assert [(a["actor"], a["actor_kind"]) for v in shelf["versions"] for a in v["deposits"]] == [("director", "director")]
