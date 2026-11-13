@@ -187,11 +187,28 @@ class Spot:
     commit: str
 
 
-def commented(card: int, at: str, actor: Caller, text: str, artifact: int, validated: bool, state: str) -> Entry:
-    """The line of a comment on a capture (its kind: `comment`): `text` (empty on a bare verdict), `validated` its verdict;
-    `artifact`, the capture's line."""
-    data = {"artifact": str(artifact), **({"validated": "1"} if validated else {})}
+def commented(
+    card: int, at: str, actor: Caller, text: str, artifact: int, validated: bool, state: str, line: int = 0, anchor: str = ""
+) -> Entry:
+    """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare verdict), `validated` its verdict;
+    `artifact`, its line; `line`, the line of its file the comment is made on (0: the artifact as a whole) and `anchor` that line's
+    text, which keeps the comment readable when the file is pruned."""
+    data = {
+        "artifact": str(artifact),
+        **({"validated": "1"} if validated else {}),
+        **({"line": str(line), "anchor": anchor} if line else {}),
+    }
     return Entry(card, at, actor, "comment", text, data=data, state=state)
+
+
+def source_lines(text: str) -> list[str]:
+    """The lines of a file's text, numbered from 1 by their place: what a comment's `line` counts, to serve a file and to check a comment."""
+    return text.splitlines()
+
+
+def line_said(name: str, line: int, anchor: str, text: str) -> str:
+    """What the orchestrator is told of a comment on a line of a file."""
+    return f"{name} ligne {line} (« {anchor} ») : « {text} »"
 
 
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
@@ -325,7 +342,13 @@ def _notes(lines: Iterable[Entry], names: Mapping[str, str]) -> Notes:
         if e.kind == "comment" and "artifact" in e.data:
             comments.setdefault(int(e.data["artifact"]), []).append(
                 CommentView(
-                    text=e.text, validated=bool(e.data.get("validated")), at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+                    text=e.text,
+                    validated=bool(e.data.get("validated")),
+                    line=int(e.data.get("line", 0)),
+                    anchor=e.data.get("anchor", ""),
+                    at=e.at,
+                    actor=key(e.actor),
+                    actor_name=shown(e.actor, names),
                 )
             )
     return Notes(_replies(found, names), comments, pruned(found))
