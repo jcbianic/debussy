@@ -176,7 +176,7 @@ typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the palettes' tokens; `console/lint/`).
-`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start`, of the checkout `DEBUSSY_HOME` names (a session of an instance has it on its own clone: set it to the worktree under test) (so the start command is tested too, and builds the console as a real start does: when
+`pnpm test` also runs the tests of the extensions' console layers (`extensions/*/debussy_*/console`), and `pnpm e2e` their e2e (`extensions/*/e2e`), one file at a time: each instance builds the console for the layers it turns on. `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start`, of the checkout `DEBUSSY_HOME` names (a session of an instance has it on its own clone: set it to the worktree under test) (so the start command is tested too, and builds the console as a real start does: when
 its sources or the gateway's address changed since its last build) with a fake
 `claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand, start it for a dev instance outside the checkout (it
 holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core

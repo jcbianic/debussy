@@ -23,14 +23,16 @@ Off (`enabled = false`) or not declared: no route, no limit, no process, no micr
 
 ## Not yet decided
 - A resident engine (a worker kept between dictations) if the latency of a process per dictation is too slow on the Director's machine (ADR 0057 D2).
-- The dictation's client in the console (the next slice): microphone, WAV encoding, button, command.
+- Default keys for `voice.dictate`: none until some are tried on the Director's Chrome and Edge, and an AZERTY keyboard (ADR 0057 D12).
 - Reading the answers aloud: another card.
 
 ## The code
 
     pyproject.toml        the package's, its entry points (`debussy.extensions`, `debussy.gateway`) and its dependency on faster-whisper
     debussy_voice/        the package; its docstring names each file
+    debussy_voice/console/   its console layer (`debussy.console`): the microphone near the active field, the command `voice.dictate`
+    e2e/                  the e2e of the dictation (a fake microphone and stand-ins of faster-whisper and numpy), run by the console's `pnpm e2e`
     tests/                its tests: a fake engine, stand-ins for faster-whisper in a real child process, no model, no network
 
-`uv run pytest` of the core runs them. The real engine is exercised by hand (a model is some hundreds of MB): ADR 0057 records what
+`uv run pytest` of the core runs the Python tests, `pnpm test` of the console those of the layer. The real engine is exercised by hand (a model is some hundreds of MB): ADR 0057 records what
 was measured.

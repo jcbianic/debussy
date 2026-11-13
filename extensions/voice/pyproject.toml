@@ -11,6 +11,9 @@ voice = "debussy_voice:wire"
 [project.entry-points."debussy.gateway"]
 voice = "debussy_voice.gateway"
 
+[project.entry-points."debussy.console"]
+voice = "debussy_voice"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
