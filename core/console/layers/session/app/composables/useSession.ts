@@ -36,7 +36,7 @@ export function useSession(key: Ref<string>) {
     await refresh();
   });
   const stop = () => stopping.run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });
-  const archive = () => archiving.run(async () => { await api.archive(key.value, "archivée depuis la console"); await navigateTo("/sessions"); });
+  const archive = () => archiving.run(async () => { await api.archive(key.value, "archivée depuis la console"); await navigateTo("/observability/sessions"); });
 
   /** Returns true when the title is changed (the page then reads the tree again, which shows it too). */
   const annotate = (title: string) => annotating.run(async () => { await api.annotate(key.value, title); await refresh(); });

@@ -28,7 +28,7 @@ export default withNuxt(
   {
     name: "debussy/session-link",
     files: ["app/**/*.{ts,vue}", "layers/**/*.{ts,vue}"],
-    ignores: [SESSION_PATH_HOME, "**/*.test.ts"],
+    ignores: [SESSION_PATH_HOME, "layers/session/nuxt.config.ts", "**/*.test.ts"],
     plugins: { debussy: plugin },
     rules: { "debussy/session-link": "error" },
   },
