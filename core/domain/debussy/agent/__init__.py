@@ -49,7 +49,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
 
     wire(ledger, settings, sessions, core=, functions=, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
-                              the instance's agents in its `agents/`, the core's (its own, `hr`, and those of the bricks above),
+                              the instance's agents in its `agents/`, the core's (those of the bricks above; `hr` is a template),
                               their functions among the words the bricks above give, the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
     SCHEMA_V1…SCHEMA_V8       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
@@ -65,7 +65,6 @@ from collections.abc import Callable, Mapping, Sequence
 
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
-from debussy.agent.learning import HR_AGENT
 from debussy.agent.service import Assignments
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.agent.views import (
@@ -113,7 +112,7 @@ def wire(
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
     return Assignments(
-        ledger, sessions, agents=folder, core=(HR_AGENT, *core), functions=functions, labels=labels, posts=posts, works=works, relief=relief
+        ledger, sessions, agents=folder, core=core, functions=functions, labels=labels, posts=posts, works=works, relief=relief
     )
 
 

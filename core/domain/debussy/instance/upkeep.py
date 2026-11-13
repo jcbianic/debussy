@@ -38,7 +38,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from debussy.agent import Agent, AgentPost, Assignments, AssignmentTell, Birth, Unfilled
+from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfilled
 from debussy.board import POSTE_INSTANCE, Post, read_post
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
@@ -84,21 +84,9 @@ def title(i: Instance, text: str, topic: str = "") -> str:
     return clipped_title(line or topic or f"L'instance {i.name}")
 
 
-# The core's agents of the instance's master and of its subjects (ADR 0032, 0042): what they are; the instance completes them in its `agents/`.
-MASTERING = "Tu es le master de l'instance : tu veilles sur elle tout entière avec le Directeur, et chacun de ses sujets est un de tes sous-assignments."
-SUBJECT = """Tu es une session de l'instance de Debussy (rôle `instance`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message.
-
-Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeur. Tu peux modifier son dépôt, jamais son état, qui ne change que par la commande `debussy`. Committe chaque changement dans le dépôt de l'instance, un message d'une ligne par changement.
-
-Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
-
 STAGE_MASTER = "stage-master"  # the post the archivist holds at the final states: its agent is of that function
-INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's function (ADR 0042): the core's agent holds it
+INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's function (ADR 0042)
 FUNCTIONS = {INSTANCE_MASTER: "Instance Master"}  # the posts the instance gives, an agent's function among them, with its label
-CORE_AGENTS = (
-    Agent(MASTER, instructions=MASTERING, function=INSTANCE_MASTER),
-    Agent(ROLE, instructions=SUBJECT),
-)  # what the Agent brick lists, handed down by `build.py`
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
 VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau code. Certains déploiements cassent les boards : vérifie que tout est reparti, avant que le Directeur ne s'en aperçoive.
@@ -116,7 +104,7 @@ def brief(i: Instance, runtime: Path) -> str:
     to touch, how to restart."""
     product = i.product or "(aucun : à demander au Directeur)"
     return f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
-- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `master` (facultatif : les agents de son poste d'Instance Master, de la fonction `instance-master` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent du core). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
+- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `master` (facultatif : les agents de son poste d'Instance Master, de la fonction `instance-master` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-master`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
 - `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
 Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
@@ -177,7 +165,6 @@ class Upkeep:
             owner=f"instance:{i.id}",
             title=clipped_title(f"Master de l'instance {i.name}"),
             cwd=str(i.folder),
-            default=CORE_AGENTS[0] if role == MASTER else None,
         )
         owner = self._agents.birth(MASTER, master, caller).key
         told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
@@ -187,7 +174,6 @@ class Upkeep:
             title=title(i, text, topic),
             cwd=str(i.folder),
             brief=told,
-            default=CORE_AGENTS[1],
         )
         return self._agents.tell(AssignmentTell(text=text, birth=born), caller)
 
@@ -258,7 +244,7 @@ class Upkeep:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
     def _post(self, i: Instance) -> Post:
-        """The Instance Master's post of `i` (`[instance] master`, the core's agent when unwritten), in the grammar of a board's post,
+        """The Instance Master's post of `i` (`[instance] master`, `instance-master` when unwritten), in the grammar of a board's post,
         its agents declared by the instance or the core and of the function instance-master; INVALID saying why, as a board."""
         try:
             return read_post(i.master or MASTER, "instance.master", INSTANCE_MASTER, {MASTER: INSTANCE_MASTER, **self._agents.functions()})

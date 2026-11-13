@@ -146,7 +146,7 @@ def build(settings: Settings | None = None) -> Debussy:
         ledger,
         s,
         sessions,
-        core=(*board.core_agents(), *instance.CORE_AGENTS),
+        core=board.core_agents(),
         functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
         labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],

@@ -67,7 +67,7 @@ def test_a_subject_is_a_sub_agent_of_the_instance_s_master_its_session_in_its_fo
     [first] = prompts(world)
     assert first.startswith("L'instance « Démo », c'est son dépôt") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
     args = world.agent.launches[-1][0].args
-    assert args[args.index("--append-system-prompt") + 1].startswith("Tu es une session de l'instance de Debussy")  # its role
+    assert "--append-system-prompt" not in args  # no file, no template pulled: a generic agent, the brief alone (ADR 0032, D7 bis)
     assert "acme/app" in first and str(tmp_path / "state") in first and "debussy instance restart" in first
 
 
