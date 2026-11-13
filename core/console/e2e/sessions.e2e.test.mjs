@@ -1683,13 +1683,8 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /card-8/);
   await page.click("[data-test=viewer-zoom-in]");
   assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
-  await page.click("[data-test=viewer-full]");   // the whole screen, to navigate and compare there
-  await page.locator("[data-test=card-captures][data-full]").waitFor();
-  assert.ok(await page.evaluate(() => document.fullscreenElement?.getAttribute("data-test") === "card-captures"));
   await page.locator("[data-test=card-captures]").press("ArrowRight");   // still navigable by the arrows
   await page.locator("[data-test=card-captures]").press("ArrowLeft");
-  await page.click("[data-test=viewer-full]");   // and back
-  await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
   await page.fill("[data-test=card-note]", "Le bandeau déborde.");   // queued, not sent yet
   await page.click("[data-test=card-validate]");
   assert.equal(await page.locator("[data-test=card-feedback-count]").innerText(), "1 retour en file");
@@ -2238,7 +2233,7 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^\d+$/);
 });
 
-test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {
+test("the images of a demo open in a viewer: a step to the next, zoomed, closed back to the files", async () => {
   writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"\naxes = { device = ["mobile", "desktop"] }', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
   for (let i = 0; i < 100 && (await gateway(`/boards/demos`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à voir", board: "demos" }) });
@@ -2258,12 +2253,10 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, full sc
   await page.click("[data-test=viewer-zoom-in]");
   assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-3-next-zoomed.png") });
-  await page.click("[data-test=viewer-full]");
-  await page.locator("[data-test=card-viewer][data-full]").waitFor();
-  await page.keyboard.press("ArrowLeft");   // still navigable, by the keyboard
+  assert.equal(await page.locator("[data-test=viewer-full]").count(), 0);   // the page of the artifact is the large view, not the browser's full screen
+  await page.keyboard.press("ArrowLeft");   // navigable by the keyboard
   assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "1 / 2");
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-4-full-screen.png") });
-  await page.click("[data-test=viewer-full]");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-4-back.png") });
   await page.click("[data-test=card-viewer-close]");
   await page.locator("[data-test=card-image-open]").first().waitFor();
 });
@@ -2323,6 +2316,26 @@ test("opened alone, the address of an artifact runs no script in the console's o
   await page.goto(at("notes"));
   assert.equal(await page.title(), "vide");   // its script never ran
   blocked(before);
+});
+
+test("a text artifact opens on a page of its own, from its version's button or by its address, and u leads back to its tab", async () => {
+  const id = await prototypeCard("Une note à lire en pleine page");
+  const note = join(tmp, "lecture.md");
+  writeFileSync(note, "# Une note\n\nLe corps de la note.");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);   // the card's own page, now `[id]/index.vue`, still draws
+  await page.locator("[data-test=card-version-1]").waitFor();
+  await page.click("[data-test=card-version-open-1]");
+  await page.waitForURL(`**/boards/proto/cards/${id}/artifacts/notes/1`);
+  await page.locator("[data-test=artifact-page]", { hasText: "Le corps de la note." }).waitFor();
+  await page.keyboard.press("u");   // a level up: the card, on the tab of the type
+  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
+  await page.locator("[data-test=card-version-1]").waitFor();
+  await page.goto(`${BASE}/cards/${id}/artifacts/notes/1`);   // with no board in the address: led to the one on its board
+  await page.waitForURL(`**/boards/proto/cards/${id}/artifacts/notes/1`);
+  await page.locator("[data-test=artifact-page]", { hasText: "Le corps de la note." }).waitFor();
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
 test("what a prototype proposes is written only when the Director sends it: a choice answers its questionnaire, a note is a line of the journal; what the page did not ask for is ignored", async () => {
