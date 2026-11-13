@@ -1,0 +1,109 @@
+"""extension: the extensions an instance turns on, found by Python entry point and loaded at start (ADR 0056). The core never names an
+extension: the instance does, in `debussy.toml`, and a package says it provides one.
+
+    # <the instance's repository>/debussy.toml
+    [extensions.<name>]         # present: on; the name is [a-z0-9][a-z0-9-]*
+    enabled = false             # optional: off, as if absent (its configuration stays written)
+    language = "fr"             # anything else is the extension's own configuration: kept as written, validated by the extension
+
+    # the extension's package, in its pyproject.toml: the entry point's name is the extension's, its value a function `wire(debussy)`
+    [project.entry-points."debussy.extensions"]
+    <name> = "debussy_<name>:wire"
+
+    Extensions().load(instance, debussy)   at start (`build`): each extension the instance declares is found and wired with `debussy`
+    Extensions().report                    each declared extension and how it went: loaded, off, absent or failed, and why
+    config(instance, name)                 an extension's own configuration (its table without `enabled`)
+
+An extension absent from the environment or at fault stays in the report and stops nothing, as a table of the instance that does not
+read does not (ADR 0031, D5): `debussy instance show` says why. One installed and not declared is not loaded."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from importlib.metadata import entry_points
+from typing import Any, Literal
+
+from debussy.kernel.instance import ID, Instance
+from debussy.kernel.views import View
+
+GROUP = "debussy.extensions"
+
+Found = Callable[[], Mapping[str, Callable[[], Any]]]  # what provides extensions: their names, each the loader of its `wire`
+
+
+class Extension(View):
+    """A declared extension and how it went: `loaded`, `off` (`enabled = false`), `absent` (nothing provides it) or `failed`."""
+
+    name: str
+    state: Literal["loaded", "off", "absent", "failed"]
+    why: str = ""
+
+
+def discover() -> dict[str, Callable[[], Any]]:
+    """The extensions the environment provides: the entry points of the group, by name, each loaded only when asked."""
+    return {e.name: e.load for e in entry_points(group=GROUP)}
+
+
+def declared(instance: Instance | None) -> dict[str, dict[str, Any] | str]:
+    """What the instance declares, by name: its table, or why it does not read (a table that does not read is reported, never raised)."""
+    raw = instance.extensions if instance else None
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        return {"extensions": "une table est attendue, [extensions.<nom>]"}
+    found: dict[str, dict[str, Any] | str] = {}
+    for name, table in raw.items():
+        if not isinstance(name, str) or not ID.fullmatch(name):
+            found[str(name)] = "le nom d'une extension : minuscules, chiffres et -, selon [a-z0-9][a-z0-9-]*"
+        elif not isinstance(table, dict):
+            found[name] = f"une table est attendue, [extensions.{name}]"
+        elif not isinstance(table.get("enabled", True), bool):
+            found[name] = "enabled : true ou false"
+        else:
+            found[name] = table
+    return found
+
+
+def config(instance: Instance | None, name: str) -> dict[str, Any]:
+    """An extension's own configuration: its table as written, without `enabled`. Empty when it is not declared."""
+    table = declared(instance).get(name)
+    return {k: v for k, v in table.items() if k != "enabled"} if isinstance(table, dict) else {}
+
+
+class Extensions:
+    """The instance's extensions, loaded once at start: `load` fills `report`."""
+
+    def __init__(self) -> None:
+        self.report: tuple[Extension, ...] = ()
+
+    def load(self, instance: Instance | None, debussy: object, found: Found = discover) -> None:
+        """Find and wire each extension the instance declares and turns on, handing it `debussy` (every brick, and the settings).
+        Whatever goes wrong with one is its entry in `report`; the others load all the same."""
+        wanted = declared(instance)
+        provided = found() if wanted else {}
+        report = []
+        for name, table in wanted.items():
+            if isinstance(table, str):
+                report.append(Extension(name=name, state="failed", why=table))
+            elif table.get("enabled", True) is False:
+                report.append(Extension(name=name, state="off"))
+            elif name not in provided:
+                why = f"aucun paquet installé n'expose le point d'entrée {name!r} du groupe {GROUP}"
+                report.append(Extension(name=name, state="absent", why=why))
+            else:
+                report.append(self._wire(name, provided[name], debussy))
+        self.report = tuple(report)
+
+    @staticmethod
+    def _wire(name: str, load: Callable[[], Any], debussy: object) -> Extension:
+        try:
+            wire = load()
+        except Exception as e:  # an extension's own import may fail in any way: it is reported, never fatal
+            return Extension(name=name, state="failed", why=f"ne se charge pas : {e}")
+        if not callable(wire):
+            return Extension(name=name, state="failed", why="son point d'entrée ne désigne pas une fonction wire(debussy)")
+        try:
+            wire(debussy)
+        except Exception as e:
+            return Extension(name=name, state="failed", why=f"ne démarre pas : {e}")
+        return Extension(name=name, state="loaded")

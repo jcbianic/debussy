@@ -33,6 +33,9 @@ owns it, and its definition is a versioned file of its repository, not a table o
     after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
     prune = true                # optional: the archivist also prunes: only the last version of each type of artifact keeps its file (default false)
 
+    [extensions.<name>]         # optional: an extension the instance turns on, its own configuration in the table (ADR 0056; `kernel.extension`)
+    language = "fr"             # `enabled = false` turns it off; the kernel keeps the rest as written and the extension validates it
+
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
@@ -147,6 +150,9 @@ class Instance(View):
     archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
+    extensions: Any = Field(
+        default=None, exclude=True
+    )  # `[extensions]` as written, read by `kernel.extension`: a table that does not read stops nothing
 
 
 def find(start: Path) -> Path | None:
@@ -199,6 +205,7 @@ def read(folder: Path) -> Instance:
         archive=_archive(data["archive"], bad) if "archive" in data else None,
         groups=_groups(data.get("groups", []), bad),
         master=section.get("master"),
+        extensions=data.get("extensions"),
     )
 
 

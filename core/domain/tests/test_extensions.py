@@ -1,0 +1,107 @@
+"""Extensions: an instance declares them in `[extensions.<name>]`, Debussy discovers each by entry point and loads it, and one that is
+absent or at fault stops nothing: `debussy instance show` says why (ADR 0056)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from debussy.build import build
+from debussy.kernel.extension import Extension, Extensions, config
+from debussy.kernel.instance import read
+from debussy.kernel.settings import Settings
+
+
+def instance_with(folder: Path, extensions: str = "") -> Any:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "debussy.toml").write_text(f'{extensions}\n[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    return read(folder)
+
+
+def states(extensions: Extensions) -> dict[str, tuple[str, str]]:
+    return {e.name: (e.state, e.why) for e in extensions.report}
+
+
+def test_a_declared_extension_is_discovered_and_wired_with_debussy_and_its_settings(tmp_path):
+    inst = instance_with(tmp_path / "acme", '[extensions.echo]\nlanguage = "fr"\n')
+    d = build(Settings(home=None, runtime=tmp_path / "state", instance=inst))
+    seen: list[Any] = []
+    d.extensions.load(inst, d, found=lambda: {"echo": lambda: seen.append})
+    assert states(d.extensions) == {"echo": ("loaded", "")}
+    assert seen == [d] and d.settings.runtime == tmp_path / "state"
+    assert config(d.settings.instance, "echo") == {"language": "fr"}  # what the extension validates: `enabled` is not its own
+
+
+def test_enabled_false_turns_it_off_and_nothing_of_it_is_loaded(tmp_path):
+    inst = instance_with(tmp_path / "acme", "[extensions.echo]\nenabled = false\n")
+    loaded: list[str] = []
+    extensions = Extensions()
+    extensions.load(inst, object(), found=lambda: {"echo": lambda: loaded.append})
+    assert states(extensions) == {"echo": ("off", "")} and loaded == []
+
+
+def test_an_extension_installed_but_not_declared_is_not_loaded(tmp_path):
+    loaded: list[str] = []
+    extensions = Extensions()
+    extensions.load(instance_with(tmp_path / "acme"), object(), found=lambda: {"echo": lambda: loaded.append})
+    assert extensions.report == () and loaded == []
+
+
+def test_a_bare_debussy_loads_nothing():
+    extensions = Extensions()
+    extensions.load(None, object(), found=lambda: {"echo": lambda: None})
+    assert extensions.report == ()
+
+
+def test_an_extension_nothing_provides_is_absent_and_says_how_to_install_it(tmp_path):
+    extensions = Extensions()
+    extensions.load(instance_with(tmp_path / "acme", "[extensions.echo]\n"), object(), found=dict)
+    [e] = extensions.report
+    assert e.state == "absent" and "debussy.extensions" in e.why and "echo" in e.why
+
+
+def test_an_extension_at_fault_does_not_stop_the_others(tmp_path):
+    def broken_import() -> Any:
+        raise ImportError("No module named 'debussy_echo'")
+
+    def broken_wire(_: object) -> None:
+        raise ValueError("language : fr ou en")
+
+    wired: list[object] = []
+    inst = instance_with(tmp_path / "acme", "[extensions.a]\n[extensions.b]\n[extensions.c]\n")
+    extensions = Extensions()
+    extensions.load(inst, "d", found=lambda: {"a": lambda: broken_import(), "b": lambda: broken_wire, "c": lambda: wired.append})
+    assert states(extensions) == {
+        "a": ("failed", "ne se charge pas : No module named 'debussy_echo'"),
+        "b": ("failed", "ne démarre pas : language : fr ou en"),
+        "c": ("loaded", ""),
+    }
+    assert wired == ["d"]
+
+
+def test_a_declaration_that_does_not_read_is_reported_not_raised(tmp_path):
+    for written, name in (
+        ("extensions = 3\n", "extensions"),
+        ("[extensions]\nEcho = {}\n", "Echo"),
+        ("[extensions]\necho = 1\n", "echo"),
+        ('[extensions.echo]\nenabled = "no"\n', "echo"),
+    ):
+        inst = instance_with(tmp_path / "acme", written)
+        extensions = Extensions()
+        extensions.load(inst, object(), found=lambda: {"echo": lambda: lambda _: None})
+        [e] = extensions.report
+        assert (e.name, e.state) == (name, "failed"), written
+    assert Extension(name="x", state="off").why == ""
+
+
+def test_the_instance_still_reads_with_such_a_table(tmp_path):
+    assert instance_with(tmp_path / "acme", "extensions = 3\n").id == "acme"  # not INVALID: the file's other tables are not lost
+
+
+def test_build_without_a_declaration_loads_nothing_and_with_one_nobody_provides_it_says_why(tmp_path):
+    d = build(Settings(home=None, runtime=tmp_path / "a", instance=instance_with(tmp_path / "acme")))
+    assert d.instance.about().extensions == ()
+    inst = instance_with(tmp_path / "other", "[extensions.nothing-provides-this]\n")
+    d = build(Settings(home=None, runtime=tmp_path / "b", instance=inst))
+    [e] = d.instance.about().extensions
+    assert (e.name, e.state) == ("nothing-provides-this", "absent")
