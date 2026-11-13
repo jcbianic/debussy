@@ -23,7 +23,7 @@ test("without a conversation, the panel says the first message makes it born, in
 test("a conversation leads to its session page by its id, while it is read", async () => {
   const { find } = await mount(Conversation, { ...base, session });
   assert.equal(find("[data-description]")!.textContent, "talk-air");
-  assert.equal(find("[data-test=agent-talk-page]")!.getAttribute("href"), "/sessions/s1");
+  assert.equal(find("[data-test=agent-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");
   assert.match(find("[data-test=agent-talk-start]")!.textContent!, /La conversation se lit/);
 });
 

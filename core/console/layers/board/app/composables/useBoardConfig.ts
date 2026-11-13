@@ -58,9 +58,13 @@ export function useBoardConfig(id: Ref<string>) {
   const message = ref("");
   const files = ref<File[]>([]);
   const cloning = useAct();
-  const path = ref("");
-  const designate = () => cloning.run(async () => { await api.designate(id.value, path.value.trim()); path.value = ""; await refresh(); });
-  const clone = () => cloning.run(async () => { await api.clone(id.value); await refresh(); });
+  const paths = ref<Record<string, string>>({});   // what is typed to designate, by repository
+  const designate = (repository: string) => cloning.run(async () => {
+    await api.designate(id.value, (paths.value[repository] ?? "").trim(), repository);
+    paths.value = { ...paths.value, [repository]: "" };
+    await refresh();
+  });
+  const clone = (repository: string) => cloning.run(async () => { await api.clone(id.value, repository); await refresh(); });
   const save = () => editing.run(async () => { await api.edit(id.value, draft.value); await Promise.all([refresh(), reread()]); reset(); });
   const tell = (talk?: BoardTalk) => telling.run(async () => {
     await api.tell(id.value, message.value, talk, await Promise.all(files.value.map(toUpload)));
@@ -75,5 +79,5 @@ export function useBoardConfig(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
+  return { flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
 }

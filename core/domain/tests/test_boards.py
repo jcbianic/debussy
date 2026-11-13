@@ -2,6 +2,8 @@
 list, tell (its master), note (its journal), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir,
 issues: its issue groups read on GitHub)."""
 
+import sqlite3
+import subprocess
 import threading
 
 import pytest
@@ -29,6 +31,7 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     Synced,
+    clones,
     wire,
 )
 from debussy.board.github import Gh
@@ -848,7 +851,7 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
     boards = Boards(world.store._ledger, world.sessions, world.assignments, files, product="acme/p", clock=world.clock)
     world.define("b", TWO)
     files.reads = 0
-    assert boards.get("b").board.repository == "acme/p"
+    assert [r.repository for r in boards.get("b").board.repositories] == ["acme/p"]
     rules = boards.rules("b")
     assert rules.cards.start == "todo" and [m.state for m in rules.cards.moves(Facts("todo"))] == ["done"]
     rules.cards.admit(Facts("todo"), "done")
@@ -874,7 +877,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
         tmp_path / "boards" / "b.toml"
     )
     b = boards.get("b")
-    assert b.board.repository == "acme/inst" and b.clone.path == str(tmp_path / "r" / "clones" / "b")
+    assert [r.repository for r in b.board.repositories] == ["acme/inst"] and b.clones[0].path == str(tmp_path / "r" / "clones" / "b")
     told = boards.create(NewBoard(id="c"))
     assert world.sessions.get(told.name).session.cwd == str(tmp_path)
     assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
@@ -902,20 +905,73 @@ def test_a_board_shows_the_look_its_file_declares_or_the_default_one(world):
     assert (b.icon, b.color) == ("kanban", "")
 
 
-def test_a_boards_repository_is_the_instances_product_unless_its_file_names_one(world):
+def shown(b):
+    return [(r.id, r.repository, r.role, r.default) for r in b.repositories]
+
+
+def test_a_board_without_a_repository_reads_as_before(world):
     b = world.define("b", TWO)
-    assert (b.repository, b.product) == ("acme/produit", True)
-    b = world.define("c", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
-    assert (b.repository, b.product) == ("acme/site", False)
+    assert shown(b) == [("product", "acme/produit", "", True)] and b.migration == ""  # the Product, its file names none
+    assert [r.product for r in b.repositories] == [True]
+    declared = world.define("p", TWO + '[[repositories]]\nid = "product"\nrepository = "acme/autre"\ndefault = true\n')
+    assert [r.product for r in declared.repositories] == [False]  # an id says nothing: only a file that names none gets the Product
     bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
-    assert (bare.get("b").board.repository, bare.get("b").board.product) == ("", False)
+    assert shown(bare.get("b").board) == []
+
+
+def test_the_board_view_lists_its_repositories_and_says_when_one_is_to_migrate(world):
+    two = (
+        TWO
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\nrole = "l\'app"\ndefault = true\n'
+        + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
+    )
+    b = world.define("c", two)
+    assert shown(b) == [("app", "acme/app", "l'app", True), ("api", "acme/api", "", False)] and b.migration == ""
+    legacy = world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    assert shown(legacy) == [("site", "acme/site", "", True)]
+    assert legacy.migration == '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true\n'
+    assert world.boards.check(TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')).migration == legacy.migration
+
+
+@pytest.mark.parametrize("empty", ['""', '"   "'])
+def test_an_empty_former_repository_key_reads_as_a_board_on_the_product(world, empty):
+    text = TWO.replace('name = "Deux"', f'name = "Deux"\nrepository = {empty}')
+    b = world.define("e", text)
+    assert shown(b) == [("product", "acme/produit", "", True)] and b.migration == ""
+    assert world.boards.check(text).migration == ""
+    body = world.sessions.get(world.boards.tell("e", "bonjour").name).messages[0].body
+    assert "à migrer" not in body
+
+
+def test_a_definition_stored_in_the_former_form_reads_as_before_and_is_flagged(world):
+    plain = TWO + '[[types]]\nid = "card"\nlabel = "Carte"\n'
+    before = world.define("old", plain)
+    legacy = plain.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')
+    world.outdate("old", legacy)  # what a ledger from before the lot holds: the former form, never read by this grammar's pass
+    restarted = Boards(world.store._ledger, world.sessions, world.assignments, world.folder, product="acme/produit", clock=world.clock)
+    after = restarted.get("old").board
+    for field in ("states", "columns", "types", "start"):
+        assert getattr(after, field) == getattr(before, field)
+    assert shown(after) == [("site", "acme/site", "", True)]
+    assert after.migration == '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true\n'
+    assert restarted.rules("old").cards.start == "todo"
+
+
+def test_a_legacy_board_is_told_the_text_to_write(world):
+    world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    told = world.boards.tell("d", "bonjour")
+    body = world.sessions.get(told.name).messages[0].body
+    assert "[[repositories]]" in body and 'repository = "acme/site"' in body and "à migrer" in body
+    world.define("e", TWO)
+    assert "à migrer" not in world.sessions.get(world.boards.tell("e", "bonjour").name).messages[0].body
 
 
 def test_a_board_asked_for_with_its_repository_and_its_clone(world, tmp_path):
     world.boards.create(NewBoard(id="site", repository="acme/site", clone=str(tmp_path / "site")))
-    assert 'écris `repository = "acme/site"` dans `[board]`' in world.sessions.get("author-site").messages[0].body
+    assert "écris un `[[repositories]]` à `default = true`" in world.sessions.get("author-site").messages[0].body
+    assert 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
     world.define("site", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
-    c = world.boards.get("site").clone
+    c = world.boards.get("site").clones[0]
     assert (c.path, c.designated, c.present) == (str(tmp_path / "site"), True, False)  # designated before the board existed
     world.boards.create(NewBoard(id="flux", repository="acme/produit"))  # the Product: nothing to write
     assert "Son dépôt est le Product de l'instance" in world.sessions.get("author-flux").messages[0].body
@@ -931,7 +987,7 @@ def test_without_a_path_designated_debussy_clones_the_repository_in_the_instance
     world.remote("acme/produit")
     world.define("b", TWO)
     runtime = world.folder.parent / "runtime" / "clones" / "b"
-    c = world.boards.get("b").clone
+    c = world.boards.get("b").clones[0]
     assert (c.path, c.designated, c.present) == (str(runtime), False, False)
     c = world.boards.clone("b")
     assert c.present and (runtime / ".git").is_dir()
@@ -951,17 +1007,268 @@ def test_a_path_designated_is_where_the_clone_is_made_and_undesignated_it_is_deb
     assert kind_of(lambda: world.boards.designate("z", "/x")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
+APP_API = (
+    TWO
+    + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n'
+    + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
+)
+
+
+def clones_of(world, board):
+    return {c.repository: c for c in world.boards.get(board).clones}
+
+
+def test_a_board_shows_a_clone_for_each_of_its_repositories_the_default_one_first(world):
+    world.define("b", APP_API)
+    runtime = world.folder.parent / "runtime" / "clones"
+    assert [(c.repository, c.path, c.designated, c.present) for c in world.boards.get("b").clones] == [
+        ("app", str(runtime / "b"), False, False),
+        ("api", str(runtime / "b+api"), False, False),
+    ]
+    world.define("c", TWO)  # no repository declared: the Product, alone
+    assert [(c.repository, c.path) for c in world.boards.get("c").clones] == [("product", str(runtime / "c"))]
+
+
+def test_a_connected_repository_is_cloned_beside_the_default_one(world):
+    world.remote("acme/app")
+    world.remote("acme/api")
+    world.define("b", APP_API)
+    runtime = world.folder.parent / "runtime" / "clones"
+    api = world.boards.clone("b", repository="api")
+    assert (api.repository, api.path, api.present) == ("api", str(runtime / "b+api"), True) and (runtime / "b+api" / ".git").is_dir()
+    assert not (runtime / "b").exists()  # the default repository's clone is its own, made apart
+    app = world.boards.clone("b")
+    assert (app.repository, app.path, app.present) == ("app", str(runtime / "b"), True)
+    assert world.boards.clone("b", repository="app") == app  # the default one, by its id
+    assert world.boards.clone("b", repository="api") == api  # already there: nothing to do
+
+
+def test_a_repository_the_board_does_not_have_is_refused(world):
+    world.define("b", APP_API)
+    assert kind_of(lambda: world.boards.clone("b", repository="web")) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.designate("b", "/x", repository="web")) == (Kind.INVALID, "REPOSITORY")
+
+
+def groups_of(world, board):
+    return {g.id: g for g in world.boards.get(board).board.issues}
+
+
+def test_a_group_of_a_connected_repository_reads_the_issues_of_that_repository(world):
+    world.define("b", APP_API)
+    world.on_github["acme/api"] = [Issue(3, "Une route", "https://github.com/acme/api/issues/3")]
+    world.boards.group("b", GroupIssues(id="front", assignee=""))
+    shown = world.boards.group("b", GroupIssues(id="back", assignee="", repository="api"))
+    assert [(g.id, g.repository, g.connected) for g in shown.groups] == [("front", "app", False), ("back", "api", True)]
+    listing = world.boards.issues("b", "back")
+    assert (listing.repository, listing.group.repository, [i.ref for i in listing.issues]) == ("acme/api", "api", ["acme/api#3"])
+    assert world.github_asked[-1][0] == "acme/api" and world.boards.issues("b", "front").repository == "acme/app"
+    assert world.boards.issues("b").group.id == "front"  # a group with no repository: the first, on the default one
+
+
+def test_a_group_names_the_default_repository_as_a_role_not_as_an_id(world):
+    world.define("b", APP_API)
+    world.boards.group("b", GroupIssues(id="g", repository="app"))  # the default's id: kept as '' (the default one)
+    assert BoardStore(world.store._ledger).groups("b")[0].repository == ""
+    renamed = APP_API.replace('id = "app"', 'id = "site"').replace('"acme/app"', '"acme/other"')
+    world.define("b", renamed)  # the default one renamed and changed: the group follows it
+    listing = world.boards.issues("b", "g")
+    assert (listing.repository, listing.group.repository) == ("acme/other", "site")
+
+
+def test_a_group_for_a_repository_the_board_does_not_have_is_refused(world):
+    world.define("b", APP_API)
+    assert kind_of(lambda: world.boards.group("b", GroupIssues(id="g", repository="web"))) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.group("b", GroupIssues(id="g", repository="Deux mots"))) == (Kind.INVALID, "REPOSITORY")
+    assert not BoardStore(world.store._ledger).groups("b")
+
+
+def test_a_group_whose_repository_left_the_file_is_refused_not_read_elsewhere(world):
+    world.define("b", APP_API)
+    world.boards.group("b", GroupIssues(id="back", repository="api"))
+    world.define("b", TWO + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
+    world.github_asked.clear()
+    with pytest.raises(DomainError) as e:
+        world.boards.issues("b", "back")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "REPOSITORY") and "le dépôt api n'est plus dans le board" in e.value.why
+    assert world.github_asked == []
+    assert world.boards.get("b").board.issues[0].repository == "api"  # the console still shows it, to be set again or removed
+
+
+def test_a_group_set_again_takes_its_new_repository_and_keeps_its_place(world):
+    world.define("b", APP_API)
+    world.boards.group("b", GroupIssues(id="one"))
+    world.boards.group("b", GroupIssues(id="two"))
+    again = world.boards.group("b", GroupIssues(id="one", repository="api"))
+    assert [(g.id, g.repository) for g in again.groups] == [("one", "api"), ("two", "app")]
+
+
+def test_the_repositories_of_a_board_with_their_clones(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(clones, "origin", lambda path: pytest.fail("reading the repositories asks no origin"))
+    world.remote("acme/api")
+    swapped = TWO + (
+        '[[repositories]]\nid = "api"\nrepository = "acme/api"\nrole = "l\'API"\n'
+        '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\nrole = "l\'app"\n'
+    )
+    world.define("b", swapped)
+    runtime = world.folder.parent / "runtime" / "clones"
+    got = world.boards.repositories("b")
+    assert [(r.id, r.repository, r.role, r.default, r.path, r.present) for r in got] == [
+        ("app", "acme/app", "l'app", True, str(runtime / "b"), False),
+        ("api", "acme/api", "l'API", False, str(runtime / "b+api"), False),
+    ]  # the default one first, whatever its place in the file
+    world.boards.clone("b", repository="api")
+    world.boards.designate("b", str(tmp_path / "mine"))
+    got = world.boards.repositories("b")
+    assert [(r.id, r.path, r.present) for r in got] == [("app", str(tmp_path / "mine"), False), ("api", str(runtime / "b+api"), True)]
+
+
+def test_the_repositories_of_a_board_that_names_none_are_the_product_or_nothing(world):
+    world.define("b", TWO)
+    assert [(r.id, r.repository, r.default) for r in world.boards.repositories("b")] == [("product", "acme/produit", True)]
+    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
+    assert bare.repositories("b") == []
+    assert kind_of(lambda: world.boards.repositories("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_the_repositories_of_a_board_that_does_not_read_or_takes_a_model_are_none(world):
+    world.define("b", APP_API)
+    world.outdate("b", OLD)
+    assert world.boards.repositories("b") == []  # what the card asks waits for its file to be repaired
+    assert world.boards.repositories("poste-instance") == []  # a post's board has no repository (ADR 0051)
+
+
+def test_a_failed_git_clone_of_a_connected_repository_is_refused(world):
+    world.define("b", APP_API)  # acme/api is nowhere
+    assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")
+
+
+def test_a_folder_made_by_debussy_for_another_repository_is_refused_not_used(world):
+    world.remote("acme/app")
+    world.define("b", APP_API)
+    app = world.boards.clone("b")
+    subprocess.run(["git", "-C", app.path, "remote", "set-url", "origin", "https://github.com/acme/autre.git"], check=True)
+    why = kind_of(lambda: world.boards.clone("b"))
+    assert why == (Kind.REFUSED, "CLONE")
+    with pytest.raises(DomainError) as e:
+        world.boards.clone("b")
+    assert "acme/autre" in e.value.why and "acme/app" in e.value.why and app.path in e.value.why
+    world.define(
+        "c", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/app"')
+    )  # the same repository, another way of writing it
+    ok = world.boards.clone("c")
+    subprocess.run(["git", "-C", ok.path, "remote", "set-url", "origin", "git@github.com:Acme/App"], check=True)
+    assert world.boards.clone("c").present  # ssh, no `.git`, another case: the same repository
+
+
+def test_the_origin_is_not_asked_of_a_path_designated_nor_when_the_board_is_read(world, tmp_path, monkeypatch):
+    asked = []
+    origin = clones.origin
+
+    def counted(path):
+        asked.append(path)
+        return origin(path)
+
+    monkeypatch.setattr(clones, "origin", counted)
+    world.remote("acme/app")
+    world.define("b", APP_API)
+    mine = tmp_path / "mine"
+    subprocess.run(["git", "clone", "-q", str(world.remotes / "acme" / "app"), str(mine)], check=True)
+    subprocess.run(["git", "-C", str(mine), "remote", "set-url", "origin", "https://github.com/someone/fork.git"], check=True)
+    world.boards.designate("b", str(mine))
+    assert world.boards.clone("b").present  # a human's clone, a fork: accepted
+    assert asked == []  # a path designated is not asked
+    api = world.folder.parent / "runtime" / "clones" / "b+api"  # a folder Debussy made, a clone of another repository
+    api.mkdir(parents=True)
+    subprocess.run(["git", "-C", str(api), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(api), "remote", "add", "origin", "https://github.com/acme/autre.git"], check=True)
+    assert clones.origin(api) == "acme/autre"
+    asked.clear()
+    assert clones_of(world, "b")["api"].present and world.boards.workdir("b") == str(mine)  # reading says nothing of it
+    assert asked == []
+    assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")  # cloning does
+    assert asked == [api]
+
+
+@pytest.mark.parametrize(
+    ("url", "named"),
+    [
+        ("https://github.com/acme/app.git", "acme/app"),
+        ("https://github.com/acme/app", "acme/app"),
+        ("https://user:tok@github.com/acme/app.git", "acme/app"),
+        ("git@github.com:acme/app.git", "acme/app"),
+        ("ssh://git@github.com/acme/app.git", "acme/app"),
+        ("https://github.com/acme/app/", "acme/app"),
+        ("https://github.com/acme/app.v2.git", "acme/app.v2"),
+        ("/srv/remotes/acme/app", ""),
+        ("https://gitlab.com/acme/app.git", ""),
+        ("", ""),
+    ],
+)
+def test_the_repository_an_origin_names_is_read_from_its_url(tmp_path, url, named):
+    git = ["git", "-C", str(tmp_path)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    if url:
+        subprocess.run([*git, "remote", "add", "origin", url], check=True)
+    assert clones.origin(tmp_path) == named
+
+
+def test_the_origin_of_a_folder_that_is_no_clone_is_nothing(tmp_path):
+    assert clones.origin(tmp_path / "absent") == ""
+
+
+def test_the_origin_of_a_local_path_is_not_a_refusal(world):
+    world.remote("acme/app")
+    world.define("b", APP_API)
+    world.boards.clone("b")
+    assert world.boards.clone("b").present  # the test's remote is a path: not a GitHub address, nothing to compare
+
+
+def test_designating_a_path_for_a_repository_leaves_the_default_one_alone(world, tmp_path):
+    world.define("b", APP_API)
+    world.boards.designate("b", str(tmp_path / "app"))
+    api = world.boards.designate("b", str(tmp_path / "api"), repository="api")
+    assert (api.repository, api.path, api.designated) == ("api", str(tmp_path / "api"), True)
+    got = clones_of(world, "b")
+    assert (got["app"].path, got["app"].designated) == (str(tmp_path / "app"), True)
+    assert (got["api"].path, got["api"].designated) == (str(tmp_path / "api"), True)
+    world.boards.designate("b", "", repository="api")  # undone for it alone
+    got = clones_of(world, "b")
+    assert (got["app"].designated, got["api"].designated) == (True, False)
+    assert world.boards.designate("b", "", repository="app").designated is False  # by its id, the default's
+    assert not clones_of(world, "b")["app"].designated
+
+
+def test_a_path_designated_belongs_to_the_default_repository_whatever_the_file_calls_it(world, tmp_path):
+    world.define("b", APP_API)
+    world.boards.designate("b", str(tmp_path / "x"))
+    renamed = APP_API.replace('id = "app"', 'id = "site"').replace('"acme/app"', '"acme/other"')
+    world.define("b", renamed)  # another id, another repository, still the default one
+    assert clones_of(world, "b")["site"].path == str(tmp_path / "x")
+
+
+def test_workdir_stays_the_default_repositorys_clone(world):
+    world.remote("acme/app")
+    world.remote("acme/api")
+    world.define("b", APP_API)
+    inst = str(world.folder.parent)
+    assert world.boards.workdir("b") == inst  # no clone yet: the instance's repository
+    world.boards.clone("b", repository="api")
+    assert world.boards.workdir("b") == inst  # a connected clone is not where the cards' sessions work
+    app = world.boards.clone("b")
+    assert world.boards.workdir("b") == app.path == str(world.folder.parent / "runtime" / "clones" / "b")
+
+
 def test_a_clone_is_refused_when_git_fails_and_not_found_without_a_repository_or_a_place(world, tmp_path):
     world.define("b", TWO)
     assert kind_of(lambda: world.boards.clone("b")) == (Kind.REFUSED, "CLONE")  # acme/produit is nowhere
-    assert not world.boards.get("b").clone.present
+    assert not world.boards.get("b").clones[0].present
     bare = Boards(world.store._ledger, world.sessions, world.assignments, None)
     assert kind_of(lambda: bare.clone("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
     product_only = Boards(world.store._ledger, world.sessions, world.assignments, None, product="acme/produit")
     assert kind_of(lambda: product_only.clone("b")) == (Kind.NOT_FOUND, "NO_INSTANCE")  # nowhere to make it
-    assert product_only.get("b").clone.path == ""
+    assert product_only.get("b").clones[0].path == ""
     bare.designate("b", str(tmp_path / "b"))
-    assert bare.get("b").clone.path == str(tmp_path / "b")
+    assert bare.get("b").clones[0].path == str(tmp_path / "b")
 
 
 def test_a_boards_clone_is_made_from_github_by_default_and_a_git_that_cannot_run_is_refused(world, monkeypatch, tmp_path):
@@ -1286,6 +1593,176 @@ def test_a_ledger_before_the_pause_gets_its_table_and_its_boards_run(tmp_path):
     ledger = open_ledger(path)
     assert ledger.version == len(MIGRATIONS)
     assert BoardStore(ledger).board_paused("any") == ""
+
+
+def _ledger_before_the_repository_clones(path):
+    """A real ledger as it was before `board_repository_clones`, with two boards: `a` has a path designated for its clone and an issue
+    group, `b` has neither; and `board_clones` rows for boards that are no board's (a path is designated before the board exists)."""
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V12)])
+    assert old.version == MIGRATIONS.index(board_brick.SCHEMA_V12)
+    for id in ("a", "b"):
+        old.db.execute(
+            "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind) VALUES (?, ?, ?, 't', 't', 'director')",
+            (id, id.upper(), TWO),
+        )
+    old.db.execute("INSERT INTO board_clones (board, path) VALUES ('a', '/srv/a'), ('later', '/srv/later')")
+    old.db.execute("INSERT INTO board_issue_groups (board, id, label, state) VALUES ('a', 'ouvertes', 'Ouvertes', 'open')")
+    old.db.commit()
+    return old
+
+
+def _rows(ledger, sql):
+    return [tuple(r) for r in ledger.db.execute(sql).fetchall()]
+
+
+def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the_default_repositorys(world, tmp_path):
+    path = tmp_path / "d.sqlite"
+    _ledger_before_the_repository_clones(path)
+    ledger = open_ledger(path)
+    assert ledger.version == len(MIGRATIONS)
+    assert _rows(ledger, "SELECT board, repository, path FROM board_repository_clones ORDER BY board") == [
+        ("a", "", "/srv/a"),
+        ("later", "", "/srv/later"),
+    ]
+    assert _rows(ledger, "SELECT board, path FROM board_clones ORDER BY board") == [
+        ("a", "/srv/a"),
+        ("later", "/srv/later"),
+    ]  # left as it was
+    world.remote("acme/produit")
+    asked = []
+
+    def github(repo, group):
+        asked.append((repo, group.id))
+        return ()
+
+    boards = Boards(
+        ledger,
+        world.sessions,
+        world.assignments,
+        None,
+        product="acme/produit",
+        clones_at=tmp_path / "runtime" / "clones",
+        remote=lambda repo: str(world.remotes / repo),
+        github=github,
+    )
+    a, b = boards.get("a"), boards.get("b")
+    assert (a.clones[0].path, a.clones[0].designated) == ("/srv/a", True)
+    assert (b.clones[0].path, b.clones[0].designated) == (str(tmp_path / "runtime" / "clones" / "b"), False)
+    assert [g.id for g in a.board.issues] == ["ouvertes"]
+    assert boards.issues("a").repository == "acme/produit" and asked == [("acme/produit", "ouvertes")]
+    assert boards.designate("b", "").designated is False
+    cloned = boards.clone("b")  # made where it was going to be, the default repository's folder
+    assert cloned.present and (tmp_path / "runtime" / "clones" / "b" / ".git").is_dir()
+    assert BoardStore(ledger).clone("later") == "/srv/later"  # designated before its board existed: still there for it
+
+
+def test_opening_the_migrated_ledger_again_changes_nothing(tmp_path):
+    path = tmp_path / "d.sqlite"
+    _ledger_before_the_repository_clones(path)
+    tables = "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+    once = open_ledger(path)
+    first = [(_rows(once, f"SELECT * FROM {t}")) for t in ("board_repository_clones", "board_clones", "board_issue_groups", "boards")]
+    shape, version = _rows(once, tables), once.version
+    del once
+    twice = open_ledger(path)
+    assert (twice.version, _rows(twice, tables)) == (version, shape)
+    assert [
+        (_rows(twice, f"SELECT * FROM {t}")) for t in ("board_repository_clones", "board_clones", "board_issue_groups", "boards")
+    ] == first
+
+
+def test_a_failing_repository_clones_migration_leaves_the_file_at_the_version_before(tmp_path):
+    path = tmp_path / "d.sqlite"
+    before = MIGRATIONS.index(board_brick.SCHEMA_V12)
+    _ledger_before_the_repository_clones(path)
+    broken = (*MIGRATIONS[:before], board_brick.SCHEMA_V12 + " BOGUS;")
+    with pytest.raises(sqlite3.Error):
+        Ledger(path, broken)
+    after = Ledger(path, MIGRATIONS[:before])
+    assert after.version == before
+    assert not _rows(after, "SELECT 1 FROM sqlite_master WHERE name='board_repository_clones'")
+    assert _rows(after, "SELECT board, path FROM board_clones ORDER BY board") == [("a", "/srv/a"), ("later", "/srv/later")]
+
+
+GROUP_FIELDS = "SELECT board, id, label, state, assignee, milestone, status FROM board_issue_groups ORDER BY board, rowid"
+
+
+def _ledger_before_the_groups_name_a_repository(path):
+    """A real ledger as it was before `board_issue_groups.repository`: two boards, `a` with two groups (one with every filter) and `b`
+    with one."""
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V13)])
+    assert old.version == MIGRATIONS.index(board_brick.SCHEMA_V13)
+    for id in ("a", "b"):
+        old.db.execute(
+            "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind) VALUES (?, ?, ?, 't', 't', 'director')",
+            (id, id.upper(), TWO),
+        )
+    old.db.execute(
+        "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status) VALUES"
+        " ('a', 'tout', 'Tout filtré', 'closed', 'octocat', 'v5', 'In progress'), ('a', 'ouvertes', 'Ouvertes', 'open', '@me', '', ''),"
+        " ('b', 'ouvertes', 'Ouvertes', 'all', '', '', '')"
+    )
+    old.db.commit()
+    return old
+
+
+def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_as_before(world, tmp_path):
+    path = tmp_path / "d.sqlite"
+    old = _ledger_before_the_groups_name_a_repository(path)
+    before = [tuple(r) for r in old.db.execute(GROUP_FIELDS).fetchall()]
+    del old
+    ledger = open_ledger(path)
+    assert ledger.version == len(MIGRATIONS)
+    assert [tuple(r) for r in ledger.db.execute(GROUP_FIELDS).fetchall()] == before  # every filter intact
+    assert _rows(ledger, "SELECT board, id, repository FROM board_issue_groups ORDER BY board, rowid") == [
+        ("a", "tout", ""),
+        ("a", "ouvertes", ""),
+        ("b", "ouvertes", ""),
+    ]
+    asked = []
+
+    def github(repo, group):
+        asked.append((repo, group))
+        return ()
+
+    boards = Boards(ledger, world.sessions, world.assignments, None, product="acme/produit", github=github)
+    full = boards.issues("a", "tout")
+    assert (full.repository, full.group.state, full.group.assignee, full.group.milestone, full.group.status) == (
+        "acme/produit",
+        "closed",
+        "octocat",
+        "v5",
+        "In progress",
+    )
+    assert asked[0][0] == "acme/produit" and asked[0][1].milestone == "v5"
+    assert boards.issues("b").repository == "acme/produit" and boards.issues("a").group.id == "tout"  # the first is the default group
+
+
+def test_opening_the_ledger_whose_groups_were_migrated_again_changes_nothing(tmp_path):
+    path = tmp_path / "d.sqlite"
+    _ledger_before_the_groups_name_a_repository(path)
+    once = open_ledger(path)
+    tables = ("board_issue_groups", "board_repository_clones", "boards")
+    first = [_rows(once, f"SELECT * FROM {t}") for t in tables]
+    shape, version = _rows(once, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"), once.version
+    del once
+    twice = open_ledger(path)
+    assert (twice.version, _rows(twice, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")) == (version, shape)
+    assert [_rows(twice, f"SELECT * FROM {t}") for t in tables] == first
+
+
+def test_a_failing_group_repository_migration_leaves_the_file_at_the_version_before(tmp_path):
+    path = tmp_path / "d.sqlite"
+    before = MIGRATIONS.index(board_brick.SCHEMA_V13)
+    _ledger_before_the_groups_name_a_repository(path)
+    with pytest.raises(sqlite3.Error):
+        Ledger(path, (*MIGRATIONS[:before], board_brick.SCHEMA_V13 + " BOGUS;"))
+    after = Ledger(path, MIGRATIONS[:before])
+    assert after.version == before
+    assert [r[1] for r in after.db.execute("PRAGMA table_info(board_issue_groups)").fetchall()] == [
+        "board", "id", "label", "state", "assignee", "milestone", "status",
+    ]  # fmt: skip
+    assert len(_rows(after, GROUP_FIELDS)) == 3
 
 
 def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):
