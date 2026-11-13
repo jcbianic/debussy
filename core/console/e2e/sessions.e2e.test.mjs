@@ -190,8 +190,10 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // Organisation and Observabilité (the Sessions are a tab of the latter); a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Organisation", "Observabilité"]);
+  // two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
+  assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
+  assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Gérer les boards", "Organisation", "Observabilité", "Instance Master"]);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
   // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
@@ -261,6 +263,37 @@ test("the old address of a session leads to its page, its tab kept; `g s` and th
   await page.keyboard.press("g");
   await page.keyboard.press("s");   // go.sessions, its id and its keys kept by the tab that moved
   await page.waitForURL(`${BASE}/observability/sessions`);
+});
+
+test("« Gérer les boards » goes to the boards' page; the Instance Master, to the instance's sessions by `g m`, and is never the current page", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.locator("[data-test=nav-boards]").click();
+  await page.waitForURL(`${BASE}/instance/boards`);
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();   // the keyboard is bound by the client: a key before the page is hydrated goes nowhere
+  await page.keyboard.press("g");
+  await page.keyboard.press("m");
+  await page.waitForURL(`${BASE}/instance#instance-sessions`);
+  await page.locator("[data-test=instance-sessions]").waitFor();
+  await page.locator("[data-test=nav-instance][aria-current=page]").waitFor();   // the Instance at the foot is the current page…
+  assert.equal(await page.locator("[data-test=nav-instance-master]").getAttribute("aria-current"), null);   // …the Master, which goes to the same page, never
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=nav-instance][aria-current=page]").waitFor();
+  assert.equal(await page.locator("[data-test=nav-instance-master]").getAttribute("aria-current"), null);   // by its path alone, as the link of the foot
+});
+
+test("folded, the sidebar keeps its section headers in the page, drawn as a rule", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.getByRole("button", { name: "Replier la barre" }).click();
+  await page.waitForSelector("#rail[data-collapsed]");
+  const h = page.locator("[data-test=nav-section-operation]");
+  assert.equal(await h.count(), 1);
+  assert.equal(await h.textContent(), "Opération");   // for a screen reader
+  assert.equal(await h.evaluate((e) => getComputedStyle(e).height), "1px");
+  await page.getByRole("button", { name: "Déplier la barre" }).click();   // unfolded again: what the next cases expect
+  await page.waitForSelector("#rail:not([data-collapsed])");
 });
 
 test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {

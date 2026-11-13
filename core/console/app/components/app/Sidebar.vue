@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// The V2 sidebar (brand, fold, navigation, and at its foot the `foot` slot: the instance, the account, the appearance). Presenter: the entries come from the bricks
+// The V2 sidebar (brand, fold, navigation in sections, each under its header, and at its foot the `foot` slot: the instance, the account, the appearance). Presenter: the sections come from the bricks
 // through the layout, the fold and drawer state too, the brand (whom the console runs for: its name, its logo, Debussy's when it has none
 // or it does not load) and `tag`, a word set on the brand (a dev instance: « dev »); it only emits `toggle` (fold, unfold) and `close`
 // (close the drawer). `foldKeys`: the shortcut that folds it, as the keymap binds it (app/utils/keys.ts).
-const props = defineProps<{ items: NavItem[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string; foldKeys?: string[] }>();
+const props = defineProps<{ sections: NavSection[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string; foldKeys?: string[] }>();
 defineEmits<{ toggle: []; close: []; resume: [id: string] }>();
 const broken = ref(false);
 watch(() => props.brand.logo, () => { broken.value = false; });
@@ -28,11 +28,14 @@ watch(() => props.brand.logo, () => { broken.value = false; });
     </div>
 
     <nav class="rail__nav" aria-label="Navigation">
-      <template v-for="item in items" :key="item.id">
-        <p v-if="item.heading && !collapsed" class="rail__heading" :data-test="`nav-${item.id}-heading`">{{ item.heading }}</p>
-        <hr v-else-if="item.heading || item.divider" class="rail__divider" :data-test="`nav-${item.id}-divider`">
-        <AppRailLink :item="item" :path="path" :collapsed="collapsed" @resume="$emit('resume', $event)" />
-      </template>
+      <section v-for="section in sections" :key="section.id" class="rail__group">
+        <h2 class="rail__section" :data-test="`nav-section-${section.id}`">{{ section.label }}</h2>
+        <template v-for="item in section.items" :key="item.id">
+          <p v-if="item.heading && !collapsed" class="rail__heading" :data-test="`nav-${item.id}-heading`">{{ item.heading }}</p>
+          <hr v-else-if="item.heading || item.divider" class="rail__divider" :data-test="`nav-${item.id}-divider`">
+          <AppRailLink :item="item" :path="path" :collapsed="collapsed" @resume="$emit('resume', $event)" />
+        </template>
+      </section>
     </nav>
 
     <div v-if="$slots.foot" class="rail__foot"><slot name="foot" /></div>
