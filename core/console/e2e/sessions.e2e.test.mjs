@@ -2494,6 +2494,31 @@ test("a text artifact opens on a page of its own, from its version's button or b
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+test("a line of a text artifact is commented from the margin of its page, queued then sent in one batch, and u leads back to the card", async () => {
+  const id = await prototypeCard("Un texte commenté ligne à ligne");
+  const note = join(tmp, "lignes.txt");
+  writeFileSync(note, "un\ndeux\ntrois\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);
+  const row = page.locator("[data-test=source-row]", { hasText: "deux" });
+  await row.waitFor();
+  assert.equal(await page.locator("[data-test=source-row]").count(), 3);
+  await row.locator("[data-test=source-add]").click({ force: true });   // the « + » shows on hover
+  await page.fill("[data-test=source-composer] textarea", "Pourquoi deux ?");
+  await page.click("[data-test=source-queue]");
+  await page.locator("[data-test=card-queued]", { hasText: "Pourquoi deux ?" }).waitFor();   // queued, in the rail: nothing sent yet
+  assert.equal((await (await gateway(`/cards/${id}`)).json()).journal.filter((j) => j.kind === "comment").length, 0);
+  await page.click("[data-test=card-queue-send]");
+  await page.locator("[data-test=source-note-sent]", { hasText: "Pourquoi deux ?" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-queued]").count(), 0);
+  const { journal } = await (await gateway(`/cards/${id}`)).json();
+  assert.equal(journal.filter((j) => j.kind === "comment").length, 1);
+  await page.keyboard.press("u");
+  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("what a prototype proposes is written only when the Director sends it: a choice answers its questionnaire, a note is a line of the journal; what the page did not ask for is ignored", async () => {
   const id = await prototypeCard("Un prototype à trois variantes");
   const questions = join(tmp, "variantes.toml");
