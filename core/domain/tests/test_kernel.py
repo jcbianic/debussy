@@ -245,3 +245,18 @@ def test_a_name_is_cut_to_its_last_eighty_characters(tmp_path):
     source.write_text("x")
     name = media.keep(1, source)
     assert name.split("-", 1)[1] == ("x" * 77 + ".md")  # NAME_MAX, the end of the name (its extension) kept
+
+
+def test_media_drops_only_a_file_of_its_own_key_never_a_path_that_leaves_it(tmp_path):
+    media = Media(tmp_path / "media")
+    kept = media.write(1, "a.md", b"x")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("x")
+    for name in ("", "..", "../outside.txt", "../../outside.txt", "sub/a.md", kept + "/.."):
+        with pytest.raises(DomainError) as e:
+            media.drop(1, name)
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "FILE")
+    assert outside.exists() and media.path(1, kept).exists()
+    media.drop(1, kept)
+    media.drop(1, kept)  # already gone: nothing to say
+    assert not media.path(1, kept).exists()

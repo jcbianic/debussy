@@ -16,6 +16,14 @@ test("a type's versions are drawn the newest first and open, each with the decis
   assert.equal(find("[data-test=card-version-1] blockquote")!.textContent, "Garde le tri actuel.");
 });
 
+test("a file pruned away is named and no link or image leads to it", async () => {
+  const gone = { ...FRAMING, versions: [{ ...FRAMING.versions[0]!, deposits: [{ ...FRAMING.versions[0]!.deposits[0]!, pruned: true }] }, FRAMING.versions[1]!] };
+  const { find } = await mount(Versions, { shelf: gone, card: 1, texts: { 5: "# Cadrage v2" } });
+  assert.match(find("[data-test=card-version-1] [data-test=card-file-pruned]")!.textContent!, /cadrage\.md · fichier retiré/);
+  assert.equal(find("[data-test=card-version-1] a"), null);
+  assert.ok(find("[data-test=card-version-2] a"));   // the last version is whole
+});
+
 test("the current version says a decision awaits on it; an image is drawn; every file opens", async () => {
   const { find, findAll } = await mount(Versions, { shelf: DEMO, card: 1, texts: {} });
   assert.match(find("[data-test=card-version-1] summary")!.textContent!, /2 fichiers.*décision attendue/);

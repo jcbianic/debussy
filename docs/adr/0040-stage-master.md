@@ -36,6 +36,13 @@ revient repart de zéro. Sans `master`, un `master_after` est refusé (`states[i
 archiviste, agent de l'instance, qui fait le post-mortem d'une carte restée sept jours à un état de fin puis l'archive ; le core ne
 fournit aucun archiviste.
 
+## Amendement (carte 63, ADR 0055) : l'instance déclare l'archiviste, qui tient le poste des états de fin
+
+Le core ne fournit toujours aucun archiviste : c'est l'instance qui le déclare (`[archive] agent`, un agent de la fonction
+`stage-master`). Ce qui change : quand l'instance le demande, cet agent tient d'office le poste de stage master des états de fin des
+boards qui n'y nomment pas le leur, avec le délai `[archive] after` (jusqu'à 365 jours, plus que `master_after`). Un état qui nomme
+son `master` garde le sien.
+
 ## Ce qui n'est pas décidé
 
 Réagir à la sortie d'un état, au dépôt d'un artefact ou à une décision ; plusieurs stage masters pour un état ; la pastille du stage

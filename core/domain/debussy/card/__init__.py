@@ -40,6 +40,8 @@ another brick, an extension):
     cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
+    cards.recap("12", "Ce qui a été fait…", caller)    # a finished card's recap: those words, then the figures Debussy computes, kept in the runtime
+    cards.recap_of("12")                           # the last recap written, or None
 
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
@@ -47,7 +49,7 @@ another brick, an extension):
     SCHEMA_V1…SCHEMA_V11               its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
-folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables),
+folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished card keeps of itself, pure), store.py (its tables),
 service.py (`Cards`; its artifacts' files are kept by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -96,6 +98,8 @@ from debussy.card.views import (
     Decided,
     JournalPage,
     NewCard,
+    Pruned,
+    RecapView,
     Released,
     ReviewComment,
     Reviewed,
@@ -175,6 +179,8 @@ __all__ = [
     "Decided",
     "JournalPage",
     "NewCard",
+    "Pruned",
+    "RecapView",
     "Released",
     "ReviewComment",
     "Reviewed",
