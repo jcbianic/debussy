@@ -1,4 +1,4 @@
-// The text fields an extension's console layer may act on (ADR 0056, D11), without Vue or Nuxt: which field is one, the one being typed
+// The text fields an extension's console layer may act on (ADR 0057, D11), without Vue or Nuxt: which field is one, the one being typed
 // in (`trackActiveField`), and writing into it so that whoever binds it (`v-model`, Nuxt UI's UInput and UTextarea) follows. A field says it is
 // none by a mark, `data-no-dictate`, on itself or on what holds it; a field of another type (password, file, number, date…) is none.
 // Tested by `pnpm test`.

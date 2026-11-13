@@ -1,4 +1,4 @@
-// What an extension's console layer draws over the page, outside any component of Debussy (ADR 0056, D11): the layer's plugin gives a
+// What an extension's console layer draws over the page, outside any component of Debussy (ADR 0057, D11): the layer's plugin gives a
 // component (`provideOverlay`), the layout draws each one once, in the browser only (what floats near a field has nothing to say to the
 // server). Without a layer that gives one, nothing is drawn.
 import type { Component } from "vue";

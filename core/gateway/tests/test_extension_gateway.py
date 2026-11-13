@@ -1,4 +1,4 @@
-"""An extension adds a route to the gateway and its input limits to /limits, only while it is loaded, behind the Director's door (ADR 0056)."""
+"""An extension adds a route to the gateway and its input limits to /limits, only while it is loaded, behind the Director's door (ADR 0057)."""
 
 from types import SimpleNamespace
 

@@ -1,4 +1,4 @@
-# ADR 0056 — Les extensions : déclarées par l'instance, découvertes par point d'entrée, jamais nommées par le core
+# ADR 0057 — Les extensions : déclarées par l'instance, découvertes par point d'entrée, jamais nommées par le core
 
 **Statut** : proposé (2026-11-13), carte 51 « Extensions Voix », tranches 1 (le modèle d'extension côté Python), 2 (une route de passerelle) et 3 (la console). **Les décisions D1 à
 D12 sont à confirmer par le Directeur** : le cadrage les donnait « à confirmer ». Les tranches suivantes (une route, une couche de la
