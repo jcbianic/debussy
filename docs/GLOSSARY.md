@@ -304,6 +304,12 @@ new one, its agent drawn again. The one that leaves writes its **handover** in i
 next. A conversation of a board's master is one (ADR 0039, 0042). French: *relève*, *passation*.
 _Avoid_: Shift, rotation (the whole of them), term
 
+**Recap**:
+What a finished card keeps of itself: the words its archivist wrote, then the figures Debussy computed (cost, time, runs, artifacts),
+a file of the runtime and of no repository; the last one written stands (ADR 0055). Not the **handover** of a relief, which is a
+master's memory for its successor. French: *récap*.
+_Avoid_: Summary, report, post-mortem (what the archivist does, not what is kept)
+
 **Threshold**:
 How full a session's context may get before its assignment is relieved or starts a new session, as a share of its model's context
 window: the instance's, a model's over it, a post's over both (ADR 0042). French: *seuil*.
@@ -351,11 +357,11 @@ _Avoid_: Gauge (what draws it), health
 ### Cards
 
 **Card**:
-A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on and its
+A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its orchestrator may change, and a brief), the **board** it sits on and its
 **type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), the **issue** it was **armed** from, if any (fixed), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
-`card-<n>` exists (in the clone of each, ADR 0055): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
+`card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
@@ -370,7 +376,7 @@ _Avoid_: Permission, scope, sandbox
 
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
-card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
+card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, renamed, state,
 archived, unarchived, artifact, decision, reply, progress), written by its verbs, and those its card type declares (a phase, a question…),
 written through one verb, by the authors the type allows (ADR 0022, 0023, 0025). A kind may **answer** another (`answers`): a line of the
 kind it answers is a **waiting line**, until a line of a kind that answers it names it by its place in the journal (ADR 0024). A lane has
@@ -607,7 +613,7 @@ journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a s
 _Avoid_: Demand, ticket, task
 
 **Issue group**:
-Issues of one of a board's repositories on GitHub (the default one unless the group names another, ADR 0055), named in advance by their filters: their state (open, closed or both), whom they are
+Issues of one of a board's repositories on GitHub (the default one unless the group names another, ADR 0056), named in advance by their filters: their state (open, closed or both), whom they are
 assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this
 machine's, never in its file; a group on a repository the file no longer declares is refused when read, never read on another. A card is **armed** from one of their issues, one at a time. GitHub is read when the group is shown,
 through the `gh` of the host, logged in there; Debussy keeps neither a token nor an issue (ADR 0029). French: *groupe d'issues*.
@@ -622,12 +628,12 @@ _Avoid_: Import, sync, Go, launch
 **Clone**:
 A git copy of one of a board's repositories on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a
 path of that machine, kept in the ledger by repository, not in the board's file), or made by Debussy in the instance's runtime:
-`<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0055).
+`<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0056).
 French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
 
 **Repository**:
-A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0055): an **id** (a word, unique in the board),
+A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),
 its `owner/name`, a **role** (what is found in it, one line, for the agents) and whether it is the board's default one. The **default
 repository** is the one a board's cards move forward first, its lanes' and the one meant when none is named: exactly one when the file declares
 any, else the instance's **Product**. The others are its **connected repositories**: a card's orchestrator is told where each one's clone is, and its diff reads the branch `card-<n>` in each clone that is there. The former `[board] repository = "owner/name"` is

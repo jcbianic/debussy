@@ -4,10 +4,10 @@
 // its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its orchestrator, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
-import type { CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost } from "../../utils/cards";
+import type { CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; cost?: CardCost | null; chat?: Chat | null; tree?: Tree | null;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null;
   telling?: boolean; told?: string; unread?: boolean;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -34,6 +34,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
 <template>
   <div class="card-dash" data-test="card-dashboard">
     <BaseClamp v-if="detail.card.brief" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></BaseClamp>
+    <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
     <p class="card-totals num" data-test="card-totals">
       <span>Temps <b>{{ lasting(age) }}</b></span>

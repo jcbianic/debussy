@@ -2,7 +2,7 @@
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
 import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWaitingLine } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], pruned: false, ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
@@ -72,7 +72,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
     { stage: "frame", label: "Cadrage", status: "visited", seconds: 60, steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "ship", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
   ],
-  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [],
+  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], recapped_at: "",
   ...more,
 });
 

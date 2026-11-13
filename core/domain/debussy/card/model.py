@@ -32,11 +32,32 @@ from debussy.kernel.text import TITLE_MAX, checked_title
 
 # what the core writes, by its verbs
 type EntryKind = Literal[
-    "created", "type", "state", "archived", "unarchived", "artifact", "decision", "demand", "reply", "closing", "comment", "progress"
+    "created",
+    "type",
+    "renamed",
+    "state",
+    "archived",
+    "unarchived",
+    "recap",
+    "pruned",
+    "artifact",
+    "decision",
+    "demand",
+    "reply",
+    "closing",
+    "comment",
+    "progress",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
-LIFE: tuple[EntryKind, ...] = ("created", "archived", "unarchived")  # lines of its life, not of its work: no intervention
+LIFE: tuple[EntryKind, ...] = (
+    "created",
+    "renamed",
+    "archived",
+    "unarchived",
+    "recap",
+    "pruned",
+)  # lines of its life, not of its work: no intervention
 
 
 @dataclass(frozen=True)
@@ -524,7 +545,7 @@ class Cloned(Protocol):
 
 
 def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
-    """What an orchestrator is told of the repositories of its card's board, when it has several (ADR 0055): where each one's clone is,
+    """What an orchestrator is told of the repositories of its card's board, when it has several (ADR 0056): where each one's clone is,
     and that its branch and worktree are made in the clone concerned. Empty for one repository: its brief is what it always was."""
     if len(repositories) < 2:
         return ""

@@ -494,7 +494,7 @@ def repository_access(source: str) -> list[str]:
 
 
 def test_the_lane_reads_no_repository_so_that_a_lane_on_several_stays_open():
-    """ADR 0055, D4: a lane and its branch live in the board's default repository, which its board names; the Lane brick never reads one
+    """ADR 0056, D4: a lane and its branch live in the board's default repository, which its board names; the Lane brick never reads one
     (nor a clone), so that lanes on several repositories (a branch of the same name in each) can come without undoing anything here."""
     files = sorted((DOMAIN / "lane").rglob("*.py"))
     assert {p.name for p in files} >= {"model.py", "service.py", "store.py", "views.py"}

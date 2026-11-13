@@ -148,7 +148,7 @@ def test_each_card_draws_its_orchestrator_among_the_agents_of_its_types_post_by_
     assert world.cards.get(first).orchestrator.role == "poulenc"
 
 
-BRIEF_BEFORE_ADR_0055 = "## Le board « Auto » (`auto`)\n\nAu début de ton assignation, oriente-toi avec deux commandes :\n- `debussy board show --id auto --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;\n- `debussy board show --id auto --card-type work` : le type de ta carte (`work`), ce qu'elle porte et ce que prend son journal.\n\n## Ta carte : 1 « Un tableau »\nUne page.\n\n## Comment la faire avancer\n- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id 1`.\n- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id 1 --type <type>`.\n- Déposer des captures (le manifeste TOML, un `[[shots]]` par image, et les images ; la version est le commit de la branche de la carte, à commiter avant) : `debussy card artifact --id 1 --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image : `key`, `description`, `side`).\n- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id 1 --decision <id> --option <id> [--note …]`.\n- Écrire à son journal, d'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id 1 --kind <genre> [--to <n>] \"…\"` ; un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).\n- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.\n- La déplacer : `debussy card state --id 1 --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.\n- Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id 1 \"…\"` ; le Directeur le lit sur le board.\nUne décision que prend quelqu'un d'autre t'est dite par un message ; une option qui n'est pas verte ne déplace rien : lis sa note, ramène la carte où il faut et refais ce qu'il faut."
+BRIEF_BEFORE_ADR_0056 = "## Le board « Auto » (`auto`)\n\nAu début de ton assignation, oriente-toi avec deux commandes :\n- `debussy board show --id auto --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;\n- `debussy board show --id auto --card-type work` : le type de ta carte (`work`), ce qu'elle porte et ce que prend son journal.\n\n## Ta carte : 1 « Un tableau »\nUne page.\n\n## Comment la faire avancer\n- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id 1`.\n- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id 1 --type <type>`.\n- Déposer des captures (le manifeste TOML, un `[[shots]]` par image, et les images ; la version est le commit de la branche de la carte, à commiter avant) : `debussy card artifact --id 1 --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image : `key`, `description`, `side`).\n- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id 1 --decision <id> --option <id> [--note …]`.\n- Écrire à son journal, d'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id 1 --kind <genre> [--to <n>] \"…\"` ; un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).\n- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.\n- La déplacer : `debussy card state --id 1 --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.\n- Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id 1 \"…\"` ; le Directeur le lit sur le board.\nUne décision que prend quelqu'un d'autre t'est dite par un message ; une option qui n'est pas verte ne déplace rien : lis sa note, ramène la carte où il faut et refais ce qu'il faut."
 
 
 APP_API = (
@@ -163,7 +163,7 @@ def test_a_board_with_one_repository_gives_its_orchestrator_the_same_brief_as_be
     world.define("auto", AUTO + repositories)
     c = new(world)
     [first] = world.sessions.get(f"card-{c}").messages
-    assert first.body == BRIEF_BEFORE_ADR_0055
+    assert first.body == BRIEF_BEFORE_ADR_0056
 
 
 def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
@@ -520,3 +520,16 @@ def test_files_alone_go_to_the_orchestrator_and_the_text_is_not_asked(auto):
     told = auto.cards.tell(c, "", files=[file])
     [view] = auto.sessions.get(told.session).messages[-1].files
     assert auto.sessions.attachment(told.session, view.name).read_bytes() == b"\x89PNG"
+
+
+def test_the_orchestrator_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
+    c = new(auto)
+    before = auto.cards.get(c).orchestrator
+    assert before is not None
+    auto.cards.rename(c, "Un tableau précis", Caller("session", before.id))  # by itself: not told
+    assert not any("renommée" in m.body for m in auto.sessions.get("card-1").messages)
+    auto.cards.rename(c, "Un autre titre")  # by the Director: told
+    assert "Ta carte 1 a été renommée : « Un tableau précis » devient « Un autre titre »." in auto.sessions.get("card-1").messages[-1].body
+    after = auto.cards.get(c).orchestrator
+    assert after is not None and (after.name, after.id) == (before.name, before.id)
+    assert [s.id for s in auto.cards.get(c).sessions] == [before.id]

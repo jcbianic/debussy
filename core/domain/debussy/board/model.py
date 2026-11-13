@@ -69,9 +69,12 @@ SESSION_ONLY = "session"  # a journal kind's `by`: a session only
 CORE_KINDS = (
     "created",
     "type",
+    "renamed",
     "state",
     "archived",
     "unarchived",
+    "recap",
+    "pruned",
     "artifact",
     "decision",
     "demand",

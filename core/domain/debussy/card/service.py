@@ -46,6 +46,9 @@ its verbs:
                                 and family, by phase; each adding up to its total; from the ledger alone
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
                                 (work, the Director's wait, the system), what happened in each; from the ledger alone
+  recap(key, text, caller)      what a finished or archived card keeps of itself: the words, then the figures Debussy computes from its
+                                timeline and journal, a file of the media (the runtime, no repository), a line `recap` in the journal
+  recap_of(key)                 the last recap, its file read apart from `get` (which polls); None when there is none
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
                                 last lines, as a person reads them
   works(agent)                  the work of each orchestrator post an agent holds (ADR 0042, D9): a card type of a board, its holders,
@@ -93,7 +96,7 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
-from debussy.card import git, patch
+from debussy.card import git, patch, prune, recap
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import stats as st
@@ -139,6 +142,8 @@ from debussy.card.views import (
     LinkState,
     NewCard,
     PlacedCard,
+    Pruned,
+    RecapView,
     Released,
     ReviewComment,
     Reviewed,
@@ -163,6 +168,8 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
+ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
+RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 
 
@@ -273,6 +280,22 @@ class Cards:
         self._tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
 
+    def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
+        """The card's title becomes `title`, one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
+        `created` line is never rewritten. The title is a label: nothing is derived from it. Told to its orchestrator, unless it renamed it."""
+        self._own(key, caller)
+        title = checked_title(title, required=True)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            if c.title == title:
+                return self._view(c)
+            at = self._clock()
+            self._store.set_title(c.id, title, at)
+            self._store.write(Entry(c.id, at, caller, "renamed", title, data={"from": c.title}, state=c.state))
+            old, c = c.title, self._need(key)
+        self._tell_orchestrator(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
+        return self._view(c)
+
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
         Idempotent: the first archiving stays. Nothing is stopped: its assignments and their sessions stay its own."""
@@ -296,6 +319,74 @@ class Cards:
                 self._store.archive(c.id, None, at)
                 self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
+
+    def recap(self, key: str, text: str, caller: Caller = DIRECTOR) -> RecapView:
+        """The recap of a finished (or archived) card, written: `text`, then the figures Debussy computes (`card.recap`), kept in the
+        media, which lives in the runtime and in no repository; a line `recap` of the journal says who and when, with its first line. Each
+        one is kept, the last one stands. Read the figures and write the file with the lock released."""
+        self._own(key, caller)
+        words = checked_text(text)
+        if len(words) > RECAP_MAX:
+            raise invalid("RECAP", f"un récap d'au plus {RECAP_MAX} caractères, pas {len(words)}")
+        with self._lock:
+            c = self._need(key)
+            journal = self._store.journal(c.id)
+            rules = self._rules(c)
+        if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
+            raise refused("NOT_FINISHED", f"carte {c.id} en cours : un récap se garde d'une carte finie, ou archivée")
+        rendered = recap.render(words, recap.figures(self.timeline(key), journal))
+        kept = self._media.write(c.id, "recap.md", rendered.encode())
+        first = clipped_title(words.lstrip().splitlines()[0].lstrip("#")) or "récap"
+        try:
+            with self._lock, self._store.transaction():
+                c = self._need(key)
+                line = self._store.write(Entry(c.id, self._clock(), caller, "recap", first, data={"file": kept}, state=c.state))
+        except BaseException:
+            self._media.drop(c.id, kept)
+            raise
+        return RecapView.of(c.id, rendered, line, self._names([caller]))
+
+    def prune(self, key: str, caller: Caller = DIRECTOR) -> Pruned:
+        """The files of the card's earlier versions dropped, each type of artifact keeping its last version (`card.prune`: a link has no
+        file, and a deposit the Director commented is kept). Irreversible, so it takes a card finished or archived, and its recap. A line
+        `pruned` of the journal says which, by whom and when; pruning again drops nothing and writes nothing. The files go once the line
+        is written, the lock released. A gesture free of the instance's `[archive] prune`, which only says whether the archivist is told
+        to do it by itself (ADR 0056, D4)."""
+        self._own(key, caller)
+        with self._lock, self._store.transaction():
+            c = self._need(key)
+            journal = self._store.journal(c.id)
+            rules = self._rules(c)
+            if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
+                raise refused("NOT_FINISHED", f"carte {c.id} en cours : on n'élague que les artefacts d'une carte finie, ou archivée")
+            if _last_recap(journal) is None:
+                raise refused(
+                    "NO_RECAP", f"carte {c.id} sans récap : il se garde d'abord (`debussy card recap`), l'élagage ne se défait pas"
+                )
+            words = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
+            plan = prune.droppable([t for g in j.groups(journal, words, {}) for t in g.types])
+            files = {e.id: j.deposited(e).file for e in journal if e.kind == "artifact"}
+            if plan.dropped:
+                text = f"{len(plan.dropped)} fichier{'s' * (len(plan.dropped) > 1)} retiré{'s' * (len(plan.dropped) > 1)}"
+                text += f", {len(plan.kept)} gardé{'s' * (len(plan.kept) > 1)} : commenté{'s' * (len(plan.kept) > 1)}" if plan.kept else ""
+                data = {"lines": ",".join(map(str, plan.dropped))}
+                self._store.write(Entry(c.id, self._clock(), caller, "pruned", text, data=data, state=c.state))
+        for n in plan.dropped:
+            self._media.drop(c.id, files[n])
+        return Pruned(card=c.id, dropped=plan.dropped, kept=plan.kept)
+
+    def recap_of(self, key: str) -> RecapView | None:
+        """The last recap written to the card, its file read now (apart from `get`, which polls: a file); None when it has none. Its file
+        gone is not found, as an artifact's is."""
+        with self._lock:
+            c = self._need(key)
+            line = _last_recap(self._store.journal(c.id))
+        if line is None:
+            return None
+        path = self._media.path(c.id, line.data["file"])
+        if not path.is_file():
+            raise not_found("RECAP", f"carte {c.id} : le fichier du récap n'est plus là ({path})")
+        return RecapView.of(c.id, _text(path), line, self._names([line.actor]))
 
     def deposit(
         self,
@@ -750,6 +841,7 @@ class Cards:
             since=j.since(journal),
             groups=j.groups(journal, w, names, awaited),
             waited=j.waited(journal, w),
+            recapped_at=last.at if (last := _last_recap(journal)) else "",
         )
 
     def diff(self, key: str) -> CardDiff:
@@ -771,8 +863,11 @@ class Cards:
         with self._lock:
             c = self._need(key)
             e = self._store.entry(c.id, int(n)) if n.isdigit() else None
+            gone = j.pruned(self._store.journal(c.id))
         if e is None or e.kind != "artifact":
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n!r}")
+        if e.id in gone:
+            raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} a été retiré par l'élagage")
         if not (file := j.deposited(e).file):
             raise not_found("ARTIFACT", f"carte {c.id} : l'artefact {n} est un lien, pas un fichier")
         path = self._media.path(c.id, file)
@@ -917,6 +1012,7 @@ class Cards:
         opens its card (ADR 0041). A board that has cards or declares routines is passed over. Idempotent."""
         started: list[int] = []
         opened: list[int] = []
+        archivable = ARCHIVED_PER_PASS  # what is left of this pass for the archivist, across the boards
         with self._lock:
             boards = self._store.boards()
         for board in sorted({*boards, *self._boards.routined()}):
@@ -930,7 +1026,7 @@ class Cards:
                     started.append(id)
             opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
-            self._stage(board, engine("sweep"))
+            archivable -= self._stage(board, engine("sweep"), archivable)
             self._wakes(board, engine("sweep"))
             self._watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
@@ -1382,20 +1478,24 @@ class Cards:
                         with self._lock:
                             self._store.set_in_line(id, None)
 
-    def _stage(self, board: str, caller: Caller) -> None:
+    def _stage(self, board: str, caller: Caller, archivable: int = ARCHIVED_PER_PASS) -> int:
         """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
-        agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that long). A message, never a barrier; one that could not be told (the
-        pause) is told by a later pass."""
+        agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that
+        long). A final state that names none has the instance's archivist (ADR 0056), told at most `archivable` cards; how many it was told.
+        A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
             rules = self._boards.rules(board)
         except DomainError:
-            return
+            return 0
+        archived = 0
         with self._lock:
             live = self._store.listed(board=board)
             told = self._store.stage_told(c.id for c in live)
         for c in sorted(live, key=lambda c: (c.state_at, c.id)):
             o = rules.cards.stage(c.state)
             if o is None or told.get(c.id) == (c.state, c.state_at) or (o.after and shifted(c.state_at, o.after * 60) > self._clock()):
+                continue
+            if o.archiving and archived >= archivable:
                 continue
             with self._lock:
                 came = [e.text for e in self._store.journal(c.id) if e.kind == "state"]
@@ -1408,14 +1508,18 @@ class Cards:
             if not self._tell_agent(
                 board,
                 f"stage-{board}-{c.state}",
-                f"Stage master de l'état {c.state} du board {board}",
-                f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
+                f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}",
+                _archiving(c, rules.cards.outcome(c.state), o.pruning)
+                if o.archiving
+                else f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
                 o,
                 caller,
             ):
                 continue
+            archived += o.archiving
             with self._lock:
                 self._store.set_stage_told(c.id, (c.state, c.state_at))
+        return archived
 
     def _wakes(self, board: str, caller: Caller) -> None:
         """Each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is told
@@ -1664,6 +1768,29 @@ class Cards:
 
 
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
+
+
+def _archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
+    """What the archivist is told of a card that stayed at a final state: the card, and what to do, in order (ADR 0056): read, recap,
+    prune when the instance asks (it needs the recap), archive."""
+    how = "livrée" if outcome == "success" else "fermée sans être livrée"
+    steps = [
+        f"relis-la : `debussy card show --id {c.id}` et `debussy card timeline --id {c.id}`",
+        "écris son récap (ce qui a été demandé, fait, ce qui a surpris, ce qui se retient) dans un fichier, puis"
+        f" `debussy card recap --id {c.id} --file <fichier>` : Debussy y ajoute ses chiffres, n'en écris aucun",
+    ]
+    if pruning:
+        steps.append(
+            f"élague ses artefacts : `debussy card prune --id {c.id}` (seule la dernière version de chaque type garde son fichier)"
+        )
+    steps.append(f'archive-la : `debussy card archive --id {c.id} --reason "<pourquoi>"`')
+    head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}. À toi de la ranger :"
+    return "\n".join([head, *(f"{n}. {s}" + (" ;" if n < len(steps) else ".") for n, s in enumerate(steps, 1))])
+
+
+def _last_recap(journal: Sequence[Entry]) -> Entry | None:
+    """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
+    return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
 
 
 def _head(file: Path, size: int = 12) -> bytes:

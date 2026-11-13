@@ -43,9 +43,10 @@ const modes = computed(() => [
 ]);
 const SWEEP_WHY = "Le balayage a besoin des deux côtés : il manque l'avant ou l'après de cette clé et de cette config.";
 /** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
+const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (shot && !shot.pruned ? shot : null);   // a file pruned away is no image to draw
 const panes = computed(() => shown.value === "commits"
-  ? [{ ...SIDES[0], label: versionLabel(other.value), shot: before.value?.[side.value] ?? null }, { ...SIDES[1], label: versionLabel(current.value), shot: proof.value?.[side.value] ?? null }]
-  : SIDES.map((s) => ({ ...s, shot: proof.value?.[s.id] ?? null })));
+  ? [{ ...SIDES[0], label: versionLabel(other.value), shot: kept(before.value?.[side.value]) }, { ...SIDES[1], label: versionLabel(current.value), shot: kept(proof.value?.[side.value]) }]
+  : SIDES.map((s) => ({ ...s, shot: kept(proof.value?.[s.id]) })));
 const paired = (k: { proofs: readonly CardProof[] }) => cardProofsPaired(k.proofs);
 
 function versionLabel(v?: CardVersion) {

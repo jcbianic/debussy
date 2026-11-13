@@ -1770,6 +1770,11 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);   // the newest first, titled by its subject
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
+  // The header's pill, on a page loaded cold with subjects: the server drew the master, and the browser hydrated onto it (it once drew « Agent »).
+  await page.reload();
+  const master = page.locator("[data-test=master-name]");
+  await master.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
+  assert.notEqual((await master.textContent())?.trim(), "Agent");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
@@ -1798,7 +1803,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await expected(422, "/api/instance/shortcuts");
   // a session of the instance on its shortcuts: told the console's commands and their keys, then what the Director writes
   await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
-  await page.getByRole("button", { name: "Ouvrir la session" }).click();
+  await page.locator("[data-test=shortcuts-ask]").press("Enter");   // Enter sends a brief too
   await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);
   await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
   await said("g p pour le board produit").first().waitFor();
@@ -3027,6 +3032,175 @@ test("a board of two repositories: its second is cloned, a group reads it, and a
   assert.equal(shown.length, 2);
   assert.match(shown[0], /^a\.py/);
   assert.match(shown[1], /^x\.py\s+api\/src/);   // the console says a file, then its folder: the second repository's id leads it
+});
+
+test("a card is renamed in place from its header; the shortcut letters are text there, and Escape leaves the title as it was", async () => {
+  const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une idée vague", board: "self" }) });
+  assert.equal(made.status, 201);
+  const { id } = await made.json();
+  await page.goto(`${BASE}/boards/self/cards/${id}`);
+  const edit = page.locator("[data-test=card-title-edit]");
+  const field = page.locator("[data-test=card-title-field]");
+  const renamed = () => page.locator("[data-test=card-journal] li", { hasText: "a renommé la carte" });
+  await edit.waitFor();
+  // the heading's name, with the pencil in it (what a screen reader reads)
+  assert.equal(await page.getByRole("heading", { level: 1, name: "Une idée vague Renommer la carte" }).count(), 1);
+  await edit.click();
+  assert.ok(await field.evaluate((el) => el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length));
+  await page.keyboard.type("c/?gu Un titre précis");   // « c » new card, « / » search, « ? » the palette, « g » then « u »: letters here
+  assert.equal(await field.inputValue(), "c/?gu Un titre précis");
+  assert.equal(await page.locator("[data-test=palette], [data-test=board-new-card]").count(), 0);
+  await page.keyboard.press("Escape");   // leaves it as it was: nothing written
+  await edit.waitFor();
+  assert.ok(await edit.evaluate((el) => el === document.activeElement), "the focus is back on the pencil");
+  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Une idée vague");
+  assert.equal(await renamed().count(), 0);
+  await edit.click();
+  await field.fill("Un titre précis");
+  await page.keyboard.press("Enter");
+  await edit.waitFor();   // the editor closed: the send went through
+  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Un titre précis");
+  await renamed().first().waitFor();
+  await page.reload();
+  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Un titre précis");
+  assert.equal(await renamed().count(), 1);
+  await page.goto(`${BASE}/boards/self`);
+  await page.locator("[data-test=board-card]", { hasText: "Un titre précis" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une idée vague" }).count(), 0);
+  await page.goto(`${BASE}/boards/self/cards/${id}`);   // a refusal keeps the editor open, with its why and the text
+  await edit.click();
+  await field.fill("   ");
+  await page.keyboard.press("Enter");
+  await edit.waitFor();   // empty: nothing sent, closed as a cancel
+  await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });
+  await page.reload();
+  await page.locator("[data-test=card-archived]").waitFor();
+  assert.equal(await edit.count(), 0, "an archived card has no pencil");
+});
+
+test("on a 560 px window the send button of the session page and of the board master stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
+  const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
+  await page.setViewportSize({ width: 1280, height: 560 });
+  // The send button of the composer `field`, whole in the window.
+  const inView = async (field, what) => {
+    const at = await field.evaluate((el) => ({ button: el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(), window: innerHeight }));
+    assert.ok(at.button.top >= 0 && at.button.bottom <= at.window, `${what}: the button is at ${at.button.top}-${at.button.bottom} in a window of ${at.window}`);
+  };
+  // Enter sends (once the thread is long), Shift+Enter breaks the line and sends nothing; the button is in view at each step.
+  let posts = 0;
+  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/")) posts++; };
+  page.on("request", count);
+  const converse = async (field, thread, what) => {
+    posts = 0;
+    for (let i = 1; i <= 6; i++) {
+      await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+      await field.press("Enter");
+      await thread.getByText(`${what} ${i} :`).first().waitFor();
+      assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
+    }
+    await inView(field, `${what}, long thread`);
+    // Away from the latest message, « Plus récent » is in the window, clickable (nothing above it) and clear of the foot.
+    await page.locator(".chat__scroll").first().evaluate((e) => { e.scrollTop = 0; });
+    const down = page.locator(".chat__down");
+    await down.waitFor({ timeout: 5000 });
+    const seen = await down.evaluate((el) => {
+      const b = el.getBoundingClientRect(), foot = document.querySelector(".chat__footer").getBoundingClientRect();
+      return { top: b.top, bottom: b.bottom, foot: foot.top, window: innerHeight, hit: el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)) };
+    });
+    assert.ok(seen.top >= 0 && seen.bottom <= seen.foot && seen.hit, `${what}: « Plus récent » at ${seen.top}-${seen.bottom}, the foot at ${seen.foot}, reachable ${seen.hit}`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `${what}-down.png`) });   // for a demo, not a check
+    await field.fill("une ligne");
+    await field.press("Shift+Enter");
+    assert.equal(await field.inputValue(), "une ligne\n", `${what}: Shift+Enter does not break the line`);
+    await field.fill(Array.from({ length: 14 }, (_, i) => `ligne ${i + 1}`).join("\n"));   // more than eight lines: the area stops growing, and scrolls
+    const area = await field.evaluate((el) => ({ shown: el.clientHeight, whole: el.scrollHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
+    assert.ok(area.whole > area.shown && area.shown <= 8 * area.line + 40, `${what}: the area is ${area.shown} px for ${area.whole} px of text`);
+    await inView(field, `${what}, 14 lines`);
+    await field.fill("");
+    assert.equal(posts, 6, `${what}: ${posts} requests went out for six sends, Shift+Enter sent`);
+  };
+  // A failing send: its notice grows the foot, the button stays in view.
+  const failing = async (field, what) => {
+    const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
+    await page.route("**/api/**", refuse);
+    try {
+      await field.fill("Un message refusé.");
+      await field.press("Enter");
+      await field.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+      await inView(field, `${what}, failure`);
+    } finally { await page.unroute("**/api/**", refuse); }
+  };
+  // The session's page.
+  await page.goto(`${BASE}/sessions/demo`);
+  const message = page.locator("[data-test=message]");
+  await message.waitFor();
+  await converse(message, page.locator("[data-test=chat]"), "Page");
+  await failing(message, "Page");
+  // The board's master, in its panel.
+  await page.goto(`${BASE}/boards/flux`);
+  await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
+  await page.locator("[data-test=board-master-pill]").click();
+  const panel = page.locator("[role=dialog]");
+  const talk = panel.locator("[data-test=board-talk]");
+  await talk.waitFor();
+  await converse(talk, panel.locator("[data-test=chat]"), "Master");
+  await failing(talk, "Master");
+  await page.keyboard.press("Escape");
+  // A form's brief starts at its three lines (Enter sending it is tested with the shortcuts' session, above).
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance/shortcuts`);
+  const brief = await page.locator("[data-test=shortcuts-ask]").evaluate((el) => ({ shown: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
+  assert.ok(brief.shown >= 3 * brief.line && brief.shown < 4.5 * brief.line + 24, `the brief is ${brief.shown} px for lines of ${brief.line}`);
+  page.off("request", count);
+  errors.splice(before).forEach((e) => assert.match(e, /409/));
+});
+
+test("on a card's Échange at 560 px tall the send button stays in view, with a long thread and after a failure", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à l'étroit", board: "livraison" }) });
+  const before = errors.length;   // the refused send below is logged by the browser: 409, expected
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-talk]");
+  const tell = page.locator("[data-test=card-tell]");
+  await tell.waitFor();
+  for (let i = 1; i <= 6; i++) {
+    await tell.fill(`Échange ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+    await tell.press("Enter");
+    await page.locator("[data-test=chat]", { hasText: `Échange ${i} :` }).waitFor();
+  }
+  const inView = () => tell.evaluate((el) => { const b = el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; });
+  const [top, bottom, height] = await inView();
+  assert.ok(top >= 0 && bottom <= height, `long thread: the button is at ${top}-${bottom} in a window of ${height}`);
+  const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
+  await page.route("**/api/**", refuse);
+  try {
+    await tell.fill("Un message refusé.");
+    await tell.press("Enter");
+    await tell.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+    const [t, b, h] = await inView();
+    assert.ok(t >= 0 && b <= h, `failure: the button is at ${t}-${b} in a window of ${h}`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-560.png") });   // for a demo, not a check
+  } finally { await page.unroute("**/api/**", refuse); }
+  errors.splice(before).forEach((e) => assert.match(e, /409/));
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("on an 800 px window the composer's area grows with the lines typed", async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/sessions/demo`);
+  const message = page.locator("[data-test=message]");
+  await message.waitFor();
+  await hydrated();
+  const height = () => message.evaluate((el) => el.clientHeight);
+  const start = await height();
+  await message.fill(Array.from({ length: 6 }, (_, i) => `ligne ${i + 1}`).join("\n"));
+  await page.waitForFunction(([el, from]) => el.clientHeight > from, [await message.elementHandle(), start]);
+  assert.ok((await height()) > start);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "composer-grows.png") });   // for a demo, not a check
+  await message.fill("");
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

@@ -315,6 +315,7 @@ class Notes:
 
     replies: Mapping[tuple[int, str], AnswerView]
     comments: Mapping[int, list[CommentView]]
+    pruned: frozenset[int] = frozenset()
 
 
 def _notes(lines: Iterable[Entry], names: Mapping[str, str]) -> Notes:
@@ -327,7 +328,7 @@ def _notes(lines: Iterable[Entry], names: Mapping[str, str]) -> Notes:
                     text=e.text, validated=bool(e.data.get("validated")), at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
                 )
             )
-    return Notes(_replies(found, names), comments)
+    return Notes(_replies(found, names), comments, pruned(found))
 
 
 def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
@@ -371,7 +372,13 @@ def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) ->
         commit=d.commit,
         commit_at=d.commit_at,
         comments=notes.comments.get(n, []),
+        pruned=n in notes.pruned,
     )
+
+
+def pruned(lines: Iterable[Entry]) -> frozenset[int]:
+    """The lines of the artifacts whose files pruning dropped: what each line `pruned` of the journal names (`data.lines`, comma by comma)."""
+    return frozenset(int(n) for e in lines if e.kind == "pruned" for n in e.data.get("lines", "").split(",") if n)
 
 
 def _replies(lines: Iterable[Entry], names: Mapping[str, str]) -> dict[tuple[int, str], AnswerView]:

@@ -6,7 +6,7 @@ the Card brick's is `<runtime>/media/cards`), the key a number of its own (a car
     media.keep(12, Path("demo.gif"))   # the file copied; its name where it is kept
     media.write(12, "a.png", data)     # bytes received rather than a file; the same
     media.path(12, name)               # where it is
-    media.drop(12, name)               # gone: a deposit refused after its copy"""
+    media.drop(12, name)               # gone: a deposit refused after its copy, or pruned (a name of its own, never a path)"""
 
 from __future__ import annotations
 
@@ -49,4 +49,8 @@ class Media:
         return self._root / str(key) / name
 
     def drop(self, key: int | str, name: str) -> None:
+        """The file `name` of `key` gone. A name is one `keep` or `write` made, a file of that folder: an empty one, `..`, or one with a
+        separator would reach beyond it (the folder itself, or another), and is refused."""
+        if not name or name in (".", "..") or "/" in name or "\\" in name:
+            raise invalid("FILE", f"un nom de fichier du dossier de {key}, pas {name!r}")
         self.path(key, name).unlink(missing_ok=True)

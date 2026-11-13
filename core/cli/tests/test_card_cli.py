@@ -510,6 +510,22 @@ def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_ma
     assert "finished: success" in cli("card", "show", "--id", "1").output
 
 
+def test_rename_changes_a_cards_title_and_the_journal_says_who(world, cli):
+    world.add_board("self", "todo", "draft")
+    cli("card", "create", "--title", "Idée", "--board", "self")
+    assert cli("card", "rename", "--id", "1", "--title", "Un titre précis").output.strip() == "renamed 1 « Un titre précis »"
+    assert cli("card", "rename", "--id", "1", "--title", "Autre", "--json").output.count('"title": "Autre"') == 1
+    assert "renamed" in cli("card", "show", "--id", "1").output
+    assert cli("card", "rename", "--id", "1", "--title", "").exit_code == 2
+    assert cli("card", "rename", "--id", "1", "--title", "x" * 121).exit_code == 2
+    assert cli("card", "rename", "--id", "9", "--title", "Autre").exit_code == 1
+    s = world.sessions.tell(Tell(name="un", text="x", start=Start())).session
+    cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s})
+    assert world.cards.get("1").journal[-1].actor == s
+    cli("card", "archive", "--id", "1")
+    assert cli("card", "rename", "--id", "1", "--title", "Trop tard").exit_code == 3
+
+
 def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cli):
     world.define(
         "auto",
