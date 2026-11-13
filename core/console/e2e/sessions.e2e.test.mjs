@@ -185,8 +185,20 @@ test("the old address of the sessions redirects, its query with it, and so does 
   errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
-test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
+test("the home page is a placeholder: it reads nothing, redirects nowhere, and the brand leads back to it", async () => {
   await page.goto(BASE);
+  await page.getByText("L'accueil viendra.").waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");   // no redirection to the Sessions any more
+  assert.equal(await page.locator("#rail nav a[aria-current=page]").count(), 0);   // no entry of the sidebar is its own
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.locator("#rail [data-test=brand]").click();
+  await page.waitForURL(`${BASE}/`);
+  await page.getByText("L'accueil viendra.").waitFor();
+});
+
+test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
@@ -297,7 +309,7 @@ test("folded, the sidebar keeps its section headers in the page, drawn as a rule
 });
 
 test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   const r = row("demo");
   await r.waitFor();
   const text = await r.innerText();
@@ -337,7 +349,7 @@ test("a sub-session is under its owner, which unfolds; flat, it says whose it is
   const woken = async () => { const d = await (await gateway(`/sessions/demo`)).json(); return d.runs.length === 2 && d.session.status === "done"; };
   for (let i = 0; i < 100 && !(await woken()); i++) await new Promise((ok) => setTimeout(ok, 200));
   assert.ok(await woken(), "demo is woken by the end of its sub-session");
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   const owner = row("demo");
   await owner.waitFor();
   assert.equal(await page.locator("[data-test=session-row]").count(), 1);   // a root alone, folded: it says how many sub-sessions it has
@@ -369,7 +381,7 @@ test("the rail filters the table by a status, and the headers sort it", async ()
   await page.waitForURL(/sort=name&asc=1/);
   await page.getByRole("button", { name: "Nom", exact: true }).click();
   await page.waitForURL((u) => u.search.includes("sort=name") && !u.search.includes("asc="));
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
 });
 
 test("a message sent from the detail page is answered by a new run", async () => {
@@ -691,7 +703,7 @@ test("the skin remembered before the split is read as the palette and the style 
 });
 
 test("a session created without a name gets one, with the chosen model and effort", async () => {
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=new-session]");
   await page.fill("textarea", "sans nom");
   await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
@@ -705,7 +717,7 @@ test("a session created without a name gets one, with the chosen model and effor
 
 test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
   await page.setViewportSize({ width: 1800, height: 900 });   // the rail takes its share: the tree is wide enough for the panel beside it
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=new-session]");
   await page.fill("textarea", "Pilote.\nDELEGATE name=sous-a title=Partie A : le store role=writer brief=Écris la partie A : le store, avec ses tests.\nMerci.");
   await page.getByText("Plus d'options").click();
