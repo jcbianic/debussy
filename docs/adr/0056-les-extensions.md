@@ -1,7 +1,7 @@
 # ADR 0056 — Les extensions : déclarées par l'instance, découvertes par point d'entrée, jamais nommées par le core
 
-**Statut** : proposé (2026-11-13), carte 51 « Extensions Voix », tranche 1 (le modèle d'extension côté Python). **Les décisions D1 à
-D6 sont à confirmer par le Directeur** : le cadrage les donnait « à confirmer ». Les tranches suivantes (une route, une couche de la
+**Statut** : proposé (2026-11-13), carte 51 « Extensions Voix », tranches 1 (le modèle d'extension côté Python) et 2 (une route de passerelle). **Les décisions D1 à
+D9 sont à confirmer par le Directeur** : le cadrage les donnait « à confirmer ». Les tranches suivantes (une route, une couche de la
 console, une commande clavier, des contrats d'import étendus) amendent cet ADR au fil de leur écriture.
 
 ## Contexte
@@ -47,9 +47,27 @@ redémarrage.
 (que le `pytest` du core lance déjà). Un `pyproject.toml` propre à l'extension (son point d'entrée, ses dépendances) s'ajoute avec
 la première extension qui en a une ; le gabarit en donne la forme. Une extension n'importe que le paquet d'une brique (ADR 0014, D1).
 
+**D7. Les règles d'import du core atteignent les paquets d'extension par un motif, tenu par un test.** import-linter ne lit que des
+paquets qu'il peut importer par leur nom, et le core n'en nomme aucune : ses contrats ne peuvent pas les lister (`root_packages` ne
+connaît pas de motif). `test_an_extension_s_package_holds_the_import_rules_of_the_core` parcourt `extensions/*/debussy_*` et tient les
+trois mêmes règles : le domaine de l'extension sans HTTP (`fastapi`, `starlette`, `uvicorn`, `httpx`, permis dans son seul module
+`gateway`), aucun bord de la CLI (`debussy_cli`, `typer`, `click`, la passerelle d'une extension non plus), et des briques le seul
+paquet (ADR 0014, D1). Le test se prouve sur des sources écrites exprès.
+
+**D8. Une extension ajoute une route par un second point d'entrée, groupe `debussy.gateway`.** Le nom est celui de l'extension, la
+valeur son module « bord » (`debussy_<nom>.gateway`), qui exporte `router(bricks)`, de la forme de celui d'une brique, et
+éventuellement `LIMITS`, `{nom: nombre}`. `create_app` importe ces modules et inclut leurs routeurs derrière une garde : une route ne
+répond que tant que son extension est `loaded` ; éteinte, absente ou en faute, elle n'a pas de route (404, comme tout chemin que rien
+ne sert). La garde est nécessaire parce que `create_app` assemble l'application avant que Debussy soit construit (« importer
+l'application n'ouvre aucun fichier ») : l'état des extensions n'est pas connu à ce moment. Contrepartie : le module d'une extension
+installée mais non déclarée est importé, sans que sa route réponde. La porte du Directeur (ADR 0027) est un middleware de toute
+l'application : la route d'une extension est derrière elle (401 sans session), comme celle d'une brique.
+
+**D9. `GET /limits` sert aussi les limites des extensions chargées** : `extensions: {<nom>: {<limite>: nombre}}`, vide sans elles.
+La console ne recopie aucun nombre ; une extension qui n'en déclare aucune n'y paraît pas.
+
 ## Ce qui n'est pas décidé
 
-La route de passerelle d'une extension, ses limites d'entrée et l'extension des contrats d'import à leurs paquets (tranche 2, avec
-`debussy_gateway`) ; la couche de console, sa CSS, une commande clavier et l'accroche aux champs (tranche 3) ; une commande CLI
+La couche de console, sa CSS, une commande clavier et l'accroche aux champs (tranche 3) ; une commande CLI
 fournie par une extension ; un hôte de service d'extension ; la remontée de l'état des extensions dans la console (l'instance
 l'affichera quand une tranche en aura besoin).
