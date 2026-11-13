@@ -125,8 +125,8 @@ def test_a_group_whose_repository_left_the_file_arms_nothing(world):
     world.boards.group("p", GroupIssues(id="back", assignee="", repository="api"))
     world.define("p", PRODUIT)  # no repository declared any more: the Product
     world.github_asked.clear()
-    assert (refusal(lambda: world.cards.armable("p", "back")).kind, world.github_asked) == (Kind.INVALID, [])
-    assert refusal(lambda: world.cards.arm(Arm(board="p", group="back", issue=3))).kind is Kind.INVALID
+    assert (refusal(lambda: world.cards.armable("p", "back")).kind, world.github_asked) == (Kind.REFUSED, [])
+    assert refusal(lambda: world.cards.arm(Arm(board="p", group="back", issue=3))).kind is Kind.REFUSED
     assert world.cards.list(board="p").total == 0
 
 

@@ -268,6 +268,19 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
 ISSUES = '[board]\nname = "P"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n'
 
 
+def test_a_group_whose_repository_left_the_file_is_a_conflict_when_read(client, world):
+    world.define(
+        "p",
+        ISSUES
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n',
+    )
+    assert client.put("/boards/p/groups", json={"id": "back", "repository": "api"}).status_code == 200
+    world.define("p", ISSUES + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
+    r = client.get("/cards/board/p/issues", params={"group": "back"})
+    assert r.status_code == 409 and r.json()["code"] == "REPOSITORY"
+    assert client.put("/boards/p/groups", json={"id": "x", "repository": "web"}).status_code == 422  # setting one it lacks: malformed
+
+
 def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
     world.define("p", ISSUES)
     assert client.put("/boards/p/groups", json={"id": "backlog", "label": "À cadrer"}).json()["groups"][0]["assignee"] == "@me"

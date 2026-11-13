@@ -1089,7 +1089,7 @@ def test_a_group_whose_repository_left_the_file_is_refused_not_read_elsewhere(wo
     world.github_asked.clear()
     with pytest.raises(DomainError) as e:
         world.boards.issues("b", "back")
-    assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY") and "le dépôt api n'est plus dans le board" in e.value.why
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "REPOSITORY") and "le dépôt api n'est plus dans le board" in e.value.why
     assert world.github_asked == []
     assert world.boards.get("b").board.issues[0].repository == "api"  # the console still shows it, to be set again or removed
 

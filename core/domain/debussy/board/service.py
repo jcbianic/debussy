@@ -833,7 +833,7 @@ class Boards:
             raise invalid("GROUP", f"le board « {x.name} » n'a pas de groupe d'issues {group!r} : {known}")
         found_in = definition.repositories_of(x, self._product)
         if g.repository and not any(r.id == g.repository for r in found_in):
-            raise invalid(
+            raise refused(
                 "REPOSITORY", f"le dépôt {g.repository} n'est plus dans le board « {x.name} » : refaites ou retirez son groupe {g.id!r}"
             )
         repository = next((r.repository for r in found_in if (r.id == g.repository if g.repository else r.default)), "")
