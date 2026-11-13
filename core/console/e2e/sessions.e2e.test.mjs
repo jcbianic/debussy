@@ -176,6 +176,7 @@ test("the old address of the sessions redirects, its query with it, and so does 
   await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions(%2F|\/)demo(%3F|\?)view(%3D|=)tree$/);
   // a `then` written before the move, followed in the browser by the login itself (a rule of the server would not read it)
   await page.goto(`${BASE}/login?then=%2Fsessions%2Fdemo%3Fview%3Dtree`);
+  await hydrated();   // the door is drawn by the server: a click before the page is hydrated does nothing
   await page.fill("[data-test=director-name]", "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
@@ -256,7 +257,7 @@ test("the old address of a session leads to its page, its tab kept; `g s` and th
   await page.waitForURL(`${BASE}/observability/sessions`);
   assert.equal(await page.locator("[data-test=tab-Sessions]").getAttribute("aria-current"), "page");
   await page.goto(`${BASE}/instance`);
-  await page.locator("[data-test=nav-instance]").waitFor();
+  await hydrated();   // the keyboard is bound by the client: a key before the page is hydrated goes nowhere
   await page.keyboard.press("g");
   await page.keyboard.press("s");   // go.sessions, its id and its keys kept by the tab that moved
   await page.waitForURL(`${BASE}/observability/sessions`);
