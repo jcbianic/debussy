@@ -258,7 +258,7 @@ _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, sub
 **Agent template**:
 An agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the role
 the core used to declare (`hr`, `instance-master`, `instance`, `board-master`, `board-author`, `card-orchestrator`, `lane-orchestrator`,
-`stage-master`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
+`stage-master`, `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
 not an agent, has no post, and copies no grammar (ADR 0032, 0042). French: *template d'agent*.
 _Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint
 
@@ -620,7 +620,7 @@ and a colour, each among those Debussy knows, to tell it apart at a glance), its
 (their states, and their **lane types**: the same grammar, one level up). A board has a **repository**, the one its
 cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
-of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, of the core's agent `board-author`) to write its
+of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, the agent of the role `board-author`, from the template of that name) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
