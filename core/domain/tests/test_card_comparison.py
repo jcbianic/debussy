@@ -91,3 +91,14 @@ def test_an_agents_page_compares_it_with_those_who_share_its_posts(duo):
         ("satie", 50, 1, 1, {"success": 1}, 0.0),
         ("poulenc", 50, 1, 1, {"success": 1}, 0.0),
     ]
+
+
+def test_a_rename_by_the_director_is_no_intervention_on_the_work_of_its_post(duo):
+    card = new(duo, "bug")
+    _, fixes = duo.cards.works("satie")
+    assert [o.interventions for o in fixes.owners] == [0]
+    duo.cards.set_state(card, "done")  # a move is one
+    duo.cards.rename(card, "Un autre titre")  # the Director renames: its life, not its work
+    _, fixes = duo.cards.works("satie")
+    assert [o.interventions for o in fixes.owners] == [1]
+    assert duo.cards.get(card).card.title == "Un autre titre"

@@ -8,6 +8,7 @@ import pytest
 
 from debussy.board import fold, grammar, prompts, rules
 from debussy.board import model as m
+from debussy.board.definition import Repository
 from debussy.board.model import Facts
 from debussy.kernel.errors import DomainError, Kind
 
@@ -178,7 +179,7 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     assert (
         d.master is not None
         and (d.master.agents, d.agents) == (((m.MASTER_ROLE, 1),), ())
-        and d.repository == ""
+        and (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
         and d.cards.states[0].when == ()
     )
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
@@ -217,12 +218,82 @@ def test_a_journal_kind_may_say_the_kind_it_answers_even_when_it_is_declared_aft
     assert [(k.id, k.answers) for k in t.journal] == [("answer", "question"), ("question", "")]
 
 
-def test_a_board_may_name_its_repository():
-    assert grammar.parse('[board]\nname = "B"\nrepository = "acme/site.v2"\n[[states]]\nid = "a"\n').repository == "acme/site.v2"
+def test_a_repository_is_checked_as_owner_slash_name():
     assert m.checked_repository(" acme/site ") == "acme/site" and m.checked_repository("") == ""
     with pytest.raises(DomainError) as e:
         m.checked_repository("acme")
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY")
+
+
+REPOSITORIES = """[[repositories]]
+id = "app"
+repository = "acme/app"
+role = "l'app mobile"
+default = true
+
+[[repositories]]
+id = "api"
+repository = "acme/api"
+"""
+
+
+def test_a_board_declares_its_repositories():
+    d = grammar.parse(minimal(REPOSITORIES))
+    assert d.repositories == (Repository("app", "acme/app", "l'app mobile", True), Repository("api", "acme/api", "", False))
+    assert (d.default_repository, d.legacy_repository) == ("acme/app", False)
+    second_first = REPOSITORIES.replace("default = true", "").replace('repository = "acme/api"', 'repository = "acme/api"\ndefault = true')
+    assert grammar.parse(minimal(second_first)).default_repository == "acme/api"
+
+
+def test_no_repositories_is_the_product_by_default():
+    d = grammar.parse(minimal())
+    assert (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
+
+
+@pytest.mark.parametrize(
+    ("extra", "where"),
+    [
+        (REPOSITORIES.replace("default = true", ""), "repositories : un dépôt, et un seul, est par défaut (default = true)"),
+        (
+            REPOSITORIES.replace('repository = "acme/api"', 'repository = "acme/api"\ndefault = true'),
+            "repositories : un dépôt, et un seul, est par défaut",
+        ),
+        (REPOSITORIES.replace('id = "api"', 'id = "app"'), "repositories : app est déclaré deux fois"),
+        (REPOSITORIES.replace('id = "api"', 'id = "Deux mots"'), "repositories[1].id : un mot est attendu"),
+        (REPOSITORIES.replace('"acme/api"', '"api"'), "repositories[1].repository : un dépôt, owner/name"),
+        (REPOSITORIES.replace('"acme/api"', '"acme/app"'), "repositories : acme/app est déclaré deux fois"),
+        (REPOSITORIES.replace('role = "l\'app mobile"', 'role = "x\\ny"'), "repositories[0].role : une ligne"),
+        (REPOSITORIES + "color = 3\n", "repositories[1].color : clé inconnue"),
+        ("\n", "repositories : une liste de tables est attendue"),
+    ],
+)
+def test_a_repositories_list_is_refused_with_its_place(extra, where):
+    text = minimal(extra) if "[[" in extra else "repositories = 3\n" + minimal()
+    with pytest.raises(DomainError) as e:
+        grammar.parse(text)
+    assert e.value.kind is Kind.INVALID and where in e.value.why
+
+
+def test_the_former_repository_key_is_read_as_the_default_and_flagged():
+    d = grammar.parse('[board]\nname = "B"\nrepository = "acme/site.v2"\n[[states]]\nid = "a"\n')
+    assert d.repositories == (Repository("site.v2".replace(".", "-"), "acme/site.v2", "", True),)
+    assert (d.default_repository, d.legacy_repository) == ("acme/site.v2", True)
+    odd = grammar.parse('[board]\nname = "B"\nrepository = "acme/_.."\n[[states]]\nid = "a"\n')
+    assert [r.id for r in odd.repositories] == ["depot"]
+    plain = grammar.parse('[board]\nname = "B"\nrepository = "acme/App"\n[[states]]\nid = "a"\n')
+    assert [r.id for r in plain.repositories] == ["app"]
+
+
+@pytest.mark.parametrize("empty", ['""', '"   "'])
+def test_an_empty_former_repository_key_names_none_and_is_nothing_to_migrate(empty):
+    d = grammar.parse(f'[board]\nname = "B"\nrepository = {empty}\n[[states]]\nid = "a"\n')
+    assert (d.repositories, d.default_repository, d.legacy_repository, d.migration) == ((), "", False, "")
+
+
+def test_both_forms_in_one_file_are_refused():
+    with pytest.raises(DomainError) as e:
+        grammar.parse('[board]\nname = "B"\nrepository = "acme/site"\n[[states]]\nid = "a"\n' + REPOSITORIES)
+    assert "une seule forme" in e.value.why and "[[repositories]]" in e.value.why
 
 
 def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_console_draws():
@@ -634,6 +705,27 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
         assert e.value.kind == Kind.INVALID and e.value.code == "ID"
 
 
+BRIEF_BEFORE_ADR_0056 = (
+    "## Le board « B » (`b`)\nUn board.\n\nSes états, dans l'ordre :\n- `todo` todo (une carte y naît)\n"
+    "- `done` done (une carte y a fini, réussie) ; depuis todo\n\n"
+    "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :\n"
+    "- `t` Type : todo → done\n\nCARDS\n"
+    "Le board lui-même et son journal : `debussy board show --id b` ; ce que tu constates ou décides pour le board, "
+    'note-le à son journal : `debussy board note --id b "…"`.\n\n'
+    "Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : "
+    '`debussy session annotate --title "…"`. Retitre-la quand le sujet change.'
+)
+
+
+def test_the_brief_of_a_board_not_to_migrate_is_what_it_was_before_the_repositories():
+    body = '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\nend = "success"\n[[types]]\nid = "t"\nlabel = "Type"\n'
+    for head in ("", 'repository = ""\n'):
+        d = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{head}{body}')
+        assert prompts.brief("b", d, cards="CARDS") == BRIEF_BEFORE_ADR_0056
+    declared = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{body}' + REPOSITORIES)
+    assert prompts.brief("b", declared, cards="CARDS") == BRIEF_BEFORE_ADR_0056
+
+
 def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
     text = prompts.brief("livraison", grammar.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
     assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
@@ -908,6 +1000,11 @@ def test_the_orchestrator_is_told_which_states_are_end_states():
         and "- `x` x (une carte y a fini, échouée)" in text
         and "- `a` a (une carte y naît)\n" in text + "\n"
     )
+
+
+def test_renamed_is_a_kind_of_the_core_a_type_may_not_declare():
+    assert "renamed" in m.CORE_KINDS
+    assert "renamed" in refused(minimal(TYPE + '[[types.journal]]\nid = "renamed"\n'))
 
 
 def test_progress_is_a_kind_of_the_core_a_type_may_not_declare():

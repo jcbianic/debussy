@@ -15,7 +15,7 @@ test("the master leads the rail: its page, its status, then its three most recen
   const talks = [conversation("master-flux.4", "2026-01-01T11:55:00Z"), conversation("master-flux.3", "2026-01-01T10:00:00Z", true),
     conversation("master-flux.2", "2025-12-30T12:00:00Z"), conversation("master-flux", "2025-12-25T12:00:00Z"), conversation("master-flux.0", "2025-12-01T12:00:00Z")];
   const { find, findAll } = await mount(MasterRail, { detail: detail(master, talks), now: NOW });
-  assert.equal(find("[data-test=board-master] a")!.getAttribute("href"), "/sessions/m1");
+  assert.equal(find("[data-test=board-master] a")!.getAttribute("href"), "/observability/sessions/m1");
   const rows = findAll("[data-test=board-conversation]");
   assert.deepEqual(rows.map((r) => r.querySelector(".board-conversation__name")!.textContent), ["master-flux.4", "master-flux.2", "master-flux"]);
   assert.match(rows[0]!.textContent!, /running/);
@@ -44,7 +44,7 @@ test("when an agent plays the master, its persona is above its session", async (
   const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
   const withOne = await mount(MasterRail, { detail: detail(master, []), now: NOW, persona: ravel });
   assert.match(withOne.find(".persona__head")!.textContent!, /Ravel\s*·\s*orchestrator/);
-  assert.equal(withOne.find(".persona__body [data-test=board-master] a")!.getAttribute("href"), "/sessions/m1");
+  assert.equal(withOne.find(".persona__body [data-test=board-master] a")!.getAttribute("href"), "/observability/sessions/m1");
   const without = await mount(MasterRail, { detail: detail(master, []), now: NOW, persona: null });
   assert.equal(without.find("[data-test=persona]"), null);
   assert.equal(without.find("[data-test=board-master] a")!.textContent, "master-flux");

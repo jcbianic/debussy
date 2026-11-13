@@ -462,6 +462,19 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
 ISSUES = '[board]\nname = "P"\n[[types]]\nid = "idea"\n[[types]]\nid = "fix"\n[[states]]\nid = "todo"\n'
 
 
+def test_a_group_whose_repository_left_the_file_is_refused_when_read(world, cli):
+    world.define(
+        "p",
+        ISSUES
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n',
+    )
+    assert cli("board", "group", "--id", "p", "--group", "back", "--repository", "api", "--assignee", "").exit_code == 0
+    world.define("p", ISSUES + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
+    r = cli("card", "issues", "--board", "p", "--group", "back")
+    assert r.exit_code == 3 and "REPOSITORY" in r.output and "n'est plus dans le board" in r.output  # well formed, the file changed
+    assert cli("board", "group", "--id", "p", "--group", "x", "--repository", "web").exit_code == 2  # a repository it lacks: malformed
+
+
 def test_issues_lists_a_groups_issues_and_arm_makes_a_card_of_one(world, cli):
     world.define("p", ISSUES)
     world.boards.group("p", GroupIssues(id="backlog", label="À cadrer", assignee="", milestone="v5"))
@@ -495,6 +508,22 @@ def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_ma
     assert cli("card", "type", "--id", "1", "--to", "b").output.strip() == "type 1 b"
     assert cli("card", "type", "--id", "1", "--to", "zz").exit_code == 2
     assert "finished: success" in cli("card", "show", "--id", "1").output
+
+
+def test_rename_changes_a_cards_title_and_the_journal_says_who(world, cli):
+    world.add_board("self", "todo", "draft")
+    cli("card", "create", "--title", "Idée", "--board", "self")
+    assert cli("card", "rename", "--id", "1", "--title", "Un titre précis").output.strip() == "renamed 1 « Un titre précis »"
+    assert cli("card", "rename", "--id", "1", "--title", "Autre", "--json").output.count('"title": "Autre"') == 1
+    assert "renamed" in cli("card", "show", "--id", "1").output
+    assert cli("card", "rename", "--id", "1", "--title", "").exit_code == 2
+    assert cli("card", "rename", "--id", "1", "--title", "x" * 121).exit_code == 2
+    assert cli("card", "rename", "--id", "9", "--title", "Autre").exit_code == 1
+    s = world.sessions.tell(Tell(name="un", text="x", start=Start())).session
+    cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s})
+    assert world.cards.get("1").journal[-1].actor == s
+    cli("card", "archive", "--id", "1")
+    assert cli("card", "rename", "--id", "1", "--title", "Trop tard").exit_code == 3
 
 
 def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cli):

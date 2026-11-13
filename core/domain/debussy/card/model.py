@@ -23,7 +23,7 @@ import re
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, get_args
+from typing import Any, Literal, Protocol, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
@@ -34,6 +34,7 @@ from debussy.kernel.text import TITLE_MAX, checked_title
 type EntryKind = Literal[
     "created",
     "type",
+    "renamed",
     "state",
     "archived",
     "unarchived",
@@ -51,6 +52,7 @@ type EntryKind = Literal[
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
 LIFE: tuple[EntryKind, ...] = (
     "created",
+    "renamed",
     "archived",
     "unarchived",
     "recap",
@@ -531,12 +533,49 @@ def relaunched(c: CardEntry) -> str:
     )
 
 
-def briefed(c: CardEntry, board: str) -> str:
-    """What a card's orchestrator is told first: what its board says (its rules' `orchestration`), then its card and how to move it."""
+class Cloned(Protocol):
+    """A repository of the card's board with its clone, as the Board brick says it (`Boards.repositories`)."""
+
+    id: str
+    repository: str
+    role: str
+    default: bool
+    path: str
+    present: bool
+
+
+def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
+    """What an orchestrator is told of the repositories of its card's board, when it has several (ADR 0056): where each one's clone is,
+    and that its branch and worktree are made in the clone concerned. Empty for one repository: its brief is what it always was."""
+    if len(repositories) < 2:
+        return ""
+    n = c.id
+    lines = [
+        "## Les dépôts du board",
+        f"Une carte touche les dépôts où sa branche `card-{n}` existe : fais ta branche `card-{n}` et ton worktree dans le clone du dépôt "
+        f"concerné (`git -C <clone> worktree add …`) ; une carte qui touche deux dépôts a une branche `card-{n}` dans chacun. "
+        "L'ordre de fusion des PR est à toi : dis-le au journal.",
+    ]
+    for r in repositories:
+        where = (
+            f"{r.path} (présent)"
+            if r.present
+            else f"{r.path or 'nulle part'} (absent : `debussy board clone --id {c.board} --repository {r.id}`)"
+        )
+        lines.append(
+            f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository}{', ' + r.role if r.role else ''} ; clone : {where}"
+        )
+    return "\n".join(lines)
+
+
+def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
+    """What a card's orchestrator is told first: what its board says (its rules' `orchestration`), the repositories it works in when it
+    has several (`repositories_brief`), then its card and how to move it."""
     n = c.id
     return "\n".join(
         [
             board,
+            *(["", repositories] if repositories else []),
             "",
             f"## Ta carte : {n} « {c.title} »",
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
