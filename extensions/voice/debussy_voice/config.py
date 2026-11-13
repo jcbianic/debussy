@@ -15,9 +15,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from debussy_voice.catalog import MODELS
+
 DEFAULT_LANGUAGE = "fr"
 DEFAULT_MODEL = "small"
-MODELS = ("base", "small")  # the sizes of faster-whisper the instance may name
 OPTIONS = {"language", "model", "path"}
 
 

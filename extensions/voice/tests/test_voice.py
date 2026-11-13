@@ -1,4 +1,5 @@
-"""Voice, through its gateway and its service: the engine is the fake one (no model, no process). Nothing here opens the ledger of the instance: the extension never does."""
+"""Voice, through its gateway and its service: the engine is the fake one (no model, no process); the queue is a real one over a fake
+executor. Nothing here opens the ledger of the instance: the extension never does."""
 
 import logging
 import shutil
@@ -14,6 +15,8 @@ import debussy_voice
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
+from debussy.queue import FakeExecutor, Queue
+from debussy.schema import open_ledger
 from debussy_gateway.app import create_app
 from debussy_voice import config, gateway, wav
 from debussy_voice.fake import Fake
@@ -22,11 +25,17 @@ TEXT = "voici ce que j'ai dit"
 
 
 class Bench:
-    """What the routes need of `Debussy`: the settings and the extensions' report. It has no queue and no ledger: a transcription that
-    reached one would fail on the missing attribute."""
+    """What the routes need of `Debussy`: the settings, the extensions' report and a real queue over a fake executor. The queue is touched
+    only by a download: a transcription that reached it (or the ledger behind it) would be counted in `touched`."""
 
     def __init__(self, settings):
-        self.settings, self.extensions = settings, Extensions()
+        self.settings, self.extensions, self.executor, self.touched = settings, Extensions(), FakeExecutor(), 0
+        self._queue = Queue(open_ledger(":memory:"), self.executor)
+
+    @property
+    def queue(self):
+        self.touched += 1
+        return self._queue
 
 
 @pytest.fixture
@@ -83,7 +92,7 @@ def test_the_file_is_private_while_the_engine_has_it(served):
     original = fake.transcribe
     fake.transcribe = lambda path, language: (modes.append(stat.S_IMODE(path.stat().st_mode)), original(path, language))[1]
     client.post("/voice/transcriptions", content=wav.silence(1))
-    assert modes == [0o600]
+    assert modes == [0o600] and client.bench.touched == 0  # nor did it reach the queue, whose ledger it would hold
 
 
 @pytest.mark.parametrize("failure", [Exception("boom"), OSError("disk")])
@@ -179,6 +188,34 @@ def test_a_wav_with_another_chunk_before_its_data_reads(served):
 def test_the_limits_the_console_reads_are_served(served):
     client = served()
     assert client.get("/limits").json()["extensions"] == {"voice": {"audio_bytes": wav.MAX_BYTES, "audio_seconds": wav.MAX_SECONDS}}
+
+
+def test_asking_for_the_model_is_a_job_of_the_queue_asked_by_the_extension(served):
+    client = served(model=False)
+    runtime = client.runtime
+    client.bench.executor.stay = True
+    job = client.post("/voice/model").json()
+    assert job["model"] == "small"
+    seen = client.bench.queue.get(job["job"])
+    assert (
+        seen.owner == "engine:voice"
+        and "debussy_voice.fetch small" in seen.command
+        and str(runtime / "extensions" / "voice" / "models") in seen.command
+    )
+    again = client.post("/voice/model")
+    assert (again.status_code, again.json()["code"]) == (409, "DOWNLOADING")
+
+
+def test_the_model_is_not_fetched_twice_nor_when_the_instance_names_a_folder(served, tmp_path):
+    client = served()
+    assert client.post("/voice/model").json()["code"] == "MODEL_PRESENT"
+    folder = tmp_path / "mine"
+    (folder).mkdir()
+    client = served(f'path = "{folder}"\n', model=False)
+    assert client.post("/voice/model").json()["code"] == "MODEL_PATH"
+    assert client.get("/voice/status").json()["state"] == "no-model"
+    (folder / "model.bin").write_bytes(b"x")
+    assert client.get("/voice/status").json()["state"] == "ready"
 
 
 def test_the_configuration_is_read_and_refused_by_wire(tmp_path):

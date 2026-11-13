@@ -4,6 +4,7 @@ GET  /voice/status               {state: ready | no-engine | no-model, language,
 POST /voice/transcriptions       the body is the audio, raw `audio/wav` (16 kHz mono 16-bit PCM, no base64): {text, language, duration_s};
                                  422 TOO_BIG before a byte is read when `Content-Length` says so, 422 FORMAT / TOO_LONG, 404 ENGINE /
                                  MODEL, 409 BUSY / TIMEOUT / ENGINE_FAILED
+POST /voice/model                fetch the model as a job of the queue: {job, model}; 409 MODEL_PRESENT / DOWNLOADING / MODEL_PATH
 
 LIMITS (`audio_bytes`, `audio_seconds`) is what `GET /limits` serves the console under `extensions.voice`."""
 
@@ -19,7 +20,7 @@ from debussy.kernel.errors import invalid
 from debussy_voice import wav
 from debussy_voice.engine import FasterWhisper
 from debussy_voice.service import Engines, Voice
-from debussy_voice.views import Status, Transcription
+from debussy_voice.views import Download, Status, Transcription
 
 LIMITS = {"audio_bytes": wav.MAX_BYTES, "audio_seconds": wav.MAX_SECONDS}
 TOO_BIG = f"l'audio dépasse {wav.MAX_BYTES // 1000} ko"
@@ -27,7 +28,7 @@ TOO_BIG = f"l'audio dépasse {wav.MAX_BYTES // 1000} ko"
 
 def router(bricks: Callable[[], Debussy], engines: Engines = FasterWhisper) -> APIRouter:
     r = APIRouter(prefix="/voice", tags=["voice"])
-    voice = Voice(lambda: bricks().settings, engines)
+    voice = Voice(lambda: bricks().settings, lambda: bricks().queue, engines)
 
     @r.get("/status", response_model=Status)
     def status() -> Status:
@@ -43,5 +44,9 @@ def router(bricks: Callable[[], Debussy], engines: Engines = FasterWhisper) -> A
             if len(body) > wav.MAX_BYTES:  # no Content-Length (chunked), or a lying one
                 raise invalid("TOO_BIG", TOO_BIG)
         return await run_in_threadpool(voice.transcribe, bytes(body))
+
+    @r.post("/model", response_model=Download)
+    def model() -> Download:
+        return voice.download()
 
     return r

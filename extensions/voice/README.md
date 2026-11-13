@@ -9,7 +9,7 @@ The time and the hands that typing a long message to a session takes, and the co
 
 ## What it asks of the core
 Only what ADR 0056 gave it: a table `[extensions.voice]`, a route (`debussy.gateway`), its limits in `/limits`, a console layer
-(`debussy.console`) and the settings (the runtime); the queue too, once a job fetches its model (the next slice). Nothing is missing for this slice. Known
+(`debussy.console`), the queue (a job fetches its model) and the settings (the runtime). Nothing is missing for this slice. Known
 gap: no hook at the gateway's stop (the engine's child processes end by themselves, ADR 0057 D2).
 
 ## What it must never do

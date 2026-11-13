@@ -1,37 +1,41 @@
 """service: `Voice`, the extension's behaviour: its status, a transcription, the fetch of its model. No HTTP, no ledger (it never opens
 one, so it never holds its lock while it transcribes); the gateway module calls it.
 
-    Voice(settings, engines).status()           ready | no-engine | no-model, read now (never polled)
+    Voice(settings, queue, engines).status()           ready | no-engine | no-model, read now (never polled)
     Voice(...).transcribe(body)                        a `Transcription`: the audio's check, one at a time, a private file, the engine
+    Voice(...).download()                              the model's fetch as a job of the queue, asked by `engine:voice`
 
 Refusals are `DomainError`s: NOT_FOUND ENGINE / MODEL (what it needs is not there), INVALID FORMAT / TOO_LONG (the audio), REFUSED BUSY
-(a transcription runs), TIMEOUT, ENGINE_FAILED. Neither the audio nor its text is logged or kept: the file
+(a transcription runs), TIMEOUT, ENGINE_FAILED, MODEL_PRESENT, DOWNLOADING. Neither the audio nor its text is logged or kept: the file
 is written 0600 in `<runtime>/extensions/voice/tmp` and removed whatever happens."""
 
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
+from debussy.kernel.caller import engine as engine_caller
 from debussy.kernel.errors import not_found, refused
 from debussy.kernel.extension import config as extension_config
 from debussy.kernel.settings import Settings
+from debussy.queue import Queue
 from debussy_voice import wav
 from debussy_voice.config import Config, read
 from debussy_voice.engine import Engine, FasterWhisper
-from debussy_voice.views import Status, Transcription
+from debussy_voice.views import Download, Status, Transcription
 
 NAME = "voice"
 Engines = Callable[[Path], Engine]  # the engine for a model folder
 
 
 class Voice:
-    def __init__(self, settings: Callable[[], Settings], engines: Engines = FasterWhisper) -> None:
-        self._settings, self._engines = settings, engines
+    def __init__(self, settings: Callable[[], Settings], queue: Callable[[], Queue], engines: Engines = FasterWhisper) -> None:
+        self._settings, self._queue, self._engines = settings, queue, engines
         self._one = threading.Lock()
 
     def _config(self) -> Config:
@@ -74,8 +78,24 @@ class Voice:
             self._one.release()
         return Transcription(text=text, language=config.language, duration_s=seconds)
 
+    def download(self) -> Download:
+        """Fetch the configured model as a job of the queue; never at start, only when asked."""
+        config = self._config()
+        if config.path:
+            raise refused("MODEL_PATH", "le modèle vient d'un dossier de l'instance (path) : rien à télécharger")
+        if (self._model(config) / "model.bin").is_file():
+            raise refused("MODEL_PRESENT", f"le modèle {config.model} est déjà installé")
+        models, command = self._home() / "models", f"-m debussy_voice.fetch {config.model} "
+        if any(j.owner == f"engine:{NAME}" and j.state in ("queued", "running") and command in j.command for j in self._queue().list(0)):
+            raise refused("DOWNLOADING", f"le modèle {config.model} est déjà en cours de téléchargement : voir la file")
+        models.mkdir(parents=True, exist_ok=True)
+        job = self._queue().submit(
+            [sys.executable, "-m", "debussy_voice.fetch", config.model, str(models)], str(models), engine_caller(NAME), env=os.environ
+        )
+        return Download(job=job.id, model=config.model)
+
 
 _MISSING = {
     "no-engine": "le moteur de reconnaissance n'est pas installé (faster-whisper) : installez l'extension avec ses dépendances",
-    "no-model": "le modèle de reconnaissance n'est pas installé ",
+    "no-model": "le modèle de reconnaissance n'est pas installé : demandez son téléchargement",
 }
