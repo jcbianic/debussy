@@ -209,7 +209,9 @@ class Boards:
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by it, the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.functions())
-        return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states], workflow=Workflow.of(x, text))
+        return Checked(
+            name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states], workflow=Workflow.of(x, text), migration=x.migration
+        )
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
@@ -603,7 +605,7 @@ class Boards:
             b = self._need(key)
             self._without_model(b)
             repository, where, designated = (
-                _read(b).repository or self._product,
+                _read(b).default_repository or self._product,
                 self._clone_path(b.id),
                 bool(self._store.clone(b.id)),
             )
@@ -818,7 +820,7 @@ class Boards:
         if g is None:
             known = ", ".join(y.id for y in groups) or "il n'en a aucun : réglez-les dans sa configuration"
             raise invalid("GROUP", f"le board « {x.name} » n'a pas de groupe d'issues {group!r} : {known}")
-        repository = x.repository or self._product
+        repository = x.default_repository or self._product
         if not repository:
             raise not_found(
                 "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"

@@ -204,6 +204,7 @@ def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_ref
 def test_a_boards_repository_and_its_clone(world, tmp_path, cli):
     r = cli("board", "create", "--id", "site", "--repository", "acme/site", "--clone", str(tmp_path / "site"))
     assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
+    assert "[[repositories]]" in world.sessions.get("author-site").messages[0].body
     assert cli("board", "create", "--id", "x", "--repository", "acme").exit_code == 2
     world.remote("acme/produit")
     world.define("b", LIVRAISON)
@@ -218,6 +219,55 @@ def test_a_boards_repository_and_its_clone(world, tmp_path, cli):
     world.define("c", LIVRAISON.replace('name = "Livraison"', 'name = "C"\nrepository = "acme/absent"'))
     assert cli("board", "clone", "--id", "c").exit_code == 3  # git fails: refused
     assert cli("board", "clone", "--id", "z").exit_code == 1
+
+
+TWO_REPOSITORIES = """
+[[repositories]]
+id = "app"
+repository = "acme/app"
+role = "l'app mobile"
+default = true
+[[repositories]]
+id = "api"
+repository = "acme/api"
+"""
+
+
+def test_board_show_lists_the_repositories(world, cli):
+    world.define("b", LIVRAISON + TWO_REPOSITORIES)
+    shown = cli("board", "show", "--id", "b").output
+    assert "repository app acme/app (default): l'app mobile" in shown and "repository api acme/api\n" in shown
+    assert "to migrate" not in shown
+    assert [r["id"] for r in json.loads(cli("board", "show", "--id", "b", "--json").output)["board"]["repositories"]] == ["app", "api"]
+
+
+def test_board_create_repository_asks_for_a_default_repository(world, cli):
+    cli("board", "create", "--id", "site", "--repository", "acme/site")
+    assert "`default = true`" in world.sessions.get("author-site").messages[0].body
+
+
+def test_board_show_and_check_of_an_empty_former_repository_key(world, tmp_path, cli):
+    empty = LIVRAISON.replace('name = "Livraison"', 'name = "Livraison"\nrepository = ""')
+    world.define("b", empty)
+    assert "to migrate" not in cli("board", "show", "--id", "b").output
+    f = tmp_path / "b.toml"
+    f.write_text(empty)
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and "to migrate" not in out.output
+
+
+def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
+    legacy = LIVRAISON.replace('name = "Livraison"', 'name = "Livraison"\nrepository = "acme/site"')
+    f = tmp_path / "b.toml"
+    f.write_text(legacy)
+    out = cli("board", "check", "--file", str(f)).output
+    assert out.startswith("ok « Livraison »") and "to migrate: replace `repository` in [board] with" in out
+    assert '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true' in out
+    world.define("b", legacy)
+    shown = cli("board", "show", "--id", "b").output
+    assert "repository site acme/site (default)" in shown and "to migrate" in shown
+    f.write_text(LIVRAISON)
+    assert "to migrate" not in cli("board", "check", "--file", str(f)).output
 
 
 def test_a_clone_nowhere_says_so():

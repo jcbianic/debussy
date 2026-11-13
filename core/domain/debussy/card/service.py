@@ -168,7 +168,7 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
-ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0055)
+ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 
@@ -351,7 +351,7 @@ class Cards:
         file, and a deposit the Director commented is kept). Irreversible, so it takes a card finished or archived, and its recap. A line
         `pruned` of the journal says which, by whom and when; pruning again drops nothing and writes nothing. The files go once the line
         is written, the lock released. A gesture free of the instance's `[archive] prune`, which only says whether the archivist is told
-        to do it by itself (ADR 0055, D4)."""
+        to do it by itself (ADR 0056, D4)."""
         self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)
@@ -1465,7 +1465,7 @@ class Cards:
     def _stage(self, board: str, caller: Caller, archivable: int = ARCHIVED_PER_PASS) -> int:
         """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
         agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that
-        long). A final state that names none has the instance's archivist (ADR 0055), told at most `archivable` cards; how many it was told.
+        long). A final state that names none has the instance's archivist (ADR 0056), told at most `archivable` cards; how many it was told.
         A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
             rules = self._boards.rules(board)
@@ -1751,7 +1751,7 @@ JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
 def _archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
-    """What the archivist is told of a card that stayed at a final state: the card, and what to do, in order (ADR 0055): read, recap,
+    """What the archivist is told of a card that stayed at a final state: the card, and what to do, in order (ADR 0056): read, recap,
     prune when the instance asks (it needs the recap), archive."""
     how = "livrée" if outcome == "success" else "fermée sans être livrée"
     steps = [

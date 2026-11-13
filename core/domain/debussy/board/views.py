@@ -510,11 +510,21 @@ class Orchestration(View):
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
-    pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0055)
-    archiving: bool = False  # the archivist's, the instance's (ADR 0055): a stage master of a final state no state of the board names
+    pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0056)
+    archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage master of a final state no state of the board names
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task master's: the cards it keeps at most
     stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
+
+
+class RepositoryView(View):
+    """One of a board's repositories (ADR 0056): its id in the board, its owner/name, what is found in it, and whether it is the default one."""
+
+    id: str
+    repository: str
+    role: str = ""
+    default: bool = False
+    product: bool = False  # the instance's Product, which a file that names no repository gets as its default one
 
 
 class BoardView(View):
@@ -538,8 +548,12 @@ class BoardView(View):
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
-    repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
-    product: bool = False  # the repository is the instance's Product (its file names none)
+    repositories: list[
+        RepositoryView
+    ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
+    migration: str = (
+        ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
+    )
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -631,8 +645,9 @@ class BoardView(View):
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
-            repository=x.repository or product,
-            product=not x.repository and bool(product),
+            repositories=[RepositoryView(**vars(r)) for r in x.repositories]
+            or ([RepositoryView(id="product", repository=product, default=True, product=True)] if product else []),
+            migration=x.migration,
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -831,6 +846,7 @@ class Checked(View):
     start: str
     states: list[str]
     workflow: Workflow
+    migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
 
 
 class Synced(View):
