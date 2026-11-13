@@ -257,7 +257,7 @@ def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_w
 @pytest.mark.parametrize(
     ("master", "why"),
     [
-        ('"debussy"', "instance.master : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml), ni par le core"),
+        ('"debussy"', "instance.master : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)"),
         ("{ ravel = 0 }", "instance.master.ravel : le poids d'un agent"),
         ("3", "instance.master : un poste prend un agent"),
     ],
@@ -279,7 +279,7 @@ def archived(world, tmp_path, agent):
 
 def test_an_archivist_the_instance_does_not_declare_does_not_read_for_it_would_never_be_told(world, tmp_path):
     kept = archived(world, tmp_path, "debussy")
-    assert "archive.agent : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml), ni par le core" in kept.state().problem
+    assert "archive.agent : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)" in kept.state().problem
     with pytest.raises(DomainError) as e:
         kept.restart()
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive.agent" in e.value.why

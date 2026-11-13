@@ -36,7 +36,7 @@ def parse(watch=WATCH, board=BOARD):
 
 def refusal(watch, board=BOARD):
     with pytest.raises(DomainError) as e:
-        grammar.parse(board + watch, agents={})
+        grammar.parse(board + watch, agents={"board-master": "board-master"})
     assert e.value.kind is Kind.INVALID and e.value.code == "DEFINITION"
     return e.value.why
 
