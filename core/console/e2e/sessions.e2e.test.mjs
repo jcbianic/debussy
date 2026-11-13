@@ -2514,6 +2514,7 @@ test("a line of a text artifact is commented from the margin of its page, queued
   assert.equal(await page.locator("[data-test=card-queued]").count(), 0);
   const { journal } = await (await gateway(`/cards/${id}`)).json();
   assert.equal(journal.filter((j) => j.kind === "comment").length, 1);
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the orchestrator told runs: leave no run to the next test
   await page.keyboard.press("u");
   await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
