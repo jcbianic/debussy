@@ -128,13 +128,14 @@ test("the console opens to the Director's key alone: the link `debussy start` pr
   await page.locator("[data-test=director-door]").waitFor();
   assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
   await page.goto(`${BASE}/login#${key}`);
-  await page.waitForURL(/\/observability\/sessions$/);   // the link, its key with it, left for the home
+  await page.waitForURL(`${BASE}/`);   // the link, its key with it, left for the home
   const kept = (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-"));
   assert.ok(kept && kept.value !== key, "the browser keeps a session, not the key, in a cookie no script reads");
   assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
 });
 
 test("a session over, the console goes back to its door, and the key given there leads back to the page", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=capacity]").waitFor();
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });   // as a day ends
