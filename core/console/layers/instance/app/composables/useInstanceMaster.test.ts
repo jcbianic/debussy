@@ -39,3 +39,13 @@ test("a failed read of the master leaves it without persona, not broken", async 
   assert.equal(result.persona.value, null);
   await unmount();
 });
+
+test("ready waits for the master and its persona of an instance already born: what the server draws is what it read", async () => {
+  gateway.on("GET /api/instance/upkeep", { phase: { state: "idle", kind: null }, sessions: [subject] });
+  gateway.on("GET /api/assignments/instance-master", { assignment: { key: "assignment:4" }, sessions: [] });
+  gateway.on("GET /api/assignments/assignment%3A4/persona", persona);
+  const { result, unmount } = await mountComposable(() => useInstanceMaster());
+  await result.ready;
+  assert.equal(result.persona.value?.name, "Claire");   // at once: the persona is part of what ready waits for
+  await unmount();
+});

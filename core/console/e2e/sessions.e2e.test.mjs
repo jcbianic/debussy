@@ -1770,6 +1770,11 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);   // the newest first, titled by its subject
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
+  // The header's pill, on a page loaded cold with subjects: the server drew the master, and the browser hydrated onto it (it once drew « Agent »).
+  await page.reload();
+  const master = page.locator("[data-test=master-name]");
+  await master.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
+  assert.notEqual((await master.textContent())?.trim(), "Agent");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
@@ -2977,6 +2982,50 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
   } finally {   // whatever the test left, a job that still runs is stopped
     for (const id of [1, 2]) await gateway(`/queue/jobs/${id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
   }
+});
+
+test("a card is renamed in place from its header; the shortcut letters are text there, and Escape leaves the title as it was", async () => {
+  const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une idée vague", board: "self" }) });
+  assert.equal(made.status, 201);
+  const { id } = await made.json();
+  await page.goto(`${BASE}/boards/self/cards/${id}`);
+  const edit = page.locator("[data-test=card-title-edit]");
+  const field = page.locator("[data-test=card-title-field]");
+  const renamed = () => page.locator("[data-test=card-journal] li", { hasText: "a renommé la carte" });
+  await edit.waitFor();
+  // the heading's name, with the pencil in it (what a screen reader reads)
+  assert.equal(await page.getByRole("heading", { level: 1, name: "Une idée vague Renommer la carte" }).count(), 1);
+  await edit.click();
+  assert.ok(await field.evaluate((el) => el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length));
+  await page.keyboard.type("c/?gu Un titre précis");   // « c » new card, « / » search, « ? » the palette, « g » then « u »: letters here
+  assert.equal(await field.inputValue(), "c/?gu Un titre précis");
+  assert.equal(await page.locator("[data-test=palette], [data-test=board-new-card]").count(), 0);
+  await page.keyboard.press("Escape");   // leaves it as it was: nothing written
+  await edit.waitFor();
+  assert.ok(await edit.evaluate((el) => el === document.activeElement), "the focus is back on the pencil");
+  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Une idée vague");
+  assert.equal(await renamed().count(), 0);
+  await edit.click();
+  await field.fill("Un titre précis");
+  await page.keyboard.press("Enter");
+  await edit.waitFor();   // the editor closed: the send went through
+  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Un titre précis");
+  await renamed().first().waitFor();
+  await page.reload();
+  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Un titre précis");
+  assert.equal(await renamed().count(), 1);
+  await page.goto(`${BASE}/boards/self`);
+  await page.locator("[data-test=board-card]", { hasText: "Un titre précis" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une idée vague" }).count(), 0);
+  await page.goto(`${BASE}/boards/self/cards/${id}`);   // a refusal keeps the editor open, with its why and the text
+  await edit.click();
+  await field.fill("   ");
+  await page.keyboard.press("Enter");
+  await edit.waitFor();   // empty: nothing sent, closed as a cancel
+  await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });
+  await page.reload();
+  await page.locator("[data-test=card-archived]").waitFor();
+  assert.equal(await edit.count(), 0, "an archived card has no pencil");
 });
 
 test("on a 560 px window the send button of the session page and of the board master stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {

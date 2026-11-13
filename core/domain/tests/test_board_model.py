@@ -910,6 +910,11 @@ def test_the_orchestrator_is_told_which_states_are_end_states():
     )
 
 
+def test_renamed_is_a_kind_of_the_core_a_type_may_not_declare():
+    assert "renamed" in m.CORE_KINDS
+    assert "renamed" in refused(minimal(TYPE + '[[types.journal]]\nid = "renamed"\n'))
+
+
 def test_progress_is_a_kind_of_the_core_a_type_may_not_declare():
     assert "progress" in m.CORE_KINDS
     assert "progress" in refused(minimal(TYPE + '[[types.journal]]\nid = "progress"\n'))
