@@ -2,7 +2,7 @@
 // The source of a file of text deposited on a card, numbered as the brick numbers it (nothing is counted here): its rows, and, on a file's
 // form, a margin on the left: the « + » of a row (in the gutter, at hover) opens a field under it; the comment is emitted (`comment`), the
 // queue is the orchestrator's. Under a row: the comments already sent on that line (the deposit's own, an artifact is immutable: they all
-// belong to this version), then those queued. A comment on the artifact as a whole (`line` 0) is not a line's and is not drawn here.
+// belong to this version), then those queued. A comment on the artifact as a whole (`line` 0) is not a line's and is not drawn here; one whose line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ».
 // A capture has no margin (its comments are made on it as a whole); a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardLineComment } from "../../utils/cards";
 
@@ -15,8 +15,10 @@ const mine = computed(() => (props.queued ?? []).filter((c) => c.artifact === pr
 const kind = (text: string) => (!props.diff ? undefined : text.startsWith("@@") ? "hunk" : text.startsWith("+") ? "add" : text.startsWith("-") ? "del" : undefined);
 const rows = computed(() => props.lines.map((text, i) => {
   const line = i + 1;
-  return { line, text, kind: kind(text), sent: props.deposit.comments.filter((c) => c.line === line), queued: mine.value.filter((c) => c.line === line) };
+  return { line, text, kind: kind(text), sent: props.deposit.comments.filter((c) => c.line === line && c.anchor === text), queued: mine.value.filter((c) => c.line === line) };
 }));
+/** The sent comments whose line is no longer there as it was (another text under that number, or none): they close the file. */
+const old = computed(() => props.deposit.comments.filter((c) => c.line > 0 && props.lines[c.line - 1] !== c.anchor));
 function ask(line: number) { open.value = open.value === line ? null : line; draft.value = ""; }
 function add(line: number) {
   const text = draft.value.trim();
@@ -50,5 +52,8 @@ watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; });
         </form>
       </div>
     </template>
+    <div v-if="old.length" class="card-notes" data-test="source-old">
+      <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="source-note-old"><small>Envoyé sur une ancienne version · ligne {{ c.line }} : {{ c.anchor }}</small>{{ c.text }}</p>
+    </div>
   </section>
 </template>

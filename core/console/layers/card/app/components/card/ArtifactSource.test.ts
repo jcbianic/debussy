@@ -40,6 +40,20 @@ test("sent comments show under their line, queued ones apart from them", async (
   assert.ok(!find("[data-test=source]")!.textContent!.includes("fichier entier"), "a comment of the artifact as a whole is not a line's");
 });
 
+test("a sent comment whose line no longer says what it did is drawn at the end, as of an older version", async () => {
+  const gone = { ...sent, text: "Ligne changée.", line: 3, anchor: "- trois" };
+  const past = { ...sent, text: "Ligne disparue.", line: 9, anchor: "- neuf" };
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [sent, gone, past] };
+  const { findAll } = await mount(ArtifactSource, of({ deposit }));
+  const here = findAll("[data-test=source-note-sent]");
+  assert.equal(here.length, 1, "only the comment whose line is as it was stays under it");
+  assert.match(here[0]!.textContent!, /Pourquoi deux/);
+  const old = findAll("[data-test=source-note-old]");
+  assert.deepEqual(old.map((o) => /ligne (\d+)/.exec(o.textContent!)![1]), ["3", "9"]);
+  assert.match(old[0]!.textContent!, /ancienne version/);
+  assert.match(old[0]!.textContent!, /- trois/);
+});
+
 test("a capture has no margin: the rows are read, none is commentable", async () => {
   const { find, findAll } = await mount(ArtifactSource, of({ form: "captures" }));
   assert.equal(rows(findAll).length, 4);
