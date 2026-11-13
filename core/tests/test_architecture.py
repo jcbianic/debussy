@@ -470,6 +470,45 @@ def test_the_lane_guard_reads_every_file_of_the_card_and_bites():
     assert LANE.search("a Lane") and LANE.search("owner=lane:1.8.0") and not LANE.search("swimlane, plane, lanes_of")
 
 
+REPOSITORY_ACCESS = re.compile(
+    r"repositor|^clones$", re.IGNORECASE
+)  # what reads a board's repositories or their clones (its `workdir`, where a lane's orchestrator works, is the board's)
+
+
+def repository_access(source: str) -> list[str]:
+    """The names in a source's code (never its docstrings or comments) through which it would read a repository or a clone."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        names = {
+            ast.Name: lambda n: [n.id],
+            ast.Attribute: lambda n: [n.attr],
+            ast.arg: lambda n: [n.arg],
+            ast.keyword: lambda n: [n.arg or ""],
+            ast.FunctionDef: lambda n: [n.name],
+            ast.ClassDef: lambda n: [n.name],
+            ast.alias: lambda n: [n.name, n.asname or ""],
+            ast.ImportFrom: lambda n: [*(n.module or "").split(".")],
+        }.get(type(node))
+        found += [x for x in (names(node) if names else []) if REPOSITORY_ACCESS.search(x)]
+    return found
+
+
+def test_the_lane_reads_no_repository_so_that_a_lane_on_several_stays_open():
+    """ADR 0055, D4: a lane and its branch live in the board's default repository, which its board names; the Lane brick never reads one
+    (nor a clone), so that lanes on several repositories (a branch of the same name in each) can come without undoing anything here."""
+    files = sorted((DOMAIN / "lane").rglob("*.py"))
+    assert {p.name for p in files} >= {"model.py", "service.py", "store.py", "views.py"}
+    reading = [f"{p.relative_to(CORE)}: {n}" for p in files for n in repository_access(p.read_text(encoding="utf-8"))]
+    assert not reading, "the Lane brick reads a repository:\n" + "\n".join(reading)
+
+
+def test_the_repository_guard_of_the_lane_bites_on_code_and_not_on_words():
+    assert repository_access("from debussy.board import clones") == ["clones"]
+    assert repository_access("def f(x):\n    return x.repositories('b')") == ["repositories"]
+    assert repository_access("boards.workdir(b)") == []  # where sessions work is the board's to say
+    assert repository_access('"""its board\'s repository"""\n# the repositories\nx = 1') == []
+
+
 # What a reader looks for, and finds: every brick and module is named in the package's docstring, in AGENTS.md's map and in the glossary,
 # and the glossary's Brick entry lists the bricks. A brick added without them fails here, not in a reader's confusion.
 ROOT = CORE.parent
