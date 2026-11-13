@@ -37,3 +37,22 @@ test("the answers of a questionnaire go in one send, a list, and the card is rea
   await settle();
   await unmount();
 });
+
+test("a card is renamed through the gateway and read again; a refusal is its why and reads nothing again", async () => {
+  gateway.on("GET /api/cards/1", {});
+  let renames = 0;
+  gateway.on("POST /api/cards/1/title", () => { if (++renames === 1) throw gateway.failure(422, "titre invalide : il ne peut pas être vide"); return {}; });
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  await settle();
+  const reads = gateway.to("GET /api/cards/1").length;
+  assert.equal(await result.rename(""), false);
+  assert.match(result.renaming.failure.value, /ne peut pas être vide/);
+  assert.equal(result.failure.value, "", "the other acts' failure is not touched");
+  assert.equal(gateway.to("GET /api/cards/1").length, reads, "a card that was not renamed is not read again");
+  assert.equal(await result.rename("Un titre précis"), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/title").at(-1)!.body, { title: "Un titre précis" });
+  assert.equal(result.renaming.failure.value, "");
+  assert.equal(gateway.to("GET /api/cards/1").length, reads + 1);
+  await settle();
+  await unmount();
+});

@@ -264,3 +264,29 @@ def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_w
 )
 def test_a_post_is_read_in_the_grammar_of_a_board_s(world, tmp_path, master, why):
     assert why in defined(world, tmp_path, master).state().problem
+
+
+def archived(world, tmp_path, agent):
+    """An instance whose `[archive]` names `agent`; nadia is declared by the instance, in its `agents/`."""
+    folder = tmp_path / "archiving"
+    folder.mkdir()
+    (folder / FILE).write_text(TOML + f'[archive]\nagent = "{agent}"\n')
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "nadia.toml").write_text('model = "opus"\n')
+    return Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state")
+
+
+def test_an_archivist_the_instance_does_not_declare_does_not_read_for_it_would_never_be_told(world, tmp_path):
+    kept = archived(world, tmp_path, "debussy")
+    assert "archive.agent : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml), ni par le core" in kept.state().problem
+    with pytest.raises(DomainError) as e:
+        kept.restart()
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive.agent" in e.value.why
+
+
+def test_an_archivist_must_be_of_the_function_stage_master_as_the_post_it_holds_asks(world, tmp_path):
+    kept = archived(world, tmp_path, "nadia")  # declared, but of no function
+    assert "archive.agent : l'agent 'nadia' n'est pas de la fonction stage-master (la sienne : aucune)" in kept.state().problem
+    (world.folder.parent / "agents" / "nadia.toml").write_text('function = "stage-master"\n')
+    assert kept.state().problem == ""

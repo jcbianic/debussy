@@ -485,3 +485,16 @@ def test_files_alone_go_to_the_orchestrator_and_the_text_is_not_asked(auto):
     told = auto.cards.tell(c, "", files=[file])
     [view] = auto.sessions.get(told.session).messages[-1].files
     assert auto.sessions.attachment(told.session, view.name).read_bytes() == b"\x89PNG"
+
+
+def test_the_orchestrator_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
+    c = new(auto)
+    before = auto.cards.get(c).orchestrator
+    assert before is not None
+    auto.cards.rename(c, "Un tableau précis", Caller("session", before.id))  # by itself: not told
+    assert not any("renommée" in m.body for m in auto.sessions.get("card-1").messages)
+    auto.cards.rename(c, "Un autre titre")  # by the Director: told
+    assert "Ta carte 1 a été renommée : « Un tableau précis » devient « Un autre titre »." in auto.sessions.get("card-1").messages[-1].body
+    after = auto.cards.get(c).orchestrator
+    assert after is not None and (after.name, after.id) == (before.name, before.id)
+    assert [s.id for s in auto.cards.get(c).sessions] == [before.id]

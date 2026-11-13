@@ -142,6 +142,20 @@ def stage(id: str, d: Definition, state: str) -> str:
     )
 
 
+def archivist(id: str, d: Definition) -> str:
+    """What the instance's archivist is told first, before its first card (ADR 0055): the board in a few lines and what it is for. The
+    commands it needs are in each message, written by the Card brick: this brief names none."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            "Tu es l'archiviste de l'instance : tu es prévenu de chaque carte restée un temps à un état de fin, sur n'importe quel board.",
+            "Chaque message te dit la carte et les commandes pour la relire, en garder un récap et l'archiver. Tu ne déplaces aucune carte"
+            " et tu n'inventes aucun chiffre : ceux du récap sont ajoutés par Debussy.",
+        ]
+    )
+
+
 def task_master(id: str, d: Definition, pool: int) -> str:
     """What a task master is told first, before its first card, its role saying what it is (ADR 0046): the board in a few lines and
     what it does: it keeps up to `pool` cards, is told of each that stopped without a word, and asks its orchestrator to say why. The
