@@ -32,6 +32,22 @@ def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, wor
     assert client.get("/boards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
 
 
+def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(client, world):
+    world.define("livraison", FLOW)
+    r = client.get("/boards/livraison/recruits")
+    assert r.status_code == 200 and r.json() == [
+        {
+            "agent": "board-master",
+            "agent_name": r.json()[0]["agent_name"],
+            "posts": ["Board Master"],
+            "on_duty": False,
+            "conversation": False,
+        }
+    ]
+    assert "recruits" not in client.get("/boards/livraison").json()  # polled: the agents' files are read here, not there
+    assert client.get("/boards/absent/recruits").status_code == 404
+
+
 def test_a_board_s_name_description_icon_and_colour_are_patched_alone(client, world):
     world.define("livraison", FLOW)
     r = client.patch("/boards/livraison", json={"description": "Ce qui part.", "icon": "rocket", "color": "blue"})

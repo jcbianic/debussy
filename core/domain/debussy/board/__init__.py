@@ -15,6 +15,7 @@ another brick, an extension):
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author, an agent, writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
+    boards.recruits("livraison")                 # (`Recruit`) the agents that hold its posts, each once, its master's holder first: a read of the agents' files, of its own
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
@@ -169,6 +170,7 @@ from debussy.board.views import (
     PauseView,
     PresetView,
     QueueShareView,
+    Recruit,
     RetypeView,
     RoutineView,
     SetCapacity,
@@ -290,6 +292,7 @@ __all__ = [
     "PresetView",
     "Pull",
     "QueueShareView",
+    "Recruit",
     "RetypeView",
     "RoutineView",
     "Rules",

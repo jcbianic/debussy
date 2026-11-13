@@ -320,6 +320,12 @@ agent among them at weighted random; it takes only agents of its function. The p
 its Board Master's, the Board Masters under the Instance Master's (ADR 0042). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
+**Recruit**:
+An agent that holds a post of a board (its Board Master, a Stage Master, an Orchestrator, a Lane Master, its Task Master), once, with
+every post it holds there. Its **head** is the holder of the Board Master's post, the first recruit; the board's author, an agent that
+holds no post, is none. A recruit gives no right: the post does. French: *recruté*, *tête*.
+_Avoid_: Assigned, member
+
 **Assignment**:
 An agent given to an owner, played by sessions: a card's orchestrator, a **relief** of a master, a delegation. Every session is an
 assignment's. It works for one owner, given at its birth, and carries nothing from one owner to another: the orchestrators of card 12

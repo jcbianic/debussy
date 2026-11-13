@@ -96,6 +96,7 @@ from debussy.board.views import (
     PauseView,
     Pending,
     QueueShareView,
+    Recruit,
     RepositoryClone,
     SetCapacity,
     SetPause,
@@ -524,6 +525,37 @@ class Boards:
                     for id, weight in post.agents
                 ]
         return held
+
+    def recruits(self, key: str) -> builtins.list[Recruit]:
+        """The agents that hold the posts of the board's active definition, each once with all its posts, in the order of the file (the
+        Board Master's holder first, its head): none when the definition no longer reads. The agents' files are read, the lock is not
+        held for it: a read of its own, dearer than `get`."""
+        with self._lock:
+            b = self._need(key)
+        try:
+            x = _read(b)
+        except DomainError:
+            return []
+        live = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived]
+        known = {a.id: a for a in self._agents.agents().agents}
+        posts: dict[str, builtins.list[str]] = {}
+        duty: set[str] = set()
+        for label, post in x.posts():
+            on = _on_duty(b.id, x, label, live)
+            for id, _ in post.agents:
+                posts.setdefault(id, []).append(label)
+                if id in on:
+                    duty.add(id)
+        return [
+            Recruit(
+                agent=id,
+                agent_name=(a.name if (a := known.get(id)) else "") or id,
+                posts=held,
+                on_duty=id in duty,
+                conversation=bool(a and a.conversation),
+            )
+            for id, held in posts.items()
+        ]
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
         """The board paused or resumed (ADR 0048), or one of its states (`req.state`, ADR 0037). A paused board starts no card in line
