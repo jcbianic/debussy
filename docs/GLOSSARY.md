@@ -702,9 +702,9 @@ journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a s
 _Avoid_: Demand, ticket, task
 
 **Arm**:
-Creating a card from an issue of GitHub. An extension does it, through what any card's creation goes through: its board does not
-know where a card comes from, from GitHub or from the console. Its **issue groups** (the issues it offers, named in advance by their
-filters) are the extension's words, not the core's. French: *armer*.
+Creating a card from an issue of GitHub, through what any card's creation goes through: its board does not know where a card
+comes from, from GitHub or from the console. Its **issue groups** (the issues it offers, named in advance by their filters) are not
+the board's words; arming is meant to be an extension's (ADR 0063, D4; ADR 0064, D8). French: *armer*.
 _Avoid_: Import, sync, Go, launch
 
 **Clone**:
