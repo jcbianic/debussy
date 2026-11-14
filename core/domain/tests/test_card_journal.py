@@ -7,9 +7,10 @@ from dataclasses import replace
 import pytest
 
 from debussy import card as card_brick
+from debussy.artifact import Deposit
 from debussy.card import Decide, NewCard
 from debussy.card import journal as j
-from debussy.card.model import CardEntry, Choice, Deposit, Entry
+from debussy.card.model import CardEntry, Choice, Entry
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind

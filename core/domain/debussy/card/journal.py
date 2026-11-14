@@ -37,9 +37,10 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from debussy.artifact import Deposit, Plan, Proof, Question, Shot, applicable
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card import patch
-from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot, applicable
+from debussy.card.model import CardEntry, Choice, Entry, EntryKind, Reply
 from debussy.card.patch import FilePatch
 from debussy.card.views import (
     AnswerView,

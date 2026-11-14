@@ -13,12 +13,11 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
+from debussy.artifact import ArtifactType
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found
 
 ID_MAX = 40
-AXES_MAX = 4  # the most axes a captures artifact declares
-AXIS_VALUES_MAX = 12  # the most values an axis has
 ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
 LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's assignee: a GitHub login, or the one gh runs as
@@ -90,8 +89,6 @@ POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
-FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
-INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
@@ -323,18 +320,6 @@ class Column:
     id: str
     label: str
     states: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class ArtifactType:
-    id: str
-    label: str
-    group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, captures (a proof plan, then screenshots), or a prototype (one HTML page, played apart)
-    optional: bool = False  # a card may never carry it: its page shows it from the first deposit, and no entry or decision may ask for it
-    interactive: str = "never"  # INTERACTIVES: "always" suspends the verdict at each deposit, "optional" when deposited with the flag
-    description: str = ""  # what it must hold, in a few lines of free text (DESCRIPTION_MAX): told to the orchestrator when it is asked for
-    axes: tuple[tuple[str, tuple[str, ...]], ...] = ()  # captures only: the axes a capture's config gives a value on, each with its values
 
 
 def brief(a: ArtifactType) -> str:

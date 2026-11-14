@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.agent import Agent, AssignmentView
+from debussy.artifact import ArtifactType
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
@@ -220,7 +221,7 @@ class ArtifactTypeView(View):
     axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
 
     @classmethod
-    def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
+    def of(cls, a: ArtifactType) -> ArtifactTypeView:
         return cls(
             id=a.id,
             label=a.label,
