@@ -238,3 +238,10 @@
 .sess-ceilings__source { margin: 0; font-size: 12px; color: var(--sk-ink2); }
 .sess-ceilings__budget { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--sk-ink2); }
 .sess-ceilings__budget .select { flex: 0 0 auto; width: 9ch; }
+
+/* SessionTalk: the Director's conversation with an agent, in a panel wide enough for it, which the chat fills to its height. */
+.talk { max-width: min(46rem, 100vw); }
+.talk__body { display: flex; flex-direction: column; overflow: hidden; }
+.talk__body .chat { flex: 1; height: auto; min-height: 0; }
+.talk__start { display: flex; flex-direction: column; gap: 14px; }
+.talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }

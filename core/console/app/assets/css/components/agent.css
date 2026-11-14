@@ -82,13 +82,6 @@
 .agent-delegations + .agent-delegations { margin-top: 20px; }
 .agent-delegations-head { margin: 0; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
 
-/* AgentConversation: the Director's conversation with an agent, in a panel wide enough for it, which the chat fills to its height. */
-.agent-talk { max-width: min(46rem, 100vw); }
-.agent-talk__body { display: flex; flex-direction: column; overflow: hidden; }
-.agent-talk__body .chat { flex: 1; height: auto; min-height: 0; }
-.agent-talk__start { display: flex; flex-direction: column; gap: 14px; }
-.agent-talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
-
 /* AgentCosts: the figures of what a session costs, then its distribution and its evolution, a section each. */
 .agent-costs { display: flex; flex-direction: column; gap: 20px; }
 .agent-costs__tiles { grid-template-columns: repeat(4, 1fr); }
