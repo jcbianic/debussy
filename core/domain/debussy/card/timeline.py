@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from debussy.card.model import Entry
+from debussy.journal import Entry
 from debussy.kernel.clock import instant, stamp
 
 LONG_WAIT_S = 20 * 60  # a Director's wait over this is friction

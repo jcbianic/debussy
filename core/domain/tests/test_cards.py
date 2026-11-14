@@ -8,6 +8,7 @@ from debussy import card as card_brick
 from debussy.board import BoardFiles, Boards, NewBoard
 from debussy.card import Cards, NewCard
 from debussy.card.store import CardStore
+from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -552,7 +553,7 @@ def test_a_card_is_renamed_and_the_journal_says_who_from_what_and_to_what(world)
         ("created", "director", "Idée vague"),
         ("renamed", "id-0001", "Un titre précis"),
     ]
-    renamed = CardStore(world.ledger).journal(int(c))[-1]  # the old title is kept in its data, for whoever reads it
+    renamed = Journal(world.ledger).of(f"card:{c}")[-1]  # the old title is kept in its data, for whoever reads it
     assert (renamed.kind, renamed.data, renamed.state) == ("renamed", {"from": "Idée vague"}, "")
 
 

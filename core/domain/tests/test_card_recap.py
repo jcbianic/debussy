@@ -164,9 +164,10 @@ def test_a_session_signs_its_own_recap_and_writes_on_its_own_card_alone(world, d
 
 
 def test_a_recap_line_without_a_file_is_no_recap_it_neither_breaks_the_read_nor_counts(world, done):
-    from debussy.card.model import Entry
+    from debussy.journal import Entry, Journal
 
-    world.cards._store.write(Entry(1, "2026-11-08T11:00:00Z", DIRECTOR, "recap", "écrit à la main"))  # a line of before, or by hand
+    with world.ledger.lock, world.ledger.transaction():  # a line of before, or by hand
+        Journal(world.ledger).write(Entry("card:1", "2026-11-08T11:00:00Z", DIRECTOR, "recap", "écrit à la main"))
     assert world.cards.recap_of(done) is None and world.cards.get(done).recapped_at == ""
     world.cards.recap(done, "Le vrai.")
     assert world.cards.recap_of(done).text.startswith("Le vrai.") and world.cards.get(done).recapped_at != "2026-11-08T11:00:00Z"

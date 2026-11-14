@@ -1,0 +1,112 @@
+"""store: the module Journal's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), lines in and out as
+`Entry`. It writes only its own table, `journal`, and only inserts into it: no line is updated or deleted, which two triggers hold in
+the ledger itself (ADR 0062). It opens no transaction: a line is written in its owner's.
+
+    store.write(entry)                          # placed: the entry with its place
+    store.of_each(["ticket:12", …], kinds)      # each owner's lines, in order (of these kinds)
+    store.last(["ticket:12", …], kinds)         # each owner's last line of these kinds
+    store.lines(owners=…, state=, actor=, before=, limit=)   # the last lines at a scope, and whether older ones remain"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Iterable
+from dataclasses import replace
+from typing import Any
+
+from debussy.journal.model import Entry, owner_of
+from debussy.kernel.caller import Caller
+from debussy.kernel.sqlite import Ledger
+
+# The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`, never edited once shipped. A
+# line's place is its `id`, one sequence for every owner (AUTOINCREMENT: a place is never given twice); a line is never rewritten nor
+# removed, and the ledger refuses it.
+SCHEMA_V1 = """
+    CREATE TABLE journal (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, at TEXT NOT NULL,
+      actor_kind TEXT NOT NULL CHECK (actor_kind IN ('director', 'session', 'engine')), actor_ref TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', data TEXT NOT NULL DEFAULT '{}', state TEXT NOT NULL DEFAULT '');
+    CREATE INDEX journal_owner ON journal(owner_kind, owner_ref, id);
+    CREATE INDEX journal_state ON journal(state, id);
+    CREATE TRIGGER journal_never_rewritten BEFORE UPDATE ON journal
+      BEGIN SELECT RAISE(ABORT, 'a line of a journal is never rewritten'); END;
+    CREATE TRIGGER journal_never_removed BEFORE DELETE ON journal
+      BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
+"""
+
+
+def _owned(owners: Iterable[str]) -> tuple[str, list[Any]]:
+    """The lines of these owners, as a term of a query and its arguments: by kind, then the refs of that kind (its index's order)."""
+    refs: dict[str, set[str]] = {}
+    for o in owners:
+        kind, ref = owner_of(o)
+        refs.setdefault(kind, set()).add(ref)
+    if not refs:
+        return "0", []  # none named is none, not all
+    term = " OR ".join("(owner_kind = ? AND owner_ref IN (SELECT value FROM json_each(?)))" for _ in refs)
+    return f"({term})", [x for kind, r in sorted(refs.items()) for x in (kind, json.dumps(sorted(r)))]
+
+
+def _kinds(kinds: Iterable[str] | None) -> tuple[str, list[Any]]:
+    return ("", []) if kinds is None else (" AND kind IN (SELECT value FROM json_each(?))", [json.dumps(sorted(set(kinds)))])
+
+
+class JournalStore:
+    def __init__(self, ledger: Ledger):
+        self._ledger = ledger
+
+    @property
+    def _db(self) -> sqlite3.Connection:
+        return self._ledger.db
+
+    def write(self, e: Entry) -> Entry:
+        cur = self._db.execute(
+            "INSERT INTO journal (owner_kind, owner_ref, at, actor_kind, actor_ref, kind, text, data, state)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (*owner_of(e.owner), e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False), e.state),
+        )
+        return replace(e, id=int(cur.lastrowid or 0))
+
+    def of_each(self, owners: Iterable[str], kinds: Iterable[str] | None = None) -> dict[str, list[Entry]]:
+        owners = list(owners)
+        found: dict[str, list[Entry]] = {o: [] for o in owners}
+        (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
+        for r in self._db.execute(f"SELECT * FROM journal WHERE {owned}{kind} ORDER BY id", [*args, *more]):
+            e = _entry(r)
+            found[e.owner].append(e)
+        return found
+
+    def last(self, owners: Iterable[str], kinds: Iterable[str]) -> dict[str, Entry]:
+        (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
+        sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned}{kind} GROUP BY owner_kind, owner_ref)"
+        return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, *more]))}
+
+    def lines(
+        self, *, owners: Iterable[str] | None, of_kind: str, state: str, actor: Caller | None, before: int, limit: int
+    ) -> tuple[list[Entry], bool]:
+        terms: list[str] = []
+        args: list[Any] = []
+        if owners is not None:
+            owned, more = _owned(owners)
+            terms.append(owned)
+            args += more
+        for column, value in (("owner_kind", of_kind), ("state", state)):
+            if value:
+                terms.append(f"{column}=?")
+                args.append(value)
+        if actor is not None:
+            terms.append("actor_kind=? AND actor_ref=?")
+            args += [actor.kind, actor.ref]
+        if before:
+            terms.append("id<?")
+            args.append(before)
+        where = (" WHERE " + " AND ".join(terms)) if terms else ""
+        rows = self._db.execute(f"SELECT * FROM journal{where} ORDER BY id DESC LIMIT ?", [*args, limit + 1]).fetchall()
+        return [_entry(r) for r in reversed(rows[:limit])], len(rows) > limit
+
+
+def _entry(r: sqlite3.Row) -> Entry:
+    actor = Caller(r["actor_kind"], r["actor_ref"])
+    owner = f"{r['owner_kind']}:{r['owner_ref']}"
+    return Entry(owner, r["at"], actor, r["kind"], r["text"], r["id"], json.loads(r["data"]), r["state"])

@@ -2,7 +2,8 @@
 
 A **card** carries a piece of work that will be delivered: what is asked (`title`, `brief`), the **board** it sits on (a name, fixed
 at creation), its current **state** (one word the core keeps without understanding it), and its **journal** (the ordered, append-only
-list of what happened to it, the only truth). The sessions that work on it are those whose owner it is (`card:<id>`); nothing about
+list of what happened to it, the only truth, kept by the module Journal for its owner `card:<id>`: Card writes its lines, of its
+kinds, and reads them back, ADR 0062). The sessions that work on it are those whose owner it is (`card:<id>`); nothing about
 them is stored on the card; its board may give it one, its **orchestrator** (`card-<id>`), started with it, which makes it move
 forward. Its **artifacts** (files deposited on it) and the **decisions** taken on it are lines of its journal, with their data; the
 board says which types and which decisions exist, and what they open. A card is never destroyed: **archiving** takes it out of the
@@ -20,9 +21,10 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal, Protocol, get_args
 
+from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.kernel.errors import invalid, not_found, refused
@@ -86,23 +88,6 @@ class CardEntry:
 
 
 @dataclass(frozen=True)
-class Entry:
-    """One line of a card's journal: when, who (declared, never proven), what kind, its text (a state's word, a title, a file's name, a
-    decision in words, a reason, a line of a kind its type declares), its data as kept (`journal` writes and reads it: an artifact's
-    type and file, a decision's option and note), and the state the card was at once it was written (`state`: the one a `state` line
-    enters). `id` is its place in the journal, the order a board reads."""
-
-    card: int
-    at: str
-    actor: Caller
-    kind: str  # one of ENTRY_KINDS, or a kind the card's type declares
-    text: str = ""
-    id: int | None = None
-    data: dict[str, str] = field(default_factory=dict)
-    state: str = ""
-
-
-@dataclass(frozen=True)
 class Reply:
     """What an answer's line holds: the questionnaire it answers (its line in the journal), the question, the option chosen (empty:
     none, the note says it all) and the note."""
@@ -151,6 +136,16 @@ def issue_url(ref: str) -> str:
     """Where an issue a card was armed from is read on GitHub (`owner/name#12`: `https://github.com/owner/name/issues/12`)."""
     repository, _, number = ref.partition("#")
     return f"https://github.com/{repository}/issues/{number}" if number else ""
+
+
+def owner(card: int) -> str:
+    """The owner a card is to what it holds below it (its journal, its artifacts, its assignments, its sessions): `card:<n>`."""
+    return f"card:{card}"
+
+
+def number(e: Entry) -> int:
+    """The card whose journal holds the line `e` (its owner, `card:<n>`)."""
+    return int(e.owner.removeprefix("card:"))
 
 
 def orchestrator(card: int) -> str:

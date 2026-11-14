@@ -11,8 +11,8 @@ from debussy.artifact import Artifact
 from debussy.artifact.model import Deposit
 from debussy.card import Decide, NewCard
 from debussy.card import journal as j
-from debussy.card.model import CardEntry, Choice, Entry
-from debussy.card.store import CardStore
+from debussy.card.model import CardEntry, Choice
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -201,13 +201,15 @@ def test_a_lines_data_is_written_and_read_in_one_place():
     assert j.facts("build", [replace(e, id=7)], {}).interactive_at == 0  # a line alone says nothing of what the deposit holds
     x = j.decision(card, at, DIRECTOR, "Validation : Validé", Choice("validation", "ok", "", True), "build")
     assert (x.kind, j.chosen(x)) == ("decision", Choice("validation", "ok", "", True))
-    assert j.chosen(Entry(card, at, DIRECTOR, "decision", "", data={"decision": "d", "option": "o"})) == Choice("d", "o")  # an old line
+    assert j.chosen(Entry(f"card:{card}", at, DIRECTOR, "decision", "", data={"decision": "d", "option": "o"})) == Choice(
+        "d", "o"
+    )  # an old line
 
 
 def test_what_a_board_reads_is_the_last_deposit_of_each_type_and_the_last_decision_of_each():
     at = "t"
     found = [
-        Entry(1, at, DIRECTOR, "created", "A", id=1),
+        Entry("card:1", at, DIRECTOR, "created", "A", id=1),
         j.deposit(1, at, BOB, "a.gif", "demo", "build"),
         j.deposit(1, at, BOB, "b.gif", "demo", "build"),
         j.decision(1, at, DIRECTOR, "V : Corriger", Choice("validation", "fix", "non"), "build"),
@@ -226,7 +228,9 @@ def test_a_board_reads_each_line_too_with_its_kind_and_the_place_of_the_line_it_
         j.written(1, at, BOB, "phase", "On code.", 0, "build"),
     ]
     placed = [replace(e, id=n) for n, e in enumerate(lines, start=2)]
-    f = j.facts("build", [Entry(1, at, DIRECTOR, "created", "A", id=1), *placed, lines[0]], {}, "idea")  # the last one is not placed yet
+    f = j.facts(
+        "build", [Entry("card:1", at, DIRECTOR, "created", "A", id=1), *placed, lines[0]], {}, "idea"
+    )  # the last one is not placed yet
     assert (f.type, [(x.id, x.kind, x.to) for x in f.lines]) == (
         "idea",
         [(1, "created", 0), (2, "question", 0), (3, "answer", 2), (4, "phase", 0)],
@@ -235,8 +239,8 @@ def test_a_board_reads_each_line_too_with_its_kind_and_the_place_of_the_line_it_
 
 def test_a_line_read_names_its_card_and_its_words():
     card = CardEntry("Le tableau", "t", id=1, board="ship", state="build", type="idea")
-    e = Entry(1, "t", BOB, "state", "build", id=7, state="build")
-    phase = Entry(1, "t", BOB, "phase", "On code.", id=8, state="build")
+    e = Entry("card:1", "t", BOB, "state", "build", id=7, state="build")
+    phase = Entry("card:1", "t", BOB, "phase", "On code.", id=8, state="build")
     words = {("ship", "idea"): j.Words(states={"build": "Construction"}, kinds={"phase": "Phase"})}
     line, said = j.read([e, phase], {1: card}, {"id-0001": "bob"}, words)
     assert (line.card_title, line.actor_name, line.state_label) == ("Le tableau", "bob", "Construction")
@@ -255,7 +259,7 @@ def test_the_migration_gives_each_line_already_written_the_state_the_card_was_at
     for kind, text in [("created", "A"), ("state", "a"), ("artifact", "x.gif"), ("state", "b"), ("archived", "")]:
         old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, 't', 'director', ?, ?)", (kind, text))
     del old
-    assert [(e.kind, e.state) for e in CardStore(open_ledger(path)).journal(1)] == [
+    assert [(e.kind, e.state) for e in Journal(open_ledger(path)).of("card:1")] == [
         ("created", ""),
         ("state", "a"),
         ("artifact", "a"),
@@ -264,10 +268,47 @@ def test_the_migration_gives_each_line_already_written_the_state_the_card_was_at
     ]
 
 
+def test_the_migration_hands_every_line_to_the_module_journal_at_its_place(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V14)])
+    db = old.db
+    for n in (1, 2):
+        db.execute("INSERT INTO cards (id, title, created_at, updated_at, requester_kind) VALUES (?, 'A', 't', 't', 'director')", (n,))
+    lines = [
+        (3, 1, "director", "", "created", "A", "{}", ""),
+        (5, 2, "session", "id-0001", "state", "build", "{}", "build"),
+        (8, 1, "session", "id-0001", "artifact", "a.md", '{"type": "demo"}', "build"),
+        (9, 1, "director", "", "comment", "Non.", '{"artifact": "8"}', "build"),
+    ]
+    db.executemany(
+        "INSERT INTO card_journal (id, card_id, actor_kind, actor_ref, kind, text, data, state, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 't')",
+        lines,
+    )
+    db.execute(
+        "INSERT INTO artifacts (owner_kind, owner_ref, place, at, actor_kind, type, name) VALUES ('card', '1', 8, 't', 'session', 'demo', 'a.md')"
+    )
+    db.execute("UPDATE sqlite_sequence SET seq = 12 WHERE name = 'card_journal'")  # places up to 12 were given, the last ones lost
+    del old, db
+    ledger = open_ledger(path)
+    journal = Journal(ledger)
+    one, two = journal.of("card:1"), journal.of("card:2")
+    assert [(e.id, e.actor, e.kind, e.text, e.data, e.state) for e in one] == [
+        (3, DIRECTOR, "created", "A", {}, ""),
+        (8, Caller("session", "id-0001"), "artifact", "a.md", {"type": "demo"}, "build"),
+        (9, DIRECTOR, "comment", "Non.", {"artifact": "8"}, "build"),
+    ]
+    assert [(e.id, e.state) for e in two] == [(5, "build")]
+    assert ledger.db.execute("SELECT place FROM artifacts").fetchall()[0][0] == one[1].id  # the row and its line, the same place
+    assert ledger.db.execute("SELECT name FROM sqlite_master WHERE name = 'card_journal'").fetchone() is None
+    with ledger.lock, ledger.transaction():
+        nxt = journal.write(Entry("card:2", "t", DIRECTOR, "state", "done", state="done"))
+    assert nxt.id == 13  # the next place follows the last one ever given: none is given twice
+
+
 def test_the_lines_of_a_card_whose_board_is_gone_show_its_words_as_they_are(ship):
     store = ship.cards._store
     with store.transaction():
         c = store.add_card(CardEntry("Orpheline", "t", board="disparu", state="x", updated_at="t"))
-        store.write(Entry(c.id, "t", DIRECTOR, "state", "x", state="x"))
+        Journal(ship.ledger).write(Entry(f"card:{c.id}", "t", DIRECTOR, "state", "x", state="x"))
     [line] = ship.cards.journal(card=str(c.id)).lines
     assert (line.board, line.state, line.state_label) == ("disparu", "x", "x")
