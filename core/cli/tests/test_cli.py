@@ -857,7 +857,10 @@ def test_instance_init_writes_the_definition_the_pin_and_a_repository(tmp_path, 
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
     assert r.exit_code == 0, r.output
-    assert f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .git; product acme/shop" in r.output
+    assert (
+        f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore, .git; product acme/shop"
+        in r.output
+    )
     assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
 
 
@@ -924,7 +927,7 @@ def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_
     (work / "a.txt").write_text("x")
     args = ("instance", "init", "--name", "Démo", "--product", "acme/app")
     r = bare(*args)  # nobody to ask: no repository in a folder that holds files
-    assert r.exit_code == 0 and ".git" not in r.output and not (work / ".git").exists()
+    assert r.exit_code == 0 and ", .git" not in r.output.replace(".gitignore", "") and not (work / ".git").exists()
     (work / "debussy.toml").unlink()
     r = bare(*args, tty=True, input="\nn\n")  # not a dev instance, then no repository
     assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()

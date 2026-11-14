@@ -108,6 +108,7 @@ def wire(
         updates,
         upkeep,
         runtime=settings.runtime,
+        claude_dir=settings.claude_dir,
         ls=ls,
         git=git,
         clock=clock,

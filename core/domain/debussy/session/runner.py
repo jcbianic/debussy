@@ -87,14 +87,12 @@ class AgentRunner(Protocol):
 
 class ClaudeLocal:
     """`claude -p` runs on this machine. `logs`: where the run's files go; `claude`: the executable; `claude_dir`: Claude Code's own
-    folder, to find a transcript."""
+    folder, the instance's (its login, its transcripts): the runs get it as CLAUDE_CONFIG_DIR, made if missing."""
 
-    def __init__(
-        self, logs: Path | str, *, claude: str = "claude", claude_dir: Path | str | None = None, permission_mode: str = "bypassPermissions"
-    ):
+    def __init__(self, logs: Path | str, *, claude: str = "claude", claude_dir: Path | str, permission_mode: str = "bypassPermissions"):
         self._logs = Path(logs)
         self._claude = claude
-        self._claude_dir = Path(claude_dir) if claude_dir else Path.home() / ".claude"
+        self._claude_dir = Path(claude_dir)
         self._permission_mode = permission_mode
         self._procs: dict[str, subprocess.Popen[bytes]] = {}
 
@@ -151,7 +149,8 @@ class ClaudeLocal:
             "rc": str(self._logs / f"{launch.run}.rc"),
             "args": args,
         }
-        env = {**os.environ, "DEBUSSY_SESSION_ID": launch.session, "DEBUSSY_RUN_ID": launch.run}
+        self._claude_dir.mkdir(parents=True, exist_ok=True)
+        env = {**os.environ, "CLAUDE_CONFIG_DIR": str(self._claude_dir), "DEBUSSY_SESSION_ID": launch.session, "DEBUSSY_RUN_ID": launch.run}
         try:
             proc = subprocess.Popen(
                 [sys.executable, str(SUPERVISOR), json.dumps(cfg)],
