@@ -1,9 +1,10 @@
-# ADR 0062 — Le board au-dessus de la carte : la carte est une fiche libre, le board juge après coup et fait le contrôle aérien
+# ADR 0064 — Le board au-dessus de la carte : la carte est une fiche libre, le board juge après coup et fait le contrôle aérien
 
 **Statut** : proposé (2026-11-14), en attente de la confirmation du Directeur. Vient d'une revue de la brique Board comme module
 profond : son cœur, le règlement, est profond, mais il est entouré d'une couronne large et peu profonde (des réglages verbe par verbe,
-git et GitHub pour le compte de Card, une question d'activité à neuf paramètres). Renverse l'ordre de Card et de Board (ADR 0016) ;
-amende les ADR 0017, 0021, 0022, 0023, 0029, 0030, 0034, 0036, 0040, 0046, 0053, 0056 et 0059. Les lanes (ADR 0024) restent hors de
+GitHub pour le compte de Card, une question d'activité à neuf paramètres). Suit l'extraction du journal (ADR 0062) et celle de git
+(ADR 0063), qui la préparent. Renverse l'ordre de Card et de Board (ADR 0016) ; amende les ADR 0017, 0021, 0022, 0023, 0029, 0030,
+0034, 0036, 0040, 0046, 0056, 0059, 0062 (D7) et 0063 (D3). Les lanes (ADR 0024) restent hors de
 cette décision : le concept sera retravaillé à part.
 
 ## Le contexte
@@ -11,8 +12,10 @@ cette décision : le concept sera retravaillé à part.
 Aujourd'hui Card est au-dessus de Board. Avant d'écrire un état, une décision ou une ligne, la carte demande à son board s'il
 l'admet (`Boards.rules(board).cards.admit`, et une trentaine d'autres questions), et un refus laisse le journal tel quel. Pour
 répondre, le board lit ce que la carte lui rassemble (`Facts`, `Works`) : il connaît d'avance le vocabulaire de la carte (ses genres
-de ligne, son orchestrateur, sa pause). Board porte aussi ce qui n'est pas le règlement : les clones git, les issues et les pull
-requests de GitHub, le dossier où travaille un orchestrateur, un agent auteur distinct de son master, et il lit Session.
+de ligne, son orchestrateur, sa pause). Board porte aussi ce qui n'est pas le règlement : les issues et l'état des pull requests,
+lus par le module Git (ADR 0063), où est le clone de chacun de ses dépôts, le dossier où travaille un orchestrateur, un agent
+auteur distinct de son master, et il lit Session. Et c'est Card qui applique ce que le board règle : la passe de Card démarre les
+cartes selon la capacité et les pauses du board, ouvre ses routines, prévient ses stage masters et ses task masters.
 
 Le refus n'a pourtant jamais rien empêché : refuser à l'orchestrateur de *déclarer* l'état `landing` ne l'empêche pas de merger
 (l'identité est déclarée, jamais prouvée, ADR 0018). Ce qui protège vraiment, c'est ce qui suit l'entrée dans un état : le stage
@@ -48,14 +51,15 @@ ne la prend jamais ; le `by` d'une décision disparaît (dans les fichiers du d�
 `debussy card decide`). Une ligne du Directeur est toujours ce que laisse un de ses actes (une décision, une réponse, une demande,
 un commentaire) ; il n'écrit pas de note au journal d'un board. Le geste « déplacer une carte » quitte la console.
 
-**D7. Un seul journal, module sous les briques.** Même forme pour la carte, la lane, le board et l'instance : des lignes typées et
-signées, rattachées à un propriétaire opaque (`card:12`, `board:livraison`), sur le modèle du module Artefact (ADR 0060). Chaque
-propriétaire y écrit selon ses règles ; le journal n'en connaît aucune. Le board ne gère pas son journal : il en a un.
+**D7. Le journal du board rejoint le module Journal.** Le module existe (ADR 0062) et tient déjà celui des cartes ; son D7 attendait
+un besoin pour le board : le voici, le board ne gère pas son journal, il en a un (`board:<id>`, état vide). La lane suivra à la refonte
+de son concept, l'instance quand elle aura des lignes à elle.
 
-**D8. Git et GitHub quittent Board.** Le diff d'une carte et ce que lit la revue (ADR 0053, 0056) passent dans un module Git à part ;
-le dossier où travaille un agent est l'affaire de l'agent. L'armement depuis une issue (ADR 0029) est une extension (ADR 0057) qui
-crée une carte par le même chemin que la console : le board ne sait pas d'où vient une carte, et les groupes d'issues sont les mots
-de l'extension.
+**D8. Board ne nomme plus le module Git.** Le diff est déjà au module Git (ADR 0063). Ce que Board y lisait encore le quitte : l'état
+d'une pull request est celui d'un lien de carte, que Card lit au module Git ; l'armement depuis une issue (ADR 0029) crée une carte
+par le même chemin que la console, et le board ne sait pas d'où vient une carte. L'armement sera une extension (ADR 0057) dès que le
+core aura les prises qu'elle demande (ADR 0063, D4) ; d'ici là, ses groupes d'issues et sa lecture de GitHub sortent de Board. Où
+est un clone et où travaille un agent sont l'affaire de l'agent : le board ne le dit plus.
 
 **D9. Un seul agent par board : son Board Master.** L'auteur (`board-author`, ADR 0017, 0032) disparaît. L'Instance Master initie un
 board ; son Board Master écrit son fichier, le tient, et agit sur le board dans son ensemble.
@@ -64,11 +68,17 @@ board ; son Board Master écrit son fichier, le tient, et agit sur le board dans
 
 - **Les lanes.** Lane est au-dessus de Card et demande aujourd'hui ses règles à Board ; elle le reste le temps de la refonte de son
   concept.
-- **Où vit le module Git** (un module sous Card, comme Artefact, ou une extension), et ce que devient le clone d'un board (ADR 0056).
+- **La forme d'un dépôt.** Card vérifie aujourd'hui un dépôt selon la forme que le type de carte déclare (un questionnaire, des
+  captures, un prototype : ADR 0060). Une carte qui ne lit pas son board ne la connaît plus : qui dépose la dit, et le board juge
+  après coup un dépôt d'un type qu'il ne déclare pas, ou pas sous cette forme ?
+- **La page d'une carte.** Elle montre ce que le board en pense (ses déplacements possibles, les étapes d'une demande, les types
+  qu'elle peut prendre) : Board offre cette lecture, et la console la lit à côté de celle de Card.
+- **Où vit l'armement d'ici à son extension.**
 - **Ce que devient le rythme verbe par verbe** (capacité, pauses, presets, part de la file) : une seule lecture et une seule écriture,
   et la part de la file rendue à la Queue.
-- **L'ordre des tranches** : chaque décision est une pull request à part, sous les 800 lignes ; le renversement (D1) vient après le
-  journal commun (D7) et la sortie de git et GitHub (D8), qui le préparent.
+- **L'ordre des tranches** : chaque décision est une pull request à part, sous les 800 lignes. D7, D8 et D9 se font sans renverser
+  rien ; puis la passe de Card passe à Board (D5), puis la carte libre (D2, D3, D4), et le renversement (D1) en dernier, quand Card
+  ne demande plus rien à Board.
 
 ## Options écartées
 
