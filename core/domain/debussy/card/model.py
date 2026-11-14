@@ -148,6 +148,11 @@ def number(e: Entry) -> int:
     return int(e.owner.removeprefix("card:"))
 
 
+def branch(card: int) -> str:
+    """The name a card's branch takes in each repository it touches, `card-<n>` (or `card-<n>-…`): its diff is read on it."""
+    return f"card-{card}"
+
+
 def orchestrator(card: int) -> str:
     """The name of a card's orchestrator."""
     return f"card-{card}"
@@ -266,22 +271,18 @@ class Cloned(Protocol):
 
 def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     """What an orchestrator is told of the repositories of its card's board, when it has several (ADR 0056): where each one's clone is,
-    and that its branch and worktree are made in the clone concerned. Empty for one repository: its brief is what it always was."""
+    and the branch Debussy reads the card's diff on in each, `card-<n>`. How to make it is the agent's (ADR 0063). Empty for one
+    repository: its brief is what it always was."""
     if len(repositories) < 2:
         return ""
     n = c.id
     lines = [
         "## Les dépôts du board",
-        f"Une carte touche les dépôts où sa branche `card-{n}` existe : fais ta branche `card-{n}` et ton worktree dans le clone du dépôt "
-        f"concerné (`git -C <clone> worktree add …`) ; une carte qui touche deux dépôts a une branche `card-{n}` dans chacun. "
-        "L'ordre de fusion des PR est à toi : dis-le au journal.",
+        f"Une carte touche les dépôts où sa branche `card-{n}` existe, dans leur clone ; une carte qui touche deux dépôts a une branche "
+        f"`card-{n}` dans chacun. L'ordre de fusion des PR est à toi : dis-le au journal.",
     ]
     for r in repositories:
-        where = (
-            f"{r.path} (présent)"
-            if r.present
-            else f"{r.path or 'nulle part'} (absent : `debussy board clone --id {c.board} --repository {r.id}`)"
-        )
+        where = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
         lines.append(
             f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository}{', ' + r.role if r.role else ''} ; clone : {where}"
         )
@@ -307,11 +308,10 @@ def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
 
 
 def _armed(c: CardEntry) -> list[str]:
-    """The issue a card was armed from, for its orchestrator: where it is, how to read it."""
+    """The issue a card was armed from, for its orchestrator: where it is (how to read it is the agent's, ADR 0063)."""
     if not c.issue:
         return []
-    repository, _, number = c.issue.partition("#")
-    return ["", f"Elle est armée depuis l'issue {c.issue} ({issue_url(c.issue)}) : `gh issue view {number} --repo {repository}`."]
+    return ["", f"Elle est armée depuis l'issue {c.issue} : {issue_url(c.issue)}."]
 
 
 def interventions(journal: Sequence[Entry]) -> int:

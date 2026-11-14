@@ -1,5 +1,5 @@
-// The instance's pure model in the console: the shapes the gateway returns (GET /instance, /instance/update, /instance/upkeep,
-// /instance/product), generated from its contract, and what the Instance page says of them. What waits for the Director (`attention`)
+// The instance's pure model in the console: the shapes the gateway returns (GET /instance, /instance/update, /instance/upkeep),
+// generated from its contract, and what the Instance page says of them. What waits for the Director (`attention`)
 // and what a restart would change (`changes`) are computed by the domain; here, only words and shapes. Without Vue or Nuxt.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
@@ -26,8 +26,6 @@ export type Change = Schemas["Change"];
 /** Where the restart and update cycle is (nothing, asked, going, done, failed), with its kind and times: the domain says it, the page
  * draws it. */
 export type Phase = Required<Schemas["Phase"]>;
-/** Does the Product answer? */
-export type ProductCheck = Schemas["ProductCheck"];
 /** A session of the instance. */
 export type InstanceSession = Schemas["SessionView"];
 /** The instance's master as the assignments say it (GET /assignments/instance-master): its key names its persona. */
@@ -169,7 +167,6 @@ export function instanceActButton(act: AttentionAct): { label: string; icon: str
     case "update": return { label: "Mettre à jour Debussy", icon: "i-lucide-download", confirm: "Confirmer : tirer le dépôt et redémarrer" };
     case "start": return { label: "Nouvelle session", icon: "i-lucide-message-square-plus" };
     case "open": return { label: "Voir la session", icon: "i-lucide-arrow-right" };
-    case "check": return { label: "Vérifier encore", icon: "i-lucide-refresh-cw" };
     default: return null;
   }
 }

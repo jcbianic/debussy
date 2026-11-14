@@ -4,7 +4,7 @@ artifacts and by those that declare their types (who read the vocabulary: `FORMS
 
     artifacts = Artifacts(ledger, media=root)   # its table, `artifacts` (SCHEMA_V1): a row per deposit, by owner and place; its files
                                                 # in the media, a folder per owner under `root`
-    with artifacts.prepare("ticket:12", type, files, commit=head) as ready:   # (1) checked by its form, copied, the lock released
+    with artifacts.prepare("ticket:12", type, files) as ready:   # (1) checked by its form, copied, the lock released
         ...                                     # (2) in the owner's transaction, a line each, then:
         artifacts.add("ticket:12", place, at, actor, name, deposit)           # its row at that line's place; a failure drops the files
     artifacts.of("ticket:12"); artifacts.of_each([...])   # what it holds, by place

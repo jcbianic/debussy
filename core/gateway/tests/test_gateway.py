@@ -98,7 +98,7 @@ def test_the_detail_shows_the_context_kept_at_the_last_run_s_end(client, world):
 
 def test_the_trace_the_tree_and_the_annotation_are_their_own_routes(client):
     client.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
-    assert client.get("/sessions/alpha/trace").json()["workspace"]["cwd"] == "/w"
+    assert client.get("/sessions/alpha/trace").json()["cwd"] == "/w"
     t = client.get("/sessions/alpha/tree").json()
     assert [s["name"] for s in t["sessions"]] == ["alpha"] and t["focus"] == t["root"]
     r = client.post("/sessions/alpha/annotate", json={"title": "Un titre"})
@@ -233,17 +233,8 @@ def test_bare_there_is_no_instance_to_keep(client):
     assert client.post("/instance/restart").status_code == 404
     assert client.post("/instance/update").status_code == 404
     assert client.put("/instance/icon", content=b"x", headers={"content-type": "image/png"}).status_code == 404
-    for path in ("icon", "favicon", "product"):
+    for path in ("icon", "favicon"):
         assert client.get(f"/instance/{path}").status_code == 404
-
-
-def test_the_console_checks_the_product_and_it_is_found_in_the_upkeep(demo, instance_of, world):
-    assert demo.get("/instance/product").json()["code"] == "NO_PRODUCT"  # « Démo » has none
-    c = instance_of('product = "acme/demo"\n')
-    world.product_down = "remote: Repository not found."
-    j = c.get("/instance/product").json()
-    assert (j["product"], j["reachable"], j["why"]) == ("acme/demo", False, "remote: Repository not found.")
-    assert c.get("/instance/upkeep").json()["product"] == j
 
 
 def test_the_instance_s_icon_is_served_with_a_policy_that_runs_nothing_and_sent_as_a_file(demo, demo_folder, instance_of):

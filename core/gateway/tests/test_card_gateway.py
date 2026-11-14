@@ -2,8 +2,8 @@
 
 from conftest import card_branch
 from debussy.board import Issue, Pull
-from debussy.board.model import IssueProject
 from debussy.card import NewCard, Write
+from debussy.git import IssueProject
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
 
@@ -363,9 +363,9 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     )
     client.post("/cards", json={"title": "T", "board": "auto"})
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
-    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'before'\nref = 'v5'\n")
+    head = "abc1234"  # the commit the manifest declares
+    plan.write_text(f"commit = '{head}'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'before'\nref = 'v5'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    head = world.commit()
     [shot] = world.cards.deposit_set("1", "screens", [plan, png])
     ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
     assert ok.status_code == 200 and ok.json()["text"].endswith("« Le bandeau déborde. »")

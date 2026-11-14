@@ -201,7 +201,6 @@ def test_a_board_of_post_has_no_repository_to_designate_a_clone_of_or_to_read_is
         lambda: world.boards.designate("poste-instance", "/tmp/x"),
         lambda: world.boards.group("poste-instance", GroupIssues(id="a", label="A")),
         lambda: world.boards.ungroup("poste-instance", "a"),
-        lambda: world.boards.clone("poste-instance"),
     ):
         assert kind_of(verb) == (Kind.REFUSED, "MODEL")
     assert world.boards.designate("livraison", "/tmp/x").path == "/tmp/x"

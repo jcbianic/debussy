@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from debussy.artifact import ArtifactType
+from debussy.git import Issue
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found
 
@@ -408,47 +409,6 @@ class IssueGroup:
         ""  # a status on a GitHub Project (its column); empty: none. What the arming dialog first shows: a choice, not a filter of the read
     )
     repository: str = ""
-
-
-@dataclass(frozen=True)
-class IssueProject:
-    """An issue's place on a GitHub Project: the project's title and the issue's status there (its column; empty: none)."""
-
-    project: str
-    status: str = ""
-
-
-@dataclass(frozen=True)
-class Issue:
-    """An issue as GitHub tells it, when it is read: its number in its repository, its title and text, its address, whether it is open,
-    whom it is assigned to, its milestone and labels, when it last changed."""
-
-    number: int
-    title: str
-    url: str = ""
-    body: str = ""
-    state: str = "open"  # open | closed
-    assignees: tuple[str, ...] = ()
-    milestone: str = ""
-    labels: tuple[str, ...] = ()
-    updated_at: str = ""
-    projects: tuple[IssueProject, ...] = ()
-
-
-PULL_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?:[/?#]\S*)?")
-
-
-def is_pull(url: str) -> bool:
-    """Whether `url` is the address of a pull request of GitHub: the one rule that says a link is a pull request."""
-    return PULL_URL.fullmatch(url) is not None
-
-
-@dataclass(frozen=True)
-class Pull:
-    """A pull request as GitHub tells it, when it is read: whether it is open, merged or closed, and its title."""
-
-    state: str  # open | merged | closed
-    title: str = ""
 
 
 @dataclass(frozen=True)

@@ -25,7 +25,6 @@
                             limit); capacity(key) and state_capacity(key) read them
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
-  clone(key, caller, repository)   a repository's clone made where it belongs, if none is there: `git clone` of it (its file's, or the Product);
                             a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
                             a relief of its posts at its threshold, with messages waiting, relieved (ADR 0042, D5)
@@ -38,7 +37,7 @@ and, for the Card brick, which asks its card's board before it writes a state, a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
   repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
                             orchestrators)
-  workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
+  workdir(board)            where its cards' orchestrators work: its clone's folder once there, else the instance's repository
   issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
 Its **journal** is what happened to the board, each line signed by who declared it (`records.BoardLine`): registered (`created`), a
@@ -67,10 +66,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import clones, definition, grammar, poste, prompts
+from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
-from debussy.board.github import Gh
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.board.rules import Rules, agents_read, declared
 from debussy.board.store import BoardStore
@@ -107,6 +105,7 @@ from debussy.board.views import (
     Workflow,
     WorkflowText,
 )
+from debussy.git import Gh, Issue, Pull, is_pull
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -159,9 +158,8 @@ class Boards:
         instance: str = "",
         product: str = "",
         clones_at: Path | None = None,
-        remote: Callable[[str], str] = clones.github,
-        github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
-        pulls: Callable[[str], d.Pull | None] | None = None,
+        github: Callable[[str, d.IssueGroup], tuple[Issue, ...]] | None = None,
+        pulls: Callable[[str], Pull | None] | None = None,
         chance: d.Draw = d.weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
@@ -169,16 +167,16 @@ class Boards:
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
-        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `github`: the issues of a group in a repository, read on GitHub
-        (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
+        a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `github`: the issues of a group in a repository, read on GitHub
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
         `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, assignments, files, clock
-        self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
+        self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
         gh = Gh()
-        self._github, self._pulls = github or gh.issues, pulls or gh.pull
+        self._github, self._pulls = github or issues_by(gh), pulls or gh.pull
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -635,32 +633,6 @@ class Boards:
                 raise not_found("GROUP", f"le board {id} n'a pas de groupe d'issues {group!r}")
             return self._group_views(self._need(key))
 
-    def clone(self, key: str, caller: Caller = DIRECTOR, repository: str = "") -> CloneView:
-        """The clone of one of the board's repositories (`repository`, its id in the board; "": the default one) made where it belongs, if
-        no git clone is there: `git clone` of it, with the lock released. A folder Debussy made for another repository than the one
-        the file now names is refused, not used (a path designated is no one's but its person's: not asked)."""
-        del caller
-        with self._lock:
-            b = self._need(key)
-            self._without_model(b)
-            which, id, repository = self._which(b, repository)
-            where, designated = self._clone_path(b.id, which), bool(self._store.clone(b.id, which))
-        if not repository:
-            raise not_found(
-                "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
-            )
-        if where is None:
-            raise not_found("NO_INSTANCE", "Debussy tourne pour aucune instance : désignez un chemin pour le clone du board")
-        if not clones.present(where):
-            clones.make(self._remote(repository), where)
-        elif not designated and (made := clones.origin(where)) and made.casefold() != repository.casefold():
-            raise refused(
-                "CLONE",
-                f"le dossier {where}, fait par Debussy, est un clone de {made} et non de {repository} (le dépôt du board a changé ?) :"
-                " déplacez-le, ou désignez le chemin d'un autre clone",
-            )
-        return _clone_view(where, designated, id)
-
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
         differs from its board's active definition is adopted; an invalid one is left aside, its board staying as it was. Idempotent."""
@@ -884,9 +856,9 @@ class Boards:
     @staticmethod
     def is_pull(url: str) -> bool:
         """Whether `url` is a pull request of GitHub (`board.model.is_pull`): a link says it, and the console draws it as one."""
-        return d.is_pull(url)
+        return is_pull(url)
 
-    def pull(self, url: str) -> d.Pull | None:
+    def pull(self, url: str) -> Pull | None:
         """The state of the pull request at `url`, read on GitHub now (`pulls`): None when it cannot be said, because `url` is not one
         of GitHub's, `gh` is not there or not logged in, or the pull request is not visible to it. A link is shown without a state then."""
         try:
@@ -918,17 +890,17 @@ class Boards:
                 role=r.role,
                 default=r.default,
                 path=str(w or ""),
-                present=w is not None and clones.present(w),
+                present=w is not None and _present(w),
             )
             for r, w in zip(ordered, where, strict=True)
         ]
 
     def workdir(self, board: str) -> str:
-        """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
+        """Where the board's sessions that work on its cards work: its clone's folder once it is there (looked at with the lock
         released), else the instance's repository."""
         with self._lock:
             where = self._clone_path(self._need(board).id)
-        return str(where) if where is not None and clones.present(where) else self._cwd
+        return str(where) if where is not None and _present(where) else self._cwd
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -1099,9 +1071,17 @@ def _is_self(text: str) -> bool:
 
 def _clone_view(where: Path | None, designated: bool, repository: str = "") -> CloneView:
     """The clone at `where`, looked at with the lock released (a stat of the folder)."""
-    return CloneView(
-        path=str(where or ""), designated=designated, present=where is not None and clones.present(where), repository=repository
-    )
+    return CloneView(path=str(where or ""), designated=designated, present=where is not None and _present(where), repository=repository)
+
+
+def issues_by(gh: Gh) -> Callable[[str, d.IssueGroup], tuple[Issue, ...]]:
+    """The issues of an issue group of a repository, as `gh` reads them by the group's filters."""
+    return lambda repository, g: gh.issues(repository, g.state, g.assignee, g.milestone)
+
+
+def _present(where: Path) -> bool:
+    """Whether the folder of a clone is there: who makes it (an agent, a person) and how is not Debussy's."""
+    return where.is_dir()
 
 
 def _checked_path(text: str) -> str:

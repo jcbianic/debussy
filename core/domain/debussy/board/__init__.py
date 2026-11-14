@@ -3,8 +3,8 @@ may enter each and what it takes (its conditions), its columns, its card types (
 kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0056), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
-its active definition, the last valid text of its file, the path designated for the **clone** of each of its repositories, a git clone
-on this machine (Debussy's, in the instance's runtime, when none is), its **issue groups**, the issues of its repository on GitHub,
+its active definition, the last valid text of its file, the path designated for the **clone** of each of its repositories, its folder
+on this machine (in the instance's runtime when none is designated, made there by whoever works on its cards), its **issue groups**, the issues of its repository on GitHub,
 by their filters, that a card may be armed from (both this machine's, never in the file), and its **journal**, what happened to it,
 each line signed. Boards live in an instance only.
 
@@ -28,9 +28,8 @@ another brick, an extension):
     boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
-    boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its default repository's clone on this machine
+    boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
-    boards.clone("livraison", caller, repository="api")           # a connected repository's, at <runtime>/clones/livraison+api
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
@@ -81,8 +80,8 @@ another brick, an extension):
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
 Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), records.py (what the ledger keeps of a
-board, pure), store.py (its tables), files.py (the definitions' files), clones.py (its clone, a git clone of its repository),
-github.py (its repository's issues, read by `gh`), service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
+board, pure), store.py (its tables), files.py (the definitions' files),
+service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
 by), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s."""
 
@@ -92,7 +91,6 @@ from pathlib import Path
 
 from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.github import Gh
 from debussy.board.grammar import post as read_post
 from debussy.board.model import (
     AUTHOR_ROLE,
@@ -107,11 +105,9 @@ from debussy.board.model import (
     ActivityWord,
     Doing,
     Facts,
-    Issue,
     IssueGroup,
     Line,
     Post,
-    Pull,
     Works,
     checked_id,
     checked_state,
@@ -120,7 +116,7 @@ from debussy.board.model import (
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.poste import INSTANCE as POSTE_INSTANCE
 from debussy.board.rules import Rules
-from debussy.board.service import Boards
+from debussy.board.service import Boards, issues_by
 from debussy.board.store import (
     SCHEMA_V1,
     SCHEMA_V2,
@@ -161,7 +157,6 @@ from debussy.board.views import (
     IssueGroupView,
     IssueView,
     JournalKindView,
-    MakeClone,
     MoveView,
     NewBoard,
     NewType,
@@ -182,6 +177,7 @@ from debussy.board.views import (
     WaitingView,
     WorkflowText,
 )
+from debussy.git import GH, Gh, Issue, Pull
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
@@ -202,10 +198,10 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too, its
     issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
     edited."""
-    gh = Gh(settings.env.get("DEBUSSY_GH", "gh"))
+    gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, assignments, None, github=gh.issues, pulls=gh.pull)
+        return Boards(ledger, sessions, assignments, None, github=issues_by(gh), pulls=gh.pull)
     return Boards(
         ledger,
         sessions,
@@ -217,7 +213,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
-        github=gh.issues,
+        github=issues_by(gh),
         pulls=gh.pull,
     )
 
@@ -279,7 +275,6 @@ __all__ = [
     "IssueView",
     "JournalKindView",
     "Line",
-    "MakeClone",
     "MoveView",
     "NewBoard",
     "NewType",

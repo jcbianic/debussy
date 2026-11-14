@@ -1,0 +1,159 @@
+"""The module Git (ADR 0063): what Debussy still asks of `gh` and `git` itself, through its interface: the issues and the pull requests
+of GitHub, a branch's diff, Debussy's own repository and checkout, the root of a tree."""
+
+import subprocess
+
+import pytest
+
+from debussy.git import PULL, Gh, Issue, IssueProject, Pull, branch_diff, head, is_pull, parse_diff, root, run, tags
+from debussy.kernel.errors import DomainError, Kind
+
+
+def fake_gh(tmp_path, said="[]", code=0, err=""):
+    """A `gh` that writes the arguments it was given, one a line, says `said` (and `err` on its errors) and exits `code`."""
+    (tmp_path / "said").write_text(said)
+    (tmp_path / "err").write_text(err)
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{tmp_path}/args"\ncat "{tmp_path}/said"\ncat "{tmp_path}/err" >&2\nexit {code}\n')
+    gh.chmod(0o755)
+    return str(gh)
+
+
+def test_gh_is_asked_for_a_repositorys_issues_by_their_filters_and_what_it_says_is_read(tmp_path):
+    said = (
+        '[{"number": 12, "title": " Le tableau ", "body": "Une page.", "url": "https://github.com/acme/app/issues/12", "state": "OPEN",'
+        ' "assignees": [{"login": "octocat"}, {"name": "sans login"}], "milestone": {"title": "v5"}, "labels": [{"name": "ui"}],'
+        ' "updatedAt": "2026-11-01T10:00:00Z",'
+        ' "projectItems": [{"status": {"name": "In progress"}, "title": "Roadmap"}, {"status": null, "title": "Autre"}, "odd"]},'
+        ' {"number": 3, "milestone": null, "labels": "odd"}, {"title": "sans numéro"}]'
+    )
+    gh = Gh(fake_gh(tmp_path, said))
+    first, second = gh.issues("acme/app", "all", "@me", "v5")
+    assert first == Issue(
+        12,
+        "Le tableau",
+        "https://github.com/acme/app/issues/12",
+        "Une page.",
+        "open",
+        ("octocat",),
+        "v5",
+        ("ui",),
+        "2026-11-01T10:00:00Z",
+        (IssueProject("Roadmap", "In progress"), IssueProject("Autre")),
+    )
+    assert second == Issue(3, "")
+    args = (tmp_path / "args").read_text().splitlines()
+    assert args[:8] == ["issue", "list", "--repo", "acme/app", "--state", "all", "--limit", "100"]
+    assert (
+        args[-4:] == ["--assignee", "@me", "--milestone", "v5"]
+        and "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems" in args
+    )
+    gh.issues("acme/app", "open")
+    assert "--assignee" not in (tmp_path / "args").read_text() and Gh(fake_gh(tmp_path, "")).issues("a/b", "open") == ()
+
+
+def test_a_gh_that_fails_is_refused_with_what_it_said_and_one_that_cannot_run_is_not_found(tmp_path):
+    with pytest.raises(DomainError) as e:
+        Gh(fake_gh(tmp_path, code=1, err="To get started with GitHub CLI, please run:  gh auth login\n")).issues("acme/app", "open")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "GITHUB")
+    assert e.value.why == "gh issue list --repo acme/app : To get started with GitHub CLI, please run:  gh auth login"
+    with pytest.raises(DomainError) as e:
+        Gh(fake_gh(tmp_path, said="", code=4)).issues("acme/app", "open")
+    assert e.value.why.endswith(": code 4")
+    with pytest.raises(DomainError) as e:
+        Gh(fake_gh(tmp_path, said="pas du json")).issues("acme/app", "open")
+    assert (e.value.kind, e.value.why) == (Kind.REFUSED, "gh issue list --repo acme/app : une réponse illisible")
+    with pytest.raises(DomainError) as e:
+        Gh(str(tmp_path / "nowhere")).issues("acme/app", "open")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
+
+
+def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
+    assert gh.pull(url) == Pull("merged", "Le tableau")
+    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title"]
+    assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
+    assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
+    assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
+
+
+def test_gh_is_not_asked_about_an_address_that_is_not_a_pull_request_of_github(tmp_path):
+    gh = Gh(fake_gh(tmp_path, '{"state": "OPEN"}'))
+    for url in ["https://example.org/a/b/pull/1", "https://github.com/acme/app/issues/1", "http://github.com/a/b/pull/1", "-h"]:
+        assert gh.pull(url) is None
+    assert not (tmp_path / "args").exists()
+
+
+def test_a_gh_that_fails_on_a_pull_request_is_refused_and_one_that_cannot_run_is_not_found(tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    with pytest.raises(DomainError) as e:
+        Gh(fake_gh(tmp_path, said="pas du json")).pull(url)
+    assert (e.value.kind, e.value.why) == (Kind.REFUSED, f"gh pr view {url} : une réponse illisible")
+    with pytest.raises(DomainError) as e:
+        Gh(str(tmp_path / "nowhere")).pull(url)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
+
+
+def test_the_tags_a_remote_publishes_are_asked_of_git_alone(monkeypatch):
+    seen = []
+
+    def run(argv, **kw):
+        seen.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="aaa\trefs/tags/v0.1.0\nbbb\trefs/tags/nightly\n\nodd\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert tags("u") == ["v0.1.0", "nightly"]
+    assert seen == [["git", "ls-remote", "--tags", "--refs", "u"]]
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        subprocess.CompletedProcess([], 128, stdout="", stderr="fatal: could not read from remote\n"),
+        subprocess.TimeoutExpired("git", 20),
+        FileNotFoundError("git"),
+    ],
+)
+def test_a_remote_or_a_checkout_that_does_not_answer_is_not_found_and_says_why(monkeypatch, tmp_path, outcome):
+    def failing(argv, **kw):
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(subprocess, "run", failing)
+    for ask, where in ((lambda: tags("u"), "u"), (lambda: run(tmp_path, "fetch"), str(tmp_path))):
+        with pytest.raises(DomainError) as e:
+            ask()
+        assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and e.value.why.startswith(f"{where}: ")
+
+
+def test_the_root_of_a_tree_is_the_nearest_folder_that_holds_git_s_folder_or_file(tmp_path):
+    (tmp_path / "repo" / "a" / "b").mkdir(parents=True)
+    (tmp_path / "repo" / ".git").mkdir()
+    (tmp_path / "wt").mkdir()
+    (tmp_path / "wt" / ".git").write_text("gitdir: elsewhere\n")  # a linked worktree
+    assert root(tmp_path / "repo" / "a" / "b") == tmp_path / "repo" and root(tmp_path / "wt") == tmp_path / "wt"
+    assert root(tmp_path / "nowhere") is None or root(tmp_path / "nowhere") != tmp_path / "repo"
+    assert PULL == ("git", "pull", "--ff-only")
+
+
+def test_a_branch_is_found_by_its_name_and_its_diff_read_against_origin_head(tmp_path):
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    g = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "-C", str(origin), *g, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
+    assert branch_diff(clone, "card-7") == ("", "")
+    subprocess.run(["git", "-C", str(clone), "checkout", "-q", "-b", "card-7-work"], check=True)
+    (clone / "a.py").write_text("print(1)\n")
+    subprocess.run(["git", "-C", str(clone), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(clone), *g, "commit", "-q", "-m", "work"], check=True)
+    branch, text = branch_diff(clone, "card-7")
+    assert branch == "card-7-work" and [f.path for f in parse_diff(text)] == ["a.py"]
+    assert head(clone, branch) and head(tmp_path / "nowhere", branch) == ""
+    assert branch_diff(clone, "card-70") == ("", "")  # `card-7` is not `card-70`'s
+
+
+def test_an_address_is_a_pull_request_s_by_the_one_rule():
+    assert is_pull("https://github.com/acme/app/pull/12") and not is_pull("https://github.com/acme/app/issues/12")

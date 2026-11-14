@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A session's rail, at the very top of the page: the acts (stop the run, archive), then sections that fold (and « Tout replier » folds them at
-// once): the environment (repository, branch, worktree, model: the one Claude Code served as soon as it announced it, otherwise the alias asked
+// once): the environment (its folder, model: the one Claude Code served as soon as it announced it, otherwise the alias asked
 // for), the context (how full it is: the trace's once read, before it the one the session kept at its last run's end), the metrics, the permissions, the skills, the result, the changes (as a diff), the connectors. A section
 // the gateway has nothing to say about is not there; what the runs did comes from the trace (`trace`, null until it is read).
 import type { Chat } from "../../utils/chat";
@@ -16,11 +16,8 @@ const session = computed(() => props.detail.session);
 const context = computed(() => props.trace?.context ?? session.value.context ?? null);
 const served = computed(() => context.value?.model ?? "");
 const environment = computed(() => {
-  const w = props.trace?.workspace;
   return [
-    { label: "Dépôt", value: w?.repo ?? "", mono: true },
-    { label: "Branche", value: w?.branch ?? "", mono: true },
-    { label: w?.linked ? "Worktree" : "Dossier", value: session.value.cwd, mono: true },
+    { label: "Dossier", value: session.value.cwd, mono: true },
     { label: "Modèle", value: modelLabel({ ...session.value, model: served.value ? modelName(served.value) : session.value.model }) },
     { label: "Owner", value: session.value.owner_name },
     { label: "Fil", value: session.value.thread },

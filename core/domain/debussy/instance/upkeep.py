@@ -42,7 +42,6 @@ from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfille
 from debussy.board import POSTE_INSTANCE, Post, read_post
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
-from debussy.instance.product import ProductCheck
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -71,7 +70,6 @@ class UpkeepState(View):
     queue_held: str = (
         ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
     )
-    product: ProductCheck | None = None  # the Product's last check (`Keeper.product`)
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
 
 
@@ -93,7 +91,7 @@ VERIFY_TOPIC = "Vérification après la mise à jour"
 VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau code. Certains déploiements cassent les boards : vérifie que tout est reparti, avant que le Directeur ne s'en aperçoive.
 
 1. `debussy instance show` : la version de Debussy qui tourne, et la définition de l'instance.
-2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son master répond-il, son clone est-il là (`debussy board clone --id <id>`) ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
+2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son master répond-il, son clone est-il là ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
 3. `debussy card list` et `debussy card awaiting` : les cartes sont-elles là, dans des états que leur board connaît, aucune bloquée par la mise à jour ?
 4. `debussy session list` : aucune session en erreur depuis le redémarrage.
 
@@ -112,7 +110,7 @@ Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {ru
 
 Pour la mettre en place :
 1. Lis sa définition (`debussy instance show`) et dis au Directeur ce qui manque ou paraît faux ; ne devine pas ce qu'il n'a pas dit.
-2. Vérifie que le Product est accessible (`gh repo view {i.product or "<owner/name>"}`, ou `git ls-remote https://github.com/{i.product or "<owner/name>"}`) et dis ce qui bloque.
+2. Vérifie que le Product est accessible et dis ce qui bloque.
 3. Écris ou complète `README.md` et `CLAUDE.md`.
 
 Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue."""

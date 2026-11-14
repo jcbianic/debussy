@@ -36,8 +36,8 @@ another brick, an extension):
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
-(`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure),
-workspace.py (a folder read with `git`). Refusals are `kernel.errors.DomainError`s.
+(`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure).
+Refusals are `kernel.errors.DomainError`s.
 
 DEBUSSY_CLAUDE            the `claude` executable (default: claude)
 DEBUSSY_MODEL             the model of a session started without one (default: sonnet)

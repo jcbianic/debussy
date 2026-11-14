@@ -11,7 +11,6 @@
         budget_recomputed warn the budget counts costs recomputed without the     —
                                sessions' cumulative, for one period
         queue_held      warn   the machine holds the line of long commands      —
-        unreachable     warn   the Product does not answer                     check (again)
         no_product      warn   the instance has no Product                     start
         behind          warn   a newer Debussy is there to take                update (from a checkout; installed: none yet)
         changed         info   the file says something else than what runs     restart
@@ -31,14 +30,13 @@ from debussy.kernel.views import View
 if TYPE_CHECKING:
     from debussy.agent import Unfilled
     from debussy.instance.cycle import Phase
-    from debussy.instance.product import ProductCheck
     from debussy.instance.update import UpdateCheck
     from debussy.session import SessionView
 
 # the fields of the definition a restart applies: `[instance]`'s, and `ports`, which `[ports]` writes; `folder` is where it was found
 FIELDS = ("id", "name", "version", "icon", "product", "ports", "master")
 
-Act = Literal["", "restart", "update", "start", "open", "check"]
+Act = Literal["", "restart", "update", "start", "open"]
 
 
 class Change(View):
@@ -56,7 +54,6 @@ class Attention(View):
         "budget",
         "budget_recomputed",
         "queue_held",
-        "unreachable",
         "no_product",
         "behind",
         "changed",
@@ -115,7 +112,6 @@ def attention(
     budget_recomputed: bool,
     queue_held: str,
     update: UpdateCheck | None,
-    product: ProductCheck | None,
     unfilled: Sequence[Unfilled] = (),
 ) -> list[Attention]:
     if instance is None:
@@ -185,10 +181,6 @@ def attention(
     if instance.product is None:
         detail = f'le dépôt qu\'elle fait avancer : product = "owner/name" dans {FILE}'
         out.append(Attention(kind="no_product", tone="warn", text="L'instance n'a pas de Product", detail=detail, act="start"))
-    elif product is not None and product.product == instance.product and not product.reachable:
-        out.append(
-            Attention(kind="unreachable", tone="warn", text=f"Le Product {product.product} ne répond pas", detail=product.why, act="check")
-        )
     if update is not None and update.behind:
         out.append(_behind(update, updatable))
     if changed:

@@ -104,7 +104,6 @@ def test_a_line_takes_a_text_not_a_verdict(card):
 def test_a_line_on_a_capture_is_refused(world, tmp_path):
     world.define("self", BOARD)
     world.cards.create(NewCard(title="Le tri", board="self"))
-    world.commit()
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
     plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)

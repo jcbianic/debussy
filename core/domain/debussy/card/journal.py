@@ -42,9 +42,7 @@ from typing import Literal
 
 from debussy.artifact import AnswerView, Artifact, ArtifactView, CommentView, Version, applicable, proofs, shelves
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
-from debussy.card import patch
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
-from debussy.card.patch import FilePatch
 from debussy.card.views import (
     ArtifactGroup,
     ArtifactsOfType,
@@ -58,6 +56,7 @@ from debussy.card.views import (
     Visit,
     WaitingLine,
 )
+from debussy.git import FilePatch, locate
 from debussy.journal import Entry
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller, key, shown
@@ -190,7 +189,7 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
         if e.kind != "comment" or "path" not in e.data or e.data["path"] not in found:
             continue
         x, side = e.data, e.data["side"]
-        here = patch.locate(list(files), x["path"], "new" if side == "new" else "old", int(x["line"]))
+        here = locate(list(files), x["path"], "new" if side == "new" else "old", int(x["line"]))
         outdated = here is None or here[1].text != x["anchor"]
         found[x["path"]].append(
             DiffComment(

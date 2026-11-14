@@ -14,8 +14,8 @@ debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
     a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
     that `git pull` there updates, and whose updates are the commits of the checkout's branch (marked so in its ledger, on this
-    machine, as `instance dev` does); and
-    `git init` when D is not in a repository and was new or empty (a folder that holds files: only if a person says yes). What is missing is asked on a terminal; without one it is invalid (2). Never in
+    machine, as `instance dev` does). It writes files only: making D a git repository is yours. What is missing is asked on a
+    terminal; without one it is invalid (2). Never in
     Debussy's checkout (2). `debussy start` offers it where it finds no instance.
 debussy instance agents list|pull|diff|check
     the agent templates Debussy carries and the instance pulls into its agents/ (instance_agents.py)
@@ -31,7 +31,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.instance import About, Created, Shortcuts, chosen_shortcuts, entries
+from debussy.instance import About, Created, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import instance_agents, preflight, stack, wiring
@@ -100,10 +100,10 @@ def init(
     product: Annotated[str, typer.Option(help="The Product: the repository it moves forward, owner/name.")] = "",
     folder: Annotated[Path, typer.Option(help="Where (default: here).")] = Path("."),
     dev: Annotated[
-        bool, typer.Option("--dev", help="A dev instance: run Debussy from this checkout (no tag; `git pull` updates it).")
+        bool, typer.Option("--dev", help="A dev instance: run Debussy from this checkout (no tag; `debussy update apply` pulls it).")
     ] = False,
 ) -> None:
-    """Create an instance: its debussy.toml, a pyproject.toml that pins this Debussy, and a git repository."""
+    """Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."""
     made = create(folder.resolve(), name, product, dev=dev or None)
     said(made)
     # to the end: Claude Code reachable, the Director's login set (asked for on a terminal); else the instance is made, and says what is left
@@ -111,21 +111,17 @@ def init(
 
 
 def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None = None) -> Created:
-    """A new instance in `folder`, what is missing asked on a terminal (the checkout to run from, the repository of a folder that
-    holds files); the rules are the instance module's.
+    """A new instance in `folder`, what is missing asked on a terminal (its name, its Product, the checkout to run from); the rules are the instance module's.
     `dev`: pin the checkout Debussy runs from rather than its published version (None: asked on a terminal, from a checkout only)."""
     s = wiring.settings()
-    git_init = False
     if wiring.interactive():
         name = name or typer.prompt("Name of the instance", default=folder.name)
         product = product or typer.prompt("Product, the repository it moves forward (owner/name)")
         if dev is None and s.home is not None:
             dev = typer.confirm(
-                f"Run Debussy from this checkout ({s.home})? A dev instance: `git pull` there updates it, no tag", default=False
+                f"Run Debussy from this checkout ({s.home})? A dev instance: `debussy update apply` pulls it, no tag", default=False
             )
-        if entries(folder):
-            git_init = typer.confirm(f"{folder} holds files already: make it a git repository?", default=False)
-    made = define(folder, name, product, s, dev=bool(dev), git_init=git_init)
+    made = define(folder, name, product, s, dev=bool(dev))
     if dev:  # a dev instance on this machine: said to its ledger, where `debussy start` will find it
         wiring.debussy(Settings.from_env({**s.env, "DEBUSSY_INSTANCE": str(made.instance.folder)})).instance.set_dev(True)
     return made

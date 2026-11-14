@@ -15,12 +15,11 @@ const repo = (id: string, repository: string, isDefault = false, role = "", prod
 const clone = (path: string, present = false, designated = false, repository = "product"): BoardClone => ({ path, present, designated, repository });
 const props = (more = {}) => ({ board: board([repo("product", "acme/p", true, "", true)]), clones: [clone("/r/clones/b")], busy: false, failure: "", paths: {}, ...more });
 
-test("the repository and the clone are said in words, and a clone not made yet can be made", async () => {
-  const { find, emitted } = await mount(Repository, props());
+test("the repository and the clone are said in words, and nothing offers to make a clone: an agent makes it", async () => {
+  const { find } = await mount(Repository, props());
   assert.match(find("[data-test=board-repository]")!.textContent!, /Dépôtacme\/p \(le Product de l'instance\)/);
-  assert.equal(find("[data-test=board-clone]")!.textContent, "celui de Debussy, dans le runtime de l'instance — pas encore cloné");
-  (find("[data-test=board-clone-make]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.clone, [["product"]]);
+  assert.equal(find("[data-test=board-clone]")!.textContent, "dans le runtime de l'instance — pas encore cloné");
+  assert.equal(find("[data-test=board-clone-make]"), null);
 });
 
 test("several repositories are a line each, the default one marked; one to migrate says what to write", async () => {
@@ -33,7 +32,7 @@ test("several repositories are a line each, the default one marked; one to migra
   assert.equal(find("[data-test=board-migration]"), null);
 });
 
-test("each repository has its clone, its path to designate and its button, acting on its own repository", async () => {
+test("each repository has its clone and its path to designate, acting on its own repository", async () => {
   const many = board([repo("app", "acme/app", true), repo("api", "acme/api")]);
   const two = [clone("/r/clones/b", true, false, "app"), clone("/r/clones/b+api", false, true, "api")];
   const paths: unknown[] = [];
@@ -41,10 +40,6 @@ test("each repository has its clone, its path to designate and its button, actin
   assert.equal(findAll("[data-test=board-clone-block]").length, 2);
   assert.match(find("[data-test=board-repository]")!.textContent!, /Clone app\/r\/clones\/b.*Clone api\/r\/clones\/b\+api/);
   const api = find("[data-test=board-clone-block][data-repository=api]")!;
-  assert.equal(api.querySelectorAll("[data-test=board-clone-make]").length, 1);  // only the clone not made yet has its button
-  assert.equal(find("[data-test=board-clone-block][data-repository=app] [data-test=board-clone-make]"), null);
-  (api.querySelector("[data-test=board-clone-make]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.clone, [["api"]]);
   const input = api.querySelector("[data-test=board-clone-path]") as HTMLInputElement;
   input.value = "/srv/api";
   input.dispatchEvent(new Event("input"));
@@ -52,15 +47,6 @@ test("each repository has its clone, its path to designate and its button, actin
   assert.deepEqual(paths, [{ app: "/a", api: "/srv/api" }]);  // the others' typing is kept
   api.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.designate, [["api"]]);
-});
-
-test("no way to clone what is there, nowhere, or with no repository", async () => {
-  const { find, set } = await mount(Repository, props({ clones: [clone("/r/clones/b", true)] }));
-  assert.equal(find("[data-test=board-clone-make]"), null);
-  await set({ clones: [clone("")] });
-  assert.equal(find("[data-test=board-clone-make]"), null);
-  await set({ clones: [clone("/r/clones/b")], board: board([]) });
-  assert.equal(find("[data-test=board-clone-make]"), null);
 });
 
 test("a path is designated through the page's model, and a refusal is shown", async () => {

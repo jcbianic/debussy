@@ -41,7 +41,6 @@ def test_bare_there_is_nothing_to_keep(world):
         "budget_held": False,
         "budget_recomputed": False,
         "queue_held": "",
-        "product": None,
         "attention": [],  # bare, nothing waits
     }
     for act in (lambda: world.instance.start("x"), world.instance.restart):

@@ -606,10 +606,11 @@ def shots(world):
     return world
 
 
-def put(w, tmp_path, manifest, images=("a.png",), body=PNG, type="screens"):
-    """One captures deposit: a manifest and its images (`images`: the names of its files, drawn alike)."""
+def put(w, tmp_path, manifest, images=("a.png",), body=PNG, type="screens", commit=""):
+    """One captures deposit: a manifest and its images (`images`: the names of its files, drawn alike); `commit`, the one the manifest
+    declares (none: it declares none)."""
     m = tmp_path / "plan.toml"
-    m.write_text(manifest)
+    m.write_text((f'commit = "{commit}"\n' if commit else "") + manifest)
     files = [m]
     for name in images:
         (tmp_path / name).write_bytes(body)
@@ -622,18 +623,19 @@ def versions(w):
 
 
 def test_two_deposits_at_one_commit_are_one_version_paired_by_key_and_config(shots, tmp_path):
-    head = shots.commit()
-    [before] = put(shots, tmp_path, shot("v5.png", side="before", ref="v5", config="theme=dark, device=mobile"), ["v5.png"])
+    head = "0123456789abcdef0123456789abcdef01234567"  # declared by whoever deposits: Debussy reads no branch
+    [before] = put(shots, tmp_path, shot("v5.png", side="before", ref="v5", config="theme=dark, device=mobile"), ["v5.png"], commit=head)
     after, desktop = put(
         shots,
         tmp_path,
         shot("a.png", config="device=mobile,theme=dark") + shot("b.png", key="empty", description="Vide"),
         ["a.png", "b.png"],
+        commit=head,
     )
     assert (before.key, before.config, before.side, before.ref) == ("home", "device=mobile,theme=dark", "before", "v5")
     assert (after.description, after.commit, after.ref, desktop.ref) == ("Accueil", head, head[:7], head[:7])
     [v] = versions(shots)
-    assert (v.commit, v.commit_at != "") == (head, True)
+    assert (v.commit, v.commit_at) == (head, "")
     [home, empty] = v.proofs
     assert (home.key, home.label, home.config, home.before.id, home.after.id) == (
         "home",
@@ -646,61 +648,53 @@ def test_two_deposits_at_one_commit_are_one_version_paired_by_key_and_config(sho
 
 
 def test_a_before_capture_without_ref_comes_from_the_default_branch_and_the_last_capture_wins(shots, tmp_path):
-    shots.commit()
-    [first] = put(shots, tmp_path, shot("a.png", side="before"))
-    [second] = put(shots, tmp_path, shot("a.png", side="before", description="Accueil, repris", ref="v5"))
+    [first] = put(shots, tmp_path, shot("a.png", side="before"), commit="aaaaaaa")
+    [second] = put(shots, tmp_path, shot("a.png", side="before", description="Accueil, repris", ref="v5"), commit="aaaaaaa")
     assert (first.ref, second.ref) == ("origin/HEAD", "v5")
     [v] = versions(shots)
     assert len(v.deposits) == 2 and [(p.label, p.before.id) for p in v.proofs] == [("Accueil, repris", second.id)]
 
 
 def test_the_recap_counts_the_versions_the_page_shows(shots, tmp_path):
-    shots.commit()
-    put(shots, tmp_path, shot("a.png"))
-    put(shots, tmp_path, shot("b.png", key="empty", description="Vide"), ["b.png"])  # a second deposit at the same commit
-    shots.commit("deux")
-    put(shots, tmp_path, shot("a.png"))
+    put(shots, tmp_path, shot("a.png"), commit="un")
+    put(shots, tmp_path, shot("b.png", key="empty", description="Vide"), ["b.png"], commit="un")  # a second deposit at the same commit
+    put(shots, tmp_path, shot("a.png"), commit="deux")
     assert len(versions(shots)) == 2
     shots.cards.archive("1")
     assert "- artefacts déposés : screens (2)\n" in shots.cards.recap("1", "Fini.").text  # one rule, Artefact's, for both
 
 
 def test_a_new_commit_opens_a_new_version_that_asks_nothing_of_the_last(shots, tmp_path):
-    first = shots.commit("un")
-    put(shots, tmp_path, shot("a.png"))
-    second = shots.commit("deux")
-    put(shots, tmp_path, shot("a.png"))
+    first, second = "aaaaaaa", "bbbbbbb"
+    put(shots, tmp_path, shot("a.png"), commit=first)
+    put(shots, tmp_path, shot("a.png"), commit=second)
     v1, v2 = versions(shots)
     assert (v1.n, v1.commit, v2.n, v2.commit) == (1, first, 2, second) and first != second
     assert [p.after is not None for p in v1.proofs + v2.proofs] == [True, True]
 
 
 def test_a_decision_on_the_type_closes_the_version_even_at_the_same_commit(shots, tmp_path):
-    shots.commit()
-    put(shots, tmp_path, shot("a.png"))
+    put(shots, tmp_path, shot("a.png"), commit="aaaaaaa")
     shots.cards.decide("1", Decide(decision="screens", option="ok"), DIRECTOR)
-    put(shots, tmp_path, shot("a.png"))
+    put(shots, tmp_path, shot("a.png"), commit="aaaaaaa")
     v1, v2 = versions(shots)
     assert v1.decision is not None and v2.decision is None
 
 
-def test_a_deposit_with_no_commit_to_tie_it_to_is_refused_and_leaves_nothing(shots, tmp_path):
-    assert kind_of(lambda: put(shots, tmp_path, shot("a.png"))) == (Kind.NOT_FOUND, "COMMIT")  # no repository, no branch
-    shots.commit(card=2)
-    with pytest.raises(DomainError) as e:
-        put(shots, tmp_path, shot("a.png"))
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "COMMIT") and "carte 1" in e.value.why
-    assert shots.cards.get("1").artifacts == [] and not shots.media.exists()
+def test_a_deposit_that_declares_no_commit_is_its_own_version_and_a_bad_commit_is_refused(shots, tmp_path):
+    [a] = put(shots, tmp_path, shot("a.png"))  # no repository, no branch: nothing is asked of either
+    put(shots, tmp_path, shot("a.png"))
+    assert (a.commit, a.ref, len(versions(shots))) == ("", "", 2)
+    assert kind_of(lambda: put(shots, tmp_path, shot("a.png"), commit="un commit")) == (Kind.INVALID, "COMMIT")
+    assert len(shots.cards.get("1").artifacts) == 2
 
 
 def test_the_manifest_itself_is_not_a_line_of_the_journal(shots, tmp_path):
-    shots.commit()
     lines = put(shots, tmp_path, shot("a.png") + shot("b.png", key="b"), ["a.png", "b.png"])
     assert [a.name for a in lines] == ["a.png", "b.png"] and all(a.key for a in lines)
 
 
 def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_path):
-    shots.commit()
     refuse = lambda manifest, images=("a.png",), **kw: kind_of(lambda: put(shots, tmp_path, manifest, images, **kw))  # noqa: E731
     assert refuse(shot("a.png", key="Ailleurs")) == (Kind.INVALID, "KEY")
     assert refuse(shot("a.png").replace('key = "home"\n', "")) == (Kind.INVALID, "KEY")
@@ -740,7 +734,6 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
 
 
 def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_path):
-    shots.commit()
     [capture] = put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"))
     told = shots.cards.comment("1", Comment(artifact=capture.id, text="  Le bandeau déborde. "), DIRECTOR)
     assert (told.count, told.told) == (1, "queued")
@@ -757,7 +750,6 @@ def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_pat
 
 
 def test_a_comment_is_refused_with_why(shots, tmp_path):
-    shots.commit()
     [capture] = put(shots, tmp_path, shot("a.png"))
     comment = lambda **kw: shots.cards.comment("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
     assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
@@ -770,7 +762,6 @@ def test_a_comment_is_refused_with_why(shots, tmp_path):
 
 def feedback_put(w, tmp_path):
     """Two keys, one of them in two configs, at one commit: the captures' places."""
-    w.commit()
     return [
         c.id
         for c in put(
@@ -780,6 +771,7 @@ def feedback_put(w, tmp_path):
             + shot("b.png", config="device=desktop,theme=light")
             + shot("c.png", key="empty", description="Vide"),
             ["a.png", "b.png", "c.png"],
+            commit="aaaaaaa",
         )
     ]
 
@@ -834,15 +826,13 @@ def test_a_verdict_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots
 def test_a_verdict_holds_for_the_commit_of_its_capture_alone(shots, tmp_path):
     [a, *_] = feedback_put(shots, tmp_path)
     shots.cards.comment("1", Comment(artifact=a, validated=True), DIRECTOR)
-    shots.commit("more")
-    put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"))
+    put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"), commit="bbbbbbb")
     first, second = versions(shots)
     assert (first.validated, second.validated) == (1, 0)
     assert [p.validated for p in second.proofs] == [False]
 
 
 def test_the_last_verdict_counts_whichever_side_it_was_given_on(shots, tmp_path):
-    shots.commit()
     before, _ = put(shots, tmp_path, shot("v.png", side="before", ref="v5") + shot("a.png"), ["v.png", "a.png"])
     shots.cards.comment("1", Comment(artifact=before.id, validated=True), DIRECTOR)
     [p] = versions(shots)[-1].proofs
@@ -890,7 +880,6 @@ def test_a_blank_closing_word_writes_nothing_and_a_refused_batch_keeps_it_out(au
 
 
 def test_a_config_is_refused_whole_with_what_is_allowed_and_whole_or_nothing(shots, tmp_path):
-    shots.commit()
 
     def why(manifest):
         with pytest.raises(DomainError) as e:
@@ -909,7 +898,6 @@ def test_a_config_is_refused_whole_with_what_is_allowed_and_whole_or_nothing(sho
 def test_a_config_is_refused_when_the_board_declares_no_axis(world, tmp_path):
     world.define("self", SHOTS.replace('axes = { device = ["mobile", "desktop"], theme = ["dark", "light"] }\n', ""))
     world.cards.create(NewCard(title="Le tri", board="self"))
-    world.commit()
     with pytest.raises(DomainError) as e:
         put(world, tmp_path, shot("a.png", config="device=mobile"))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "CONFIG") and "aucun axe" in e.value.why

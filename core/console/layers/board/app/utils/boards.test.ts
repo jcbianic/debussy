@@ -90,7 +90,7 @@ test("a board's repositories, in words: one as the repository, several each with
 
 test("a board's clone, in words", () => {
   assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false, repository: "" }), "chemin désigné — pas encore cloné");
-  assert.equal(boardCloneText({ path: "/r/clones/b", designated: false, present: true, repository: "" }), "celui de Debussy, dans le runtime de l'instance — cloné");
+  assert.equal(boardCloneText({ path: "/r/clones/b", designated: false, present: true, repository: "" }), "dans le runtime de l'instance — cloné");
   assert.equal(boardCloneText({ path: "", designated: false, present: false, repository: "" }), "nulle part : désignez un chemin");
 });
 

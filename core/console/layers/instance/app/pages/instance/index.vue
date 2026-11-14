@@ -11,17 +11,16 @@ const { ready, about, error, update, check, checking, failure, apply, applying, 
 const upkept = useInstanceUpkeep();
 const avatar = useInstanceAvatar();   // the Director's image
 const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
-const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, checkingProduct, productFailure, settingIcon, iconFailure } = upkept;
+const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
 const journal = useCardJournal(() => ({}), { poll: true });
 const { who, lines, more, older } = journal;
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
 const stamp = useInstanceIconStamp();
 useHead({ title: "Instance" });
-onMounted(() => { if (about.value?.instance?.product) void upkept.checkProduct(); });   // once as it opens: it touches the network
 
 const busyAct = computed<AttentionAct | "">(() =>
-  restarting.value ? "restart" : applying.value ? "update" : starting.value ? "start" : checkingProduct.value ? "check" : "");
+  restarting.value ? "restart" : applying.value ? "update" : starting.value ? "start" : "");
 
 async function act(a: AttentionAct) {
   const opened = upkeep.value?.attention?.find((x) => x.act === "open")?.session;
@@ -29,7 +28,6 @@ async function act(a: AttentionAct) {
   else if (a === "update") await apply();
   else if (a === "start") await upkept.start();
   else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
-  else if (a === "check") await upkept.checkProduct();
 }
 </script>
 
@@ -55,7 +53,7 @@ async function act(a: AttentionAct) {
         <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :now="now" @dismiss="upkept.dismiss" />
         <BaseNotice v-if="!about.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>
         <template v-else>
-          <BaseNotice v-for="f in [restartFailure, productFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
+          <BaseNotice v-for="f in [restartFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
           <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" />
         </template>
         <div class="instance-panels">

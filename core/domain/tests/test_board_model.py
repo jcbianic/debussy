@@ -1138,7 +1138,7 @@ def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_o
     text = prompts.type_prompt("livraison", "analyse", "Analyse", "Une question, une réponse.")
     assert text.startswith("Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)")
     assert "Une question, une réponse." in text and "à la fin de `boards/livraison.toml`" in text
-    assert 'git commit -m "board livraison : le type analyse"' in text
+    assert "3. Commite `boards/livraison.toml` seul, sur la branche courante." in text
     assert "propose-lui son chemin" in prompts.type_prompt("b", "analyse", "Analyse", "")
     assert [t.id for t in grammar.parse(grammar.starter("B")).cards.types] == ["carte"]
 

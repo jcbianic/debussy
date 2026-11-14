@@ -144,6 +144,12 @@ test("the frame has the focus on opening, and counts the keys it steps through",
   assert.equal(find("[data-test=viewer-count]")!.textContent, "2 / 2");
 });
 
+test("a commit declared with no date is said without one", async () => {
+  const undated = { ...CAPTURES_AT_COMMITS, versions: CAPTURES_AT_COMMITS.versions.map((v) => ({ ...v, commit_at: "" })) };
+  const { findAll } = await mount(Captures, { ...props, shelf: undated });
+  assert.deepEqual(findAll("[aria-label=Version] button").map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Version 2 · 9f8e7d6", "Version 1 · a1b2c3d"]);
+});
+
 test("the versions say their commit, short, and its date; the key and the config are kept from one version to the other", async () => {
   const { find, findAll } = await mount(Captures, two);
   const versions = () => findAll("[aria-label=Version] button");

@@ -1,7 +1,6 @@
 from debussy.session.model import DEFAULT_WINDOW, Run
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 from debussy.session.trace import digest as digest_of
-from debussy.session.views import WorkspaceView
 
 
 def tr(**kw) -> RunTrace:
@@ -10,7 +9,7 @@ def tr(**kw) -> RunTrace:
 
 def digest(traces):
     """The trace of a session whose runs `n` left these traces."""
-    return digest_of("s1", [(Run(f"r{n}", "s1", n, "done", "t"), t) for n, t in traces], WorkspaceView(cwd="/w"))
+    return digest_of("s1", [(Run(f"r{n}", "s1", n, "done", "t"), t) for n, t in traces], "/w")
 
 
 def test_an_edit_is_a_diff_with_its_counts():
@@ -121,4 +120,4 @@ def test_what_the_order_does_not_cover_follows_words_then_calls():
 def test_nothing_traced_digests_to_nothing():
     d = digest([])
     assert (d.runs, d.changes, d.skills, d.connectors, d.access, d.context) == ([], [], [], [], None, None)
-    assert (d.session, d.workspace.cwd) == ("s1", "/w")
+    assert (d.session, d.cwd) == ("s1", "/w")

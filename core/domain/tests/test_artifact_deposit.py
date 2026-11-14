@@ -1,7 +1,7 @@
 """A deposit through the module Artefact's interface (ADR 0060, D8): `prepare` checks what is deposited by the form of its type and
 copies its files into the owner's media, the lock released; inside its block the owner writes its lines and `add`s their rows in its
 transaction; anything raised there drops the files. Then `path`, where a file is kept, and `prune` and `drop`, its files gone. The owners
-are made up (`ticket:12`); the commit captures are tied to is handed in."""
+are made up (`ticket:12`); the commit captures are tied to is the one their manifest declares."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +22,7 @@ QUESTIONS = ArtifactType("questions", "Questions", form="questionnaire")
 SCREENS = ArtifactType("screens", "Écrans", form="captures", axes=(("theme", ("dark", "light")),))
 PAGE = ArtifactType("proto", "Prototype", form="prototype")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 8
-COMMIT = ("0123456789abcdef", "2026-11-14T09:00:00Z")
+COMMIT = "0123456789abcdef"
 
 
 @dataclass
@@ -96,30 +96,29 @@ def test_a_questionnaire_is_read_and_checked_before_anything_is_kept(w):
     assert w.kept() == ["q.toml"]
 
 
-def manifest(*shots: tuple[str, str, str]) -> str:
-    return "".join(f'[[shots]]\nfile = "{f}"\nkey = "home"\ndescription = "L\'accueil"\nside = "{s}"\n{x}\n' for f, s, x in shots)
+def manifest(*shots: tuple[str, str, str], commit: str = COMMIT) -> str:
+    head = f'commit = "{commit}"\n' if commit else ""
+    return head + "".join(f'[[shots]]\nfile = "{f}"\nkey = "home"\ndescription = "L\'accueil"\nside = "{s}"\n{x}\n' for f, s, x in shots)
 
 
-def test_captures_drop_their_manifest_and_are_tied_to_the_commit_read_once_they_are_checked(w):
-    asked = []
-
-    def commit():
-        asked.append(1)
-        return COMMIT
-
+def test_captures_drop_their_manifest_and_are_tied_to_the_commit_it_declares(w):
     m = w.file("m.toml", manifest(("a.png", "before", ""), ("b.png", "after", 'config = "theme=dark"'), ("c.png", "after", 'ref = "v2"')))
-    a, b, c = w.deposit(SCREENS, [m, w.file("a.png", PNG), w.file("b.png", PNG), w.file("c.png", PNG)], commit=commit)
+    a, b, c = w.deposit(SCREENS, [m, w.file("a.png", PNG), w.file("b.png", PNG), w.file("c.png", PNG)])
     assert [(x.name, x.deposit.shot.ref, x.deposit.shot.config) for x in (a, b, c)] == [
         ("a.png", "origin/HEAD", ""),
         ("b.png", "0123456", "theme=dark"),
         ("c.png", "v2", ""),
     ]
-    assert {(x.deposit.commit, x.deposit.commit_at) for x in (a, b, c)} == {COMMIT} and w.kept() == ["a.png", "b.png", "c.png"]
+    assert {(x.deposit.commit, x.deposit.commit_at) for x in (a, b, c)} == {(COMMIT, "")} and w.kept() == ["a.png", "b.png", "c.png"]
     bad = w.file("m2.toml", manifest(("d.gif", "after", "")))
-    assert kind_of(lambda: w.deposit(SCREENS, [bad, w.file("d.gif", "pas une image")], commit=commit)) == (Kind.INVALID, "IMAGE")
-    assert asked == [1]  # a refused image never asks for the commit
-    with pytest.raises(RuntimeError, match="commit"):
-        w.deposit(SCREENS, [m, *(w.files / n for n in ("a.png", "b.png", "c.png"))])  # captures need one handed in
+    assert kind_of(lambda: w.deposit(SCREENS, [bad, w.file("d.gif", "pas une image")])) == (Kind.INVALID, "IMAGE")
+
+
+def test_captures_with_no_commit_declared_are_tied_to_none(w):
+    [a] = w.deposit(SCREENS, [w.file("m.toml", manifest(("a.png", "after", ""), commit="")), w.file("a.png", PNG)])
+    assert a.deposit.commit == "" and a.deposit.shot.ref == ""
+    bad = w.file("n.toml", manifest(("a.png", "after", ""), commit="deux mots"))
+    assert kind_of(lambda: w.deposit(SCREENS, [bad, w.files / "a.png"])) == (Kind.INVALID, "COMMIT")
 
 
 @pytest.mark.parametrize(
@@ -128,7 +127,7 @@ def test_captures_drop_their_manifest_and_are_tied_to_the_commit_read_once_they_
 )
 def test_captures_are_one_manifest_and_images_of_their_own_names(w, names, code):
     files = [w.file(n, manifest(("a.png", "after", "")) if n.endswith(".toml") else PNG) for n in names]
-    assert kind_of(lambda: w.deposit(SCREENS, files, commit=lambda: COMMIT)) == (Kind.INVALID, code)
+    assert kind_of(lambda: w.deposit(SCREENS, files)) == (Kind.INVALID, code)
 
 
 def test_a_prototype_is_one_html_page(w):

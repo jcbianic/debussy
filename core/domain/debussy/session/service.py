@@ -34,8 +34,8 @@ never decide on the same state. A run's process is launched after the commit, an
 Reads (`get`, `trace`, `list`, `tree`, `names`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
 
 The lock serialises this process's use of its one connection, and only that: a run's process is launched after the commit that
-decided it and killed after the commit that stopped it, and what is read from the runner (a run's stream, its process), from a
-folder (`git`) or from the runtime (PAUSE) is read, all with the lock released, so a slow process or read never holds back the
+decided it and killed after the commit that stopped it, and what is read from the runner (a run's stream, its process), or from
+the runtime (PAUSE) is read, all with the lock released, so a slow process or read never holds back the
 gateway's other routes or its pass. A brick above calls these verbs with the lock released for the same reason: it is re-entrant,
 and a verb called under it could not release it before its launch or its kill."""
 
@@ -57,7 +57,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
-from debussy.session import gates, tree, workspace
+from debussy.session import gates, tree
 from debussy.session import model as d
 from debussy.session import trace as tr
 from debussy.session.model import (
@@ -344,11 +344,11 @@ class Sessions:
     def trace(self, key: str) -> Trace:
         """What a session's runs did, read from their streams: each run's words and tools, and for the session where it works, the
         files changed, the skills, the tools, the connectors, the permission mode and how full the context is. Dearer than `get`
-        (it reads every run's stream and asks `git`), it is read with the lock released."""
+        (it reads every run's stream), it is read with the lock released."""
         with self._lock:
             s = self._need(key)
             runs = self._store.runs(s.id)
-        return tr.digest(s.id, [(r, self._runner.observe(_ref(r)).trace) for r in runs], workspace.facts(s.cwd))
+        return tr.digest(s.id, [(r, self._runner.observe(_ref(r)).trace) for r in runs], s.cwd)
 
     def list(
         self,
