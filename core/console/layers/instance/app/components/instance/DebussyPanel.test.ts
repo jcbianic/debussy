@@ -5,7 +5,7 @@ import type { UpdateCheck } from "../../utils/instance.ts";
 import DebussyPanel from "./DebussyPanel.vue";
 
 const NOW = Date.parse("2026-11-08T12:00:00Z");
-const behind: UpdateCheck = { by: "tag", running: "0.1.0", latest: "0.2.0", behind: ["0.2.0"], up_to_date: false, source: "/up", checked_at: "2026-11-08T10:00:00Z" };
+const behind: UpdateCheck = { by: "tag", channel: "stable", running: "0.1.0", latest: "0.2.0", behind: ["0.2.0"], up_to_date: false, source: "/up", checked_at: "2026-11-08T10:00:00Z" };
 const props = (o: Record<string, unknown> = {}) => ({
   update: behind, checking: false, checkError: "", phase: null, now: NOW, updatable: true, applying: false, updating: false, applyError: "", ...o,
 });

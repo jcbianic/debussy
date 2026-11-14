@@ -50,15 +50,16 @@ export function updateLag(c: UpdateCheck): string {
   return `${n} ${c.by === "commit" ? "commit" : "version"}${n > 1 ? "s" : ""}`;
 }
 
-/** What a check says: up to date, N versions (or commits) behind, or nothing published yet. */
+/** What a check says: up to date, N versions (or commits) behind, or nothing published yet; on the nightly channel, it says so. */
 export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   if (c.latest === null) return { tone: "neutral", text: "Aucune version de Debussy n'est encore publiée." };
   if (c.by === "commit") {
     if (c.up_to_date) return { tone: "ok", text: `À jour avec ${c.source} (${c.latest}).` };
     return { tone: "warn", text: `${updateLag(c)} en retard sur ${c.source} (dernier : ${c.latest}).` };
   }
-  if (c.up_to_date) return { tone: "ok", text: `À jour (dernière version : ${c.latest}).` };
-  return { tone: "warn", text: `${updateLag(c)} en retard : ${c.behind.join(", ")}.` };
+  const on = c.channel === "nightly" ? ", nightlies comprises" : "";
+  if (c.up_to_date) return { tone: "ok", text: `À jour (dernière version${on} : ${c.latest}).` };
+  return { tone: "warn", text: `${updateLag(c)} en retard${on} : ${c.behind.join(", ")}.` };
 }
 
 /** The version of Debussy that runs: its package's, and from a checkout the commit (`0.1.0+4853a38`), which a dev instance moves by. */
