@@ -1,7 +1,8 @@
 # Working on Debussy
 
-**Work starts from the `v5` branch.** `v5` is the clean base the project is rebuilt on, brick by brick; `main` holds the previous
-engine and is not the starting point. Branch off `v5` for each task, commit there, open the pull request against `v5`.
+**Work starts from the `main` branch.** Branch off `main` for each task, commit there, open the pull request against `main`. A
+published version is a tag `vX.Y.Z` on `main` (ADR 0015). `v4` holds the previous engine, frozen; `v5`, the branch `main` was rebuilt
+from, stays a while as a reference and takes nothing more.
 
 ## What the repository is
 
@@ -160,7 +161,7 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   aside). A new brick that would pass it enters as a skeleton in its four places (the architecture test asks for them all at once),
   then grows in stacked pull requests, each a vertical slice through the places it touches. A stack is one branch per slice, each cut
   from the one below and named after the first with the slice's suffix (`<branch>`, `<branch>-board`, `<branch>-card`…); each pull
-  request targets the branch below it, the first one `v5`, and they are squash-merged in order, each next one brought up to `v5` by
+  request targets the branch below it, the first one `main`, and they are squash-merged in order, each next one brought up to `main` by
   merging it (no force push) and retargeted to it. (No guard: the review holds it.)
 - **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
   what it is for, or the rule it holds, in a line or two. The code says how. (No guard: the review holds it.)
@@ -183,7 +184,7 @@ its sources or the gateway's address changed since its last build) with a fake
 holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
 debussy instance init --dev`, then `uv sync && uv run debussy start` there, and `uv run debussy stop` from another terminal in the same folder. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
-Before merging, run it on the pull request merged with the latest `v5`: two pull requests that each pass alone can fail together (#226 and #231 did). A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes.
+Before merging, run it on the pull request merged with the latest `main`: two pull requests that each pass alone can fail together (#226 and #231 did). A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes.
 
 ## Test frugally
 
@@ -206,7 +207,7 @@ A build session runs the narrowest test first and the machine's capacity is shar
 `docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire, 0026 the sub-session inside the Session brick, 0027 the Director's key and login, 0028 the agent, 0029 arming a card from an issue, 0030 the card type's path, changed by framing, 0031 the keyboard: one keymap, the palette, the instance's `[shortcuts]` and their page, 0032 declared roles: the instance's, completed by a board, translated for Claude Code, 0033 captures, 0034 the board's capacity: who works at once, the others wait their line, 0035 the card's timeline, 0036 the capacity of a state: the cards in excess queue at it, 0037 a state's pause, 0038 the priority: who is served first when sessions wait for a place, 0039 the master's conversations: an agent each, archived as a session, 0040 the stage master: the agent a state names, told each card that enters it, 0041 the routine: a card a board opens by itself, 0042 the agent is an identity: it holds posts, which give it assignments; masters' reliefs and their threshold, 0044 the demand: the Director asks for artifacts for a step ahead, required or optional, 0045 the prototype: an HTML page played in a frame with no origin, whose return the Director confirms, 0047 the own card: a card's session writes on that card alone, 0048 the board's pause: a flag apart, its capacity untouched, what is new held back, 0049 the ceilings of Session: the cap on the runs and the budget, settings of the ledger the Director sets; the BUDGET gate comes after PAUSE and CAPACITY, 0050 the Director's conversations with any agent, from its page, 0051 the post's board: the post model a file takes by its name, `master = false`, the requests, 0052 the queue: the line of the long commands, a board's test steps in its file (`[[test]]`), a brick beside Session (names no brick), a job each, a capacity of 1 by default, the machine's level read through a callback of `build.py`, 0053 the review comment: a comment on a line of the card's branch diff, sent in one batch, 0054 the board's presets: a named set of pace settings its file declares, applied at once, 0055 archiving a card: `[archive]`, its archivist holding the final states' stage master post, the recap kept in the runtime, 0056 the board's repositories: `[[repositories]]`, one by default, the former `[board] repository` read and said to migrate, 0057 the extensions: `[extensions.<name>]` of `debussy.toml`, found by entry point, the core never names one, 0059 the card's pause: put aside by the Director alone, soft (Card only, Session holds nothing back), what is told meanwhile kept and told once on resume, the word `paused` just after `done`, 0060 the artifact has its table: a deposit is a thin line of its owner's journal, the event, and a row of `artifacts`, the thing, at the same place; the module Artefact, below Board), `docs/operating/session-module.md`
 
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
-intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
+intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `v4`.
 
 ### Session, Card and Board: the map
 
@@ -215,7 +216,7 @@ The three bricks are being defined one after the other (Session, then Card, then
 are where each question is settled with the Director. The research notes behind them are in `docs/research/` (the owner model against
 the first session CLI: `session-owner-gaps.md`; where the core wires the meaning of the stages: `sens-des-etapes-cable-dans-le-core.md`;
 the former engine's supervisors, release circuit and transition rules). A term or a decision settled there lands in `docs/GLOSSARY.md`
-or `docs/adr/` through a pull request against `v5`, after the Director confirms it.
+or `docs/adr/` through a pull request against `main`, after the Director confirms it.
 `docs/operating/session-module.md` is the former six-verb design: on the verbs, ADR 0013 (amended) wins.
 
 ## Agent skills
