@@ -1,6 +1,6 @@
 # ADR 0064 — Le runtime : le Debussy qui tourne sur un host, à part de l'instance
 
-**Statut** : proposé (2026-11-14), à confirmer par le Directeur. Vient de la revue des modules `host` et `instance` (« l'instance a
+**Statut** : accepté (2026-11-14), confirmé par le Directeur. Vient de la revue des modules `host` et `instance` (« l'instance a
 besoin d'être repensée ») et de l'inventaire de ce qu'elle demande à Git (issue #604). **Amende** l'ADR 0015 (le mode dev disparaît ; le
 canal, l'épingle, la mise à jour et le redémarrage passent au runtime). **S'appuie** sur l'ADR 0062 (le journal, un module) et sur
 l'ADR 0063 (le module Git) : pour Debussy lui-même, c'est le runtime qui demande quelque chose à Git, à travers ce module.
