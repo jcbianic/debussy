@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv } from "./env.mjs";
+import { cleanEnv, metaKey } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
@@ -20,6 +20,8 @@ const BASE = `http://127.0.0.1:${CONSOLE}`;
 // The version of Debussy that runs, its packages' (ADR 0015 D4): the tests do not hard-code it.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
 // The e2e runs Debussy from its checkout: the console says its version and its commit.
+// The test repositories ignore the machine's signing config (`tag.gpgsign`, `commit.gpgsign` in the global gitconfig).
+const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
 const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
@@ -59,13 +61,13 @@ before(async () => {
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
-  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
-  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
+  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", [...NO_SIGN, "tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
   // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment), so that
   // the Instance page checks it without the network.
   const product = join(aside, "github", "acme", "demo.git");
   execFileSync("git", ["init", "-q", product]);
-  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...cleanEnv(process.env), DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
@@ -873,7 +875,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await keys("Enter");
   await page.waitForURL(/\/account$/);
   await palette.waitFor({ state: "detached" });
-  await keys("Control+k");   // meta is Ctrl off macOS
+  await keys(`${metaKey()}+k`);
   await palette.waitFor();
   await keys("Escape");
   await palette.waitFor({ state: "detached" });
@@ -892,9 +894,9 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await keys("g", "o");
   assert.equal(await search.inputValue(), "go");
   await search.fill("");
-  await keys("Control+b");
+  await keys(`${metaKey()}+b`);
   await page.waitForSelector(".shell[data-collapsed]");
-  await keys("Control+b");
+  await keys(`${metaKey()}+b`);
   await page.waitForSelector(".shell:not([data-collapsed])");
   // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
   await page.goto(`${BASE}/instance/boards/self`);
@@ -1785,7 +1787,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   // The board has no clone here: its cards work in the instance's folder, which gets a repository and the card's branch.
   execFileSync("git", ["init", "-q"], { cwd: instance });
   const tree = execFileSync("git", ["hash-object", "-t", "tree", "-w", "--stdin"], { cwd: instance, input: "", encoding: "utf8" }).trim();
-  const commit = execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit-tree", tree, "-m", "the card's work"], { cwd: instance, encoding: "utf8" }).trim();
+  const commit = execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit-tree", tree, "-m", "the card's work"], { cwd: instance, encoding: "utf8" }).trim();
   execFileSync("git", ["update-ref", `refs/heads/card-${id}`, commit], { cwd: instance });
   const deposit = put();
   assert.equal(deposit.status, 0, deposit.stderr);
@@ -1912,7 +1914,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");   // empty: its own keys
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
   await field("go.account").fill("g m");
-  await keys("Control+s");
+  await keys(`${metaKey()}+s`);
   await row("go.account").locator(".shortcuts__key", { hasText: "GM" }).waitFor();
   assert.match(readFileSync(join(instance, "debussy.toml"), "utf8"), /\[shortcuts\]\n"go\.instance" = "g d"\n"go\.account" = "g m"\n$/);
   await page.locator("h1.page-title").click();   // the focus out of the field
@@ -3212,7 +3214,7 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
 });
 
 test("a board of two repositories: its second is cloned, a group reads it, and a card's diff shows the files of both", async () => {
-  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "-c", "commit.gpgsign=false", ...args], { cwd });
+  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, where `github.com/acme/api` is found
   execFileSync("git", ["init", "-q", api]);
   gitIn(api, "commit", "-q", "--allow-empty", "-m", "a");
@@ -3455,9 +3457,9 @@ test("an extension's console layer is in the build, attaches to the text fields 
   assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /sonde/);
   const empty = page.locator("[data-test=\"shortcut-field-go.instance\"]");
   await empty.fill("");
-  await page.keyboard.press("Control+Shift+U");   // the chord acts while a field is typed in
+  await page.keyboard.press(`${metaKey()}+Shift+U`);   // the chord acts while a field is typed in
   assert.equal(await empty.inputValue(), "sonde");
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press(`${metaKey()}+k`);
   await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();   // in the palette (the page already lists it)
   await page.keyboard.press("Escape");
 });

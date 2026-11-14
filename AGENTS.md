@@ -174,7 +174,7 @@ cd core && uv run debussy test
 
 It runs, in order, stopping at the first failure (`core/cli/debussy_cli/checkout.py`, `default_steps`: Debussy's own steps, a board's `[[test]]` replacing them for its cards): `uv run ruff check`, `uv run ruff
 format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest --cov` in `core/`, then `pnpm lint`, `pnpm test`, `pnpm
-typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone while you work. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
+typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone while you work. Off Linux, the 2 tests that read `/proc` (`test_a_cancelled_job_leaves_no_survivor_…`, `test_listeners_finds_the_process_that_listens_on_a_port`) are skipped. After a `nuxt prepare`, or on a fresh clone, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then and lint fails on it. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the palettes' tokens; `console/lint/`).

@@ -16,7 +16,7 @@ function send() { emit("pause", why.value); cancel(); }
       <BasePill data-test="card-paused" :title="reason || undefined">En pause</BasePill>
       <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-circle-play" label="Reprendre" :loading="busy" data-test="card-resume" @click="emit('resume')" />
     </template>
-    <UButton v-else-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-circle-pause" label="Mettre en pause" data-test="card-pause" @click="confirming = true" />
+    <UButton v-else-if="!confirming" size="xs" color="neutral" variant="outline" icon="i-lucide-circle-pause" title="Mettre en pause" aria-label="Mettre en pause" data-test="card-pause" @click="confirming = true" />
     <template v-else>
       <UInput v-model="why" size="sm" class="cardpause__reason" placeholder="Pourquoi ? (facultatif)" aria-label="Raison de la pause" data-test="card-pause-reason" />
       <UButton size="sm" color="neutral" icon="i-lucide-circle-pause" label="Confirmer la pause" :loading="busy" data-test="card-pause-confirm" @click="send" />

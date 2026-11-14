@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
 from debussy.queue import Queue, wire
@@ -134,6 +136,7 @@ def stopped(tmp_path, how):
                 os.kill(p, signal.SIGKILL)
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="gone() reads /proc, which only Linux has")
 def test_a_cancelled_job_leaves_no_survivor_not_even_the_one_that_ignores_sigterm(tmp_path):
     ended, left = stopped(tmp_path, "cancel")
     assert (ended.state, left) == ("cancelled", [])
