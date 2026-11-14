@@ -411,6 +411,126 @@ def test_the_interface_guard_bites():
     ]
 
 
+# An interface grows by decision, never by drift: a deep module keeps a small one. Each brick's and module's interface is counted, the
+# names its package exports (`__all__`) and the public verbs of its service, and pinned here. A count that moves fails: lower the pin
+# when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
+INTERFACE = {
+    "session": (38, 21),
+    "agent": (33, 22),
+    "board": (85, 37),
+    "card": (57, 44),
+    "lane": (13, 11),
+    "host": (8, 3),
+    "queue": (16, 10),
+    "account": (12, 10),
+    "instance": (21, 17),
+    "artifact": (23, 4),
+}
+
+
+def size_moved(sizes: dict[str, tuple[int, int]], pinned: dict[str, tuple[int, int]]) -> list[str]:
+    found = []
+    for module, (names, verbs) in sizes.items():
+        if module not in pinned:
+            found.append(f"debussy.{module}: its interface's size is not pinned (INTERFACE)")
+        elif names > pinned[module][0] or verbs > pinned[module][1]:
+            found.append(
+                f"debussy.{module}: {names} names and {verbs} verbs, {pinned[module]} pinned: an interface grows by decision, its pin raised "
+                "in a commit that says why"
+            )
+        elif (names, verbs) != pinned[module]:
+            found.append(f"debussy.{module}: {names} names and {verbs} verbs, {pinned[module]} pinned: it shrank, lower its pin")
+    return found
+
+
+def test_an_interface_grows_only_by_decision():
+    found = size_moved({m: (len(exported(m)), len(service_verbs(m))) for m in [*bricks(), *MODULES]}, INTERFACE)
+    assert not found, "\n".join(found)
+
+
+def test_the_size_guard_bites():
+    assert size_moved({"host": (8, 3)}, {"host": (8, 3)}) == []
+    assert size_moved({"host": (9, 3)}, {"host": (8, 3)}) == [
+        "debussy.host: 9 names and 3 verbs, (8, 3) pinned: an interface grows by decision, its pin raised in a commit that says why"
+    ]
+    assert size_moved({"host": (8, 2)}, {"host": (8, 3)}) == ["debussy.host: 8 names and 2 verbs, (8, 3) pinned: it shrank, lower its pin"]
+    assert size_moved({"new": (1, 1)}, {}) == ["debussy.new: its interface's size is not pinned (INTERFACE)"]
+
+
+# A brick or a module is tested through its package, as its callers use it: a test that reaches a file behind it breaks with the
+# implementation, not with the behaviour. What the tests still reach behind a package is listed here, by file, with why: a list that only
+# shrinks. An adapter tested alone at a seam its `wire` does not open is a fair entry; a pure rule or a store reached directly is a test
+# to move to the interface. `core/tests` reads the shape of the code, not its behaviour: it is not counted.
+REACHED_BY_TESTS: dict[str, set[str]] = {
+    "host": {"probe"},  # the probe on a made-up /proc and a made-up Mac: its seams (`proc`, `run`), which `wire` does not open
+    # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
+    "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree", "views"},
+    "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
+    # GitHub and the clones played; the grammar, the rules, the prompts and the store reached past the package
+    "board": {"clones", "github", "definition", "grammar", "model", "poste", "prompts", "rules", "store"},
+    "card": {"journal", "model", "patch", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
+    "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
+    "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
+    # the instance's files reached one by one, until the module is thought again (ADR to come)
+    "instance": {"attention", "cycle", "icon", "product", "scaffold", "shortcuts", "update", "upkeep"},
+}
+TESTS = [
+    CORE / "domain" / "tests",
+    CORE / "cli" / "tests",
+    CORE / "gateway" / "tests",
+    CORE.parent / "extensions",
+]  # core/tests reads the shape
+
+
+def test_sources() -> dict[str, str]:
+    files = [CORE / "conftest.py", *(p for root in TESTS for p in root.rglob("*.py") if "tests" in p.parts or p.name == "conftest.py")]
+    return {str(p.relative_to(CORE.parent)): p.read_text(encoding="utf-8") for p in files if "node_modules" not in p.parts}
+
+
+def reached(module: str, source: str, files: set[str]) -> set[str]:
+    """The files of `module` (among `files`) that `source` imports past its package."""
+    found = set()
+    for n in ast.walk(ast.parse(source)):
+        if isinstance(n, ast.ImportFrom) and n.module and n.module.startswith(f"debussy.{module}."):
+            found.add(n.module.split(".")[2])
+        elif isinstance(n, ast.ImportFrom) and n.module == f"debussy.{module}":
+            found |= {a.name for a in n.names if a.name in files}
+        elif isinstance(n, ast.Import):
+            found |= {a.name.split(".")[2] for a in n.names if a.name.startswith(f"debussy.{module}.")}
+    return found
+
+
+def reached_past(module: str, sources: dict[str, str], allowed: set[str]) -> list[str]:
+    files = {p.stem for p in (DOMAIN / module).glob("*.py")} - {"__init__"} - set(exported(module))
+    by: dict[str, set[str]] = {}
+    for path, source in sources.items():
+        for f in reached(module, source, files):
+            by.setdefault(f, set()).add(Path(path).name)
+    return [
+        *(f"debussy.{module}.{f}: reached past its package by {', '.join(sorted(by[f]))}" for f in sorted(by.keys() - allowed)),
+        *(f"debussy.{module}.{f}: listed in REACHED_BY_TESTS, reached by no test any more: drop it" for f in sorted(allowed - by.keys())),
+    ]
+
+
+def test_a_test_reaches_a_brick_through_its_package():
+    sources = test_sources()
+    found = [x for m in [*bricks(), *MODULES] for x in reached_past(m, sources, REACHED_BY_TESTS.get(m, set()))]
+    assert not found, "\n".join(found)
+
+
+def test_the_reach_guard_bites():
+    files = {"model", "probe", "store"}
+    source = (
+        "from debussy.host.model import x\nfrom debussy.host import Host, probe\nimport debussy.host.store\nfrom debussy.hostile import y"
+    )
+    assert reached("host", source, files) == {"model", "probe", "store"}
+    assert reached_past("host", {"core/domain/tests/test_x.py": "from debussy.host.model import worst"}, {"probe"}) == [
+        "debussy.host.model: reached past its package by test_x.py",
+        "debussy.host.probe: listed in REACHED_BY_TESTS, reached by no test any more: drop it",
+    ]
+    assert any("test_host.py" in p for p in test_sources()) and any("conftest.py" in p for p in test_sources())
+
+
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
 # it, in its code, its SQL, its help, its routes, its screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`;
 # the tests use made-up kinds (`ticket:12`).

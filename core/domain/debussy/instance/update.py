@@ -32,7 +32,7 @@ from pydantic import computed_field
 
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found
-from debussy.kernel.instance import Channel
+from debussy.kernel.instance import Channel, tagged
 from debussy.kernel.views import View
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
@@ -72,11 +72,6 @@ def key(v: str) -> tuple[int, ...]:
 
 def is_nightly(v: str) -> bool:
     return key(v)[3] == 0
-
-
-def tagged(v: str) -> str:
-    """A version of the package as its tag says it (`0.2.0.dev3` is `0.2.0-nightly.3`); a published version is unchanged."""
-    return re.sub(r"\.dev(\d+)$", r"-nightly.\1", v)
 
 
 def parse_tags(ls_remote: str) -> list[str]:

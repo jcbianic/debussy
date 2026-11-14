@@ -49,7 +49,8 @@ owns it, and its definition is a versioned file of its repository, not a table o
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     read_local(folder)   the settings of its `.env.local` (`LOCAL_KEYS` only), {} when there is none
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
-    debussy_version()    the version of Debussy that runs (its package's)
+    debussy_version()    the version of Debussy that runs (its package's, as its tag says it)
+    tagged(version)      a version of the package as its tag says it: `0.2.0.dev3` is the nightly `0.2.0-nightly.3` (ADR 0015, C2)
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
 say what runs, its versions, its session, its restart) is the module `debussy.instance`, which reads `master` too: the kernel keeps it
@@ -344,5 +345,11 @@ def _archive(table: object, bad: Callable[[str], DomainError]) -> Archive:
     return Archive(agent=agent, after=after, prune=prune)
 
 
+def tagged(v: str) -> str:
+    """A version of the package as its tag says it (`0.2.0.dev3` is `0.2.0-nightly.3`); a published version is unchanged."""
+    return re.sub(r"\.dev(\d+)$", r"-nightly.\1", v)
+
+
 def debussy_version() -> str:
-    return version("debussy")
+    """The version of Debussy that runs, as its tag says it: a nightly reads `0.2.0-nightly.3`, never `0.2.0.dev3` (ADR 0015, C2)."""
+    return tagged(version("debussy"))

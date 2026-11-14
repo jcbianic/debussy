@@ -6,7 +6,7 @@
 # `uv sync` here installs the three; `uv run pytest` runs every package's tests, the architecture's and the extensions'.
 [project]
 name = "debussy-core"
-version = "0.1.0"
+version = "0.2.0.dev1"
 description = "Debussy: the workspace of its domain, CLI and gateway."
 requires-python = ">=3.14"
 dependencies = ["debussy", "debussy-cli", "debussy-gateway"]
@@ -90,10 +90,17 @@ type = "independence"
 modules = ["debussy_cli", "debussy_gateway"]
 
 [[tool.importlinter.contracts]]
-name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest: it names Agent and Session; Artefact's beside the lowest: it names none), the kernel (which names no brick)"
+name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest: it names Session, Agent and Board; Artefact's beside the lowest: it names none), the kernel (which names no brick)"
 type = "layers"
 layers = ["debussy.build", "debussy.schema", "debussy.lane | debussy.instance", "debussy.card", "debussy.board | debussy.account", "debussy.agent",
     "debussy.session | debussy.host | debussy.queue | debussy.artifact", "debussy.kernel"]
+
+# The instance's module sits beside the highest brick for the layers, which would let it name Card and Lane: it names neither.
+[[tool.importlinter.contracts]]
+name = "The instance's module names neither Card nor Lane"
+type = "forbidden"
+source_modules = ["debussy.instance"]
+forbidden_modules = ["debussy.card", "debussy.lane"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
