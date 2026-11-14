@@ -9,7 +9,7 @@ Debussy builds a brick.
     debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota, the one expected (`debussy.account`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
-`queue_pressure(host)`: how loaded the machine is, as the queue reads it (the worst of the CPU and the memory). `queue_terms(cards, boards)`: what
+`queue_pressure(host)`: how loaded the machine is, as the queue reads it (Host's strain). `queue_terms(cards, boards)`: what
 an owner's board asks of its jobs (its id, its share of the queue).
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
@@ -103,20 +103,12 @@ class Debussy:
         }
 
 
-LEVELS = ("ok", "warn", "bad")
-LOADED = {"cpu": "cpu", "mem": "mémoire"}  # the measures whose load a job's wait can relieve, as the queue says them
-
-
 def queue_pressure(machine: Host) -> Callable[[], Pressure]:
-    """How loaded the machine is, for the queue (which names no Host): the worst of the CPU and the memory, not the host's level, which
-    counts the swap and the disk too: a job's waiting frees neither. Read from Host's measures at each ask."""
+    """How loaded the machine is, for the queue (which names no Host): Host's strain, read at each ask."""
 
     def pressure() -> Pressure:
-        loaded = [m for m in machine.now().measures if m.key in LOADED]
-        worst = max(loaded, key=lambda m: (LEVELS.index(m.level), m.pct), default=None)
-        if worst is None or worst.level == "ok":
-            return Pressure("ok", "")
-        return Pressure(worst.level, f"{LOADED[worst.key]} {worst.pct:.0f} %")
+        strain = machine.now().strain
+        return Pressure(strain.level, strain.said)
 
     return pressure
 
