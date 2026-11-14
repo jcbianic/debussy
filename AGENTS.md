@@ -1,8 +1,9 @@
 # Working on Debussy
 
-**Work starts from the `main` branch.** Branch off `main` for each task, commit there, open the pull request against `main`. A
-published version is a tag `vX.Y.Z` on `main` (ADR 0015). `v4` holds the previous engine, frozen; `v5`, the branch `main` was rebuilt
-from, stays a while as a reference and takes nothing more.
+**Pull requests target `next`.** Debussy moves on `next`; `main` holds the published versions only, each a tag `vX.Y.Z`, and a
+nightly is a tag `vX.Y.Z-nightly.N` on `next` (ADR 0015, amended 2026-11-14). `legacy` holds the previous engine, frozen. This file is
+the code's contract, what any contribution must respect; how the instance that develops Debussy works (branches, stacks, tests, tags)
+is its own (ADR 0061).
 
 ## What the repository is
 
@@ -63,8 +64,7 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
 
 - **Debussy only.** The package, the commands, the environment variables (`DEBUSSY_*`), the UI and the docs of `core/` name Debussy and
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`. `test_the_core_names_no_instance` holds the instances' names; the rest: the review holds it.
-- **One language per surface.** French: a `DomainError`'s `why` (the CLI prints it after its code), the console's text, a PR's title
-  and body. English: the CLI's output and help (a command's docstring is its help; sessions read the CLI as much as the Director does),
+- **One language per surface.** French: a `DomainError`'s `why` (the CLI prints it after its code), the console's text. English: the CLI's output and help (a command's docstring is its help; sessions read the CLI as much as the Director does),
   identifiers, comments, docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as they are; the ADRs
   and the glossary keep theirs. (No guard: the review holds it; the CLI quotes the console's French labels and passes on the French `why`s, so a lint cannot tell.)
 - **A brick's rules are pure; its adapters touch the outside.** A file of a brick or module that touches nothing outside (the ledger,
@@ -158,11 +158,8 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
 - **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
   why, when the subject does not. (No guard: the review holds it.)
 - **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
-  aside). A new brick that would pass it enters as a skeleton in its four places (the architecture test asks for them all at once),
-  then grows in stacked pull requests, each a vertical slice through the places it touches. A stack is one branch per slice, each cut
-  from the one below and named after the first with the slice's suffix (`<branch>`, `<branch>-board`, `<branch>-card`…); each pull
-  request targets the branch below it, the first one `main`, and they are squash-merged in order, each next one brought up to `main` by
-  merging it (no force push) and retargeted to it. (No guard: the review holds it.)
+  aside); a new brick that would pass it enters as a skeleton in its four places (the architecture test asks for them all at once),
+  then grows slice by slice. (No guard: the review holds it.)
 - **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
   what it is for, or the rule it holds, in a line or two. The code says how. (No guard: the review holds it.)
 
@@ -184,23 +181,7 @@ its sources or the gateway's address changed since its last build) with a fake
 holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
 debussy instance init --dev`, then `uv sync && uv run debussy start` there, and `uv run debussy stop` from another terminal in the same folder. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
-Before merging, run it on the pull request merged with the latest `main`: two pull requests that each pass alone can fail together (#226 and #231 did). A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes.
-
-## Test frugally
-
-A build session runs the narrowest test first and the machine's capacity is shared: heavy runs are the exception, and they go through the queue.
-
-- Run the targeted test first (the file, the case: `uv run pytest path::test`, `node --test path`); the whole suite
-  (`uv run debussy test`) once, before delivering.
-- Do not rerun the whole suite for an error already isolated: fix, rerun that test.
-- Heavy commands (the full suite, e2e, builds) go through the queue: `debussy test` runs the board's steps and queues the heavy ones; any
-  other heavy command, `debussy run -- <command>`. Past two minutes (a tool call has a time limit), `--detach`, then `debussy run wait --id N`.
-  Do not start a heavy command bare. `debussy run list` shows what runs and what waits, `debussy host show` how loaded the machine is.
-- The queue is a guard against forgetting, not a boundary (ADR 0018): nothing stops a bare `pnpm e2e`, the rule does.
-- Concurrency at most 2 (`node --test --test-concurrency=2`); for e2e, one shared browser per file, not one per test, when possible.
-- Prefer a unit or integration test when it covers the same thing; e2e for journeys, not for every case.
-- Kill the Chromium processes left over (by PID, never `pkill -f` on a shared pattern).
-- No automatic retry loop on a flaky test: diagnose it.
+Before merging, run it on the pull request merged with the latest `next`: two pull requests that each pass alone can fail together (#226 and #231 did). A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes. Heavy runs share the machine: `debussy test` queues its heavy steps, and any other heavy command goes through `debussy run -- <command>`.
 
 ## Where the design is
 
