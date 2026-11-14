@@ -3,7 +3,8 @@ questions are asked, what an image starts with, a link's address."""
 
 import pytest
 
-from debussy.artifact import applicable, checked_url, is_image, questionnaire
+from debussy.artifact import Artifact, Deposit, applicable, checked_url, is_image, questionnaire, versions
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 
 
@@ -87,3 +88,33 @@ def test_a_link_is_an_https_address(text):
         checked_url(text)
     assert e.value.code == "URL"
     assert checked_url("  https://github.com/o/r/pull/1 ") == "https://github.com/o/r/pull/1"
+
+
+# ---- versions: one rule, on the places of the owner's journal
+
+
+def held(place, type="shots", token="", commit=""):
+    return Artifact(place, "t", Caller("engine", "x"), f"f{place}", Deposit(type, f"f{place}", set=token, commit=commit))
+
+
+def shape(found):
+    return {t: [([a.place for a in v.artifacts], v.closed) for v in vs] for t, vs in found.items()}
+
+
+def test_a_version_is_one_token_and_a_seal_closes_it():
+    found = versions([held(2, token="a"), held(3, token="a"), held(5, token="b"), held(7, token="b")], {6: ("shots",)})
+    assert shape(found) == {"shots": [([2, 3], 0), ([5], 6), ([7], 0)]}
+
+
+def test_captures_at_one_commit_are_one_version_whatever_their_tokens():
+    found = versions([held(2, token="a", commit="c1"), held(3, token="b", commit="c1"), held(4, token="c", commit="c2")], {})
+    assert shape(found) == {"shots": [([2, 3], 0), ([4], 0)]}
+
+
+def test_a_deposit_from_before_the_tokens_joins_the_open_version():
+    assert shape(versions([held(2, token="a"), held(3), held(4)], {})) == {"shots": [([2, 3, 4], 0)]}
+
+
+def test_a_seal_closes_only_its_types_and_again_a_closed_version_at_its_own_place():
+    found = versions([held(2, "a"), held(3, "b")], {1: ("a",), 4: ("a",), 5: ("a", "c")})
+    assert shape(found) == {"a": [([2], 5)], "b": [([3], 0)]}  # a seal before any deposit closes nothing

@@ -654,6 +654,17 @@ def test_a_before_capture_without_ref_comes_from_the_default_branch_and_the_last
     assert len(v.deposits) == 2 and [(p.label, p.before.id) for p in v.proofs] == [("Accueil, repris", second.id)]
 
 
+def test_the_recap_counts_the_versions_the_page_shows(shots, tmp_path):
+    shots.commit()
+    put(shots, tmp_path, shot("a.png"))
+    put(shots, tmp_path, shot("b.png", key="empty", description="Vide"), ["b.png"])  # a second deposit at the same commit
+    shots.commit("deux")
+    put(shots, tmp_path, shot("a.png"))
+    assert len(versions(shots)) == 2
+    shots.cards.archive("1")
+    assert "- artefacts déposés : screens (2)\n" in shots.cards.recap("1", "Fini.").text  # one rule, Artefact's, for both
+
+
 def test_a_new_commit_opens_a_new_version_that_asks_nothing_of_the_last(shots, tmp_path):
     first = shots.commit("un")
     put(shots, tmp_path, shot("a.png"))

@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -126,6 +126,41 @@ class Artifact:
     name: str
     deposit: Deposit
     pruned: int = 0
+
+
+@dataclass(frozen=True)
+class Version:
+    """A version of a type of artifact: its artifacts, in order, and the place of the last seal that closed it (0: still open)."""
+
+    artifacts: tuple[Artifact, ...]
+    closed: int = 0
+
+
+def versions(held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> dict[str, list[Version]]:
+    """The versions of each type its owner holds, in order. Artifacts and seals (a place, and the types it closes) are of one sequence,
+    the places of the owner's journal, so a version closes where its owner says. A version is closed by a seal on its type; captures tied
+    to a commit open a new one at a new commit (two deposits at one commit are one version); any other deposit joins the open version
+    when it shares the token of the last (one from before the tokens has none: it joins, as it always did). A seal on a closed version
+    closes it again, at its own place. The one rule the owner's page and its recap both count by."""
+    found: dict[str, list[tuple[list[Artifact], int]]] = {}
+    closed: dict[str, bool] = {}
+    last: dict[str, tuple[str, str]] = {}  # the token and the commit of a type's last deposit
+    events: list[tuple[int, Artifact | Collection[str]]] = [(a.place, a) for a in held] + list(seals.items())
+    for place, x in sorted(events, key=lambda e: e[0]):
+        if isinstance(x, Artifact):
+            d, t = x.deposit, x.deposit.type
+            token, commit = last.get(t, ("", ""))
+            if closed.get(t, True) or (d.commit and d.commit != commit) or (not d.commit and d.set and d.set != token):
+                found.setdefault(t, []).append(([], 0))
+                closed[t] = False
+            last[t] = (d.set, d.commit)
+            found[t][-1][0].append(x)
+        else:
+            for t in x:
+                if found.get(t):
+                    found[t][-1] = (found[t][-1][0], place)
+                    closed[t] = True
+    return {t: [Version(tuple(a), c) for a, c in vs] for t, vs in found.items()}
 
 
 def content(d: Deposit) -> str:
