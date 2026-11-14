@@ -114,6 +114,7 @@ from debussy.card.views import (
     ArmableIssue,
     ArmableIssues,
     ArtifactFile,
+    ArtifactSource,
     ArtifactView,
     Ask,
     AwaitingCard,
@@ -547,9 +548,10 @@ class Cards:
         d.prototype(files[0].name, _head(files[0], d.PROTOTYPE_MAX + 1))
 
     def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
-        """Comments on captures deposited on the card (a text, a verdict `validated`, or both; the Director alone gives a verdict),
-        written in the journal, a line each, all or none, then told to its orchestrator in one message that sums them up, unless it
-        commented itself. A verdict holds for its capture's commit; a comment moves nothing."""
+        """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its orchestrator
+        in one message that sums them up, unless it commented itself. On a capture (`line` 0): a text, a verdict `validated`, or both
+        (the Director alone gives a verdict; it holds for the capture's commit). On a line of the text of a file (`line` from 1: its form
+        `file`, its text as `source` numbers it, read with the lock released): a text, and the line's text is kept with it. A comment moves nothing."""
         self._own(key, caller)
         batch = [req] if isinstance(req, Comment) else list(req)
         if not batch:
@@ -561,17 +563,30 @@ class Cards:
                 raise invalid("COMMENT", "un retour porte un texte, un verdict, ou les deux")
             if r.validated and caller.kind != "director":
                 raise refused("NOT_YOURS", "seul le Directeur valide une clé et sa config")
+            if r.validated and r.line:
+                raise invalid("COMMENT", "on ne valide pas une ligne : un verdict porte sur une capture")
+        sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
         with self._lock, self._store.transaction():
             c = self._live(key)
             said: list[str] = []
             entries = []
             for r in batch:
                 e = self._store.entry(c.id, r.artifact)
+                text = r.text.strip()
+                if r.line:
+                    lines = sources[r.artifact]
+                    if r.line > len(lines):
+                        raise invalid(
+                            "COMMENT_LINE", f"carte {c.id} : l'artefact {r.artifact} n'a pas de ligne {r.line} ({len(lines)} lignes)"
+                        )
+                    anchor = lines[r.line - 1][: d.TEXT_MAX]
+                    said.append(j.line_said(e.text if e else "", r.line, anchor, text))
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, r.line, anchor))
+                    continue
                 dep = j.deposited(e) if e is not None and e.kind == "artifact" else None
                 x = dep.shot if dep else None
                 if dep is None or x is None:
                     raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {r.artifact}")
-                text = r.text.strip()
                 verdict = ", ".join(w for w in ("validée" if r.validated else "", f"« {text} »" if text else "") if w)
                 where = " · ".join(w for w in (x.key, x.config) if w)
                 said.append(f"{where} ({dep.commit[:7] or 'sans commit'}) : {verdict}")
@@ -581,6 +596,26 @@ class Cards:
         body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
         told, why = self._tell_orchestrator(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
+
+    def source(self, key: str, n: str) -> ArtifactSource:
+        """The text of the file of the artifact at line `n` of the card's journal, line by line (what a comment's `line` counts), read
+        with the lock released. Only a file of the form `file` has one, and only a text."""
+        return ArtifactSource(lines=self._source(key, int(n) if n.isdigit() else -1))
+
+    def _source(self, key: str, n: int) -> list[str]:
+        with self._lock:
+            c = self._need(key)
+            e = self._store.entry(c.id, n)
+        if e is None or e.kind != "artifact":
+            raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n}")
+        dep = j.deposited(e)
+        if dep.url or dep.shot or self._form(c, dep.type) != "file":
+            raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas un fichier de texte, il n'a pas de ligne à commenter")
+        f = self.artifact(key, str(n))  # a pruned file, a file gone: not found
+        try:
+            return j.source_lines(Path(f.path).read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas du texte") from None
 
     def review(self, key: str, req: ReviewComment | Sequence[ReviewComment], caller: Caller = DIRECTOR) -> Reviewed:
         """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none, then told to

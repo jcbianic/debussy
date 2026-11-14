@@ -175,11 +175,13 @@ class Written(View):
 
 
 class Comment(BaseModel):
-    """A comment on a capture deposited on a card (its line in the journal): a text, a verdict (`validated`, the Director's alone), or both."""
+    """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a verdict (`validated`,
+    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text."""
 
     artifact: int
     text: str = ""
     validated: bool = False
+    line: int = Field(default=0, ge=0)
 
 
 class Commented(View):
@@ -189,6 +191,12 @@ class Commented(View):
     count: int = 1
     told: str = ""
     why: str = ""
+
+
+class ArtifactSource(View):
+    """The text of a file deposited on a card, line by line: a comment's `line` counts them from 1."""
+
+    lines: list[str]
 
 
 class ReviewComment(BaseModel):
@@ -258,10 +266,13 @@ class QuestionView(View):
 
 
 class CommentView(View):
-    """A comment on a capture: its text (empty on a bare verdict), whether it validates the capture's key and config, when and by whom."""
+    """A comment on an artifact: its text (empty on a bare verdict), whether it validates the capture's key and config, the line of the
+    file it is made on and that line's text when it was (`line` 0: the artifact as a whole), when and by whom."""
 
     text: str
     validated: bool = False
+    line: int = 0
+    anchor: str = ""
     at: str
     actor: str
     actor_name: str

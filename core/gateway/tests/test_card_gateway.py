@@ -324,6 +324,23 @@ def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_do
     assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"
 
 
+def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "notes.md"
+    f.write_text("un\ndeux\n")
+    n = world.cards.deposit("1", "demo", f).id
+    assert client.get(f"/cards/1/artifacts/{n}/source").json() == {"lines": ["un", "deux"]}
+    assert client.get("/cards/1/artifacts/99/source").status_code == 404
+    ok = client.post("/cards/1/comments", json={"artifact": n, "line": 2, "text": "Pourquoi ?"})
+    assert ok.status_code == 200 and "ligne 2" in ok.json()["text"]
+    [demo] = [a for a in client.get("/cards/1").json()["artifacts"] if a["id"] == n]
+    assert [(c["line"], c["anchor"], c["text"]) for c in demo["comments"]] == [(2, "deux", "Pourquoi ?")]
+    past = client.post("/cards/1/comments", json={"artifact": n, "line": 3, "text": "x"})
+    assert (past.status_code, past.json()["code"]) == (422, "COMMENT_LINE")
+    assert client.post("/cards/1/comments", json={"artifact": n, "line": -1, "text": "x"}).status_code == 422
+
+
 def test_a_card_is_renamed_through_its_route_and_refused_when_invalid_unknown_or_archived(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Idée", "board": "self"})
