@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from debussy.instance import Cycle, UpdateCheck
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_version, read
 from debussy.kernel.settings import Settings
@@ -601,6 +601,17 @@ def test_tell_with_a_title_and_a_role(world, cli):
     assert (s.title, s.role) == ("Le titre", "muse")
     assert cli("session", "tell", "--name", "a", "--role", "muse", "y").exit_code == 3  # at creation only: it exists
     assert cli("session", "tell", "--name", "b", "--create", "--title", "x" * 121, "y").exit_code == 2
+
+
+def test_three_runs_of_a_session_show_what_each_cost_and_the_tree_what_they_cost_together(world, cli, spawn):
+    for cost in (0.23, 0.27, 0.30):  # Claude Code reports 0.23, 0.50, 0.80 over the session: each run is told for what it added
+        t = spawn() if cost == 0.23 else world.sessions.tell(Tell(name="alpha", text="encore"), DIRECTOR)
+        world.agent.finish(t.run, cost=cost)
+        world.sessions.sweep()
+    shown = cli("session", "show", "--name", "alpha", "--runs").output
+    assert all(f"${c}" in shown or f"${c:.2f}" in shown for c in (0.23, 0.27, 0.3))
+    assert "$0.80" in cli("session", "tree", "--name", "alpha").output
+    assert world.sessions.get("alpha").session.cost_usd == pytest.approx(0.80)
 
 
 def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, cli, spawn):

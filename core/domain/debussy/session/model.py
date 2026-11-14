@@ -243,6 +243,9 @@ class SessionEntry:
     context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
     context_window: int = 0
     context_model: str = ""
+    cost_base_usd: float = (
+        0.0  # the last cumulative cost Claude Code reported at the end of one of its runs (`run_cost`): what the next one subtracts
+    )
 
     @property
     def archived(self) -> bool:
@@ -376,6 +379,27 @@ def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
 
 
 @dataclass(frozen=True)
+class RunCost:
+    """What a run cost, read from the cumulative total its `result` gave: `cost` is the run's own, `base` the cumulative to subtract from
+    the next run's, `dropped` that the total went below the base (another account, a session made again): a new cumulative."""
+
+    cost: float
+    base: float
+    dropped: bool = False
+
+
+def run_cost(total: float, base: float) -> RunCost:
+    """A run's cost from the cumulative `total` its `result` reports (Claude Code counts over the whole session, not the run) and the
+    `base` the session's last run ended on. A total below the base is a new cumulative: it is the cost, and the new base."""
+    if total < base:
+        return RunCost(round(total, COST_DIGITS), total, dropped=True)
+    return RunCost(round(total - base, COST_DIGITS), total)
+
+
+COST_DIGITS = 7  # the digits Claude Code reports a cost with
+
+
+@dataclass(frozen=True)
 class ModelUsage:
     """What one model served of a run, as its `result` says it (`modelUsage`): its cost and its tokens."""
 
@@ -407,6 +431,31 @@ def family(model: str) -> str:
     """The family a model belongs to, by its name (`claude-opus-5-5` is opus): opus, sonnet, haiku, else `other`."""
     name = model.lower()
     return next((f for f in FAMILIES if f in name), "other")
+
+
+def model_deltas(read: Sequence[ModelUsage], bases: dict[str, ModelUsage], cost: float, base: float) -> list[ModelUsage]:
+    """What each model served of one run, from the cumulative `modelUsage` it read and the cumulative `bases` the session's last run
+    left, per model (cost and tokens each: one that went down is a new cumulative, as in `run_cost`). A model the run did not name adds
+    nothing. A session that never kept a base per model but already cost something (`base`: runs from before it was kept) reads its
+    whole past in this first reading: its models are scaled so that they add up to the run's `cost`, an approximation."""
+    served = [
+        ModelUsage(
+            u.model,
+            round(_since(u.cost_usd, (b := bases.get(u.model, ModelUsage(u.model, 0.0))).cost_usd), COST_DIGITS),
+            int(_since(u.input_tokens, b.input_tokens)),
+            int(_since(u.output_tokens, b.output_tokens)),
+        )
+        for u in read
+    ]
+    whole = sum(u.cost_usd for u in served)
+    if bases or base <= 0 or whole <= 0:
+        return served
+    k = cost / whole
+    return [ModelUsage(u.model, round(u.cost_usd * k, COST_DIGITS), round(u.input_tokens * k), round(u.output_tokens * k)) for u in served]
+
+
+def _since(read: float, base: float) -> float:
+    return read - base if read >= base else read
 
 
 def run_costs(run: Run, served: Sequence[ModelUsage], asked: str) -> list[ModelCost]:

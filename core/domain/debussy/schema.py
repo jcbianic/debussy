@@ -74,6 +74,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V12,  # 56. card_pause: a card put aside by the Director, since when, why, and what was held for its orchestrator (ADR 0059)
     artifact.SCHEMA_V1,  # 57. artifacts: a row per deposit, known by its owner and its place in the owner's journal (ADR 0060)
     card.SCHEMA_V13,  # 58. the cards' deposits so far copied into artifacts, their lines kept as they are (ADR 0060, D9)
+    session.SCHEMA_V11,  # 59. a run's cost is its own: sessions.cost_base_usd, session_model_base; the costs so far rewritten as deltas
 )
 
 
