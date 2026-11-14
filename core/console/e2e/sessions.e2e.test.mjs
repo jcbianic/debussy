@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv } from "./env.mjs";
+import { cleanEnv, metaKey } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
@@ -875,7 +875,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await keys("Enter");
   await page.waitForURL(/\/account$/);
   await palette.waitFor({ state: "detached" });
-  await keys("Control+k");   // meta is Ctrl off macOS
+  await keys(`${metaKey()}+k`);
   await palette.waitFor();
   await keys("Escape");
   await palette.waitFor({ state: "detached" });
@@ -894,9 +894,9 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await keys("g", "o");
   assert.equal(await search.inputValue(), "go");
   await search.fill("");
-  await keys("Control+b");
+  await keys(`${metaKey()}+b`);
   await page.waitForSelector(".shell[data-collapsed]");
-  await keys("Control+b");
+  await keys(`${metaKey()}+b`);
   await page.waitForSelector(".shell:not([data-collapsed])");
   // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
   await page.goto(`${BASE}/instance/boards/self`);
@@ -1914,7 +1914,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");   // empty: its own keys
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
   await field("go.account").fill("g m");
-  await keys("Control+s");
+  await keys(`${metaKey()}+s`);
   await row("go.account").locator(".shortcuts__key", { hasText: "GM" }).waitFor();
   assert.match(readFileSync(join(instance, "debussy.toml"), "utf8"), /\[shortcuts\]\n"go\.instance" = "g d"\n"go\.account" = "g m"\n$/);
   await page.locator("h1.page-title").click();   // the focus out of the field
@@ -3457,9 +3457,9 @@ test("an extension's console layer is in the build, attaches to the text fields 
   assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /sonde/);
   const empty = page.locator("[data-test=\"shortcut-field-go.instance\"]");
   await empty.fill("");
-  await page.keyboard.press("Control+Shift+U");   // the chord acts while a field is typed in
+  await page.keyboard.press(`${metaKey()}+Shift+U`);   // the chord acts while a field is typed in
   assert.equal(await empty.inputValue(), "sonde");
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press(`${metaKey()}+k`);
   await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();   // in the palette (the page already lists it)
   await page.keyboard.press("Escape");
 });
