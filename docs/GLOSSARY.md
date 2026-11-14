@@ -737,11 +737,11 @@ refused) until its file reads again, and its **master**, told why, helps the Dir
 _Avoid_: Config, settings, schema
 
 **Condition**:
-What must hold, beyond whence it comes, for a card to enter a state (`when`), in three forms (ADR 0021, 0044): an **artifact** of a
+What must hold, beyond whence it comes, for its board to admit a card at a state (`when`), in three forms (ADR 0021, 0044): an **artifact** of a
 type was deposited on the card, a **decision** is green and fresh, or what the Director **demanded** for that state is deposited
 (`{ demanded = true }`, a card's only). A lane's states take two more (ADR 0024): every **card** of the lane
 is at one of some states of the board, and every **lane** that lands into it is at one of some lane states. A list of conditions is
-all of them. The board judges; the card, or the lane, gathers what the board reads from its journal.
+all of them. The board judges from the card's journal, once the card has moved: a card it does not admit is **stray**.
 _Avoid_: Guard, rule, gate (a gate is a session's)
 
 **Demand**:
@@ -756,9 +756,8 @@ demand), never lifts them. French: *demande*.
 _Avoid_: Request (a message, a `Tell`), requirement, order
 
 **Move**:
-A state of its board a card may be moved to, with why the board refuses it now, or nothing when it admits it. The board judges each
-move by the very rule that judges the move itself (`admit`); the card carries its moves, and the console offers a refused one
-disabled, with its reason.
+A card's change of state, made by its orchestrator. Its board never refuses it: it admits it, or the card is **stray**. French:
+*déplacement*.
 _Avoid_: Target, transition
 
 **End state**:
@@ -771,10 +770,10 @@ A state its board marks `fold = true`: the console shows its cards folded to a l
 board does not tie it to the end states. French: *état replié*.
 
 **Stray**:
-A card at a state off its type's path, or that its board does not declare (or at none), after its board was edited or its type
-changed: it may move to any state of its path, whatever that state's `from`; once there, the `from` holds again. A card whose type its
-board no longer declares is **off its type**: it moves by the board alone and may be given any type. Its board's master sees them apart
-and puts them back.
+A card whose place its board does not admit: moved to a state it may not enter, whoever moved it (an agent or the Director), or
+left at a state its board no longer admits once its file changed (a state removed, a condition added, its type no longer declared).
+For its board, stray is a step of its own: a card that enters it is told to an agent, who puts it back on its path. French: *égarée*.
+_Avoid_: Put aside (a card's pause, the Director's), invalid, blocked, lost
 
 **Column**:
 How a board groups its states: a column holds one or more states, each state is in exactly one. It is the **big step** (*grande étape*)
