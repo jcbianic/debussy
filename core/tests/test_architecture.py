@@ -421,13 +421,14 @@ INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
     "board": (85, 37),
-    "card": (56, 44),
+    "card": (57, 44),
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
     "instance": (21, 17),
     "artifact": (19, 7),
+    "journal": (3, 5),
 }
 
 
