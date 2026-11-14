@@ -4,7 +4,8 @@ Debussy builds a brick.
 
     debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, lanes=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
-    debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
+    debussy.instance.about()  # which Debussy runs, for which instance; its session, who may restart it (`debussy.instance`)
+    debussy.runtime.updates()  # the Debussy that runs on this host: its versions, its restart and update cycle (`debussy.runtime`)
     debussy.extensions.report  # the extensions the instance declares, and how each loaded (`kernel.extension`)
     debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota, the one expected (`debussy.account`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
@@ -20,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, lane, queue, session
+from debussy import account, agent, board, card, host, instance, lane, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.caller import Caller
@@ -37,7 +38,8 @@ class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
     both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `lanes`
     above the cards: a lane asks its board which state it may be born in; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
-    above them: the Claude Code account they run under, and its quota), and the instance they run for (`debussy.instance`: what runs, its versions, its subjects, its restart).
+    above them: the Claude Code account they run under, and its quota), the instance they run for (`debussy.instance`: its definition, its subjects, who may restart it), and the Debussy that runs it on
+    this host (`debussy.runtime`: its version, its versions to take, its restart and update cycle, ADR 0064).
     An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
 
     sessions: session.Sessions
@@ -48,6 +50,7 @@ class Debussy:
     host: Host
     queue: Queue
     instance: instance.Keeper
+    runtime: runtime.Runtime
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
     extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
@@ -146,8 +149,9 @@ def build(settings: Settings | None = None) -> Debussy:
     boards = board.wire(ledger, s, sessions, assignments)
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
+    here = runtime.wire(ledger, s)
     keeper = instance.wire(
-        ledger, s, sessions, assignments, queue_held=lambda: line.held(), extensions=lambda: extensions.report
+        s, sessions, assignments, here, queue_held=lambda: line.held(), extensions=lambda: extensions.report
     )  # the line is wired below
     cards = card.wire(
         ledger,
@@ -171,6 +175,7 @@ def build(settings: Settings | None = None) -> Debussy:
         host=machine,
         queue=line,
         instance=keeper,
+        runtime=here,
         account=accounts,
         settings=s,
         extensions=extensions,

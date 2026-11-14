@@ -1,0 +1,111 @@
+"""service: `Runtime`, the Debussy that runs for an instance on this host (ADR 0064): what runs, the versions its channel offers, the
+instance's mode on this machine, and its restart and update asked of the `debussy start` that runs.
+
+    about()               what runs: Debussy's version, the checkout it runs from and its commit (read once: what runs does not change
+                          under a process), and the instance's mode here (`dev`, read each time from the ledger)
+    set_dev(dev, caller, checkout=)
+                          the instance runs here as a dev instance, from `checkout` (default: the one this Debussy runs from), or (False)
+                          in production. The Director's alone, kept in the ledger, applied at once (it goes, ADR 0064 D2)
+    updates(fresh=False)  the versions of Debussy above the running one, as the mode counts them (its published tags, or a dev
+                          instance's commits): the last check, or one now when `fresh` or none is known
+    last()                the last check that answered, or None: nothing here touches the network
+    phase()               where the restart and update cycle is (`cycle.Phase`)
+    restart()             ask the `debussy start` that runs to restart
+    update()              ask it to update Debussy and restart on the new code; refused to an installed Debussy (INSTALLED)
+
+Who may ask a restart or an update is the instance's to say: the runtime names no one (ADR 0064 D1, D7)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+from debussy.git import run as run_git
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.instance import debussy_version
+from debussy.kernel.sqlite import Ledger
+from debussy.kernel.views import View
+from debussy.runtime.cycle import Cycle, Phase
+from debussy.runtime.store import RuntimeStore
+from debussy.runtime.update import By, UpdateCheck, Updates, head
+
+
+class RuntimeView(View):
+    """What runs on this host for the instance."""
+
+    debussy: str
+    checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
+    commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
+    dev: Path | None = None  # the instance runs here as a dev instance, from this checkout of Debussy; None: in production
+
+
+class Restart(View):
+    asked_at: str
+
+
+class Runtime:
+    def __init__(
+        self,
+        ledger: Ledger,
+        checkout: Path | None,
+        updates: Mapping[By, Updates],
+        cycle: Cycle,
+        *,
+        bare: bool = False,
+        git: Callable[..., str] = run_git,
+    ):
+        """`bare`: Debussy runs for no instance (its own tests): it has no mode, and nothing to update."""
+        self._store, self._lock = RuntimeStore(ledger), ledger.lock
+        self._checkout, self._updates, self._cycle, self._bare, self._git = checkout, updates, cycle, bare, git
+        self._about: RuntimeView | None = None
+
+    def about(self) -> RuntimeView:
+        if self._about is None:
+            self._about = RuntimeView(debussy=debussy_version(), checkout=self._checkout, commit=head(self._checkout, git=self._git))
+        return self._about.model_copy(update={"dev": self._dev()})
+
+    def set_dev(self, dev: bool, caller: Caller = DIRECTOR, *, checkout: Path | None = None) -> RuntimeView:
+        if self._bare:
+            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
+        if caller.kind == "session":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur change le mode de l'instance sur cette machine")
+        at = None
+        if dev:
+            if (at := checkout or self._checkout) is None:
+                raise not_found(
+                    "NO_CHECKOUT", "ce Debussy est installé : une instance de dev tourne depuis un checkout, qu'il faut nommer"
+                )
+            at = at.resolve()
+            if not (at / "core" / "pyproject.toml").is_file():
+                raise invalid("BAD_CHECKOUT", f"{at} : pas un checkout de Debussy (aucun core/pyproject.toml)")
+        with self._lock, self._store.transaction():
+            self._store.set_runs_from(at)
+        return self.about()
+
+    def updates(self, fresh: bool = False) -> UpdateCheck:
+        return self._now().check() if fresh else self._now().known()
+
+    def last(self) -> UpdateCheck | None:
+        return self._now().last
+
+    def phase(self) -> Phase:
+        return self._cycle.phase()
+
+    def restart(self) -> Restart:
+        return Restart(asked_at=self._cycle.ask("restart"))
+
+    def update(self) -> Restart:
+        if not self._bare and self._checkout is None:
+            raise refused("INSTALLED", "Debussy est installé, pas tiré d'un checkout : sa mise à jour change la version épinglée (à venir)")
+        return Restart(asked_at=self._cycle.ask("update"))
+
+    def _dev(self) -> Path | None:
+        if self._bare:  # Debussy runs for no instance: it has no mode
+            return None
+        with self._lock:
+            return self._store.runs_from()
+
+    def _now(self) -> Updates:
+        """The updates as the mode counts them now: the commits of Debussy's checkout for a dev instance, else its tags."""
+        return self._updates["tag" if self._dev() is None else "commit"]

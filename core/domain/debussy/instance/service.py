@@ -1,18 +1,10 @@
 """service: `Keeper`, the instance as Debussy acts on it from its edges. One object for the console, the gateway and the CLI; behind
-it, the instance's versions (`update`), its upkeep (`upkeep`: its session, its restart) and its mode on this machine (`store`).
+it, its upkeep (`upkeep`: its session, who may restart and update it); what runs on this host is the runtime's, which it reads
+(`debussy.runtime`, ADR 0064).
 
-    about()             which Debussy runs (its version, the checkout it runs from and its commit, whether the console may update
-                        it), for which instance (None: bare), its state's folder, read once: what runs does not change under a
-                        process; the instance's mode on this machine (`dev`: the checkout it runs from, or None), read
-                        each time from the ledger; and how its extensions loaded (ADR 0057)
-    set_dev(dev, caller, checkout=)
-                        the instance runs on this machine as a dev instance, from `checkout` (default: the one this Debussy runs
-                        from), or (False) in production: every `debussy` command for it then runs Debussy from that checkout
-                        (`debussy_cli.relay`), and its updates are that checkout's commits; else the pin's, its published versions.
-                        The Director's alone, kept in the ledger, applied at once (no restart)
-    check()             the versions of Debussy above the running one, checked now (and kept): its published tags, or for a dev
-                        instance the commits of its checkout's branch
-    known()             the last check of that kind, or one now when none is known (the gateway checks on its own, at start and every 6 h)
+    about()             which Debussy runs (the runtime's: its version, the checkout it runs from and its commit, the mode here;
+                        whether the console may update it), for which instance (None: bare), its state's folder; and how its
+                        extensions loaded (ADR 0057)
     state()             the instance's sessions, the definition as its file says it now and what a restart would
                         change, a restart asked and how the last one went, the pause, and what waits for the
                         Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
@@ -29,33 +21,29 @@ it, the instance's versions (`update`), its upkeep (`upkeep`: its session, its r
     start_shortcuts(text, commands, caller)
                         a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
-    restart(caller)     ask the `debussy start` that runs to restart
-    update(caller)      ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and restart on the new code; the
-                        Director's alone; refused to an installed Debussy, which an update moves to another published version"""
+    restart(caller)     ask the runtime to restart: the Director, or a session of the instance
+    update(caller)      ask the runtime to update Debussy's checkout (pull, sync) and restart on the new code; the Director's alone;
+                        refused to an installed Debussy, which an update moves to another published version"""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import computed_field
 
 from debussy.agent import AgentPost
-from debussy.git import run as run_git
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
-from debussy.instance.store import InstanceStore
-from debussy.instance.update import By, UpdateCheck, Updates, head
-from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
+from debussy.instance.upkeep import Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.clock import now
-from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.errors import not_found, refused
 from debussy.kernel.extension import Extension
-from debussy.kernel.instance import FILE, Instance, debussy_version, read
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.views import View
+from debussy.runtime import Restart, Runtime
 from debussy.session import Told
 
 
@@ -87,58 +75,30 @@ def chosen_shortcuts(instance: Instance | None) -> Shortcuts:
 class Keeper:
     def __init__(
         self,
-        ledger: Ledger,
         definition: Instance | None,
-        checkout: Path | None,
-        updates: Mapping[By, Updates],
+        runtime: Runtime,
         upkeep: Upkeep,
         *,
-        runtime: Path | None = None,
+        folder: Path | None = None,
         claude_dir: Path | None = None,
-        git: Callable[..., str] = run_git,
-        clock: Callable[[], str] = now,
         extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
     ):
-        self._extensions = extensions
-        self.definition, self._checkout, self._updates, self._upkeep = definition, checkout, updates, upkeep
-        self._store, self._lock = InstanceStore(ledger), ledger.lock
-        self._runtime, self._claude_dir, self._git, self._clock = runtime, claude_dir, git, clock
-        self._about: About | None = None  # what runs, read once
+        """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
+        self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
+        self._folder, self._claude_dir = folder, claude_dir
 
     def about(self) -> About:
-        if self._about is None:
-            self._about = About(
-                debussy=debussy_version(),
-                checkout=self._checkout,
-                commit=head(self._checkout, git=self._git),
-                instance=self.definition,
-                runtime=self._runtime,
-                claude_dir=self._claude_dir,
-            )
-        return self._about.model_copy(update={"dev": self._dev(), "extensions": self._extensions()})
-
-    def set_dev(self, dev: bool, caller: Caller = DIRECTOR, *, checkout: Path | None = None) -> About:
-        self._need()
-        if caller.kind == "session":
-            raise refused("DIRECTOR_ONLY", "seul le Directeur change le mode de l'instance sur cette machine")
-        at = None
-        if dev:
-            if (at := checkout or self._checkout) is None:
-                raise not_found(
-                    "NO_CHECKOUT", "ce Debussy est installé : une instance de dev tourne depuis un checkout, nommez-le (--checkout)"
-                )
-            at = at.resolve()
-            if not (at / "core" / "pyproject.toml").is_file():
-                raise invalid("BAD_CHECKOUT", f"{at} : pas un checkout de Debussy (aucun core/pyproject.toml)")
-        with self._lock, self._store.transaction():
-            self._store.set_runs_from(at)
-        return self.about()
-
-    def check(self) -> UpdateCheck:
-        return self._now().check()
-
-    def known(self) -> UpdateCheck:
-        return self._now().known()
+        runs = self._runtime.about()
+        return About(
+            debussy=runs.debussy,
+            checkout=runs.checkout,
+            commit=runs.commit,
+            dev=runs.dev,
+            instance=self.definition,
+            runtime=self._folder,
+            claude_dir=self._claude_dir,
+            extensions=self._extensions(),
+        )
 
     def state(self) -> UpkeepState:
         st = self._upkeep.state()
@@ -153,7 +113,7 @@ class Keeper:
             budget_held=st.budget_held,
             budget_recomputed=st.budget_recomputed,
             queue_held=st.queue_held,
-            update=self._now().last,
+            update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),
         )
         return st.model_copy(update={"attention": waits})
@@ -207,22 +167,10 @@ class Keeper:
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)
 
-    def _dev(self) -> Path | None:
-        if self.definition is None:  # bare, Debussy runs for no instance: it has no mode
-            return None
-        with self._lock:
-            return self._store.runs_from()
-
-    def _now(self) -> Updates:
-        """The updates as the instance counts them now: the commits of Debussy's checkout for a dev instance, else its tags."""
-        return self._updates["tag" if self._dev() is None else "commit"]
-
     def _need(self) -> Instance:
         if self.definition is None:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         return self.definition
 
     def update(self, caller: Caller = DIRECTOR) -> Restart:
-        if self.definition is not None and self._checkout is None:
-            raise refused("INSTALLED", "Debussy est installé, pas tiré d'un checkout : sa mise à jour change la version épinglée (à venir)")
         return self._upkeep.update(caller)

@@ -28,9 +28,9 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git"}
-MODULES = ["instance", "artifact", "journal", "git"]
+# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime, ADR 0064)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -84,7 +84,8 @@ ADAPTERS = {
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
-    "instance": {"service", "store", "cycle", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
+    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon"},  # icon: by pathlib
+    "runtime": {"service", "store", "cycle", "update"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
     "git": {"github", "branch", "repository"},
@@ -332,7 +333,8 @@ FOR_TESTS = {
     "host": {"Reading"},  # what the World's machine says
     "queue": {"FakeExecutor"},  # the executor of tests: nothing runs, a test plays the jobs
     "account": set(),
-    "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
+    "instance": set(),
+    "runtime": {"UPSTREAM"},  # Debussy's repository, played
 }
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
@@ -432,7 +434,8 @@ INTERFACE = {
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
-    "instance": (20, 16),
+    "instance": (12, 13),
+    "runtime": (10, 7),
     "artifact": (19, 7),
     "journal": (3, 5),
     "git": (15, 0),
@@ -482,8 +485,9 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
-    # the instance's files reached one by one, until the module is thought again (ADR to come)
-    "instance": {"attention", "cycle", "icon", "scaffold", "shortcuts", "update", "upkeep"},
+    # the instance's files reached one by one, until the module is thought again (ADR 0064)
+    "instance": {"attention", "icon", "scaffold", "shortcuts", "upkeep"},
+    "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
 }

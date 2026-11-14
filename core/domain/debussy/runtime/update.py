@@ -1,11 +1,11 @@
-"""update: is a newer Debussy there to take (ADR 0015 D4, D7). Behind `Keeper.check`.
+"""update: is a newer Debussy there to take (ADR 0015 D4, D7; ADR 0064). Behind `Runtime.updates`.
 
-What a version is depends on the instance:
+What a version is depends on the runtime's mode on this machine:
 
 - a published version is a tag `vX.Y.Z` of Debussy's repository (`releases`): the published ones are read (`git ls-remote`, nothing
-  is fetched into any checkout) and compared, as numbers, with the version that runs (its package's); an instance on the `nightly`
+  is fetched into any checkout) and compared, as numbers, with the version that runs (its package's); a runtime on the `nightly`
   channel counts the nightlies too, tags `vX.Y.Z-nightly.N` (its package `X.Y.Z.devN`), each below its `X.Y.Z` (ADR 0015, C1, C2);
-- a dev instance runs Debussy from its checkout (its mode on this machine, `Keeper.set_dev`), and a `git pull` there is its update
+- a dev instance runs Debussy from its checkout (its mode on this machine, `Runtime.set_dev`; it goes, ADR 0064 D2), and a `git pull` there is its update
   (`commits`): the commits of the
   branch the checkout follows that it does not hold yet, fetched (`git fetch`: its remote branches only, never its work tree), oldest
   first, a version being a commit's short hash.
@@ -15,7 +15,7 @@ What a version is depends on the instance:
     tagged("0.2.0.dev3") # "0.2.0-nightly.3": a version of the package as its tag says it, the words every check speaks
     updates.last         # the last check that answered, kept (the gateway checks on its own, at start and then every few hours)
     updates.known()      # the last check, or one now when none is known
-    head(checkout)       # the commit the checkout is at (its short hash), or None: what `About.commit` says
+    head(checkout)       # the commit the checkout is at (its short hash), or None: what `RuntimeView.commit` says
 
 The repository is read through one function: `tags(url) -> versions` (`remote_tags` on this machine) or `git(checkout, *args) -> output`
 (`run_git`, the module Git's); any other in the tests."""

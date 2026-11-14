@@ -40,8 +40,9 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, Restart, Shortcuts, UpdateCheck, UpkeepState
+from debussy.instance import About, ConsoleCommand, Shortcuts, UpkeepState
 from debussy.kernel.instance import Instance
+from debussy.runtime import Restart, UpdateCheck
 from debussy.session import Told
 
 # An icon is shown, never run: opened on its own, an SVG of the instance's folder runs no script in the console's origin.
@@ -81,8 +82,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/update", response_model=UpdateCheck)
     def check(fresh: bool = Query(False)) -> UpdateCheck:
-        keeper = bricks().instance
-        return keeper.check() if fresh else keeper.known()
+        return bricks().runtime.updates(fresh)
 
     @r.get("/upkeep", response_model=UpkeepState)
     def upkeep() -> UpkeepState:

@@ -15,7 +15,7 @@ from typing import Any, cast
 
 import pytest
 
-from debussy import account, instance
+from debussy import account, instance, runtime
 from debussy.agent import Assignments
 from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy, waking
@@ -361,6 +361,7 @@ class World:
             host=self.host,
             queue=self.queue,
             instance=self.instance,
+            runtime=self.runtime_for(Settings(home=None, runtime=Path("/nonexistent/runtime"))),
             account=self.accounts,
             settings=Settings(home=None, runtime=Path("/nonexistent/runtime")),
             extensions=Extensions(),
@@ -401,15 +402,14 @@ class World:
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
-            self.ledger,
-            s,
-            self.sessions,
-            self.assignments,
-            tags=outside(self.ledger, "Debussy's repository", self._tags),
-            clock=self.clock,
-            running="0.0.0",
-            queue_held=lambda: self.queue.held(),
-            extensions=extensions,
+            s, self.sessions, self.assignments, self.runtime_for(s), queue_held=lambda: self.queue.held(), extensions=extensions
+        )
+
+    def runtime_for(self, settings):
+        """The runtime on the world's ledger, for `settings`, Debussy's repository the fake upstream (`published`)."""
+        s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
+        return runtime.wire(
+            self.ledger, s, tags=outside(self.ledger, "Debussy's repository", self._tags), clock=self.clock, running="0.0.0"
         )
 
     def _tags(self, url):
@@ -429,6 +429,7 @@ class World:
             host=self.host,
             queue=self.queue,
             instance=self.keeper(settings, lambda: extensions.report),
+            runtime=self.runtime_for(settings),
             account=self.accounts,
             settings=settings,
             extensions=extensions,

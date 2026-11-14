@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from debussy import instance
-from debussy.instance import update
-from debussy.instance.update import Updates, commits, releases
+from debussy import instance, runtime
 from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.kernel.instance import FILE, debussy_version, read, tagged
 from debussy.kernel.settings import Settings
+from debussy.runtime import update
+from debussy.runtime.update import Updates, commits, releases
 
 TAGS = ["v0.0.0", "v0.2.0", "v0.10.0", "v0.1.0", "nightly", "v1.0.0-rc1"]  # what Debussy's repository publishes, as `git.tags` names them
 
@@ -101,17 +101,15 @@ def test_an_unreachable_repository_is_not_found_and_says_why(monkeypatch, outcom
 
 def test_the_source_is_read_from_the_environment_and_the_running_version_from_the_package(world):
     s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_UPSTREAM": "https://x/d.git"})
-    assert instance.upstream(s) == "https://x/d.git" and instance.upstream(Settings.from_env({"DEBUSSY_HOME": "/h"})) == instance.UPSTREAM
-    c = instance.wire(
-        world.ledger, s, world.sessions, world.assignments, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]
-    ).check()
+    assert runtime.upstream(s) == "https://x/d.git" and runtime.upstream(Settings.from_env({"DEBUSSY_HOME": "/h"})) == runtime.UPSTREAM
+    c = runtime.wire(world.ledger, s, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]).updates(fresh=True)
     assert (c.source, c.running, c.behind, c.channel) == ("https://x/d.git", debussy_version(), ["99.0.0"], "stable")
 
 
 def test_the_instance_s_channel_chooses_the_tags_it_counts(world, tmp_path):
     (tmp_path / FILE).write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\nchannel = "nightly"\n')
     s = Settings(home=None, runtime=tmp_path / "st", instance=read(tmp_path))
-    c = instance.wire(world.ledger, s, world.sessions, world.assignments, tags=lambda url: NIGHTLIES, running="0.1.0").check()
+    c = runtime.wire(world.ledger, s, tags=lambda url: NIGHTLIES, running="0.1.0").updates(fresh=True)
     assert (c.channel, c.latest) == ("nightly", "0.3.0-nightly.1")
 
 
@@ -202,16 +200,15 @@ def test_about_says_which_commit_runs_when_debussy_runs_from_a_checkout(world, c
     assert commit(tmp_path / "nowhere") is None  # git does not answer there: nothing to say, nothing broken
 
 
-def test_the_keeper_reads_the_commit_that_runs_once(world, tmp_path):
+def test_the_runtime_reads_the_commit_that_runs_once(world, tmp_path):
     asked: list[tuple[str, ...]] = []
 
     def fake_git(checkout, *args):
         asked.append(args)
         return "abc1234"
 
-    k = instance.wire(
-        world.ledger, Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, world.assignments, git=fake_git
-    )
+    s = Settings(home=Path("/src/debussy"), runtime=tmp_path / "st")
+    k = instance.wire(s, world.sessions, world.assignments, runtime.wire(world.ledger, s, git=fake_git))
     assert k.about().commit == "abc1234"
     k.state()
     k.about()
@@ -233,15 +230,16 @@ def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_m
     (src / "core").mkdir(parents=True)
     (src / "core" / "pyproject.toml").write_text("")
     settings = Settings(home=src, runtime=tmp_path / "st", instance=read(folder))
-    k = instance.wire(world.ledger, settings, world.sessions, world.assignments, git=fake_git, tags=lambda url: ["9.0.0"], running="0.0.0")
-    first = k.check()
+    r = runtime.wire(world.ledger, settings, git=fake_git, tags=lambda url: ["9.0.0"], running="0.0.0")
+    k = instance.wire(settings, world.sessions, world.assignments, r)
+    first = r.updates(fresh=True)
     assert (first.by, first.behind) == ("tag", ["9.0.0"])
-    k.set_dev(True)  # no restart: the next check counts the commits of Debussy's checkout
-    assert k.known().by == "commit"  # the last check counted tags: not what this instance counts now
-    c = k.check()
+    r.set_dev(True)  # no restart: the next check counts the commits of Debussy's checkout
+    assert r.updates().by == "commit"  # the last check counted tags: not what this instance counts now
+    c = r.updates(fresh=True)
     assert (c.by, c.running, c.latest, c.behind, c.source) == ("commit", "h0", "b2", ["a1", "b2"], "origin/v5")
     assert ("fetch", "--quiet") in asked
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
     assert behind.text == "2 commits de Debussy à tirer sur origin/v5"
-    k.set_dev(False)
-    assert k.known() is first  # back in production: its last check of the tags is still known
+    r.set_dev(False)
+    assert r.updates() is first  # back in production: its last check of the tags is still known
