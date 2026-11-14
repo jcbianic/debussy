@@ -6,7 +6,8 @@ through: from the line that moved it there to the next, the last one running to 
 written before its first state open a phase of no state, folded into the next when it lasted no time. Each phase, and the whole,
 splits its time three ways, which add up to it:
 
-    wait      the Director's wait: while the card awaits a decision `by = "director"` (what its board says after each line)
+    wait      the Director's wait: while the card awaits a decision `by = "director"` (what its board says after each line), and while
+              he has put it aside (from its `paused` line to its `resumed` one, ADR 0059)
     work      a run of one of its sessions going, outside that wait
     system    the rest: nothing runs and nobody is waited for (a full capacity, a session at rest, a card left aside)
 
@@ -109,7 +110,7 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
     t0, t1 = _s(start), max(_s(start), _s(end))
     work = _union([(max(t0, _s(r.start)), min(t1, _s(r.end) if r.end else t1)) for r in runs])
     waits = _waits(entries, awaited, end, live)
-    waited = _union([(_s(w.start), _s(w.end)) for w in waits])
+    waited = _union([*((_s(w.start), _s(w.end)) for w in waits), *_pauses(entries, end)])
     busy = _intersect(work, waited)
 
     def split(a: int, b: int) -> Split:
@@ -204,6 +205,20 @@ def _waits(entries: Sequence[Entry], awaited: Sequence[tuple[str, ...]], end: st
     if opened is not None:
         found.append(_wait(opened[0], end, opened[1], open=live))
     return found
+
+
+def _pauses(entries: Sequence[Entry], end: str) -> list[Span]:
+    """The stretches the Director held the card aside: from each `paused` line to the next `resumed` one, or to the card's end; a
+    `resumed` with no `paused` before it, or a second `paused`, changes nothing."""
+    spans: list[Span] = []
+    since: int | None = None
+    for e in entries:
+        if e.kind == "paused" and since is None:
+            since = _s(e.at)
+        elif e.kind == "resumed" and since is not None:
+            spans.append((since, _s(e.at)))
+            since = None
+    return [*spans, (since, _s(end))] if since is not None else spans
 
 
 def _wait(start: str, end: str, decisions: list[str], *, open: bool = False) -> Wait:

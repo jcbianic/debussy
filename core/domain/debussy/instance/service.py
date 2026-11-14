@@ -3,8 +3,8 @@ it, the instance's versions (`update`), its upkeep (`upkeep`: its session, its r
 
     about()             which Debussy runs (its version, the checkout it runs from and its commit, whether the console may update
                         it), for which instance (None: bare), its state's folder, read once: what runs does not change under a
-                        process; and the instance's mode on this machine (`dev`: the checkout it runs from, or None), read
-                        each time from the ledger
+                        process; the instance's mode on this machine (`dev`: the checkout it runs from, or None), read
+                        each time from the ledger; and how its extensions loaded (ADR 0057)
     set_dev(dev, caller, checkout=)
                         the instance runs on this machine as a dev instance, from `checkout` (default: the one this Debussy runs
                         from), or (False) in production: every `debussy` command for it then runs Debussy from that checkout
@@ -53,6 +53,7 @@ from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, debussy_version, read
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.views import View
@@ -69,6 +70,7 @@ class About(View):
     runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
     dev: Path | None = None  # the instance runs on this machine as a dev instance, from this checkout of Debussy (its mode, in the
     # ledger, not in its definition); None: in production
+    extensions: tuple[Extension, ...] = ()  # the extensions the instance declares, and how each loaded (loaded, off, absent, failed: why)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -95,7 +97,9 @@ class Keeper:
         ls: Callable[[str], str] = remote_head,
         git: Callable[..., str] = run_git,
         clock: Callable[[], str] = now,
+        extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
     ):
+        self._extensions = extensions
         self.definition, self._checkout, self._updates, self._upkeep = definition, checkout, updates, upkeep
         self._store, self._lock = InstanceStore(ledger), ledger.lock
         self._runtime, self._ls, self._git, self._clock = runtime, ls, git, clock
@@ -111,7 +115,7 @@ class Keeper:
                 instance=self.definition,
                 runtime=self._runtime,
             )
-        return self._about.model_copy(update={"dev": self._dev()})
+        return self._about.model_copy(update={"dev": self._dev(), "extensions": self._extensions()})
 
     def set_dev(self, dev: bool, caller: Caller = DIRECTOR, *, checkout: Path | None = None) -> About:
         self._need()

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONSOLE_COMMANDS, catalogueSections, commandKbds, consoleCommands, consoleSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
+import { CONSOLE_COMMANDS, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
 
 const ran: string[] = [];
 const command = (id: string, keys?: string[], group: Command["group"] = "console"): Command => ({ id, label: id, group, keys, run: () => ran.push(id) });
@@ -130,6 +130,19 @@ test("the catalogue has every command, the console's gestures whether they act h
   assert.deepEqual(catalogueSections(entries).map((s) => [s.title, s.entries.map((e) => e.id)]), [
     ["Aller à", ["go.sessions", "up"]], ["Page Session", ["session.chat"]], ["Page Sessions", ["sessions.page.next"]],
   ]);
+});
+
+test("an extension's commands are the console's gestures: listed whatever they do now, bound once the extension gives them an act", () => {
+  const declared = [{ id: "ext.act", label: "Agir", keys: ["meta+shift+e"] }, { id: "ext.later", label: "Plus tard" }];
+  assert.deepEqual(extensionSpecs(declared).map((c) => [c.id, c.group]), [["ext.act", "console"], ["ext.later", "console"]]);
+  assert.deepEqual(extensionCommands(declared, {}), []);  // no act: not bound, not in the palette
+  const bound = keymap(extensionCommands(declared, { "ext.act": () => ran.push("ext.act") }));
+  assert.deepEqual(bound.map((c) => [c.id, c.keys]), [["ext.act", ["meta+shift+e"]]]);
+  assert.deepEqual(paletteGroups(bound).map((g) => [g.id, g.items.map((i) => i.id)]), [["console", ["ext.act"]]]);
+  assert.equal(keymap(extensionCommands(declared, { "ext.act": () => 0 }), { "ext.act": ["meta+j"] })[0]!.keys[0], "meta+j");  // the instance's choice, by id
+  const entries = keyCatalogue([...extensionSpecs(declared)], [], { "ext.later": ["g x"] });
+  assert.deepEqual(entries.map((e) => [e.id, e.keys, e.chosen]), [["ext.act", ["meta+shift+e"], false], ["ext.later", ["g x"], true]]);
+  assert.equal(whileTyping("meta+shift+e"), true);  // a chord with a modifier acts while a field is typed in: the extension acts on that field
 });
 
 test("the Instance Master's destination names its command, and its keys collide with none of the sidebar's", () => {
