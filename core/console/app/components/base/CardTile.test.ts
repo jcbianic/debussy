@@ -7,7 +7,7 @@ import CardTile from "./CardTile.vue";
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
   word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0,
-  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false,
+  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "",
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
@@ -86,6 +86,10 @@ test("a card whose orchestrator failed points to its session and offers to relau
   const unstarted = await mount(CardTile, props(placed({ word: "unstarted" })));
   assert.equal(text(unstarted.find("[data-test=board-relaunch]")), "Démarrer");
   assert.match(text(unstarted.find("[data-test=board-card-message]"))!, /il n'a pas démarré/);
+  const aside = await mount(CardTile, props(placed({ word: "paused", paused_since: "2026-11-09T11:00:00Z", paused_reason: "plus tard" })));
+  assert.equal(aside.find("[data-activity=paused]") !== null, true);
+  assert.match(text(aside.find("[data-test=board-card-message]"))!, /Mise de côté : plus tard/);
+  assert.equal(aside.find("[data-test=board-relaunch]"), null, "nothing to start or relaunch: it is put aside");
   const busy = await mount(CardTile, props(placed({ word: "failed" }), { busy: true }));
   assert.equal((busy.find("[data-test=board-relaunch]") as HTMLButtonElement).disabled, true);
 });

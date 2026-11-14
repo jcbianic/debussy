@@ -6,7 +6,7 @@ definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { l
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
+const { pausing, briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -28,6 +28,10 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <template #actions>
       <CardAwaiting :others="others" />
       <CardState :state="data.card.state" />
+      <CardPause
+        v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :busy="pausing.busy.value" :failure="pausing.failure.value"
+        @pause="pausing.pause" @resume="pausing.resume"
+      />
       <BasePill v-if="data.since" outline data-test="card-since">depuis {{ lasting(cardAge(data.since, now)) }}</BasePill>
     </template>
     <CardDashboard

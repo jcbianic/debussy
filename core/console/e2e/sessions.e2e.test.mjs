@@ -1648,6 +1648,39 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
+test("a card is put aside from its page: its tile says « En pause » even when it awaits the Director, and resuming takes it back", async () => {
+  const r = await gateway(`/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte à mettre de côté", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  const demo = join(tmp, "demo-pause.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // it awaits the Director's verdict
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.click("[data-test=card-pause]");
+  await page.fill("[data-test=card-pause-reason]", "le temps de réfléchir");
+  await page.click("[data-test=card-pause-confirm]");
+  await page.locator("[data-test=card-paused]").waitFor();
+  assert.equal(await page.locator("[data-test=card-pause]").count(), 0);
+  await page.goto(`${BASE}/boards/livraison`);
+  const tile = boardCard("Une carte à mettre de côté");
+  await tile.waitFor();
+  assert.equal(await tile.getAttribute("data-activity"), "paused");   // it said « awaits » before: paused comes first
+  assert.match(await tile.innerText(), /en pause/i);   // the band is drawn in capitals
+  assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /Mise de côté : le temps de réfléchir/);
+  assert.equal(await tile.locator("[data-test=board-decide]").count(), 0);
+  await tile.locator("a", { hasText: "Ouvrir" }).click();
+  await page.waitForURL(`**/boards/livraison/cards/${id}`);
+  await page.click("[data-test=card-resume]");
+  await page.locator("[data-test=card-pause]").waitFor();   // back: it may be put aside again
+  await page.goto(`${BASE}/boards/livraison`);
+  await boardCard("Une carte à mettre de côté").locator("[data-test=board-decide]").waitFor();   // awaiting the Director again
+  assert.equal(await boardCard("Une carte à mettre de côté").getAttribute("data-activity"), "awaits");
+  const journal = (await (await gateway(`/cards/${id}`)).json()).journal;   // the journal is the memory: who put it aside, why, and who resumed it
+  assert.deepEqual(journal.filter((l) => l.kind === "paused" || l.kind === "resumed").map((l) => [l.kind, l.text, l.actor]),
+    [["paused", "le temps de réfléchir", "director"], ["resumed", "", "director"]]);
+});
+
 test("the header leads to the next card that awaits the Director, and so does a decision", async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);

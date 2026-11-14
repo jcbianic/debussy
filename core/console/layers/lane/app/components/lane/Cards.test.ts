@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Cards from "./Cards.vue";
 
-const quiet = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false };
+const quiet = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" };
 const placed = (id: number) => ({ card: { id, title: `Carte ${id}`, state: "todo", state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "" }, activity: quiet, moves: [], awaited: [], waiting: [], outcome: "" });
 const col = (cards: ReturnType<typeof placed>[]) => ({ id: "a", label: "A", count: cards.length, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards }] });
 const props = (more = {}) => ({ columns: [col([placed(1)])], strays: [], busy: false, now: 0, folded: {}, cardTo: (c: { id: number }) => `/c/${c.id}`, sessionTo: (id: string) => `/s/${id}`, ...more });
