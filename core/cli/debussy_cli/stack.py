@@ -464,16 +464,26 @@ def listeners(port: int, proc: Path = Path("/proc")) -> list[int]:
                 f = row.split()
                 if len(f) > 9 and f[3] == "0A" and int(f[1].rsplit(":", 1)[1], 16) == port:
                     inodes.add(f[9])
-    found: list[int] = []
     if not inodes:
-        return found
-    for entry in proc.iterdir():
-        if not entry.name.isdecimal():
-            continue
-        with contextlib.suppress(OSError):
-            if any(os.readlink(fd) in {f"socket:[{i}]" for i in inodes} for fd in (entry / "fd").iterdir()):
-                found.append(int(entry.name))
-    return found
+        return []
+    sockets = {f"socket:[{i}]" for i in inodes}
+    return [int(e.name) for e in proc.iterdir() if e.name.isdecimal() and any(_link(fd) in sockets for fd in _fds(e))]
+
+
+def _fds(process: Path) -> list[Path]:
+    """The descriptors of a process; none when they cannot be read (another user's, or it is gone)."""
+    try:
+        return list((process / "fd").iterdir())
+    except OSError:
+        return []
+
+
+def _link(fd: Path) -> str:
+    """What a descriptor points at; "" when it closed meanwhile: one descriptor gone does not hide the others of its process."""
+    try:
+        return os.readlink(fd)
+    except OSError:
+        return ""
 
 
 def orphans(s: Site, *, owners: Callable[[int], list[int]] = listeners, proc: Path = Path("/proc")) -> list[int]:
