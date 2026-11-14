@@ -242,7 +242,7 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-awaiting:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
 
 /* CardCaptures: a proof plan's keys, one click apart; a key's two sides, side by side or stacked, each under a band of its own colour
-   that says its ref (zoomed and taken full screen by the BaseViewer around it); a comment under each side. */
+   that says its ref (zoomed by the BaseViewer around it); a comment under each side. */
 .card-captures__keys, .card-captures__configs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-key, .card-config { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; cursor: pointer; }
 .card-key small { margin-left: 4px; color: var(--sk-warn); }
@@ -278,7 +278,6 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-queue { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--sk-ink2); font-size: 13px; }
 .card-comments__new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
-.viewer[data-full] .card-shot__stage { max-height: calc(100vh - 260px); }
 
 /* CardTimeline: the journal told as time, as the V4 drew it. Three parts: the work full (the accent), the Director's wait hatched
    (his colour), the system dotted. Where the time went, in a box; then the frieze of the states, a node each on a line, a bar as long
@@ -376,6 +375,18 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-kept { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
 .card-kept__title { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-kept__text { font-size: 13.5px; }
+
+/* The page of a version of an artifact: its file, with what says it is old, decided or pruned above it. */
+.card-artifact { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.card-artifact > .card-doc, .card-artifact > .viewer, .card-artifact > .card-file { align-self: stretch; }
+
+/* The author of a version, in the rail of its page, and the panel that talks to it. */
+.card-author { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.card-author__name { font-weight: 600; overflow-wrap: anywhere; }
+.card-author__hint { font-size: 13px; color: var(--sk-ink2); }
+.card-author-talk { max-width: min(var(--sk-talk-width), 100vw); }
+.card-author-talk__body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.card-author-talk__body .chat { flex: 1; height: auto; min-height: 0; }
 
 /* A card's title in its header, and the pencil that renames it in place. */
 .card-title { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: bottom; }

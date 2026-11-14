@@ -733,24 +733,27 @@ def review(
 def comment(
     text: Annotated[list[str] | None, typer.Argument(help="The comment (words joined).")] = None,
     id: Id = "",
-    artifact: Annotated[int, typer.Option("--artifact", help="The capture: its line in the card's journal (card show lists it).")] = 0,
+    artifact: Annotated[int, typer.Option("--artifact", help="The artifact: its line in the card's journal (card show lists it).")] = 0,
+    on_line: Annotated[
+        int, typer.Option("--line", help="The line of the artifact's text the comment is on, from 1 (0: a capture, as a whole).")
+    ] = 0,
     validate: Annotated[
         bool, typer.Option("--validate", help="Validate the capture's key and config at its commit (the Director alone).")
     ] = False,
     batch: Annotated[
-        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated}.")
+        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated, line}.")
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment a capture deposited on a card, and validate it (a text, --validate, or both; one, or a --batch); the orchestrator is told once, and nothing moves."""
+    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line of a file's text (--line); one, or a --batch; the orchestrator is told once, and nothing moves."""
     req: Comment | list[Comment]
     if batch is not None:
         try:
             req = TypeAdapter(list[Comment]).validate_json(read_text(batch))
         except ValidationError as e:
-            raise invalid("BATCH", f"--batch : une liste JSON de {{artifact, text, validated}} : {e.errors()[0]['msg']}") from None
+            raise invalid("BATCH", f"--batch : une liste JSON de {{artifact, text, validated, line}} : {e.errors()[0]['msg']}") from None
     else:
-        req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or []), "validated": validate})
+        req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or []), "validated": validate, "line": on_line})
     debussy = wiring.debussy()
 
     def line(x: Commented) -> str:

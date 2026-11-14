@@ -26,5 +26,5 @@ export function useCardTalk(id: () => string, open: () => boolean) {
   const chat = computed(() => (shown.value && detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null, persona.value) : null));
   /** Read again now: after a message told to it. */
   const refresh = () => detail.refresh();
-  return { chat, tree: computed(() => (shown.value ? family.data.value ?? null : null)), refresh };
+  return { chat, session: computed(() => (shown.value ? detail.data.value?.session ?? null : null)), tree: computed(() => (shown.value ? family.data.value ?? null : null)), refresh };
 }

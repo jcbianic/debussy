@@ -33,7 +33,8 @@ POST   /cards/{id}/unarchive                    {reason?}  back in the lists and
 POST   /cards/{id}/pause                        {reason?}  put aside: nothing started or told for it until it resumes; 409 on an archived card
 POST   /cards/{id}/resume                       back at work: its orchestrator told what was kept, in one message; 409 on an archived card
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
-POST   /cards/{id}/comments                     {artifact, text, validated} or a list of them: comments on captures of it (a verdict is the Director's), told once
+POST   /cards/{id}/comments                     {artifact, text, validated, line?} or a list of them: comments on captures of it (a verdict is the Director's), or
+                                                 on lines of a text file (line from 1; 422 COMMENT_LINE past its end, COMMENT_FORM on another form), told once
 POST   /cards/{id}/review                       {path, line, side?, text} or a list of them  comments on lines of the diff of its branch, a
                                                  journal line each (all or none), told to its orchestrator in one message; 422 for a
                                                  file or line not in the diff; it moves nothing
@@ -42,6 +43,7 @@ POST   /cards/{id}/answers                      {artifact, question, option?, no
                                                  questionnaire on it, a journal line each (all or none), told to its orchestrator in one
                                                  message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline, never with the right to run a script (a prototype: its own, apart)
+GET    /cards/{id}/artifacts/{n}/source         {lines}: the text of a file artifact, line by line, as a comment's line counts them
 GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
 POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
@@ -63,6 +65,7 @@ from debussy.card import (
     Answers,
     Arm,
     ArmableIssues,
+    ArtifactSource,
     Ask,
     AwaitingCards,
     BoardStats,
@@ -263,6 +266,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return FileResponse(
             f.path, filename=f.name, content_disposition_type="inline", headers=PROTOTYPE if f.form == "prototype" else ISOLATED
         )
+
+    @r.get("/{id}/artifacts/{n}/source", response_model=ArtifactSource)
+    def card_artifact_source(id: str, n: str) -> ArtifactSource:
+        return bricks().cards.source(id, n)
 
     @r.get("/{id}/links", response_model=CardLinks)
     def card_links(id: str) -> CardLinks:

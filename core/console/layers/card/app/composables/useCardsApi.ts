@@ -53,6 +53,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   links: (id: string) => gateway<Schemas["CardLinks"]>(`${at(id)}/links`),
   /** A message to its orchestrator; the first one starts it when it has none. */
   tell: (id: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/orchestrator`, { method: "POST", body: { text, files } }),
+  /** A message to a session by its id, archived or not (an archived one is woken): what the Director tells the author of a version. */
+  tellSession: (session: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text, files } }),
   /** Its orchestrator, by its session's id: its runs and its messages (light, read again while its tab is open). */
   orchestrator: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its orchestrator's runs did (dearer: read while a run goes, and when one starts or ends). */

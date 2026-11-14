@@ -5,10 +5,9 @@
 // chooses « Autre… », and « Valider » moves on. Nothing leaves before the recap: one send (`answer`) carries every answer, once all the
 // questions have one, and an optional closing word for the orchestrator. Older deposits stay below, as they were answered. An answer is
 // told to the orchestrator and moves nothing. Once every question asked has an answer on the card, it is read only (« Questionnaire
-// terminé »); « Modifier mes réponses » reopens the steps, the only way to send again.
-import type { CardAnswers, CardShelf } from "../../utils/cards";
-
-type Draft = { option: string; other: boolean; note: string };
+// terminé »); « Modifier mes réponses » reopens the steps, the only way to send again. The drafts are the page's to keep (`v-model:drafts`, by
+// deposit: the card's tab and the artifact's page draw the same ones); a question with no draft starts from the answer the deposit already has.
+import type { CardAnswerDraft as Draft, CardAnswerDrafts, CardAnswers, CardShelf } from "../../utils/cards";
 
 const props = defineProps<{ shelf: CardShelf; busy: boolean; failure: string }>();
 const emit = defineEmits<{ answer: [a: CardAnswers] }>();
@@ -17,7 +16,8 @@ const current = computed(() => deposits.value[0]);
 const past = computed(() => deposits.value.slice(1));
 const every = computed(() => current.value?.questions ?? []);
 
-const drafts = ref<Record<string, Draft>>({});
+const kept = defineModel<CardAnswerDrafts>("drafts", { default: () => ({}) });
+const drafts = computed(() => kept.value[String(current.value?.id)] ?? {});
 const step = ref(0);
 const editing = ref(false);
 const closing = ref("");
@@ -27,9 +27,12 @@ const fromRecap = ref(false);
 const asked = computed(() => every.value.filter((q) => q.asked));
 const finished = computed(() => asked.value.length > 0 && asked.value.every((q) => q.answer));
 const readOnly = computed(() => finished.value && !editing.value);
-// A draft starts from the answers the deposit already has (an answer with no option is a free text).
+// A question with no draft starts from the answer the deposit already has (an answer with no option is a free text); the drafts of a deposit are dropped to start again from its answers.
+function clear() {
+  const { [String(current.value?.id)]: _dropped, ...rest } = kept.value;
+  kept.value = rest;
+}
 function restart() {
-  drafts.value = Object.fromEntries(every.value.map((q) => [q.id, { option: q.answer?.option ?? "", other: !!q.answer && !q.answer.option, note: q.answer?.note ?? "" }]));
   step.value = 0;
   closing.value = "";
   fromRecap.value = false;
@@ -38,12 +41,15 @@ function restart() {
 watch(() => current.value?.id, () => { editing.value = false; restart(); }, { immediate: true });
 // The card read again with other answers ends the editing: what was sent is shown (a refusal changes none and keeps it).
 const answersSeen = computed(() => JSON.stringify(every.value.map((q) => [q.id, q.answer?.option, q.answer?.note])));
-watch(answersSeen, () => { if (finished.value) editing.value = false; });
-function reopen() { restart(); editing.value = true; }
-function cancel() { editing.value = false; restart(); }
+watch(answersSeen, () => { if (finished.value) { editing.value = false; clear(); } });
+function reopen() { clear(); restart(); editing.value = true; }
+function cancel() { editing.value = false; clear(); restart(); }
 
-const draftOf = (id: string): Draft => drafts.value[id] ?? { option: "", other: false, note: "" };
-const patch = (id: string, more: Partial<Draft>) => { drafts.value = { ...drafts.value, [id]: { ...draftOf(id), ...more } }; };
+const draftOf = (id: string): Draft => {
+  const answer = every.value.find((q) => q.id === id)?.answer;
+  return drafts.value[id] ?? { option: answer?.option ?? "", other: !!answer && !answer.option, note: answer?.note ?? "" };
+};
+const patch = (id: string, more: Partial<Draft>) => { kept.value = { ...kept.value, [String(current.value?.id)]: { ...drafts.value, [id]: { ...draftOf(id), ...more } } }; };
 /** Moves on once a question is answered: the question after it, the recap after the last one, or back to the recap it came from. Read after the patch: an option may open a question that follows it. */
 function advance() {
   step.value = fromRecap.value ? questions.value.length : Math.min(step.value + 1, questions.value.length);

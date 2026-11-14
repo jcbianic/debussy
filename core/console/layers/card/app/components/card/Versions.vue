@@ -2,10 +2,10 @@
 // A type of artifact on a card: its versions, the newest open and the older ones folded, each with its deposits (an image drawn, a
 // text shown as it is once the page has read it, a markdown formatted unless its source is asked for, a diff tinted, a prototype played in its own frame, any file opened; a link as a
 // row, with what GitHub says of it once the page has read it), and the decision that closed it with its note; the current one
-// says when a decision awaits on it. A click on an image opens the version's images in a BaseViewer (zoom, full screen, a step to the next).
+// says when a decision awaits on it; a version whose type has a page of its own (a file, captures) leads to it (unless its files were all pruned away). A click on an image opens the version's images in a BaseViewer (zoom, a step to the next).
 import type { CardArtifact, CardLinkState, CardShelf } from "../../utils/cards";
 
-defineProps<{ shelf: CardShelf; card: number; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>> }>();
+defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>> }>();
 const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean] }>();
 
 const VIEWS = [{ id: "formatted", label: "Formaté" }, { id: "source", label: "Source" }] as const;
@@ -28,6 +28,7 @@ function closeViewer(version: number) {
       <summary class="card-version__head">
         <b>Version {{ v.n }}</b>
         <span>{{ v.deposits.length }} {{ shelf.form === "link" ? "lien" : "fichier" }}{{ v.deposits.length > 1 ? "s" : "" }} · {{ shortTime(v.deposits[0]?.at) }} · {{ v.deposits[0]?.actor_name }}</span>
+        <UButton v-if="cardArtifactHasPage(shelf) && v.deposits.some((d) => !d.pruned)" :to="cardArtifactPath({ id: card, board: board ?? '' }, shelf.type, v.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" label="Ouvrir en pleine page" :data-test="`card-version-open-${v.n}`" />
         <BasePill v-if="v.decision" :tone="v.decision.green ? 'ok' : 'bad'" outline>{{ v.decision.text }}</BasePill>
         <BasePill v-else-if="i === 0 && shelf.awaited" tone="warn" outline>décision attendue</BasePill>
       </summary>

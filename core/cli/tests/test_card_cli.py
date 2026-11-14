@@ -566,6 +566,20 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
     assert shown["validated"] == 1 and shown["proofs"][0]["validated"]
 
 
+def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "notes.md"
+    f.write_text("un\ndeux\n")
+    n = str(world.cards.deposit("1", "demo", f).id)
+    r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "Pourquoi", "?")
+    assert r.exit_code == 0 and r.output.startswith("commented notes.md ligne 2 (« deux ») : « Pourquoi ? »")
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "3", "x").exit_code == 2  # past the file
+    batch = tmp_path / "batch.json"
+    batch.write_text(f'[{{"artifact": {n}, "line": 1, "text": "a"}}, {{"artifact": {n}, "line": 2, "text": "b"}}]')
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
+
+
 def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
     world.add_board("self", "draft", "on-hold")
     cli("card", "create", "--title", "Le tableau", "--board", "self")

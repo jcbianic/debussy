@@ -28,9 +28,14 @@ export function useCardPage(id: Ref<string>) {
   };
   const moved = () => data.value && [data.value.activity.word, data.value.activity.active, data.value.activity.cost_usd, data.value.journal.length];
   const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
-  // The Diff tab's commands (ADR 0031; the pages' meta declares them): the next and the previous file, with two files or more to go between.
-  useCommands(() => cardActs(tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined));
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
+  /** The page of the open tab's artifact, its last version: given when the tab holds a version that has a page. */
+  const openArtifact = () => {
+    const last = shelf.value?.versions.at(-1);
+    return data.value && shelf.value && last && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, last.n)) : undefined;
+  };
+  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page.
+  useCommands(() => cardActs(tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined, openArtifact()));
   const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits.filter((d) => !d.pruned)) ?? []);
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
@@ -60,7 +65,8 @@ export function useCardPage(id: Ref<string>) {
     }
     return done;
   };
-  const inbox = useCardPrototypeInbox();
+  const inbox = useCardPrototypeInbox(() => id.value);
+  const drafts = useCardDrafts(() => id.value);   // what is begun in the questionnaire and the captures: the card's tab and its artifacts' pages draw the same
   /** The proposal of a prototype, sent: taken off the page first, so that the Director sees what comes of it and a next proposal may come. */
   const sendPrototype = async () => {
     const m = inbox.proposal.value;
@@ -72,5 +78,5 @@ export function useCardPage(id: Ref<string>) {
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, briefOpen, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

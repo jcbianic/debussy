@@ -1,16 +1,18 @@
 <script setup lang="ts">
-// Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). Its
-// dashboard (what is asked, its course on the words it went through, its journal) and, in the rail, its facts, its state, its sessions
-// and a way to archive it (or to unarchive it). It alone reads and acts (useCardPage); the components present.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
+// Orchestrator: a card, in its board (it is created and seen there; the board's entry stays the sidebar's current page). Under its
+// header, its dashboard: what is asked, its course on its board's states, its tabs by category (its types of artifact, then its
+// journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, its facts, its state, its
+// orchestrator, its sessions and a way to archive it (or to unarchive it). A card that is not this board's is led to its page. It
+// alone reads and acts (useCardPage); the components present.
+definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "id" }], commands: CARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping } = page;
+const { briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
-if (data.value?.card.board) await navigateTo(cardPath(data.value.card), { replace: true });
+if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 </script>
 
@@ -20,7 +22,9 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>
-        <span>sans board</span>
+        <span>board {{ data.card.board }}</span>
+        <span v-if="data.type" data-test="card-type">{{ data.type.label }}</span>
+        <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">issue {{ data.card.issue }}</a>
         <span>créée par {{ data.card.requester_name }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
@@ -31,7 +35,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       <BasePill v-if="data.since" outline data-test="card-since">depuis {{ lasting(cardAge(data.since, now)) }}</BasePill>
     </template>
     <CardDashboard
-      v-model:brief-open="briefOpen" v-model:who="who" v-model:message="message" v-model:files="files" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
+      v-model:brief-open="briefOpen" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
       :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :replying="replying.busy.value" :reply-failure="replying.failure.value" :chat="chat" :tree="tree" :unread="unread" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       :changes="diff.files.value" :changes-file="diff.selected.value" :changes-branch="diff.branch.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value" :review="diff.queue.value" :reviewing="diff.sending.value" :review-failure="diff.sendFailure.value"

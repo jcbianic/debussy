@@ -175,11 +175,13 @@ class Written(View):
 
 
 class Comment(BaseModel):
-    """A comment on a capture deposited on a card (its line in the journal): a text, a verdict (`validated`, the Director's alone), or both."""
+    """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a verdict (`validated`,
+    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text."""
 
     artifact: int
     text: str = ""
     validated: bool = False
+    line: int = Field(default=0, ge=0)
 
 
 class Commented(View):
@@ -189,6 +191,12 @@ class Commented(View):
     count: int = 1
     told: str = ""
     why: str = ""
+
+
+class ArtifactSource(View):
+    """The text of a file deposited on a card, line by line: a comment's `line` counts them from 1."""
+
+    lines: list[str]
 
 
 class ReviewComment(BaseModel):
@@ -258,10 +266,13 @@ class QuestionView(View):
 
 
 class CommentView(View):
-    """A comment on a capture: its text (empty on a bare verdict), whether it validates the capture's key and config, when and by whom."""
+    """A comment on an artifact: its text (empty on a bare verdict), whether it validates the capture's key and config, the line of the
+    file it is made on and that line's text when it was (`line` 0: the artifact as a whole), when and by whom."""
 
     text: str
     validated: bool = False
+    line: int = 0
+    anchor: str = ""
     at: str
     actor: str
     actor_name: str
@@ -269,7 +280,8 @@ class CommentView(View):
 
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
-    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
+    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom (`actor_kind`: a
+    session, the director or the engine, which tells whether there is an author to talk to); a questionnaire's
     questions, each with its last answer; a proof plan (`plan`), or a capture: its key, description, config, side, what to expect, ref, the commit it is tied to (and its date), and the comments on it."""
 
     id: int
@@ -280,6 +292,7 @@ class ArtifactView(View):
     at: str
     actor: str
     actor_name: str = ""
+    actor_kind: str = ""
     questions: list[QuestionView] = []
     plan: bool = False
     key: str = ""

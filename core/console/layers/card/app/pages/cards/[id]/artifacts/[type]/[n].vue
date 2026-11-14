@@ -1,0 +1,51 @@
+<script setup lang="ts">
+// Orchestrator: one version of an artifact type of a card, on a page of its own, for a card with no board (one that has a board is led to its page there). Under its header (the type, the version, who
+// deposited it, when, the commit), the file; in the rail, the way back to the card, on the tab of the type. It alone reads
+// (useCardArtifactPage); ArtifactPage presents.
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }] });
+const route = useRoute();
+const id = computed(() => String(route.params.id));
+const type = computed(() => String(route.params.type));
+const n = computed(() => Number(route.params.n));
+const page = useCardArtifactPage(id, type, n);
+const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk } = page;
+const now = useNow();
+await page.ready;
+useCrumbs(() => crumbs.value);
+if (data.value?.card.board) await navigateTo(cardArtifactPath(data.value.card, type.value, n.value), { replace: true });
+useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version ${n.value}`) });
+</script>
+
+<template>
+  <AppPage v-if="data" rail-label="Version">
+    <template #title>{{ shelf?.label ?? type }} · version {{ n }}</template>
+    <template #meta>
+      <BaseMeta v-if="deposit" class="num" data-test="artifact-meta">
+        <span>{{ deposit.actor_name }}</span>
+        <span>{{ shortTime(deposit.at) }}</span>
+        <span v-if="version?.commit || deposit.commit" data-test="artifact-commit">{{ (version?.commit || deposit.commit).slice(0, 7) }}</span>
+      </BaseMeta>
+    </template>
+    <CardArtifactPage
+      v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
+      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value"
+      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value"
+      @file="select" @answer="answer" @comment="comment" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+    />
+    <CardArtifactTalk
+      v-if="deposit?.actor_kind === 'session'" v-model:open="talking" v-model:message="talk.message.value" v-model:files="talk.files.value"
+      :name="deposit.actor_name" :chat="talk.chat.value" :now="now" :archived="talk.session.value?.archived" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value" @tell="talk.tell"
+    />
+    <template #rail>
+      <BaseFold title="Retour" icon="i-lucide-arrow-left">
+        <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" label="Retour à la carte" data-test="artifact-back" />
+      </BaseFold>
+      <BaseFold v-if="deposit" title="Auteur" icon="i-lucide-user-round">
+        <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="talk.session.value?.archived" @discuss="talking = true" />
+      </BaseFold>
+    </template>
+  </AppPage>
+  <AppPage v-else>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Carte introuvable : {{ id }}</BaseNotice>
+  </AppPage>
+</template>

@@ -324,6 +324,23 @@ def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_do
     assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"
 
 
+def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "notes.md"
+    f.write_text("un\ndeux\n")
+    n = world.cards.deposit("1", "demo", f).id
+    assert client.get(f"/cards/1/artifacts/{n}/source").json() == {"lines": ["un", "deux"]}
+    assert client.get("/cards/1/artifacts/99/source").status_code == 404
+    ok = client.post("/cards/1/comments", json={"artifact": n, "line": 2, "text": "Pourquoi ?"})
+    assert ok.status_code == 200 and "ligne 2" in ok.json()["text"]
+    [demo] = [a for a in client.get("/cards/1").json()["artifacts"] if a["id"] == n]
+    assert [(c["line"], c["anchor"], c["text"]) for c in demo["comments"]] == [(2, "deux", "Pourquoi ?")]
+    past = client.post("/cards/1/comments", json={"artifact": n, "line": 3, "text": "x"})
+    assert (past.status_code, past.json()["code"]) == (422, "COMMENT_LINE")
+    assert client.post("/cards/1/comments", json={"artifact": n, "line": -1, "text": "x"}).status_code == 422
+
+
 def test_a_card_is_renamed_through_its_route_and_refused_when_invalid_unknown_or_archived(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Idée", "board": "self"})
@@ -495,6 +512,16 @@ def test_a_finished_card_is_pruned_once_it_has_a_recap_and_the_route_says_what_l
     world.cards.recap(n, "Fait.")
     assert client.post(f"/cards/{n}/prune").json() == {"card": int(n), "dropped": [], "kept": []}
     assert client.post("/cards/99/prune").status_code == 404
+
+
+def test_the_card_view_says_who_made_each_artifact(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    world.cards.deposit("1", "demo", f)
+    shelf = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "demo")
+    assert [(a["actor"], a["actor_kind"]) for v in shelf["versions"] for a in v["deposits"]] == [("director", "director")]
 
 
 def test_a_card_is_put_aside_and_resumed_as_the_director(client, world):

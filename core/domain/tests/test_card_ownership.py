@@ -131,6 +131,7 @@ WRITES = {
     "write": lambda w, k, c: w.cards.write(k, Write(kind="question", text="Et ?"), c),
     "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),
     "comment": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, text="Vu"), c),
+    "comment line": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, line=1, text="Vu"), c),
     "review": lambda w, k, c: w.cards.review(k, ReviewComment(path="a.py", line=1, text="Vu"), c),
     "comment batch": lambda w, k, c: w.cards.comment(k, [Comment(artifact=1, text="Vu"), Comment(artifact=1, validated=True)], c),
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
