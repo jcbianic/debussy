@@ -92,18 +92,23 @@ _Avoid_: Module, plugin, integration
 
 **Instance**:
 What configures Debussy for one context so that its behaviour can be reproduced, kept in a repository of its own, outside
-Debussy's: its definition (`debussy.toml`: id, name, version, icon, Product), its configuration, and the version of Debussy it runs, a uv
-dependency pinned to a tag. It is versioned (its own tags `vX.Y.Z`) and may edit itself. Its data live out of its repository
-(`~/.local/state/debussy/<id>`) and change through Debussy only. On each machine it runs in production (the pinned Debussy) or as
-a **dev instance** (Debussy run from a checkout of that machine, updated by its commits rather than its tags): that machine's
-choice, kept in its ledger, not in the definition, so that the same instance, pinned to a tag, runs in dev for one person and in
-production for the others. Its **channel** says which tags of Debussy it takes: `stable`, the published versions only, or
-`nightly`, the nightlies too (pre-versions the Director tags along the way): a choice of the instance, in its definition. Not a
-brick: every brick runs for it (ADR 0015). The Guildery is one, Mauricio another.
-_Avoid_: Deployment, project, fork
+Debussy's: its definition (`debussy.toml`: id, name, version, icon, Product) and its configuration, its runtime's among it. It is
+versioned (its own tags `vX.Y.Z`) and may edit itself. Its Data live out of its repository (`~/.local/state/debussy/<id>`) and
+change through Debussy only. Not a brick: every brick runs for it (ADR 0015). The Guildery is one, Mauricio another.
+_Avoid_: Deployment, project, fork, dev instance
+
+**Runtime**:
+The Debussy that runs for an instance on a host: the version it runs, the versions its channel offers it, and its own start, restart
+and update. One per instance on each host; its configuration lives in the instance's repository, its Data on the host, in its folder.
+_Avoid_: Installation, deployment, engine (an actor)
+
+**Channel**:
+Which tags of Debussy a runtime takes: `stable`, the published versions only, or `nightly`, the nightlies too. Part of the runtime's
+configuration, so every host that runs the instance follows the same one.
+_Avoid_: Track, ring, mode
 
 **Nightly**:
-A pre-version of Debussy the Director tags on its way to the next published version, which only an instance on the `nightly`
+A pre-version of Debussy the Director tags on its way to the next published version, which only a runtime on the `nightly`
 channel takes; once tagged, it never moves (ADR 0015, amended 2026-11-14). French: *nightly*.
 _Avoid_: Snapshot, dev version, release candidate
 
