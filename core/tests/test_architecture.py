@@ -877,7 +877,10 @@ IN_RUN = {
 }
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
-    "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
+    "card/model.py": {
+        "debussy card progress",  # the nudge to a card's orchestrator
+        "debussy board clone",  # the repositories of a board (ADR 0056): how to make a clone that is absent
+    },
     "instance/shortcuts.py": {"debussy instance show"},
     "instance/upkeep.py": {  # the instance master's brief and the verification after an update
         "debussy board clone",
