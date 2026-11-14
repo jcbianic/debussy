@@ -84,7 +84,7 @@ ADAPTERS = {
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
-    "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
+    "instance": {"service", "store", "cycle", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
 }
@@ -426,7 +426,7 @@ INTERFACE = {
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
-    "instance": (21, 17),
+    "instance": (20, 16),
     "artifact": (19, 7),
     "journal": (3, 5),
 }
@@ -476,7 +476,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR to come)
-    "instance": {"attention", "cycle", "icon", "product", "scaffold", "shortcuts", "update", "upkeep"},
+    "instance": {"attention", "cycle", "icon", "scaffold", "shortcuts", "update", "upkeep"},
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
 }

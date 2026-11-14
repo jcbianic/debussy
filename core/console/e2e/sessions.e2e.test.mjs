@@ -837,7 +837,6 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   await page.click("[data-test=check]");
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
   assert.match(await page.locator("[data-test=rail-engine]").innerText(), /Suit\s+…\/debussy-e2e-aside-\w+\/upstream/);   // the source checked
-  assert.equal(await page.locator("[data-test=attention-unreachable]").count(), 0);   // the Product, checked as the page opened, answers
   assert.match(await page.locator("[data-test=rail-repo]").innerText(), /Id\s+demo[\s\S]*…\/debussy-e2e-aside-\w+\/demo/);
   assert.match(await page.locator("[data-test=rail-state]").innerText(), /Pause\s+non/);
 });

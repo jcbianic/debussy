@@ -14,9 +14,8 @@ it, the instance's versions (`update`), its upkeep (`upkeep`: its session, its r
                         instance the commits of its checkout's branch
     known()             the last check of that kind, or one now when none is known (the gateway checks on its own, at start and every 6 h)
     state()             the instance's sessions, the definition as its file says it now and what a restart would
-                        change, a restart asked and how the last one went, the pause, the Product's last check, and what waits for the
+                        change, a restart asked and how the last one went, the pause, and what waits for the
                         Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
-    product()           whether the Product answers, checked now (`git ls-remote`, a few seconds) and kept for `state`
     icon()              the file of the instance's icon (`icon` in its definition), inside its folder
     favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
@@ -45,7 +44,6 @@ from debussy.agent import AgentPost
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
-from debussy.instance.product import ProductCheck, reach, remote_head
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.store import InstanceStore
 from debussy.instance.update import By, UpdateCheck, Updates, head, run_git
@@ -96,7 +94,6 @@ class Keeper:
         *,
         runtime: Path | None = None,
         claude_dir: Path | None = None,
-        ls: Callable[[str], str] = remote_head,
         git: Callable[..., str] = run_git,
         clock: Callable[[], str] = now,
         extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
@@ -104,8 +101,7 @@ class Keeper:
         self._extensions = extensions
         self.definition, self._checkout, self._updates, self._upkeep = definition, checkout, updates, upkeep
         self._store, self._lock = InstanceStore(ledger), ledger.lock
-        self._runtime, self._claude_dir, self._ls, self._git, self._clock = runtime, claude_dir, ls, git, clock
-        self._product: ProductCheck | None = None  # the Product's last check
+        self._runtime, self._claude_dir, self._git, self._clock = runtime, claude_dir, git, clock
         self._about: About | None = None  # what runs, read once
 
     def about(self) -> About:
@@ -157,17 +153,9 @@ class Keeper:
             budget_recomputed=st.budget_recomputed,
             queue_held=st.queue_held,
             update=self._now().last,
-            product=self._product,
             unfilled=self._upkeep.unfilled(),
         )
-        return st.model_copy(update={"product": self._product, "attention": waits})
-
-    def product(self) -> ProductCheck:
-        i = self._need()
-        if i.product is None:
-            raise not_found("NO_PRODUCT", "l'instance n'a pas de Product (product = \"owner/name\" dans debussy.toml)")
-        self._product = reach(i.product, at=self._clock(), ls=self._ls)
-        return self._product
+        return st.model_copy(update={"attention": waits})
 
     def icon(self) -> Path:
         i = self._need()

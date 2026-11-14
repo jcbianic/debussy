@@ -42,7 +42,6 @@ from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfille
 from debussy.board import POSTE_INSTANCE, Post, read_post
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
-from debussy.instance.product import ProductCheck
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -71,7 +70,6 @@ class UpkeepState(View):
     queue_held: str = (
         ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
     )
-    product: ProductCheck | None = None  # the Product's last check (`Keeper.product`)
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
 
 

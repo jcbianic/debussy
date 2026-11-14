@@ -19,7 +19,6 @@ gateway, `debussy.build`, `debussy.schema`):
     keeper.state(); keeper.start(text, caller); keeper.restart(caller)
                                               # the instance's subjects (assignments of role `instance`, under its master), the restart (`<runtime>/RESTART`);
                                               # the state also says what waits for the Director (`attention`)
-    keeper.product()                          # whether the Product answers, checked now
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
@@ -37,7 +36,7 @@ gateway, `debussy.build`, `debussy.schema`):
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
 
 Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), update.py (the versions: tags of Debussy's repository, or commits of its
-checkout), product.py (the Product answers or not), shortcuts.py (the console's shortcuts the instance chooses: their grammar, their tables), cycle.py (the restart and update cycle: its files and their order), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
+checkout), shortcuts.py (the console's shortcuts the instance chooses: their grammar, their tables), cycle.py (the restart and update cycle: its files and their order), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
 Director, pure), store.py (its mode on this machine, in the ledger), service.py (`Keeper`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
@@ -49,7 +48,6 @@ from pathlib import Path
 
 from debussy.agent import Assignments
 from debussy.instance.cycle import Cycle, Phase
-from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
@@ -84,7 +82,6 @@ def wire(
     *,
     tags: Callable[[str], Iterable[str]] = remote_tags,
     git: Callable[..., str] = run_git,
-    ls: Callable[[str], str] = remote_head,
     clock: Callable[[], str] = now,
     running: str = "",
     queue_held: Callable[[], str] = lambda: "",
@@ -92,7 +89,7 @@ def wire(
 ) -> Keeper:
     """The instance's module on the ledger (its mode on this machine) and the settings: its definition, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a
-    dev instance the commits to take; `ls` asks the Product for its head), the instance's sessions and assignments. `running`: the version
+    dev instance the commits to take), the instance's sessions and assignments. `running`: the version
     updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version);
     `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it (the instance's page says it);
     `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired."""
@@ -110,7 +107,6 @@ def wire(
         upkeep,
         runtime=settings.runtime,
         claude_dir=settings.claude_dir,
-        ls=ls,
         git=git,
         clock=clock,
         extensions=extensions,
@@ -152,7 +148,6 @@ __all__ = [
     "Cycle",
     "Keeper",
     "Phase",
-    "ProductCheck",
     "Restart",
     "Shortcuts",
     "UpdateCheck",
