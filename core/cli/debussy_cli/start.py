@@ -5,8 +5,9 @@
 
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
-and exits 1. It makes the Director's key the gateway asks for (ADR 0027) before starting it, and prints the console's door: its
-link with the key while the Director has set no login (`debussy director password`), else the door alone. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
+and exits 1. It shows the brand first (a terminal only), makes sure of what it needs (`preflight.ensure`: Claude Code reachable from the
+shell, the Director's login set, asked for on a terminal; else it refuses, 1), makes the Director's key the gateway asks for (ADR 0027) before
+starting it, and ends on a block: the version, the instance, the login and the one address to open, the console's. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
 terminal only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which
 Debussy runs, for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
 instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
@@ -27,13 +28,12 @@ from typing import Annotated
 
 import typer
 
-from debussy.build import init_ledger
+from debussy.build import LedgerState, init_ledger
 from debussy.instance import Cycle, entries, inside_checkout
-from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
-from debussy_cli import checkout, instance, stack, wiring
+from debussy_cli import checkout, instance, preflight, stack, wiring
 from debussy_cli.common import guarded
 
 
@@ -43,6 +43,9 @@ def start(
     rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build for this gateway address exists.")] = False,
     no_console: Annotated[bool, typer.Option("--no-console", help="The gateway only.")] = False,
     init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledger, apply its migrations, and stop.")] = False,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", help="Say where things are: the checkout Debussy runs from, the instance's folder, the ledger.")
+    ] = False,
     gateway_port: Annotated[
         int | None, typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, the instance's [ports] gateway, 3151).")
     ] = None,
@@ -51,9 +54,11 @@ def start(
     ] = None,
 ) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`."""
+    preflight.banner()
     settings = wiring.settings()
     if settings.instance is None:
         settings = _an_instance(settings)
+    preflight.ensure(settings)
     # an option beats the environment and the file, now and at each restart
     s = _site(settings, gateway_port, console_port)
     if (pid := stack.running(s)) is not None:
@@ -62,11 +67,12 @@ def start(
     if lost := stack.reap(s):  # a start that was killed leaves its services listening, with no pid file: stop them, then start
         typer.echo(f"START: the services of a lost start were still listening (pids {', '.join(map(str, lost))}); stopped")
     i = settings.instance
-    runs = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
-    typer.echo(f"{runs} for {i.id} ({i.folder})" if i else runs)
+    # no local path unless asked: the Director reads a version and a name, not where they sit on this machine
+    runs = f"debussy {debussy_version()}" + ((f" (checkout {settings.home})" if verbose else " (dev)") if settings.home else "")
+    typer.echo((f"{runs} for {i.id}" + (f" ({i.folder})" if verbose else "")) if i else runs)
     typer.echo(_ports_line(s))
     ledger = init_ledger(settings)
-    typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
+    typer.echo(_ledger_line(ledger, verbose))
     if init_only:
         return
     # `debussy stop` (SIGTERM, and systemd) and a closed terminal (SIGHUP) stop it as Ctrl-C does: the services, in their own sessions,
@@ -75,11 +81,11 @@ def start(
     try:
         st = wiring.stack(s)
         # until neither a restart nor an update is asked; the Director's key is made, or read, before each start of the gateway
-        while why := _serve(s, st, settings.director, dev=dev, rebuild=rebuild, console=not no_console):
+        while why := _serve(s, st, settings, dev=dev, rebuild=rebuild, console=not no_console):
             if why == "update":  # pulled, synced, the next console built aside: switch to it, and run the new code in this process
                 stack.switch_console(s)
                 wiring.reexec()
-            settings = _again(settings, s)
+            settings = _again(settings, s, verbose)
             s = _site(settings, gateway_port, console_port)
             typer.echo(_ports_line(s))
             rebuild = False
@@ -127,7 +133,12 @@ def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, *, console: bool) -> b
     return True
 
 
-def _again(settings: Settings, s: stack.Site) -> Settings:
+def _ledger_line(ledger: LedgerState, verbose: bool) -> str:
+    """The ledger, its version and what was done to it; where it is only when asked."""
+    return f"ledger {str(ledger.path) + ' ' if verbose else ''}v{ledger.version} ({ledger.what})"
+
+
+def _again(settings: Settings, s: stack.Site, verbose: bool) -> Settings:
     """For a restart: the instance's definition read again, its state where it was (a changed id does not move it), the ledger migrated.
     A definition that does not read any more keeps the former one, and says why."""
     env = {**settings.env, "DEBUSSY_RUNTIME": str(s.runtime)} | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {})
@@ -138,7 +149,7 @@ def _again(settings: Settings, s: stack.Site) -> Settings:
         Cycle(s.runtime).fail(str(e))
         return settings
     ledger = init_ledger(again)
-    typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
+    typer.echo(_ledger_line(ledger, verbose))
     return again
 
 
@@ -171,10 +182,10 @@ def _an_instance(settings: Settings) -> Settings:
     return Settings.from_env({**settings.env, "DEBUSSY_INSTANCE": str(made.instance.folder)}, cwd=here)
 
 
-def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, rebuild: bool, console: bool) -> str:
+def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, rebuild: bool, console: bool) -> str:
     """Run the gateway and the console until Ctrl-C (""), a restart asked ("restart") or an update asked ("update"); a service that
-    dies stops everything (1). `director`: the Director's credentials; the key is made before the gateway reads it."""
-    key = director.key()
+    dies stops everything (1). `settings`: the Director's credentials are its own; the key is made before the gateway reads it."""
+    settings.director.key()
     try:
         if console:
             if dev and s.home is None:
@@ -189,14 +200,7 @@ def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, 
     stack.mark_up(s)
     cycle = Cycle(s.runtime)
     went = cycle.settle(debussy_version())  # what was taken is done once everything is up again; how it went is kept, for the console
-    typer.echo(f"debussy is up: gateway {s.gateway_url}" + (f", console {s.console_url}" if console else "") + "  (Ctrl-C to stop)")
-    if director.login():
-        if console:
-            typer.echo(f"the console asks the Director's login for a day: {s.console_url}/login")
-    elif console:
-        typer.echo(f"the console asks the Director's key for a day: {s.console_url}/login#{key}")
-    else:
-        typer.echo(f"the gateway asks the Director's key: {s.runtime / 'director.key'}")
+    typer.echo(preflight.door(settings, s, console=console))
     if went == "update":
         _verify()
     try:

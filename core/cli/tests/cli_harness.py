@@ -16,6 +16,7 @@ import typer.testing
 from typer.testing import CliRunner, Result
 
 from debussy.kernel import settings as kernel_settings
+from debussy.kernel.director import Credentials
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell, Told
 from debussy_cli import app as debussy
@@ -95,20 +96,37 @@ def fake_stack_class() -> type[FakeStack]:
     return FakeStack
 
 
+def fake_claude(folder) -> str:
+    """A `claude` the shell reaches: an executable file, which `DEBUSSY_CLAUDE` names."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "claude"
+    path.write_text("#!/bin/sh\nexit 0\n")
+    path.chmod(0o755)
+    return str(path)
+
+
+def logged_in(runtime) -> None:
+    """The Director's login set in `runtime`, as `debussy director password` does."""
+    runtime.mkdir(parents=True, exist_ok=True)
+    Credentials(runtime).set_login("Directeur", "un mot de passe")
+
+
 @pytest.fixture
 def verb(monkeypatch, tmp_path) -> Callable[..., Result]:
     """A verb of no brick, on a checkout in `tmp_path` and an instance in `tmp_path/demo` (its state in `tmp_path/runtime`), a FakeStack,
     and `up` the pid of a running `debussy start` (None: nothing up), `env` what the environment adds: `verb(fake, "stop")`."""
 
-    def invoke(fake: FakeStack, *args: str, up: int | None = None, env: dict[str, str] | None = None) -> Result:
+    def invoke(fake: FakeStack, *args: str, up: int | None = None, env: dict[str, str] | None = None, input: str | None = None) -> Result:
         demo = tmp_path / "demo"
         demo.mkdir(exist_ok=True)
         (demo / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
         given = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(demo), "DEBUSSY_RUNTIME": str(tmp_path / "runtime"), **(env or {})}
+        given.setdefault("DEBUSSY_CLAUDE", fake_claude(tmp_path / "bin"))
+        logged_in(tmp_path / "runtime")
         monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(given))
         monkeypatch.setattr(wiring, "stack", lambda s: fake)
         monkeypatch.setattr(stack, "running", lambda s: up)
-        return run.invoke(debussy.app, list(args))
+        return run.invoke(debussy.app, list(args), input=input)
 
     return invoke
 
@@ -128,7 +146,8 @@ def installed_verb(monkeypatch, tmp_path) -> Callable[..., Result]:
         folder.mkdir(exist_ok=True)
         (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
         monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
-        env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "state")}
+        env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "state"), "DEBUSSY_CLAUDE": fake_claude(tmp_path / "bin")}
+        logged_in(tmp_path / "state")
         monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
         monkeypatch.setattr(wiring, "stack", lambda s: fake)
         monkeypatch.setattr(stack, "running", lambda s: None)
@@ -149,6 +168,7 @@ def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
         here.mkdir(parents=True, exist_ok=True)
         monkeypatch.chdir(here)
         env = {"DEBUSSY_HOME": str(home), "XDG_STATE_HOME": str(tmp_path / "state"), "DEBUSSY_UPSTREAM": "https://example.org/d.git"}
+        env["DEBUSSY_CLAUDE"] = fake_claude(tmp_path / "bin")
         monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
         monkeypatch.setattr(wiring, "interactive", lambda: tty)
         monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
