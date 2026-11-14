@@ -28,7 +28,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.build import init_ledger
+from debussy.build import LedgerState, init_ledger
 from debussy.instance import Cycle, entries, inside_checkout
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
@@ -43,6 +43,9 @@ def start(
     rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build for this gateway address exists.")] = False,
     no_console: Annotated[bool, typer.Option("--no-console", help="The gateway only.")] = False,
     init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledger, apply its migrations, and stop.")] = False,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", help="Say where things are: the checkout Debussy runs from, the instance's folder, the ledger.")
+    ] = False,
     gateway_port: Annotated[
         int | None, typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, the instance's [ports] gateway, 3151).")
     ] = None,
@@ -64,11 +67,12 @@ def start(
     if lost := stack.reap(s):  # a start that was killed leaves its services listening, with no pid file: stop them, then start
         typer.echo(f"START: the services of a lost start were still listening (pids {', '.join(map(str, lost))}); stopped")
     i = settings.instance
-    runs = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
-    typer.echo(f"{runs} for {i.id} ({i.folder})" if i else runs)
+    # no local path unless asked: the Director reads a version and a name, not where they sit on this machine
+    runs = f"debussy {debussy_version()}" + ((f" (checkout {settings.home})" if verbose else " (dev)") if settings.home else "")
+    typer.echo((f"{runs} for {i.id}" + (f" ({i.folder})" if verbose else "")) if i else runs)
     typer.echo(_ports_line(s))
     ledger = init_ledger(settings)
-    typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
+    typer.echo(_ledger_line(ledger, verbose))
     if init_only:
         return
     # `debussy stop` (SIGTERM, and systemd) and a closed terminal (SIGHUP) stop it as Ctrl-C does: the services, in their own sessions,
@@ -81,7 +85,7 @@ def start(
             if why == "update":  # pulled, synced, the next console built aside: switch to it, and run the new code in this process
                 stack.switch_console(s)
                 wiring.reexec()
-            settings = _again(settings, s)
+            settings = _again(settings, s, verbose)
             s = _site(settings, gateway_port, console_port)
             typer.echo(_ports_line(s))
             rebuild = False
@@ -129,7 +133,12 @@ def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, *, console: bool) -> b
     return True
 
 
-def _again(settings: Settings, s: stack.Site) -> Settings:
+def _ledger_line(ledger: LedgerState, verbose: bool) -> str:
+    """The ledger, its version and what was done to it; where it is only when asked."""
+    return f"ledger {str(ledger.path) + ' ' if verbose else ''}v{ledger.version} ({ledger.what})"
+
+
+def _again(settings: Settings, s: stack.Site, verbose: bool) -> Settings:
     """For a restart: the instance's definition read again, its state where it was (a changed id does not move it), the ledger migrated.
     A definition that does not read any more keeps the former one, and says why."""
     env = {**settings.env, "DEBUSSY_RUNTIME": str(s.runtime)} | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {})
@@ -140,7 +149,7 @@ def _again(settings: Settings, s: stack.Site) -> Settings:
         Cycle(s.runtime).fail(str(e))
         return settings
     ledger = init_ledger(again)
-    typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
+    typer.echo(_ledger_line(ledger, verbose))
     return again
 
 

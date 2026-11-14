@@ -921,6 +921,13 @@ def test_an_installed_debussy_says_its_version_alone_in_the_block(monkeypatch, t
     assert r.exit_code == 0 and f"version   debussy {debussy_version()}\n" in block and "dev" not in block and "checkout" not in block
 
 
+def test_start_says_no_local_path_unless_asked(tmp_path, start_cmd, FakeStack):
+    quiet = start_cmd(FakeStack()).output
+    assert str(tmp_path) not in quiet.split("debussy is up")[0] and "ledger v" in quiet
+    said = start_cmd(FakeStack(), "--verbose").output.splitlines()[0]
+    assert f"(checkout {tmp_path})" in said and f"for demo ({tmp_path / 'demo'})" in said
+
+
 def test_start_refuses_while_claude_is_out_of_the_shell_s_reach(verb, FakeStack):
     fake = FakeStack()
     r = verb(fake, "start", env={"DEBUSSY_CLAUDE": "no-such-claude-anywhere"})
@@ -967,9 +974,7 @@ def test_start_offers_no_instance_in_debussy_s_checkout_and_takes_a_no(tmp_path,
 
 def test_start_says_first_which_debussy_runs_and_for_which_instance(tmp_path, start_cmd, FakeStack):
     r = start_cmd(FakeStack())
-    assert (
-        r.exit_code == 0 and r.output.splitlines()[0] == f"debussy {debussy_version()} (checkout {tmp_path}) for demo ({tmp_path / 'demo'})"
-    )
+    assert r.exit_code == 0 and r.output.splitlines()[0] == f"debussy {debussy_version()} (dev) for demo"
 
 
 def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says_so(tmp_path, bare):
