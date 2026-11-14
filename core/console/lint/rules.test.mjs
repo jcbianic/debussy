@@ -41,29 +41,29 @@ test("a component that fetches, navigates or calls a brick's composable is refus
 
 test("a presenter with props and emits passes; a page may orchestrate", async () => {
   assert.deepEqual(await eslintRules("layers/session/app/components/session/Good.vue", vue("defineProps<{ name: string }>();\ndefineEmits<{ go: [] }>();", "<button @click=\"$emit('go')\">{{ name }}</button>")), []);
-  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
 });
 
 test("a brick's page draws itself in <AppPage>, never in its own frame", async () => {
   for (const template of ['<div class="page"><p>x</p></div>', "<AppPage><BasePageHeader><template #title>x</template></BasePageHeader></AppPage>"]) {
-    assert.ok((await eslintRules("layers/session/app/pages/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
+    assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
   }
-  assert.ok((await eslintRules("layers/session/app/pages/sessions/bad.vue", vue("", '<AppPage v-if="a"><p>x</p></AppPage>\n  <div v-else />'))).includes("vue/no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
+  assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", '<AppPage v-if="a"><p>x</p></AppPage>\n  <div v-else />'))).includes("vue/no-restricted-syntax"));
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
 });
 
 test("a brick binds no key of its own: it declares its commands, the layout binds the one keymap", async () => {
   const binds = "defineShortcuts({ c: () => undefined });";
-  for (const path of ["layers/session/app/pages/sessions/bad.vue", "layers/session/app/components/session/Bad.vue", "app/components/app/Bad.vue"]) {
+  for (const path of ["layers/session/app/pages/observability/sessions/bad.vue", "layers/session/app/components/session/Bad.vue", "app/components/app/Bad.vue"]) {
     assert.ok((await eslintRules(path, vue(binds))).includes("no-restricted-syntax"), path);
   }
   assert.ok((await eslintRules("layers/session/app/composables/useBad.ts", `export const useBad = () => ${binds}\n`)).includes("no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>x</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>x</p></AppPage>")), []);
 });
 
 test("the shell names no brick, except the layout", async () => {
   assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionList();\n")).includes("no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useSessionNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
+  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
 });
 
 test("a layer imports nothing from another layer, the shell nothing from a layer", async () => {
@@ -97,25 +97,29 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
 });
 
-test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused", async () => {
-  for (const [script, template] of [
-    ["", '<NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`">x</NuxtLink>'],
-    ["", '<NuxtLink to="/sessions/demo">x</NuxtLink>'],
-    ['await navigateTo("/sessions/" + name);', "<AppPage />"],
-    ["await navigateTo(`/sessions/${name}`);", "<AppPage />"],
-  ]) {
-    const path = template === "<AppPage />" ? "layers/card/app/pages/cards/bad.vue" : "layers/card/app/components/card/Bad.vue";
-    assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/session-link"), script || template);
+test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused, at the new prefix and at the old", async () => {
+  for (const prefix of ["/observability/sessions/", "/sessions/"]) {
+    for (const [script, template] of [
+      ["", `<NuxtLink :to="\`${prefix}\${encodeURIComponent(s.name)}\`">x</NuxtLink>`],
+      ["", `<NuxtLink to="${prefix}demo">x</NuxtLink>`],
+      [`await navigateTo("${prefix}" + name);`, "<AppPage />"],
+      [`await navigateTo(\`${prefix}\${name}\`);`, "<AppPage />"],
+    ]) {
+      const path = template === "<AppPage />" ? "layers/card/app/pages/cards/bad.vue" : "layers/card/app/components/card/Bad.vue";
+      assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/session-link"), script || template);
+    }
+    assert.ok((await eslintRules("layers/instance/app/utils/bad.ts", `export const p = (n: string) => \`${prefix}\${n}\`;\n`)).includes("debussy/session-link"), prefix);
   }
-  assert.ok((await eslintRules("layers/instance/app/utils/bad.ts", "export const p = (n: string) => `/sessions/${n}`;\n")).includes("debussy/session-link"));
   assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">x</NuxtLink>')), []);
-  assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/sessions/${encodeURIComponent(s.id)}`;\n"), []);
+  assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/observability/sessions/${encodeURIComponent(s.id)}`;\n"), []);
+  assert.deepEqual(await eslintRules("layers/session/nuxt.config.ts", "export default { to: '/sessions/:rest(.*)*', from: '/observability/sessions/' };\n"), []);   // where the old address is redirected
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">Sessions</NuxtLink>')), []);   // the tab, not a session's page
 });
 
 test("a layer calls neither the composable nor the component of another layer, which Nuxt's auto-imports let through without an import", async () => {
   for (const [path, script, template] of [
     ["layers/board/app/pages/boards/bad.vue", "const journal = useCardJournal();", "<AppPage />"],
-    ["layers/session/app/pages/sessions/bad.vue", "const boards = useBoardList();", "<AppPage />"],
+    ["layers/session/app/pages/observability/sessions/bad.vue", "const boards = useBoardList();", "<AppPage />"],
     ["layers/board/app/components/board/Bad.vue", "", "<CardJournal />"],
     ["layers/card/app/components/card/Bad.vue", "", '<host-chart :period="p" />'],
     ["layers/instance/app/pages/instance/bad.vue", "", "<AppPage><AccountQuota /></AppPage>"],
@@ -135,7 +139,7 @@ test("a layer's own composables and components, the shell's and the base's, are 
   assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const b = useBoard(ref('x'));\nconst folds = useBoardFolds();", "<AppPage><p>{{ b }}{{ folds }}</p><BoardRail /><BaseColumns /><BaseFold title='x' /><UButton /><NuxtLink to='/' /></AppPage>")), []);
   assert.deepEqual(await eslintRules("layers/card/app/composables/useGood.ts", "export const useGood = () => useCardsApi();\n"), []);   // « Cards… » is the card layer's own
   assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const n = useCardinality();\nconst h = useHostname();", "<AppPage><p>{{ n }}{{ h }}</p><LazyBoardRail /></AppPage>")), []);   // only a name that is a layer's, up to a plural, is its
-  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useSessionNav(), useBoardNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks
+  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav(), useAgentNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks
 });
 
 test("the session layer's components may be drawn by any layer: a session is shown only through them", async () => {
@@ -162,4 +166,17 @@ test("the card's journal, drawn by two pages that are not the card layer's, is a
   }
   // The debt is the journal's two names in those two pages, nothing more of the card layer.
   assert.ok((await eslintRules("layers/board/app/pages/boards/[id].vue", vue("const cards = useCardList();", "<AppPage><p>{{ cards }}</p><CardTable /></AppPage>"))).includes("debussy/layer-calls"));
+});
+
+test("the CSS of an extension's console layer is held to the palettes' tokens, as the console's own", async () => {
+  for (const path of ["e2e/probe/debussy_probe/console/assets/x.css", "../../extensions/some/debussy_some/console/assets/x.css"]) {
+    assert.ok((await styleRules(path, ".some-thing { color: #fff; }\n")).includes("color-no-hex"), path);
+    assert.deepEqual(await styleRules(path, ".some-thing { color: var(--sk-ink); }\n"), [], path);
+  }
+});
+
+test("a .vue file of an extension's console layer is held to the console's look: no <style>, no utility class", async () => {
+  const path = "e2e/probe/debussy_probe/console/app/components/Bad.vue";
+  assert.ok((await eslintRules(path, vue("", "<p>x</p>", "<style>p { color: red; }</style>\n"))).includes("vue/no-restricted-block"));
+  assert.ok((await eslintRules(path, vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
 });

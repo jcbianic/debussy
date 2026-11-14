@@ -72,9 +72,9 @@ export function currentRun(anchors: readonly { n: number; top: number }[], scrol
   return (passed[passed.length - 1] ?? anchors[0]!).n;
 }
 
-/** Up to this number of runs, the bar shows them flat; beyond it becomes compact (a fixed size whatever the volume). */
-export const FLAT_MAX = 6;
-export const isCompact = (count: number) => count > FLAT_MAX;
+/** The run bar is one line whatever the volume; only beyond this number of runs does it add its timeline of ticks. */
+export const TICKS_AFTER = 12;
+export const ticksShown = (count: number) => count > TICKS_AFTER;
 
 /** The icon of a Claude Code tool (static names: the icon tool finds them at build). */
 const ICONS: Record<string, string> = {

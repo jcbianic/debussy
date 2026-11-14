@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Arm from "./Arm.vue";
 
-const group = (id: string, label: string, criteria: string) => ({ id, label, criteria, state: "open", assignee: "", milestone: "", status: "" });
+const group = (id: string, label: string, criteria: string, more = {}) => ({ id, label, criteria, state: "open", assignee: "", milestone: "", status: "", repository: "app", connected: false, ...more });
 const GROUPS = [group("backlog", "À cadrer", "ouvertes · assignées à vous (@me)"), group("v5", "Le v5", "ouvertes · milestone « v5 »")];
 const issue = (number: number, title: string, more = {}) => ({
   ref: `acme/app#${number}`, number, title, url: `https://github.com/acme/app/issues/${number}`, body: "", state: "open", assignees: [], milestone: "", labels: [], updated_at: "", projects: [], ...more,
@@ -114,4 +114,13 @@ test("the list is filtered on a status: the group's own at first, another chosen
   assert.deepEqual(titles(findAll), ["Le tableau"]);
   await set({ armable: { ...WITH_STATUS, statuses: [] } });
   assert.equal(find("[data-test=board-arm-status]"), null);   // no project: no filter to offer
+});
+
+test("the tabs of groups that read a connected repository say which", async () => {
+  const groups = [GROUPS[0]!, group("back", "Le back", "ouvertes", { repository: "api", connected: true })];
+  const { find } = await mount(Arm, props({ groups }));
+  const tabs = find("[data-test=board-arm-group]")!.textContent!;
+  assert.match(tabs, /À cadrer/);
+  assert.match(tabs, /Le back · api/);
+  assert.doesNotMatch(tabs, /À cadrer · /);
 });

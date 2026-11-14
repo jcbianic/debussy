@@ -55,6 +55,7 @@ def show(as_json: Json = False) -> None:
             f"icon {i.icon or '-'}",
             _shortcuts(chosen_shortcuts(i)),
         ]
+    lines += [f"extension {e.name} {e.state}" + (f" ({e.why})" if e.why else "") for e in a.extensions]
     lines.append(f"state {s.runtime}")
     output(a, as_json, lambda _: "\n".join(lines))
 

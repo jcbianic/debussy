@@ -13,7 +13,7 @@ const props = (more = {}) => ({ detail: answered(), tab: "demo", focus: null, no
 
 test("a card's page draws what is asked, its course, its totals, its tabs, the open type and, at its foot, what it awaits", async () => {
   const { find } = await mount(Dashboard, props());
-  assert.equal(find("[data-test=card-brief]")!.textContent, "Trier par activité.");
+  assert.match(find("[data-test=card-brief-toggle]")!.textContent!, /Description/);
   assert.ok(find("[data-test=card-course]"));
   assert.match(find("[data-test=card-totals]")!.textContent!, /Temps 1 j 20 h.*Attente du Directeur 4 h 09 \+ 1 h 12 en cours.*Sessions 0/);
   assert.match(find("[data-test=card-panel]")!.textContent!, /La démo\s*1 version · 2 fichiers/);
@@ -118,7 +118,7 @@ test("the talk tab draws the orchestrator's conversation, its page and what to t
   const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /Échange/);
   assert.ok(find("[data-test=thread]"));
-  assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/sessions/s1");   // by its id, never its name
+  assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
   find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.tell, [[]]);
 });
@@ -187,4 +187,24 @@ test("an empty type's tab says, in place of a mute void, what its board says it 
   assert.equal(find("[data-test=card-description]"), null);
   await set({ detail: described(2, text) });
   assert.equal(find("[data-test=card-description]"), null);
+});
+
+test("the description is folded to a line by default: its text is not drawn until a click asks for it", async () => {
+  const { find, set, emitted } = await mount(Dashboard, props());
+  assert.equal(find("[data-test=card-brief]"), null);
+  const toggle = find("[data-test=card-brief-toggle]") as HTMLButtonElement;
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  toggle.click();
+  assert.deepEqual(emitted["update:briefOpen"], [[true]]);
+  await set({ briefOpen: true });
+  assert.equal(find("[data-test=card-brief]")!.textContent, "Trier par activité.");
+  assert.equal(find("[data-test=card-brief-toggle]")!.getAttribute("aria-expanded"), "true");
+  (find("[data-test=card-brief-toggle]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted["update:briefOpen"]?.at(-1), [false]);
+});
+
+test("a card with no description draws no line for it", async () => {
+  const { find } = await mount(Dashboard, props({ detail: answered({ card: { ...detail().card, brief: "" } }), briefOpen: true }));
+  assert.equal(find("[data-test=card-brief-toggle]"), null);
+  assert.equal(find("[data-test=card-brief]"), null);
 });

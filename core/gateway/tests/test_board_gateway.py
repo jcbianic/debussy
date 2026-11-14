@@ -1,6 +1,8 @@
 """The Board brick over HTTP: each route calls `Boards` as the Director and serves its view; refusals become 404, 422, 409. A card moves
 on its board through `/cards`."""
 
+import subprocess
+
 FLOW = (
     '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
     '[[types]]\nid = "card"\n'
@@ -99,6 +101,64 @@ def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client
     assert designated.status_code == 200 and designated.json()["designated"] is True
     assert client.put("/boards/b/clone", json={}).json()["designated"] is False  # no path undoes it
     assert client.post("/boards/b/clone").json()["present"] is True
+
+
+def test_a_board_says_its_repositories(client, world):
+    world.define("b", FLOW + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
+    world.define("c", FLOW.replace('name = "Flux"', 'name = "Flux"\nrepository = "acme/site"', 1))
+    b = client.get("/boards/b").json()["board"]
+    assert (
+        b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "product": False}]
+        and b["migration"] == ""
+    )
+    c = client.get("/boards/c").json()["board"]
+    assert c["repositories"][0]["repository"] == "acme/site" and "[[repositories]]" in c["migration"]
+
+
+def test_a_boards_repositories_are_cloned_and_designated_each_through_the_same_routes(client, world, tmp_path):
+    world.remote("acme/app")
+    world.remote("acme/api")
+    world.define(
+        "b",
+        FLOW
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n',
+    )
+    got = client.get("/boards/b").json()["clones"]
+    assert [c["repository"] for c in got] == ["app", "api"] and got[1]["path"].endswith("clones/b+api")
+    designated = client.put("/boards/b/clone", json={"path": str(tmp_path / "api"), "repository": "api"}).json()
+    assert (designated["repository"], designated["designated"]) == ("api", True)
+    assert [c["designated"] for c in client.get("/boards/b").json()["clones"]] == [False, True]
+    made = client.post("/boards/b/clone", json={"repository": "api"}).json()
+    assert (made["repository"], made["present"], made["path"]) == ("api", True, str(tmp_path / "api"))
+    assert client.post("/boards/b/clone").json()["repository"] == "app"  # no body: the default one
+    assert client.post("/boards/b/clone", json={"repository": "web"}).status_code == 422
+    assert client.put("/boards/b/clone", json={"repository": "web"}).status_code == 422
+
+
+def test_a_folder_made_for_another_repository_is_a_conflict(client, world):
+    world.remote("acme/produit")
+    world.define("b", FLOW)
+    path = client.post("/boards/b/clone").json()["path"]
+    subprocess.run(["git", "-C", path, "remote", "set-url", "origin", "https://github.com/acme/autre.git"], check=True)
+    refused = client.post("/boards/b/clone")
+    assert refused.status_code == 409 and refused.json()["code"] == "CLONE"
+
+
+def test_a_group_carries_its_repository(client, world):
+    world.define(
+        "b",
+        FLOW
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n',
+    )
+    r = client.put("/boards/b/groups", json={"id": "back", "assignee": "", "repository": "api"})
+    assert r.status_code == 200 and [(g["id"], g["repository"], g["connected"]) for g in r.json()["groups"]] == [("back", "api", True)]
+    client.put("/boards/b/groups", json={"id": "front", "assignee": ""})
+    assert [(g["id"], g["repository"], g["connected"]) for g in client.get("/boards/b").json()["board"]["issues"]] == [
+        ("back", "api", True),
+        ("front", "app", False),
+    ]
+    assert client.put("/boards/b/groups", json={"id": "x", "repository": "web"}).status_code == 422
+    assert client.put("/boards/b/groups", json={"id": "x", "repository": "Deux mots"}).status_code == 422
 
 
 def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):

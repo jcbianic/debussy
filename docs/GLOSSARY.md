@@ -78,7 +78,8 @@ _Avoid_: Tick, tend
 
 **Extension**:
 An optional capability an instance turns on or off. It names the core, the core never names it, and removing it leaves Debussy
-whole.
+whole. The instance declares it (`[extensions.<name>]` in its `debussy.toml`); its package says it provides one (an entry point of the
+group `debussy.extensions`), and Debussy finds it there, at start (ADR 0057).
 _Avoid_: Module, plugin, integration
 
 **Instance**:
@@ -402,7 +403,8 @@ _Avoid_: Gauge (what draws it), health
 A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its orchestrator may change, and a brief), the **board** it sits on and its
 **type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), the **issue** it was **armed** from, if any (fixed), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
-what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
+what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
+`card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
@@ -617,8 +619,8 @@ are grouped in **columns**, what it takes to enter each (its **conditions**), wh
 cards carry: artifacts, decisions, journal kinds, an orchestrator), its **issue groups** (what a card may be armed from), how long a
 card may await the Director before it is **late** and which comes first between that wait and a failed orchestrator, its look (an icon
 and a colour, each among those Debussy knows, to tell it apart at a glance), its **master**, and the life cycle of its **lanes**
-(their states, and their **lane types**: the same grammar, one level up). A board has a **repository**, the one its
-cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
+(their states, and their **lane types**: the same grammar, one level up). A board has one or more **repositories**, its cards moving
+forward the **default** one first (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, the agent of the role `board-author`, from the template of that name) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
@@ -654,9 +656,9 @@ journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a s
 _Avoid_: Demand, ticket, task
 
 **Issue group**:
-Issues of a board's repository on GitHub, named in advance by their filters: their state (open, closed or both), whom they are
+Issues of one of a board's repositories on GitHub (the default one unless the group names another, ADR 0056), named in advance by their filters: their state (open, closed or both), whom they are
 assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this
-machine's, never in its file. A card is **armed** from one of their issues, one at a time. GitHub is read when the group is shown,
+machine's, never in its file; a group on a repository the file no longer declares is refused when read, never read on another. A card is **armed** from one of their issues, one at a time. GitHub is read when the group is shown,
 through the `gh` of the host, logged in there; Debussy keeps neither a token nor an issue (ADR 0029). French: *groupe d'issues*.
 _Avoid_: Intake, backlog, query, filter
 
@@ -667,10 +669,19 @@ not archived at most. French: *armer*.
 _Avoid_: Import, sync, Go, launch
 
 **Clone**:
-A git copy of a board's repository on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a path
-of that machine, kept in the ledger, not in the board's file), or made by Debussy in the instance's runtime (`<runtime>/clones/<id>`).
+A git copy of one of a board's repositories on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a
+path of that machine, kept in the ledger by repository, not in the board's file), or made by Debussy in the instance's runtime:
+`<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0056).
 French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
+
+**Repository**:
+A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),
+its `owner/name`, a **role** (what is found in it, one line, for the agents) and whether it is the board's default one. The **default
+repository** is the one a board's cards move forward first, its lanes' and the one meant when none is named: exactly one when the file declares
+any, else the instance's **Product**. The others are its **connected repositories**: a card's orchestrator is told where each one's clone is, and its diff reads the branch `card-<n>` in each clone that is there. The former `[board] repository = "owner/name"` is
+read as the default repository alone, and said to be migrated. French: *dépôt*, *dépôt par défaut*, *dépôt connecté*.
+_Avoid_: Project, module (a repository of the instance's Product is not a repository of a board's), source
 
 **Definition**:
 The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active

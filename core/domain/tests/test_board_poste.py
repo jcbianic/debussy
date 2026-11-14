@@ -60,7 +60,7 @@ def test_the_stub_of_a_post_s_board_is_three_lines_and_reads_as_the_model():
     text = poste.stub("Requêtes du Board Master de livraison")
     assert len(text.splitlines()) == 3 and 'model = "poste"' in text
     x = grammar.parse(text, agents={})
-    assert x.name == "Requêtes du Board Master de livraison" and x.master is None and x.repository == ""
+    assert x.name == "Requêtes du Board Master de livraison" and x.master is None and x.default_repository == ""
     assert [s.id for s in x.cards.states] == ["cadrage", "en-cours", "fait", "sans-suite"]
     assert x.cards.start == "cadrage" and [t.id for t in x.cards.types] == ["requete"]
     assert x.cards.types[0].orchestrator is None and x.icon == "inbox"

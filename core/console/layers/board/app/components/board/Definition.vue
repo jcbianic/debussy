@@ -25,7 +25,7 @@ defineEmits<{ save: []; reset: [] }>();
     <p class="board-definition__file"><code>{{ file.path }}</code> — {{ boardFileText(file) }}</p>
     <BaseNotice v-if="file.problem && file.status !== 'same'" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
     <form class="form-stack form-stack--start" @submit.prevent="$emit('save')">
-      <UTextarea v-model="draft" class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
+      <UTextarea v-model="draft" data-no-dictate class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-save-error">{{ failure }}</BaseNotice>
       <div class="board-definition__actions">
         <UButton type="submit" label="Enregistrer" icon="i-lucide-save" :loading="busy" :disabled="!dirty" data-test="board-save" />
@@ -34,7 +34,8 @@ defineEmits<{ save: []; reset: [] }>();
     </form>
     <details class="board-grammar">
       <summary>La grammaire d'un board</summary>
-      <pre>[board]                       name (requis), description, repository = "owner/name"   (sans : le Product)
+      <pre>[board]                       name (requis), description
+[[repositories]]              id (un mot), repository = "owner/name", role, default = true   (un seul par défaut ; sans : le Product)
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
                               master = "…"   (le poste de Board Master ; sans : board-master, celui du core)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)

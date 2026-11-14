@@ -17,6 +17,11 @@
 .rail[data-collapsed] .rail__link { justify-content: center; padding: 9px 0; }
 .rail__link:hover, .rail__link[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
 /* A group of entries (the instance's boards): a heading above its first entry, or a rule between two groups with no name. */
+.rail__group { display: flex; flex-direction: column; gap: 1px; }
+.rail__section { margin: 14px 10px 3px; font: 600 10.5px/1.2 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-rail-ink2); }
+.rail__group:first-child .rail__section { margin-top: 6px; }
+/* Folded, the header is a rule in the sidebar's ink; its words stay in the page for a screen reader, drawn at no size. */
+.rail[data-collapsed] .rail__section { height: 1px; margin: 10px 12px 6px; overflow: hidden; font-size: 0; background: var(--sk-rail-ink); }
 .rail__heading { margin: 10px 10px 2px; font: 600 10.5px/1.2 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-rail-ink2); }
 .rail__divider { height: 1px; margin: 6px 10px; border: 0; background: var(--sk-rail-ink2); opacity: .35; }
 /* A paused entry (a board held): dimmed, on one line, with its resume button beside it. */

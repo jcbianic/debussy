@@ -14,6 +14,15 @@ export const usePalette = () => useState("palette-open", () => false);
 /** The acts of the pages shown, by command id: each page's, while it is mounted (in the browser only: the server binds no key). */
 const usePageActs = () => useState<(() => Acts)[]>("page-acts", () => []);
 
+/** The acts of the extensions' commands, by command id: given by a layer's plugin, in the browser only, read again as they change. */
+const useExtensionActs = () => useState<(() => Acts)[]>("extension-acts", () => []);
+
+/** For an extension's console layer (its plugin): the acts of the commands it declares in its app config (`extensionCommands`); a command
+ * without an act now (`undefined`) is neither bound nor in the palette, as a page's. Once, the layer lives as long as the console. */
+export function provideExtensionActs(acts: () => Acts) {
+  if (import.meta.client) { const declared = useExtensionActs(); declared.value = [...declared.value, acts]; }
+}
+
 /** For a page: the acts of the commands its meta declares (`definePageMeta({ commands })`), by id, read again as they change; a command
  * without an act now (`undefined`) is neither bound nor in the palette. */
 export function useCommands(acts: () => Acts) {
@@ -30,16 +39,20 @@ export function useKeymap(o: { destinations: () => readonly Destination[]; acts:
   const route = useRoute();
   const routes = useRouter().getRoutes();
   const page = usePageActs();
+  const extension = useExtensionActs();
+  const declared = (useAppConfig().extensionCommands ?? []) as CommandSpec[];
   const go = (to: string) => void navigateTo(to);
   const bound = computed(() => keymap([
     ...pageCommands(route.meta.commands, Object.assign({}, ...page.value.map((a) => a()))),
     ...o.destinations().map((d) => goCommand(d, go)),
     ...consoleCommands(o.acts()),
+    ...extensionCommands(declared, Object.assign({}, ...extension.value.map((a) => a()))),
   ], o.chosen() ?? {}));
   const pages = [...new Set(routes.flatMap((r) => (r.meta.commands ? [r.meta.commands] : [])))];
   const catalogue = computed(() => keyCatalogue([
     ...o.destinations().map((d) => goCommand(d, go)),
     ...consoleSpecs(),
+    ...extensionSpecs(declared),
   ], pages, o.chosen() ?? {}));
   defineShortcuts(computed(() => shortcuts(bound.value)));
   provide(KEYBOARD, { bound, catalogue });

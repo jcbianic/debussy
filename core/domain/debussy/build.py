@@ -5,6 +5,7 @@ Debussy builds a brick.
     debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, lanes=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
+    debussy.extensions.report  # the extensions the instance declares, and how each loaded (`kernel.extension`)
     debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota, the one expected (`debussy.account`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
@@ -24,6 +25,7 @@ from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
+from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.queue import Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
@@ -35,7 +37,8 @@ class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
     both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `lanes`
     above the cards: a lane asks its board which state it may be born in; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
-    above them: the Claude Code account they run under, and its quota), and the instance they run for (`debussy.instance`: what runs, its versions, its subjects, its restart)."""
+    above them: the Claude Code account they run under, and its quota), and the instance they run for (`debussy.instance`: what runs, its versions, its subjects, its restart).
+    An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
 
     sessions: session.Sessions
     assignments: agent.Assignments
@@ -46,6 +49,8 @@ class Debussy:
     queue: Queue
     instance: instance.Keeper
     account: account.Accounts
+    settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
+    extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
 
     def ranking(self) -> session.Rank | None:
         """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by the function of the agent
@@ -151,7 +156,10 @@ def build(settings: Settings | None = None) -> Debussy:
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
-    keeper = instance.wire(ledger, s, sessions, assignments, queue_held=lambda: line.held())  # the line is wired below
+    extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
+    keeper = instance.wire(
+        ledger, s, sessions, assignments, queue_held=lambda: line.held(), extensions=lambda: extensions.report
+    )  # the line is wired below
     cards = card.wire(
         ledger,
         s,
@@ -165,7 +173,7 @@ def build(settings: Settings | None = None) -> Debussy:
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
     )  # the root reads the machine and the boards for it
-    return Debussy(
+    debussy = Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
@@ -175,7 +183,11 @@ def build(settings: Settings | None = None) -> Debussy:
         queue=line,
         instance=keeper,
         account=accounts,
+        settings=s,
+        extensions=extensions,
     )
+    extensions.load(s.instance, debussy)  # a declared extension absent or at fault is reported, never fatal
+    return debussy
 
 
 def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
