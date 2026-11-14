@@ -43,7 +43,7 @@ test("an agent with no conversation yet reads nothing; a message makes one born 
   assert.equal(await result.tell("air"), false);   // nothing to say: nothing is asked
   result.message.value = "Crée un agent";
   assert.equal(await result.tell("air"), true);
-  assert.deepEqual(gateway.to("POST /api/agents/air/conversations")[0]?.body, { text: "Crée un agent" });
+  assert.deepEqual(gateway.to("POST /api/agents/air/conversations")[0]?.body, { text: "Crée un agent", files: [] });
   assert.equal(result.message.value, "");
   assert.equal(result.selected.value, "talk-air");
   assert.equal(gateway.to("GET /api/sessions/s1").length > 0, true);
@@ -68,7 +68,7 @@ test("picking a conversation aims a message at it; begin aims at a new one, whos
   assert.deepEqual([result.selected.value, result.target.value, result.session.value, result.fresh.value], ["", { new: true }, null, true]);
   result.message.value = "autre";
   await result.tell("air");
-  assert.deepEqual(gateway.to("POST /api/agents/air/conversations")[0]?.body, { text: "autre", new: true });
+  assert.deepEqual(gateway.to("POST /api/agents/air/conversations")[0]?.body, { text: "autre", files: [], new: true });
   assert.deepEqual([result.fresh.value, result.selected.value], [false, "talk-air.3"]);
   await unmount();
 });
@@ -97,5 +97,17 @@ test("the Director is drawn with their name and image in an agent's conversation
   const chat = result.chat.value;
   assert.deepEqual(chat?.who?.director, director);
   assert.equal(directorVoice(chat?.who?.director).face, "/api/director/avatar");
+  await unmount();
+});
+
+test("a file may be told alone, in a conversation, and is dropped once sent", async () => {
+  const detail = agent([talk("talk-air", "s1")]);
+  gateway.on("POST /api/agents/air/conversations", () => ({ outcome: "resumed", session: "s1", name: "talk-air" }));
+  gateway.on("GET /api/sessions/s1", session("idle"));
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop));
+  result.files.value = [new File(["notes"], "n.txt")];
+  assert.equal(await result.tell("air"), true);
+  assert.deepEqual(gateway.to("POST /api/agents/air/conversations")[0]?.body, { text: "", files: [{ name: "n.txt", data: "bm90ZXM=" }] });
+  assert.deepEqual(result.files.value, []);
   await unmount();
 });

@@ -57,7 +57,7 @@ test("a message told to the orchestrator is sent, the field is emptied and the l
   assert.equal(result.data.value?.orchestrator, null);
   result.message.value = "Prépare le scope";
   assert.equal(await result.tell(), true);
-  assert.deepEqual(gateway.to("POST /api/lanes/1.8.0/tell")[0]?.body, { text: "Prépare le scope" });
+  assert.deepEqual(gateway.to("POST /api/lanes/1.8.0/tell")[0]?.body, { text: "Prépare le scope", files: [] });
   assert.equal(result.message.value, "");
   assert.equal((result.data.value?.orchestrator as { name: string } | null)?.name, "lane-1.8.0");
   await unmount();
@@ -72,5 +72,17 @@ test("a lane whose type declares no orchestrator refuses the message, and the re
   assert.equal(await result.tell(), false);
   assert.match(result.telling.failure.value, /ne donne pas d'orchestrateur/);
   assert.equal(result.message.value, "Bonjour");   // what was typed is kept
+  await unmount();
+});
+
+test("a file goes with the message to the orchestrator, alone if need be, and is dropped once sent", async () => {
+  gateway.on("GET /api/lanes/1.8.0", () => detail("scope"));
+  gateway.on("POST /api/lanes/1.8.0/tell", () => ({ outcome: "resumed", session: "s1", name: "lane-1.8.0", run: "", n: 1, why: "" }));
+  const { result, unmount } = await mountComposable(() => useLane(ref("1.8.0")));
+  await tick(0);
+  result.files.value = [new File(["notes"], "n.txt")];
+  assert.equal(await result.tell(), true);
+  assert.deepEqual(gateway.to("POST /api/lanes/1.8.0/tell")[0]?.body, { text: "", files: [{ name: "n.txt", data: "bm90ZXM=" }] });
+  assert.deepEqual(result.files.value, []);
   await unmount();
 });

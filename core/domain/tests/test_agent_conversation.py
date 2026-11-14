@@ -113,3 +113,16 @@ def test_an_agent_whose_file_does_not_write_conversation_is_refused_and_says_so_
 def test_conversation_must_be_a_boolean(world):
     declare(world, conversation='conversation = "yes"\n')
     assert ".conversation" in world.assignments.agent("air").agent.error
+
+
+def test_a_conversation_takes_files_and_a_message_may_be_only_files(world):
+    from debussy.session import Attachment
+
+    declare(world)
+    told = world.assignments.converse("air", "", DIRECTOR, files=[Attachment(name="n.txt", data=b"notes")])
+    [view] = world.sessions.get(told.session).messages[-1].files
+    assert world.sessions.attachment(told.session, view.name).read_bytes() == b"notes"
+    again = world.assignments.converse("air", "et ceci", DIRECTOR, files=[Attachment(name="m.txt", data=b"autre")])
+    assert again.session == told.session
+    assert [f.name.endswith("m.txt") for f in world.sessions.get(told.session).messages[-1].files] == [True]
+    assert refusal(lambda: world.assignments.converse("air", " ", DIRECTOR))[0].value == "invalid"

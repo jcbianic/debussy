@@ -40,10 +40,12 @@ from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.instance import SHOWN
+from debussy_gateway.session import Upload
 
 
 class Talk(BaseModel):
-    text: str
+    text: str = ""
+    files: list[Upload] = []
     conversation: str = ""
     new: bool = False
 
@@ -88,7 +90,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk) -> Told:
-        return bricks().assignments.converse(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
+        return bricks().assignments.converse(
+            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+        )
 
     @r.post("/agents/{id}/proposals/{n}/accept", response_model=AgentProposal)
     def accept_proposal(id: str, n: int) -> AgentProposal:

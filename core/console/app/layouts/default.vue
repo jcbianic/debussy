@@ -13,6 +13,7 @@ const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each 
   { id: "operation", label: "Opération", items: [...operationNav.map((b) => b.value), INSTANCE_MASTER_NAV] },
 ]);
 
+provide(MENTIONS, useMentions());   // what every composer suggests after `@` (agents) and `#` (cards)
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();

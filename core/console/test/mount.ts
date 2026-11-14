@@ -1,7 +1,7 @@
 // Mounts a presenter in the test DOM: its props in; what it draws, and the events it emits, out. Its props stay reactive (`set`).
-import { createApp, h, nextTick, reactive, type Component } from "vue";
+import { createApp, h, nextTick, reactive, type Component, type InjectionKey } from "vue";
 
-export async function mount(component: Component, props: Record<string, unknown> = {}, slots?: Record<string, () => unknown>) {
+export async function mount(component: Component, props: Record<string, unknown> = {}, slots?: Record<string, () => unknown>, provided: [InjectionKey<never> | symbol, unknown][] = []) {
   const emitted: Record<string, unknown[][]> = {};
   const listen = (e: string) => [`on${e[0]!.toUpperCase()}${e.slice(1)}`, (...args: unknown[]) => (emitted[e] ??= []).push(args)];
   const listeners = Object.fromEntries(((component as { emits?: string[] }).emits ?? []).map(listen));
@@ -9,6 +9,7 @@ export async function mount(component: Component, props: Record<string, unknown>
   const el = document.createElement("div");
   document.body.append(el);
   const app = createApp({ render: () => h(component, { ...listeners, ...state }, slots as never) });
+  for (const [key, value] of provided) app.provide(key as symbol, value);
   app.mount(el);
   await nextTick();
   return {

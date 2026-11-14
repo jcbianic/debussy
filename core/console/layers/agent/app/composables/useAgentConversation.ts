@@ -8,6 +8,7 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const api = useAssignmentsApi();
   const open = ref(false);
   const message = ref("");
+  const files = ref<File[]>([]);
   const picked = ref("");   // a conversation's name; "": the agent's default
   const fresh = ref(false);   // a new conversation being begun
   const telling = useAct();
@@ -39,13 +40,13 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const begin = () => { fresh.value = true; };
   /** Say what is written to the conversation aimed at, then read the agent again: a conversation born by it is the one shown. */
   const tell = async (id_: string): Promise<boolean> => {
-    if (!message.value.trim()) return false;
-    if (!(await telling.run(() => api.talk(id_, message.value, target.value)))) return false;
-    message.value = "";
+    if (!message.value.trim() && !files.value.length) return false;
+    if (!(await telling.run(async () => api.talk(id_, message.value, target.value, await Promise.all(files.value.map(toUpload)))))) return false;
+    message.value = ""; files.value = [];
     await reload();
     if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
     await read.refresh();
     return true;
   };
-  return { open, message, fresh, conversations, selected, session, target, telling, chat, pick, begin, tell };
+  return { open, message, files, fresh, conversations, selected, session, target, telling, chat, pick, begin, tell };
 }

@@ -111,6 +111,8 @@ def test_a_lane_is_told_and_says_where_it_is_and_its_page_shows_its_orchestrator
     assert client.get("/lanes/1.8.0").json()["orchestrator"] is None
     told = client.post("/lanes/1.8.0/tell", json={"text": "Prépare le scope"})
     assert told.status_code == 200 and told.json()["name"] == "lane-1.8.0"
+    sent = client.post("/lanes/1.8.0/tell", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]})
+    assert sent.status_code == 200  # a file alone is a message
     page = client.get("/lanes/1.8.0").json()
     assert page["orchestrator"]["name"] == "lane-1.8.0" and [s["name"] for s in page["sessions"]] == ["lane-1.8.0"]
     said = client.post("/lanes/1.8.0/progress", json={"text": "Le scope est posé"})
