@@ -5,7 +5,7 @@ import type { About } from "../../utils/instance.ts";
 import Rail from "./Rail.vue";
 
 const about: About = {
-  debussy: "0.1.0", checkout: "/home/me/src/debussy", commit: "4853a38", runtime: "/home/me/.local/state/debussy/demo", dev: null, updatable: true,
+  debussy: "0.1.0", checkout: "/home/me/src/debussy", commit: "4853a38", runtime: "/home/me/.local/state/debussy/demo", dev: null, updatable: true, extensions: [],
   instance: { folder: "/home/me/src/demo", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 } },
 };
 

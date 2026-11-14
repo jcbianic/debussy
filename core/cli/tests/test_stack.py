@@ -1,3 +1,4 @@
+import os
 import shutil
 import signal
 import socket
@@ -61,6 +62,46 @@ def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
     (c / "node_modules" / "x").mkdir()  # what is not a source does not count
     (c / ".nuxt").mkdir()
     assert stack.sources_key(c) == stack.sources_key(c)
+
+
+def with_layer(tmp_path, files=None):
+    """A site that builds with the console layer of an extension turned on, a folder outside the console's sources."""
+    layer = tmp_path / "ext" / "console"
+    layer.mkdir(parents=True)
+    for name, text in (files or {"nuxt.config.ts": "export default {}"}).items():
+        (layer / name).write_text(text)
+    return replace(settings(tmp_path), layers=(layer,)), layer
+
+
+def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s, layer = with_layer(tmp_path)
+    assert [x.name for x in stack.prepare_steps(s)] == ["build"]  # turning an extension on rebuilds
+    [build] = stack.prepare_steps(s)
+    assert build.env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151", stack.LAYERS: str(layer)}
+    assert build.marker == (c / ".output" / ".core-url", f"http://127.0.0.1:3151 {stack.sources_key(c, s.layers)}")
+    [dev] = [x for x in stack.commands(s, dev=True) if x.name == "console"]
+    assert dev.env[stack.LAYERS] == str(layer)
+    [nxt] = stack.next_console_steps(s)
+    assert nxt.env[stack.LAYERS] == str(layer) and nxt.env["CONSOLE_OUTPUT_DIR"]
+
+
+def test_a_layer_of_an_extension_turned_off_leaves_the_build_as_it_was(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s = settings(tmp_path)
+    assert stack.prepare_steps(s) == [] and stack.LAYERS not in stack.prepare_steps(s, build=True)[0].env
+    assert stack.sources_key(c) == stack.sources_key(c, ())
+
+
+def test_the_key_of_the_sources_follows_the_layers_files_and_their_place(tmp_path):
+    c = console(tmp_path)
+    one, layer = with_layer(tmp_path)
+    before = stack.sources_key(c, one.layers)
+    (layer / "plugin.ts").write_text("export default 1")  # a change in the extension's layer is a change of the sources
+    assert stack.sources_key(c, one.layers) != before != stack.sources_key(c)
+    other = tmp_path / "other"
+    other.mkdir()
+    assert stack.sources_key(c, (layer, other)) != stack.sources_key(c, (other, layer))
 
 
 def test_dependencies_from_another_lockfile_are_installed_again(tmp_path):
@@ -563,3 +604,64 @@ def test_switching_puts_the_console_built_aside_in_place_of_the_one_that_served(
 
 def test_nuxt_builds_where_it_is_told():
     assert "process.env.CONSOLE_OUTPUT_DIR" in (Path(stack.__file__).resolve().parents[2] / "console" / "nuxt.config.ts").read_text()
+
+
+# ---- the services of a start that was lost
+
+
+def test_listeners_finds_the_process_that_listens_on_a_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        assert os.getpid() in stack.listeners(sock.getsockname()[1])
+
+
+def test_nobody_is_found_on_a_port_nothing_listens_on():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    assert stack.listeners(port) == []
+
+
+def fake_proc(tmp_path, s, *, runtime=None, cwd=None):
+    """/proc as `orphans` reads it: pid 10 listens on the gateway port with `runtime` in its environment, pid 20 on the console's, in `cwd`."""
+    proc = tmp_path / "proc"
+    (proc / "10").mkdir(parents=True)
+    (proc / "10" / "environ").write_text(f"A=1\0DEBUSSY_RUNTIME={runtime or s.runtime}\0")
+    (proc / "20").mkdir()
+    (proc / "20" / "cwd").symlink_to(cwd or s.console_dir)
+    return proc
+
+
+def owners_of(s):
+    return lambda port: {s.gateway_port: [10], s.console_port: [20]}.get(port, [])
+
+
+def test_the_orphans_are_the_gateway_of_this_runtime_and_the_console_of_this_site(tmp_path):
+    s = settings(tmp_path)
+    assert stack.orphans(s, owners=owners_of(s), proc=fake_proc(tmp_path, s)) == [10, 20]
+
+
+def test_what_else_listens_on_those_ports_is_left_alone(tmp_path):
+    s = settings(tmp_path)
+    proc = fake_proc(tmp_path, s, runtime="/elsewhere", cwd=tmp_path)
+    assert stack.orphans(s, owners=owners_of(s), proc=proc) == []
+
+
+def test_reap_stops_the_orphans_by_their_process_group(tmp_path):
+    s, h, gone = settings(tmp_path), Host(alive={10, 20}), [10, 20]
+
+    def kill(pid, sig):
+        h.kill(pid, sig)
+
+    assert stack.reap(s, find=lambda _: [p for p in gone if p in h.alive], kill=kill, sleep=h.sleep) == [10, 20]
+    assert h.signals == [(10, signal.SIGTERM), (20, signal.SIGTERM)]
+
+
+def test_reap_kills_what_resists_and_does_nothing_without_orphans(tmp_path):
+    s, h = settings(tmp_path), Host(alive={10}, obeys=False)
+    clock = lambda: h.t  # noqa: E731
+    stack.reap(s, find=lambda _: [10], kill=h.kill, clock=clock, sleep=h.sleep, timeout=1)
+    assert h.signals == [(10, signal.SIGTERM), (10, signal.SIGKILL)]
+    h.signals.clear()
+    assert stack.reap(s, find=lambda _: [], kill=h.kill, sleep=h.sleep) == [] and h.signals == []

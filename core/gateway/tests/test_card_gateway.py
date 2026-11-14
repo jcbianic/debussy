@@ -505,3 +505,23 @@ def test_the_card_view_says_who_made_each_artifact(client, world, tmp_path):
     world.cards.deposit("1", "demo", f)
     shelf = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "demo")
     assert [(a["actor"], a["actor_kind"]) for v in shelf["versions"] for a in v["deposits"]] == [("director", "director")]
+
+
+def test_a_card_is_put_aside_and_resumed_as_the_director(client, world):
+    world.add_board("self", "todo")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    assert client.post("/cards/1/pause", json={"reason": "le temps de réfléchir"}).status_code == 200
+    activity = client.get("/cards/1").json()["activity"]
+    assert (activity["word"], activity["paused_reason"]) == ("paused", "le temps de réfléchir") and activity["paused_since"]
+    assert client.post("/cards/1/pause").status_code == 200  # a reason is optional, a second pause changes nothing
+    assert client.post("/cards/1/resume").status_code == 200
+    assert client.get("/cards/1").json()["activity"]["paused_since"] == ""
+    assert [x["kind"] for x in client.get("/cards/1").json()["journal"][-2:]] == ["paused", "resumed"]
+
+
+def test_pausing_a_card_unknown_or_archived_answers_404_and_409(client, world):
+    world.add_board("self", "todo")
+    assert client.post("/cards/9/pause").status_code == 404 and client.post("/cards/9/resume").status_code == 404
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    client.post("/cards/1/archive")
+    assert client.post("/cards/1/pause").status_code == 409 and client.post("/cards/1/resume").status_code == 409

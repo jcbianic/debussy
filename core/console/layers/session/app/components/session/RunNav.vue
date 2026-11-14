@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// The run navigation, which stays simple whatever the volume. Up to FLAT_MAX runs: a strip of segments (number, duration, cost). Beyond:
-// a bar of fixed size: previous / next, the current run (« run 14 / 20 ») which opens the list of every run, and a timeline with a tick
-// per run. A click on a run emits `jump`.
+// The run navigation: one bar of fixed size whatever the volume: previous / next, the current run (« run 14 / 20 ») which opens the list
+// of every run, and, for a long thread alone, a timeline with a tick per run. A click on a run emits `jump`.
 import type { ChatRun } from "../../utils/chat";
 
 const props = defineProps<{ runs: ChatRun[]; current: number; now: number }>();
 const emit = defineEmits<{ jump: [n: number] }>();
-const compact = computed(() => isCompact(props.runs.length));
+const ticks = computed(() => ticksShown(props.runs.length));
 const open = ref(false);
 const root = ref<HTMLElement>();
 const list = ref<HTMLElement>();
@@ -21,31 +20,22 @@ onMounted(() => { document.addEventListener("click", outside); onBeforeUnmount((
 
 <template>
   <div v-if="runs.length" ref="root" class="runnav" data-test="runnav" @keydown.esc="open = false">
-    <ol v-if="!compact" class="runnav__strip" aria-label="Runs">
-      <li v-for="r in runs" :key="r.id">
-        <button type="button" :aria-current="current === r.n ? 'true' : undefined" :data-live="r.live || undefined" @click="emit('jump', r.n)">
-          <b>run {{ r.n }}</b><small class="num">{{ duration(r.start, r.end, now) }} · {{ price(r) }}</small>
-        </button>
-      </li>
-    </ol>
-    <template v-else>
-      <div class="runnav__bar">
-        <button type="button" class="runnav__step" aria-label="Run précédent" :disabled="current <= 1" @click="step(-1)"><UIcon name="i-lucide-chevron-left" class="icon-m" /></button>
-        <button type="button" class="runnav__now" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open">
-          <b>run {{ current }}</b><span class="num">/ {{ runs.length }}</span><UIcon name="i-lucide-chevrons-up-down" class="icon-s" />
-        </button>
-        <button type="button" class="runnav__step" aria-label="Run suivant" :disabled="current >= runs.length" @click="step(1)"><UIcon name="i-lucide-chevron-right" class="icon-m" /></button>
-        <ol class="runnav__ticks" aria-label="Frise des runs">
-          <li v-for="r in runs" :key="r.id">
-            <button type="button" :aria-current="current === r.n ? 'true' : undefined" :data-live="r.live || undefined" :title="`run ${r.n} · ${duration(r.start, r.end, now)} · ${price(r)}`" @click="emit('jump', r.n)"><i /></button>
-          </li>
-        </ol>
-      </div>
-      <div v-if="open" ref="list" class="runnav__list" role="listbox" aria-label="Tous les runs">
-        <button v-for="r in [...runs].reverse()" :key="r.id" type="button" role="option" :aria-selected="current === r.n" :aria-current="current === r.n ? 'true' : undefined" @click="pick(r.n)">
-          <b class="num">{{ r.n }}</b><span class="runnav__ask">{{ asked(r) }}</span><small class="num">{{ duration(r.start, r.end, now) }} · {{ price(r) }}</small>
-        </button>
-      </div>
-    </template>
+    <div class="runnav__bar">
+      <button type="button" class="runnav__step" aria-label="Run précédent" :disabled="current <= 1" @click="step(-1)"><UIcon name="i-lucide-chevron-left" class="icon-m" /></button>
+      <button type="button" class="runnav__now" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open">
+        <b>run {{ current }}</b><span class="num">/ {{ runs.length }}</span><UIcon name="i-lucide-chevrons-up-down" class="icon-s" />
+      </button>
+      <button type="button" class="runnav__step" aria-label="Run suivant" :disabled="current >= runs.length" @click="step(1)"><UIcon name="i-lucide-chevron-right" class="icon-m" /></button>
+      <ol v-if="ticks" class="runnav__ticks" aria-label="Frise des runs">
+        <li v-for="r in runs" :key="r.id">
+          <button type="button" :aria-current="current === r.n ? 'true' : undefined" :data-live="r.live || undefined" :title="`run ${r.n} · ${duration(r.start, r.end, now)} · ${price(r)}`" @click="emit('jump', r.n)"><i /></button>
+        </li>
+      </ol>
+    </div>
+    <div v-if="open" ref="list" class="runnav__list" role="listbox" aria-label="Tous les runs">
+      <button v-for="r in [...runs].reverse()" :key="r.id" type="button" role="option" :aria-selected="current === r.n" :aria-current="current === r.n ? 'true' : undefined" @click="pick(r.n)">
+        <b class="num">{{ r.n }}</b><span class="runnav__ask">{{ asked(r) }}</span><small class="num">{{ duration(r.start, r.end, now) }} · {{ price(r) }}</small>
+      </button>
+    </div>
   </div>
 </template>

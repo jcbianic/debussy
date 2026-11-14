@@ -700,3 +700,34 @@ def test_the_orchestrator_of_another_card_cannot_review(world, cli):
     card_branch(world, "2")
     mine = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "review", "--id", "2", "--path", "a.py", "--line", "2", "x", env=mine).exit_code == 3
+
+
+def test_pause_puts_a_card_aside_and_resume_takes_it_back(cli):
+    cli("card", "create", "--title", "Le tableau", "--state", "cadrage")
+    r = cli("card", "pause", "--id", "1", "--reason", "to think")
+    assert r.exit_code == 0 and r.output.strip() == "paused 1 « Le tableau »"
+    shown = cli("card", "show", "--id", "1").output
+    assert "activity paused since 2026-" in shown and "to think" in shown  # the word, then when and why
+    assert json.loads(cli("card", "show", "--id", "1", "--json").output)["activity"]["paused_reason"] == "to think"
+    r = cli("card", "resume", "--id", "1")
+    assert r.exit_code == 0 and r.output.strip() == "resumed 1 « Le tableau »"
+    assert "paused 2026-" not in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "pause", "--id", "1", "--json").output)["id"] == 1
+
+
+def test_pause_and_resume_exit_codes(cli):
+    assert cli("card", "pause").exit_code == 2 and cli("card", "resume").exit_code == 2  # no --id
+    assert cli("card", "pause", "--id", "7").exit_code == 1 and cli("card", "resume", "--id", "7").exit_code == 1
+    cli("card", "create", "--title", "Le tableau", "--state", "cadrage")
+    cli("card", "archive", "--id", "1")
+    assert cli("card", "pause", "--id", "1").exit_code == 3 and cli("card", "resume", "--id", "1").exit_code == 3
+
+
+def test_a_session_cannot_pause_or_resume_a_card_the_director_alone_can(world, cli):
+    cli("card", "create", "--title", "T", "--state", "cadrage")
+    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
+    r = cli("card", "pause", "--id", "1", env=mine)  # its own card's session included
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output and "Directeur" in r.output
+    cli("card", "pause", "--id", "1")
+    assert cli("card", "resume", "--id", "1", env=mine).exit_code == 3
+    assert "activity paused" in cli("card", "show", "--id", "1").output  # nothing changed

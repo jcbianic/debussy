@@ -6,7 +6,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import zlib from "node:zlib";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { cleanEnv } from "./env.mjs";
@@ -50,7 +50,8 @@ before(async () => {
   mkdirSync(instance);
   // It chooses one shortcut of the console (ADR 0031): « g d » goes to its page, in place of « g i ».
   writeFileSync(join(instance, "debussy.toml"),
-    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[shortcuts]\ngo.instance = "g d"\n');
+    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[extensions.probe]\n\n[shortcuts]\ngo.instance = "g d"\n');
+  // It turns on an extension, « probe » (e2e/probe: a fake one that brings a console layer): its package is « installed » by the PYTHONPATH below.
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
@@ -68,7 +69,7 @@ before(async () => {
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...cleanEnv(process.env), DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
-    DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
+    DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
@@ -128,13 +129,14 @@ test("the console opens to the Director's key alone: the link `debussy start` pr
   await page.locator("[data-test=director-door]").waitFor();
   assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
   await page.goto(`${BASE}/login#${key}`);
-  await page.waitForURL(/\/observability\/sessions$/);   // the link, its key with it, left for the home
+  await page.waitForURL(`${BASE}/`);   // the link, its key with it, left for the home
   const kept = (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-"));
   assert.ok(kept && kept.value !== key, "the browser keeps a session, not the key, in a cookie no script reads");
   assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
 });
 
 test("a session over, the console goes back to its door, and the key given there leads back to the page", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=capacity]").waitFor();
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });   // as a day ends
@@ -185,8 +187,20 @@ test("the old address of the sessions redirects, its query with it, and so does 
   errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
-test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
+test("the home page is a placeholder: it reads nothing, redirects nowhere, and the brand leads back to it", async () => {
   await page.goto(BASE);
+  await page.getByText("L'accueil viendra.").waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");   // no redirection to the Sessions any more
+  assert.equal(await page.locator("#rail nav a[aria-current=page]").count(), 0);   // no entry of the sidebar is its own
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.locator("#rail [data-test=brand]").click();
+  await page.waitForURL(`${BASE}/`);
+  await page.getByText("L'accueil viendra.").waitFor();
+});
+
+test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
@@ -297,7 +311,7 @@ test("folded, the sidebar keeps its section headers in the page, drawn as a rule
 });
 
 test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   const r = row("demo");
   await r.waitFor();
   const text = await r.innerText();
@@ -337,7 +351,7 @@ test("a sub-session is under its owner, which unfolds; flat, it says whose it is
   const woken = async () => { const d = await (await gateway(`/sessions/demo`)).json(); return d.runs.length === 2 && d.session.status === "done"; };
   for (let i = 0; i < 100 && !(await woken()); i++) await new Promise((ok) => setTimeout(ok, 200));
   assert.ok(await woken(), "demo is woken by the end of its sub-session");
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   const owner = row("demo");
   await owner.waitFor();
   assert.equal(await page.locator("[data-test=session-row]").count(), 1);   // a root alone, folded: it says how many sub-sessions it has
@@ -369,7 +383,7 @@ test("the rail filters the table by a status, and the headers sort it", async ()
   await page.waitForURL(/sort=name&asc=1/);
   await page.getByRole("button", { name: "Nom", exact: true }).click();
   await page.waitForURL((u) => u.search.includes("sort=name") && !u.search.includes("asc="));
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
 });
 
 test("a message sent from the detail page is answered by a new run", async () => {
@@ -407,10 +421,11 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   await page.locator("[data-test=runnav]").waitFor();
   await hydrated();   // the bar is drawn by the server: a click before the page is hydrated does nothing
   const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
-  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 3");   // the bottom is the last run
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 3");   // the bottom is the last run
   assert.ok(await gap() < 40, "the latest message is at the bottom");
-  await page.locator("[data-test=runnav]").getByRole("button", { name: /run 1/ }).click();
-  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 1");
+  await page.locator("[data-test=runnav] .runnav__now").click();
+  await page.locator("[data-test=runnav] [role=option]").last().click();   // the list is newest first: the last is run 1
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 1");
 });
 
 test("the rail says where the session works, how full its context is, its permissions and its skills", async () => {
@@ -691,7 +706,7 @@ test("the skin remembered before the split is read as the palette and the style 
 });
 
 test("a session created without a name gets one, with the chosen model and effort", async () => {
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=new-session]");
   await page.fill("textarea", "sans nom");
   await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
@@ -705,7 +720,7 @@ test("a session created without a name gets one, with the chosen model and effor
 
 test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
   await page.setViewportSize({ width: 1800, height: 900 });   // the rail takes its share: the tree is wide enough for the panel beside it
-  await page.goto(BASE);
+  await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=new-session]");
   await page.fill("textarea", "Pilote.\nDELEGATE name=sous-a title=Partie A : le store role=writer brief=Écris la partie A : le store, avec ses tests.\nMerci.");
   await page.getByText("Plus d'options").click();
@@ -913,18 +928,19 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
-  assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
-  const clamp = page.locator("[data-test=card-brief]");   // markdown, held to a fixed height, unfolded by its button
-  assert.equal(await clamp.locator("h4", { hasText: "Détails" }).count(), 1);
-  assert.equal(await clamp.locator("li strong").count(), 10);
-  const folded = (await clamp.locator(".clamp__box").boundingBox()).height;
-  assert.ok(folded < 200);
+  const toggle = page.locator("[data-test=card-brief-toggle]");   // folded to a line by default, kept for the viewer
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
+  assert.match(await toggle.innerText(), /Description\s+Une page qui liste les cartes\./);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-1-folded.png") });   // for a demo, not a check
-  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Tout afficher" }).click();
-  assert.ok((await clamp.locator(".clamp__box").boundingBox()).height > folded + 100);
+  await toggle.click();
+  const brief = page.locator("[data-test=card-brief]");
+  assert.match(await brief.innerText(), /Une page qui liste les cartes\.\nEt une autre/);
+  assert.equal(await brief.locator("h4", { hasText: "Détails" }).count(), 1);
+  assert.equal(await brief.locator("li strong").count(), 10);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-2-unfolded.png") });
-  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Réduire" }).click();
-  assert.equal((await clamp.locator(".clamp__box").boundingBox()).height, folded);
+  await toggle.click();
+  assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
@@ -1788,6 +1804,9 @@ test("a board's issue group is set on its configuration, not in its file", async
 
 test("a card is armed from one issue of the group, seen before it is armed; it keeps the issue, which then shows its card", async () => {
   await page.goto(`${BASE}/boards/produit`);
+  await page.locator("[data-test=board-state-framing] [data-test=board-arm]").waitFor();   // under « Nouvelle carte », in the birth state, not in the header
+  assert.equal(await page.locator("[data-test=board-arm]").count(), 1);
+  assert.equal(await page.locator("[data-test=board-new-card] + [data-test=board-arm]").count(), 1);
   await page.click("[data-test=board-arm]");
   const issue = (title) => page.locator("[data-test=board-arm-issue]", { hasText: title });
   await issue("Le tableau des issues").waitFor();   // read on GitHub when the dialog opens
@@ -1811,6 +1830,7 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   const card = page.url().split("/").at(-1);
   assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");
   assert.equal(await page.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
+  await page.locator("[data-test=card-brief-toggle]").click();   // the description is folded by default
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
   await page.goto(`${BASE}/boards/produit`);
   await page.click("[data-test=board-arm]");
@@ -2893,8 +2913,8 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
     assert.ok(m.scroll <= m.window, `${width}×${height}: the page is ${m.scroll} px tall in a window of ${m.window}`);
     assert.ok(m.thread.scrollHeight > m.thread.clientHeight, `${width}×${height}: the thread does not scroll by itself`);
     assert.ok(m.tell <= m.window, `${width}×${height}: the composer ends at ${m.tell}, out of the window`);
-    // The brief unfolded scrolls by itself, and does not push the composer out.
-    const toggle = page.locator("[data-test=card-brief] [data-test=clamp-toggle]");
+    // The brief unfolded does not push the composer out.
+    const toggle = page.locator("[data-test=card-brief-toggle]");
     if (await toggle.count()) {
       await toggle.click();
       const open = await measure();
@@ -3313,6 +3333,34 @@ test("on an 800 px window the composer's area grows with the lines typed", async
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
+
+test("an extension's console layer is in the build, attaches to the text fields by delegation, writes in them, and adds its command to the keyboard", async () => {
+  const probe = page.locator("[data-test=probe-button]");
+  const typed = async (selector, shown) => {   // a field of Nuxt UI, focused: the layer's button comes near it and writes in it
+    await page.goto(`${BASE}/instance/shortcuts`);
+    await hydrated();
+    await page.locator(selector).first().focus();
+    await probe.waitFor();
+    await probe.click();   // its pointer down does not take the focus: the field is still the one that is active
+    assert.equal(await page.locator(selector).first().inputValue(), shown);
+    await page.keyboard.type("+");   // the binding followed (v-model): were it stale, the next render would put back the old text
+    assert.equal(await page.locator(selector).first().inputValue(), `${shown}+`);
+  };
+  await typed("[data-test=shortcuts-ask]", "sonde");   // a UTextarea
+  assert.equal(await page.getByRole("button", { name: "Ouvrir la session" }).isDisabled(), false);   // the text counts as typed
+  await typed("[data-test=\"shortcut-field-go.sessions\"]", "sonde");   // a UInput
+  await page.locator("h1.page-title").click();
+  await probe.waitFor({ state: "detached" });   // the focus left the field: no button, no listener acting
+  // the layer's command is in the keyboard: chosen by id, listed in the palette and in the Raccourcis page, and writes in the active field
+  assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /sonde/);
+  const empty = page.locator("[data-test=\"shortcut-field-go.instance\"]");
+  await empty.fill("");
+  await page.keyboard.press("Control+Shift+U");   // the chord acts while a field is typed in
+  assert.equal(await empty.inputValue(), "sonde");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();   // in the palette (the page already lists it)
+  await page.keyboard.press("Escape");
+});
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
