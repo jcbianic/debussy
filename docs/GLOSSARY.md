@@ -450,8 +450,9 @@ French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
 
 **Journal**:
-The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
-card. A decision taken is a line of it, with its data; an artifact deposited is a line of it too, thin (its type, its **place**),
+The ordered, append-only list of what happened to a thing of Debussy (a card, a lane, a board, the instance), each line typed and
+signed by who declared it; the only truth about what it belongs to. Every journal has the same shape: what owns one writes in it by
+its own rules, and the journal knows none of them. A card's journal is the richest: a decision taken is a line of it, with its data; an artifact deposited is a line of it too, thin (its type, its **place**),
 whose content is a row of the artifacts' table at that same place (ADR 0060). Its **kinds** are the core's (created, renamed, state,
 archived, unarchived, artifact, decision, reply, progress), written by its verbs, and those its card type declares (a phase, a question…),
 written through one verb, by the authors the type allows (ADR 0022, 0023, 0025). A kind may **answer** another (`answers`): a line of the
