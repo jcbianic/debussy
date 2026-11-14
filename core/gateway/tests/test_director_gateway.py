@@ -29,6 +29,8 @@ def test_without_a_session_every_route_but_health_and_director_answers_401(door)
         ("post", "/sessions"),
         ("get", "/sessions/ceilings"),
         ("put", "/sessions/ceilings"),
+        ("post", "/cards/1/pause"),
+        ("post", "/cards/1/resume"),
         ("get", "/queue/jobs"),
         ("get", "/queue/jobs/1/output"),
         ("post", "/queue/jobs/1/cancel"),
