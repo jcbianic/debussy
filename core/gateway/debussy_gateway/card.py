@@ -30,6 +30,8 @@ POST   /cards/{id}/title                        {title}  its title becomes `titl
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
+POST   /cards/{id}/pause                        {reason?}  put aside: nothing started or told for it until it resumes; 409 on an archived card
+POST   /cards/{id}/resume                       back at work: its orchestrator told what was kept, in one message; 409 on an archived card
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
 POST   /cards/{id}/comments                     {artifact, text, validated} or a list of them: comments on captures of it (a verdict is the Director's), told once
 POST   /cards/{id}/review                       {path, line, side?, text} or a list of them  comments on lines of the diff of its branch, a
@@ -220,6 +222,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/archive", response_model=CardView)
     def archive_card(id: str, body: CardWhy | None = None) -> CardView:
         return bricks().cards.archive(id, DIRECTOR, body.reason if body else "")
+
+    @r.post("/{id}/pause", response_model=CardView)
+    def pause_card(id: str, body: CardWhy | None = None) -> CardView:
+        return bricks().cards.pause(id, DIRECTOR, body.reason if body else "")
+
+    @r.post("/{id}/resume", response_model=CardView)
+    def resume_card(id: str) -> CardView:
+        return bricks().cards.resume(id, DIRECTOR)
 
     @r.post("/{id}/unarchive", response_model=CardView)
     def unarchive_card(id: str, body: CardWhy | None = None) -> CardView:
