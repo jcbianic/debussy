@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from debussy.host import Host, Reading, wire
-from debussy.host.model import history, level, measures, worst
+from debussy.host import Host, HostView, Reading, wire
 from debussy.host.probe import command, read
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -60,6 +60,22 @@ def host_on(clock: Clock, machine: Reading = MACHINE) -> tuple[Host, list[str]]:
     return Host(open_ledger(":memory:"), probe, clock=clock), reads
 
 
+def judged(r: Reading) -> HostView:
+    """What Host says now of a machine that reads `r`."""
+    return Host(open_ledger(":memory:"), lambda when: replace(r, at=when)).now()
+
+
+def sampled(readings: dict[float, Reading], now: float) -> Host:
+    """A Host that recorded a sample at each of the minutes `readings` names, its clock then at `now`."""
+    clock = Clock()
+    host = Host(open_ledger(":memory:"), lambda when: replace(readings[clock.minutes], at=when), clock=clock)
+    for m in sorted(readings):
+        clock.minutes = m
+        host.sample()
+    clock.minutes = now
+    return host
+
+
 # ------------------------------------------------------------------------------------------------------------------ the measures
 
 
@@ -78,16 +94,27 @@ def test_now_reads_the_machine_and_judges_each_measure():
 
 
 def test_the_cpu_is_the_higher_of_the_load_per_core_and_the_pressure():
-    [cpu] = [m for m in measures(Reading(at="", cores=4, load=1.0, cpu_wait=60.0)) if m.key == "cpu"]
+    [cpu] = [m for m in judged(Reading(at="", cores=4, load=1.0, cpu_wait=60.0)).measures if m.key == "cpu"]
     assert (cpu.pct, cpu.level) == (60.0, "warn")
-    [cpu] = measures(Reading(at="", cores=4, load=4.0))
+    [cpu] = judged(Reading(at="", cores=4, load=4.0)).measures
     assert (cpu.pct, cpu.level) == (100.0, "bad")
 
 
 def test_a_measure_that_cannot_be_read_is_left_out_never_a_zero():
-    assert measures(Reading(at="", cores=4)) == []
-    assert [m.key for m in measures(Reading(at="", cores=4, load=0.5, swap_total=None, swap_used=None))] == ["cpu"]
-    assert worst([]) == "ok"
+    nothing = judged(Reading(at="", cores=4))
+    assert (nothing.measures, nothing.level) == ([], "ok")
+    assert [m.key for m in judged(Reading(at="", cores=4, load=0.5, swap_total=None, swap_used=None)).measures] == ["cpu"]
+
+
+def at_share(key: str, pct: float) -> Reading:
+    """A machine whose measure `key` is at `pct` % used, the others unread."""
+    used = round(pct * 10)
+    return {
+        "cpu": Reading(at="", cores=100, load=pct),
+        "mem": Reading(at="", cores=1, mem_total=1000, mem_available=1000 - used),
+        "swap": Reading(at="", cores=1, swap_total=1000, swap_used=used),
+        "disk": Reading(at="", cores=1, disk_used=used, disk_free=1000 - used),
+    }[key]
 
 
 @pytest.mark.parametrize(
@@ -95,7 +122,22 @@ def test_a_measure_that_cannot_be_read_is_left_out_never_a_zero():
     [("mem", 84.9, "ok"), ("mem", 85, "warn"), ("mem", 95, "bad"), ("swap", 99, "warn"), ("disk", 95, "bad"), ("cpu", 49, "ok")],
 )
 def test_a_level_is_judged_against_the_limits(key, pct, expected):
-    assert level(key, pct) == expected
+    [m] = [m for m in judged(at_share(key, pct)).measures if m.key == key]
+    assert (m.pct, m.level) == (pct, expected)
+
+
+def test_the_strain_is_the_worst_of_the_cpu_and_the_memory_and_says_what_is_loaded():
+    cpu = judged(Reading(at="", cores=4, load=3.6, mem_total=10 * GIB, mem_available=GIB))  # cpu 90 %, memory 90 %: both bad
+    assert (cpu.strain.level, cpu.strain.said) == ("bad", "cpu 90 %")
+    mem = judged(Reading(at="", cores=4, load=1.0, mem_total=10 * GIB, mem_available=GIB))  # cpu 25 %, memory 90 %
+    assert (mem.strain.level, mem.strain.said) == ("warn", "mémoire 90 %")
+    room = judged(Reading(at="", cores=4, load=1.0, swap_total=10, swap_used=9, disk_used=99, disk_free=1))
+    assert (room.level, room.strain.level, room.strain.said) == (
+        "bad",
+        "ok",
+        "",
+    )  # the swap and a full disk: no strain, waiting frees neither
+    assert judged(Reading(at="", cores=4)).strain.model_dump() == {"level": "ok", "said": ""}  # nothing could be read
 
 
 # ------------------------------------------------------------------------------------------------------------------ the pass
@@ -144,15 +186,14 @@ def test_the_history_gathers_the_samples_in_buckets_and_marks_a_silence():
 
 
 def test_a_bucket_is_the_mean_of_its_samples_and_none_where_nothing_was_read():
-    rs = [Reading(at=at(0), cores=4, load=1.0), Reading(at=at(10), cores=4, load=3.0), Reading(at=at(70), cores=4)]
-    points = history(rs, "30d", T0 + timedelta(hours=2))
-    assert [(p.at, p.cpu, p.mem) for p in points] == [(at(0), 50.0, None), (at(60), None, None)]
+    host = sampled({0: Reading(at="", cores=4, load=1.0), 10: Reading(at="", cores=4, load=3.0), 70: Reading(at="", cores=4)}, now=120)
+    assert [(p.at, p.cpu, p.mem) for p in host.history("30d").points] == [(at(0), 50.0, None), (at(60), None, None)]
 
 
 def test_the_history_keeps_only_its_period():
-    rs = [Reading(at=at(-8 * 24 * 60), cores=4, load=1.0), Reading(at=at(-60), cores=4, load=1.0)]
-    assert [p.at for p in history(rs, "7d", T0)] == [at(-60)]
-    assert [p.at for p in history(rs, "30d", T0)] == [at(-8 * 24 * 60), at(-60)]
+    host = sampled({-8 * 24 * 60: Reading(at="", cores=4, load=1.0), -60: Reading(at="", cores=4, load=1.0)}, now=0)
+    assert [p.at for p in host.history("7d").points] == [at(-60)]
+    assert [p.at for p in host.history("30d").points] == [at(-8 * 24 * 60), at(-60)]
 
 
 def test_an_empty_history_says_since_nothing():
@@ -217,7 +258,7 @@ def test_without_proc_the_probe_reads_the_memory_and_the_swap_as_macos_says_them
     assert (r.mem_total, r.mem_available) == (16 * GIB, (1000 + 2000 + 500) * 16384)  # available: free, inactive, speculative
     assert (r.swap_total, r.swap_used) == (2048 * 2**20, 512 * 2**20)
     assert r.cpu_wait is None  # no pressure on macOS
-    assert {m.key for m in measures(r)} >= {"mem", "swap"}
+    assert {m.key for m in judged(r).measures} >= {"mem", "swap"}
 
 
 def test_a_mac_without_swap_has_no_swap_measure_and_a_vm_stat_it_cannot_read_no_memory_available(tmp_path):
@@ -226,7 +267,7 @@ def test_a_mac_without_swap_has_no_swap_measure_and_a_vm_stat_it_cannot_read_no_
     said = macos()
     r = read(tmp_path, at(0), proc=tmp_path / "no-proc", run=lambda argv: "" if argv == ["vm_stat"] else said(argv))
     assert (r.mem_total, r.mem_available) == (16 * GIB, None)
-    assert "mem" not in {m.key for m in measures(r)}
+    assert "mem" not in {m.key for m in judged(r).measures}
 
 
 def test_a_command_says_what_it_printed_or_nothing_when_it_fails_or_cannot_run():

@@ -1,10 +1,12 @@
 """model: the Host brick's rules, pure. A **reading** is what the machine says at one instant; a **measure** is one of its four
 vital signs as a share used (0 to 100, higher is worse) judged against its limits (`LIMITS`), ok, warn or bad; the host's level is
-its worst measure's. Its **history** is its samples, gathered in buckets whose width the period sets, each bucket the mean of its
+its worst measure's. Its **strain** is the worst of its CPU and its memory: what a process that waits relieves (the swap and the disk
+are its room, which waiting frees not). Its **history** is its samples, gathered in buckets whose width the period sets, each bucket the mean of its
 samples, a bucket after a silence marked as such: a missing sample is a hole, never a zero.
 
     measures(reading)                         the four measures that could be read, each with its level
     worst(measures)                           the host's level
+    strain(measures)                          its strain's measure, the worst of the CPU and the memory, or None
     history(readings, period, now)            the points of a period: (24h, 7d, 30d), a bucket each STEP, 30 min, 1 h"""
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ LIMITS: dict[MeasureKey, tuple[float, float | None]] = {
     "swap": (80, None),
     "disk": (90, 95),  # the disk of the instance's state, as `df` counts it: of what a user may fill
 }
+STRAIN: dict[MeasureKey, str] = {"cpu": "cpu", "mem": "mémoire"}  # the measures of the machine's strain, as a person reads them
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,16 @@ def measures(r: Reading) -> list[Measure]:
 
 def worst(ms: Iterable[Measure]) -> Level:
     return max((m.level for m in ms), key=LEVELS.index, default="ok")
+
+
+def strain(ms: Iterable[Measure]) -> Measure | None:
+    """The worst of the strain's measures, by level then share; None when neither could be read."""
+    return max((m for m in ms if m.key in STRAIN), key=lambda m: (LEVELS.index(m.level), m.pct), default=None)
+
+
+def said(m: Measure | None) -> str:
+    """What is strained, in words (`cpu 91 %`); empty while it is ok, or could not be read."""
+    return "" if m is None or m.level == "ok" else f"{STRAIN[m.key]} {m.pct:.0f} %"
 
 
 def checked_period(period: str) -> Period:
