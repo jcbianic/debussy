@@ -7,7 +7,7 @@ les tickets de cette carte et dans l'ADR 0024. Lu le 2026-11-09 sur `v5` à `780
   moteur), mise en pause le 8 novembre (« construction d'abord ») ;
 - le vocabulaire de la lane porté sur une première `v5` (branche `lane`, commit `a9112a3` : Lane, Lane branch, Direction, Step, Gate,
   Release of a card, Lane master), jamais fusionné ; le glossaire de `v5` a été réécrit depuis et n'a plus d'entrée Lane ;
-- l'étude `instance/guildery/departments/ops/swimlanes.md` sur `main` (le couloir, ses 4 portes, son maître) ;
+- l'étude `instance/guildery/departments/ops/swimlanes.md` sur `legacy` (le couloir, ses 4 portes, son maître) ;
 - les tickets ouverts [Lane : portée d'un board, trace dans le ledger pour le Lane master](https://github.com/jcbianic/debussy/issues/144)
   et [Propriété : qui possède quoi…](https://github.com/jcbianic/debussy/issues/134) (point 2 : « La Lane n'est pas un owner ») ;
 - les ADR 0014 (briques et bords), 0016 (Session ne nomme aucune brique au-dessus), 0017 (le board), 0018 (identité déclarée), 0021

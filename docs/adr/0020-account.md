@@ -8,7 +8,7 @@ Debussy en fait.
 
 ## Le contexte : ce que faisait la V4
 
-La V4 (`main`) avait deux choses sous le mot « compte » :
+La V4 (`legacy`) avait deux choses sous le mot « compte » :
 
 - **le compte Claude Code de la machine**, en lecture seule (`guildery.domain.account`, `guildery.service.account`) : la sortie de
   `claude auth status --json`, dont quatre champs seulement étaient gardés (`loggedIn`, `email`, `orgName`, `subscriptionType`),

@@ -525,7 +525,7 @@ class Activity:
     ) -> Doing:
         """What a card is doing now (`activity`), since when and whether it is late at `now`. `end`: it is at an end state of its
         cycle. It asks the Director an answer for each waiting line he may answer (`lines`: its place in the journal; `asking_since`
-        dates it from `at`), and for each open question of a questionnaire (`questions`: their places, v5 ADR 0023 D15), and awaits his verdict for each decision only he takes (`on`: the artifact types it is taken on, one list
+        dates it from `at`), and for each open question of a questionnaire (`questions`: their places, ADR 0023 D15), and awaits his verdict for each decision only he takes (`on`: the artifact types it is taken on, one list
         a decision; `awaiting_since` dates it from `deposits` and `at`, not before the last of the `replies`, the answers it was
         given). It never does both: it asks first. A wait is `late` once it has lasted this board's `late` minutes, whichever word. `entered`: when it entered its state, what an
         activity with no date of its own is since."""

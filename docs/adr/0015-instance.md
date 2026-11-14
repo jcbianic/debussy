@@ -5,7 +5,7 @@ est livré, ce qui suit »).
 
 Avant la Carte, il faut l'**Instance** : démarrer une instance et la définir (un nom, une icône, sa configuration), savoir quelle
 version de Debussy tourne et de combien elle est en retard, et la mettre à jour, depuis la console. Jusqu'ici l'instance vivait
-dans le dépôt de Debussy (`instance/<id>/`, et sur `main` un `instance.conf` lu par `guildery.conf`) ; Debussy n'avait ni tag ni
+dans le dépôt de Debussy (`instance/<id>/`, et sur `legacy` un `instance.conf` lu par `guildery.conf`) ; Debussy n'avait ni tag ni
 version utile (`5.0.0` partout, figé).
 
 ## Les décisions
@@ -100,10 +100,10 @@ Livré :
   *Complété le 2026-11-08 (le Directeur : « un tag qui la marque comme telle, et des mises à jour sur un commit, pas un tag ») :*
   elle est marquée dans sa définition, `dev = true` (facultatif, faux par défaut ; écrit par `init --dev`), et sa vérification des
   mises à jour compte des commits, non des tags : `git fetch` dans le checkout (ses branches distantes seulement, jamais son arbre),
-  puis les commits de la branche qu'il suit (`@{upstream}`, par exemple `origin/v5`) qu'il n'a pas encore, du plus ancien au plus
+  puis les commits de la branche qu'il suit (`@{upstream}`, par exemple `origin/main`) qu'il n'a pas encore, du plus ancien au plus
   récent, ce que tirerait « Mettre à jour Debussy ». `UpdateCheck.by` dit ce qu'est une version (`tag` ou `commit`) ; `running` et
   `latest` sont alors des hashes courts, `source` la branche suivie. `instance show`, `update check` et la page Instance (une pastille
-  « instance de dev », « 2 commits en retard sur origin/v5 ») le disent, et la console la marque partout : une étiquette « dev » posée sur le logo de la barre latérale, dépliée ou repliée, et `[dev]` devant le titre de l'onglet. Une instance sans la marque se compte toujours en tags.
+  « instance de dev », « 2 commits en retard sur origin/main ») le disent, et la console la marque partout : une étiquette « dev » posée sur le logo de la barre latérale, dépliée ou repliée, et `[dev]` devant le titre de l'onglet. Une instance sans la marque se compte toujours en tags.
   *Amendé le 2026-11-09 (le Directeur : « J'aimerai que le flag de dev aille dans le ledger ça me permettrait par exemple d'avoir
   une instance mauricio qui pour mes collab sont en mode prod, et pour moi en mode dev ») :* la marque quitte la définition pour le
   registre. `debussy.toml` est celui du dépôt, le même pour tous ceux qui font tourner l'instance ; être une instance de dev est le

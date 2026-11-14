@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A journal, as the V4 drew a card's: by day, the newest first; each line its hour, its icon, who wrote it and what, the state the
+// A journal, as the former engine (`legacy`) drew a card's: by day, the newest first; each line its hour, its icon, who wrote it and what, the state the
 // card was at, a decision's note quoted. `wide`: the lines of several cards (a board's, one of its states', the instance's), each names its
 // card. Whose lines it shows (`who`) is the caller's, read by the gateway; older lines are asked for (`older`) while `more`.
 import type { CardJournalWho, CardLine } from "../../utils/cards";

@@ -10,11 +10,11 @@ const about: About = {
 };
 
 test("the repository, the engine and the state, the long paths short and whole on hover", async () => {
-  const update = { by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "origin/v5", checked_at: "2026-11-08T11:59:30Z" };
+  const update = { by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "origin/main", checked_at: "2026-11-08T11:59:30Z" };
   const { find } = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, now: Date.parse("2026-11-08T12:00:00Z") });
   assert.match(find("[data-test=rail-repo]")!.textContent!, /Iddemo[\s\S]*…\/src\/demo/);
   assert.equal(find("[data-test=rail-repo] [title]")!.getAttribute("title"), "/home/me/src/demo");
-  assert.match(find("[data-test=rail-engine]")!.textContent!, /Debussy0\.1\.0\+4853a38[\s\S]*Tournecheckout[\s\S]*Suitorigin\/v5[\s\S]*Vérifiéà l'instant/);
+  assert.match(find("[data-test=rail-engine]")!.textContent!, /Debussy0\.1\.0\+4853a38[\s\S]*Tournecheckout[\s\S]*Suitorigin\/main[\s\S]*Vérifiéà l'instant/);
   assert.match(find("[data-test=rail-state]")!.textContent!, /…\/debussy\/demo[\s\S]*Pauseoui/);
 });
 

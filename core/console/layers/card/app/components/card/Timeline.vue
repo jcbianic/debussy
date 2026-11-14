@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A card's journal told as time, as the V4 drew it: where its time went (a sentence, a bar in three parts — work, the Director's wait,
+// A card's journal told as time, as the former engine (`legacy`) drew it: where its time went (a sentence, a bar in three parts — work, the Director's wait,
 // the system —, each part's length, its friction), then the frieze of the states it went through, a bar each as long as its time,
 // unfolded into what happened there (the lines of its journal, the runs of its sessions, the Director's waits), each row with its time,
 // its length and its cost. A phase is unfolded at first when it is the card's last or it met friction; a click folds it or unfolds it.

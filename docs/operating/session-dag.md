@@ -15,7 +15,7 @@ exact** envoyé, celui qui revient, et tous les messages échangés entre la mè
 passerelle, console) : c'est l'agent qui crée ses sous-sessions. Le CLI doit pouvoir les annoter (un titre, un rôle) et les explorer.
 La frise par étape de carte de la V4 n'est pas demandée.
 
-## 1. Ce que faisait la V4 (`main`)
+## 1. Ce que faisait la V4 (`legacy`)
 
 Fichiers : `core/src/guildery/domain/card_dag.py` (pur, ~400 lignes), `core/console2/gateway/guildery_gateway/dag.py`,
 `core/console2/app/utils/sessionDag.ts`, `components/card/SessionDag*.vue`, `SubSessionSheet.vue`.

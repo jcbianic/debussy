@@ -151,7 +151,7 @@ def test_an_installed_debussy_behind_is_said_without_an_act(world, demo, tmp_pat
 
 
 def test_a_dev_instance_is_behind_by_commits():
-    u = UpdateCheck(by="commit", running="a1", latest="c3", behind=["b2", "c3"], source="origin/v5", checked_at="t")
+    u = UpdateCheck(by="commit", running="a1", latest="c3", behind=["b2", "c3"], source="origin/main", checked_at="t")
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
     [a] = attention(
         instance=i,
@@ -167,7 +167,7 @@ def test_a_dev_instance_is_behind_by_commits():
         update=u,
         product=None,
     )[:1]
-    assert (a.kind, a.text, a.detail, a.act) == ("behind", "2 commits de Debussy à tirer sur origin/v5", "dernier : c3", "update")
+    assert (a.kind, a.text, a.detail, a.act) == ("behind", "2 commits de Debussy à tirer sur origin/main", "dernier : c3", "update")
 
 
 def test_a_failed_restart_or_update_waits_until_the_next_one_goes_through(world, demo, tmp_path):

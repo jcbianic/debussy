@@ -10,7 +10,7 @@ filtres se définissent dans le ledger du board », plusieurs groupes, l'assign�
 
 En `v5`, une carte ne naît que de la main du Directeur ou d'une session (`debussy card create`, « Nouvelle carte ») : un titre et un
 brief tapés. Le travail d'un Product est pourtant souvent déjà écrit ailleurs, dans les issues de son dépôt. La v4 avait les
-**Entrées** d'un contexte (`intake.groups` dans `contexts/<id>.json` sur `main`) : les issues ouvertes de son dépôt, assignées à
+**Entrées** d'un contexte (`intake.groups` dans `contexts/<id>.json` sur `legacy`) : les issues ouvertes de son dépôt, assignées à
 quelqu'un, rangées en groupes ; un Go en faisait une idée, puis une carte « armée », et une issue déjà lancée n'était pas relancée.
 Le mot **armer** vient de là. Ses critères étaient codés dans le moteur (un projet GitHub, un statut de projet), et l'issue lancée
 n'était retrouvée qu'en relisant le texte des messages.

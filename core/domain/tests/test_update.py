@@ -128,10 +128,10 @@ def commit(repo: Path, subject: str) -> str:
 
 @pytest.fixture
 def checkout(tmp_path):
-    """Debussy's checkout, a clone of `tmp_path/upstream` on its branch `v5`; `upstream` is a work tree commits are made in."""
+    """Debussy's checkout, a clone of `tmp_path/upstream` on its branch `main`; `upstream` is a work tree commits are made in."""
     upstream = tmp_path / "upstream"
     upstream.mkdir()
-    git(upstream, "init", "-q", "-b", "v5")
+    git(upstream, "init", "-q", "-b", "main")
     commit(upstream, "first")
     git(tmp_path, "clone", "-q", str(upstream), "checkout")
     return tmp_path / "checkout"
@@ -142,7 +142,7 @@ def test_a_dev_instance_is_behind_by_the_commits_its_checkout_does_not_hold_yet_
     here = git(checkout, "rev-parse", "--short", "HEAD")
     u = Updates(commits(checkout), clock=lambda: "t")
     c = u.check()
-    assert (c.by, c.running, c.latest, c.behind, c.up_to_date, c.source) == ("commit", here, here, [], True, "origin/v5")
+    assert (c.by, c.running, c.latest, c.behind, c.up_to_date, c.source) == ("commit", here, here, [], True, "origin/main")
     a, b = commit(upstream, "a"), commit(upstream, "b")
     c = u.check()  # fetched: the checkout's remote branch moves, its work tree does not
     assert (c.running, c.latest, c.behind, c.up_to_date) == (here, b, [a, b], False)
@@ -204,7 +204,7 @@ def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_m
 
     def fake_git(checkout, *args):
         asked.append(args)
-        said = {"--abbrev-ref": "origin/v5", "log": "a1\nb2", "HEAD": "h0", "@{upstream}": "b2"}
+        said = {"--abbrev-ref": "origin/main", "log": "a1\nb2", "HEAD": "h0", "@{upstream}": "b2"}
         return said.get(args[1] if args[1] == "--abbrev-ref" else args[0] if args[0] == "log" else args[-1], "")
 
     src = tmp_path / "src"  # Debussy's checkout: its workspace (git is played)
@@ -217,9 +217,9 @@ def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_m
     k.set_dev(True)  # no restart: the next check counts the commits of Debussy's checkout
     assert k.known().by == "commit"  # the last check counted tags: not what this instance counts now
     c = k.check()
-    assert (c.by, c.running, c.latest, c.behind, c.source) == ("commit", "h0", "b2", ["a1", "b2"], "origin/v5")
+    assert (c.by, c.running, c.latest, c.behind, c.source) == ("commit", "h0", "b2", ["a1", "b2"], "origin/main")
     assert ("fetch", "--quiet") in asked
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
-    assert behind.text == "2 commits de Debussy à tirer sur origin/v5"
+    assert behind.text == "2 commits de Debussy à tirer sur origin/main"
     k.set_dev(False)
     assert k.known() is first  # back in production: its last check of the tags is still known

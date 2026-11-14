@@ -14,7 +14,7 @@ network and an encrypted connection, so the console is never open to the interne
 **Schedule.** Work while you are away, ask while you are here. Debussy knows your hours: agents use the time you are not available,
 and the questions that need you wait for the hours you have set to review, rather than interrupting the day.
 
-The earlier code of voice and vpn stays in the branch `v4`, the previous engine, frozen.
+The earlier code of voice and vpn stays in the branch `legacy`, the previous engine, frozen.
 
 ## A new extension
 

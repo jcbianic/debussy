@@ -11,7 +11,7 @@ import { isCurrent } from "../../../../app/utils/nav.ts";
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
 const commits = (behind: string[]): UpdateCheck =>
-  check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
+  check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/main" });
 const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 } };
 const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, extensions: [], ...o });
 
@@ -23,8 +23,8 @@ test("the verdict of a check: nothing published, up to date, or behind", () => {
 });
 
 test("a dev instance is behind by the commits of its checkout's branch", () => {
-  assert.deepEqual(updateVerdict(commits([])), { tone: "ok", text: "À jour avec origin/v5 (h0)." });
-  assert.deepEqual(updateVerdict(commits(["a1", "b2"])), { tone: "warn", text: "2 commits en retard sur origin/v5 (dernier : b2)." });
+  assert.deepEqual(updateVerdict(commits([])), { tone: "ok", text: "À jour avec origin/main (h0)." });
+  assert.deepEqual(updateVerdict(commits(["a1", "b2"])), { tone: "warn", text: "2 commits en retard sur origin/main (dernier : b2)." });
   assert.equal(updateLag(commits(["a1"])), "1 commit");
   assert.equal(updatePill(commits(["a1", "b2"])), "2 commits à tirer");
   assert.equal(updatePill(commits([])), null);

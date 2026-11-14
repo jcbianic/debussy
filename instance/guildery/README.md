@@ -5,7 +5,7 @@ Director's intent into small, reviewable pull requests on the product, under a r
 
 Empty on purpose. What an instance is (what it configures, how it is declared, how it is carried by the core) is being redefined;
 its files arrive with that definition. The former instance (constitution, norms, departments and their studies, contexts,
-systemd units) is in the branch `v4`, under `instance/guildery/`.
+systemd units) is in the branch `legacy`, under `instance/guildery/`.
 
 ## What the core changes for an instance
 

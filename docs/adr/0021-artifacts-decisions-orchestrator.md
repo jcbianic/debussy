@@ -9,7 +9,7 @@ reviennent, deux formes sur quatre).
 
 ## Le contexte
 
-Le board de la v4 (`core/etc/board-self.yaml` sur `main`) décrivait huit étapes, mais ses règles vivaient dans le code : le moteur
+Le board de la v4 (`core/etc/board-self.yaml` sur `legacy`) décrivait huit étapes, mais ses règles vivaient dans le code : le moteur
 faisait passer une carte d'une étape à l'autre en lisant des faits qu'il fabriquait (un fichier de cadrage, une session qui tourne,
 un `land.ok`, un verdict `go` dont le core connaissait le mot). C'est ce qui empêchait de séparer le core du fonctionnement de
 l'instance : chaque nouveau board demandait du code (`docs/research/inventaire-regles-transition.md`).

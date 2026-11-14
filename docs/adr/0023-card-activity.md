@@ -8,7 +8,7 @@ carte. » Amende l'ADR 0017 (deux clés de plus dans la grammaire du board) et l
 
 ## Le contexte
 
-La tuile du board de la v4 (`core/console2/app/components/CardTile.vue` sur `main`) disait d'un coup d'œil ce que faisait une carte :
+La tuile du board de la v4 (`core/console2/app/components/CardTile.vue` sur `legacy`) disait d'un coup d'œil ce que faisait une carte :
 un bandeau d'état (à toi, en cours, arrêtée, à l'arrêt…) avec sa durée, un message, un squelette fixe, le geste utile. Mais ses règles
 vivaient dans la console (`activityOf`, `tileMessage`, `tileActions`), sur des étapes écrites en dur (`awaiting-verdict`, `landing`,
 `delivered`…) : exactement ce que la v5 interdit (ADR 0016 ; une règle du domaine est calculée une fois, dans sa brique).

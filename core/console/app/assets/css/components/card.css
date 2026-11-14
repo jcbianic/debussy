@@ -280,7 +280,7 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-comments__new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
 
-/* CardTimeline: the journal told as time, as the V4 drew it. Three parts: the work full (the accent), the Director's wait hatched
+/* CardTimeline: the journal told as time, as the former engine (`legacy`) drew it. Three parts: the work full (the accent), the Director's wait hatched
    (his colour), the system dotted. Where the time went, in a box; then the frieze of the states, a node each on a line, a bar as long
    as its time, its rows unfolded below. */
 .timeline { display: flex; flex-direction: column; gap: 22px; }

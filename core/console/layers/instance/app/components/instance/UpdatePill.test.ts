@@ -10,7 +10,7 @@ const dev: About = {
   instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, product: null, ports: { gateway: 3151, console: 3150 } },
 };
 const behind: UpdateCheck = {
-  by: "commit", running: "4853a38", latest: "b2", behind: ["a1", "b2"], up_to_date: false, source: "origin/v5", checked_at: "2026-11-09T11:57:00Z",
+  by: "commit", running: "4853a38", latest: "b2", behind: ["a1", "b2"], up_to_date: false, source: "origin/main", checked_at: "2026-11-09T11:57:00Z",
 };
 const props = (o: Record<string, unknown> = {}) => ({
   about: dev, update: behind, now: NOW, checking: false, checkError: "", applying: false, applyError: "", ...o,
@@ -40,7 +40,7 @@ test("up to date, or not checked: it is there all the same", async () => {
 
 test("its popover gives the check, when it was made, and the way to the Instance page", async () => {
   const { find, findAll } = await mount(UpdatePill, props());
-  assert.equal(text(find("[data-test=update-verdict]")), "2 commits en retard sur origin/v5 (dernier : b2).");
+  assert.equal(text(find("[data-test=update-verdict]")), "2 commits en retard sur origin/main (dernier : b2).");
   assert.deepEqual(findAll(".instance-pop .instance-track li").map((li) => li.textContent), ["4853a38", "a1", "b2"]);
   assert.equal(text(find(".instance-pop__hint")), "Vérifié il y a 3 min");
   assert.equal(find("[data-test=update-pop-link]")!.getAttribute("href"), "/instance");

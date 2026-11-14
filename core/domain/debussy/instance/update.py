@@ -44,7 +44,7 @@ class UpdateCheck(View):
     running: str
     latest: str | None  # the highest version published, or the head of the branch; None: none yet
     behind: list[str]  # the versions above the running one, oldest first
-    source: str  # Debussy's repository, or the branch the checkout follows (`origin/v5`)
+    source: str  # Debussy's repository, or the branch the checkout follows (`origin/main`)
     checked_at: str
 
     @computed_field  # type: ignore[prop-decorator]
