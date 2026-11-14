@@ -16,7 +16,7 @@ SECTIONS = ("Intent", "What it spares", "What it asks of the core", "What it mus
 
 def test_the_folder_holds_the_readme_the_template_and_extensions_with_their_intent():
     folders = sorted(p for p in EXTENSIONS.iterdir() if p.is_dir() and p.name not in {"template", "__pycache__"})
-    assert sorted(p.name for p in EXTENSIONS.iterdir() if p.name != "__pycache__") == sorted(
+    assert sorted(p.name for p in EXTENSIONS.iterdir() if p.name != "__pycache__" and not p.name.startswith(".")) == sorted(
         ["README.md", "template", *(f.name for f in folders)]
     )
     for folder in folders:
