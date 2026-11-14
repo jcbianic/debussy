@@ -10,6 +10,7 @@ from debussy import account, board, build, host, instance, session
 from debussy.agent import Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -80,7 +81,9 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
 
 
 def test_the_labels_of_the_functions_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
-    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
+    d = _instance(tmp_path, "")
+    for role in ("board-master", "card-orchestrator", "lane-orchestrator"):
+        d.assignments.templates.pull(role, DIRECTOR)  # the core declares no agent: the instance's files do
     shown = {a.function: a.function_name for a in d.assignments.agents().agents if a.function}
     assert shown == {
         "board-master": "Board Master",
@@ -198,7 +201,7 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
     held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-master").posts]
     assert held == [("board:a", "Board Master", 100), ("board:b", "Board Master", 100)]
     assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Master")]
-    assert "instance-master" not in d.assignments.functions()  # the core declares no agent for it: the template, once pulled, does
+    assert d.assignments.functions()["instance-master"] == "instance-master"  # no file: its template's function
 
 
 def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):

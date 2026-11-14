@@ -143,7 +143,12 @@ def test_each_agent_declared_is_known_by_its_function_the_cores_completed_by_the
     declare(world, "lead", 'function = "runner"\n')
     declare(world, "scribe", 'effort = "low"\n')
     declare(world, "scout", 'function = "boss"\n')  # does not read: the core's function stands
-    assert world.assignments.functions() == {"keeper": "", "lead": "runner", "scout": "chief", "scribe": ""}
+    assert {k: v for k, v in world.assignments.functions().items() if k in ("keeper", "lead", "scout", "scribe")} == {
+        "keeper": "",
+        "lead": "runner",
+        "scout": "chief",
+        "scribe": "",
+    }
     lead = next(a for a in world.assignments.agents().agents if a.id == "lead")
     assert lead.function == "runner"
     assert "une fonction parmi chief, runner" in next(a for a in world.assignments.agents().agents if a.id == "scout").error

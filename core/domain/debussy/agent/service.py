@@ -367,11 +367,14 @@ class Assignments:
 
     def functions(self) -> dict[str, str]:
         """Each agent the core or the instance declares, by id, with its function, the core's completed by the instance's ("": none; a
-        file that does not read leaves the core's). Files are read, the lock is not held for it."""
+        file that does not read leaves the core's), then each template of the package no file answers, with the function it gives: an
+        agent with no file is generic, but the post it holds is of that function (ADR 0042, D1 bis). Files are read, the lock is not held for it."""
         found = {}
         for id in sorted({*self._core, *self._files()}):
             core, mine, _ = self._declarations(id)
             found[id] = (core or Agent(id)).over(mine).function or ""
+        for t in self.templates.list():
+            found.setdefault(t.id, t.function)
         return found
 
     def _files(self) -> list[str]:

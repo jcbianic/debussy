@@ -521,12 +521,11 @@ class DemandedView(View):
 
 
 class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the core's declaration of it and
-    the board's (the instance's comes between, the Agent brick's to read), and what it is told first before its card. Where it works is
+    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the board's declaration of it
+    (the instance's, the Agent brick's to read, is below it), and what it is told first before its card. Where it works is
     the board's `workdir`."""
 
     role: str
-    default: Agent | None = None
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)

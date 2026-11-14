@@ -245,11 +245,9 @@ def test_the_command_guard_bites():
 # and refusals): the console shows those refusals too, where no option means anything. The options are read from the CLI's own apps.
 # What a brick names today is listed below, with why: the list only shrinks.
 NAMED_ABOVE = {
-    # The card type's part of a board's prompts and the refusals of a journal line are Card's words, still written by Board: they move
-    # into Card with the Board/Card rework (handed down by the composition root).
+    # The refusals of a journal line (`INVALID TO`) are Card's words, still written by Board, and the Director reads them in the console:
+    # they cannot name a card command less than they name its option.
     ("domain/debussy/board/definition.py", "--to"),
-    ("domain/debussy/board/prompts.py", "--to"),
-    ("domain/debussy/board/prompts.py", "--url"),
 }
 
 

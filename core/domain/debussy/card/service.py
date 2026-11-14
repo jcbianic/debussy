@@ -1660,10 +1660,7 @@ class Cards:
                 continue
             ago = round(seconds(since, self._clock()) / 60)
             name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
-            text = (
-                f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`,"
-                f" puis demande à son orchestrateur de dire pourquoi : `debussy card relaunch --id {c.id}`."
-            )
+            text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
             if not self._tell_agent(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", text, o, caller):
                 continue
             with self._lock:
@@ -1680,7 +1677,6 @@ class Cards:
             title=clipped_title(title),
             cwd=self._boards.workdir(board),
             brief=o.brief,
-            default=o.default,
             over=o.over,
             threshold=o.threshold,
             relief=True,
@@ -1705,7 +1701,6 @@ class Cards:
             title=f"Orchestrateur de la carte {c.id}",
             cwd=cwd,
             brief=d.briefed(c, o.brief, repositories),
-            default=o.default,
             over=o.over,
             threshold=o.threshold,
         )
@@ -1886,21 +1881,12 @@ JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
 def _archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
-    """What the archivist is told of a card that stayed at a final state: the card, and what to do, in order (ADR 0056): read, recap,
-    prune when the instance asks (it needs the recap), archive."""
+    """What the archivist is told of a card that stayed at a final state: the data (the card, its state and since when, delivered or
+    closed, whether the instance asks to prune) and where to read it; what to do is its agent's instructions (ADR 0055, D6)."""
     how = "livrée" if outcome == "success" else "fermée sans être livrée"
-    steps = [
-        f"relis-la : `debussy card show --id {c.id}` et `debussy card timeline --id {c.id}`",
-        "écris son récap (ce qui a été demandé, fait, ce qui a surpris, ce qui se retient) dans un fichier, puis"
-        f" `debussy card recap --id {c.id} --file <fichier>` : Debussy y ajoute ses chiffres, n'en écris aucun",
-    ]
-    if pruning:
-        steps.append(
-            f"élague ses artefacts : `debussy card prune --id {c.id}` (seule la dernière version de chaque type garde son fichier)"
-        )
-    steps.append(f'archive-la : `debussy card archive --id {c.id} --reason "<pourquoi>"`')
-    head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}. À toi de la ranger :"
-    return "\n".join([head, *(f"{n}. {s}" + (" ;" if n < len(steps) else ".") for n, s in enumerate(steps, 1))])
+    head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}."
+    ask = " L'instance demande l'élagage de ses artefacts (`[archive] prune`)." if pruning else ""
+    return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:

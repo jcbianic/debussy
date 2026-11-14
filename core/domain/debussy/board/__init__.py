@@ -119,7 +119,7 @@ from debussy.board.model import (
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.poste import INSTANCE as POSTE_INSTANCE
-from debussy.board.rules import Rules, core_agents
+from debussy.board.rules import Rules
 from debussy.board.service import Boards
 from debussy.board.store import (
     SCHEMA_V1,
@@ -305,7 +305,6 @@ __all__ = [
     "Works",
     "checked_id",
     "checked_state",
-    "core_agents",
     "fold",
     "read_post",
     "wire",

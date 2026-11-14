@@ -35,22 +35,6 @@ from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.kernel.instance import Archive
 
 
-def core_agent(id: str) -> Agent | None:
-    """The core's declaration of an agent of a board's assignments, with its function, None for one it does not declare (ADR 0032)."""
-    said = {
-        d.MASTER_ROLE: prompts.INSTRUCTIONS,
-        d.AUTHOR_ROLE: prompts.AUTHORING,
-        d.ORCHESTRATOR_ROLE: prompts.ORCHESTRATION,
-        d.LANE_ORCHESTRATOR_ROLE: prompts.LANE_ORCHESTRATION,
-    }.get(id)
-    return Agent(id, instructions=said, function=d.CORE_AGENTS[id] or None) if said else None
-
-
-def core_agents() -> tuple[Agent, ...]:
-    """Every role the core declares for a board's assignments (what the Agent brick lists, handed down by `build.py`)."""
-    return tuple(r for id in d.CORE_AGENTS if (r := core_agent(id)) is not None)
-
-
 def declared(x: definition.Definition, id: str) -> Agent | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
     table = x.agent(id)
@@ -288,9 +272,7 @@ class CycleRules:
             return None
         role = t.orchestrator.draw(self._chance)
         brief = self._briefed(self._board, self._x, t)
-        return Orchestration(
-            role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold
-        )
+        return Orchestration(role=role, over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold)
 
     def stage(self, state: str) -> Orchestration | None:
         """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
@@ -304,7 +286,7 @@ class CycleRules:
                 return None
             return Orchestration(
                 role=self._archive.agent,
-                brief=prompts.archivist(self._board, self._x),
+                brief="",
                 after=self._archive.after,
                 archiving=True,
                 pruning=self._archive.prune,
@@ -312,7 +294,6 @@ class CycleRules:
         brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
         return Orchestration(
             role=role,
-            default=core_agent(role),
             over=declared(self._x, role),
             brief=brief,
             after=s.master_after,
@@ -328,7 +309,6 @@ class CycleRules:
         role = w.master.draw(self._chance)
         return Orchestration(
             role=role,
-            default=core_agent(role),
             over=declared(self._x, role),
             brief=prompts.task_master(self._board, self._x, w.pool),
             threshold=w.master.threshold,
