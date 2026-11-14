@@ -9,6 +9,7 @@ types (who read the vocabulary: `FORMS`, `INTERACTIVES`, the axes' bounds, `Arti
     is_image(head)                 # whether a file starts as a PNG, a JPEG, a GIF or a WebP
     checked_url(text)              # a link's address, https
     applicable(questions, chosen)  # the questions asked, given the options chosen
+    versions(held, seals)          # the versions of each type, closed where the owner's seals say: one rule for a page and a recap
 
     artifacts = Artifacts(ledger)  # its table, `artifacts` (SCHEMA_V1): a row per deposit, by owner and place
     artifacts.add("ticket:12", place, at, actor, name, deposit)  # in the owner's transaction, with its line
@@ -28,6 +29,7 @@ from debussy.artifact.model import (
     Proof,
     Question,
     Shot,
+    Version,
     applicable,
     checked_url,
     configured,
@@ -35,6 +37,7 @@ from debussy.artifact.model import (
     manifest,
     prototype,
     questionnaire,
+    versions,
 )
 from debussy.artifact.service import Artifacts
 from debussy.artifact.store import SCHEMA_V1
@@ -54,6 +57,7 @@ __all__ = [
     "Proof",
     "Question",
     "Shot",
+    "Version",
     "applicable",
     "checked_url",
     "configured",
@@ -61,4 +65,5 @@ __all__ = [
     "manifest",
     "prototype",
     "questionnaire",
+    "versions",
 ]

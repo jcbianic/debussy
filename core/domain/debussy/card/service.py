@@ -384,7 +384,8 @@ class Cards:
             rules = self._rules(c)
         if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
             raise refused("NOT_FINISHED", f"carte {c.id} en cours : un récap se garde d'une carte finie, ou archivée")
-        rendered = recap.render(words, recap.figures(self.timeline(key), journal))
+        said = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
+        rendered = recap.render(words, recap.figures(self.timeline(key), journal, said))
         kept = self._media.write(c.id, "recap.md", rendered.encode())
         first = clipped_title(words.lstrip().splitlines()[0].lstrip("#")) or "récap"
         try:

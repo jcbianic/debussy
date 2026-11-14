@@ -1,15 +1,15 @@
 """recap: what a finished card keeps of itself, as the file its page shows (pure). The archivist writes the words; the figures are
 Debussy's, read from the card's timeline and journal, so that a number is a rule of the domain computed once and never a claim of an agent.
 
-    figures(timeline, journal)   what the card cost and took: cost, time in three parts, runs, artifacts deposited by type
+    figures(timeline, journal, words)   what the card cost and took: cost, time in three parts, runs, artifacts deposited by type
     render(text, figures)        the file: the words as written, then the block `## Chiffres` of the figures"""
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from debussy.artifact import versions
 from debussy.card import journal as j
 from debussy.card.model import Entry
 from debussy.card.views import Timeline
@@ -31,8 +31,10 @@ class Figures:
     artifacts: tuple[tuple[str, int], ...] = ()
 
 
-def figures(t: Timeline, journal: Sequence[Entry]) -> Figures:
-    versions = {(d.type, d.set or str(e.id)) for e in journal if e.kind == "artifact" and (d := j.deposited(e))}
+def figures(t: Timeline, journal: Sequence[Entry], words: j.Words) -> Figures:
+    """The figures of a card from its timeline and its journal; its artifacts counted by version, by the rule its page shows them with
+    (`artifact.versions`, closed where its decisions say: `words`)."""
+    shelved = versions(j.held(journal), j.seals(journal, words))
     return Figures(
         cost_usd=t.cost_usd,
         total_s=t.total_s,
@@ -40,7 +42,7 @@ def figures(t: Timeline, journal: Sequence[Entry]) -> Figures:
         wait_s=t.split.wait_s,
         system_s=t.split.system_s,
         runs=sum(1 for p in t.phases for r in p.rows if r.kind == "run"),
-        artifacts=tuple(sorted(Counter(type for type, _ in versions).items())),
+        artifacts=tuple(sorted((type, len(vs)) for type, vs in shelved.items())),
     )
 
 

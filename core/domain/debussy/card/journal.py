@@ -37,7 +37,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
-from debussy.artifact import Artifact, Deposit, Plan, Proof, Question, Shot, applicable
+from debussy.artifact import Artifact, Deposit, Plan, Proof, Question, Shot, Version, applicable
+from debussy.artifact import versions as artifact_versions
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card import patch
 from debussy.card.model import CardEntry, Choice, Entry, EntryKind, Reply
@@ -468,9 +469,11 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
         if e.kind == "artifact" and (t := deposited(e).type) not in seen:
             seen.append(t)
     by: dict[str, list[ArtifactsOfType]] = {}
+    placed = {e.id: e for e in found if e.id is not None}
+    shelved = artifact_versions(held(found), seals(found, words))
     for t in seen:
         a = declared.get(t)
-        versions = _versions(t, found, words, names, notes)
+        versions = _versions(t, shelved.get(t, []), placed, words, names, notes)
         current = versions[-1] if versions and versions[-1].decision is None else None
         posed = [q for d in current.deposits for q in d.questions if q.asked] if current else []
         count = sum(len(v.deposits) for v in versions)
@@ -492,27 +495,39 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
     return [ArtifactGroup(label=g, types=ts) for g, ts in by.items()]
 
 
-def _versions(type: str, lines: Sequence[Entry], words: Words, names: Mapping[str, str], notes: Notes) -> list[VersionView]:
-    """The versions of a type: its deposits since the last decision taken on it. A capture tied to a commit joins the version open
-    only at the same commit (two deposits at one commit are one version, a new commit opens another); any other deposit joins it when
-    it shares the token of the last (a line from before has none: it joins, as it always did)."""
+def held(lines: Iterable[Entry]) -> list[Artifact]:
+    """A card's deposits, as Artefact reads them, from its lines (each filled from its row)."""
+    return [Artifact(e.id, e.at, e.actor, e.text, deposited(e)) for e in lines if e.kind == "artifact" and e.id is not None]
+
+
+def seals(lines: Iterable[Entry], words: Words) -> dict[int, tuple[str, ...]]:
+    """The places that close a version, with the types each closes: a card's decisions, on what its board says each is taken on."""
+    return {e.id: words.decisions.get(chosen(e).decision, ()) for e in lines if e.kind == "decision" and e.id is not None}
+
+
+def _versions(
+    type: str, found: Sequence[Version], lines: Mapping[int, Entry], words: Words, names: Mapping[str, str], notes: Notes
+) -> list[VersionView]:
+    """The views of a type's versions (`artifact.versions`, the rule), each with the decision that closed it and what its captures
+    prove."""
     out: list[VersionView] = []
-    closed, last, commit = True, "", ""
-    plans: dict[int, Plan] = {}  # the plan of a version from before: its manifest's
-    for e in lines:
-        if e.kind == "artifact" and (d := deposited(e)).type == type:
-            if closed or (d.commit and d.commit != commit) or (not d.commit and d.set and d.set != last):
-                out.append(VersionView(n=len(out) + 1, deposits=[], commit=d.commit, commit_at=d.commit_at))
-                closed = False
-            last, commit = d.set, d.commit
-            out[-1].deposits.append(_artifact(e, words, names, notes))
-            if d.plan:
-                plans[len(out)] = d.plan
-        elif e.kind == "decision" and out and type in words.decisions.get(chosen(e).decision, ()):
-            out[-1] = out[-1].model_copy(update={"decision": taken(e, names)})
-            closed = True
-    proofs = {v.n: _proofs(plans.get(v.n), v.deposits) for v in out}
-    return [v.model_copy(update={"proofs": proofs[v.n], "validated": sum(p.validated for p in proofs[v.n])}) for v in out]
+    for n, v in enumerate(found, 1):
+        first = v.artifacts[0].deposit
+        deposits = [_artifact(lines[a.place], words, names, notes) for a in v.artifacts]
+        plan = next((a.deposit.plan for a in reversed(v.artifacts) if a.deposit.plan), None)  # a version from before: its manifest's
+        proofs = _proofs(plan, deposits)
+        out.append(
+            VersionView(
+                n=n,
+                deposits=deposits,
+                commit=first.commit,
+                commit_at=first.commit_at,
+                decision=taken(lines[v.closed], names) if v.closed else None,
+                proofs=proofs,
+                validated=sum(p.validated for p in proofs),
+            )
+        )
+    return out
 
 
 def _proofs(plan: Plan | None, deposits: Sequence[ArtifactView]) -> list[ProofView]:
