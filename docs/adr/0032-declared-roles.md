@@ -105,3 +105,23 @@ l'instance (ADR 0015) ; la grammaire refuse un chemin absolu ou qui sort du dép
 La politique de l'ADR 0011 (D5-D9) trouvera sa place dans `allowed_tools` : la liste des commandes `debussy` qu'un rôle peut lancer,
 engendrée de la même politique. Un rôle qui restreint ses outils doit aujourd'hui garder lui-même `Bash(debussy *)`, sans quoi ses
 agents ne peuvent plus parler à Debussy.
+
+## Amendement (2026-11-13, carte 74 « Agent du Core »)
+
+*Proposé, à confirmer par le Directeur.*
+
+**D6 bis. Le Core ne déclare plus de rôle ; il propose des templates.** D6 donnait au Core cinq rôles par défaut (puis l'ADR 0042, les
+agents `hr`, `instance-master`, `instance`, `board-master`, `board-author`, `card-orchestrator`, `lane-orchestrator`, `stage-master`),
+écrits dans le code des briques : une couche du Core sous celles de l'instance et du board. Il n'y en a plus. Le Core ne porte aucune
+identité ni consigne ; le paquet Debussy porte des **templates d'agent**, un fichier d'agent complet (instructions, outils, brief) que
+le Directeur **tire** dans `agents/<id>.toml` de l'instance (`debussy instance agents pull`), et d'où le fichier de l'instance fait
+foi. Les couches de D2 sont donc deux : l'instance, que le board complète. Un poste dont l'agent n'a pas de fichier est servi par un
+**agent générique**, sans instruction, tous les outils de Claude Code.
+
+**D7 bis. Le premier message garde la donnée et les pointeurs, jamais la consigne.** D7 laissait au premier message « le contexte » :
+le board, les commandes de carte, comment redémarrer l'instance. Il y avait là des consignes d'action. Le **message d'ouverture** d'une
+naissance ne dit plus que ce qui change à chaque fois et qu'un fichier ne peut pas savoir (la carte, son titre, le brief du Directeur,
+le board et ses états, la version qui tourne), les pointeurs de lecture (« relis-la : `card show` ») et, transitoirement, les grammaires
+poussées. Ce qui est **consigne** (qui tu es, comment travailler, quelles commandes lancer) est dans le fichier de l'agent : D5 en fait
+déjà son prompt système, D7 bis y ajoute le brief (`brief`, une clé de la grammaire de l'agent, ajoutée au premier message avant la
+donnée). Le message d'ouverture n'est jamais vide, de sorte que le refus d'un texte blanc de la brique Session (`checked_text`) tient.

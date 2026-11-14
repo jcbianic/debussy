@@ -30,6 +30,11 @@
         the card's type becomes T, one its board declares whose path holds the card's state (exit 3 otherwise); the journal says so
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
+    debussy card pause --id N [--reason R] [--json]
+        put the card aside (the Director's alone, exit 3 from a session): Debussy starts and tells nothing for it, what is told meanwhile is
+        kept and told in one message when it resumes; a run under way finishes, and a message sent straight to its session still wakes it
+    debussy card resume --id N [--json]
+        back at work: its orchestrator is told what was kept, and a card that waited takes its turn by its number
     debussy card recap --id N --file F | --show [--json]
         the recap of a finished (or archived) card: the file F, the words of whoever archives it, kept by Debussy with the figures it
         computes (cost, time, runs, artifacts) after them; the last one stands. --show: print the last one instead
@@ -166,6 +171,8 @@ def activity_lines(a: CardActivity) -> list[str]:
         + working
         + f"  {a.cost_usd:.2f} $"
     ]
+    if a.paused_since:
+        lines.append(f"paused {a.paused_since}" + (f"  {a.paused_reason}" if a.paused_reason else ""))
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
 
 
@@ -471,6 +478,22 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
     """Archive a card: out of the default lists and off its board, kept with its journal, which says who and why."""
     debussy = wiring.debussy()
     output(debussy.cards.archive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"archived {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
+    """Put a card aside, the Director's alone: nothing is started or told for it until it resumes (a run under way finishes)."""
+    debussy = wiring.debussy()
+    output(debussy.cards.pause(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"paused {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def resume(id: Id = "", as_json: Json = False) -> None:
+    """Resume a card put aside: its orchestrator is told, in one message, what was kept for it; the Director's alone."""
+    debussy = wiring.debussy()
+    output(debussy.cards.resume(_needed(id), caller_of(debussy)), as_json, lambda c: f"resumed {c.id} « {c.title} »")
 
 
 @app.command()

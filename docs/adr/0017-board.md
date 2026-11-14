@@ -198,3 +198,17 @@ ses cartes (`?view=journal`), avec de quoi y noter. Le brief du master lui dit c
 ses cartes : la brique Board ne nomme pas la brique Carte (ADR 0016) ; rassembler les deux serait une vue de la Carte. C'est le « journal du board » qu'annonce l'ADR 0028 (D3 : les agents d'un board partagent un rôle, jamais une
 mémoire ; la mémoire qu'ils partagent vit là) : le master y note ce qu'il apprend d'une carte à la suivante.
 
+## Amendement (2026-11-13, carte 74 « Agent du Core »)
+
+*Proposé, à confirmer par le Directeur.*
+
+**A12. Aucun envoi du Core ne porte plus de consigne : A9 change d'objet.** A9 faisait écrire à la brique Carte les commandes du master
+et la racine de composition les donnait au board (`card.commands_on_board`, `board.wire(…, cards=…)`), pour que le board ne nomme pas
+une commande d'au-dessus. Le Directeur (carte 74) en va à la source : le Core ne déclare plus d'identité d'agent ni de consigne ; ce
+qu'un agent doit faire, et les commandes `debussy …` qui le disent, s'écrivent dans l'agent de l'instance, qu'elle tire d'un template
+(ADR 0032, 0042). La règle, dans ses mots : « seules les consignes et les grammaires partent des envois du Core ; les pointeurs de lecture restent dans le Core ; le Core ne déclare plus aucune identité d'agent ni consigne ; il fournit des templates que l'instance tire ; la doc calculée est le follow-up #536 ». Ce qui reste d'un envoi : la **donnée** (ce qui change à chaque naissance), ses
+**pointeurs** de lecture et, le temps que cette documentation n'existe pas, ses **grammaires** (celle d'un board, d'un agent, de
+`debussy.toml`, le format des artefacts), des « grammaires poussées » que #536 retirera. `card.commands_on_board` et `cards=` n'ont donc
+plus d'objet et seront supprimés ; `test_a_brick_names_no_command_of_a_brick_above_it` et `…_no_option_that_only_a_brick_above_it_takes`
+restent, contre un prompt réintroduit. `NAMED_ABOVE` ne se vide pas : de trois entrées il passe à une, les deux messages de refus
+`INVALID TO` de `board/definition.py`, que lit le Directeur.

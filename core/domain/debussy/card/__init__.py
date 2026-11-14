@@ -21,6 +21,7 @@ another brick, an extension):
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
+    cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
@@ -46,7 +47,7 @@ another brick, an extension):
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V11               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V12               its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
 folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished card keeps of itself, pure), store.py (its tables),
@@ -72,6 +73,7 @@ from debussy.card.store import (
     SCHEMA_V9,
     SCHEMA_V10,
     SCHEMA_V11,
+    SCHEMA_V12,
 )
 from debussy.card.views import (
     Answer,
@@ -154,6 +156,7 @@ __all__ = [
     "SCHEMA_V9",
     "SCHEMA_V10",
     "SCHEMA_V11",
+    "SCHEMA_V12",
     "Answer",
     "Answered",
     "Answers",

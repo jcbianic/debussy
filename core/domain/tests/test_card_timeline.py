@@ -194,3 +194,22 @@ def test_a_board_that_no_longer_reads_leaves_the_timeline_its_words_and_no_wait(
     world.outdate("auto", AUTO.replace('[[types]]\nid = "work"', '[[types]]\nid = "work"\nfuture = true', 1))
     t = world.cards.timeline(c)
     assert ([p.label for p in t.phases], t.split.wait_s) == (["framing"], 0)
+
+
+def test_aside_time_is_the_directors_wait_and_nothing_else_moves():
+    journal = [
+        *FRAMED[:2],
+        line(3, "10:10", "paused", "le temps de réfléchir"),
+        line(4, "10:40", "resumed"),
+        line(5, "10:50", "resumed"),  # a resumption nothing paused changes nothing
+    ]
+    t = timeline(journal, [], [()] * 5, end=at("11:00"), live=True)
+    assert t.split == Split(work=0, wait=1800, system=1800) and t.waiting == 0  # the Director is not awaited for a verdict
+    assert t.friction == {}  # an aside stretch is a choice, not a long wait to blame
+
+
+def test_a_card_still_put_aside_counts_to_now_and_a_run_inside_it_stays_the_waits():
+    journal = [*FRAMED[:2], line(3, "10:10", "paused")]
+    runs = [Run("id-1", "card-1", 1, "done", at("10:00"), at("10:20"))]
+    t = timeline(journal, runs, [()] * 3, end=at("11:00"), live=True)
+    assert t.split == Split(work=600, wait=3000, system=0)  # its run finishes inside the pause: that part is still the wait's

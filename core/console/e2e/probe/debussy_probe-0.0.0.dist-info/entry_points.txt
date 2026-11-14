@@ -1,0 +1,5 @@
+[debussy.extensions]
+probe = debussy_probe:wire
+
+[debussy.console]
+probe = debussy_probe
