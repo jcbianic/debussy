@@ -1,9 +1,8 @@
 <script setup lang="ts">
-// The review's queue, « En attente (n) »: each comment with its file and line, taken back (`discard`) or reworded (`amend`), and the
+// The review's queue (the diff's, or the lines of a file of text: anything with a path, a line and a text), « En attente (n) »: each comment with its file and line, taken back (`discard`) or reworded (`amend`), and the
 // button that sends them all as one batch (`send`). What the gateway refused is said under it, the queue kept. Nothing is sent by itself.
-import type { CardReviewComment } from "../../utils/cards";
 
-defineProps<{ queue: readonly CardReviewComment[]; sending?: boolean; failure?: string }>();
+defineProps<{ queue: readonly { path: string; line: number; text: string }[]; sending?: boolean; failure?: string }>();
 const emit = defineEmits<{ send: []; discard: [index: number]; amend: [index: number, text: string] }>();
 const editing = ref<number | null>(null);
 const draft = ref("");

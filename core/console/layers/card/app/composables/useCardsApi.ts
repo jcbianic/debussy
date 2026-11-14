@@ -53,6 +53,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
 
   /** A deposit's file, as text (a framing, a patch). */
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
+  /** A file of text, line by line, as a comment's `line` counts them (from 1). */
+  source: (id: string, artifact: number) => gateway<Schemas["ArtifactSource"]>(`${at(id)}/artifacts/${artifact}/source`),
   /** What GitHub says now of the links deposited on it: read on demand, the detail never carries it. */
   links: (id: string) => gateway<Schemas["CardLinks"]>(`${at(id)}/links`),
   /** A message to its orchestrator; the first one starts it when it has none. */

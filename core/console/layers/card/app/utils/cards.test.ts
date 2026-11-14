@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
@@ -389,4 +389,20 @@ test("drafts are read back whole or not at all: what is not sound is left out", 
 
 test("author message cites type, version and name", () => {
   assert.equal(cardAuthorMessage({ id: 77 }, "framing", 2, "cadrage.md"), "À propos de ton artefact « cadrage.md » (framing, version 2, carte 77) : ");
+});
+
+test("a line comment key tells line from line, and artifact from artifact", () => {
+  assert.notEqual(cardLineKey({ artifact: 5, line: 12 }), cardLineKey({ artifact: 5, line: 13 }));
+  assert.notEqual(cardLineKey({ artifact: 5, line: 12 }), cardLineKey({ artifact: 6, line: 12 }));
+  assert.equal(cardLineKey({ artifact: 5, line: 12 }), "5:12");
+  assert.notEqual(cardLineStore("42", 5), cardLineStore("42", 6));
+  assert.notEqual(cardLineStore("42", 5), cardLineStore("43", 5));
+});
+
+test("a line queue is read back whole or not at all, and only a file has a margin", () => {
+  assert.deepEqual(cardLineQueue(JSON.stringify([{ artifact: 5, line: 12, text: "Pourquoi ?" }, { artifact: 5, line: 0, text: "entier" }, { line: 3, text: "sans artefact" }, 7])), [{ artifact: 5, line: 12, text: "Pourquoi ?" }]);
+  assert.deepEqual(cardLineQueue("pas du json"), []);
+  assert.deepEqual(cardLineQueue(null), []);
+  assert.ok(cardLineCommentable("file"));
+  for (const form of ["captures", "prototype", "questionnaire", "link"]) assert.ok(!cardLineCommentable(form), form);
 });

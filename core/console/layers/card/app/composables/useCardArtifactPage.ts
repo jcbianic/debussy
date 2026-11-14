@@ -27,6 +27,9 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** Shows another file of the version; the address keeps it. */
   const select = (file: number) => navigateTo({ query: { ...route.query, f: String(file) } }, { replace: true });
   const texts = useCardTexts(() => id.value, () => (deposit.value && !deposit.value.pruned && shelf.value?.form !== "link" ? [deposit.value] : []));
+  /** The file of the version is read line by line, to be commented, when it is a text of a file's form (a capture, a prototype, a questionnaire, a link have no line). */
+  const margin = computed(() => !!deposit.value && !deposit.value.pruned && cardArtifactIsText(deposit.value) && cardLineCommentable(shelf.value?.form ?? ""));
+  const review = useCardLineReview(() => id.value, () => deposit.value?.id ?? 0, () => margin.value, card.refresh);
   const crumbs = computed(() => (data.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value?.label ?? type.value, n.value) : undefined));
   /** Where « Retour » leads: the card, on the tab of the type (the same place the command `up` leads to). */
   const back = computed(() => parentPath(crumbs.value ?? []) ?? undefined);
@@ -34,5 +37,5 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** The session that made the version, when one did: a Director's or the engine's deposit has nobody to talk to. */
   const author = computed(() => (deposit.value?.actor_kind === "session" ? deposit.value.actor : ""));
   const talk = useCardArtifactTalk(() => author.value, () => talking.value, () => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name) : ""));
-  return { talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer: card.answer, commenting: card.commenting, comment: card.comment, prototyping: card.prototyping, answerDrafts: drafts.answers, captureDrafts: drafts.captures, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
+  return { review, talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer: card.answer, commenting: card.commenting, comment: card.comment, prototyping: card.prototyping, answerDrafts: drafts.answers, captureDrafts: drafts.captures, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
 }

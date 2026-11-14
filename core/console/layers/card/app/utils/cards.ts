@@ -74,7 +74,7 @@ export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -340,6 +340,29 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
     return [];
   }
 }
+
+/** A comment on a line of a file of text deposited on a card (`line` from 1, as the brick counts them), as the queue holds it and `POST /cards/{id}/comments` takes it. */
+export type CardLineComment = { artifact: number; line: number; text: string };
+
+/** What tells a line comment of another: its artifact and its line. */
+export const cardLineKey = (c: { artifact: number; line: number }) => `${c.artifact}:${c.line}`;
+
+/** Where the queue of line comments of one artifact of a card is kept in the browser (`sessionStorage`): per card and per artifact. */
+export const cardLineStore = (card: string, artifact: number) => `debussy:card:${card}:artifact:${artifact}:lines`;
+
+/** The queue read back from what was kept: the comments that are whole and on a line from 1, none if it is not a list. */
+export function cardLineQueue(raw: string | null): CardLineComment[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((c): c is CardLineComment => !!c && Number.isInteger(c.artifact) && Number.isInteger(c.line) && c.line >= 1 && typeof c.text === "string");
+  } catch {
+    return [];
+  }
+}
+
+/** The forms whose files have a margin: a text read line by line. A capture is commented as a whole; a prototype, a questionnaire and a link have no line. */
+export const cardLineCommentable = (form: string) => form === "file";
 
 /** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
 export type CardAnswerDraft = { option: string; other: boolean; note: string };

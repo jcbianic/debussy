@@ -1,17 +1,18 @@
 <script setup lang="ts">
-// What a version's page draws of one of its files (the page's body; the page gives the frame, the title and the rail): a text as it is,
-// a markdown formatted unless its source is asked for, a diff tinted, the images of a version of captures in a BaseViewer. A version
+// What a version's page draws of one of its files (the page's body; the page gives the frame, the title and the rail): a text by its numbered
+// lines (`ArtifactSource`: a margin to comment each, its queue is the page's), a markdown formatted unless its source is asked for, a diff tinted, the images of a version of captures in a BaseViewer. A version
 // of several files offers each (the page chooses which is shown); an older version, one whose file was pruned away, a version that
 // is not there and a link (which has no page) say so. A version of captures, a questionnaire and a prototype are read as in the card's tab,
 // as of that version (the newer ones left out), and share its drafts (`v-model:answer-drafts`, `v-model:capture-drafts`): going between
 // the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays.
-import type { CardAnswerDrafts, CardAnswers, CardArtifact, CardCaptureDrafts, CardComment, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardAnswerDrafts, CardAnswers, CardArtifact, CardCaptureDrafts, CardComment, CardLineComment, CardShelf, CardVersion } from "../../utils/cards";
 
 const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
+  lines?: readonly string[] | null; lineQueue?: readonly CardLineComment[];
 }>();
-const emit = defineEmits<{ file: [id: number]; answer: [a: CardAnswers]; comment: [batch: CardComment[]]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ file: [id: number]; answer: [a: CardAnswers]; comment: [batch: CardComment[]]; lineComment: [c: CardLineComment]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default: () => ({}) });
 /** The shelf as it was at this version: what was deposited after it is not read here. */
@@ -55,7 +56,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
         <BaseSegmented v-if="cardArtifactIsMarkdown(deposit)" :model-value="source ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source = $event === 'source'" />
         <BaseMarkdown v-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" class="card-doc card-doc--md" />
-        <BaseDiff v-else-if="cardArtifactIsDiff(deposit)" :lines="text.split('\n')" />
+        <CardArtifactSource v-else-if="lines" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="lineQueue" :diff="cardArtifactIsDiff(deposit)" @comment="(c) => emit('lineComment', c)" />
         <pre v-else class="card-doc">{{ text }}</pre>
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">Cette forme se lit dans l'onglet de la carte.</BaseNotice>
