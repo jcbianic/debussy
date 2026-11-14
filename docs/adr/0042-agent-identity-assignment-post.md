@@ -165,3 +165,17 @@ Chacune une pull request, dans l'ordre :
 7. **La délégation par la ligne des agents** (ADR 0028, « Ce qui suit », 2).
 8. **Apprendre de ses affectations.** Une piste du Directeur (2026-11-10) : un agent de type RH relit les affectations d'un agent et
    propose une amélioration, une nouvelle version de l'agent, que le Directeur valide.
+
+## Amendement (2026-11-13, carte 74 « Agent du Core »)
+
+*Proposé, à confirmer par le Directeur.*
+
+**D1 bis. Le Core n'a plus d'agent : le fichier de l'instance est la seule source de l'identité.** D1 disait « l'agent vit dans les
+fichiers de l'instance » et gardait pourtant une première couche écrite dans `core/` (`HR_AGENT`, `CORE_AGENTS`). Elle est retirée :
+une version dépend désormais du fichier seul, et non du code (le fingerprint se calcule sur l'agent de l'instance, complété par son
+board ; mettre à jour Debussy ne change plus la version d'un agent que l'instance n'a pas touché). Le Core propose des **templates**
+(ADR 0032, D6 bis) dont l'id est le rôle d'aujourd'hui : un fichier tiré sous ce nom est lu comme n'importe quel agent. Sans fichier,
+l'agent est **générique** : `hr` compris, qui tourne alors sans restriction d'outils (risque accepté par le Directeur ; l'instance le
+réduit en tirant le template `hr`). Un poste dont l'agent n'a pas de fichier est dit « non pourvu » par l'attention de l'instance, qui
+nomme le template à tirer. Dans la grammaire d'un agent, `brief` (la consigne d'ouverture) s'ajoute aux instructions comme ce qui fait
+une version ; `template` (`<id>@<n>`, le template et sa version tirés) n'en fait pas.

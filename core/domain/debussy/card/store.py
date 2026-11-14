@@ -102,6 +102,14 @@ SCHEMA_V11 = """
     CREATE TABLE card_watch_told (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, since TEXT NOT NULL);
 """
 
+# A card put aside by the Director (ADR 0059): since when, why, and what was said to its orchestrator meanwhile (a JSON list of texts, told
+# in one message when it resumes). A row is a card in pause; resuming deletes it.
+SCHEMA_V12 = """
+    CREATE TABLE card_pause (
+      card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, since TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
+      held TEXT NOT NULL DEFAULT '[]');
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -342,6 +350,30 @@ class CardStore:
         ids = json.dumps(list(cards))
         self._db.execute("DELETE FROM card_watch WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute("DELETE FROM card_watch_told WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
+
+    def paused(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
+        """Of `cards`, those put aside by the Director: since when, and why."""
+        sql = "SELECT card_id, since, reason FROM card_pause WHERE card_id IN (SELECT value FROM json_each(?))"
+        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, (json.dumps(list(cards)),))}
+
+    def set_pause(self, card: int, since: str, reason: str) -> None:
+        """The card put aside `since`, for `reason`, with nothing held for its orchestrator yet."""
+        self._db.execute("INSERT INTO card_pause (card_id, since, reason) VALUES (?, ?, ?)", (card, since, reason))
+
+    def hold(self, card: int, text: str) -> bool:
+        """`text` kept for the card's orchestrator, told when the card resumes; False: the card is not in pause."""
+        row = self._db.execute("SELECT held FROM card_pause WHERE card_id = ?", (card,)).fetchone()
+        if row is None:
+            return False
+        held = [*json.loads(row[0]), text]
+        self._db.execute("UPDATE card_pause SET held = ? WHERE card_id = ?", (json.dumps(held), card))
+        return True
+
+    def clear_pause(self, card: int) -> list[str]:
+        """The card back at work: what was held for its orchestrator, in order (none when it was not in pause)."""
+        row = self._db.execute("SELECT held FROM card_pause WHERE card_id = ?", (card,)).fetchone()
+        self._db.execute("DELETE FROM card_pause WHERE card_id = ?", (card,))
+        return [str(x) for x in json.loads(row[0])] if row else []
 
     def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
         """The last progress line of each of these cards' journals (a card that has none is left out)."""
