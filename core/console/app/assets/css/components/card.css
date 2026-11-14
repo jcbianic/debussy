@@ -415,3 +415,6 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 /* The page keeps a mark while a file's queue holds comments not yet sent; under 1100 px the rail is a panel and its button wears it. */
 body:has([data-rail-pending]) #aside-menu { position: relative; }
 body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-accent); }
+
+/* The header of a card keeps its metadata on one line: its actions (the state, the pause, the age) stand close. */
+.page:has(.card-dash) .page-head__actions { gap: 8px; }
