@@ -137,7 +137,8 @@ def said(c: UpdateCheck) -> str:
         state = f"up to date (latest {c.latest})"
     else:
         state = f"{len(c.behind)} {unit}{'s' if len(c.behind) > 1 else ''} behind: {', '.join(c.behind)} (latest {c.latest})"
-    return f"debussy {c.running}" + (" (checkout, dev)" if c.by == "commit" else "") + f"\n{state}\nsource {c.source}"
+    mode = " (checkout, dev)" if c.by == "commit" else " (channel nightly)" if c.channel == "nightly" else ""
+    return f"debussy {c.running}{mode}\n{state}\nsource {c.source}"
 
 
 @update_app.command()

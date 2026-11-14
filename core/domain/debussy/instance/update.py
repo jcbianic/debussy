@@ -3,14 +3,16 @@
 What a version is depends on the instance:
 
 - a published version is a tag `vX.Y.Z` of Debussy's repository (`releases`): the published ones are read (`git ls-remote`, nothing
-  is fetched into any checkout) and compared, as numbers, with the version that runs (its package's);
+  is fetched into any checkout) and compared, as numbers, with the version that runs (its package's); an instance on the `nightly`
+  channel counts the nightlies too, tags `vX.Y.Z-nightly.N` (its package `X.Y.Z.devN`), each below its `X.Y.Z` (ADR 0015, C1, C2);
 - a dev instance runs Debussy from its checkout (its mode on this machine, `Keeper.set_dev`), and a `git pull` there is its update
   (`commits`): the commits of the
   branch the checkout follows that it does not hold yet, fetched (`git fetch`: its remote branches only, never its work tree), oldest
   first, a version being a commit's short hash.
 
-    updates = Updates(releases(source, running=debussy_version()))     # or Updates(commits(checkout))
+    updates = Updates(releases(source, running=debussy_version(), channel="stable"))     # or Updates(commits(checkout))
     updates.check()      # UpdateCheck(by="tag", running="0.1.0", latest="0.3.0", behind=["0.2.0", "0.3.0"], …); NOT_FOUND when unreachable
+    tagged("0.2.0.dev3") # "0.2.0-nightly.3": a version of the package as its tag says it, the words every check speaks
     updates.last         # the last check that answered, kept (the gateway checks on its own, at start and then every few hours)
     updates.known()      # the last check, or one now when none is known
     head(checkout)       # the commit the checkout is at (its short hash), or None: what `About.commit` says
@@ -30,17 +32,20 @@ from pydantic import computed_field
 
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found
+from debussy.kernel.instance import Channel
 from debussy.kernel.views import View
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
 TIMEOUT = 20.0
-RELEASE = re.compile(r"refs/tags/v(\d+\.\d+\.\d+)$")
+RELEASE = re.compile(r"refs/tags/v(\d+\.\d+\.\d+(?:-nightly\.\d+)?)$")  # a published version, or a nightly
+NUMBERS = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:(?:-nightly\.|\.dev)(\d+))?")  # a version as its tag or its package says it
 
 By = Literal["tag", "commit"]
 
 
 class UpdateCheck(View):
     by: By  # what a version is: a published tag vX.Y.Z, or (a dev instance) a commit of the checkout's branch
+    channel: Channel  # the tags the instance takes: the published versions (stable), or the nightlies too
     running: str
     latest: str | None  # the highest version published, or the head of the branch; None: none yet
     behind: list[str]  # the versions above the running one, oldest first
@@ -57,11 +62,25 @@ Look = Callable[[str], UpdateCheck]  # a check, made now, at the time it is give
 
 
 def key(v: str) -> tuple[int, ...]:
-    return tuple(int(n) for n in v.split("."))
+    """A version's place: as numbers, a nightly `X.Y.Z-nightly.N` (or `X.Y.Z.devN`) below its `X.Y.Z`, above the one before."""
+    m = NUMBERS.fullmatch(v)
+    if m is None:
+        raise ValueError(f"not a version: {v!r}")
+    x, y, z, n = m.groups()
+    return (int(x), int(y), int(z), 0, int(n)) if n is not None else (int(x), int(y), int(z), 1, 0)
+
+
+def is_nightly(v: str) -> bool:
+    return key(v)[3] == 0
+
+
+def tagged(v: str) -> str:
+    """A version of the package as its tag says it (`0.2.0.dev3` is `0.2.0-nightly.3`); a published version is unchanged."""
+    return re.sub(r"\.dev(\d+)$", r"-nightly.\1", v)
 
 
 def parse_tags(ls_remote: str) -> list[str]:
-    """The release versions in `git ls-remote --tags` output (`<sha>\trefs/tags/vX.Y.Z`), in its order; other tags are not releases."""
+    """The versions in `git ls-remote --tags` output (`<sha>\trefs/tags/vX.Y.Z`, `…-nightly.N`), in its order; other tags are none."""
     return [m.group(1) for line in ls_remote.splitlines() if (m := RELEASE.search(line.strip()))]
 
 
@@ -95,19 +114,21 @@ def head(checkout: Path | None, *, git: Callable[..., str] = run_git) -> str | N
         return None
 
 
-def releases(source: str, *, running: str, tags: Callable[[str], Iterable[str]] = remote_tags) -> Look:
-    """The tags `vX.Y.Z` of Debussy's repository `source` above the version that runs."""
+def releases(source: str, *, running: str, channel: Channel = "stable", tags: Callable[[str], Iterable[str]] = remote_tags) -> Look:
+    """The tags of Debussy's repository `source` above the version that runs: its published versions `vX.Y.Z`, and on the `nightly`
+    channel its nightlies too (ADR 0015, C1)."""
+    running = tagged(running)
 
     def look(at: str) -> UpdateCheck:
-        published = sorted(set(tags(source)), key=key)
+        published = sorted({v for v in tags(source) if channel == "nightly" or not is_nightly(v)}, key=key)
         behind = [v for v in published if key(v) > key(running)]
         latest = published[-1] if published else None
-        return UpdateCheck(by="tag", running=running, latest=latest, behind=behind, source=source, checked_at=at)
+        return UpdateCheck(by="tag", channel=channel, running=running, latest=latest, behind=behind, source=source, checked_at=at)
 
     return look
 
 
-def commits(checkout: Path | None, *, git: Callable[..., str] = run_git) -> Look:
+def commits(checkout: Path | None, *, channel: Channel = "stable", git: Callable[..., str] = run_git) -> Look:
     """The commits of the branch Debussy's checkout follows that it does not hold yet (what a `git pull` there would bring)."""
 
     def look(at: str) -> UpdateCheck:
@@ -121,7 +142,7 @@ def commits(checkout: Path | None, *, git: Callable[..., str] = run_git) -> Look
         git(checkout, "fetch", "--quiet")
         behind = git(checkout, "log", "--reverse", "--format=%h", "HEAD..@{upstream}").split()
         running, latest = git(checkout, "rev-parse", "--short", "HEAD"), git(checkout, "rev-parse", "--short", "@{upstream}")
-        return UpdateCheck(by="commit", running=running, latest=latest, behind=behind, source=branch, checked_at=at)
+        return UpdateCheck(by="commit", channel=channel, running=running, latest=latest, behind=behind, source=branch, checked_at=at)
 
     return look
 

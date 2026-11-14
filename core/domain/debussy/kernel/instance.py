@@ -6,6 +6,8 @@ owns it, and its definition is a versioned file of its repository, not a table o
     id = "acme"                 # [a-z0-9][a-z0-9-]*, stable: it names the instance's state folder
     name = "Acme"               # what the console shows
     version = "0.1.0"           # the instance's own version, X.Y.Z, tagged vX.Y.Z in its repository
+    channel = "nightly"         # optional: the tags of Debussy it takes, "stable" (default: its published versions) or "nightly"
+                                # (its nightlies too); what `update check` counts (ADR 0015, C1)
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
     master = { ravel = 2, satie = 1 }   # optional: its Instance Master's post, in the grammar of a board's (an agent, a list, weights;
@@ -61,7 +63,7 @@ import tomllib
 from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal, get_args
 
 from pydantic import Field
 
@@ -72,6 +74,7 @@ FILE = "debussy.toml"
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+Channel = Literal["stable", "nightly"]  # the tags of Debussy an instance takes (ADR 0015, C1)
 
 
 class Priority(View):
@@ -152,6 +155,7 @@ class Instance(View):
     icon: str | None = None
     product: str | None = None
     ports: Ports = Ports()
+    channel: Channel = Field(default="stable", exclude=True)  # the console reads it in an update check, which it acts on
     ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
@@ -212,7 +216,7 @@ def read(folder: Path) -> Instance:
 
     if not isinstance(section, dict):
         raise bad("pas de table [instance]")
-    fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product")}
+    fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product", "channel")}
     if not isinstance(fields["id"], str) or not ID.fullmatch(fields["id"]):
         raise bad("id : minuscules, chiffres et -, selon [a-z0-9][a-z0-9-]*")
     if not isinstance(fields["name"], str) or not fields["name"].strip():
@@ -225,6 +229,9 @@ def read(folder: Path) -> Instance:
     product = fields["product"]
     if product is not None and (not isinstance(product, str) or not PRODUCT.fullmatch(product)):
         raise bad("product : un dépôt, owner/name")
+    channel = section.get("channel", "stable")
+    if channel not in get_args(Channel):
+        raise bad("channel : stable ou nightly est attendu")
     ports = _ports(data.get("ports", {}), bad)
     return Instance(
         folder=folder,
@@ -233,6 +240,7 @@ def read(folder: Path) -> Instance:
         version=fields["version"],
         icon=icon,
         product=product,
+        channel=channel,
         ports=ports,
         ports_written=frozenset(data.get("ports", {})),
         priority=_priority(data.get("priority", {}), bad),

@@ -245,3 +245,47 @@ générique ; `init` n'en écrit pas et rien n'est copié au démarrage. Le paqu
 template, jamais un fichier tiré : un diff, laissé au Directeur, montre l'écart avec la version tirée. L'attention de l'instance liste
 les templates à tirer pour les postes non pourvus, et une mise à jour appliquée le dit. Les commandes d'un template vieillissent
 avec le CLI : `instance agents check` les relit.
+
+## Amendement (2026-11-14) : le canal d'une instance, et comment Debussy avance
+
+*Accepté (2026-11-14, le Directeur : « ok avec tes reco »).* **Complète** D4 (les versions) et D7 (la mise à jour) ; ne touche pas au
+mode de l'instance sur une machine (« L'instance de dev ») : le mode dit d'où vient le code sur cette machine, le canal quels tags
+l'instance prend.
+
+**C1. Une instance a un canal, `stable` ou `nightly`, dans sa définition.** `[instance] channel = "nightly"` (facultatif, `stable`
+par défaut) : un choix de l'instance, le même pour tous ceux qui la font tourner, donc dans `debussy.toml` et non dans le registre.
+Une instance `stable` compte son retard en versions publiées `vX.Y.Z`, comme avant. Une instance `nightly` le compte sur l'union des
+versions publiées et des **nightlies** : elle n'est donc jamais en retard sur `stable`, et quand `0.2.0` sort, elle la voit au-dessus
+de sa dernière nightly et la prend. Le canal ne change que ce que compte `update check` ; une instance de dev compte toujours les
+commits de son checkout.
+
+**C2. Une nightly est un tag de pré-version, `vX.Y.Z-nightly.N`, et le paquet porte `X.Y.Z.devN`** (PEP 440). L'ordre se fait seul :
+`0.1.0 < 0.2.0-nightly.1 < 0.2.0-nightly.3 < 0.2.0 < 0.3.0-nightly.1`. Le tag dit `nightly`, non `dev`, pour ne pas se confondre avec le
+mode de dev d'une machine ; le paquet, lui, n'a que les mots de PEP 440. Un tag d'une autre forme n'est ni une version ni une nightly
+(ignoré, comme aujourd'hui). Les instances `stable` ne voient pas les nightlies : rien ne change pour elles.
+
+**C3. Debussy avance sur une branche longue, `next` ; `main` ne porte que les versions publiées.** Toute pull request vise `next`,
+squashée comme aujourd'hui. Le Directeur décide d'une nightly : un commit qui porte la version (`X.Y.Z.devN` dans les quatre paquets),
+puis le tag `vX.Y.Z-nightly.N` sur ce commit. Une version publiée : le commit qui porte `X.Y.Z` sur `next`, `main` avancée jusqu'à lui en
+avance rapide (`--ff-only`), puis le tag `vX.Y.Z` ; `next` repart en `X.Y+1.0.dev0`. `main` reste un ancêtre de `next`, l'avance
+rapide est toujours possible. Un correctif part du tag publié, entre dans `main` par une pull request, devient `vX.Y.Z+1`, et `main`
+est fusionnée dans `next`. `next` est la branche par défaut du dépôt : une pull request la vise d'office ; installer lit les tags, la
+branche par défaut n'y change rien.
+
+**C4. Un tag publié, version ou nightly, ne bouge ni ne disparaît.** Une instance l'épingle : le déplacer changerait le code d'une
+épingle sans changer l'épingle, le supprimer casserait son `uv sync`. Supprimer une branche ne supprime pas ses tags, qui gardent leurs
+commits.
+
+**C5. Une migration est figée dès la première nightly qui la porte**, non dès la version publiée : une instance `nightly` l'a
+appliquée à son registre, et `schema.lock` refuse qu'on la réécrive. C'est pourquoi `main` reçoit les commits mêmes des nightlies (une
+avance rapide) et jamais un squash de `next` : ce que la version publiée contient est exactement ce que les nightlies ont fait tourner.
+
+**Options écartées.**
+- *Une branche datée par cycle, fusionnée dans `main` quand elle est prête* : la cible des pull requests et les consignes des agents
+  changent à chaque cycle, sans rien gagner (les tags survivent à la branche) ; et fusionnée en squash, elle réécrirait les migrations
+  que les nightlies ont appliquées (C5).
+- *Un tag `nightly` qui se déplace* : une épingle qui change de code sans changer (C4).
+- *L'instance qui développe Debussy en mode dev plutôt qu'en `nightly`* : elle tournerait sur le code qu'elle est en train de changer ;
+  sur une nightly que le Directeur a choisie, elle ne se casse pas elle-même en plein travail. Le mode dev reste pour une machine qui
+  veut le checkout.
+- *Le tag `vX.Y.Z.devN`, identique à la version du paquet* : rien à traduire, mais « dev » est déjà le mode d'une machine.

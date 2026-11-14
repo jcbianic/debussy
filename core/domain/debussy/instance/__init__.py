@@ -96,9 +96,10 @@ def wire(
     updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version);
     `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it (the instance's page says it);
     `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired."""
+    channel = settings.instance.channel if settings.instance else "stable"
     updates: dict[By, Updates] = {
-        "tag": Updates(releases(upstream(settings), running=running or debussy_version(), tags=tags), clock=clock),
-        "commit": Updates(commits(settings.home, git=git), clock=clock),
+        "tag": Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock),
+        "commit": Updates(commits(settings.home, channel=channel, git=git), clock=clock),
     }
     upkeep = Upkeep(sessions, assignments, settings.instance, settings.runtime, clock=clock, paused=settings.paused, queue_held=queue_held)
     return Keeper(

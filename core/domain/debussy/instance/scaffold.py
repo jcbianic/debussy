@@ -13,6 +13,7 @@ import subprocess
 import unicodedata
 from pathlib import Path
 
+from debussy.instance.update import tagged
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, Instance, read
 from debussy.kernel.views import View
@@ -87,7 +88,7 @@ def init(
         files.append("boards/meta.toml")
     if not (folder / "pyproject.toml").exists():
         if checkout is None:
-            source = f'{{ git = {q(upstream)}, tag = {q("v" + debussy)}, subdirectory = "core/cli" }}'
+            source = f'{{ git = {q(upstream)}, tag = {q("v" + tagged(debussy))}, subdirectory = "core/cli" }}'
             how = f"The instance runs Debussy {debussy}: `uv sync`, then `uv run debussy start`. Updating Debussy moves the tag below."
         else:
             source = f"{{ path = {q(str(checkout / 'core' / 'cli'))}, editable = true }}"

@@ -9,17 +9,25 @@ import {
 import { isCurrent } from "../../../../app/utils/nav.ts";
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
-  ({ by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
+  ({ by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
 const commits = (behind: string[]): UpdateCheck =>
   check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
 const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 } };
-const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", claude_dir: null, dev: null, updatable: false, extensions: [], ...o });
+const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, extensions: [], claude_dir: null, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
   assert.equal(updateVerdict(check({ latest: null })).tone, "neutral");
   assert.deepEqual(updateVerdict(check({})), { tone: "ok", text: "À jour (dernière version : 0.1.0)." });
   assert.deepEqual(updateVerdict(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false })), { tone: "warn", text: "2 versions en retard : 0.2.0, 0.3.0." });
   assert.equal(updateVerdict(check({ latest: "0.2.0", behind: ["0.2.0"], up_to_date: false })).text, "1 version en retard : 0.2.0.");
+});
+
+test("on the nightly channel, the verdict counts the nightlies and says so", () => {
+  assert.equal(updateVerdict(check({ channel: "nightly", latest: "0.2.0-nightly.2" })).text, "À jour (dernière version, nightlies comprises : 0.2.0-nightly.2).");
+  assert.equal(
+    updateVerdict(check({ channel: "nightly", latest: "0.2.0-nightly.2", behind: ["0.2.0-nightly.2"], up_to_date: false })).text,
+    "1 version en retard, nightlies comprises : 0.2.0-nightly.2.",
+  );
 });
 
 test("a dev instance is behind by the commits of its checkout's branch", () => {

@@ -1,6 +1,7 @@
 """The instance Debussy runs for (ADR 0015): its definition read from `debussy.toml`, found from a folder up, where its state
 lives by default, and its mode on this machine (dev or production), kept in the ledger."""
 
+import re
 import sqlite3
 import tomllib
 from pathlib import Path
@@ -11,7 +12,7 @@ from debussy.board import grammar
 from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, VERSION, debussy_version, find, read
+from debussy.kernel.instance import FILE, debussy_version, find, read
 from debussy.kernel.settings import Settings
 
 TOML = """
@@ -79,7 +80,7 @@ def test_the_four_packages_carry_one_version_the_one_that_runs():
     core = Path(__file__).resolve().parents[2]
     files = [core / "pyproject.toml", *(core / p / "pyproject.toml" for p in ("domain", "cli", "gateway"))]
     versions = {tomllib.loads(f.read_text())["project"]["version"] for f in files}
-    assert versions == {debussy_version()} and VERSION.fullmatch(debussy_version())  # ADR 0015 D4: tagged vX.Y.Z
+    assert versions == {debussy_version()} and re.fullmatch(r"\d+\.\d+\.\d+(\.dev\d+)?", debussy_version())  # ADR 0015 D4, C2
 
 
 def test_about_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
@@ -118,6 +119,18 @@ def test_the_product_is_the_repository_the_instance_moves_forward(tmp_path):
     assert read(define(tmp_path)).product is None
     with pytest.raises(DomainError, match="product"):
         read(define(tmp_path, TOML + 'product = "not a repo"\n'))
+
+
+def test_the_channel_is_stable_unless_the_definition_says_nightly(tmp_path):
+    assert read(define(tmp_path)).channel == "stable"
+    assert read(define(tmp_path, TOML + 'channel = "nightly"\n')).channel == "nightly"
+    with pytest.raises(DomainError, match="channel"):
+        read(define(tmp_path, TOML + 'channel = "beta"\n'))
+
+
+def test_a_nightly_debussy_pins_its_nightly_tag(tmp_path):
+    init(tmp_path / "acme", "Acme", "acme/shop", debussy="0.2.0.dev3", upstream="https://example.org/debussy.git")
+    assert 'tag = "v0.2.0-nightly.3"' in (tmp_path / "acme" / "pyproject.toml").read_text()
 
 
 def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(tmp_path):

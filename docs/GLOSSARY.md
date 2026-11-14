@@ -96,9 +96,15 @@ dependency pinned to a tag. It is versioned (its own tags `vX.Y.Z`) and may edit
 (`~/.local/state/debussy/<id>`) and change through Debussy only. On each machine it runs in production (the pinned Debussy) or as
 a **dev instance** (Debussy run from a checkout of that machine, updated by its commits rather than its tags): that machine's
 choice, kept in its ledger, not in the definition, so that the same instance, pinned to a tag, runs in dev for one person and in
-production for the others. Not a brick: every brick runs
-for it (ADR 0015). The Guildery is one, Mauricio another.
+production for the others. Its **channel** says which tags of Debussy it takes: `stable`, the published versions only, or
+`nightly`, the nightlies too (pre-versions the Director tags along the way): a choice of the instance, in its definition. Not a
+brick: every brick runs for it (ADR 0015). The Guildery is one, Mauricio another.
 _Avoid_: Deployment, project, fork
+
+**Nightly**:
+A pre-version of Debussy the Director tags on its way to the next published version, which only an instance on the `nightly`
+channel takes; once tagged, it never moves (ADR 0015, amended 2026-11-14). French: *nightly*.
+_Avoid_: Snapshot, dev version, release candidate
 
 **Product**:
 The repository an instance moves forward (`owner/name`, `product` in its `debussy.toml`): what its sessions work on and deliver to.

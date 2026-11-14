@@ -42,6 +42,37 @@ def test_parse_tags_keeps_only_releases():
     assert update.parse_tags(LS_REMOTE) == ["0.0.0", "0.2.0", "0.10.0", "0.1.0"]
 
 
+NIGHTLIES = ["0.1.0", "0.2.0-nightly.1", "0.2.0-nightly.10", "0.2.0-nightly.2", "0.2.0", "0.3.0-nightly.1"]
+
+
+def test_parse_tags_keeps_the_nightlies_too():
+    assert update.parse_tags("a\trefs/tags/v0.2.0-nightly.3\nb\trefs/tags/v0.2.0-beta.1\n") == ["0.2.0-nightly.3"]
+
+
+def test_a_nightly_sits_below_its_version_above_the_one_before():
+    assert sorted(NIGHTLIES, key=update.key) == [
+        "0.1.0", "0.2.0-nightly.1", "0.2.0-nightly.2", "0.2.0-nightly.10", "0.2.0", "0.3.0-nightly.1"
+    ]  # fmt: skip
+    with pytest.raises(ValueError, match="not a version"):
+        update.key("nightly")
+
+
+def test_a_stable_instance_never_sees_a_nightly():
+    c = updates(NIGHTLIES, running="0.1.0").check()
+    assert (c.channel, c.latest, c.behind) == ("stable", "0.2.0", ["0.2.0"])
+
+
+def test_a_nightly_instance_counts_the_nightlies_and_the_versions_running_as_its_package_says():
+    look = releases("u", running="0.2.0.dev1", channel="nightly", tags=lambda url: NIGHTLIES)
+    c = Updates(look).check()
+    assert (c.channel, c.running, c.latest) == ("nightly", "0.2.0-nightly.1", "0.3.0-nightly.1")
+    assert c.behind == ["0.2.0-nightly.2", "0.2.0-nightly.10", "0.2.0", "0.3.0-nightly.1"]
+
+
+def test_a_package_version_as_its_tag_says_it():
+    assert (update.tagged("0.2.0.dev3"), update.tagged("0.2.0")) == ("0.2.0-nightly.3", "0.2.0")
+
+
 def test_remote_tags_asks_git_for_the_tags_only(monkeypatch):
     seen = []
 
@@ -80,7 +111,14 @@ def test_the_source_is_read_from_the_environment_and_the_running_version_from_th
     c = instance.wire(
         world.ledger, s, world.sessions, world.assignments, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]
     ).check()
-    assert (c.source, c.running, c.behind) == ("https://x/d.git", debussy_version(), ["99.0.0"])
+    assert (c.source, c.running, c.behind, c.channel) == ("https://x/d.git", update.tagged(debussy_version()), ["99.0.0"], "stable")
+
+
+def test_the_instance_s_channel_chooses_the_tags_it_counts(world, tmp_path):
+    (tmp_path / FILE).write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\nchannel = "nightly"\n')
+    s = Settings(home=None, runtime=tmp_path / "st", instance=read(tmp_path))
+    c = instance.wire(world.ledger, s, world.sessions, world.assignments, tags=lambda url: NIGHTLIES, running="0.1.0").check()
+    assert (c.channel, c.latest) == ("nightly", "0.3.0-nightly.1")
 
 
 def test_the_last_check_is_kept_and_known_checks_only_when_nothing_is():

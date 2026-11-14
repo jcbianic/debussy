@@ -825,9 +825,14 @@ def test_update_check_says_how_far_behind_debussy_is(world, cli):
 
 
 def test_update_check_of_a_dev_instance_speaks_of_the_checkout_s_commits():
-    c = UpdateCheck(by="commit", running="h0", latest="b2", behind=["a1", "b2"], source="origin/v5", checked_at="t")
+    c = UpdateCheck(by="commit", channel="stable", running="h0", latest="b2", behind=["a1", "b2"], source="origin/v5", checked_at="t")
     assert said(c).splitlines() == ["debussy h0 (checkout, dev)", "2 commits behind: a1, b2 (latest b2)", "source origin/v5"]
     assert said(c.model_copy(update={"behind": ["b2"]})).splitlines()[1] == "1 commit behind: b2 (latest b2)"
+
+
+def test_update_check_on_the_nightly_channel_says_so():
+    c = UpdateCheck(by="tag", channel="nightly", running="0.2.0-nightly.1", latest="0.2.0", behind=["0.2.0"], source="u", checked_at="t")
+    assert said(c).splitlines()[:2] == ["debussy 0.2.0-nightly.1 (channel nightly)", "1 version behind: 0.2.0 (latest 0.2.0)"]
 
 
 def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, cli):
