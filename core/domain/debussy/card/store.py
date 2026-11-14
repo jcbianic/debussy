@@ -110,6 +110,31 @@ SCHEMA_V12 = """
       held TEXT NOT NULL DEFAULT '[]');
 """
 
+# The deposits already written, handed to the module Artefact's table (ADR 0060, D9): one row per `artifact` line, owned by its card
+# (`card`, its number), at the line's place; the pruned ones marked with the place of the `pruned` line that named them. The lines keep
+# their data, frozen: a line of the journal is never rewritten.
+SCHEMA_V13 = """
+    INSERT INTO artifacts (owner_kind, owner_ref, place, at, actor_kind, actor_ref, type, name, file, url, token, interactive, content,
+      commit_sha, commit_at)
+    SELECT 'card', CAST(card_id AS TEXT), id, at, actor_kind, actor_ref, COALESCE(json_extract(data, '$.type'), ''), text,
+      COALESCE(json_extract(data, '$.file'), ''), COALESCE(json_extract(data, '$.url'), ''), COALESCE(json_extract(data, '$.set'), ''),
+      json_extract(data, '$.interactive') IS NOT NULL,
+      json_patch(json_patch(
+        CASE WHEN json_extract(data, '$.questions') IS NULL THEN '{}'
+          ELSE json_object('questions', json(json_extract(data, '$.questions'))) END,
+        CASE WHEN json_extract(data, '$.plan') IS NULL THEN '{}' ELSE json_object('plan', json(json_extract(data, '$.plan'))) END),
+        CASE WHEN json_extract(data, '$.key') IS NULL THEN '{}' ELSE json_object('shot', json_object(
+          'key', json_extract(data, '$.key'), 'description', COALESCE(json_extract(data, '$.description'), ''),
+          'side', json_extract(data, '$.side'), 'config', COALESCE(json_extract(data, '$.config'), ''),
+          'expect', COALESCE(json_extract(data, '$.expect'), ''), 'ref', COALESCE(json_extract(data, '$.ref'), ''))) END),
+      COALESCE(json_extract(data, '$.commit'), ''), COALESCE(json_extract(data, '$.commit_at'), '')
+    FROM card_journal WHERE kind = 'artifact';
+    UPDATE artifacts SET pruned = COALESCE((
+      SELECT MAX(p.id) FROM card_journal AS p, json_each('[' || COALESCE(json_extract(p.data, '$.lines'), '') || ']') AS x
+      WHERE p.kind = 'pruned' AND CAST(p.card_id AS TEXT) = artifacts.owner_ref AND x.value = artifacts.place), 0)
+    WHERE owner_kind = 'card';
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 

@@ -83,7 +83,19 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
-from debussy.artifact import PROTOTYPE_MAX, Deposit, Shot, applicable, checked_url, configured, is_image, manifest, prototype, questionnaire
+from debussy.artifact import (
+    PROTOTYPE_MAX,
+    Artifacts,
+    Deposit,
+    Shot,
+    applicable,
+    checked_url,
+    configured,
+    is_image,
+    manifest,
+    prototype,
+    questionnaire,
+)
 from debussy.board import (
     DIRECTOR_ONLY,
     ArtifactTypeView,
@@ -214,6 +226,7 @@ class Cards:
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)
+        self._artifacts = Artifacts(ledger)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -469,7 +482,7 @@ class Cards:
             with self._lock, self._store.transaction():
                 c = self._live(key)
                 what = Deposit(a.id, "", url=address, set=uuid4().hex[:8], interactive=interactive)
-                e = self._store.write(j.deposit(c.id, self._clock(), caller, checked_title(title) or address, what, c.state))
+                e = self._deposited(c, j.deposit(c.id, self._clock(), caller, checked_title(title) or address, what, c.state), what)
             return j.artifacts([e], Words(types=(a,)), self._names([caller]))
         if url.strip() or title.strip():
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
@@ -486,24 +499,23 @@ class Cards:
             token = uuid4().hex[:8]
             with self._lock, self._store.transaction():
                 c = self._live(key)
-                lines = [
-                    self._store.write(
-                        j.deposit(
-                            c.id,
-                            self._clock(),
-                            caller,
-                            f.name,
-                            Deposit(a.id, n, q, token, shot=shots.get(f), interactive=interactive, commit=head[0], commit_at=head[1]),
-                            c.state,
-                        )
-                    )
-                    for f, n, q in zip(files, names, asked, strict=True)
-                ]
+                lines = []
+                for f, n, q in zip(files, names, asked, strict=True):
+                    what = Deposit(a.id, n, q, token, shot=shots.get(f), interactive=interactive, commit=head[0], commit_at=head[1])
+                    lines.append(self._deposited(c, j.deposit(c.id, self._clock(), caller, f.name, what, c.state), what))
         except BaseException:
             for n in names:
                 self._media.drop(c.id, n)
             raise
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
+
+    def _deposited(self, c: CardEntry, line: Entry, what: Deposit) -> Entry:
+        """A deposit written in the transaction held open: its line in the card's journal, then its row in the module Artefact's
+        table at that line's place (ADR 0060, D1)."""
+        e = self._store.write(line)
+        assert e.id is not None  # written: placed
+        self._artifacts.add(f"card:{c.id}", e.id, e.at, e.actor, e.text, what)
+        return e
 
     def _interactive(self, a: ArtifactTypeView, flag: bool) -> bool:
         """Whether a deposit of type `a` is interactive: always for an `always` type, when flagged for an `optional` one, and the flag is

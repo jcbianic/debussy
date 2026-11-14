@@ -9,6 +9,7 @@ each form is checked once, when it is deposited, by the rules below: `questionna
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -16,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid
 from debussy.kernel.text import TITLE_MAX, checked_title
 
@@ -110,6 +112,80 @@ class Deposit:
     interactive: bool = False
     commit: str = ""
     commit_at: str = ""
+
+
+@dataclass(frozen=True)
+class Artifact:
+    """An artifact as its table keeps it (ADR 0060): its place, the place of its line in its owner's journal, which is also how it is
+    known; when and by whom it was deposited, the name it was deposited with (a link's title), what it holds, and the place of the line
+    that pruned its file (0: kept)."""
+
+    place: int
+    at: str
+    actor: Caller
+    name: str
+    deposit: Deposit
+    pruned: int = 0
+
+
+def content(d: Deposit) -> str:
+    """What only its form carries, as the table keeps it (JSON): a questionnaire's questions, a capture's shot, a plan from before."""
+    found: dict[str, Any] = {}
+    if d.questions:
+        found["questions"] = [_question_data(q) for q in d.questions]
+    if d.plan:
+        found["plan"] = {
+            "axes": {a: list(v) for a, v in d.plan.axes},
+            "keys": [{"id": k.id, "label": k.label, "expect": k.expect, "configs": list(k.configs)} for k in d.plan.keys],
+        }
+    if d.shot:
+        s = d.shot
+        found["shot"] = {"key": s.key, "description": s.description, "side": s.side, "config": s.config, "expect": s.expect, "ref": s.ref}
+    return json.dumps(found, ensure_ascii=False)
+
+
+def held(type: str, file: str, url: str, token: str, interactive: bool, text: str, commit: str, commit_at: str) -> Deposit:
+    """A deposit read back from its row: `text`, its `content`."""
+    x = json.loads(text)
+    plan = x.get("plan")
+    shot = x.get("shot")
+    return Deposit(
+        type=type,
+        file=file,
+        questions=tuple(_question_of(q) for q in x.get("questions", ())),
+        set=token,
+        url=url,
+        plan=Plan(
+            tuple((a, tuple(v)) for a, v in plan["axes"].items()),
+            tuple(Proof(k["id"], k["label"], k["expect"], tuple(k["configs"])) for k in plan["keys"]),
+        )
+        if plan
+        else None,
+        shot=Shot(shot["key"], shot["description"], shot["side"], shot["config"], shot["expect"], shot["ref"]) if shot else None,
+        interactive=interactive,
+        commit=commit,
+        commit_at=commit_at,
+    )
+
+
+def _question_data(q: Question) -> dict[str, Any]:
+    return {
+        "id": q.id,
+        "text": q.text,
+        "options": [list(o) for o in q.options],
+        "context": q.context,
+        "recommend": q.recommend,
+        "why": q.why,
+        "after": list(q.after) if q.after else None,
+    }
+
+
+def _question_of(x: dict[str, Any]) -> Question:
+    options = tuple((str(o), str(label)) for o, label in x["options"])
+    after = x.get("after")
+    return Question(
+        x["id"], x["text"], options, x.get("context", ""), x.get("recommend", ""), x.get("why", ""), (after[0], after[1]) if after else None
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------------- the forms' rules
