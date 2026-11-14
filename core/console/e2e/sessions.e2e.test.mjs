@@ -1779,6 +1779,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /Avant\s+v5/);
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /Après\s+card-8/);
   assert.equal(await page.locator("[data-test=card-shot-before] img").count(), 1);
+  await page.click("[data-test=card-configs-apart] summary");   // the configs other than the reference are apart, folded
   await page.click("[data-test=card-config-1]");   // its before is missing
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
   await page.click("[data-test=card-config-0]");
