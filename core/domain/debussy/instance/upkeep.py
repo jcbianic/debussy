@@ -38,7 +38,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from debussy.agent import Agent, AgentPost, Assignments, AssignmentTell, Birth
+from debussy.agent import Agent, AgentPost, Assignments, AssignmentTell, Birth, Unfilled
 from debussy.board import POSTE_INSTANCE, Post, read_post
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
@@ -146,6 +146,10 @@ class Upkeep:
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._chance, self._queue_held = chance, queue_held
         self._cycle = Cycle(runtime, clock=clock)
+
+    def unfilled(self) -> list[Unfilled]:
+        """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
+        return self._agents.unfilled()
 
     def state(self) -> UpkeepState:
         st = UpkeepState(

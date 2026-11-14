@@ -126,11 +126,15 @@ def _what(e: d.AssignmentEntry) -> str:
     if not e.agent:
         return "Née avant que l'affectation garde son agent : ses sessions disent ce qu'il était."
     kept = json.loads(e.agent)
-    permissions = [f"- `{k}` : {', '.join(kept[k])}" for k in d.VERSIONED[1:] if kept.get(k) is not None]
+    permissions = [f"- `{k}` : {', '.join(kept[k])}" for k in d.PERMISSIONS if kept.get(k) is not None]
     instructions = (kept.get("instructions") or "").strip()
-    return "\n".join([*(permissions or ["- toutes les permissions de Claude Code"]), "", instructions or "(aucune instruction)"])
+    brief = (kept.get("brief") or "").strip()
+    return "\n".join(
+        [*(permissions or ["- toutes les permissions de Claude Code"]), "", instructions or "(aucune instruction)"]
+        + (["", "Son brief :", "", brief] if brief else [])
+    )
 
 
-def diff(file: str, proposed: str, path: str) -> list[str]:
-    """A proposal against the file now (`file`, empty when there is none), unified, line by line."""
-    return list(difflib.unified_diff(file.splitlines(), proposed.splitlines(), path, f"{path} (proposé)", lineterm=""))
+def diff(file: str, proposed: str, path: str, what: str = "proposé") -> list[str]:
+    """A proposal (or, `what` saying so, a template) against the file now (`file`, empty when there is none), unified, line by line."""
+    return list(difflib.unified_diff(file.splitlines(), proposed.splitlines(), path, f"{path} ({what})", lineterm=""))

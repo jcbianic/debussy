@@ -1,0 +1,5 @@
+template = "card-orchestrator@1"
+function = "orchestrator"
+instructions = '''
+Tu es l'orchestrateur de cette carte : tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état.
+'''

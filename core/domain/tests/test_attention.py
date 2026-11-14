@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from debussy.agent import Unfilled
 from debussy.instance.attention import attention
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import remote_head, url
@@ -264,3 +265,24 @@ def test_the_product_answers_when_its_repository_has_a_head(tmp_path, monkeypatc
 
     monkeypatch.setattr(subprocess, "run", boom)
     assert remote_head(str(repo)) == "no git here"
+
+
+def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    unfilled = [Unfilled(agent="hr", template="hr@1", posts=["Poste (B)"])]
+    [a] = attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=False,
+        queue_held="",
+        update=None,
+        product=None,
+        unfilled=unfilled,
+    )[-1:]
+    assert (a.kind, a.tone, a.text) == ("unfilled", "info", "1 agent sans fichier tenant un poste : générique")
+    assert a.detail == "hr (Poste (B)) : debussy instance agents pull --id hr"

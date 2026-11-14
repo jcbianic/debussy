@@ -550,6 +550,8 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "department": None,
         "reports_to": None,
         "conversation": None,
+        "brief": None,
+        "template": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
     }
 
@@ -908,3 +910,21 @@ def test_an_assignment_that_changed_session_at_its_threshold_counts_all_its_sess
     world.sessions.sweep()
     [c] = compared(world, post(("ticket:1", "success", 0)))
     assert (c.agents[0].assignments, c.agents[0].cost_usd, c.agents[0].work_s) == (1, 1.5, 15 * 60)
+
+
+def test_a_brief_makes_a_version_and_the_template_it_came_from_does_not(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
+    declare(world, "lead", 'instructions = "Tu mènes."\ntemplate = "lead@1"\n')  # a note of where it came from: the same version
+    tell(world, "lead-2", "x", Birth(role="lead", owner="ticket:2"))
+    declare(world, "lead", 'instructions = "Tu mènes."\nbrief = "Commence par relire."\ntemplate = "lead@1"\n')
+    tell(world, "lead-3", "x", Birth(role="lead", owner="ticket:3"))
+    d = world.assignments.agent("lead")
+    assert [a.version for a in d.assignments] == [2, 1, 1]
+
+
+def test_an_agents_brief_opens_its_first_message_before_the_data_a_birth_brings(world):
+    declare(world, "lead", 'brief = "Tu es le chef du ticket."\n')
+    told = tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:1", brief="Le ticket 12."))
+    body = world.sessions.get(told.session).messages[0].body
+    assert body.index("Tu es le chef du ticket.") < body.index("Le ticket 12.") < body.index("go")

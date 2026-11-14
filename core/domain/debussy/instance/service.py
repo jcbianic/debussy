@@ -154,6 +154,7 @@ class Keeper:
             queue_held=st.queue_held,
             update=self._now().last,
             product=self._product,
+            unfilled=self._upkeep.unfilled(),
         )
         return st.model_copy(update={"product": self._product, "attention": waits})
 

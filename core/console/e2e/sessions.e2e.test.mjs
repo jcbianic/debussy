@@ -837,8 +837,10 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   assert.ok(identity.includes(`Debussy ${RUNNING} · checkout`));   // the e2e runs Debussy from its checkout
   assert.equal(await page.locator("[data-test=product]").getAttribute("href"), "https://github.com/acme/demo");
   assert.match(await page.locator("[data-test=definition]").innerText(), /appliquée[\s\S]*Nom\s+Démo[\s\S]*Product\s+acme\/demo/);
-  // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet.
-  assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session"]);
+  // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet, and its
+  // master holds a post with no file (a template to pull).
+  assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session", "attention-unfilled"]);
+  assert.match(await page.locator("[data-test=attention-unfilled]").innerText(), /instance agents pull --id instance-master/);
   assert.match(await page.locator("[data-test=attention-behind]").innerText(), /Debussy 99\.0\.0 est publié/);
   assert.ok(await page.locator("[data-test=attention-act-update]").isVisible());   // not clicked: it would pull
   assert.ok(await page.locator("[data-test=apply]").isVisible());

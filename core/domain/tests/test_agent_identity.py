@@ -135,3 +135,16 @@ def test_a_function_that_is_not_one_of_those_given_is_refused_saying_which_are()
     with pytest.raises(DomainError) as e:
         parse_agent("lead", {"function": ["chief"]}, "agents/lead.toml", FUNCTIONS)
     assert e.value.why.startswith("agents/lead.toml.function : une fonction parmi")
+
+
+def test_a_role_declares_its_brief_and_the_template_it_was_pulled_from():
+    r = parse_agent("lead", {"brief": "Tu es le chef.\n", "template": "hr@2"}, "agents/lead.toml")
+    assert (r.brief, r.template) == ("Tu es le chef.\n", "hr@2")
+    assert Agent("lead", brief="a").over(Agent("lead", brief="b")).brief == "b"  # a field written replaces the one below whole
+
+
+def test_a_template_is_an_id_and_a_version_and_a_brief_is_text():
+    assert why({"template": "hr"}).startswith("agents/lead.toml.template : « <id>@<n> »")
+    assert why({"template": "hr@x"}).startswith("agents/lead.toml.template")
+    assert why({"template": "Hr@1"}).startswith("agents/lead.toml.template")
+    assert why({"brief": " "}).startswith("agents/lead.toml.brief")

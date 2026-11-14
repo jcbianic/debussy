@@ -30,6 +30,10 @@ Its interface is this package, and nothing else may be imported from outside the
     Birth(role="lead", default=Agent("lead", instructions="Tu mènes."), over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
+    assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
+                                  .list(), .pull(id, caller) (copied into `agents/<id>.toml`: the Director's, refused where a file is), .diff(id), .cited()
+    assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
+
     assignments.functions()           each agent the core or the instance declares, with its function: what a post is checked against
 
     PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
@@ -52,7 +56,8 @@ Its interface is this package, and nothing else may be imported from outside the
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
-learning.py (the agent that learns for another, what it is told, what its proposal changes). Refusals are `kernel.errors.DomainError`s."""
+learning.py (the agent that learns for another, what it is told, what its proposal changes), templates.py (the templates of `templates/`: the files
+the package carries, what the instance pulls of them). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
@@ -76,12 +81,14 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    Citation,
     Delegation,
     Learning,
     OwnerWork,
     PostHolder,
     PostWork,
     Tallied,
+    Unfilled,
 )
 from debussy.kernel.instance import Relief
 from debussy.kernel.settings import Settings
@@ -133,6 +140,7 @@ __all__ = [
     "AssignmentView",
     "Assignments",
     "Birth",
+    "Citation",
     "Delegation",
     "Learning",
     "OwnerWork",
@@ -140,6 +148,7 @@ __all__ = [
     "PostHolder",
     "PostWork",
     "Tallied",
+    "Unfilled",
     "parse_agent",
     "wire",
 ]
