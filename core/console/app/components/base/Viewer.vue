@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// A frame to look at images: zoom by steps, the browser's full screen (Escape leaves it), and, when there are several, a step to the
-// previous or the next one. Keys: ← → step, + - 0 zoom, f full screen. It knows nothing of what it shows: the default slot draws the
+// A frame to look at images: zoom by steps and, when there are several, a step to the
+// previous or the next one. Keys: ← → step, + - 0 zoom. It knows nothing of what it shows: the default slot draws the
 // stage and is given the zoom (`data-zoom` on the frame sizes every `img` in it), `bar` adds its own controls to the bar. A step is told
 // to its user (`step`), who holds which one is shown. With `autofocus` the frame takes the focus on opening, so the arrows work at once.
 
@@ -9,18 +9,7 @@ const emit = defineEmits<{ step: [by: 1 | -1] }>();
 
 const zoom = ref<number>(VIEWER_ZOOMS[0]);
 const root = ref<HTMLElement | null>(null);
-const full = ref(false);
-const onFull = () => { full.value = document.fullscreenElement === root.value; };
-onMounted(() => {
-  document.addEventListener("fullscreenchange", onFull);
-  if (props.autofocus) root.value?.focus();
-});
-onBeforeUnmount(() => document.removeEventListener("fullscreenchange", onFull));
-/** Takes the frame to the whole screen, or gives it back. */
-function toggleFull() {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else void root.value?.requestFullscreen?.();
-}
+onMounted(() => { if (props.autofocus) root.value?.focus(); });
 function onKey(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest("textarea,input")) return;
   if (e.key === "ArrowRight") emit("step", 1);
@@ -28,14 +17,13 @@ function onKey(e: KeyboardEvent) {
   else if (e.key === "+" || e.key === "=") zoom.value = viewerZoomed(zoom.value, 1);
   else if (e.key === "-") zoom.value = viewerZoomed(zoom.value, -1);
   else if (e.key === "0") zoom.value = viewerZoomed(zoom.value, 0);
-  else if (e.key === "f") toggleFull();
   else return;
   e.preventDefault();
 }
 </script>
 
 <template>
-  <div ref="root" class="viewer" tabindex="0" :data-zoom="zoom" :data-full="full || undefined" data-test="viewer" @keydown="onKey">
+  <div ref="root" class="viewer" tabindex="0" :data-zoom="zoom" data-test="viewer" @keydown="onKey">
     <div class="viewer__bar">
       <template v-if="props.count > 1">
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" aria-label="Image précédente" data-test="viewer-prev" @click="emit('step', -1)" />
@@ -48,7 +36,6 @@ function onKey(e: KeyboardEvent) {
         <button type="button" class="viewer__level num" aria-label="Zoom à 100 %" data-test="viewer-zoom-level" @click="zoom = viewerZoomed(zoom, 0)">{{ zoom }} %</button>
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-in" aria-label="Zoomer" :disabled="zoom === VIEWER_ZOOMS[VIEWER_ZOOMS.length - 1]" data-test="viewer-zoom-in" @click="zoom = viewerZoomed(zoom, 1)" />
       </span>
-      <UButton size="xs" color="neutral" variant="outline" :icon="full ? 'i-lucide-minimize' : 'i-lucide-maximize'" :label="full ? 'Quitter le plein écran' : 'Plein écran'" data-test="viewer-full" @click="toggleFull" />
     </div>
     <slot :zoom="zoom" />
   </div>
