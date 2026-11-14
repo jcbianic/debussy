@@ -1,0 +1,202 @@
+"""views: what the module Artefact answers, as pydantic models (`kernel.views.View`): an artifact as its owner shows it, and what its
+captures prove. Pure: what a view shows that is its owner's (the answers to a questionnaire's questions, the comments on an artifact:
+events of the owner's journal, ADR 0060 D2) is handed in as these views, built by the owner; the module never reads them itself.
+
+    ArtifactView.of(artifact, label, names, answers, comments)   an artifact, each question with its answer, its comments
+    proofs(version, deposits)                                     what a version's captures prove, key by key and config by config"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from debussy.artifact.model import Artifact, Shot, Version, applicable
+from debussy.kernel.caller import key, shown
+from debussy.kernel.views import View
+
+
+class QuestionOption(View):
+    id: str
+    label: str
+
+
+class AnswerView(View):
+    """The last answer to a question: the option chosen (and its label), the note, when and by whom."""
+
+    option: str = ""
+    label: str = ""
+    note: str = ""
+    at: str
+    actor: str
+    actor_name: str
+
+
+class QuestionAfter(View):
+    """The condition of a question: the question it follows and the option of it that makes it asked."""
+
+    question: str
+    option: str
+
+
+class QuestionView(View):
+    """A question of a questionnaire, as its file asks it, and its last answer (None: open). `after`: the option it follows (None:
+    always asked); `asked`: whether that condition is met by the answers so far, a question not asked is not open."""
+
+    id: str
+    text: str
+    context: str = ""
+    options: list[QuestionOption]
+    recommend: str = ""
+    why: str = ""
+    after: QuestionAfter | None = None
+    asked: bool = True
+    answer: AnswerView | None = None
+
+
+class CommentView(View):
+    """A comment on an artifact: its text (empty on a bare verdict), whether it validates the capture's key and config, the line of the
+    file it is made on and that line's text when it was (`line` 0: the artifact as a whole), when and by whom."""
+
+    text: str
+    validated: bool = False
+    line: int = 0
+    anchor: str = ""
+    at: str
+    actor: str
+    actor_name: str
+
+
+class ArtifactView(View):
+    """An artifact as its owner shows it: its place in the owner's journal (`id`, what fetches it), its type and the type's label as
+    declared now, the name it was deposited with (a link's title), its address when it is a link, when and by whom (`actor_kind`: the
+    kind of who deposited it, which tells whether there is an author to talk to); a questionnaire's questions, each with its last
+    answer; a proof plan (`plan`), or a capture: its key, description, config, side, what to expect, ref, the commit it is tied to (and
+    its date), and the comments on it."""
+
+    id: int
+    type: str
+    label: str
+    name: str
+    url: str = ""
+    at: str
+    actor: str
+    actor_name: str = ""
+    actor_kind: str = ""
+    questions: list[QuestionView] = []
+    plan: bool = False
+    key: str = ""
+    config: str = ""
+    side: str = ""
+    ref: str = ""
+    description: str = ""
+    expect: str = ""
+    commit: str = ""
+    commit_at: str = ""
+    comments: list[CommentView] = []
+    pruned: bool = False  # its file was dropped by pruning (`Artifacts.prune`): its line stays, there is nothing to open
+
+    @classmethod
+    def of(
+        cls,
+        a: Artifact,
+        label: str,
+        names: Mapping[str, str],
+        answers: Mapping[str, AnswerView],
+        comments: Sequence[CommentView],
+    ) -> ArtifactView:
+        """`a` as its owner shows it: `label`, its type's; `answers`, the last answer to each of its questions (by question id);
+        `comments`, those made on it; a question is asked as `applicable` says, given the options chosen in `answers`."""
+        d = a.deposit
+        chosen = {q.id: x.option for q in d.questions if (x := answers.get(q.id))}
+        asked = {q.id for q in applicable(d.questions, chosen)}
+        questions = [
+            QuestionView(
+                id=q.id,
+                text=q.text,
+                context=q.context,
+                options=[QuestionOption(id=o, label=label) for o, label in q.options],
+                recommend=q.recommend,
+                why=q.why,
+                after=QuestionAfter(question=q.after[0], option=q.after[1]) if q.after else None,
+                asked=q.id in asked,
+                answer=answers.get(q.id),
+            )
+            for q in d.questions
+        ]
+        shot = d.shot or Shot("", "", "")
+        return cls(
+            id=a.place,
+            type=d.type,
+            label=label,
+            name=a.name,
+            url=d.url,
+            at=a.at,
+            actor=key(a.actor),
+            actor_name=shown(a.actor, names),
+            actor_kind=a.actor.kind,
+            questions=questions,
+            plan=d.plan is not None,
+            key=shot.key,
+            config=shot.config,
+            side=shot.side,
+            ref=shot.ref,
+            description=shot.description,
+            expect=shot.expect,
+            commit=d.commit,
+            commit_at=d.commit_at,
+            comments=list(comments),
+            pruned=bool(a.pruned),
+        )
+
+
+class ProofView(View):
+    """What a version proves, for one key in one config: the key's label (the description of its latest capture) and what to expect of
+    it, its config (`axis=value,…`), the last capture of each side (None: missing), and whether the Director validated it at this commit."""
+
+    key: str
+    label: str
+    expect: str
+    config: str = ""
+    validated: bool = False
+    before: ArtifactView | None = None
+    after: ArtifactView | None = None
+
+
+def proofs(v: Version, deposits: Sequence[ArtifactView]) -> list[ProofView]:
+    """What a version's captures prove (`deposits`, its artifacts as shown), key by key and config by config, with the last capture of
+    each side. A plan from before (its manifest's, the last of the version that has one) asks first (what it asks and nothing shows is
+    missing); the keys the captures bring follow, in the order they came, each labelled and told what to expect by its latest capture. A
+    key and config are validated when a capture of theirs, on either side, holds a verdict."""
+    plan = next((a.deposit.plan for a in reversed(v.artifacts) if a.deposit.plan), None)
+    last = {(d.key, d.config, d.side): d for d in deposits if d.side}
+    latest = {(d.key, d.config): d for d in deposits if d.side}
+    asked = [(k.id, c, k.label, k.expect) for k in plan.keys for c in k.configs] if plan else []
+    seen = {(k, c) for k, c, _, _ in asked}
+    asked += [(k, c, d.description, d.expect) for (k, c), d in latest.items() if (k, c) not in seen]
+    validated = {(d.key, d.config) for d in deposits if d.side and any(c.validated for c in d.comments)}
+    return [
+        ProofView(
+            key=k,
+            label=label,
+            expect=expect,
+            config=c,
+            validated=(k, c) in validated,
+            before=last.get((k, c, "before")),
+            after=last.get((k, c, "after")),
+        )
+        for k, c, label, expect in asked
+    ]
+
+
+class ArtifactFile(View):
+    """Where an artifact's file is kept, the name it was deposited with, and the form of its type (what it is: the gateway says how
+    it is served)."""
+
+    path: str
+    name: str
+    form: str
+
+
+class ArtifactSource(View):
+    """The text of a file deposited as an artifact, line by line: a comment's `line` counts them from 1."""
+
+    lines: list[str]

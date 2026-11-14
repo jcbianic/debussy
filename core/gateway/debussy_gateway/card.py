@@ -58,6 +58,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from debussy.artifact import ArtifactSource
 from debussy.build import Debussy
 from debussy.card import (
     Answer,
@@ -65,7 +66,6 @@ from debussy.card import (
     Answers,
     Arm,
     ArmableIssues,
-    ArtifactSource,
     Ask,
     AwaitingCards,
     BoardStats,

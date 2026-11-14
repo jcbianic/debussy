@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from debussy.artifact import ArtifactView, ProofView
 from debussy.board import (
     ActivityWord,
     CardTypeView,
@@ -193,12 +194,6 @@ class Commented(View):
     why: str = ""
 
 
-class ArtifactSource(View):
-    """The text of a file deposited on a card, line by line: a comment's `line` counts them from 1."""
-
-    lines: list[str]
-
-
 class ReviewComment(BaseModel):
     """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
     `old`: what was removed), and the comment."""
@@ -227,86 +222,6 @@ class Decide(BaseModel):
     ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
 
 
-class QuestionOption(View):
-    id: str
-    label: str
-
-
-class AnswerView(View):
-    """The last answer to a question: the option chosen (and its label), the note, when and by whom."""
-
-    option: str = ""
-    label: str = ""
-    note: str = ""
-    at: str
-    actor: str
-    actor_name: str
-
-
-class QuestionAfter(View):
-    """The condition of a question: the question it follows and the option of it that makes it asked."""
-
-    question: str
-    option: str
-
-
-class QuestionView(View):
-    """A question of a questionnaire, as its file asks it, and its last answer (None: open). `after`: the option it follows (None:
-    always asked); `asked`: whether that condition is met by the answers so far, a question not asked is not open."""
-
-    id: str
-    text: str
-    context: str = ""
-    options: list[QuestionOption]
-    recommend: str = ""
-    why: str = ""
-    after: QuestionAfter | None = None
-    asked: bool = True
-    answer: AnswerView | None = None
-
-
-class CommentView(View):
-    """A comment on an artifact: its text (empty on a bare verdict), whether it validates the capture's key and config, the line of the
-    file it is made on and that line's text when it was (`line` 0: the artifact as a whole), when and by whom."""
-
-    text: str
-    validated: bool = False
-    line: int = 0
-    anchor: str = ""
-    at: str
-    actor: str
-    actor_name: str
-
-
-class ArtifactView(View):
-    """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
-    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom (`actor_kind`: a
-    session, the director or the engine, which tells whether there is an author to talk to); a questionnaire's
-    questions, each with its last answer; a proof plan (`plan`), or a capture: its key, description, config, side, what to expect, ref, the commit it is tied to (and its date), and the comments on it."""
-
-    id: int
-    type: str
-    label: str
-    name: str
-    url: str = ""
-    at: str
-    actor: str
-    actor_name: str = ""
-    actor_kind: str = ""
-    questions: list[QuestionView] = []
-    plan: bool = False
-    key: str = ""
-    config: str = ""
-    side: str = ""
-    ref: str = ""
-    description: str = ""
-    expect: str = ""
-    commit: str = ""
-    commit_at: str = ""
-    comments: list[CommentView] = []
-    pruned: bool = False  # its file was dropped by pruning (`Cards.prune`): its line stays, there is nothing to open
-
-
 class Pruned(View):
     """What `Cards.prune` did: the lines of the artifacts whose files it dropped, and those of earlier versions it kept because the Director
     commented them."""
@@ -314,19 +229,6 @@ class Pruned(View):
     card: int
     dropped: list[int]
     kept: list[int]
-
-
-class ProofView(View):
-    """What a version proves, for one key in one config: the key's label (the description of its latest capture) and what to expect of
-    it, its config (`axis=value,…`), the last capture of each side (None: missing), and whether the Director validated it at this commit."""
-
-    key: str
-    label: str
-    expect: str
-    config: str = ""
-    validated: bool = False
-    before: ArtifactView | None = None
-    after: ArtifactView | None = None
 
 
 class DecisionTaken(View):
@@ -462,15 +364,6 @@ class Decided(View):
     taken: DecisionTaken
     told: str = ""
     why: str = ""
-
-
-class ArtifactFile(View):
-    """Where an artifact's file is kept, the name it was deposited with, and the form of its type (what it is: the gateway says how
-    it is served)."""
-
-    path: str
-    name: str
-    form: str
 
 
 class RecapView(View):

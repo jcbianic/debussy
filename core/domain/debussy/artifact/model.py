@@ -4,8 +4,10 @@ An **artifact** is a file or a link deposited on something it is told of only as
 the types gives it (`ArtifactType`: its id, label, category, **form**, whether it is optional or interactive, its axes). A form is one
 of `FORMS`: a file shown as it is, a **questionnaire** (questions, each with its options), a **link** (an https address), **captures**
 (screenshots, each a `Shot` of a key, a side and a config) or a **prototype** (one HTML page). What one deposit holds is a `Deposit`;
-each form is checked once, when it is deposited, by the rules below: `questionnaire`, `manifest` and `configured`, `prototype`,
-`is_image`, `checked_url`. `applicable` says which questions of a questionnaire are asked, given the options chosen."""
+each form is checked once, when it is deposited, by the rules below (`questionnaire`, `manifest` and `configured`, `prototype`,
+`is_image`, `checked_url`), which `Artifacts.prepare` picks by form. `applicable` says which questions of a questionnaire are asked,
+given the options chosen; `versions`, how an owner's artifacts make versions of each type, and `shelves`, how they are shown, by
+category and type."""
 
 from __future__ import annotations
 
@@ -14,7 +16,7 @@ import re
 import tomllib
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from debussy.kernel.caller import Caller
@@ -161,6 +163,37 @@ def versions(held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> 
                     found[t][-1] = (found[t][-1][0], place)
                     closed[t] = True
     return {t: [Version(tuple(a), c) for a, c in vs] for t, vs in found.items()}
+
+
+class Declared(Protocol):
+    """A type of artifact as its declarant gives it, whatever carries it (an `ArtifactType`, or a view of one): what a shelf reads."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def group(self) -> str: ...
+    @property
+    def optional(self) -> bool: ...
+
+
+def shelves(
+    held: Iterable[Artifact], seals: Mapping[int, Collection[str]], declared: Sequence[Declared]
+) -> dict[str, list[tuple[str, list[Version]]]]:
+    """What an owner holds, by category (its type's `group`, in the order it first comes; empty: none) and type (the order `declared`
+    gives; a type no longer declared after, in the order it came), each type with its `versions`: every type declared, even with
+    nothing deposited, but an optional one, which comes with its first deposit; a category left with no type is omitted."""
+    found = sorted(held, key=lambda a: a.place)
+    shelved = versions(found, seals)
+    known = {t.id: t for t in declared}
+    seen = list(known)
+    seen += [t for t in dict.fromkeys(a.deposit.type for a in found) if t not in known]
+    out: dict[str, list[tuple[str, list[Version]]]] = {}
+    for t in seen:
+        a = known.get(t)
+        if a and a.optional and not shelved.get(t):
+            continue
+        out.setdefault(a.group if a else "", []).append((t, shelved.get(t, [])))
+    return out
 
 
 def content(d: Deposit) -> str:

@@ -308,14 +308,14 @@ def test_an_artifact_is_refused_with_the_reason(auto, tmp_path):
 
 def test_a_deposit_refused_after_its_copy_keeps_nothing(auto, tmp_path, monkeypatch):
     c = new(auto)
-    keep = auto.cards._media.keep
+    keep = auto.cards._artifacts._media.keep  # the module Artefact copies the files of a deposit
 
     def archived_meanwhile(card, source):  # another process archives the card while the file is copied
         name = keep(card, source)
         auto.cards.archive(c)
         return name
 
-    monkeypatch.setattr(auto.cards._media, "keep", archived_meanwhile)
+    monkeypatch.setattr(auto.cards._artifacts._media, "keep", archived_meanwhile)
     assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.REFUSED, "ARCHIVED")
     assert list((auto.media / "1").iterdir()) == []
 

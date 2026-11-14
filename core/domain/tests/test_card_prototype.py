@@ -3,7 +3,7 @@
 
 import pytest
 
-from debussy.artifact import PROTOTYPE_MAX
+from debussy.artifact.model import PROTOTYPE_MAX
 from debussy.card import NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind

@@ -1,15 +1,15 @@
 """recap: what a finished card keeps of itself, as the file its page shows (pure). The archivist writes the words; the figures are
 Debussy's, read from the card's timeline and journal, so that a number is a rule of the domain computed once and never a claim of an agent.
 
-    figures(timeline, journal, words)   what the card cost and took: cost, time in three parts, runs, artifacts deposited by type
+    figures(timeline, journal, held, words)   what the card cost and took: cost, time in three parts, runs, artifacts deposited by type
     render(text, figures)        the file: the words as written, then the block `## Chiffres` of the figures"""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from debussy.artifact import versions
+from debussy.artifact import Artifact, versions
 from debussy.card import journal as j
 from debussy.card.model import Entry
 from debussy.card.views import Timeline
@@ -31,10 +31,10 @@ class Figures:
     artifacts: tuple[tuple[str, int], ...] = ()
 
 
-def figures(t: Timeline, journal: Sequence[Entry], words: j.Words) -> Figures:
-    """The figures of a card from its timeline and its journal; its artifacts counted by version, by the rule its page shows them with
-    (`artifact.versions`, closed where its decisions say: `words`)."""
-    shelved = versions(j.held(journal), j.seals(journal, words))
+def figures(t: Timeline, journal: Sequence[Entry], held: Mapping[int, Artifact], words: j.Words) -> Figures:
+    """The figures of a card from its timeline, its journal and what its deposits hold (`held`); its artifacts counted by version, by the
+    rule its page shows them with (`artifact.versions`, closed where its decisions say: `words`)."""
+    shelved = versions(held.values(), j.seals(journal, words))
     return Figures(
         cost_usd=t.cost_usd,
         total_s=t.total_s,

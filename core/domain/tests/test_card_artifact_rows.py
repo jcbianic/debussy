@@ -7,7 +7,8 @@ import json
 import pytest
 
 from debussy import card as card_brick
-from debussy.artifact import Artifacts, Deposit, Plan, Proof, Question, Shot
+from debussy.artifact import Artifacts
+from debussy.artifact.model import Deposit, Plan, Proof, Question, Shot
 from debussy.card import NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
@@ -58,7 +59,7 @@ def auto(world):
 
 
 def rows(w, card="1"):
-    return Artifacts(w.ledger).of(f"card:{card}")
+    return Artifacts(w.ledger, media=w.media).of(f"card:{card}")
 
 
 def test_each_file_of_a_deposit_is_a_line_and_a_row_at_the_same_place(auto, tmp_path):
@@ -134,7 +135,7 @@ def test_the_migration_copies_every_deposit_written_before_with_what_its_form_ca
     db.commit()
     del old, db
     ledger = open_ledger(path)
-    one, two = Artifacts(ledger).of("card:1"), Artifacts(ledger).of("card:2")
+    one, two = Artifacts(ledger, media=tmp_path).of("card:1"), Artifacts(ledger, media=tmp_path).of("card:2")
     assert list(one) == [2, 3, 4] and list(two) == [5]
     assert one[2].deposit == Deposit("framing", "abc-a.md") and (one[2].name, one[2].pruned) == ("a.md", 7)
     assert one[3].deposit == Deposit(
