@@ -422,7 +422,7 @@ test("the rail says where the session works, how full its context is, its permis
   const env = page.locator("[data-test=env]");
   await env.waitFor();
   assert.match(await env.innerText(), /Dossier\s+\S/);   // the folder it works in; its repository and branch are the agent's to say
-  assert.doesNotMatch(await env.innerText(), /e2e-branch/);   // Debussy asks git nothing of it (ADR 0062)
+  assert.doesNotMatch(await env.innerText(), /e2e-branch/);   // Debussy asks git nothing of it (ADR 0063)
   assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);   // 100k of the 200k window
   assert.match(await env.innerText(), /Modèle\s+Opus 5\.5/);   // the model served (its init: claude-opus-5-5), not the alias asked
   assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
@@ -1363,7 +1363,7 @@ test("a board's repository is the instance's Product by default, and a path is d
   await page.goto(`${BASE}/instance/boards/flux`);
   assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);
   assert.equal(await page.locator("[data-test=board-clone]").innerText(), "dans le runtime de l'instance — pas encore cloné");
-  assert.equal(await page.locator("[data-test=board-clone-make]").count(), 0);   // an agent clones it, not Debussy (ADR 0062)
+  assert.equal(await page.locator("[data-test=board-clone-make]").count(), 0);   // an agent clones it, not Debussy (ADR 0063)
   await page.fill("[data-test=board-clone-path]", join(tmp, "clones", "flux"));
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone]", { hasText: "chemin désigné — pas encore cloné" }).waitFor();

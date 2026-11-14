@@ -1,4 +1,4 @@
-# ADR 0062 — Le core ne connaît pas Git : ce qu'un agent peut faire, il le fait ; le reste, un module Git
+# ADR 0063 — Le core ne connaît pas Git : ce qu'un agent peut faire, il le fait ; le reste, un module Git
 
 **Statut** : proposé (2026-11-14), en attente de la confirmation du Directeur. Vient d'une discussion sur la revue du diff d'une carte
 (« la carte n'a pas à connaître la notion de diff ») qui a remonté jusqu'à Git lui-même : « si on peut s'en passer, il faut s'en

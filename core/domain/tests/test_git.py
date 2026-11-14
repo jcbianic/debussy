@@ -1,4 +1,4 @@
-"""The module Git (ADR 0062): what Debussy still asks of `gh` and `git` itself, through its interface: the issues and the pull requests
+"""The module Git (ADR 0063): what Debussy still asks of `gh` and `git` itself, through its interface: the issues and the pull requests
 of GitHub, a branch's diff, Debussy's own repository and checkout, the root of a tree."""
 
 import subprocess
