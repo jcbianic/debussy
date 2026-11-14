@@ -4,7 +4,7 @@
 // the console is built for the layers each instance turns on). `E2E_KEEP=1` keeps the folders.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,6 +62,9 @@ before(async () => {
     // the extension is « installed » by the path (its dist-info is beside), faster-whisper and numpy are the stand-ins
     PYTHONPATH: [join(here, "stubs"), voice, join(here, "installed"), process.env.PYTHONPATH].filter(Boolean).join(delimiter), STUB_LOG: log,
   };
+  // `debussy start` refuses without the Director's login (typed on a terminal): here, the same credentials set through the domain
+  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
@@ -85,7 +88,11 @@ before(async () => {
       return stream;
     };
   });
-  await page.goto(`${BASE}/login#${key}`);
+  await page.goto(`${BASE}/login`);
+  await hydrated();
+  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-password]", "un mot de passe");
+  await page.click("[data-test=director-give]");
   await page.waitForURL(`${BASE}/`);   // the home, a placeholder: the sessions are a tab of Observabilité
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
