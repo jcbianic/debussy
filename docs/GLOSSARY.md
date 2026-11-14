@@ -346,8 +346,7 @@ _Avoid_: Role, seat, slot, position
 
 **Recruit**:
 An agent that holds a post of a board (its Board Master, a Stage Master, an Orchestrator, a Lane Master, its Task Master), once, with
-every post it holds there. Its **head** is the holder of the Board Master's post, the first recruit; the board's author, an agent that
-holds no post, is none. A recruit gives no right: the post does. French: *recruté*, *tête*.
+every post it holds there. Its **head** is the holder of the Board Master's post, the first recruit. A recruit gives no right: the post does. French: *recruté*, *tête*.
 _Avoid_: Assigned, member
 
 **Assignment**:
@@ -667,8 +666,8 @@ and a colour, each among those Debussy knows, to tell it apart at a glance), its
 (their states, and their **lane types**: the same grammar, one level up). A board has one or more **repositories**, its cards moving
 forward the **default** one first (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
-of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, the agent of the role `board-author`, from the template of that name) to write its
-file in the instance's repository; the board exists once that file is there and valid. French: *board*.
+of boards, and a board exists in an instance only. A board is initiated by the **Instance Master**; its **Board Master** writes its
+file in the instance's repository and keeps it; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
 **Board group**:
@@ -790,12 +789,12 @@ _Avoid_: Flow, pipeline
 
 **Master**:
 The post a board gives to watch over it as a whole, its **Board Master**, held by the agents its file names (the core's:
-`board-master`); its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;
+`board-master`): it writes and keeps the board's file, and acts on the board as a whole; its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;
 what they see or decide, they note in the board's journal. French: *master du board*.
 Its reliefs are its **conversations** (`master-<id>`, `master-<id>.2`…): a message goes to the one it names, to a new one, or by default
 to the newest not archived; archiving a conversation is archiving its session, and the threshold opens the next one in the place of the
 one that fills (ADR 0039, 0042). French: *conversation du master*.
-_Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
+_Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word), author (the Board Master writes its file)
 
 **Stage master**:
 The post a board gives one of its states, held by the agents that state names (`master = …`; the core gives none, the instance or the
