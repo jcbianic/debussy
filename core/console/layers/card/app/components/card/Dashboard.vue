@@ -4,7 +4,7 @@
 // its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its orchestrator, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
-import type { CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { CardAnswerDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
 
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null;
@@ -16,12 +16,17 @@ const props = defineProps<{
   changes?: readonly CardChange[] | null; changesFile?: CardChange | null; changesBranch?: string | null; changesBusy?: boolean; changesFailure?: string;
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
 }>();
+// The description is folded to a line (the page remembers it for the viewer); its first line stands for it.
+const briefOpen = defineModel<boolean>("briefOpen", { default: false });
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
+const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
+const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default: () => ({}) });
 const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
+const briefLine = computed(() => props.detail.card.brief.split("\n").find((l) => l.trim())?.trim() ?? "");
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
@@ -33,7 +38,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
 
 <template>
   <div class="card-dash" data-test="card-dashboard">
-    <BaseClamp v-if="detail.card.brief" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></BaseClamp>
+    <template v-if="detail.card.brief">
+      <button type="button" class="card-brief__toggle" :aria-expanded="briefOpen" data-test="card-brief-toggle" @click="briefOpen = !briefOpen">
+        <UIcon :name="briefOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" /><UIcon name="i-lucide-align-left" class="icon-s" /><b>Description</b>
+        <span v-if="!briefOpen" class="card-brief__line">{{ briefLine }}</span>
+      </button>
+      <div v-if="briefOpen" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></div>
+    </template>
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
     <p class="card-totals num" data-test="card-totals">
@@ -55,14 +66,14 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             />
           </header>
           <p v-if="shelf.description && !shelf.count" class="card-panel__description" data-test="card-description">{{ shelf.description }}</p>
-          <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
-          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
+          <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+          <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
           <template v-else>
             <template v-if="shelf.form === 'prototype'">
               <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
               <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-prototype-failure">{{ prototypeFailure }}</BaseNotice>
             </template>
-            <CardVersions :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" @frame="(el, mounted) => emit('frame', el, mounted)" />
+            <CardVersions :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="texts" :links="links" @frame="(el, mounted) => emit('frame', el, mounted)" />
           </template>
         </template>
         <template v-else-if="tab === CARD_TALK_TAB">

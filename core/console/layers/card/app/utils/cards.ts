@@ -195,6 +195,29 @@ export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${en
 /** A card's page: in its board, or among the cards when it has none. */
 export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
 
+/** A version of an artifact type has a page of its own: `/boards/<board>/cards/<id>/artifacts/<type>/<n>` (or `/cards/<id>/…`), `n`
+ *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
+export const cardArtifactPath = (c: Pick<CardView, "id" | "board">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
+
+/** Whether a type's versions have a page that reads them: every form but a link, which is only a reference to somewhere else. */
+export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";
+
+/** The trail of a version's page: where the card is seen (its board, or the cards), the card, the tab of its type (a link that keeps
+ *  the tab: « up » leads back to it), and the version. */
+export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number) {
+  return [
+    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: CARDS_LIST }]),
+    { label: card.title, to: cardPath(card) },
+    { label, to: `${cardPath(card)}?vue=${encodeURIComponent(type)}` },
+    { label: `version ${n}` },
+  ];
+}
+
+/** What the Director starts a talk with the author of a version with: the artifact cited by its card, type, version and name. The
+ *  Director completes it and sends it; nothing goes before. */
+export const cardAuthorMessage = (card: Pick<CardView, "id">, type: string, version: number, name: string) =>
+  `À propos de ton artefact « ${name} » (${type}, version ${version}, carte ${card.id}) : `;
+
 /** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
 export type CardJournalPage = Schemas["JournalPage"];
 /** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
@@ -316,15 +339,46 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   }
 }
 
-/** The Diff tab's commands (ADR 0031): the next file (j) and the previous one (k). The page declares them in its meta and gives them their acts. */
+/** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
+export type CardAnswerDraft = { option: string; other: boolean; note: string };
+/** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
+export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
+/** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
+export type CardCaptureDraft = { artifact: number; validated: boolean; text: string };
+export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
+export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts };
+
+/** Where a card's drafts (and, apart, the proposal of its prototype) are kept in the browser, one each per card. */
+export const cardDraftsStore = (card: string) => `debussy:card:${card}:drafts`;
+export const cardProposalStore = (card: string) => `debussy:card:${card}:proposal`;
+
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+/** The drafts read back from what was kept: the sound ones, none if it is not what was written. */
+export function cardDraftsRead(raw: string | null): CardDrafts {
+  const none: CardDrafts = { answers: {}, captures: {} };
+  try {
+    const kept: unknown = raw ? JSON.parse(raw) : null;
+    if (!isRecord(kept)) return none;
+    const answers = isRecord(kept.answers) ? Object.entries(kept.answers).flatMap(([deposit, qs]) => (isRecord(qs) ? [[deposit, Object.fromEntries(Object.entries(qs).filter(([, d]) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string"))]] : [])) : [];
+    const captures = isRecord(kept.captures) ? Object.entries(kept.captures).filter(([, d]) => isRecord(d) && Number.isInteger(d.artifact) && typeof d.validated === "boolean" && typeof d.text === "string") : [];
+    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts };
+  } catch {
+    return none;
+  }
+}
+
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, and the page of the open tab's artifact (f). The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
+  { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
 ] };
 
-/** Their acts: those of the Diff tab, and only with two files or more to go between (`step` takes 1 or −1). */
-export const cardActs = (step?: (by: number) => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)),
+/** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), and the artifact's page, only
+ *  when the open tab holds a version that has one (`open`). */
+export const cardActs = (step?: (by: number) => void, open?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open,
 });
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */

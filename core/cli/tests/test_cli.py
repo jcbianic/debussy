@@ -716,6 +716,20 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     )
 
 
+def test_instance_show_says_why_a_declared_extension_is_not_loaded(monkeypatch, tmp_path, cli):
+    (tmp_path / "debussy.toml").write_text(
+        '[extensions.echo]\n[extensions.quiet]\nenabled = false\n[instance]\nid = "acme"\nname = "A"\nversion = "0.1.0"\n'
+    )
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    r = cli("instance", "show")
+    assert r.exit_code == 0 and "extension echo absent (aucun paquet installé n'expose le point d'entrée 'echo'" in r.output
+    assert "extension quiet off\n" in r.output
+    assert {e["name"]: e["state"] for e in json.loads(cli("instance", "show", "--json").output)["extensions"]} == {
+        "echo": "absent",
+        "quiet": "off",
+    }
+
+
 def test_instance_show_says_which_commit_runs_from_a_checkout(monkeypatch, tmp_path, cli):
     src = tmp_path / "src"
     git = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t"]

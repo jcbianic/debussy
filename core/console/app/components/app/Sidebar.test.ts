@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Sidebar from "./Sidebar.vue";
 
-const props = (brand: Brand, o: Record<string, unknown> = {}) => ({ items: [], brand, path: "/", collapsed: false, narrow: false, open: false, ...o });
+const props = (brand: Brand, o: Record<string, unknown> = {}) => ({ sections: [], brand, path: "/", collapsed: false, narrow: false, open: false, ...o });
 
 test("the brand is whom the console runs for: its name, its logo, the word under it", async () => {
   const { find } = await mount(Sidebar, props({ name: "Démo", logo: "/api/instance/icon?v=1", by: "Debussy" }));
@@ -40,7 +40,7 @@ const brand = { name: "Démo", logo: null, by: "Debussy" };
 
 test("a group of entries has its heading, two unnamed groups a rule between them, and an entry its tag", async () => {
   const items = [entry("a", { heading: "Inklyne" }), entry("b"), entry("c", { divider: true, tag: "self" })];
-  const { find } = await mount(Sidebar, props(brand, { items }));
+  const { find } = await mount(Sidebar, props(brand, { sections: [{ id: "x", label: "X", items }] }));
   assert.equal(find("[data-test=nav-a-heading]")!.textContent, "Inklyne");
   assert.equal(find("[data-test=nav-b-heading]"), null);
   assert.ok(find("[data-test=nav-c-divider]"));
@@ -48,7 +48,23 @@ test("a group of entries has its heading, two unnamed groups a rule between them
 });
 
 test("folded, a heading gives way to a rule: its words have no room, the groups stay apart", async () => {
-  const { find } = await mount(Sidebar, props(brand, { items: [entry("a", { heading: "Inklyne" })], collapsed: true }));
+  const { find } = await mount(Sidebar, props(brand, { sections: [{ id: "x", label: "X", items: [entry("a", { heading: "Inklyne" })] }], collapsed: true }));
   assert.equal(find("[data-test=nav-a-heading]"), null);
   assert.ok(find("[data-test=nav-a-divider]"));
+});
+
+const sections = [{ id: "boards", label: "Boards", items: [entry("a"), entry("b")] }, { id: "operation", label: "Opération", items: [entry("c")] }];
+
+test("a section has its header, its entries under it, in the order given, all in one navigation", async () => {
+  const { find, findAll } = await mount(Sidebar, props(brand, { sections }));
+  assert.equal(find("[data-test=nav-section-boards]")!.textContent, "Boards");
+  assert.equal(find("[data-test=nav-section-operation]")!.textContent, "Opération");
+  assert.equal(findAll("nav").length, 1);
+  assert.deepEqual(findAll("[data-test^=nav-section-], .rail__link").map((e) => e.getAttribute("data-test")), ["nav-section-boards", "nav-a", "nav-b", "nav-section-operation", "nav-c"]);
+});
+
+test("folded, a header keeps its words for a screen reader (the rule is the style's), and the brand's name stays out", async () => {
+  const { find } = await mount(Sidebar, props(brand, { sections, collapsed: true }));
+  assert.equal(find("[data-test=nav-section-boards]")!.textContent, "Boards");
+  assert.equal(find("[data-test=brand-name]"), null);
 });

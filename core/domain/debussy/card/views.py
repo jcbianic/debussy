@@ -280,7 +280,8 @@ class CommentView(View):
 
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
-    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
+    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom (`actor_kind`: a
+    session, the director or the engine, which tells whether there is an author to talk to); a questionnaire's
     questions, each with its last answer; a proof plan (`plan`), or a capture: its key, description, config, side, what to expect, ref, the commit it is tied to (and its date), and the comments on it."""
 
     id: int
@@ -291,6 +292,7 @@ class ArtifactView(View):
     at: str
     actor: str
     actor_name: str = ""
+    actor_kind: str = ""
     questions: list[QuestionView] = []
     plan: bool = False
     key: str = ""
@@ -513,7 +515,7 @@ class DepositCount(View):
 
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
-    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), its orchestrator (its session's id, what a link
+    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its orchestrator (its session's id, what a link
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
@@ -530,6 +532,8 @@ class CardActivity(View):
     progress_at: str = ""
     paused: bool = False  # it waits in line at a state that is paused (`turn`: its place), for the pause to be lifted
     turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
+    paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
+    paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
 
 
 class CardDetail(View):

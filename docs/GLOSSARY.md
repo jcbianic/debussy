@@ -78,7 +78,8 @@ _Avoid_: Tick, tend
 
 **Extension**:
 An optional capability an instance turns on or off. It names the core, the core never names it, and removing it leaves Debussy
-whole.
+whole. The instance declares it (`[extensions.<name>]` in its `debussy.toml`); its package says it provides one (an entry point of the
+group `debussy.extensions`), and Debussy finds it there, at start (ADR 0057).
 _Avoid_: Module, plugin, integration
 
 **Instance**:
@@ -216,7 +217,10 @@ _Avoid_: Guard, lock
 **Pause**:
 The hard gate the Director sets on a host to refuse every new run. A **board** can be paused too (ADR 0048): it starts no card in
 line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
-(ADR 0037): it places no card that was not there. The three are independent and hold together.
+(ADR 0037): it places no card that was not there. A **card** can be put aside by the Director alone (ADR 0059, *paused*): Card starts
+and tells nothing for it, what is told to its orchestrator meanwhile is kept and told once, in one message, when it resumes; a run
+under way finishes, and Session, which knows no card, holds nothing back (the pause is soft). The four are independent and hold
+together; each is lifted on its own.
 _Avoid_: Freeze, maintenance mode
 
 **Stalled**:
@@ -248,11 +252,53 @@ _Avoid_: Rank (what a brick above computes from it), preemption
 **Agent**:
 An identity the instance declares, one file each in its repository: a name, a face (an image of the repository) and a personality,
 its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its **function**, its
-**department** and the agent it **reports to**. The core gives the agents every instance needs; a board may complete one for itself:
-each thing it says replaces what was said below, the rest stays (ADR 0032). An agent plays **assignments**; it keeps no memory from
+**department** and the agent it **reports to**. The core declares none: the instance writes them, from the **templates** the core
+offers; a board may complete one for itself: each thing it says replaces what was said below, the rest stays (ADR 0032). A post
+whose agent has no file is served by the **generic agent**. An agent plays **assignments**; it keeps no memory from
 one to another, and learns only when the Director asks it to read its assignments and to propose a new version of itself (ADR 0042).
 French: *agent*.
 _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
+
+**Agent template**:
+An agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the role
+the core used to declare (`hr`, `instance-master`, `instance`, `board-master`, `board-author`, `card-orchestrator`, `lane-orchestrator`,
+`stage-master`, `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
+not an agent, has no post, and copies no grammar (ADR 0032, 0042). French: *template d'agent*.
+_Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint
+
+**Pull** (a template):
+Copy an agent template into `agents/<id>.toml` of the instance, noting its version (`template = "<id>@<n>"`): the Director's act, refused
+if the file exists, never done by `init` or at start. From then on the file is the agent's; `diff` shows what the package changed since the
+version pulled. French: *tirer*.
+_Avoid_: Install, apply, import
+
+**Generic agent**:
+The agent a post gets when no file declares its role: no instruction, every tool Claude Code has (`hr` included). The instance's
+attention says which posts are served by it and which template to pull. French: *agent générique*.
+_Avoid_: Bare agent, default agent
+
+**Opening message**:
+What the core says to a session at its birth: the **data** that change each time (the card, its title, the Director's brief, the board and
+its states, the version running), the **pointers** and, until #536, the **pushed grammars**. Never empty (a session is refused a blank
+text), never an instruction. French: *message d'ouverture*.
+_Avoid_: Prompt (the agent's, in its file), brief (the agent's, in its file; or a card's, the Director's)
+
+**Instruction** (what the core no longer says):
+What an agent is told to do and the commands that do it: who it is, how to work, which `debussy …` to run. It lives in the agent's file,
+pulled from a template, and in no message the core sends (ADR 0017, A12). Not the Director's *brief* of a card or a lane, which is data.
+French: *consigne*.
+_Avoid_: Prompt, rule
+
+**Pointer**:
+A line of an opening or a living message that tells where to read, not what to do (`Relis-la : debussy card show --id n`, `gh issue view`).
+It stays in the core, in a closed list that only shrinks (`IN_RUN`, a guard of the stack). French: *pointeur*.
+_Avoid_: Instruction, link (a session's)
+
+**Pushed grammar**:
+A grammar the core writes into a message (a board's, `debussy.toml`'s, the artifacts' formats) for want of documentation the agent can
+read. Transitional: the computed documentation of follow-up #536 replaces it, and the list of the places that push one is emptied then.
+French: *grammaire poussée*.
+_Avoid_: Schema, format (the grammar's file)
 
 **Function**:
 The kind of **post** an agent may hold, one at most: Instance Master, Board Master, Lane Master, Stage Master, Task Master or Orchestrator. An agent
@@ -520,7 +566,7 @@ _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
 What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
-the decisions he alone takes) and its assignments' sessions: *done*, *asks* (an answer from the Director), *awaits* (his verdict;
+the decisions he alone takes) and its assignments' sessions: *done*, *paused* (the Director put the card aside, ADR 0059: it says so even when it asks or awaits, and leaves « À vous »), *asks* (an answer from the Director), *awaits* (his verdict;
 never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
 its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). The cards that *await* the Director are those whose activity is *awaits* or
@@ -579,7 +625,7 @@ and a colour, each among those Debussy knows, to tell it apart at a glance), its
 (their states, and their **lane types**: the same grammar, one level up). A board has one or more **repositories**, its cards moving
 forward the **default** one first (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
-of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, of the core's agent `board-author`) to write its
+of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, the agent of the role `board-author`, from the template of that name) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 

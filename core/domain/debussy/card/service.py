@@ -15,6 +15,9 @@ its verbs:
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
+  pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
+                                finishes, what is told meanwhile is kept; the journal says who and why
+  resume(key, caller)           back at work: its orchestrator told what was kept, in one message; its turn is by its number
   unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
                                 state free to change again; the journal says who and why
   deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
@@ -320,6 +323,38 @@ class Cards:
                 self._store.archive(c.id, None, at)
                 self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
+
+    def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
+        """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its orchestrator
+        nothing until `resume` (what it is told is kept and told then, in one message); a run under way finishes, nothing is killed, and
+        Session, which knows no card, holds nothing back. It holds no place of its board, and is neither asked of the Director nor late.
+        The Director's alone; idempotent: a card already put aside keeps its first pause. Refused on an archived card."""
+        self._director(caller, "mettre une carte en pause")
+        why = reason.strip()
+        if len(why) > TEXT_MAX:
+            raise invalid("TEXT", f"une raison de pause : {TEXT_MAX} caractères au plus")
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            if c.id not in self._store.paused([c.id]):
+                at = self._clock()
+                self._store.set_pause(c.id, at, why)
+                self._store.write(Entry(c.id, at, caller, "paused", why, state=c.state))
+            return self._view(c)
+
+    def resume(self, key: str, caller: Caller = DIRECTOR) -> CardView:
+        """The card back at work: its orchestrator is told, in one message, what was said to it while it was put aside, and a card that
+        waited for a place takes its turn by its number, never the place it had. The Director's alone; idempotent. Refused on an
+        archived card."""
+        self._director(caller, "reprendre une carte")
+        held: builtins.list[str] = []
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            if c.id in self._store.paused([c.id]):
+                held = self._store.clear_pause(c.id)
+                self._store.write(Entry(c.id, self._clock(), caller, "resumed", "", state=c.state))
+        if text := d.resumed(c, held):
+            self._tell_orchestrator(c, text, caller)
+        return self._view(c)
 
     def recap(self, key: str, text: str, caller: Caller = DIRECTOR) -> RecapView:
         """The recap of a finished (or archived) card, written: `text`, then the figures Debussy computes (`card.recap`), kept in the
@@ -782,9 +817,18 @@ class Cards:
         return self._tell(key, text if files else checked_text(text), caller, files)
 
     def _tell(self, key: str, text: str, caller: Caller, files: list[Attachment] | None = None) -> Told:
-        """`tell` without the text rule: `relaunch` starts an orchestrator with nothing to add to what it is told first."""
+        """`tell` without the text rule: `relaunch` starts an orchestrator with nothing to add to what it is told first. A card put
+        aside starts nothing: what is told is kept for its resumption (`held`), and its files cannot be."""
         with self._lock:
             c = self._need(key)
+            aside = c.id in self._store.paused([c.id])
+        if aside:
+            orchestrator = self._orchestrator(c.id)
+            if files or orchestrator is None:  # nothing to keep a file for, and nobody born to keep the message for
+                what = "un message gardé ne porte pas de fichier" if files else "son orchestrateur n'est pas encore né"
+                raise refused("PAUSED", f"carte {c.id} en pause : {what}, reprends la carte d'abord")
+            self._hold(c, text)
+            return Told(outcome="held", session=orchestrator.current.id if orchestrator.current else "", name=orchestrator.name, why=_ASIDE)
         if (orchestrator := self._orchestrator(c.id)) is not None:  # one it has, whatever its board says now
             return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text, files=files or []), caller)
         rules = self._boards.rules(c.board) if c.board else None
@@ -827,6 +871,7 @@ class Cards:
             c = self._need(key)
             journal = self._store.journal(c.id)
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
+            pause = self._store.paused([c.id]).get(c.id)
         owned = self._agents.owned(f"card:{c.id}")
         sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
         orchestrator = owned.current()  # the agent it owns, of the role its type named at its birth
@@ -843,14 +888,14 @@ class Cards:
         spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0046)
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
         paused = False
-        if rules and not turn and c.archived_at is None:  # or its state's
+        if rules and not turn and c.archived_at is None and pause is None:  # or its state's
             with self._lock:
                 at = self._store.listed(board=c.board, state=c.state)
             line = self._lines(self._boards.state_capacity(c.board), self._boards.state_pause(c.board), at).get(c.state, d.StateLine(0))
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         doing = self._activity(
-            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused, spoke
+            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused, spoke, pause
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -968,6 +1013,7 @@ class Cards:
             open_cards = self._store.open_count(board, ended)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
+            aside = self._store.paused(c.id for c in found)
             names = self._names(c.requester for c in found)
             owners = [f"card:{c.id}" for c in found]
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
@@ -977,7 +1023,7 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
-        turns = self._turns(capacity, halted, rules, found, assignments)
+        turns = self._turns(capacity, halted, rules, found, assignments, aside)
         lines = self._lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
@@ -998,9 +1044,14 @@ class Cards:
                     asked[c.id],
                     said.get(c.id),
                     now,
-                    turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines else 0),
-                    not turns.rank(c.id) and c.state in lines and lines[c.state].paused and bool(lines[c.state].rank(c.id)),
+                    turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines and c.id not in aside else 0),
+                    not turns.rank(c.id)
+                    and c.id not in aside
+                    and c.state in lines
+                    and lines[c.state].paused
+                    and bool(lines[c.state].rank(c.id)),
                     spoke.get(c.id, ""),
+                    aside.get(c.id),
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1435,21 +1486,25 @@ class Cards:
         ends = [s.id for s in rules.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
+            aside = self._store.paused(c.id for c in live)
         assignments = self._agents.owned_by([f"card:{c.id}" for c in live])
-        turns = self._turns(self._boards.capacity(board), self._boards.paused(board), rules, live, assignments)
+        turns = self._turns(self._boards.capacity(board), self._boards.paused(board), rules, live, assignments, aside)
         return turns, {c.id: c for c in live}
 
     @staticmethod
-    def _turns(capacity: int, paused: bool, rules: Rules, cards: Sequence[CardEntry], assignments: Mapping[str, Any]) -> d.Turns:
+    def _turns(
+        capacity: int, paused: bool, rules: Rules, cards: Sequence[CardEntry], assignments: Mapping[str, Any], aside: Iterable[int] = ()
+    ) -> d.Turns:
         """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
-        end state or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
+        end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
         a message waiting); the others wait, the oldest first."""
         ends = {s.id for s in rules.cards.states if s.end}
         gives: dict[str, bool] = {}
+        away = set(aside)
         active: list[int] = []
         waiting: list[int] = []
         for c in sorted(cards, key=lambda c: c.id):
-            if c.state in ends or not gives.setdefault(c.type, rules.cards.orchestration(c.type) is not None):
+            if c.state in ends or c.id in away or not gives.setdefault(c.type, rules.cards.orchestration(c.type) is not None):
                 continue
             if (current := assignments[f"card:{c.id}"].current()) is None:
                 waiting.append(c.id)
@@ -1488,6 +1543,7 @@ class Cards:
         with self._lock:
             live = self._store.listed(board=board)
             told = self._store.in_line(c.id for c in live)
+            aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
         if not capacities and not pauses and not told:
             return
         by_id = {c.id: c for c in live}
@@ -1495,6 +1551,8 @@ class Cards:
         for state, line in self._lines({**left, **capacities}, pauses, live).items():
             for id in line.queue:
                 c = by_id[id]
+                if id in aside:
+                    continue
                 if told.get(id) != (state, c.state_at):
                     holders = ", ".join(map(str, line.placed))
                     why = "l'état est en pause" if line.paused else f"la carte {holders} y a sa place"
@@ -1506,7 +1564,7 @@ class Cards:
                         with self._lock:
                             self._store.set_in_line(id, (state, c.state_at))
             for id in line.placed:
-                if id in told and told[id] == (state, by_id[id].state_at):
+                if id in told and id not in aside and told[id] == (state, by_id[id].state_at):
                     c = by_id[id]
                     text = f"À toi : la place de ta carte {id} « {c.title} » à l'état {state} est libre. L'état a avancé pendant que tu attendais : mets ta branche à jour avant de continuer."
                     if self._tell_orchestrator(c, text, caller)[0]:
@@ -1680,12 +1738,13 @@ class Cards:
         turn: int = 0,
         paused: bool = False,
         spoke: str = "",
+        pause: tuple[str, str] | None = None,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait; `facts` are read from it. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
-        (ADR 0046). `rules`: its board's (None: on no board)."""
+        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         sub_waiting = sum(s.tree_pending for s in owned)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
@@ -1700,6 +1759,7 @@ class Cards:
             active=active,
             sub_waiting=sub_waiting,
             turn=turn,
+            paused=pause[0] if pause else "",
         )
         at = {e.id: e.at for e in journal if e.id is not None}
         opened = j.unanswered(journal, facts.deposits.values()) if rules is not None and c.archived_at is None else []
@@ -1720,6 +1780,8 @@ class Cards:
             progress_at=said.at if said is not None else "",
             turn=turn,
             paused=paused,
+            paused_since=pause[0] if pause else "",
+            paused_reason=pause[1] if pause else "",
         )
 
     def _rules(self, c: CardEntry) -> Rules | None:
@@ -1781,6 +1843,8 @@ class Cards:
         orchestrator = self._orchestrator(c.id)
         if orchestrator is None or (caller.kind == "session" and orchestrator.current and caller.ref == orchestrator.current.id):
             return "", ""
+        if self._hold(c, text):
+            return "", _ASIDE
         try:
             told = self._agents.tell(
                 AssignmentTell(name=orchestrator.key, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller
@@ -1788,6 +1852,21 @@ class Cards:
         except DomainError as err:
             return "", err.why
         return told.outcome, told.why
+
+    def _hold(self, c: CardEntry, text: str) -> bool:
+        """`text` kept for the orchestrator of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""
+        with self._lock:
+            if c.id not in self._store.paused([c.id]):
+                return False
+        with self._lock, self._store.transaction():
+            return self._store.hold(c.id, text) if text else True
+
+    @staticmethod
+    def _director(caller: Caller, act: str) -> None:
+        """Putting a card aside, and taking it back, is the Director's: a session is refused, its own card's included. Declared, never
+        proven (ADR 0018): it guards against a mistake."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
     def _live(self, key: str) -> CardEntry:
         c = self._need(key)
@@ -1802,6 +1881,7 @@ class Cards:
         return c
 
 
+_ASIDE = "carte en pause : ce message est gardé et sera dit à son orchestrateur à la reprise"
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 

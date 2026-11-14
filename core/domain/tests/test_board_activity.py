@@ -260,3 +260,15 @@ def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_not_before_th
 def test_since_when_a_card_asks_is_its_earliest_waiting_line():
     at = {3: "10:03", 5: "10:05"}
     assert m.asking_since([5, 3], at) == "10:03" and m.asking_since([], at) == "" and m.asking_since([99], at) == ""
+
+
+@pytest.mark.parametrize("failed_first", [False, True])
+def test_a_card_put_aside_says_paused_before_anything_but_done(failed_first):
+    """ADR 0059: `paused` comes right after `done`, whatever the card asks or awaits and whatever its orchestrator did."""
+    held = {
+        **{"asks": True, "awaits": True, "failed_first": failed_first, "orchestrated": True},
+        **{"orchestrator": "failed", "active": 1, "turn": 2, "paused": True},
+    }
+    assert m.activity(end=False, **held) == "paused"
+    assert m.activity(end=True, **held) == "done"
+    assert m.activity(end=False, **{**held, "paused": False}) in ("asks", "failed")
