@@ -56,3 +56,18 @@ test("a card is renamed through the gateway and read again; a refusal is its why
   await settle();
   await unmount();
 });
+
+test("a conversation with an agent about the card goes through the gateway; a refusal is its why, and the agent is kept for the rail once it began", async () => {
+  gateway.on("GET /api/cards/1", {});
+  let sent = 0;
+  gateway.on("POST /api/cards/1/agents/reviewer/conversations", () => { if (++sent === 1) throw gateway.failure(409, "l'agent ne se converse pas"); return { outcome: "started" }; });
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  assert.equal(await result.talk({ agent: "reviewer", text: "Alors ?" }), false);
+  assert.match(result.talking.failure.value, /ne se converse pas/);
+  assert.equal(result.talked.value, "");
+  assert.equal(await result.talk({ agent: "reviewer", text: "Alors ?" }), true);
+  assert.equal(result.talked.value, "reviewer");
+  assert.deepEqual(gateway.to("POST /api/cards/1/agents/reviewer/conversations").at(-1)!.body, { text: "Alors ?" });
+  await settle();
+  await unmount();
+});

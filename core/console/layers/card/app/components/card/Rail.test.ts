@@ -9,7 +9,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], recapped_at: "",
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "",
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -29,15 +29,39 @@ test("a card is archived in two steps, and an archived card is unarchived in one
   assert.deepEqual(emitted.unarchive, [[]]);
 });
 
-test("a card on a board shows its orchestrator, or that it has none; it is told in the talk tab, not from the rail", async () => {
-  const { find, set } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
-  await set({ detail: detail(null, "flux") });
-  assert.match(find(".rail-note")!.textContent!, /Pas d'orchestrateur/);
-  const orchestrator = { id: "s1", name: "card-1", status: "idle" } as unknown as CardDetail["orchestrator"];
-  await set({ detail: { ...detail(null, "flux"), orchestrator } });
-  assert.equal(find("[data-test=card-orchestrator] a")!.getAttribute("href"), "/observability/sessions/s1"); // by its id, never its name
-  assert.equal(find("[data-test=card-orchestrator] a")!.textContent, "card-1");
-  assert.equal(find("[data-test=card-tell]"), null);
+test("the rail answers « where is it? » first: its head, its agents, what it holds, its cost, then what the Director asked, its sessions and its settings", async () => {
+  const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), demands: [], ask_steps: [] }, busy: false, failure: "" });
+  const titles = findAll(".fold__title").map((t) => t.textContent);
+  assert.deepEqual(titles, ["En cours", "Agents", "Artefacts", "Coût", "Métriques", "Sessions", "Réglages"]);
+  const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
+  assert.deepEqual(["En cours", "Agents", "Artefacts", "Coût"].map(open), ["true", "true", "true", "true"]);   // open
+  assert.deepEqual(["Métriques", "Sessions", "Réglages"].map(open), [null, null, null]);   // folded
+  assert.equal(findAll(".fold__title").some((t) => /Carte|Orchestrateur|Où elle peut aller/.test(t.textContent!)), false);
+});
+
+test("a card off a board has no agents section; the metrics are read when their section opens", async () => {
+  const { findAll, find, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+  assert.equal(findAll(".fold__title").some((t) => t.textContent === "Agents"), false);
+  assert.ok(find("[data-test=rail-metrics-wait]"));   // the timeline is not read yet
+  const head = findAll(".fold__head").find((h) => h.textContent!.includes("Métriques")) as HTMLButtonElement;
+  head.click();
+  await new Promise((r) => setTimeout(r));
+  assert.ok(emitted["update:metrics"]);
+});
+
+test("what the sections ask is passed on: a tab to open, a conversation to begin", async () => {
+  const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, function_name: "", session: "s2", status: "done", interventions: 1 }] } as CardDetail;
+  const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "orchestrator", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
+  (find("[data-test=rail-cost-open]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.open, [["timeline"]]);
+  (find("[data-test=rail-agent-reviewer]") as HTMLButtonElement).click();
+  await set({});
+  const text = find("[data-test=rail-talk-text]") as HTMLTextAreaElement;
+  text.value = "Alors ?";
+  text.dispatchEvent(new Event("input"));
+  await set({});
+  find("[data-test=rail-talk]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.talk, [[{ agent: "reviewer", text: "Alors ?" }]]);
 });
 
 test("the kinds the Director may write are offered, and a line is written from the rail", async () => {

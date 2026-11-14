@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from debussy.card.model import interventions
 from debussy.journal import Entry
 from debussy.kernel.clock import instant, stamp
 
@@ -101,6 +102,9 @@ class Timeline:
     phases: tuple[Phase, ...]
     waiting: int = 0  # how long the Director has been awaited, when he is now (seconds)
     friction: dict[FrictionKind, int] = field(default_factory=dict)
+    runs: int = 0  # the runs of its sessions, and how many sessions they were of
+    sessions: int = 0
+    interventions: int = 0  # the Director's lines of its journal on its work (`model.interventions`)
 
 
 def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tuple[str, ...]], *, end: str, live: bool) -> Timeline:
@@ -155,6 +159,9 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
         phases=phases,
         waiting=next((w.seconds for w in waits if w.open), 0),
         friction={k: n for k, n in friction.items() if n},
+        runs=len(runs),
+        sessions=len({r.session for r in runs}),
+        interventions=interventions(entries),
     )
 
 
