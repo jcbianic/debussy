@@ -12,7 +12,7 @@ from debussy.board import grammar
 from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, debussy_version, find, read
+from debussy.kernel.instance import FILE, debussy_version, find, read, tagged
 from debussy.kernel.settings import Settings
 
 TOML = """
@@ -80,7 +80,9 @@ def test_the_four_packages_carry_one_version_the_one_that_runs():
     core = Path(__file__).resolve().parents[2]
     files = [core / "pyproject.toml", *(core / p / "pyproject.toml" for p in ("domain", "cli", "gateway"))]
     versions = {tomllib.loads(f.read_text())["project"]["version"] for f in files}
-    assert versions == {debussy_version()} and re.fullmatch(r"\d+\.\d+\.\d+(\.dev\d+)?", debussy_version())  # ADR 0015 D4, C2
+    assert {tagged(v) for v in versions} == {debussy_version()} and re.fullmatch(
+        r"\d+\.\d+\.\d+(-nightly\.\d+)?", debussy_version()
+    )  # D4, C2
 
 
 def test_about_says_which_debussy_runs_and_for_which_instance(world, tmp_path):

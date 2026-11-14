@@ -10,7 +10,7 @@ from debussy import instance
 from debussy.instance import update
 from debussy.instance.update import Updates, commits, releases
 from debussy.kernel.errors import DomainError, Kind, not_found
-from debussy.kernel.instance import FILE, debussy_version, read
+from debussy.kernel.instance import FILE, debussy_version, read, tagged
 from debussy.kernel.settings import Settings
 
 LS_REMOTE = "aaa\trefs/tags/v0.0.0\nbbb\trefs/tags/v0.2.0\nccc\trefs/tags/v0.10.0\nddd\trefs/tags/v0.1.0\neee\trefs/tags/nightly\nfff\trefs/tags/v1.0.0-rc1\n"
@@ -70,7 +70,7 @@ def test_a_nightly_instance_counts_the_nightlies_and_the_versions_running_as_its
 
 
 def test_a_package_version_as_its_tag_says_it():
-    assert (update.tagged("0.2.0.dev3"), update.tagged("0.2.0")) == ("0.2.0-nightly.3", "0.2.0")
+    assert (tagged("0.2.0.dev3"), tagged("0.2.0")) == ("0.2.0-nightly.3", "0.2.0")
 
 
 def test_remote_tags_asks_git_for_the_tags_only(monkeypatch):
@@ -111,7 +111,7 @@ def test_the_source_is_read_from_the_environment_and_the_running_version_from_th
     c = instance.wire(
         world.ledger, s, world.sessions, world.assignments, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]
     ).check()
-    assert (c.source, c.running, c.behind, c.channel) == ("https://x/d.git", update.tagged(debussy_version()), ["99.0.0"], "stable")
+    assert (c.source, c.running, c.behind, c.channel) == ("https://x/d.git", debussy_version(), ["99.0.0"], "stable")
 
 
 def test_the_instance_s_channel_chooses_the_tags_it_counts(world, tmp_path):
