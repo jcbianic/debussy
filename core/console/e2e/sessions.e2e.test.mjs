@@ -1993,7 +1993,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /personne/);
   await page.keyboard.press("i");
   await page.waitForURL(/view=instructions/);
-  await page.locator("[data-test=agent-instructions]").waitFor();
+  await page.getByText("Aucune instruction : Claude Code tel qu'il est.").waitFor();   // no file: a generic agent, until the instance pulls its template
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
@@ -3256,10 +3256,12 @@ test("on a 560 px window the send button of the session page and of the board ma
   };
   // Enter sends (once the thread is long), Shift+Enter breaks the line and sends nothing; the button is in view at each step.
   let posts = 0;
-  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/")) posts++; };
+  const sent = [];
+  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/")) { posts++; sent.push(r.url().replace(BASE, "")); } };
   page.on("request", count);
   const converse = async (field, thread, what) => {
     posts = 0;
+    sent.length = 0;
     for (let i = 1; i <= 6; i++) {
       await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
       await field.press("Enter");
@@ -3285,7 +3287,7 @@ test("on a 560 px window the send button of the session page and of the board ma
     assert.ok(area.whole > area.shown && area.shown <= 8 * area.line + 40, `${what}: the area is ${area.shown} px for ${area.whole} px of text`);
     await inView(field, `${what}, 14 lines`);
     await field.fill("");
-    assert.equal(posts, 6, `${what}: ${posts} requests went out for six sends, Shift+Enter sent`);
+    assert.equal(posts, 6, `${what}: ${posts} requests went out for six sends, Shift+Enter sent: ${sent.join(", ")}`);
   };
   // A failing send: its notice grows the foot, the button stays in view.
   const failing = async (field, what) => {
