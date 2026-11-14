@@ -5,7 +5,7 @@
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
 // to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its master (a post's board has none) has its
 // pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
-// its master first (its conversations, which open its panel), its routines (the cards it opens by itself: when, what holds them), where its
+// its master first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
 // definition is and who holds a post of it, and its cards' journal (their lines, all of them or those written at one of its states). A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
@@ -39,9 +39,15 @@ const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
+// Its recruits (the agents that hold its posts): the pills that follow its master in the header, all of them in the rail; each one whose
+// file lets the Director converse with it opens the same panel, SessionTalk, the agent's page draws too. The master's own panel is above.
+const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
+const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
+const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
+const talkTo = (agent: string) => { if (agent === head.value) talk.open.value = true; else recruited.show(agent); };
 // Its commands' acts (ADR 0031; its meta declares them): the previous and the next conversation, while the panel is open with two or more.
 useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
-await Promise.all([b.ready, journal.ready]);
+await Promise.all([b.ready, journal.ready, recruited.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
 
@@ -57,6 +63,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #actions>
       <UButton icon="i-lucide-pencil" label="Modifier" color="neutral" variant="outline" data-test="board-edit-open" @click="editLook" />
       <BoardMasterPill v-if="data.board.master" :board="data.board" :master="data.master ?? null" :persona="talk.masterPersona.value" :waiting="talk.waiting.value" @open="talk.open.value = true" />
+      <BoardRecruitPills :shown="pills.shown" :more="pills.more" @open="recruited.show" />
       <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
@@ -88,6 +95,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #rail>
       <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
+      <BoardRecruits :recruits="recruited.recruits.value" :head="head" @open="talkTo" />
       <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>
@@ -107,6 +115,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
+    <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
+                 :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value" :failure="recruited.telling.failure.value"
+                 @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>

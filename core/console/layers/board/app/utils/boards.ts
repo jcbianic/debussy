@@ -68,6 +68,33 @@ export function boardAgents(board: BoardView): { agent: string; functions: strin
   }
   return [...held].map(([agent, functions]) => ({ agent, functions }));
 }
+/** An agent that holds a post of the board (`GET /boards/{id}/recruits`, card 55): its posts, whether a relief of it lives, whether its file
+ * lets the Director converse with it. The Board Master's holder is the first, the head. */
+export type BoardRecruit = Schemas["Recruit"];
+
+/** A recruit read as an agent (`GET /agents/{id}`): its conversations, and the one a message reaches by default. */
+export type BoardRecruitAgent = Schemas["AgentDetail"];
+/** Who a message to a recruit is for (POST /agents/{id}/conversations): a conversation by its name, or a new one; none: the default. */
+export interface BoardRecruitTalk { conversation?: string; new?: boolean }
+
+/** How many recruits the header draws before it folds the others into « +N ». */
+export const BOARD_PILLS = 3;
+
+/** The recruits as the header draws them: the head (the holder of the master's post, drawn by the master's pill, one of the pills),
+ * the others that fit, and those folded into « +N ». The fold is a matter of presentation: the rail lists them all. */
+export function boardRecruitPills(recruits: readonly BoardRecruit[], head: string | undefined, room = BOARD_PILLS) {
+  const others = recruits.filter((r) => r.agent !== head);
+  const fit = Math.max(0, room - (head ? 1 : 0));
+  return { shown: others.slice(0, fit), more: others.slice(fit) };
+}
+
+/** Who the board's master is: the first holder of its post (the head of its recruits), none for a board without one. */
+export const boardHeadOf = (board: BoardView): string | undefined => board.master?.agents[0]?.agent;
+
+/** What a recruit's button says: where it leads. */
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "conversation">): string =>
+  r.conversation ? `Converser avec ${r.agent_name}` : `Voir ${r.agent_name} : sa page`;
+
 /** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
 
