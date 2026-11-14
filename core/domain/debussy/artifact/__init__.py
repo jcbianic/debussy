@@ -8,7 +8,11 @@ types (who read the vocabulary: `FORMS`, `INTERACTIVES`, the axes' bounds, `Arti
     prototype(name, head)          # a prototype's page checked: .html, UTF-8, `PROTOTYPE_MAX` bytes at most
     is_image(head)                 # whether a file starts as a PNG, a JPEG, a GIF or a WebP
     checked_url(text)              # a link's address, https
-    applicable(questions, chosen)  # the questions asked, given the options chosen"""
+    applicable(questions, chosen)  # the questions asked, given the options chosen
+
+    artifacts = Artifacts(ledger)  # its table, `artifacts` (SCHEMA_V1): a row per deposit, by owner and place
+    artifacts.add("ticket:12", place, at, actor, name, deposit)  # in the owner's transaction, with its line
+    artifacts.of("ticket:12")      # what it holds, by place"""
 
 from debussy.artifact.model import (
     AXES_MAX,
@@ -30,6 +34,8 @@ from debussy.artifact.model import (
     prototype,
     questionnaire,
 )
+from debussy.artifact.service import Artifacts
+from debussy.artifact.store import SCHEMA_V1
 
 __all__ = [
     "AXES_MAX",
@@ -37,7 +43,9 @@ __all__ = [
     "FORMS",
     "INTERACTIVES",
     "PROTOTYPE_MAX",
+    "SCHEMA_V1",
     "ArtifactType",
+    "Artifacts",
     "Deposit",
     "Plan",
     "Proof",

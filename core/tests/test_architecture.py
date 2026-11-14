@@ -84,7 +84,7 @@ ADAPTERS = {
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
-    "artifact": set(),
+    "artifact": {"service", "store"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -450,7 +450,10 @@ OUTSIDE_THE_ARTIFACT = re.compile(
 )
 
 
-ARTIFACT_TESTS = ["test_artifact_model.py"]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
+ARTIFACT_TESTS = [
+    "test_artifact_model.py",
+    "test_artifact_store.py",
+]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
 
 
 def artifact_files() -> list[Path]:
