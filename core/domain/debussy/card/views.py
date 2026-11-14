@@ -26,7 +26,8 @@ from debussy.board import (
 )
 from debussy.card import stats as st
 from debussy.card import timeline as tl
-from debussy.card.model import CardEntry, Entry, Part, issue_url
+from debussy.card.model import CardEntry, Part, issue_url
+from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView

@@ -5,14 +5,14 @@ Its history is `MIGRATIONS`, in order, across bricks: each entry is one brick's 
 (`debussy.session.SCHEMA_V1`, `SCHEMA_V2`…). A schema change is a new constant in the brick and a new entry at the END of this tuple, never an edit
 of an old one (its fingerprint is in `core/domain/tests/schema.lock`, and a new one adds its line there); the file's `user_version` counts the entries applied (`kernel.sqlite.Ledger`).
 
-Each table belongs to one brick (or to a module: the instance's, its mode on this machine; Artefact's, its artifacts), and only its store writes it. Another brick may reference it (a foreign key on its id) and
+Each table belongs to one brick (or to a module: the instance's, its mode on this machine; Artefact's, its artifacts; Journal's, the journals), and only its store writes it. Another brick may reference it (a foreign key on its id) and
 read it in a join; it changes it only through the owner's interface."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, agent, artifact, board, card, host, instance, lane, queue, session
+from debussy import account, agent, artifact, board, card, host, instance, journal, lane, queue, session
 from debussy.kernel.sqlite import Ledger
 
 MIGRATIONS: tuple[str, ...] = (
@@ -75,6 +75,8 @@ MIGRATIONS: tuple[str, ...] = (
     artifact.SCHEMA_V1,  # 57. artifacts: a row per deposit, known by its owner and its place in the owner's journal (ADR 0060)
     card.SCHEMA_V13,  # 58. the cards' deposits so far copied into artifacts, their lines kept as they are (ADR 0060, D9)
     session.SCHEMA_V11,  # 59. a run's cost is its own: sessions.cost_base_usd, session_model_base; the costs so far rewritten as deltas
+    journal.SCHEMA_V1,  # 60. journal: a line per row, owned by an opaque `<kind>:<ref>`, one sequence of places, never rewritten (ADR 0062)
+    card.SCHEMA_V14,  # 61. the cards' journals handed to journal, every line at its place; card_journal dropped (ADR 0062)
 )
 
 

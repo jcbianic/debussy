@@ -148,7 +148,7 @@ def test_the_migration_copies_every_deposit_written_before_with_what_its_form_ca
     )  # fmt: skip
     assert one[4].pruned == 7 and one[3].pruned == 0
     assert (two[5].deposit.url, two[5].actor, two[5].at) == ("https://x.org/pull/1", Caller("director", ""), "2026-11-01T10:00:05Z")
-    [kept] = ledger.db.execute("SELECT data FROM card_journal WHERE id = 3").fetchone()
+    [kept] = ledger.db.execute("SELECT data FROM journal WHERE id = 3").fetchone()
     assert json.loads(kept)["type"] == "questions" and "questions" in json.loads(kept)  # the line keeps its data: never rewritten
 
 
@@ -159,7 +159,7 @@ def test_a_deposits_line_keeps_its_type_alone_and_the_card_reads_the_rest_from_i
     (tmp_path / "q.toml").write_text(QUESTIONS)
     q = auto.cards.deposit("1", "questions", tmp_path / "q.toml", ORCHESTRATOR)
     [pr] = auto.cards.deposit_set("1", "pr", [], ORCHESTRATOR, url="https://github.com/o/r/pull/7", title="La PR 7")
-    data = dict(auto.ledger.db.execute("SELECT id, data FROM card_journal WHERE kind = 'artifact'").fetchall())
+    data = dict(auto.ledger.db.execute("SELECT id, data FROM journal WHERE kind = 'artifact'").fetchall())
     assert {n: json.loads(x) for n, x in data.items()} == {q.id: {"type": "questions"}, pr.id: {"type": "pr"}}
     [shown] = auto.cards.get("1").artifacts[:1]
     assert ([x.id for x in shown.questions], shown.name) == (["mobile"], "q.toml")

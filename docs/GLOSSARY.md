@@ -40,8 +40,9 @@ _Avoid_: Module (a module of the domain is not a brick, below), feature, plugin,
 **Module** (of the domain):
 A part of the domain that is not a brick: it has its words and rules, sometimes a table of the ledger, but the Director does not
 address it as a thing of its own, so it has no command, route or console layer of its own, and the bricks reach it through its
-interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060). A table
-belongs to one brick or one module, whose store alone writes it. French: *module*.
+interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060),
+**Journal** a third (the journals' lines, ADR 0062). A table belongs to one brick or one module, whose store alone writes it. French:
+*module*.
 _Avoid_: Brick, library, helper
 
 **Edge**:
@@ -453,6 +454,8 @@ the journal's order: a **board's** is the lines of its cards (archived ones too)
 that state of the board, the **instance's** every card's line. A board has lines of its own too (ADR 0017, A11), the only memory
 its assignments share, from one relief of its master to the next (ADR 0028, 0042): it registered, each definition adopted (the states it gained and lost), each message told to its master,
 and the **notes** its master or the Director write in it.
+A card's journal is kept by the module Journal (ADR 0062): one table for the lines of any owner, known as `<kind>:<ref>`, one sequence
+of places for all, a line never rewritten nor removed; what a kind means and what its data says stay its owner's.
 _Avoid_: Log, history, card log
 
 **Place**:

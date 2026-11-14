@@ -9,6 +9,7 @@ from debussy import card as card_brick
 from debussy.board import ORCHESTRATOR_ROLE
 from debussy.card import Decide, NewCard, Write
 from debussy.card.store import CardStore
+from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -471,7 +472,7 @@ def test_the_migration_that_brings_the_journals_data_keeps_every_line(tmp_path):
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
     old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, 't', 'director', 'created', 'Ancienne')")
     del old
-    [e] = CardStore(open_ledger(path)).journal(1)
+    [e] = Journal(open_ledger(path)).of("card:1")
     assert (e.kind, e.text, e.data) == ("created", "Ancienne", {})
 
 

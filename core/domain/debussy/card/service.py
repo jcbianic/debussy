@@ -68,7 +68,8 @@ is weighed by its board's rules (`rules.cards.doing`: its end states, how the bo
 cards work at once: a card whose orchestrator works (a run, a gate, a sub-session, a message to read) holds a place; one whose orchestrator rests holds none; a card born when the board is
 full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`); a board paused waits all of them (ADR 0048). Its
 orchestrator works where its board says (`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every
-line of a journal is written and read through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
+line of a card's journal is kept by the module Journal (`debussy.journal`, `self._journals`: the owner `card:<n>`, ADR 0062) and
+read through Card's own `journal` (`j`: its kinds, what each says), which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
 decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other bricks wired on the same
 ledger."""
 
@@ -105,7 +106,7 @@ from debussy.card import model as d
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
-from debussy.card.model import CardEntry, Choice, Entry, Reply
+from debussy.card.model import CardEntry, Choice, Reply
 from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
@@ -161,6 +162,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
@@ -213,6 +215,7 @@ class Cards:
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
         self._artifacts = Artifacts(ledger, media=media)
+        self._journals = Journal(ledger)  # its journal: the module's, as the owner `card:<n>` (ADR 0062)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -255,7 +258,7 @@ class Cards:
                     self._boards.rules(c.board).cards.admit(self._facts(c, *self._journal(c.id)), state)
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
-                self._store.write(Entry(c.id, at, caller, "state", state, state=state))
+                self._journals.write(Entry(d.owner(c.id), at, caller, "state", state, state=state))
             moved = self._need(key)
         if c.board and c.state != state:
             self._announce(c.board, caller)
@@ -278,7 +281,7 @@ class Cards:
             t = self._boards.rules(c.board).cards.retype(self._facts(c, *self._journal(c.id)), to)
             at = self._clock()
             self._store.set_type(c.id, t.id, at)
-            self._store.write(Entry(c.id, at, caller, "type", t.id, state=c.state))
+            self._journals.write(Entry(d.owner(c.id), at, caller, "type", t.id, state=c.state))
             c = self._need(key)
         self._tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
@@ -294,7 +297,7 @@ class Cards:
                 return self._view(c)
             at = self._clock()
             self._store.set_title(c.id, title, at)
-            self._store.write(Entry(c.id, at, caller, "renamed", title, data={"from": c.title}, state=c.state))
+            self._journals.write(Entry(d.owner(c.id), at, caller, "renamed", title, data={"from": c.title}, state=c.state))
             old, c = c.title, self._need(key)
         self._tell_orchestrator(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
         return self._view(c)
@@ -308,7 +311,7 @@ class Cards:
             if c.archived_at is None:
                 at = self._clock()
                 self._store.archive(c.id, at, at)
-                self._store.write(Entry(c.id, at, caller, "archived", reason.strip(), state=c.state))
+                self._journals.write(Entry(d.owner(c.id), at, caller, "archived", reason.strip(), state=c.state))
             return self._view(self._need(key))
 
     def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
@@ -320,7 +323,7 @@ class Cards:
             if c.archived_at is not None:
                 at = self._clock()
                 self._store.archive(c.id, None, at)
-                self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip(), state=c.state))
+                self._journals.write(Entry(d.owner(c.id), at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
 
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
@@ -337,7 +340,7 @@ class Cards:
             if c.id not in self._store.paused([c.id]):
                 at = self._clock()
                 self._store.set_pause(c.id, at, why)
-                self._store.write(Entry(c.id, at, caller, "paused", why, state=c.state))
+                self._journals.write(Entry(d.owner(c.id), at, caller, "paused", why, state=c.state))
             return self._view(c)
 
     def resume(self, key: str, caller: Caller = DIRECTOR) -> CardView:
@@ -350,7 +353,7 @@ class Cards:
             c = self._live(key)
             if c.id in self._store.paused([c.id]):
                 held = self._store.clear_pause(c.id)
-                self._store.write(Entry(c.id, self._clock(), caller, "resumed", "", state=c.state))
+                self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "resumed", "", state=c.state))
         if text := d.resumed(c, held):
             self._tell_orchestrator(c, text, caller)
         return self._view(c)
@@ -376,7 +379,7 @@ class Cards:
         try:
             with self._lock, self._store.transaction():
                 c = self._need(key)
-                line = self._store.write(Entry(c.id, self._clock(), caller, "recap", first, data={"file": kept}, state=c.state))
+                line = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "recap", first, data={"file": kept}, state=c.state))
         except BaseException:
             self._media.drop(c.id, kept)
             raise
@@ -405,7 +408,7 @@ class Cards:
                 text = f"{len(plan.dropped)} fichier{'s' * (len(plan.dropped) > 1)} retiré{'s' * (len(plan.dropped) > 1)}"
                 text += f", {len(plan.kept)} gardé{'s' * (len(plan.kept) > 1)} : commenté{'s' * (len(plan.kept) > 1)}" if plan.kept else ""
                 data = {"lines": ",".join(map(str, plan.dropped))}
-                said = self._store.write(Entry(c.id, self._clock(), caller, "pruned", text, data=data, state=c.state))
+                said = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "pruned", text, data=data, state=c.state))
                 self._artifacts.prune(f"card:{c.id}", plan.dropped, said.id or 0)
         self._artifacts.drop(f"card:{c.id}", plan.dropped)
         return Pruned(card=c.id, dropped=plan.dropped, kept=plan.kept)
@@ -415,7 +418,7 @@ class Cards:
         gone is not found, as an artifact's is."""
         with self._lock:
             c = self._need(key)
-            line = _last_recap(self._store.journal(c.id))
+            line = _last_recap(self._journals.of(d.owner(c.id)))
         if line is None:
             return None
         path = self._media.path(c.id, line.data["file"])
@@ -476,7 +479,7 @@ class Cards:
         ):
             c = self._live(key)
             for name, what in ready:
-                e = self._store.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state))
+                e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state))
                 assert e.id is not None  # written: placed
                 added.append(self._artifacts.add(owner, e.id, e.at, e.actor, e.text, what))
         return j.artifacts([], {x.place: x for x in added}, Words(types=(a,)), self._names([caller]))
@@ -487,7 +490,7 @@ class Cards:
 
     def _journal(self, card: int) -> tuple[builtins.list[Entry], dict[int, Artifact]]:
         """A card's journal and what its deposits hold (`_held`), read together. The lock held."""
-        return self._store.journal(card), self._held(card)
+        return self._journals.of(d.owner(card)), self._held(card)
 
     def _interactive(self, a: ArtifactTypeView, flag: bool) -> bool:
         """Whether a deposit of type `a` is interactive: always for an `always` type, when flagged for an `optional` one, and the flag is
@@ -551,7 +554,7 @@ class Cards:
                 said.append(f"{where} ({a.deposit.commit[:7] or 'sans commit'}) : {verdict}")
                 entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.validated, c.state))
             for e in entries:
-                self._store.write(e)
+                self._journals.write(e)
         body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
         told, why = self._tell_orchestrator(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
@@ -604,7 +607,7 @@ class Cards:
         with self._lock, self._store.transaction():
             c = self._live(key)
             for _, spot, text in found:
-                self._store.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
+                self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
         found.sort(key=lambda f: f[0])
         message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in found])
         told, why = self._tell_orchestrator(c, message, caller)
@@ -654,7 +657,7 @@ class Cards:
             ok = self._boards.rules(c.board).cards.allow(facts, req.decision, req.option, req.note, caller.kind == "director")
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
-            e = self._store.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state))
+            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state))
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         taken = j.taken(e, self._names([caller]))
         text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
@@ -688,7 +691,7 @@ class Cards:
         labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
         words = [f"« {labels[a]} » (obligatoire)" for a in step.required] + [f"« {labels[a]} » (facultatif)" for a in step.optional]
         text = "\n".join([f"pour « {step.label} » : {', '.join(words)}", *step.briefs])
-        return self._store.write(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
+        return self._journals.write(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
 
     def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
         """A line written to the card's journal, of a kind its type declares and lets this caller write (its board's rules,
@@ -703,7 +706,7 @@ class Cards:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
             rules = self._boards.rules(c.board)
             k = rules.cards.allow_write(self._facts(c, *self._journal(c.id)), req.kind, caller.kind, req.to)
-            e = self._store.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
+            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
         to = f" (à la ligne {req.to})" if req.to else ""
         told, why = self._tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
         words = self._words([c], {c.board: rules})
@@ -736,7 +739,7 @@ class Cards:
             if word:
                 entries.append(j.closing(c.id, self._clock(), caller, word, c.state))
             for e in entries:
-                self._store.write(e)
+                self._journals.write(e)
         texts = [t for t, _ in said]
         if len(said) == 1:
             body = f"Réponse sur ta carte {c.id} « {c.title} » : {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
@@ -819,7 +822,7 @@ class Cards:
         said = d.checked_progress(text)
         with self._lock, self._store.transaction():
             c = self._live(key)
-            e = self._store.write(Entry(c.id, self._clock(), caller, "progress", said, state=c.state))
+            e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -904,7 +907,7 @@ class Cards:
             c = self._need(key)
         branch, files, _ = self._branch(c)
         with self._lock:
-            journal = self._store.journal(c.id)
+            journal = self._journals.of(d.owner(c.id))
             reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
         return CardDiff(
             card=c.id,
@@ -984,12 +987,12 @@ class Cards:
             total = self._store.counted(board=board, query=query, ids=only)
             ended = [s.id for s in rules.cards.states if rules.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
-            weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
-            held = self._artifacts.of_each(f"card:{c.id}" for c in found)
-            said = self._store.progress(c.id for c in found)
+            owners = [d.owner(c.id) for c in found]
+            weighed = self._journals.of_each(owners, (*j.WEIGHED, *rules.cards.weighed))
+            held = self._artifacts.of_each(owners)
+            said = self._journals.last(owners, ("progress",))
             aside = self._store.paused(c.id for c in found)
             names = self._names(c.requester for c in found)
-            owners = [f"card:{c.id}" for c in found]
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
         assignments = self._agents.owned_by(owners)
         now = self._clock()
@@ -999,7 +1002,7 @@ class Cards:
         }
         turns = self._turns(capacity, halted, rules, found, assignments, aside)
         lines = self._lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
-        facts = {c.id: self._facts(c, weighed[c.id], held[f"card:{c.id}"]) for c in found}
+        facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: rules.cards.waiting(facts[c.id]) for c in found}
         spoke = self._spoke(found, facts, rules) if rules.cards.watched else {}
@@ -1008,7 +1011,7 @@ class Cards:
                 card=CardView.of(c, names),
                 activity=self._activity(
                     c,
-                    weighed[c.id],
+                    weighed[f"card:{c.id}"],
                     held[f"card:{c.id}"],
                     facts[c.id],
                     owned[f"card:{c.id}"],
@@ -1017,7 +1020,7 @@ class Cards:
                     rules.cards.type_of(facts[c.id]),
                     awaited[c.id],
                     asked[c.id],
-                    said.get(c.id),
+                    said.get(f"card:{c.id}"),
                     now,
                     turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines and c.id not in aside else 0),
                     not turns.rank(c.id)
@@ -1065,7 +1068,7 @@ class Cards:
         for c in cards:
             by_kinds.setdefault(("progress", *rules.cards.kinds(facts[c.id])), []).append(c.id)
         with self._lock:
-            return {id: at for kinds, ids in by_kinds.items() for id, at in self._store.spoken(ids, kinds).items()}
+            return {d.number(e): e.at for kinds, ids in by_kinds.items() for e in self._journals.last(map(d.owner, ids), kinds).values()}
 
     def sweep(self) -> Released:
         """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its
@@ -1219,8 +1222,13 @@ class Cards:
         with self._lock:
             n = self._need(card).id if card.strip() else 0
             known = {board: self._boards.rules(board)} if board.strip() else {}  # a board that does not exist has no journal
-            found, more = self._store.lines(card=n, board=board.strip(), state=state.strip(), actor=who, before=before, limit=limit)
-            cards = self._store.cards(e.card for e in found)
+            scope = {n} if n else None
+            if board.strip():  # its cards, archived ones too
+                on = {c.id for c in self._store.listed(board=board.strip(), archived=None)}
+                scope = on & scope if scope is not None else on
+            owners = None if scope is None else map(d.owner, scope)
+            found, more = self._journals.lines(owners=owners, of_kind="card", state=state.strip(), actor=who, before=before, limit=limit)
+            cards = self._store.cards(map(d.number, found))
         lines = j.read(found, cards, self._names(e.actor for e in found), self._words(cards.values(), known))
         return JournalPage(lines=lines, more=more)
 
@@ -1295,7 +1303,7 @@ class Cards:
             rules = self._boards.rules(board)  # it reads: `posts` gives none of a board that does not
             with self._lock:
                 cards = self._store.listed(board=board, archived=None)
-                journals = self._store.journals(c.id for c in cards)
+                journals = self._journals.of_each(d.owner(c.id) for c in cards)
             for t in rules.cards.types:
                 holders = t.orchestrator.agents if t.orchestrator else []
                 if agent not in [h.agent for h in holders]:
@@ -1313,7 +1321,7 @@ class Cards:
                             OwnerWork(
                                 owner=f"card:{c.id}",
                                 outcome=rules.cards.outcome(c.state),
-                                interventions=d.interventions(journals.get(c.id, [])),
+                                interventions=d.interventions(journals[d.owner(c.id)]),
                             )
                             for c in mine
                         ],
@@ -1412,9 +1420,9 @@ class Cards:
                 c = replace(c, state=t.birth, type=t.id)
             at = self._clock()
             c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
-            self._store.write(Entry(c.id, at, caller, "created", f"née de la routine {c.routine}" if c.routine else c.title))
+            self._journals.write(Entry(d.owner(c.id), at, caller, "created", f"née de la routine {c.routine}" if c.routine else c.title))
             if c.state:
-                self._store.write(Entry(c.id, at, caller, "state", c.state, state=c.state))
+                self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
             if ask is not None:
                 self._ask(c, ask, caller)
         if rules is not None:
@@ -1611,7 +1619,7 @@ class Cards:
             if o.archiving and archived >= archivable:
                 continue
             with self._lock:
-                came = [e.text for e in self._store.journal(c.id) if e.kind == "state"]
+                came = [e.text for e in self._journals.of(d.owner(c.id)) if e.kind == "state"]
                 there = [x.id for x in live if x.state == c.state and x.id != c.id]
             where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
             sojourn = f"est dans l'état `{c.state}` depuis {c.state_at}" if o.after else f"est entrée dans l'état `{c.state}`"

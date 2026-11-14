@@ -11,8 +11,8 @@ from dataclasses import dataclass
 
 from debussy.artifact import Artifact, versions
 from debussy.card import journal as j
-from debussy.card.model import Entry
 from debussy.card.views import Timeline
+from debussy.journal import Entry
 
 FIGURES = "## Chiffres"
 

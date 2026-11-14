@@ -28,8 +28,9 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-NOT_BRICKS = {"kernel", "instance", "artifact"}  # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060)
-MODULES = ["instance", "artifact"]
+# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal"}
+MODULES = ["instance", "artifact", "journal"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -85,6 +86,7 @@ ADAPTERS = {
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
     "artifact": {"service", "store"},
+    "journal": {"service", "store"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -328,6 +330,7 @@ FOR_TESTS = {
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
 FOR_TESTS["artifact"] = set()
+FOR_TESTS["journal"] = set()
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
@@ -418,13 +421,14 @@ INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
     "board": (85, 37),
-    "card": (56, 45),  # + converse: the Director talks to an agent about a card (card 4)
+    "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
     "instance": (21, 17),
     "artifact": (19, 7),
+    "journal": (3, 5),
 }
 
 
@@ -603,6 +607,32 @@ def test_the_artifact_names_no_brick():
         OUTSIDE_THE_ARTIFACT.search("la Carte") and OUTSIDE_THE_ARTIFACT.search("its orchestrator") and OUTSIDE_THE_ARTIFACT.search("git")
     )
     assert not OUTSIDE_THE_ARTIFACT.search("discard, digit, dashboard, cardinal")
+
+
+# Journal is a module below every brick that keeps a journal (ADR 0062): it knows its owner as an opaque key and a line's kind and data
+# as the owner gives them, and names no brick nor any of their words (an artifact, a decision, a demand), in its code, its docstrings,
+# its messages or its tests. An actor's kinds are the kernel's (`Caller`: director, session, engine), which its table's CHECK spells.
+OUTSIDE_THE_JOURNAL = re.compile(
+    r"\b(cards?|cartes?|boards?|lanes?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
+)
+JOURNAL_TESTS = ["test_journal_store.py"]
+
+
+def journal_files() -> list[Path]:
+    found = [*(DOMAIN / "journal").rglob("*.py"), *(CORE / "domain" / "tests" / t for t in JOURNAL_TESTS)]
+    return [p for p in found if "__pycache__" not in p.parts]
+
+
+def test_the_journal_names_no_brick():
+    named = [
+        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
+        for p in journal_files()
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if (m := OUTSIDE_THE_JOURNAL.search(line))
+    ]
+    assert {p.name for p in journal_files()} >= {"__init__.py", "model.py", "store.py", "service.py", "test_journal_store.py"}
+    assert not named, "Journal names what is outside it (ADR 0062):\n" + "\n".join(named)
+    assert OUTSIDE_THE_JOURNAL.search("une Carte") and OUTSIDE_THE_JOURNAL.search("an artifact") and OUTSIDE_THE_JOURNAL.search("decision")
 
 
 def test_the_guard_reads_every_file_of_both():

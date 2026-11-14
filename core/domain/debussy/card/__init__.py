@@ -47,11 +47,12 @@ another brick, an extension):
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V13               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V14               its tables, entries of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
-folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished card keeps of itself, pure), store.py (its tables),
-service.py (`Cards`; its artifacts kept by the module Artefact, its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: its kinds of line, written
+and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
+card keeps of itself, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
+the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
@@ -75,6 +76,7 @@ from debussy.card.store import (
     SCHEMA_V11,
     SCHEMA_V12,
     SCHEMA_V13,
+    SCHEMA_V14,
 )
 from debussy.card.views import (
     Answer,
@@ -159,6 +161,7 @@ __all__ = [
     "SCHEMA_V11",
     "SCHEMA_V12",
     "SCHEMA_V13",
+    "SCHEMA_V14",
     "Answer",
     "Answered",
     "Answers",

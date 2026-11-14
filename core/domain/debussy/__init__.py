@@ -6,6 +6,7 @@
     host/      the Host brick, beside Session: the machine's measures now and their history; `Host`
     queue/     the Queue brick, beside Session: the line of the long commands sessions ask to run (ADR 0052); `Queue`
     artifact/  the module Artefact, beside Session (ADR 0060; a module, not a brick: it names none): what may be deposited, in which form
+    journal/   the module Journal, beside Session (ADR 0062; a module, not a brick: it names none): an owner's append-only lines; `Journal`
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
     lane/      the Lane brick, above Card: a body of work on a board that lands as one, its type, its destination, its branch (ADR 0024); `Lanes`
