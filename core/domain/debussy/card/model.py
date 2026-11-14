@@ -38,6 +38,8 @@ type EntryKind = Literal[
     "state",
     "archived",
     "unarchived",
+    "paused",
+    "resumed",
     "recap",
     "pruned",
     "artifact",
@@ -55,6 +57,8 @@ LIFE: tuple[EntryKind, ...] = (
     "renamed",
     "archived",
     "unarchived",
+    "paused",
+    "resumed",
     "recap",
     "pruned",
 )  # lines of its life, not of its work: no intervention
@@ -449,6 +453,14 @@ def checked_progress(text: str) -> str:
     if len(text) > TITLE_MAX or "\n" in text or "\r" in text:
         raise invalid("PROGRESS", f"avancement invalide : une ligne, {TITLE_MAX} caractères au plus")
     return text
+
+
+def resumed(c: CardEntry, held: Sequence[str]) -> str:
+    """What a card's orchestrator is told when the card resumes: the messages that came while it was put aside (ADR 0057), in the order
+    they came, in one message. Empty when none came."""
+    if not held:
+        return ""
+    return f"Ta carte {c.id} « {c.title} » reprend après une pause. Ce qui t'a été dit pendant ce temps :\n" + "\n---\n".join(held)
 
 
 def due_at(last: str, every: int) -> str:

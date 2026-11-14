@@ -73,6 +73,8 @@ CORE_KINDS = (
     "state",
     "archived",
     "unarchived",
+    "paused",
+    "resumed",
     "recap",
     "pruned",
     "artifact",
@@ -93,7 +95,7 @@ WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says 
 POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
-type ActivityWord = Literal["done", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
+type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
 INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
@@ -495,7 +497,7 @@ class Works:
     whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
     (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
-    for none)."""
+    for none), and since when the Director has put it aside (`paused`; empty: it is not, ADR 0057)."""
 
     orchestrated: bool = False
     orchestrator_status: str = ""
@@ -504,6 +506,7 @@ class Works:
     active: int = 0
     sub_waiting: int = 0
     turn: int = 0
+    paused: str = ""
 
 
 @dataclass(frozen=True)
@@ -559,9 +562,11 @@ class Activity:
             active=works.active,
             turn=works.turn,
             sub_waiting=works.sub_waiting,
+            paused=bool(works.paused),
         )
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
+        since = works.paused if word == "paused" else since
         return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
 
@@ -579,8 +584,10 @@ def activity(
     active: int,
     turn: int = 0,
     sub_waiting: int = 0,
+    paused: bool = False,
 ) -> ActivityWord:
-    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `asks` (a waiting line the
+    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `paused` when the Director
+    put it aside (ADR 0057), whatever it awaits; then `asks` (a waiting line the
     Director may answer: ADR 0024, D13), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
     card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
     (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below
@@ -588,6 +595,8 @@ def activity(
     orchestrator rests; `manual` when its type gives it none. `orchestrator` is its orchestrator's status, empty when it has none."""
     if end:
         return "done"
+    if paused:
+        return "paused"
     you: list[tuple[ActivityWord, bool]] = [("asks", asks), ("awaits", awaits)]
     failed: tuple[ActivityWord, bool] = ("failed", orchestrator in ("failed", "lost"))
     for word, holds in [failed, *you] if failed_first else [*you, failed]:

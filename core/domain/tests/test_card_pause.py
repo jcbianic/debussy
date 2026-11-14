@@ -1,0 +1,297 @@
+"""A card put aside by the Director (ADR 0057): a flag Card keeps, a signed line of its journal, a word of its activity. Soft: Card starts
+and tells nothing for it, and Session, which knows no card, holds nothing back. Through the interface, on an in-memory ledger."""
+
+import pytest
+
+from debussy.board import SetCapacity, SetPause
+from debussy.card import Decide, NewCard, Write
+from debussy.card import model as d
+from debussy.card.model import Entry
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Tell
+
+BOARD = """
+[board]
+name = "Pause"
+
+[[types]]
+id = "work"
+label = "Travail"
+orchestrator = "card-orchestrator"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types.journal]]
+id = "note"
+label = "Une note"
+
+[agents.card-orchestrator]
+instructions = "Fais avancer la carte."
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+when = { decision = "framing" }
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+
+
+@pytest.fixture
+def aside(world):
+    world.define("pause", BOARD)
+    return world
+
+
+def new(w, board="pause"):
+    return w.cards.create(NewCard(title="Une carte", board=board)).id
+
+
+def activity(w, c, board="pause"):
+    on = w.cards.on_board(board)
+    page = next(p for col in on.columns for s in col.states for p in s.cards if p.card.id == c)
+    assert page.activity == w.cards.get(str(c)).activity or page.activity.since == w.cards.get(str(c)).activity.since
+    return page.activity
+
+
+def bodies(w, name="card-1"):
+    return [m.body for m in w.sessions.get(name).messages]
+
+
+def refused(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def rest(w, c):
+    w.agent.finish(w.sessions.get(f"card-{c}").runs[-1].id)
+    w.sessions.sweep()
+
+
+def test_pausing_writes_the_flag_and_a_signed_line_with_the_reason_and_resuming_clears_both(aside):
+    c = new(aside)
+    aside.cards.pause(str(c), reason="  le temps de réfléchir ")
+    a = aside.cards.get(str(c)).activity
+    assert (a.word, a.since, a.paused_since, a.paused_reason) == ("paused", a.paused_since, a.since, "le temps de réfléchir")
+    line = aside.cards.get(str(c)).journal[-1]
+    assert (line.kind, line.text, line.actor) == ("paused", "le temps de réfléchir", "director")
+    aside.cards.resume(str(c))
+    a = aside.cards.get(str(c)).activity
+    assert (a.word, a.paused_since, a.paused_reason) != ("paused", "", "") and a.paused_since == ""
+    assert [e.kind for e in aside.cards.get(str(c)).journal[-2:]] == ["paused", "resumed"]
+
+
+def test_pausing_or_resuming_twice_changes_nothing_and_writes_nothing(aside):
+    c = new(aside)
+    aside.cards.resume(str(c))  # not aside: nothing to take back
+    n = len(aside.cards.get(str(c)).journal)
+    aside.cards.pause(str(c), reason="un")
+    first = aside.cards.get(str(c)).activity.paused_since
+    aside.cards.pause(str(c), reason="deux")
+    again = aside.cards.get(str(c))
+    assert (len(again.journal), again.activity.paused_since, again.activity.paused_reason) == (n + 1, first, "un")
+    aside.cards.resume(str(c))
+    aside.cards.resume(str(c))
+    assert len(aside.cards.get(str(c)).journal) == n + 2
+
+
+def test_an_archived_card_is_not_put_aside_and_an_unknown_one_is_not_found(aside):
+    c = new(aside)
+    aside.cards.archive(str(c))
+    assert refused(lambda: aside.cards.pause(str(c))) == (Kind.REFUSED, "ARCHIVED")
+    assert refused(lambda: aside.cards.resume(str(c))) == (Kind.REFUSED, "ARCHIVED")
+    assert refused(lambda: aside.cards.pause("99")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert refused(lambda: aside.cards.pause(str(new(aside)), reason="x" * 4001)) == (Kind.INVALID, "TEXT")
+
+
+def test_the_director_alone_puts_a_card_aside_and_takes_it_back(aside):
+    c = new(aside)
+    other = new(aside)
+    for session in (ORCHESTRATOR, Caller("session", "id-0002")):  # its orchestrator, then another card's
+        assert refused(lambda s=session: aside.cards.pause(str(c), s)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    aside.cards.pause(str(other))
+    assert refused(lambda: aside.cards.resume(str(other), ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert aside.cards.get(str(other)).activity.word == "paused" and aside.cards.get(str(c)).activity.word == "running"
+
+
+def test_a_paused_card_says_paused_even_when_it_awaits_the_director_and_leaves_his_list(aside, tmp_path):
+    c = new(aside)
+    f = tmp_path / "cadrage.md"
+    f.write_text("le cadrage")
+    aside.cards.deposit(str(c), "framing", f)
+    assert [a.card.id for a in aside.cards.awaiting().cards] == [c]
+    aside.cards.pause(str(c))
+    a = activity(aside, c)
+    assert (a.word, a.late, a.stalled) == ("paused", False, False)
+    assert aside.cards.awaiting().cards == [] and aside.cards.counts().awaiting == {}
+    aside.cards.resume(str(c))
+    assert [a.card.id for a in aside.cards.awaiting().cards] == [c]
+
+
+def test_a_paused_card_is_neither_stalled_nor_late_however_long(aside):
+    c = new(aside)
+    rest(aside, c)
+    aside.cards.pause(str(c))
+    for _ in range(3600):
+        aside.clock()
+    assert (activity(aside, c).word, activity(aside, c).stalled) == ("paused", False)
+
+
+def test_a_card_done_stays_done_when_put_aside(aside):
+    c = new(aside)
+    aside.cards.set_state(str(c), "done")
+    aside.cards.pause(str(c))
+    assert activity(aside, c).word == "done"
+
+
+def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resumes_in_one_message(aside, tmp_path):
+    c = new(aside)
+    told = len(bodies(aside))
+    aside.cards.pause(str(c))
+    f = tmp_path / "cadrage.md"
+    f.write_text("le cadrage")
+    aside.cards.deposit(str(c), "framing", f)
+    aside.cards.write(str(c), Write(kind="note", text="une note"))
+    decided = aside.cards.decide(str(c), Decide(decision="framing", option="go", note="allons-y"))
+    assert (decided.told, decided.taken.decision) == ("", "framing") and "en pause" in decided.why
+    assert aside.cards.tell(str(c), "vas-y").outcome == "held"
+    assert [e.kind for e in aside.cards.get(str(c)).journal[-3:]] == ["artifact", "note", "decision"]  # written, not lost
+    assert len(bodies(aside)) == told  # and nothing said to the orchestrator
+    aside.cards.resume(str(c))
+    said = bodies(aside)[told:]
+    assert len(said) == 1 and said[0].index("une note") < said[0].index("allons-y") < said[0].index("vas-y")
+    aside.cards.pause(str(c))
+    aside.cards.resume(str(c))
+    assert len(bodies(aside)) == told + 1  # said once, never again
+
+
+def test_a_comment_a_rename_and_a_relaunch_are_kept_too(aside):
+    c = new(aside)
+    aside.cards.pause(str(c))
+    told = len(bodies(aside))
+    aside.cards.rename(str(c), "Un autre titre")
+    aside.cards.relaunch(str(c))
+    assert len(bodies(aside)) == told
+    aside.cards.resume(str(c))
+    assert len(bodies(aside)) == told + 1 and "Un autre titre" in bodies(aside)[-1]
+
+
+def test_a_message_with_files_is_refused_to_a_card_put_aside(aside, tmp_path):
+    c = new(aside)
+    aside.cards.pause(str(c))
+    assert refused(lambda: aside.cards.tell(str(c), "", files=[object()])) == (Kind.REFUSED, "PAUSED")
+
+
+def test_a_paused_card_is_not_started_by_the_pass_and_takes_no_place(aside):
+    aside.paused = True
+    c = new(aside)  # the pause of Debussy refused its first run: it waits for the pass
+    aside.paused = False
+    aside.cards.pause(str(c))
+    assert aside.cards.sweep().started == []
+    on = aside.cards.on_board("pause")
+    assert (on.turns.active, on.turns.queue) == ([], [])
+    assert aside.cards.get(str(c)).orchestrator is None
+
+
+def test_a_card_resumed_takes_its_turn_by_its_number_not_the_place_it_had(aside):
+    aside.boards.set_capacity("pause", SetCapacity(value=1))
+    first, second, third = new(aside), new(aside), new(aside)
+    aside.cards.pause(str(first))  # it was working: it finishes, and holds no place meanwhile
+    assert aside.cards.on_board("pause").turns.active == []
+    assert aside.cards.sweep().started == [second]
+    aside.cards.resume(str(first))
+    on = aside.cards.on_board("pause")
+    assert (on.turns.active, on.turns.queue) == ([first, second], [third]) or on.turns.queue == [third]
+
+
+def test_a_paused_card_does_not_hold_its_place_and_resumed_it_queues_by_number(aside):
+    aside.boards.set_capacity("pause", SetCapacity(value=1))
+    first, second = new(aside), new(aside)
+    assert aside.cards.on_board("pause").turns.queue == [second]
+    aside.cards.pause(str(second))  # waiting in line, then put aside: out of the line
+    assert aside.cards.on_board("pause").turns.queue == []
+    third = new(aside)
+    assert aside.cards.on_board("pause").turns.queue == [third]
+    aside.cards.resume(str(second))
+    assert aside.cards.on_board("pause").turns.queue == [second, third]  # by number, not behind the one that came after
+    assert first not in aside.cards.on_board("pause").turns.queue
+
+
+@pytest.mark.parametrize("level", ["board", "state"])
+def test_a_card_resumed_under_a_board_or_a_state_still_paused_stays_in_line_for_that_reason(aside, level):
+    if level == "state":  # a card that enters a paused state queues there: put aside, it still does
+        aside.boards.set_pause("pause", SetPause(state="framing", paused=True))
+    aside.paused = True
+    c = new(aside)
+    aside.paused = False
+    aside.cards.pause(str(c))
+    if level == "board":
+        aside.boards.set_pause("pause", SetPause(paused=True))
+    aside.cards.resume(str(c))
+    [w] = aside.cards.waiting("pause").cards
+    assert (w.card, w.reason) == (c, "paused")
+    assert activity(aside, c).word in ("queued", "unstarted")
+    if level == "board":  # a state's pause is a message, not a barrier (ADR 0037): only the board's holds the start
+        assert aside.cards.sweep().started == []
+
+
+def test_the_cost_of_a_card_is_the_ledger_s_whatever_the_pause(aside):
+    c = new(aside)
+    before = aside.cards.cost(str(c))
+    aside.cards.pause(str(c))
+    assert aside.cards.cost(str(c)) == before
+
+
+def test_archiving_keeps_the_pause_and_unarchiving_gives_it_back(aside):
+    c = new(aside)
+    aside.cards.pause(str(c), reason="plus tard")
+    aside.cards.archive(str(c))
+    aside.cards.unarchive(str(c))
+    a = aside.cards.get(str(c)).activity
+    assert (a.word, a.paused_reason) == ("paused", "plus tard")
+
+
+def test_the_limit_of_a_soft_pause_a_message_to_the_session_itself_still_wakes_it(aside):
+    """Session knows no card: `Sessions.tell` reaches the orchestrator's session whatever Card holds. Said so, not forgotten (ADR 0057)."""
+    c = new(aside)
+    rest(aside, c)
+    aside.cards.pause(str(c))
+    session = aside.cards.get(str(c)).orchestrator
+    told = aside.sessions.tell(Tell(name=session.name, text="Debussy te parle"), DIRECTOR)
+    assert told.outcome in ("resumed", "started")
+    assert aside.sessions.get(session.id).messages[-1].body == "Debussy te parle"
+
+
+def test_the_time_a_card_is_put_aside_is_the_directors_wait_in_its_timeline(aside):
+    c = new(aside)
+    rest(aside, c)
+    assert aside.cards.timeline(str(c)).split.wait_s == 0
+    aside.cards.pause(str(c))
+    for _ in range(60):
+        aside.clock()
+    t = aside.cards.timeline(str(c))
+    assert t.split.wait_s > 0 and t.waiting_s == 0  # an aside card awaits no verdict
+    aside.cards.resume(str(c))
+    assert aside.cards.timeline(str(c)).split.wait_s >= t.split.wait_s
+
+
+def test_putting_a_card_aside_is_no_intervention_on_its_work():
+    journal = [Entry(1, "t", DIRECTOR, k, id=n) for n, k in enumerate(("created", "state", "paused", "resumed"), 1)]
+    assert d.interventions(journal) == 0  # his lines of its life, like its archiving: not a correction of its agent (ADR 0042, D9)

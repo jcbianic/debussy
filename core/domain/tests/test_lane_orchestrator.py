@@ -352,3 +352,11 @@ def test_progress_is_one_line_never_empty_and_refused_on_an_archived_lane(flux):
     assert refusal(lambda: flux.lanes.progress("1.8.0", "a\nb", DIRECTOR)).kind == Kind.INVALID
     flux.lanes.archive("1.8.0", DIRECTOR)
     assert refusal(lambda: flux.lanes.progress("1.8.0", "Encore", DIRECTOR)).code == "ARCHIVED"
+
+
+def test_a_card_put_aside_without_an_orchestrator_is_refused_the_lanes_message_with_the_reason_and_the_join_stands(flux):
+    lane(flux)
+    a = card(flux)
+    flux.cards.pause(str(a))
+    [told] = flux.lanes.join("1.8.0", [a], DIRECTOR).told
+    assert (told.card, told.outcome) == (a, "") and "en pause" in told.why  # nothing to keep it for, said; the join is not undone

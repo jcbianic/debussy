@@ -327,8 +327,8 @@ FOR_TESTS = {
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
 VERBS_FOR_TESTS = {
-    "card": {"deposit"},
-}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
+    "card": {"deposit", "pause", "resume"},
+}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework. pause and resume: the CLI and the gateway call them in the next pull request (ADR 0057)
 
 
 def exported(module: str) -> list[str]:
