@@ -1,0 +1,69 @@
+# ADR 0064 — Le runtime : le Debussy qui tourne sur un host, à part de l'instance
+
+**Statut** : proposé (2026-11-14), à confirmer par le Directeur. Vient de la revue des modules `host` et `instance` (« l'instance a
+besoin d'être repensée ») et de l'inventaire de ce qu'elle demande à Git (issue #604). **Amende** l'ADR 0015 (le mode dev disparaît ; le
+canal, l'épingle, la mise à jour et le redémarrage passent au runtime). **S'appuie** sur l'ADR 0062 (le journal, un module) et sur
+l'ADR du module Git (PR #608) : le runtime est, après lui, le seul à demander quelque chose à Git pour Debussy lui-même.
+
+## Le contexte
+
+Le module `instance` portait quatre choses dont une seule était l'instance : sa définition (nom, icône, Product, raccourcis), le
+Debussy qui tourne sur la machine (sa version, son checkout, le mode dev, les versions disponibles, le cycle de redémarrage et de mise
+à jour), la question « le Product répond-il ? » (partie avec l'ADR du module Git) et le poste d'Instance Master. C'est la deuxième qui
+faisait connaître Git à l'instance, et la table `instance_mode` qui faisait de « tourner sur cette machine » une affaire de
+l'instance. Or la même instance tourne sur plusieurs hosts, chacun à sa version.
+
+## Les décisions
+
+**D1. Le runtime est le Debussy qui tourne pour une instance sur un host** (glossaire : *Runtime*). Il tient la version qu'il fait
+tourner, les versions que son canal lui offre, et son propre démarrage, redémarrage et mise à jour. Un module du domaine qui ne nomme
+aucune brique, ni l'instance : celle-ci le lit. L'instance garde sa définition et sa configuration, celle du runtime parmi elles.
+
+**D2. Le mode dev disparaît.** Plus de table `instance_mode`, plus de `debussy instance dev`, plus de relais des commandes vers un
+checkout, plus de mises à jour par commits. Le canal `nightly` en tient lieu : le Directeur fusionne, tague un nightly, et son instance
+s'y met à jour. Lancer Debussy depuis ses sources (`debussy test`, l'e2e) reste un outil de test, pas un runtime : il n'a pas de canal
+et ne propose aucune mise à jour.
+
+**D3. Le canal est la configuration du runtime, écrite dans le dépôt de l'instance** (une table `[runtime]` de `debussy.toml`), pour
+que tous les hosts suivent le même. L'épingle reste dans `pyproject.toml`, que `uv sync` lit : une seule vérité de la version.
+
+**D4. Le runtime se met à jour seul.** Il voit qu'il tourne en 0.3.0 et que son canal offre 0.4.0, le propose ; le Directeur accepte ;
+le runtime réécrit l'épingle, synchronise, redémarre, puis **commite et pousse** l'épingle dans le dépôt de l'instance. Mettre Debussy à
+jour n'est pas le travail d'un agent (ADR du module Git, D3) : ce commit est celui de Debussy. Un push refusé (un autre host a poussé
+entre-temps) n'est pas fusionné : le runtime échoue et le dit.
+
+**D5. Le runtime tient le dépôt de l'instance aligné sur son distant, en avance rapide seulement.** Il consulte le distant comme il
+consulte les tags de Debussy ; quand le distant a avancé (une épingle poussée par un autre host, une définition changée), il tire. Il
+ne fusionne jamais : un arbre modifié ou des commits divergents arrêtent l'alignement, que l'attention signale. Un host B qui tire une
+épingle à 0.4.0 en tournant en 0.3.0 se met à jour sans recommiter.
+
+**D6. Revenir en arrière est une mise à jour vers un tag plus ancien du canal, et le registre revient avec.** Avant chaque mise à jour,
+le runtime copie le registre ; revenir le restaure. Ce qui s'est passé sur la version quittée est perdu : une perte bornée au temps
+passé sur le nightly cassé, et la seule façon de revenir sur un code plus ancien que les migrations du registre.
+
+**D7. Le runtime ne nomme personne : il écrit dans son journal, l'instance lit** (ADR 0016 : un module du bas n'appelle pas vers le
+haut). Ses lignes : chaque démarrage qui suit un changement, chaque redémarrage, chaque mise à jour (de quelle version à quelle
+version), chaque retour, chaque échec et pourquoi. Le journal est celui du module Journal (ADR 0062), le runtime un propriétaire comme
+un autre.
+
+**D8. Un démarrage est un changement quand la version de Debussy ou le commit du dépôt de l'instance diffère de ceux du démarrage
+précédent.** Il couvre la mise à jour, l'alignement, le redémarrage après un changement de définition, un `uv sync` fait à la main. Sur
+une telle ligne, l'instance demande à son Instance Master de vérifier que tout répond et d'adapter ce qui doit l'être. Un redémarrage où
+rien n'a bougé ne réveille personne.
+
+## Ce que le runtime demande à Git
+
+Les verbes d'une intention, jamais une commande composée par l'appelant : les tags que publie le dépôt de Debussy ; sur le dépôt de
+l'instance, le distant a-t-il avancé, tirer en avance rapide (refusé sur un arbre modifié ou divergent), commiter l'épingle, pousser
+(refusé s'il n'est pas en avance rapide). Le `run(checkout, *args)` du module Git, qui laisse l'appelant parler git, et `PULL`, que la
+CLI compose, perdent leurs derniers usages avec le mode dev et la mise à jour lancée par la CLI.
+
+## Options écartées
+
+- **Installation** comme nom : le runtime dit ce qui compte, ce qui tourne ; et le dossier des Data s'appelle déjà ainsi dans le code
+  (`<runtime>/`), qui devient simplement le dossier du runtime.
+- **L'épingle dans `debussy.toml`** : deux vérités de la version, `uv sync` ne lisant que `pyproject.toml`.
+- **Un réveil de l'Instance Master à chaque démarrage** : une session payée à chaque `debussy start` pour un démarrage où rien n'a bougé.
+- **Pas de retour arrière, corriger vers l'avant** : laisse une instance cassée jusqu'au nightly suivant ; et **revenir seulement sans
+  migration** : la règle tombe justement quand on en a besoin.
+- **Le module Git dans le noyau** : l'ADR du module Git le place à côté de Session, avec sa garde ; le runtime s'en sert.
