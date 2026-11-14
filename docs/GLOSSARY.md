@@ -35,7 +35,14 @@ _Avoid_: Backend, business layer
 **Brick**:
 A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*,
 *Agent*, *Board*, *Card*, *Lane*, *Host*, *Queue* and *Account*. Every instance has every brick. French: *brique*.
-_Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
+_Avoid_: Module (a module of the domain is not a brick, below), feature, plugin, domain (one brick is not the whole domain)
+
+**Module** (of the domain):
+A part of the domain that is not a brick: it has its words and rules, sometimes a table of the ledger, but the Director does not
+address it as a thing of its own, so it has no command, route or console layer of its own, and the bricks reach it through its
+interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060). A table
+belongs to one brick or one module, whose store alone writes it. French: *module*.
+_Avoid_: Brick, library, helper
 
 **Edge**:
 A way into the domain that holds no rule of its own: the command line, the gateway, the console.
@@ -140,7 +147,8 @@ session started outside Debussy's model, whose owner is told nothing), or someth
 or a lane. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows and
 filters on, and never reads (ADR 0016). An assignment owns its sessions (ADR 0028, 0042); a session owns the sessions it
 starts unless it names another owner. An assignment has an owner too, in the same words: a card (its orchestrator), a board (its
-master), a lane, the instance, the Director, or another assignment.
+master), a lane, the instance, the Director, or another assignment. So has an artifact: what it is deposited on (`card:<id>`), opaque to
+the module Artefact (ADR 0060).
 _Avoid_: Parent, holder, creator, requester
 
 **Requester**:
@@ -428,7 +436,8 @@ _Avoid_: Permission, scope, sandbox
 
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
-card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, renamed, state,
+card. A decision taken is a line of it, with its data; an artifact deposited is a line of it too, thin (its type, its **place**),
+whose content is a row of the artifacts' table at that same place (ADR 0060). Its **kinds** are the core's (created, renamed, state,
 archived, unarchived, artifact, decision, reply, progress), written by its verbs, and those its card type declares (a phase, a question…),
 written through one verb, by the authors the type allows (ADR 0022, 0023, 0025). A kind may **answer** another (`answers`): a line of the
 kind it answers is a **waiting line**, until a line of a kind that answers it names it by its place in the journal (ADR 0024). A lane has
@@ -439,6 +448,12 @@ that state of the board, the **instance's** every card's line. A board has lines
 its assignments share, from one relief of its master to the next (ADR 0028, 0042): it registered, each definition adopted (the states it gained and lost), each message told to its master,
 and the **notes** its master or the Director write in it.
 _Avoid_: Log, history, card log
+
+**Place**:
+The number of a line in its journal, which says what came before what: the order the board judges on (a decision is fresh when it
+comes after the last deposit of what it is on, a demand is filled by a deposit after it; ADR 0021, D5), never the clock. An artifact
+is known by its owner and the place of its line (ADR 0060). French: *place*.
+_Avoid_: Position, rank, timestamp
 
 **Waiting line**:
 A line of a card's journal of a kind another kind answers (`answers`), until a line of the kind that answers it names it by its place
@@ -455,11 +470,14 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 
 **Artifact**:
 A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
-its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
+its state (`<runtime>/media/cards/<id>/`). A **deposit** is two lines written at once (ADR 0060): a thin line of the card's journal, the
+event (its type, its place), and a row of the table `artifacts`, the thing (its file or address, its token, what its form carries, its
+commit, whether it was pruned), kept by the module Artefact, known by its owner and that place. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
 **category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (screenshots, each said by its key and its side; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files), except for captures, whose version is a commit of the card's branch (see *Captures*);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
-declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*.
+declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*, *dépôt* (said of an
+artifact; a board's *dépôt* is a Repository).
 _Avoid_: Attachment, deliverable, proof
 
 **Optional artifact**:
