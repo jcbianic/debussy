@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const core = join(here, "..", "..", "..", "core");
 const consoleDir = join(core, "console");
 const { chromium } = createRequire(join(consoleDir, "package.json"))("playwright");
-const { cleanEnv } = await import(join(consoleDir, "e2e", "env.mjs"));
+const { cleanEnv, metaKey } = await import(join(consoleDir, "e2e", "env.mjs"));
 const GATEWAY = Number(process.env.E2E_VOICE_GATEWAY_PORT ?? 3171);
 const CONSOLE = Number(process.env.E2E_VOICE_CONSOLE_PORT ?? 3170);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
@@ -172,10 +172,10 @@ test("dictating in a UInput of another layer, with the command the instance gave
   await field.fill("");
   await field.focus();
   await mark().waitFor();
-  await page.keyboard.press("Control+Shift+Y");   // the chord acts while a field is typed in
+  await page.keyboard.press(`${metaKey()}+Shift+Y`);   // the chord acts while a field is typed in
   await live(1);
   await page.waitForTimeout(1200);
-  await page.keyboard.press("Control+Shift+Y");
+  await page.keyboard.press(`${metaKey()}+Shift+Y`);
   await page.waitForFunction(() => document.querySelector("[data-test=\"shortcut-field-go.sessions\"]").value.includes("bonjour"));
   assert.equal(await field.inputValue(), "bonjour à tous");
   await live(0);

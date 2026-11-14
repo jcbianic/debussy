@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv } from "./env.mjs";
+import { cleanEnv, metaKey } from "./env.mjs";
 
 test("the environment of a session is removed, the rest of the shell is kept", () => {
   const shell = {
@@ -19,4 +19,9 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
   const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "sessions.e2e.test.mjs"), "utf8");
   assert.match(source, /\.\.\.cleanEnv\(process\.env\)/);
   assert.doesNotMatch(source, /\.\.\.process\.env/);
+});
+
+test("the meta key of the shortcuts is ⌘ on macOS and Ctrl elsewhere", () => {
+  assert.equal(metaKey("darwin"), "Meta");
+  assert.equal(metaKey("linux"), "Control");
 });
