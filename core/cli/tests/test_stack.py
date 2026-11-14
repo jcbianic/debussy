@@ -609,6 +609,7 @@ def test_nuxt_builds_where_it_is_told():
 # ---- the services of a start that was lost
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="stack.listeners reads /proc, which only Linux has")
 def test_listeners_finds_the_process_that_listens_on_a_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
