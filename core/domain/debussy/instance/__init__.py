@@ -28,10 +28,10 @@ gateway, `debussy.build`, `debussy.schema`):
     chosen_shortcuts(definition)              # what `keeper.shortcuts()` says, without a ledger
     Cycle(runtime)                            # the restart and update cycle `debussy start` and the Upkeep share, which owns its files
                                               # (RESTART, UPDATE, RESTARTED): ask, take, fail, settle, and `phase()`, which the state carries
-    create(folder, name, product, settings, dev=False, git_init=False)
+    create(folder, name, product, settings, dev=False)
                                               # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy (with `dev`,
-                                              # its checkout; the mode is then said to the new instance's ledger), a repository
-                                              # (a new or empty folder; else if `git_init`); `entries(folder)` counts what it holds,
+                                              # its checkout; the mode is then said to the new instance's ledger), files only;
+                                              # `entries(folder)` counts what it holds,
                                               # `inside_checkout(folder, settings)` says where `create` refuses
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
 
@@ -118,13 +118,12 @@ def runs_from(settings: Settings) -> Path | None:
     return None if settings.instance is None else read_runs_from(settings.ledger)
 
 
-def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, git_init: bool = False) -> Created:
-    """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout, and a
-    repository when the folder was new or empty, or `git_init`. Refused in Debussy's checkout (INVALID `IN_CHECKOUT`); a dev
+def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False) -> Created:
+    """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout. Refused in Debussy's checkout (INVALID `IN_CHECKOUT`); a dev
     instance needs one (NOT_FOUND `NO_CHECKOUT`). It writes files only: that it runs here as a dev instance is said to its ledger
     (`Keeper.set_dev`), which `debussy.schema` opens."""
     return _init(
-        folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev, git_init=git_init
+        folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev
     )
 
 
@@ -134,7 +133,7 @@ def inside_checkout(folder: Path, settings: Settings) -> bool:
 
 
 def entries(folder: Path) -> int:
-    """How many entries a folder holds (0 when it does not exist): what a caller asks before offering `git_init`."""
+    """How many entries a folder holds (0 when it does not exist): what a caller asks before creating an instance there."""
     return _entries(folder)
 
 

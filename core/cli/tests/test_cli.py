@@ -868,16 +868,16 @@ def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout
 # ---- creating an instance: `debussy instance init`, and `debussy start` where there is none
 
 
-def test_instance_init_writes_the_definition_the_pin_and_a_repository(tmp_path, bare):
+def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
     # made, then stopped short: the Director has no login, and nobody is there to set one
     assert r.exit_code == 1 and "the Director has no login" in r.output, r.output
     assert (
-        f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore, .git; product acme/shop"
+        f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore; product acme/shop"
         in r.output
     )
-    assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
+    assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
 
 
 def test_debussy_init_is_short_for_instance_init(tmp_path, bare):
@@ -990,23 +990,6 @@ def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says
     r = bare("start", tty=True, input="\n")
     assert r.exit_code == 1 and "which holds 2 entries already. Create one here anyway? [y/N]" in r.output
     assert not (work / "debussy.toml").exists()
-
-
-def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_says_yes(tmp_path, bare):
-    work = tmp_path / "work"
-    work.mkdir()
-    (work / "a.txt").write_text("x")
-    args = ("instance", "init", "--name", "Démo", "--product", "acme/app")
-    r = bare(*args)  # nobody to ask: no repository in a folder that holds files
-    assert (
-        r.exit_code == 1 and ", .git" not in r.output.replace(".gitignore", "") and not (work / ".git").exists()
-    )  # (1: no login to set either)
-    (work / "debussy.toml").unlink()
-    r = bare(*args, tty=True, input="\nn\n" + LOGIN)  # not a dev instance, then no repository
-    assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()
-    (work / "debussy.toml").unlink()
-    r = bare(*args, tty=True, input="\ny\n" + LOGIN)
-    assert r.exit_code == 0 and (work / ".git").is_dir()
 
 
 def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(tmp_path, cli, bare):
