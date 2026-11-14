@@ -5,6 +5,7 @@ un board qui se comporterait à peu près comme le board self de la v4 ? ». Ame
 reviennent, deux formes sur quatre).
 *Amendé par l'ADR 0022* : artefacts, décisions et orchestrateur se déclarent dans un type de carte (`[[types]]`), que le board déclare.
 *Amendé (carte 55)* : la clé `optional` d'un type d'artefact (voir « L'artefact optionnel » en fin de page).
+*Amendé par l'ADR 0060* : un dépôt est une ligne mince du journal **et** une rangée de la table `artifacts` (voir « L'artefact a sa table » en fin de page) ; D5 confirmée.
 
 ## Le contexte
 
@@ -111,3 +112,13 @@ une catégorie sans type est omise) ; versions et compte ne changent pas, ni la 
 - **Il réapparaît au premier dépôt seulement**, pas quand l'orchestrateur l'attend : attendre, c'est exiger, et la garde l'exclut.
 - **Écartée** : lever l'exigence de `demo` pour que les changements backend passent. Le board sépare plutôt la preuve (`demo`, exigée) des
   captures (`screens`, optionnelles).
+
+## L'artefact a sa table (amendement, ADR 0060)
+
+- **D3** : `debussy card artifact` inscrit le dépôt au journal par une ligne `artifact` **mince**, signée (son type, sa place), et dans la
+  table `artifacts` du module Artefact par une rangée (ce qu'il est : fichier ou adresse, jeton, contenu de sa forme, commit, élagage), à
+  la même place, dans une transaction. L'identité d'un artefact reste la place de sa ligne.
+- **« Ce que la carte garde, et où »** : « Pas de table de plus » ne vaut plus pour l'artefact ; la décision, elle, reste une ligne du
+  journal avec ses données. L'option écartée « des tables `card_artifacts` et `card_decisions` » reste écartée telle qu'elle était posée :
+  une table qui remplace le journal et son ordre.
+- **D5 confirmée** : l'ordre est celui du journal ; Board juge sur les places des lignes minces, sans changer.
