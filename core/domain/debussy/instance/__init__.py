@@ -122,9 +122,7 @@ def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bo
     """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout. Refused in Debussy's checkout (INVALID `IN_CHECKOUT`); a dev
     instance needs one (NOT_FOUND `NO_CHECKOUT`). It writes files only: that it runs here as a dev instance is said to its ledger
     (`Keeper.set_dev`), which `debussy.schema` opens."""
-    return _init(
-        folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev
-    )
+    return _init(folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev)
 
 
 def inside_checkout(folder: Path, settings: Settings) -> bool:

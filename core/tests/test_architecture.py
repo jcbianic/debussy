@@ -76,7 +76,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
+    "session": {"service", "store", "runner", "_supervise", "fake"},
     "agent": {"service", "store", "templates"},
     "board": {"service", "store", "files", "clones", "github"},
     "card": {"service", "store", "git"},
@@ -468,7 +468,7 @@ def test_the_size_guard_bites():
 REACHED_BY_TESTS: dict[str, set[str]] = {
     "host": {"probe"},  # the probe on a made-up /proc and a made-up Mac: its seams (`proc`, `run`), which `wire` does not open
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
-    "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree", "views"},
+    "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # GitHub and the clones played; the grammar, the rules, the prompts and the store reached past the package
     "board": {"clones", "github", "definition", "grammar", "model", "poste", "prompts", "rules", "store"},

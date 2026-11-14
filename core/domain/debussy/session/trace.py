@@ -26,7 +26,6 @@ from debussy.session.views import (
     Trace,
     TracedRun,
     TraceStep,
-    WorkspaceView,
 )
 
 DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
@@ -105,8 +104,8 @@ def _diff(edit: Edit) -> tuple[list[str], int, int]:
     return lines, add, dele
 
 
-def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: WorkspaceView) -> Trace:
-    """What the runs of `session`, in order, did and add up to, where it works being `workspace`."""
+def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], cwd: str) -> Trace:
+    """What the runs of `session`, in order, did and add up to, the folder it works in being `cwd`."""
     files: dict[str, _Acc] = {}
     skills: dict[str, list[int]] = {}
     tools: Counter[str] = Counter()
@@ -132,7 +131,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
     return Trace(
         session=session,
         runs=[TracedRun(id=r.id, n=r.n, steps=_steps(t)) for r, t in runs],
-        workspace=workspace,
+        cwd=cwd,
         changes=[ChangeView(path=p, kind=f.kind, added=f.add, removed=f.dele, run=f.run, diff=_cut(f.diff)) for p, f in files.items()],
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],
         connectors=[ConnectorView(name=name, status=status, calls=calls.get(name, 0)) for name, status in init.servers],

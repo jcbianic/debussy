@@ -98,7 +98,7 @@ def test_the_detail_shows_the_context_kept_at_the_last_run_s_end(client, world):
 
 def test_the_trace_the_tree_and_the_annotation_are_their_own_routes(client):
     client.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
-    assert client.get("/sessions/alpha/trace").json()["workspace"]["cwd"] == "/w"
+    assert client.get("/sessions/alpha/trace").json()["cwd"] == "/w"
     t = client.get("/sessions/alpha/tree").json()
     assert [s["name"] for s in t["sessions"]] == ["alpha"] and t["focus"] == t["root"]
     r = client.post("/sessions/alpha/annotate", json={"title": "Un titre"})

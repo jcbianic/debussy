@@ -352,7 +352,7 @@ def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, cli,
     plain = cli("session", "show", "--name", "alpha").output
     assert "changes" not in plain and "context" not in plain
     out = cli("session", "trace", "--name", "alpha").output
-    assert "workspace - - /w" in out and "run 1 Skill" in out and "/w/a.py" in out and "+2 -1" in out and "tdd" in out
+    assert "cwd /w" in out and "run 1 Skill" in out and "/w/a.py" in out and "+2 -1" in out and "tdd" in out
     assert "connector github connected x0" in out and "access bypassPermissions  Skillx1" in out and "context 100000/200000 (50%) ok" in out
     as_json = json.loads(cli("session", "trace", "--name", "alpha", "--json").output)
     assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["steps"][0]["tool"]["name"] == "Skill"

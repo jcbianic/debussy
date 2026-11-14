@@ -147,8 +147,7 @@ def trace(name: Name = "", as_json: Json = False) -> None:
         raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
 
     def text(t: Trace) -> str:
-        w = t.workspace
-        lines = [f"workspace {w.repo or '-'} {w.branch or '-'} {w.cwd or '-'}" + (" (worktree)" if w.linked else "")]
+        lines = [f"cwd {t.cwd or '-'}"]
         lines += [f"run {r.n} " + (", ".join(s.tool.name for s in r.steps if s.tool) or "-") for r in t.runs]
         lines += [f"changes {c.path} +{c.added} -{c.removed} (run {c.run})" for c in t.changes]
         lines += [f"skill {k.name} x{k.count} (run {', '.join(map(str, k.runs))})" for k in t.skills]
