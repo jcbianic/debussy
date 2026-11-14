@@ -5,6 +5,7 @@ at that line's place, in the same transaction, which `add` never opens itself (`
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Sequence
 
 from debussy.artifact.model import Artifact, Deposit
 from debussy.artifact.store import ArtifactStore
@@ -34,3 +35,16 @@ class Artifacts:
         """What `owner` holds, by place."""
         with self._lock:
             return self._store.of(owner)
+
+    def of_each(self, owners: Iterable[str]) -> dict[str, dict[int, Artifact]]:
+        """What each of `owners` holds, by place, read at once (a page of many owners)."""
+        with self._lock:
+            return self._store.of_each(owners)
+
+    def prune(self, owner: str, places: Sequence[int], at: int) -> None:
+        """The artifacts at `places` marked as their files gone, by the line at place `at` of `owner`'s journal that says it, written
+        in the same transaction the owner holds open."""
+        with self._lock:
+            if not self._ledger.db.in_transaction:
+                raise RuntimeError("an artifact's row is written in its owner's transaction, with its line")
+            self._store.prune(owner, places, at)

@@ -149,3 +149,31 @@ def test_the_migration_copies_every_deposit_written_before_with_what_its_form_ca
     assert (two[5].deposit.url, two[5].actor, two[5].at) == ("https://x.org/pull/1", Caller("director", ""), "2026-11-01T10:00:05Z")
     [kept] = ledger.db.execute("SELECT data FROM card_journal WHERE id = 3").fetchone()
     assert json.loads(kept)["type"] == "questions" and "questions" in json.loads(kept)  # the line keeps its data: never rewritten
+
+
+# ---- the line is the event, the row the thing (D1, D4)
+
+
+def test_a_deposits_line_keeps_its_type_alone_and_the_card_reads_the_rest_from_its_row(auto, tmp_path):
+    (tmp_path / "q.toml").write_text(QUESTIONS)
+    q = auto.cards.deposit("1", "questions", tmp_path / "q.toml", ORCHESTRATOR)
+    [pr] = auto.cards.deposit_set("1", "pr", [], ORCHESTRATOR, url="https://github.com/o/r/pull/7", title="La PR 7")
+    data = dict(auto.ledger.db.execute("SELECT id, data FROM card_journal WHERE kind = 'artifact'").fetchall())
+    assert {n: json.loads(x) for n, x in data.items()} == {q.id: {"type": "questions"}, pr.id: {"type": "pr"}}
+    [shown] = auto.cards.get("1").artifacts[:1]
+    assert ([x.id for x in shown.questions], shown.name) == (["mobile"], "q.toml")
+    assert [x.id for x in auto.cards.links("1").links] == [pr.id]
+    assert auto.cards.artifact("1", str(q.id)).name == "q.toml"
+
+
+def test_pruning_marks_the_rows_whose_files_go_with_the_place_of_its_line(world, tmp_path):
+    world.define("auto", BOARD.replace('label = "Cadrage"', 'label = "Cadrage"\nend = "success"'))
+    world.cards.create(NewCard(title="Le tri", board="auto"))
+    for name in ("a.md", "b.md"):
+        (tmp_path / name).write_text("x")
+        world.cards.deposit("1", "framing", tmp_path / name, ORCHESTRATOR)
+    world.cards.recap("1", "Fini.")
+    done = world.cards.prune("1")
+    [line] = [e for e in world.cards.get("1").journal if e.kind == "pruned"]
+    found = rows(world)
+    assert done.dropped == [min(found)] and {p: r.pruned for p, r in found.items()} == {min(found): line.id, max(found): 0}

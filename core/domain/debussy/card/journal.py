@@ -34,10 +34,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
-from debussy.artifact import Deposit, Plan, Proof, Question, Shot, applicable
+from debussy.artifact import Artifact, Deposit, Plan, Proof, Question, Shot, applicable
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card import patch
 from debussy.card.model import CardEntry, Choice, Entry, EntryKind, Reply
@@ -93,9 +93,19 @@ class Words:
 # ---------------------------------------------------------------------------------------------------------------- the lines
 
 
-def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str) -> Entry:
-    """The line of a file or a link deposited on a card as an artifact: `name`, the name it was deposited with (a link's title); its
-    address, a questionnaire's questions."""
+def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str) -> Entry:
+    """The line of a file or a link deposited on a card as an artifact, the event (ADR 0060, D1): `name`, the name it was deposited with
+    (a link's title), and its type, which the board folds; what it holds is its row in the module Artefact's table, at its place."""
+    return Entry(card, at, actor, "artifact", name, data={"type": type}, state=state)
+
+
+def filled(lines: Iterable[Entry], held: Mapping[int, Artifact]) -> list[Entry]:
+    """A card's lines as its reads take them: each deposit's line filled with what its row holds (`held`, by place), as `deposited`
+    reads it. A line with no row is left as it is (its data its own, as it was written before the table)."""
+    return [replace(e, data=_data(a.deposit)) if e.kind == "artifact" and (a := held.get(e.id or 0)) else e for e in lines]
+
+
+def _data(d: Deposit) -> dict[str, str]:
     data = {"type": d.type, "file": d.file}
     if d.url:
         data["url"] = d.url
@@ -110,7 +120,7 @@ def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str
     if d.shot:
         data.update(key=d.shot.key, config=d.shot.config, side=d.shot.side, ref=d.shot.ref)
         data.update(description=d.shot.description, expect=d.shot.expect, commit=d.commit, commit_at=d.commit_at)
-    return Entry(card, at, actor, "artifact", name, data=data, state=state)
+    return data
 
 
 def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str) -> Entry:
@@ -614,7 +624,7 @@ def waited(lines: Iterable[Entry], words: Words) -> int:
     total = 0
     for e in lines:
         if e.kind == "artifact":
-            last[deposited(e).type] = e.at
+            last[e.data["type"]] = e.at
         elif e.kind == "decision" and e.actor.kind == "director":
             ats = [last[t] for t in words.decisions.get(chosen(e).decision, ()) if t in last]
             total += _seconds(max(ats), e.at) if ats else 0
@@ -646,7 +656,7 @@ def read(
             to=answered(e),
         )
         if e.kind == "artifact":
-            t = deposited(e).type
+            t = e.data["type"]
             line = line.model_copy(update={"artifact": t, "label": w.artifacts.get(t, t)})
         elif e.kind == "decision":
             x = chosen(e)
