@@ -486,7 +486,7 @@ test("an unknown session says so", async () => {
 
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
-  await page.fill("[data-test=message]", "encore un");
+  await page.fill("[data-test=message]", "encore un [lent]");
   await page.click("button:has-text('Envoyer')");
   await page.click("button:has-text('Arrêter')");
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
