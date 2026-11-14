@@ -40,8 +40,9 @@ _Avoid_: Module (a module of the domain is not a brick, below), feature, plugin,
 **Module** (of the domain):
 A part of the domain that is not a brick: it has its words and rules, sometimes a table of the ledger, but the Director does not
 address it as a thing of its own, so it has no command, route or console layer of its own, and the bricks reach it through its
-interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060), **Journal** a third (the journals' lines, ADR 0062). A table
-belongs to one brick or one module, whose store alone writes it. French: *module*.
+interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060),
+**Journal** a third (the journals' lines, ADR 0062). A table belongs to one brick or one module, whose store alone writes it. French:
+*module*.
 _Avoid_: Brick, library, helper
 
 **Edge**:
