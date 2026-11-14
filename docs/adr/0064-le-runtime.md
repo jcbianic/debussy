@@ -3,13 +3,13 @@
 **Statut** : proposé (2026-11-14), à confirmer par le Directeur. Vient de la revue des modules `host` et `instance` (« l'instance a
 besoin d'être repensée ») et de l'inventaire de ce qu'elle demande à Git (issue #604). **Amende** l'ADR 0015 (le mode dev disparaît ; le
 canal, l'épingle, la mise à jour et le redémarrage passent au runtime). **S'appuie** sur l'ADR 0062 (le journal, un module) et sur
-l'ADR du module Git (PR #608) : le runtime est, après lui, le seul à demander quelque chose à Git pour Debussy lui-même.
+l'ADR 0063 (le module Git) : pour Debussy lui-même, c'est le runtime qui demande quelque chose à Git, à travers ce module.
 
 ## Le contexte
 
 Le module `instance` portait quatre choses dont une seule était l'instance : sa définition (nom, icône, Product, raccourcis), le
 Debussy qui tourne sur la machine (sa version, son checkout, le mode dev, les versions disponibles, le cycle de redémarrage et de mise
-à jour), la question « le Product répond-il ? » (partie avec l'ADR du module Git) et le poste d'Instance Master. C'est la deuxième qui
+à jour), la question « le Product répond-il ? » (partie avec l'ADR 0063) et le poste d'Instance Master. C'est la deuxième qui
 faisait connaître Git à l'instance, et la table `instance_mode` qui faisait de « tourner sur cette machine » une affaire de
 l'instance. Or la même instance tourne sur plusieurs hosts, chacun à sa version.
 
@@ -29,7 +29,7 @@ que tous les hosts suivent le même. L'épingle reste dans `pyproject.toml`, que
 
 **D4. Le runtime se met à jour seul.** Il voit qu'il tourne en 0.3.0 et que son canal offre 0.4.0, le propose ; le Directeur accepte ;
 le runtime réécrit l'épingle, synchronise, redémarre, puis **commite et pousse** l'épingle dans le dépôt de l'instance. Mettre Debussy à
-jour n'est pas le travail d'un agent (ADR du module Git, D3) : ce commit est celui de Debussy. Un push refusé (un autre host a poussé
+jour n'est pas le travail d'un agent (ADR 0063, D3) : ce commit est celui de Debussy. Un push refusé (un autre host a poussé
 entre-temps) n'est pas fusionné : le runtime échoue et le dit.
 
 **D5. Le runtime tient le dépôt de l'instance aligné sur son distant, en avance rapide seulement.** Il consulte le distant comme il
@@ -66,4 +66,4 @@ CLI compose, perdent leurs derniers usages avec le mode dev et la mise à jour l
 - **Un réveil de l'Instance Master à chaque démarrage** : une session payée à chaque `debussy start` pour un démarrage où rien n'a bougé.
 - **Pas de retour arrière, corriger vers l'avant** : laisse une instance cassée jusqu'au nightly suivant ; et **revenir seulement sans
   migration** : la règle tombe justement quand on en a besoin.
-- **Le module Git dans le noyau** : l'ADR du module Git le place à côté de Session, avec sa garde ; le runtime s'en sert.
+- **Le module Git dans le noyau** : l'ADR 0063 le place à côté de Session, avec sa garde ; le runtime s'en sert.
