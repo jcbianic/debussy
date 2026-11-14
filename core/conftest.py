@@ -19,7 +19,7 @@ from debussy import account, instance
 from debussy.agent import Assignments
 from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy, waking
-from debussy.card import Cards, commands_on_board
+from debussy.card import Cards
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
 from debussy.kernel.extension import Extensions
@@ -312,7 +312,6 @@ class World:
             archive=lambda: self.archive,
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
-            cards=commands_on_board,
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
             chance=lambda ids, weights: self.chance(ids, weights),

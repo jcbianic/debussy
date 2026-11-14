@@ -581,8 +581,8 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
 
 
 def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
-    """What a card's orchestrator is told first: what its board says (its rules' `orchestration`), the repositories it works in when it
-    has several (`repositories_brief`), then its card and how to move it."""
+    """What a card's orchestrator is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `orchestration`),
+    the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
     n = c.id
     return "\n".join(
         [
@@ -593,33 +593,8 @@ def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
             *_armed(c),
             "",
-            "## Comment la faire avancer",
-            f"- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
-            f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id {n} --type <type>`.",
-            f"- Déposer des captures (le manifeste TOML, un `[[shots]]` par image, et les images ; la version est le commit de la branche de la carte, à commiter avant) : `debussy card artifact --id {n} --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image : `key`, `description`, `side`).",
-            f"- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id {n} --decision <id> --option <id> [--note …]`.",
-            f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> [--to <n>] "…"` ;'
-            " un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).",
-            "- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.",
-            f"- La déplacer : `debussy card state --id {n} --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.",
-            f'- Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id {n} "…"` ; le Directeur le lit sur le board.',
-            "Une décision que prend quelqu'un d'autre t'est dite par un message ; une option qui n'est pas verte ne déplace rien : lis sa note,"
-            " ramène la carte où il faut et refais ce qu'il faut.",
+            f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
         ]
-    )
-
-
-def commands_on_board(board: str) -> str:
-    """What a session that watches a board is told of its cards, in the Card brick's words: how to list them, read one and where it
-    may go, and move one (`debussy card`). The Board brick, below, names no card command: the composition root hands it this."""
-    return (
-        f"Ses cartes : `debussy card list --board {board}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
-        "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas) ; changer son type, tant que son état est sur le "
-        "chemin du nouveau : `debussy card type --id N --to <type>` ; une carte égarée (hors du chemin de son type) est à part sur le board : "
-        "replace-la ; écrire au journal d'une carte, d'un genre que son "
-        'type déclare : `debussy card write --id N --kind <genre> [--to <n>] "…"` ; lire les issues d\'un groupe du board : '
-        f"`debussy card issues --board {board} --group <groupe>`, et armer une carte d'une issue : "
-        f"`debussy card arm --board {board} --group <groupe> --issue N`."
     )
 
 

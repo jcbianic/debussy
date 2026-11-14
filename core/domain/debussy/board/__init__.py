@@ -74,8 +74,8 @@ another brick, an extension):
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
-    wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
-                                         Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
+    wire(ledger, settings, sessions, assignments)    the brick on the ledger and on the instance's `boards/` folder, above
+                                         Agent and Session
     SCHEMA_V1…SCHEMA_V13                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
@@ -88,7 +88,6 @@ Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 from debussy.agent import Assignments
@@ -199,15 +198,14 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
         return ()
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments, *, cards: Callable[[str], str]) -> Boards:
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too, its
     issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited. `cards`: what a board's master is told of its cards, in the Card brick's words, which the composition root hands it (a
-    brick names none above it)."""
+    edited."""
     gh = Gh(settings.env.get("DEBUSSY_GH", "gh"))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, assignments, None, cards=cards, github=gh.issues, pulls=gh.pull)
+        return Boards(ledger, sessions, assignments, None, github=gh.issues, pulls=gh.pull)
     return Boards(
         ledger,
         sessions,
@@ -219,7 +217,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
-        cards=cards,
         github=gh.issues,
         pulls=gh.pull,
     )

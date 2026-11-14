@@ -148,7 +148,13 @@ def test_each_card_draws_its_orchestrator_among_the_agents_of_its_types_post_by_
     assert world.cards.get(first).orchestrator.role == "poulenc"
 
 
-BRIEF_BEFORE_ADR_0056 = "## Le board « Auto » (`auto`)\n\nAu début de ton assignation, oriente-toi avec deux commandes :\n- `debussy board show --id auto --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;\n- `debussy board show --id auto --card-type work` : le type de ta carte (`work`), ce qu'elle porte et ce que prend son journal.\n\n## Ta carte : 1 « Un tableau »\nUne page.\n\n## Comment la faire avancer\n- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id 1`.\n- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id 1 --type <type>`.\n- Déposer des captures (le manifeste TOML, un `[[shots]]` par image, et les images ; la version est le commit de la branche de la carte, à commiter avant) : `debussy card artifact --id 1 --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image : `key`, `description`, `side`).\n- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id 1 --decision <id> --option <id> [--note …]`.\n- Écrire à son journal, d'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id 1 --kind <genre> [--to <n>] \"…\"` ; un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).\n- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.\n- La déplacer : `debussy card state --id 1 --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.\n- Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id 1 \"…\"` ; le Directeur le lit sur le board.\nUne décision que prend quelqu'un d'autre t'est dite par un message ; une option qui n'est pas verte ne déplace rien : lis sa note, ramène la carte où il faut et refais ce qu'il faut."
+BRIEF_BEFORE_ADR_0056 = (
+    "## Le board « Auto » (`auto`)\n\nÀ lire pour t'orienter :\n"
+    "- `debussy board show --id auto --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;\n"
+    "- `debussy board show --id auto --card-type work` : le type de ta carte (`work`), ce qu'elle porte et ce que prend son journal.\n\n"
+    "## Ta carte : 1 « Un tableau »\nUne page.\n\n"
+    "Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id 1`."
+)
 
 
 APP_API = (
@@ -183,6 +189,20 @@ def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
     assert f"une branche `card-{c}` dans chacun" in first.body and "L'ordre de fusion des PR est à toi" in first.body
 
 
+def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_told_its_data(world):
+    (world.folder.parent / "agents").mkdir()
+    (world.folder.parent / "agents" / "satie.toml").write_text('function = "orchestrator"\n')  # no instructions, no brief
+    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "satie"'))
+    c = new(world, board="dev")
+    o = world.cards.get(c).orchestrator
+    assert o is not None and o.role == "satie"  # born, its first session started
+    [first] = world.sessions.get(o.id).messages
+    assert (
+        "## Ta carte : 1 « Un tableau »" in first.body and "`debussy card show --id 1`" in first.body
+    )  # never blank: the data and the pointer
+    assert not world.agent.launches[0][0].args  # nothing of its own to be told: no system prompt
+
+
 def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(auto):
     c = new(auto)
     d = auto.cards.get(c)
@@ -196,8 +216,7 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     args = auto.agent.launches[0][0].args
     assert args[args.index("--append-system-prompt") + 1] == "Fais avancer la carte."  # what it is: its role
     assert (
-        "`debussy card artifact --id 1 --type <type>`" in first.body
-        and "--url <https://…>" in first.body
+        "card artifact" not in first.body  # what to do is its agent's (ADR 0017, A12)
         and "debussy board show --id auto --workflow" in first.body  # sent to read the board, not told it
         and "Verdict de cadrage" not in first.body
         and "Verdict de cadrage" in auto.boards.card_type("auto").text

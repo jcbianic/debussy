@@ -309,10 +309,10 @@ def test_an_archived_card_takes_no_more_progress(act):
     assert kind_of(lambda: act.cards.progress(c, "encore")) == (Kind.REFUSED, "ARCHIVED")
 
 
-def test_the_orchestrator_is_told_how_to_say_where_its_card_is(act):
+def test_the_orchestrator_is_told_where_to_read_its_card_not_how_to_say_where_it_is(act):
     new(act)
     [first] = act.sessions.get("card-1").messages
-    assert '`debussy card progress --id 1 "…"`' in first.body
+    assert "`debussy card show --id 1`" in first.body and "card progress" not in first.body  # what to do is its agent's (ADR 0017, A12)
 
 
 def test_relaunching_asks_the_orchestrator_where_the_card_is(act):
