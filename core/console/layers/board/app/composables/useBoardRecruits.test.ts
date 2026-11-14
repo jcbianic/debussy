@@ -69,3 +69,17 @@ test("a message goes to the conversation aimed at: the default, a picked one, a 
   assert.equal(result.fresh.value, false);   // the one it made born is shown
   await unmount();
 });
+
+test("a run that ended before the conversation was first read still has its trace read", async () => {
+  // under load the run ends between two reads: the first read already says « done », and no run is « live » for the trace to follow
+  gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
+  gateway.on("GET /api/agents/satie", agent([talk("talk-satie", "s1")]));
+  gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "talk", status: "done" }, runs: [{ id: "r1", status: "done" }], messages: [], steps: [] });
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  result.show("satie");
+  await tick(0);
+  await tick(0);
+  assert.ok(gateway.to("GET /api/sessions/s1/trace").length >= 2, "the trace was read before the run's end only, and never again");
+  await unmount();
+});
