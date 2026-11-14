@@ -100,6 +100,8 @@ _Avoid_: Deployment, project, fork, dev instance
 **Runtime**:
 The Debussy that runs for an instance on a host: the version it runs, the versions its channel offers it, and its own start, restart
 and update. One per instance on each host; its configuration lives in the instance's repository, its Data on the host, in its folder.
+Updating moves the version of Debussy the instance pins, which every host that runs it then follows. It names no brick: what it went
+through is lines of its journal, which the instance reads.
 _Avoid_: Installation, deployment, engine (an actor)
 
 **Channel**:
@@ -467,7 +469,8 @@ A card's journal keeps, on each line, the state the card was at once it was writ
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
 that state of the board, the **instance's** every card's line. A board has lines of its own too (ADR 0017, A11), the only memory
 its assignments share, from one relief of its master to the next (ADR 0028, 0042): it registered, each definition adopted (the states it gained and lost), each message told to its master,
-and the **notes** its master or the Director write in it.
+and the **notes** its master or the Director write in it. A runtime has a journal of its own: each start, restart and update that may
+break something, and each that failed.
 A card's journal is kept by the module Journal (ADR 0062): one table for the lines of any owner, known as `<kind>:<ref>`, one sequence
 of places for all, a line never rewritten nor removed; what a kind means and what its data says stay its owner's.
 _Avoid_: Log, history, card log
