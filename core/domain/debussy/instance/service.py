@@ -151,6 +151,7 @@ class Keeper:
             cycle=st.phase,
             paused=st.paused,
             budget_held=st.budget_held,
+            budget_recomputed=st.budget_recomputed,
             queue_held=st.queue_held,
             update=self._now().last,
             product=self._product,

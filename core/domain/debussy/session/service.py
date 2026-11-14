@@ -448,6 +448,7 @@ class Sessions:
                 period=period,
                 spent=spent,
                 budget_held=gates.budget_reached(usd, spent),
+                budget_recomputed=self._budget_recomputed(usd, period),
             )
 
     def ceilings(self) -> Ceilings:
@@ -693,7 +694,9 @@ class Sessions:
             now_r = self._store.run(r.id)
             if now_r is None or not now_r.live:  # stopped meanwhile
                 return 0
-            cost = ev.summary.cost if ev.summary.cost is not None else now_r.cost_usd
+            s = self._need(r.session)
+            counted = None if ev.summary.cost is None else d.run_cost(ev.summary.cost, s.cost_base_usd)  # the cumulative, less the base
+            cost = now_r.cost_usd if counted is None else counted.cost
             seen = d.rate_limits_json(ev.summary.rate_limits) or now_r.rate_limits
             if seen != now_r.rate_limits:  # a new reading of the account's rate limits
                 now_r = replace(now_r, rate_limits=seen, rate_limits_at=self._clock())
@@ -714,13 +717,19 @@ class Sessions:
                 transcript=ev.transcript,
             )
             self._store.save_run(ended)
-            self._store.save_run_models(r.id, ev.summary.models)
-            s = self._need(r.session)
+            base = s.cost_base_usd if counted is None else counted.base  # it moves with the end of the run, never before
+            self._store.save_run_models(
+                r.id,
+                d.model_deltas(ev.summary.models, self._store.model_bases(r.session), counted.cost if counted else 0.0, s.cost_base_usd),
+            )
+            self._store.save_model_bases(r.session, ev.summary.models)
             u = ev.trace.usage
             c = d.filled(s.context, u.used, u.window, ev.trace.init.model)
-            self._store.save_session(replace(s, context_used=c.used, context_window=c.window, context_model=c.model))
+            self._store.save_session(replace(s, context_used=c.used, context_window=c.window, context_model=c.model, cost_base_usd=base))
             self._refresh(r.session)
-            self._act("settle", engine("sweep"), r.session, r.id, outcome=status)
+            lower = counted is not None and counted.dropped
+            detail = f"cumul en baisse : {ev.summary.cost} lu, {s.cost_base_usd} avant" if lower else ""
+            self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail=detail)
             self._tell_owner(ended)
         return 1
 
@@ -779,6 +788,13 @@ class Sessions:
             return None, "day", 0.0
         usd, period = set_
         return usd, period, self._store.spent(_before(self._clock(), PERIODS[period][0]))
+
+    def _budget_recomputed(self, budget: float | None, period: Period) -> bool:
+        """Whether what the budget counts still holds costs recomputed by the migration (`SCHEMA_V11`): a budget is set, and its period
+        has not run out since the first read after it. Inside the lock; the first read stamps the time."""
+        now = self._clock()
+        at = self._store.recomputed_at(now)
+        return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
     def _facts(self, paused: bool, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
         """What the gates read, in the lock: `budget` is the pass's, summed once for all its messages; none, a decision of its own."""

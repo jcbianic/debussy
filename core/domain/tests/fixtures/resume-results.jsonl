@@ -1,0 +1,2 @@
+{"type": "result", "subtype": "success", "is_error": false, "num_turns": 4, "result": "", "total_cost_usd": 0.10223310000000001, "modelUsage": {"claude-sonnet-5-5": {"inputTokens": 6, "outputTokens": 1187, "cacheReadInputTokens": 58311, "costUSD": 0.10223310000000001}}}
+{"type": "result", "subtype": "success", "is_error": false, "num_turns": 4, "result": "", "total_cost_usd": 0.1926662, "modelUsage": {"claude-sonnet-5-5": {"inputTokens": 16, "outputTokens": 3388, "cacheReadInputTokens": 196422, "costUSD": 0.1926662}}}

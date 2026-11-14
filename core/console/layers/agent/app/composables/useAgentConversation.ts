@@ -31,7 +31,8 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const runs = computed(() => read.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
   watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
 
-  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null) : null));
+  const who = useChatWho(() => read.data.value?.messages);
+  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, null, who.value) : null));
   /** Show a conversation of the agent's. */
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
   /** Begin another one: its first message makes it born. */

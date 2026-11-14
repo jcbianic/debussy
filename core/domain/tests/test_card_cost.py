@@ -140,3 +140,34 @@ def test_a_card_with_no_cost_says_zeros(world):
     assert got.total_usd == 0 and [(p.part, p.cost_usd) for p in got.parts] == [("orchestrator", 0.0)]
     assert got.models == [] and got.families == []
     assert world.cards.cost("1").card == 1
+
+
+def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_models_and_phases(world):
+    """The orchestrator's three runs and a delegation's two each cost what they added to their session's cumulative: the card's cost
+    is the last cumulative of each session, never a cumulative added again."""
+    world.define("costs", BOARD)
+    world.at = "2026-11-08T10:00:00Z"
+    n = world.cards.create(NewCard(title="Une carte", board="costs")).id
+    name = f"card-{n}"
+    for i, cost in enumerate((1.0, 1.5, 0.5)):
+        run = world.sessions.get(name).runs[0].id if i == 0 else world.sessions.tell(Tell(name=name, text="x")).run
+        world.agent.served(run, "claude-opus-5-5", cost)
+        world.agent.finish(run, cost=cost)
+        world.sessions.sweep()  # the orchestrator's runs read 1.0, 2.5 and 3.0 in the stream
+    owner = world.assignments.list(owner=f"card:{n}").assignments[0].key
+    told = world.assignments.tell(AssignmentTell(name="rev", text="x", birth=Birth(role="ravel", owner=owner, cwd="/w")))
+    world.agent.finish(told.run, cost=0.6)
+    world.sessions.sweep()
+    again = world.assignments.tell(AssignmentTell(name="rev", text="encore"))
+    world.agent.finish(again.run, cost=0.4)
+    world.sessions.sweep()
+    got = world.cards.cost(str(n))
+    assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts] == [
+        ("orchestrator", "card-orchestrator", 1, 3.0),
+        ("delegation", "ravel", 1, 1.0),
+    ]
+    assert got.total_usd == pytest.approx(4.0)
+    assert sum(m.cost_usd for m in got.models) == pytest.approx(4.0)
+    assert sum(p.cost_usd for p in got.phases) == pytest.approx(4.0)
+    orchestrator = world.sessions.get(name).session
+    assert orchestrator.cost_usd == orchestrator.tree_cost_usd == pytest.approx(3.0)  # the tree is the sum of its sessions' own costs

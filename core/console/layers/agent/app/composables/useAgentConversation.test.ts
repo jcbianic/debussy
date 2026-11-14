@@ -1,10 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { directorVoice } from "../../../../app/utils/persona.ts";
 import { useAgentConversation } from "./useAgentConversation.ts";
 
 startEach(import.meta.url);
+
+/** What was read of the conversation: the Director's persona is read once beside it, and is not the conversation. */
+const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona");
 
 const session = (status: string, id = "s1") => ({ session: { id, name: "talk-air", status }, runs: [], messages: [], steps: [] });
 const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
@@ -18,7 +22,7 @@ test("the conversation is read only while its panel is open, and its trace while
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { result, unmount } = await mountComposable(() => useAgentConversation(agent([talk("talk-air", "s1")]), noop));
   assert.equal(result.chat.value, null);
-  assert.equal(gateway.calls.length, 0);
+  assert.equal(reads().length, 0);
   result.open.value = true;
   await tick(0);
   assert.equal(gateway.to("GET /api/sessions/s1").length, 1);
@@ -34,7 +38,7 @@ test("an agent with no conversation yet reads nothing; a message makes one born 
   const { result, unmount } = await mountComposable(() => useAgentConversation(detail, async () => { detail.value = agent([talk("talk-air", "s1")]).value; }));
   result.open.value = true;
   await tick(0);
-  assert.equal(gateway.calls.length, 0);
+  assert.equal(reads().length, 0);
   result.message.value = "  ";
   assert.equal(await result.tell("air"), false);   // nothing to say: nothing is asked
   result.message.value = "Crée un agent";
@@ -77,5 +81,21 @@ test("a message the brick refuses stays written and says why", async () => {
   assert.equal(await result.tell("air"), false);
   assert.deepEqual([result.message.value, reloaded], ["x", 0]);
   assert.match(result.telling.failure.value, /en pause/);
+  await unmount();
+});
+
+const director = { name: "jc", has_avatar: true };
+const detail = { session: { id: "s1", owner: "assignment:1", status: "done" }, runs: [], messages: [{ id: null, at: "2026-11-08T01:00:00Z", sender: "director", sender_name: "director", body: "salut", state: "delivered", run: "", files: [] }], steps: [] };
+
+test("the Director is drawn with their name and image in an agent's conversation", async () => {
+  gateway.on("GET /api/director/persona", director);
+  gateway.on("GET /api/sessions/s1", detail);
+  const detailed = ref({ conversation: { name: "c", current: { id: "s1" } }, conversations: [] }) as never;
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detailed, async () => undefined));
+  result.open.value = true;
+  await settle();
+  const chat = result.chat.value;
+  assert.deepEqual(chat?.who?.director, director);
+  assert.equal(directorVoice(chat?.who?.director).face, "/api/director/avatar");
   await unmount();
 });

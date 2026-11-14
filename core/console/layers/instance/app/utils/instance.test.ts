@@ -136,7 +136,7 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null): Upkeep => ({
-  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, queue_held: "", product: null,
+  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, queue_held: "", product: null,
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "" }, attention: [],
 });
 

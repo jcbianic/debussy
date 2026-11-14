@@ -1,10 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { directorVoice } from "../../../../app/utils/persona.ts";
 import { useBoardMaster } from "./useBoardMaster.ts";
 
 startEach(import.meta.url);
+
+/** What was read of the conversation: the Director's persona is read once beside it, and is not the conversation. */
+const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona");
 
 const session = (status: string, id = "s1") => ({ session: { id, name: "master-flux", status }, runs: [], messages: [], steps: [] });
 const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
@@ -32,7 +36,7 @@ test("a board with no master yet reads nothing, whatever the panel; its master, 
   const { result, unmount } = await mountComposable(() => useBoardMaster(detail, noop));
   result.open.value = true;
   await tick(0);
-  assert.equal(gateway.calls.length, 0);
+  assert.equal(reads().length, 0);
   detail.value = board([talk("master-flux", "s1")]).value;
   await tick(0);
   assert.equal(gateway.to("GET /api/sessions/s1").length, 1);
@@ -156,6 +160,22 @@ test("the default master's persona is read without opening the panel, and is nul
   const none = await mountComposable(() => useBoardMaster(board([]), noop));
   await tick(0);
   assert.equal(none.result.masterPersona.value, null);
-  assert.equal(gateway.calls.length, 0);
+  assert.equal(reads().length, 0);
   await none.unmount();
+});
+
+const director = { name: "jc", has_avatar: true };
+const detail = { session: { id: "s1", owner: "assignment:1", status: "done" }, runs: [], messages: [{ id: null, at: "2026-11-08T01:00:00Z", sender: "director", sender_name: "director", body: "salut", state: "delivered", run: "", files: [] }], steps: [] };
+
+test("the Director is drawn with their name and image in the master's conversation", async () => {
+  gateway.on("GET /api/director/persona", director);
+  gateway.on("GET /api/sessions/s1", detail);
+  const detailed = ref({ master: { id: "s1", owner: "assignment:1" }, conversations: [] }) as never;
+  const { result, unmount } = await mountComposable(() => useBoardMaster(detailed, async () => undefined));
+  result.open.value = true;
+  await settle();
+  const chat = result.chat.value;
+  assert.deepEqual(chat?.who?.director, director);
+  assert.equal(directorVoice(chat?.who?.director).face, "/api/director/avatar");
+  await unmount();
 });

@@ -8,7 +8,12 @@ its `tool_result`, `edit` an Edit call, `init` the system event, `usage` an assi
 (a lost run); `transcript` says where Claude Code kept the session's transcript, which `observe` gives once the run has ended.
 `kill` is recorded in `stopped`. `refuse`, when set, makes the next launches and sends raise LaunchError.
 
-`spend` and `usage` write a `result` event too (the last one wins), so a run's cost and context window show before it ends."""
+`spend` and `usage` write a `result` event too (the last one wins), so a run's cost and context window show before it ends.
+
+The tests say what a run costs (`spend`, `served`, `finish(cost=)`); the stream, like Claude Code's, says the cumulative over the whole
+session, which the fake keeps by session and by model: a run's `result` carries what the session's earlier runs cost, plus its own.
+`spend_cumulative` writes a total as it is (one that goes down, or a total read as is), `forget_cumulative` starts a session over, as
+a new account would."""
 
 from __future__ import annotations
 
@@ -31,6 +36,9 @@ class _Script:
     window: int = 0
     served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model served says in `modelUsage`
     transcript: str | None = None
+    session: str = ""
+    base_total: float = 0.0  # what the session had cost when this run started
+    base_served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model had served of it by then
 
 
 class FakeAgent:
@@ -40,6 +48,8 @@ class FakeAgent:
         self.launches: list[tuple[Launch, str | None]] = []  # (launch, the session it resumes, None for a new one)
         self.stopped: list[Ref] = []
         self.refuse = ""
+        self._total: dict[str, float] = {}  # the cumulative cost each session has reported, by session
+        self._served: dict[tuple[str, str], dict[str, Any]] = {}  # the cumulative `modelUsage` of each (session, model)
 
     def launch(self, launch: Launch) -> Ref:
         return self._register(launch, None)
@@ -111,16 +121,36 @@ class FakeAgent:
 
     def served(self, run: str, model: str, cost: float, *, input_tokens: int = 0, output_tokens: int = 0) -> None:
         """What `model` served of the run, as its `result` says it in `modelUsage`: its cost and its tokens."""
-        self._runs[run].served[model] = {"costUSD": cost, "inputTokens": input_tokens, "outputTokens": output_tokens}
+        r = self._runs[run]
+        before = r.base_served.get(model, {})
+        r.served[model] = {
+            "costUSD": before.get("costUSD", 0.0) + cost,
+            "inputTokens": before.get("inputTokens", 0) + input_tokens,
+            "outputTokens": before.get("outputTokens", 0) + output_tokens,
+        }
+        self._served[(r.session, model)] = r.served[model]
         self._result(run)
 
     def spend(self, run: str, cost: float) -> None:
-        self._result(run, total_cost_usd=cost)
+        """The run costs `cost`: its `result` says it on top of what its session cost before."""
+        self.spend_cumulative(run, self._runs[run].base_total + cost)
+
+    def spend_cumulative(self, run: str, total: float) -> None:
+        """The run's `result` says `total` as it is, whatever the session cost before: a cumulative that goes down, or one read as given."""
+        self._total[self._runs[run].session] = total
+        self._result(run, total_cost_usd=total)
+
+    def forget_cumulative(self, session: str) -> None:
+        """The session's cumulative starts over from nothing for the runs that start next, as under another account."""
+        self._total.pop(session, None)
+        for key in [k for k in self._served if k[0] == session]:
+            del self._served[key]
 
     def finish(self, run: str, *, result: str = "", cost: float = 0.0, turns: int = 1, rc: int = 0, error: bool = False) -> None:
         r = self._runs[run]
         r.alive, r.rc = False, rc
-        self._result(run, total_cost_usd=cost, num_turns=turns, is_error=error, result=result)
+        self._total[r.session] = r.base_total + cost
+        self._result(run, total_cost_usd=r.base_total + cost, num_turns=turns, is_error=error, result=result)
 
     def vanish(self, run: str) -> None:
         self._runs[run].alive, self._runs[run].rc = False, None
@@ -150,5 +180,6 @@ class FakeAgent:
             raise LaunchError(self.refuse)
         self._pid += 1
         self.launches.append((launch, resumes))
-        self._runs[launch.run] = _Script()
+        served = {m: v for (s, m), v in self._served.items() if s == launch.session}
+        self._runs[launch.run] = _Script(session=launch.session, base_total=self._total.get(launch.session, 0.0), base_served=served)
         return Ref(launch.run, self._pid, launch.session)
