@@ -80,10 +80,10 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
+from debussy.artifact import PROTOTYPE_MAX, Deposit, Shot, applicable, checked_url, configured, is_image, manifest, prototype, questionnaire
 from debussy.board import (
     DIRECTOR_ONLY,
     ArtifactTypeView,
@@ -105,7 +105,7 @@ from debussy.card import model as d
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
-from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply, applicable
+from debussy.card.model import CardEntry, Choice, Entry, Reply
 from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
@@ -465,7 +465,7 @@ class Cards:
         if a.form == "link":
             if files or not url.strip():
                 raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
-            address = _checked_url(url)
+            address = checked_url(url)
             with self._lock, self._store.transaction():
                 c = self._live(key)
                 what = Deposit(a.id, "", url=address, set=uuid4().hex[:8], interactive=interactive)
@@ -477,7 +477,7 @@ class Cards:
             raise invalid("FILE", "aucun fichier à déposer")
         shots, head = self._captures(a, files, c)
         files = [f for f in files if a.form != "captures" or f in shots]
-        asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
+        asked = [questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
         self._prototype(a, files)
         names: list[str] = []
         try:
@@ -514,7 +514,7 @@ class Cards:
             )
         return a.interactive == "always" or flag
 
-    def _captures(self, a: ArtifactTypeView, files: Sequence[Path], c: CardEntry) -> tuple[dict[Path, d.Shot], tuple[str, str]]:
+    def _captures(self, a: ArtifactTypeView, files: Sequence[Path], c: CardEntry) -> tuple[dict[Path, Shot], tuple[str, str]]:
         """Of the form captures, a deposit is its manifest (one TOML, `[[shots]]`: not kept) and the images it describes, each checked to
         be an image and tied to the commit its card's branch is at, read now in the board's clone with the lock released: none, the
         deposit is refused (`COMMIT`). A capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
@@ -527,11 +527,11 @@ class Cards:
         toml = [f for f in files if f.suffix == ".toml"]
         if len(toml) != 1:
             raise invalid("MANIFEST", f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
-        found = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
-        d.configured(found, a.axes)
+        found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        configured(found, a.axes)
         by = {f.name: f for f in files}
         for n, _ in found:
-            if not d.is_image(_head(by[n])):
+            if not is_image(_head(by[n])):
                 raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
         head = git.branch_head(Path(self._boards.workdir(c.board)), c.id)
         if head is None:
@@ -545,7 +545,7 @@ class Cards:
             return
         if len(files) != 1:
             raise invalid("PROTOTYPE", f"{a.label} : un prototype est un seul fichier .html")
-        d.prototype(files[0].name, _head(files[0], d.PROTOTYPE_MAX + 1))
+        prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
 
     def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
         """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its orchestrator
@@ -1913,21 +1913,6 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
-
-
-URL_MAX = 2000  # the longest address of a link
-
-
-def _checked_url(text: str) -> str:
-    """A link's address, trimmed, or refused: https, no blank in it, `URL_MAX` characters at most."""
-    url = text.strip()
-    try:
-        ok = urlsplit(url).scheme == "https" and bool(urlsplit(url).netloc) and not any(c.isspace() for c in url)
-    except ValueError:
-        ok = False
-    if not ok or len(url) > URL_MAX:
-        raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
-    return url
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:

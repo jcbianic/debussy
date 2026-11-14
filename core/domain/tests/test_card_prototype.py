@@ -3,8 +3,8 @@
 
 import pytest
 
+from debussy.artifact import PROTOTYPE_MAX
 from debussy.card import NewCard
-from debussy.card import model as d
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -65,7 +65,7 @@ def test_a_prototype_is_refused_with_why_and_nothing_is_kept(card, tmp_path):
     one, two = html("a.html", PAGE.encode()), html("b.html", PAGE.encode())
     assert refused(card, [one, two], "un prototype est un seul fichier .html") == (Kind.INVALID, "PROTOTYPE")  # one page, not two
     assert refused(card, [html("a.png", PAGE.encode())], "a.png : un prototype est un fichier .html") == (Kind.INVALID, "PROTOTYPE")
-    assert refused(card, [html("big.html", b"x" * (d.PROTOTYPE_MAX + 1))], "big.html : un prototype fait 200 Ko au plus") == (
+    assert refused(card, [html("big.html", b"x" * (PROTOTYPE_MAX + 1))], "big.html : un prototype fait 200 Ko au plus") == (
         Kind.INVALID,
         "PROTOTYPE",
     )
@@ -75,7 +75,7 @@ def test_a_prototype_is_refused_with_why_and_nothing_is_kept(card, tmp_path):
     )
     assert refused(card, [], "aucun fichier à déposer") == (Kind.INVALID, "FILE")
     assert card.cards.get("1").artifacts == [] and not card.media.exists()
-    just = html("limit.html", b"x" * d.PROTOTYPE_MAX)
+    just = html("limit.html", b"x" * PROTOTYPE_MAX)
     assert card.cards.deposit("1", "maquette", just, ORCHESTRATOR).id
 
 

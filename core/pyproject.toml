@@ -90,10 +90,10 @@ type = "independence"
 modules = ["debussy_cli", "debussy_gateway"]
 
 [[tool.importlinter.contracts]]
-name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest: it names Agent and Session), the kernel (which names no brick)"
+name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest: it names Agent and Session; Artefact's beside the lowest: it names none), the kernel (which names no brick)"
 type = "layers"
 layers = ["debussy.build", "debussy.schema", "debussy.lane | debussy.instance", "debussy.card", "debussy.board | debussy.account", "debussy.agent",
-    "debussy.session | debussy.host | debussy.queue", "debussy.kernel"]
+    "debussy.session | debussy.host | debussy.queue | debussy.artifact", "debussy.kernel"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
@@ -101,7 +101,7 @@ type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
     "debussy.session.views", "debussy.card.model", "debussy.card.timeline", "debussy.card.stats", "debussy.card.patch", "debussy.lane.model", "debussy.board.model", "debussy.board.definition", "debussy.board.grammar", "debussy.board.poste", "debussy.board.prompts", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.model",
-    "debussy.agent.learning"]
+    "debussy.agent.learning", "debussy.artifact.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
@@ -185,6 +185,12 @@ name = "The instance's module's files are imported from inside it only: outside,
 type = "protected"
 protected_modules = ["debussy.instance.*"]
 allowed_importers = ["debussy.instance"]
+
+[[tool.importlinter.contracts]]
+name = "Artefact's module's files are imported from inside it only: outside, its package"
+type = "protected"
+protected_modules = ["debussy.artifact.*"]
+allowed_importers = ["debussy.artifact"]
 
 [[tool.importlinter.contracts]]
 name = "Account's files are imported from inside it only: outside, its package"
