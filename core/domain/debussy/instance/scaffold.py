@@ -13,9 +13,8 @@ import subprocess
 import unicodedata
 from pathlib import Path
 
-from debussy.instance.update import tagged
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, Instance, read
+from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, Instance, read, tagged
 from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
