@@ -453,6 +453,7 @@ OUTSIDE_THE_ARTIFACT = re.compile(
 ARTIFACT_TESTS = [
     "test_artifact_model.py",
     "test_artifact_store.py",
+    "test_artifact_deposit.py",
 ]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
 
 
@@ -468,7 +469,13 @@ def test_the_artifact_names_no_brick():
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := OUTSIDE_THE_ARTIFACT.search(line))
     ]
-    assert {p.name for p in artifact_files()} >= {"__init__.py", "model.py", "test_artifact_model.py"}
+    assert {p.name for p in artifact_files()} >= {
+        "__init__.py",
+        "model.py",
+        "views.py",
+        "test_artifact_model.py",
+        "test_artifact_deposit.py",
+    }
     assert not named, "Artefact names what is outside it (ADR 0060, D7):\n" + "\n".join(named)
     assert (
         OUTSIDE_THE_ARTIFACT.search("la Carte") and OUTSIDE_THE_ARTIFACT.search("its orchestrator") and OUTSIDE_THE_ARTIFACT.search("git")

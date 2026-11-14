@@ -302,10 +302,6 @@ class CardStore:
             found.setdefault(e.card, []).append(e)
         return found
 
-    def entry(self, card: int, id: int) -> Entry | None:
-        r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
-        return _entry(r) if r else None
-
     def in_line(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
         """Of `cards`, those told they wait in line: the state and the entry (`state_at`) they were told at."""
         ids = list(cards)
