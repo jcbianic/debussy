@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from debussy import agent as agent_brick
-from debussy.agent import AgentPost, parse_agent
+from debussy.agent import AgentPost, AssignmentTell, Birth, parse_agent
+from debussy.agent import templates as templates_module
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -108,3 +109,18 @@ def test_an_agent_that_holds_a_post_with_no_file_is_unfilled_with_the_template_t
     assert (u.agent, u.template, u.posts) == ("hr", "hr@1", ["Poste (B)", "Poste (B)"])
     a.templates.pull("hr", DIRECTOR)
     assert a.unfilled() == []
+
+
+def test_an_agents_version_does_not_move_when_only_the_package_changes(world, monkeypatch, tmp_path):
+    (agents_of(world)).mkdir()
+    (agents_of(world) / "lead.toml").write_text('template = "lead@1"\ninstructions = "Tu mènes."\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7")), DIRECTOR)
+    before = world.assignments.agent("lead")
+    package = tmp_path / "package"
+    package.mkdir()
+    (package / "lead.toml").write_text('template = "lead@2"\ninstructions = "Autre chose, que le paquet dit maintenant."\n')
+    monkeypatch.setattr(templates_module, "PACKAGE", package)
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world))
+    after = world.assignments.agent("lead")
+    assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]
+    assert [(v.number, v.declared) for v in after.versions] == [(1, True)]  # the file did not change: the version is still today's
