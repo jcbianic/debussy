@@ -12,7 +12,8 @@ types (who read the vocabulary: `FORMS`, `INTERACTIVES`, the axes' bounds, `Arti
 
     artifacts = Artifacts(ledger)  # its table, `artifacts` (SCHEMA_V1): a row per deposit, by owner and place
     artifacts.add("ticket:12", place, at, actor, name, deposit)  # in the owner's transaction, with its line
-    artifacts.of("ticket:12")      # what it holds, by place"""
+    artifacts.of("ticket:12")      # what it holds, by place
+    artifacts.prune("ticket:12", places, at)  # those files gone, said by the owner's line at `at`, in its transaction"""
 
 from debussy.artifact.model import (
     AXES_MAX,
@@ -20,6 +21,7 @@ from debussy.artifact.model import (
     FORMS,
     INTERACTIVES,
     PROTOTYPE_MAX,
+    Artifact,
     ArtifactType,
     Deposit,
     Plan,
@@ -44,6 +46,7 @@ __all__ = [
     "INTERACTIVES",
     "PROTOTYPE_MAX",
     "SCHEMA_V1",
+    "Artifact",
     "ArtifactType",
     "Artifacts",
     "Deposit",

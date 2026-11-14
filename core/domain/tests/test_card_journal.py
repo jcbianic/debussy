@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from debussy import card as card_brick
-from debussy.artifact import Deposit
+from debussy.artifact import Artifact, Deposit
 from debussy.card import Decide, NewCard
 from debussy.card import journal as j
 from debussy.card.model import CardEntry, Choice, Entry
@@ -192,8 +192,10 @@ def test_a_journal_is_refused_on_what_does_not_exist_or_a_malformed_page(ship):
 
 def test_a_lines_data_is_written_and_read_in_one_place():
     at, card = "2026-11-08T10:00:00Z", 1
-    e = j.deposit(card, at, BOB, "demo.gif", Deposit("demo", "abc-demo.gif"), "build")
-    assert (e.kind, e.text, e.state, j.deposited(e)) == ("artifact", "demo.gif", "build", Deposit("demo", "abc-demo.gif"))
+    e = j.deposit(card, at, BOB, "demo.gif", "demo", "build")
+    assert (e.kind, e.text, e.state, e.data) == ("artifact", "demo.gif", "build", {"type": "demo"})  # the event; the thing is its row
+    held = Artifact(7, at, BOB, "demo.gif", Deposit("demo", "abc-demo.gif", set="t1"))
+    assert j.deposited(j.filled([replace(e, id=7)], {7: held})[0]) == held.deposit
     x = j.decision(card, at, DIRECTOR, "Validation : Validé", Choice("validation", "ok", "", True), "build")
     assert (x.kind, j.chosen(x)) == ("decision", Choice("validation", "ok", "", True))
     assert j.chosen(Entry(card, at, DIRECTOR, "decision", "", data={"decision": "d", "option": "o"})) == Choice("d", "o")  # an old line
@@ -203,14 +205,14 @@ def test_what_a_board_reads_is_the_last_deposit_of_each_type_and_the_last_decisi
     at = "t"
     found = [
         Entry(1, at, DIRECTOR, "created", "A", id=1),
-        j.deposit(1, at, BOB, "a.gif", Deposit("demo", "1-a.gif"), "build"),
-        j.deposit(1, at, BOB, "b.gif", Deposit("demo", "2-b.gif"), "build"),
+        j.deposit(1, at, BOB, "a.gif", "demo", "build"),
+        j.deposit(1, at, BOB, "b.gif", "demo", "build"),
         j.decision(1, at, DIRECTOR, "V : Corriger", Choice("validation", "fix", "non"), "build"),
     ]
     found = [found[0], *(e.__class__(**{**e.__dict__, "id": n}) for n, e in enumerate(found[1:], start=2))]
     f = j.facts("build", found)
     assert (f.state, f.deposits, f.decisions) == ("build", {"demo": 3}, {"validation": ("fix", 4)})
-    assert j.facts("x", [j.deposit(1, at, BOB, "c", Deposit("demo", "c"), "x")]).deposits == {}  # a line not yet written has no place
+    assert j.facts("x", [j.deposit(1, at, BOB, "c", "demo", "x")]).deposits == {}  # a line not yet written has no place
 
 
 def test_a_board_reads_each_line_too_with_its_kind_and_the_place_of_the_line_it_answers():
