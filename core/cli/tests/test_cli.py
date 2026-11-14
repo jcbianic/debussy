@@ -922,7 +922,7 @@ def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_
     (work / "a.txt").write_text("x")
     args = ("instance", "init", "--name", "Démo", "--product", "acme/app")
     r = bare(*args)  # nobody to ask: no repository in a folder that holds files
-    assert r.exit_code == 0 and ", .git" not in r.output and not (work / ".git").exists()
+    assert r.exit_code == 0 and ", .git" not in r.output.replace(".gitignore", "") and not (work / ".git").exists()
     (work / "debussy.toml").unlink()
     r = bare(*args, tty=True, input="\nn\n")  # not a dev instance, then no repository
     assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()
