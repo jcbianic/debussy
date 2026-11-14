@@ -2,6 +2,7 @@
 
     debussy start …       everything, until Ctrl-C or `debussy stop` (start.py)
     debussy stop          the running `debussy start`, from another terminal (start.py)
+    debussy init          a new instance: short for `debussy instance init` (instance.py)
     debussy update …      check: the newer versions published; apply: the checkout brought up to date (checkout.py)
     debussy test          every check to pass before pushing (checkout.py)
     debussy session …     the Session brick (session.py)
@@ -18,7 +19,7 @@
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
 Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state).
-For a dev instance, the command first goes to the checkout of Debussy it runs from on this machine (relay.py)."""
+For an instance, the command first goes to the Debussy it runs on this machine: a dev instance's checkout, or the version it pins (relay.py)."""
 
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ app = typer.Typer(
 )
 app.command()(start.start)
 app.command()(start.stop)
+app.command("init")(instance.init)
 app.add_typer(checkout.update_app, name="update")
 app.command("test")(checkout.run_tests)
 app.add_typer(session.app, name="session")

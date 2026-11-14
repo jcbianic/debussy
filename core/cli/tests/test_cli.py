@@ -861,6 +861,11 @@ def test_instance_init_writes_the_definition_the_pin_and_a_repository(tmp_path, 
     assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
 
 
+def test_debussy_init_is_short_for_instance_init(tmp_path, bare):
+    r = bare("init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
+    assert r.exit_code == 0 and "instance acme (Acme) created" in r.output and (tmp_path / "work" / "acme" / "pyproject.toml").is_file()
+
+
 def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(bare):
     assert bare("instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
     r = bare("instance", "init", tty=True, input="\nacme/app\n\n")

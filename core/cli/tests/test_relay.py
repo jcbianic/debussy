@@ -1,5 +1,5 @@
-"""A dev instance's commands go to the checkout of Debussy it runs from on this machine (`debussy_cli.relay`), whichever Debussy
-they were started with: the instance pins a tag for everyone, and here it runs the clone."""
+"""An instance's commands go to the Debussy it runs on this machine (`debussy_cli.relay`), whichever `debussy` they were started
+with: a dev instance's checkout, or, from an installed Debussy, the version the instance pins."""
 
 import sys
 
@@ -31,8 +31,13 @@ class Site:
         self.s, self.src, self.tagged = settings, src, tagged
         self.ran: list[tuple[str, list[str], dict[str, str]]] = []
 
-    def handover(self, *argv, here=None):
-        relay.handover(list(argv), here=here or self.tagged, run=lambda file, args, env: self.ran.append((file, args, env)))
+    def handover(self, *argv, here=None, installed=False, prefix=None):
+        relay.handover(
+            list(argv),
+            where=lambda: None if installed else (here or self.tagged),
+            prefix=prefix or self.tagged / ".venv",
+            run=lambda file, args, env: self.ran.append((file, args, env)),
+        )
 
 
 def test_in_production_every_command_runs_the_debussy_it_was_started_with(site):
@@ -62,7 +67,7 @@ def test_a_checkout_gone_or_uv_missing_is_said_and_the_command_runs_here(site, c
     def missing(file, args, env):
         raise FileNotFoundError(2, "No such file or directory", "uv")
 
-    relay.handover(["start"], here=site.tagged, run=missing)
+    relay.handover(["start"], where=lambda: site.tagged, run=missing)
     assert "RELAY: cannot run Debussy from" in capsys.readouterr().err
     (site.src / "core" / "pyproject.toml").unlink()
     site.handover("instance", "dev", "--off")  # so that the mode can still be undone
@@ -86,3 +91,25 @@ def test_the_debussy_command_hands_over_before_it_parses(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["debussy", "start", "--build"])
     app.main()
     assert seen == [("relay", ["start", "--build"]), ("app", None)]
+
+
+def test_an_installed_debussy_hands_the_command_to_the_version_the_instance_pins(site):
+    folder = site.s.instance.folder
+    site.handover("start", installed=True)  # no pin: it runs here
+    (folder / "pyproject.toml").write_text('[project]\nname = "acme"\n')
+    site.handover("start", "--build", installed=True)
+    [(file, args, env)] = site.ran
+    assert (file, args) == ("uv", ["uv", "run", "--project", str(folder), "debussy", "start", "--build"])
+    assert (env["DEBUSSY_INSTANCE"], env["DEBUSSY_RUNTIME"]) == (str(folder), str(site.s.runtime))
+    assert "DEBUSSY_HOME" not in env  # the pinned Debussy is installed: no checkout
+
+
+def test_the_pinned_debussy_runs_the_command_itself_and_a_checkout_runs_its_own_code(site, monkeypatch):
+    folder = site.s.instance.folder
+    (folder / "pyproject.toml").write_text('[project]\nname = "acme"\n')
+    site.handover("start", installed=True, prefix=folder / ".venv")  # already the instance's environment
+    site.handover("start")  # a checkout of Debussy, a production instance: the checkout's code
+    elsewhere = site.tagged / "env"
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env, "UV_PROJECT_ENVIRONMENT": str(elsewhere)}))
+    site.handover("start", installed=True, prefix=elsewhere)  # the environment uv was told to use
+    assert site.ran == []
