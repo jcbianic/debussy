@@ -19,15 +19,13 @@ from debussy.session import Attachment, SessionView
 
 class Birth(BaseModel):
     """What an agent is born with: its role, its owner, where its sessions work, and its brief, what its first session is told before
-    the first message (what it works on). Its role is the core's declaration (`default`, from the brick that bears it), completed by
-    the instance's (`agents/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
+    the first message (what it works on). Its role is the instance's declaration (`agents/<id>.toml`), completed by `over` (the brick above's own files), field by field (ADR 0032)."""
 
     role: str
     owner: str = "director"  # director | assignment:<id> | <kind>:<ref> of a brick above
     title: str = ""
     cwd: str = ""
     brief: str = ""
-    default: Agent | None = None  # the core's declaration of the role; None: the core declares none
     over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
@@ -186,10 +184,10 @@ class AgentPersona(AgentLink):
     function_name: str
 
     @classmethod
-    def of(cls, id: str, core: Agent | None, instance: Agent | None, labels: Mapping[str, str]) -> AgentPersona:
-        """The role `id` as the core and the instance declare it (None: not there), the core's completed by the instance's; `labels`:
+    def of(cls, id: str, instance: Agent | None, labels: Mapping[str, str]) -> AgentPersona:
+        """The role `id` as the instance declares it (None: not there); `labels`:
         what a person reads for each function."""
-        r = (core or Agent(id)).over(instance)
+        r = Agent(id).over(instance)
         word = r.function or ""
         return cls(
             id=id,
@@ -207,11 +205,11 @@ LINE_BROKEN = {
 
 
 class AgentView(View):
-    """A role as the instance reads it: the core's declaration completed by the instance's, field by field (ADR 0032), and what the
+    """A role as the instance reads it: the instance's declaration, completed by the brick above's (ADR 0032), and what the
     registry says of it. A field nobody writes is empty."""
 
     id: str
-    declared_by: list[str]  # `core` and/or `instance`, in the order that completes it
+    declared_by: list[str]  # `instance` when its file declares it, none otherwise
     name: str = ""  # its persona's
     face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
@@ -225,7 +223,7 @@ class AgentView(View):
     disallowed_tools: list[str] = []
     function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
     function_name: str = ""  # what a person reads for it (the word itself when no brick gave a label); empty: none
-    error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
+    error: str = ""  # why the instance's file does not read: the role is then shown bare
     department: str = ""
     reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
     reports_to_name: str = ""
@@ -239,7 +237,6 @@ class AgentView(View):
     def of(
         cls,
         id: str,
-        core: Agent | None,
         instance: Agent | None,
         error: str,
         assignments: int,
@@ -248,13 +245,13 @@ class AgentView(View):
         names: Mapping[str, str],
         labels: Mapping[str, str],
     ) -> AgentView:
-        """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's;
+        """The role `id` as the instance declares it (None: not declared there);
         `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it; `labels`: each function's."""
-        r = (core or Agent(id)).over(instance)
+        r = Agent(id).over(instance)
         broken = LINE_BROKEN.get(place.broken)
         return cls(
             id=id,
-            declared_by=[w for w, x in (("core", core), ("instance", instance)) if x is not None],
+            declared_by=["instance"] if instance is not None else [],
             name=r.persona.name or "",
             face=r.persona.face or "",
             personality=r.persona.personality or "",
@@ -362,7 +359,7 @@ class AgentVersion(View):
     number: int  # 1: the first it was born of
     fingerprint: str
     since: str  # when the first assignment of it was born
-    declared: bool  # the agent as the core and the instance declare it now: an assignment born now, that no brick above completes, is of it
+    declared: bool  # the agent as the instance declares it now: an assignment born now, that no brick above completes, is of it
     assignments: int
     cost_usd: float
 
@@ -586,7 +583,7 @@ class AgentComparisons(View):
 
 
 class AgentDetail(View):
-    """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
+    """One agent: its identity as the instance declares it, its assignments (archived ones too) and its versions, newest
     first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
     assignments."""
 
