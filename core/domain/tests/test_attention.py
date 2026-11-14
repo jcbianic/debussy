@@ -309,6 +309,7 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
         cycle=Phase(),
         paused=False,
         budget_held=False,
+        budget_recomputed=False,
         queue_held="",
         update=None,
         product=None,
