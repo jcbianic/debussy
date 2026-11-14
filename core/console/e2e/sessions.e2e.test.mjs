@@ -17,8 +17,8 @@ const core = join(consoleDir, "..");
 const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
 const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
-// The version of Debussy that runs, its packages' (ADR 0015 D4): the tests do not hard-code it.
-const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
+// The version of Debussy that runs, its packages' as its tag says it (ADR 0015 D4, C2: 0.2.0.dev3 is 0.2.0-nightly.3): not hard-coded.
+const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1].replace(/\.dev(\d+)$/, "-nightly.$1");
 // The e2e runs Debussy from its checkout: the console says its version and its commit.
 // The test repositories ignore the machine's signing config (`tag.gpgsign`, `commit.gpgsign` in the global gitconfig).
 const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
