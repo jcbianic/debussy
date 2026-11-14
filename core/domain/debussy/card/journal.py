@@ -40,7 +40,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from debussy.artifact import AnswerView, Artifact, ArtifactView, CommentView, Version, applicable, proofs, shelves
+from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
@@ -343,7 +343,7 @@ def groups(
         types: list[ArtifactsOfType] = []
         for t, held_versions in shelved:
             a = declared.get(t)
-            versions = _versions(held_versions, placed, words, names, notes)
+            versions = _versions(held_versions, placed, words, names, notes, declared_type(a).reference if a else "")
             current = versions[-1] if versions and versions[-1].decision is None else None
             posed = [q for d in current.deposits for q in d.questions if q.asked] if current else []
             types.append(
@@ -369,8 +369,14 @@ def seals(lines: Iterable[Entry], words: Words) -> dict[int, tuple[str, ...]]:
     return {e.id: words.decisions.get(chosen(e).decision, ()) for e in lines if e.kind == "decision" and e.id is not None}
 
 
+def declared_type(a: ArtifactTypeView) -> ArtifactType:
+    """A type of artifact as its board declares it, in the module Artefact's words."""
+    axes = tuple((n, tuple(v)) for n, v in a.axes.items())
+    return ArtifactType(a.id, a.label, a.group, a.form, a.optional, a.interactive, a.description, axes, tuple(a.default.items()))
+
+
 def _versions(
-    found: Sequence[Version], lines: Mapping[int, Entry], words: Words, names: Mapping[str, str], notes: Notes
+    found: Sequence[Version], lines: Mapping[int, Entry], words: Words, names: Mapping[str, str], notes: Notes, reference: str = ""
 ) -> list[VersionView]:
     """The views of a type's versions (`artifact.versions`, the rule), each with the decision that closed it and what its captures
     prove (`artifact.proofs`)."""
@@ -378,7 +384,7 @@ def _versions(
     for n, v in enumerate(found, 1):
         first = v.artifacts[0].deposit
         deposits = [_artifact(a, words, names, notes) for a in v.artifacts]
-        proven = proofs(v, deposits)
+        proven = proofs(v, deposits, reference)
         out.append(
             VersionView(
                 n=n,

@@ -148,7 +148,7 @@ test("a type the board refuses says why, and where a card stands is said in word
 });
 
 test("a version's proofs are grouped by key in the plan's order, a config is read as words, and the zoom steps stop at its ends", () => {
-  const p = (key: string, config: string, both: boolean) => ({ key, label: key, expect: "e", config, validated: false, before: both ? ({ id: 1 } as never) : null, after: both ? ({ id: 2 } as never) : null });
+  const p = (key: string, config: string, both: boolean) => ({ key, label: key, expect: "e", config, reference: false, validated: false, before: both ? ({ id: 1 } as never) : null, after: both ? ({ id: 2 } as never) : null });
   const proofs = [p("a", "d=m,t=dark", true), p("b", "", false), p("a", "d=x,t=light", false)];
   const keys = cardCaptureKeys(proofs);
   assert.deepEqual(keys.map((k) => [k.key, k.proofs.length]), [["a", 2], ["b", 1]]);

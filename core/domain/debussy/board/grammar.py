@@ -81,6 +81,9 @@ whose grammar is this module's:
                                         # optional, and only with form = "captures": the axes a capture's config gives a value on
                                         # (words, up to 4 axes of up to 12 unique values); a capture's config then names every axis, and
                                         # a capture is refused when it does not (default: none, and no capture carries a config)
+    default = { device = "desktop", theme = "sombre" }
+                                        # optional: the config of reference, a value for an axis (an axis left out takes its first value):
+                                        # a capture that names no config is taken in it, and the console opens on it, the others apart
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -977,7 +980,7 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -992,6 +995,7 @@ class _Reader:
         axes = self.axes(a["axes"], f"{at}.axes") if "axes" in a else ()
         if axes and form != "captures":
             raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
+        default = self.default(a["default"], axes, f"{at}.default") if "default" in a else ()
         return ArtifactType(
             id,
             self.label(a.get("label"), id, f"{at}.label"),
@@ -1001,7 +1005,20 @@ class _Reader:
             interactive,
             description=description,
             axes=axes,
+            default=default,
         )
+
+    def default(self, value: Any, axes: tuple[tuple[str, tuple[str, ...]], ...], at: str) -> tuple[tuple[str, str], ...]:
+        """The config of reference of captures: a value of a declared axis, for some axes or all (the others take their first value)."""
+        known = dict(axes)
+        given = []
+        for name, v in self.table(value, at).items():
+            if name not in known:
+                raise self.bad(f"{at}.{name}", f"{name!r} n'est pas un axe déclaré dans axes")
+            if v not in known[name]:
+                raise self.bad(f"{at}.{name}", f"{v!r} n'est pas une valeur de l'axe {name} ({', '.join(known[name])})")
+            given.append((name, v))
+        return tuple(given)
 
     def axes(self, value: Any, at: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
         """The axes of captures: a table, an axis (a word) a list of its values (words, unique), a few axes, a few values."""

@@ -219,3 +219,17 @@ test("draft comes from props: what was queued is shown again by a page that is g
   assert.equal(sendButton(again.find).textContent!.replace(/\s+/g, " ").trim(), "Envoyer (1)");
   assert.equal((again.find("[data-test=card-validate]") as HTMLButtonElement).getAttribute("aria-pressed"), "true");
 });
+
+test("a key opens on its config of reference, the other configs apart under « Autres configs »", async () => {
+  const swapped = structuredClone(CAPTURES);
+  const [first, second] = swapped.versions.at(-1)!.proofs;
+  first!.reference = false;
+  second!.reference = true;
+  const { find } = await mount(Captures, { ...props, shelf: swapped });
+  assert.equal(find(".card-config[aria-pressed=true]")!.textContent, "desktop · light");   // the reference first, whatever its place
+  assert.equal(find("[data-test=card-configs-apart] summary")!.textContent, "Autres configs (1)");
+  assert.equal(find("[data-test=card-configs-apart]")!.hasAttribute("open"), false);
+  click(find("[data-test=card-configs-apart] .card-config"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-configs-apart]")!.hasAttribute("open"), true);   // a config apart in view: its fold is open
+});

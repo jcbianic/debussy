@@ -29,7 +29,9 @@ const current = computed(() => versions.value.find((v) => v.n === version.value)
 const other = computed(() => versions.value.find((v) => v.n === against.value && v !== current.value) ?? versions.value.find((v) => v !== current.value));
 const keys = computed(() => cardCaptureKeys(current.value?.proofs ?? []));
 const open = computed(() => keys.value.find((k) => k.key === key.value) ?? keys.value[0]);
-const proof = computed<CardProof | undefined>(() => open.value?.proofs.find((p) => p.config === config.value) ?? open.value?.proofs[0]);
+const proof = computed<CardProof | undefined>(() => open.value?.proofs.find((p) => p.config === config.value) ?? open.value?.proofs.find((p) => p.reference) ?? open.value?.proofs[0]);
+const apart = computed(() => (open.value?.proofs ?? []).filter((p) => p !== reference.value));   // the configs other than the one of reference, put aside
+const reference = computed(() => open.value?.proofs.find((p) => p.reference) ?? open.value?.proofs[0]);
 const before = computed(() => other.value?.proofs.find((p) => p.key === proof.value?.key && p.config === proof.value?.config));
 const swept = computed(() => !!(proof.value?.before && proof.value?.after));
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
@@ -102,8 +104,12 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
 
       <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>À attendre</b> : {{ open.expect }}</span></p>
 
-      <div v-if="open && open.proofs.length > 1" class="card-captures__configs" role="group" aria-label="Configurations">
-        <button v-for="(p, i) in open.proofs" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.validated || undefined" :data-test="`card-config-${i}`" @click="config = p.config">{{ cardConfigText(p.config) }}</button>
+      <div v-if="reference && apart.length" class="card-captures__configs" role="group" aria-label="Configurations">
+        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-validated="reference.validated || undefined" data-test="card-config-0" @click="config = reference.config">{{ cardConfigText(reference.config) }}</button>
+        <details class="card-captures__apart" :open="proof !== reference || undefined" data-test="card-configs-apart">
+          <summary>Autres configs ({{ apart.length }})</summary>
+          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.validated || undefined" :data-test="`card-config-${i + 1}`" @click="config = p.config">{{ cardConfigText(p.config) }}</button>
+        </details>
       </div>
 
       <div v-if="proof" class="card-shots" :data-mode="shown" :data-mix="mix" data-test="card-shots">

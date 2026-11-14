@@ -245,6 +245,8 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 /* CardCaptures: a proof plan's keys, one click apart; a key's two sides, side by side or stacked, each under a band of its own colour
    that says its ref (zoomed by the BaseViewer around it); a comment under each side. */
 .card-captures__keys, .card-captures__configs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-captures__apart { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-captures__apart > summary { cursor: pointer; font-size: 13px; color: var(--sk-ink); }
 .card-key, .card-config { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; cursor: pointer; }
 .card-key small { margin-left: 4px; color: var(--sk-warn); }
 .card-key[data-complete] small { color: var(--sk-ok); }

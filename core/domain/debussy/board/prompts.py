@@ -45,9 +45,11 @@ PROTOTYPE = (
 
 CAPTURES = (
     "Des captures se déposent par un fichier TOML, le manifeste, et les images qu'il décrit : un `[[shots]]` par image (`file`, `key` : un"
-    " mot, la clé de l'écran ; `description` : une ligne, ce qu'elle montre ; `side` : before ou after ; facultatifs : `config`, `\"axe=valeur,…\"`, une valeur"
-    " pour chaque axe que le board déclare sur l'artefact (`axes`), refusée sans axe déclaré ou hors des valeurs permises,"
-    " `expect` : ce qu'on doit y voir, `ref` : le commit ou la branche dont elle est tirée). En tête du manifeste, `commit` dit le commit où"
+    " mot, la clé de l'écran ; `description` : une ligne, ce qu'elle montre ; `side` : before ou after ; facultatifs : `expect` : ce qu'on"
+    " doit y voir, `ref` : le commit ou la branche dont elle est tirée). L'ordre des `[[shots]]` est l'ordre du flux : la console parcourt"
+    " les clés dans cet ordre, l'avant et l'après de chacune côte à côte. N'écris pas de `config` : sans elle, la capture est prise dans la"
+    " config de référence que le board déclare (`default` de l'artefact) ; n'en donne une (`\"axe=valeur,…\"`, une valeur pour chaque axe"
+    " déclaré dans `axes`) que pour une capture hors du flux que le Directeur a demandée. En tête du manifeste, `commit` dit le commit où"
     " les captures sont prises, tel que tu le déclares : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre"
     " une autre ; sans `commit`, chaque dépôt est sa propre version. Le Directeur commente une capture ; chaque"
     " commentaire t'est dit par un message."
