@@ -34,6 +34,10 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   archive: (id: string, reason = "") => gateway<CardView>(`${at(id)}/archive`, { method: "POST", body: { reason } }),
   /** Back in the lists and on its board, at its state; the journal says who brought it back and why. */
   unarchive: (id: string, reason = "") => gateway<CardView>(`${at(id)}/unarchive`, { method: "POST", body: { reason } }),
+  /** Put aside by the Director: nothing is started or told for it until it resumes; the journal says why. */
+  pause: (id: string, reason = "") => gateway<CardView>(`${at(id)}/pause`, { method: "POST", body: { reason } }),
+  /** Back at work: its orchestrator is told, in one message, what was kept for it. */
+  resume: (id: string) => gateway<CardView>(`${at(id)}/resume`, { method: "POST" }),
   /** A decision its board declares, told to its orchestrator. */
   decide: (id: string, body: CardChoice) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body }),
   /** What the Director asks for a step ahead of it: artifacts, each required or optional; told to its orchestrator. */

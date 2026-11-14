@@ -251,6 +251,8 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
   if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
   if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
+  if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
+  if (l.kind === "resumed") return "a repris la carte";
   if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
   if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
   if (l.kind === "artifact") return `a déposé « ${l.text} »`;
@@ -373,12 +375,13 @@ export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
+  { id: "card.pause", label: "Mettre la carte en pause, ou la reprendre", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
 ] };
 
-/** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), and the artifact's page, only
- *  when the open tab holds a version that has one (`open`). */
-export const cardActs = (step?: (by: number) => void, open?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open,
+/** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
+ *  the open tab holds a version that has one (`open`), and `pause`, which puts the card aside or takes it back when it is not archived. */
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause,
 });
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */

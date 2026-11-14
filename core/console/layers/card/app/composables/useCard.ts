@@ -60,5 +60,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { ready, data, error, refresh, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

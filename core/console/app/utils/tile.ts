@@ -32,6 +32,7 @@ export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">): str
  * or open the card. */
 const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act: "decide" | "answer" | "relaunch" | "start" | "open" }> = {
   done: { label: "", icon: "i-lucide-circle-check", act: "open" },
+  paused: { label: "En pause", icon: "i-lucide-circle-pause", act: "open" },
   asks: { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" },
   awaits: { label: "Verdict attendu", icon: "i-lucide-hand", act: "decide" },
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
@@ -72,6 +73,7 @@ export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "s
 export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
+  if (a.word === "paused") return say("quiet", a.paused_reason ? `Mise de côté : ${a.paused_reason}` : "Mise de côté par le Directeur : rien ne démarre pour elle.");
   if (a.word === "asks") return say("asks", tileAwaitedText({ awaited: [], waiting: p.waiting }) || "attend : les réponses à un questionnaire");   // an answer first: the verdict waits for it
   if (a.word === "awaits") return say("awaits", tileAwaitedText({ awaited: p.awaited, waiting: [] }));
   if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");

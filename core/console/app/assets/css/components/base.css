@@ -268,8 +268,8 @@
 .cardtile[data-activity="failed"] .cardtile__band { border-bottom-color: transparent; background: var(--sk-bad-solid); color: var(--sk-bad-on); }
 .cardtile[data-activity="running"] { box-shadow: 0 0 0 1px var(--sk-ok); }
 .cardtile[data-activity="running"] .cardtile__band { border-bottom-color: color-mix(in oklab, var(--sk-ok) 35%, transparent); background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); }
-.cardtile[data-activity="queued"] .cardtile__band, .cardtile[data-activity="unstarted"] .cardtile__band { border-bottom: 1px dashed var(--sk-line2); }
-.cardtile[data-activity="idle"] { opacity: .86; }
+.cardtile[data-activity="queued"] .cardtile__band, .cardtile[data-activity="unstarted"] .cardtile__band, .cardtile[data-activity="paused"] .cardtile__band { border-bottom: 1px dashed var(--sk-line2); }
+.cardtile[data-activity="idle"], .cardtile[data-activity="paused"] { opacity: .86; }
 .cardtile[data-activity="idle"] .cardtile__band { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 7%, transparent) 6px 12px); }
 /* The LED of a card at work is lit, still: a card can run for hours, and a loop would draw (and blur, under a style of glass) every frame. */
 .cardtile__led { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-ok) 28%, transparent); }
