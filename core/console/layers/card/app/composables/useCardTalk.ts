@@ -23,7 +23,8 @@ export function useCardTalk(id: () => string, open: () => boolean) {
   watch(runs, (now, before) => { if (before && now !== before) void family.refresh(); });
 
   const { persona } = usePersona(() => (shown.value ? detail.data.value?.session.owner ?? "" : ""));
-  const chat = computed(() => (shown.value && detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null, persona.value) : null));
+  const who = useChatWho(() => (shown.value ? detail.data.value?.messages : undefined));
+  const chat = computed(() => (shown.value && detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null, persona.value, who.value) : null));
   /** Read again now: after a message told to it. */
   const refresh = () => detail.refresh();
   return { chat, session: computed(() => (shown.value ? detail.data.value?.session ?? null : null)), tree: computed(() => (shown.value ? family.data.value ?? null : null)), refresh };

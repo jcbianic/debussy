@@ -38,7 +38,8 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   const { persona } = usePersona(() => read.data.value?.session.owner ?? "");
   // The default master's, for the pill and the rail: read once, whether the panel is open or not.
   const { persona: masterPersona } = usePersona(() => detail.value?.master?.owner ?? "");
-  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value) : null));
+  const who = useChatWho(() => read.data.value?.messages);
+  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value, who.value) : null));
   /** Show a conversation of the board's. */
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
   /** Show the conversation `by` rows below the one shown (above when negative), stopping at the ends; with none shown, the first. */
