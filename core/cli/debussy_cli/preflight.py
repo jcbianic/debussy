@@ -84,7 +84,9 @@ def door(settings: Settings, s: stack.Site, *, console: bool) -> str:
     """The block `debussy start` ends on: the version, the instance, the one address to open (the console's; the gateway's only
     where there is no console), and how to stop. The ports and the rest are said above it."""
     i = settings.instance
-    version = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
+    version = f"debussy {debussy_version()}" + (
+        " (dev)" if settings.home else ""
+    )  # installed: the version alone; the path is for the first line
     rows = [("version", version)]
     if i:
         rows.append(("instance", f"{i.name} ({i.id}) {i.version}"))

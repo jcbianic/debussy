@@ -4,6 +4,7 @@ password` sets the login, on a terminal only."""
 import pytest
 from typer.testing import CliRunner
 
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 from debussy_cli import app as debussy
 from debussy_cli import wiring
@@ -18,6 +19,8 @@ def test_start_makes_the_director_s_key_and_prints_the_console_s_door_without_it
     assert (tmp_path / "runtime" / "director.key").read_text().strip()  # the gateway asks it, the console signs in with it
     assert "open      http://127.0.0.1:3150/login" in r.output and "login#" not in r.output  # the key is never in a link
     assert "login     the Director, Directeur" in r.output
+    block = r.output.split("debussy is up")[1]
+    assert f"version   debussy {debussy_version()} (dev)\n" in block and "checkout" not in block  # a dev run says dev, never a path
 
 
 def test_with_no_console_the_one_address_is_the_gateway_s(start_cmd, FakeStack):

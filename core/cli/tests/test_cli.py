@@ -912,6 +912,15 @@ def test_start_shows_the_brand_on_a_terminal_only(bare, start_cmd, FakeStack):
     assert r.output.lstrip().startswith("_      _") or "__| |" in r.output
 
 
+def test_an_installed_debussy_says_its_version_alone_in_the_block(monkeypatch, tmp_path, installed_verb, FakeStack):
+    (tmp_path / "wheel" / "app").mkdir(parents=True)
+    (tmp_path / "wheel" / "package.json").write_text("{}")
+    monkeypatch.setattr(stack, "SHIPPED", tmp_path / "wheel")
+    r = installed_verb(FakeStack(), "start")
+    block = r.output.split("debussy is up")[1]
+    assert r.exit_code == 0 and f"version   debussy {debussy_version()}\n" in block and "dev" not in block and "checkout" not in block
+
+
 def test_start_refuses_while_claude_is_out_of_the_shell_s_reach(verb, FakeStack):
     fake = FakeStack()
     r = verb(fake, "start", env={"DEBUSSY_CLAUDE": "no-such-claude-anywhere"})
