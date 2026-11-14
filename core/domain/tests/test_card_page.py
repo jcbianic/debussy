@@ -5,7 +5,6 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 import pytest
 
 from debussy.card import Answer, Comment, Decide, NewCard
-from debussy.card import model as d
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -514,34 +513,6 @@ def test_a_malformed_questionnaire_is_refused_and_nothing_is_kept(auto, tmp_path
     assert auto.cards.get("1").artifacts == [] and not auto.media.exists()
 
 
-@pytest.mark.parametrize(
-    ("text", "where"),
-    [
-        ("titre = 'x'", "clé inconnue 'titre'"),
-        ("questions = []", "au moins une question"),
-        ("[[questions]]\nid = 'A'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].id"),
-        ("[[questions]]\nid = 'a'\ntext = ''\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].text"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'}]", "questions[0].options"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b'}]", "questions[0].options[1]"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='a',label='B'}]", "même id"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nrecommend = 'c'", "recommend"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nwhy = 3", "questions[0].why"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\nvoir = 1\noptions = []", "questions[0].voir"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 2, "a est posée deux fois"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 21, "20 questions au plus"),
-    ],
-)
-def test_a_questionnaire_mistake_is_refused_with_its_place(text, where):
-    with pytest.raises(DomainError) as e:
-        d.questionnaire(text)
-    assert e.value.code == "QUESTIONNAIRE" and where in e.value.why
-
-
-def test_a_question_says_its_options_label():
-    [q] = d.questionnaire("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='x',label='X'},{id='y',label='Y'}]")
-    assert (q.option("y"), q.option("z"), q.context, q.recommend) == ("Y", None, "", "")
-
-
 # ---- questionnaires: a question that follows an option (ADR 0025, D2 bis)
 
 BRANCH = (
@@ -554,45 +525,6 @@ options = [{ id = "wide", label = "Trop large" }, { id = "ugly", label = "Peu li
 after = { question = "mobile", option = "drop" }
 """
 )
-
-
-def _plain(*lines):
-    base = "[[questions]]\nid = '{0}'\ntext = 't'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
-    return "".join(base.format(i) + extra for i, extra in lines)
-
-
-@pytest.mark.parametrize(
-    ("text", "where"),
-    [
-        (_plain(("a", ""), ("b", "after = 3\n")), "questions[1].after"),
-        (_plain(("a", ""), ("b", "after = { question = 'a' }\n")), "questions[1].after"),
-        (_plain(("a", ""), ("b", "after = { question = 'a', option = 'x', plus = 1 }\n")), "questions[1].after"),
-        (_plain(("a", ""), ("b", "after = { question = 'zz', option = 'x' }\n")), "questions[1].after.question : zz n'existe pas"),
-        (_plain(("a", ""), ("b", "after = { question = 'a', option = 'z' }\n")), "questions[1].after.option : z n'est pas une option de a"),
-        (_plain(("a", "after = { question = 'b', option = 'x' }\n"), ("b", "")), "questions[0].after.question : b vient après"),
-        (_plain(("a", "after = { question = 'a', option = 'x' }\n")), "questions[0].after.question : a ne peut pas dépendre d'elle-même"),
-    ],
-)
-def test_a_condition_is_refused_with_its_place(text, where):
-    with pytest.raises(DomainError) as e:
-        d.questionnaire(text)
-    assert e.value.code == "QUESTIONNAIRE" and where in e.value.why
-
-
-def test_a_question_that_follows_an_option_is_asked_only_when_it_was_chosen():
-    mobile, default, why = d.questionnaire(BRANCH)
-    assert (mobile.after, why.after) == (None, ("mobile", "drop"))
-    assert [q.id for q in d.applicable((mobile, default, why), {})] == ["mobile", "default"]
-    assert [q.id for q in d.applicable((mobile, default, why), {"mobile": "keep"})] == ["mobile", "default"]
-    assert [q.id for q in d.applicable((mobile, default, why), {"mobile": "drop"})] == ["mobile", "default", "why"]
-
-
-def test_a_condition_holds_down_a_chain():
-    a, b, c = d.questionnaire(
-        _plain(("a", ""), ("b", "after = { question = 'a', option = 'x' }\n"), ("c", "after = { question = 'b', option = 'y' }\n"))
-    )
-    assert [q.id for q in d.applicable((a, b, c), {"a": "y", "b": "y"})] == ["a"]  # b is not asked, so its answer says nothing
-    assert [q.id for q in d.applicable((a, b, c), {"a": "x", "b": "y"})] == ["a", "b", "c"]
 
 
 def test_the_branch_of_a_question_is_in_its_view_and_only_asked_questions_are_open(auto, tmp_path):
@@ -722,6 +654,17 @@ def test_a_before_capture_without_ref_comes_from_the_default_branch_and_the_last
     assert len(v.deposits) == 2 and [(p.label, p.before.id) for p in v.proofs] == [("Accueil, repris", second.id)]
 
 
+def test_the_recap_counts_the_versions_the_page_shows(shots, tmp_path):
+    shots.commit()
+    put(shots, tmp_path, shot("a.png"))
+    put(shots, tmp_path, shot("b.png", key="empty", description="Vide"), ["b.png"])  # a second deposit at the same commit
+    shots.commit("deux")
+    put(shots, tmp_path, shot("a.png"))
+    assert len(versions(shots)) == 2
+    shots.cards.archive("1")
+    assert "- artefacts déposés : screens (2)\n" in shots.cards.recap("1", "Fini.").text  # one rule, Artefact's, for both
+
+
 def test_a_new_commit_opens_a_new_version_that_asks_nothing_of_the_last(shots, tmp_path):
     first = shots.commit("un")
     put(shots, tmp_path, shot("a.png"))
@@ -781,7 +724,7 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
     for old in ("[axes]\ndevice = ['a']\n", "[[keys]]\nid = 'home'\n"):  # the board declares the axes now; keys are born of captures
         with pytest.raises(DomainError) as e:
             put(shots, tmp_path, old + shot("a.png"))
-        assert (e.value.kind, e.value.code) == (Kind.INVALID, "PLAN") and "board" in e.value.why
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "PLAN") and "déclaration du type" in e.value.why
     f, g = tmp_path / "a.png", tmp_path / "b.toml"
     f.write_bytes(PNG)
     g.write_text(shot("a.png"))
@@ -794,11 +737,6 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
     g.write_text(shot("absent.png"))
     assert deposit([g, tmp_path / "absent.png"]) == (Kind.NOT_FOUND, "FILE")
     assert shots.cards.get("1").artifacts == [] and not shots.media.exists()
-
-
-def test_an_image_is_told_by_its_first_bytes():
-    assert all(d.is_image(h) for h in (PNG, b"\xff\xd8\xff\xe0", b"GIF89a", b"RIFF\0\0\0\0WEBP"))
-    assert not d.is_image(b"RIFF\0\0\0\0WAVE") and not d.is_image(b"<svg")
 
 
 def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_path):

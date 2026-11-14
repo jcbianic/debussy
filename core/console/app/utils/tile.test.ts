@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
 import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileRefusal, tileSince, tileSpan, tileTime } from "./tile.ts";
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "" },
@@ -34,6 +34,14 @@ test("the lines that wait for the Director's answer are named after the decision
   assert.equal(tileMessage(on({ word: "asks" }, [verdict], [LINE]), NOW)?.text, "attend : Question au Directeur");   // it asks first: the verdict waits for the last answer
 });
 
+test("a card put aside says so, with its reason when it has one", () => {
+  const aside = { word: "paused" as const, since: "2026-11-09T11:00:00Z" };
+  assert.equal(tileBand({ ...QUIET, ...aside }), "En pause");
+  assert.equal(tileMessage(on({ ...aside, paused_reason: "le temps de réfléchir" }), NOW)?.text, "Mise de côté : le temps de réfléchir");
+  assert.match(tileMessage(on(aside), NOW)!.text, /rien ne démarre/);
+  assert.equal(tileSince({ ...QUIET, ...aside }, NOW), "depuis 1 h");
+});
+
 test("each activity has its band's words and the one gesture the tile offers", () => {
   assert.deepEqual(tileActivity("awaits"), { label: "Verdict attendu", icon: "i-lucide-hand", act: "decide" });
   assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" });
@@ -42,6 +50,7 @@ test("each activity has its band's words and the one gesture the tile offers", (
   assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" });
   assert.notEqual(tileActivity("asks").icon, tileActivity("awaits").icon);
   assert.equal(tileActivity("done").label, "");   // a card that is done shows its state's label
+  assert.deepEqual(tileActivity("paused"), { label: "En pause", icon: "i-lucide-circle-pause", act: "open" });
 });
 
 test("a span of time is short; since when, a card that is done says when", () => {

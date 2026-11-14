@@ -210,12 +210,11 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
+from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, ArtifactType
 from debussy.board import poste
 from debussy.board.definition import Cycle, Definition, Preset, Repository, Routine, TestStep
 from debussy.board.model import (
     AWAITS,
-    AXES_MAX,
-    AXIS_VALUES_MAX,
     BOARD_MASTER,
     CAPACITY_MAX,
     COLORS,
@@ -227,9 +226,7 @@ from debussy.board.model import (
     EVERY_MAX,
     EVERY_UNIT,
     FAILED,
-    FORMS,
     ICONS,
-    INTERACTIVES,
     LABEL_MAX,
     LANE_BRANCH,
     LANE_MASTER,
@@ -253,7 +250,6 @@ from debussy.board.model import (
     Activity,
     AllCards,
     AllLanes,
-    ArtifactType,
     CardType,
     Column,
     Condition,

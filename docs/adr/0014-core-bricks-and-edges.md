@@ -1,6 +1,7 @@
 # ADR 0014 — `core/` rangé par ce qu'on y cherche : un domaine fait de briques, et trois bords (CLI, passerelle, console)
 
-**Statut** : accepté (2026-11-08, le Directeur). Remplace la disposition de l'ADR 0011 D11 et de l'ADR 0013 (« `core/src/debussy/`
+**Statut** : accepté (2026-11-08, le Directeur). *Amendé par l'ADR 0060* (D3) : une table appartient à une brique **ou à un module du
+domaine** (l'instance, l'artefact), et seul son store l'écrit. Remplace la disposition de l'ADR 0011 D11 et de l'ADR 0013 (« `core/src/debussy/`
 domain / service / repository / api ») ; les décisions de fond de 0011 à 0013 (le CLI, le registre, le module de session) restent.
 
 Avant d'ajouter les briques Carte et Board, `core/` est rangé pour qu'on y retrouve ses petits et qu'une brique s'ajoute sans

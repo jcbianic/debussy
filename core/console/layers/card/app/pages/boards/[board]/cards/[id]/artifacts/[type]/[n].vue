@@ -8,8 +8,10 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk } = page;
+const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, review } = page;
 const now = useNow();
+/** The queue of the file's comments, as the rail's queue draws it: each with the file it is on. */
+const queued = computed(() => review.queue.value.map((c) => ({ ...c, path: deposit.value?.name ?? "" })));
 await page.ready;
 useCrumbs(() => crumbs.value);
 if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardArtifactPath(data.value.card, type.value, n.value), { replace: true });
@@ -29,16 +31,20 @@ useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version 
     <CardArtifactPage
       v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value"
-      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value"
-      @file="select" @answer="answer" @comment="comment" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="review.lines.value" :line-queue="review.queue.value"
+      @file="select" @answer="answer" @comment="comment" @line-comment="review.enqueue" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     />
     <CardArtifactTalk
       v-if="deposit?.actor_kind === 'session'" v-model:open="talking" v-model:message="talk.message.value" v-model:files="talk.files.value"
       :name="deposit.actor_name" :chat="talk.chat.value" :now="now" :archived="talk.session.value?.archived" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value" @tell="talk.tell"
     />
+    <span v-if="review.queue.value.length" hidden data-rail-pending data-test="artifact-pending" />
     <template #rail>
       <BaseFold title="Retour" icon="i-lucide-arrow-left">
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" label="Retour à la carte" data-test="artifact-back" />
+      </BaseFold>
+      <BaseFold v-if="review.lines.value" title="File d'envoi" icon="i-lucide-list-checks" :count="review.queue.value.length">
+        <CardChangeQueue :queue="queued" :sending="review.sending.value" :failure="review.sendFailure.value" @send="review.send" @discard="review.discard" @amend="review.amend" />
       </BaseFold>
       <BaseFold v-if="deposit" title="Auteur" icon="i-lucide-user-round">
         <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="talk.session.value?.archived" @discuss="talking = true" />

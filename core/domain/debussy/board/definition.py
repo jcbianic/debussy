@@ -11,6 +11,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from debussy.artifact import ArtifactType
 from debussy.board.model import (
     DEFAULT_ICON,
     DIRECTOR_ONLY,
@@ -20,7 +21,6 @@ from debussy.board.model import (
     Activity,
     AllCards,
     AllLanes,
-    ArtifactType,
     CardType,
     Column,
     Condition,

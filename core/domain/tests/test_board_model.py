@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
+from debussy.artifact import ArtifactType
 from debussy.board import fold, grammar, prompts, rules
 from debussy.board import model as m
 from debussy.board.definition import Repository
@@ -203,7 +204,7 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
     assert [s.when for s in d.cards.states] == [(), (m.Decided("framing"),), (m.Deposited("demo"),), (m.Decided("validation"),)]
     assert idea.orchestrator == m.Post(m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),))
     assert d.agent(m.ORCHESTRATOR_ROLE) == {"model": "sonnet", "instructions": "Fais avancer la carte."}
-    assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == m.ArtifactType("demo", "La démo")
+    assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == ArtifactType("demo", "La démo")
     assert idea.journal == (
         m.JournalKind("question", "Question au Directeur", "session"),
         m.JournalKind("answer", "Réponse", "director"),

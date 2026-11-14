@@ -80,10 +80,23 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
+from debussy.artifact import (
+    PROTOTYPE_MAX,
+    Artifact,
+    Artifacts,
+    Deposit,
+    Shot,
+    applicable,
+    checked_url,
+    configured,
+    is_image,
+    manifest,
+    prototype,
+    questionnaire,
+)
 from debussy.board import (
     DIRECTOR_ONLY,
     ArtifactTypeView,
@@ -105,7 +118,7 @@ from debussy.card import model as d
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
-from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply, applicable
+from debussy.card.model import CardEntry, Choice, Entry, Reply
 from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
@@ -214,6 +227,7 @@ class Cards:
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)
+        self._artifacts = Artifacts(ledger)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -253,7 +267,7 @@ class Cards:
                 raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
             if c.state != state:
                 if c.board:
-                    self._boards.rules(c.board).cards.admit(self._facts(c, self._store.journal(c.id)), state)
+                    self._boards.rules(c.board).cards.admit(self._facts(c, self._journal(c.id)), state)
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
                 self._store.write(Entry(c.id, at, caller, "state", state, state=state))
@@ -276,7 +290,7 @@ class Cards:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de type")
             if (c.type or self._boards.rules(c.board).cards.type().id) == to:
                 return self._view(c)
-            t = self._boards.rules(c.board).cards.retype(self._facts(c, self._store.journal(c.id)), to)
+            t = self._boards.rules(c.board).cards.retype(self._facts(c, self._journal(c.id)), to)
             at = self._clock()
             self._store.set_type(c.id, t.id, at)
             self._store.write(Entry(c.id, at, caller, "type", t.id, state=c.state))
@@ -366,11 +380,12 @@ class Cards:
             raise invalid("RECAP", f"un récap d'au plus {RECAP_MAX} caractères, pas {len(words)}")
         with self._lock:
             c = self._need(key)
-            journal = self._store.journal(c.id)
+            journal = self._journal(c.id)
             rules = self._rules(c)
         if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
             raise refused("NOT_FINISHED", f"carte {c.id} en cours : un récap se garde d'une carte finie, ou archivée")
-        rendered = recap.render(words, recap.figures(self.timeline(key), journal))
+        said = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
+        rendered = recap.render(words, recap.figures(self.timeline(key), journal, said))
         kept = self._media.write(c.id, "recap.md", rendered.encode())
         first = clipped_title(words.lstrip().splitlines()[0].lstrip("#")) or "récap"
         try:
@@ -391,7 +406,7 @@ class Cards:
         self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)
-            journal = self._store.journal(c.id)
+            journal = self._journal(c.id)
             rules = self._rules(c)
             if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
                 raise refused("NOT_FINISHED", f"carte {c.id} en cours : on n'élague que les artefacts d'une carte finie, ou archivée")
@@ -406,7 +421,8 @@ class Cards:
                 text = f"{len(plan.dropped)} fichier{'s' * (len(plan.dropped) > 1)} retiré{'s' * (len(plan.dropped) > 1)}"
                 text += f", {len(plan.kept)} gardé{'s' * (len(plan.kept) > 1)} : commenté{'s' * (len(plan.kept) > 1)}" if plan.kept else ""
                 data = {"lines": ",".join(map(str, plan.dropped))}
-                self._store.write(Entry(c.id, self._clock(), caller, "pruned", text, data=data, state=c.state))
+                said = self._store.write(Entry(c.id, self._clock(), caller, "pruned", text, data=data, state=c.state))
+                self._artifacts.prune(f"card:{c.id}", plan.dropped, said.id or 0)
         for n in plan.dropped:
             self._media.drop(c.id, files[n])
         return Pruned(card=c.id, dropped=plan.dropped, kept=plan.kept)
@@ -416,7 +432,7 @@ class Cards:
         gone is not found, as an artifact's is."""
         with self._lock:
             c = self._need(key)
-            line = _last_recap(self._store.journal(c.id))
+            line = _last_recap(self._journal(c.id))
         if line is None:
             return None
         path = self._media.path(c.id, line.data["file"])
@@ -465,11 +481,11 @@ class Cards:
         if a.form == "link":
             if files or not url.strip():
                 raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
-            address = _checked_url(url)
+            address = checked_url(url)
             with self._lock, self._store.transaction():
                 c = self._live(key)
                 what = Deposit(a.id, "", url=address, set=uuid4().hex[:8], interactive=interactive)
-                e = self._store.write(j.deposit(c.id, self._clock(), caller, checked_title(title) or address, what, c.state))
+                e = self._deposited(c, j.deposit(c.id, self._clock(), caller, checked_title(title) or address, a.id, c.state), what)
             return j.artifacts([e], Words(types=(a,)), self._names([caller]))
         if url.strip() or title.strip():
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
@@ -477,7 +493,7 @@ class Cards:
             raise invalid("FILE", "aucun fichier à déposer")
         shots, head = self._captures(a, files, c)
         files = [f for f in files if a.form != "captures" or f in shots]
-        asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
+        asked = [questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
         self._prototype(a, files)
         names: list[str] = []
         try:
@@ -486,24 +502,32 @@ class Cards:
             token = uuid4().hex[:8]
             with self._lock, self._store.transaction():
                 c = self._live(key)
-                lines = [
-                    self._store.write(
-                        j.deposit(
-                            c.id,
-                            self._clock(),
-                            caller,
-                            f.name,
-                            Deposit(a.id, n, q, token, shot=shots.get(f), interactive=interactive, commit=head[0], commit_at=head[1]),
-                            c.state,
-                        )
-                    )
-                    for f, n, q in zip(files, names, asked, strict=True)
-                ]
+                lines = []
+                for f, n, q in zip(files, names, asked, strict=True):
+                    what = Deposit(a.id, n, q, token, shot=shots.get(f), interactive=interactive, commit=head[0], commit_at=head[1])
+                    lines.append(self._deposited(c, j.deposit(c.id, self._clock(), caller, f.name, a.id, c.state), what))
         except BaseException:
             for n in names:
                 self._media.drop(c.id, n)
             raise
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
+
+    def _deposited(self, c: CardEntry, line: Entry, what: Deposit) -> Entry:
+        """A deposit written in the transaction held open: its line in the card's journal, then its row in the module Artefact's
+        table at that line's place (ADR 0060, D1)."""
+        e = self._store.write(line)
+        assert e.id is not None  # written: placed
+        self._artifacts.add(f"card:{c.id}", e.id, e.at, e.actor, e.text, what)
+        return j.filled([e], {e.id: Artifact(e.id, e.at, e.actor, e.text, what)})[0]
+
+    def _journal(self, card: int) -> list[Entry]:
+        """A card's journal as its reads take it: each deposit's line filled from its row (`journal.filled`). The lock held."""
+        return j.filled(self._store.journal(card), self._artifacts.of(f"card:{card}"))
+
+    def _entry(self, card: int, n: int) -> Entry | None:
+        """The line at place `n` of a card's journal, a deposit's filled from its row. The lock held."""
+        e = self._store.entry(card, n)
+        return j.filled([e], self._artifacts.of(f"card:{card}"))[0] if e is not None and e.kind == "artifact" else e
 
     def _interactive(self, a: ArtifactTypeView, flag: bool) -> bool:
         """Whether a deposit of type `a` is interactive: always for an `always` type, when flagged for an `optional` one, and the flag is
@@ -514,7 +538,7 @@ class Cards:
             )
         return a.interactive == "always" or flag
 
-    def _captures(self, a: ArtifactTypeView, files: Sequence[Path], c: CardEntry) -> tuple[dict[Path, d.Shot], tuple[str, str]]:
+    def _captures(self, a: ArtifactTypeView, files: Sequence[Path], c: CardEntry) -> tuple[dict[Path, Shot], tuple[str, str]]:
         """Of the form captures, a deposit is its manifest (one TOML, `[[shots]]`: not kept) and the images it describes, each checked to
         be an image and tied to the commit its card's branch is at, read now in the board's clone with the lock released: none, the
         deposit is refused (`COMMIT`). A capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
@@ -527,11 +551,11 @@ class Cards:
         toml = [f for f in files if f.suffix == ".toml"]
         if len(toml) != 1:
             raise invalid("MANIFEST", f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
-        found = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
-        d.configured(found, a.axes)
+        found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        configured(found, a.axes)
         by = {f.name: f for f in files}
         for n, _ in found:
-            if not d.is_image(_head(by[n])):
+            if not is_image(_head(by[n])):
                 raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
         head = git.branch_head(Path(self._boards.workdir(c.board)), c.id)
         if head is None:
@@ -545,7 +569,7 @@ class Cards:
             return
         if len(files) != 1:
             raise invalid("PROTOTYPE", f"{a.label} : un prototype est un seul fichier .html")
-        d.prototype(files[0].name, _head(files[0], d.PROTOTYPE_MAX + 1))
+        prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
 
     def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
         """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its orchestrator
@@ -571,7 +595,7 @@ class Cards:
             said: list[str] = []
             entries = []
             for r in batch:
-                e = self._store.entry(c.id, r.artifact)
+                e = self._entry(c.id, r.artifact)
                 text = r.text.strip()
                 if r.line:
                     lines = sources[r.artifact]
@@ -605,7 +629,7 @@ class Cards:
     def _source(self, key: str, n: int) -> list[str]:
         with self._lock:
             c = self._need(key)
-            e = self._store.entry(c.id, n)
+            e = self._entry(c.id, n)
         if e is None or e.kind != "artifact":
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n}")
         dep = j.deposited(e)
@@ -674,7 +698,7 @@ class Cards:
         request, no `gh`) comes with no state. The state is not kept: it would go stale."""
         with self._lock:
             c = self._need(key)
-            lines = self._store.journal(c.id)
+            lines = self._journal(c.id)
         deposits = [(e.id or 0, x) for e in lines if e.kind == "artifact" and (x := j.deposited(e)).url]
         last = {x.type: n for n, x in deposits}
         links = []
@@ -691,7 +715,7 @@ class Cards:
             c = self._live(key)
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
-            facts = self._facts(c, self._store.journal(c.id))
+            facts = self._facts(c, self._journal(c.id))
             ok = self._boards.rules(c.board).cards.allow(facts, req.decision, req.option, req.note, caller.kind == "director")
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
@@ -724,7 +748,7 @@ class Cards:
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
         cycle = self._boards.rules(c.board).cards
-        facts = self._facts(c, self._store.journal(c.id))
+        facts = self._facts(c, self._journal(c.id))
         step = cycle.demand(facts, req.to.strip(), req.required, req.optional)
         labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
         words = [f"« {labels[a]} » (obligatoire)" for a in step.required] + [f"« {labels[a]} » (facultatif)" for a in step.optional]
@@ -743,7 +767,7 @@ class Cards:
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
             rules = self._boards.rules(c.board)
-            k = rules.cards.allow_write(self._facts(c, self._store.journal(c.id)), req.kind, caller.kind, req.to)
+            k = rules.cards.allow_write(self._facts(c, self._journal(c.id)), req.kind, caller.kind, req.to)
             e = self._store.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
         to = f" (à la ligne {req.to})" if req.to else ""
         told, why = self._tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
@@ -763,7 +787,7 @@ class Cards:
             c = self._live(key)
             said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
             entries = []
-            journal = self._store.journal(c.id)
+            journal = self._journal(c.id)
             chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
             for a in batch:  # the batch's own answers say which questions are asked
                 chosen[a.artifact][a.question] = a.option
@@ -793,7 +817,7 @@ class Cards:
         """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
         A question whose condition is not met, given the answers `chosen` (the batch's with the earlier ones), is refused."""
         note = req.note.strip()
-        e = self._store.entry(c.id, req.artifact)
+        e = self._entry(c.id, req.artifact)
         questions = j.deposited(e).questions if e is not None and e.kind == "artifact" else ()
         if not questions:
             raise not_found("QUESTIONNAIRE", f"carte {c.id} : pas de questionnaire à la ligne {req.artifact}")
@@ -869,7 +893,7 @@ class Cards:
     def get(self, key: str) -> CardDetail:
         with self._lock:
             c = self._need(key)
-            journal = self._store.journal(c.id)
+            journal = self._journal(c.id)
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
             pause = self._store.paused([c.id]).get(c.id)
         owned = self._agents.owned(f"card:{c.id}")
@@ -930,7 +954,7 @@ class Cards:
             c = self._need(key)
         branch, files, _ = self._branch(c)
         with self._lock:
-            journal = self._store.journal(c.id)
+            journal = self._journal(c.id)
             reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
         return CardDiff(
             card=c.id,
@@ -942,8 +966,8 @@ class Cards:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
         with self._lock:
             c = self._need(key)
-            e = self._store.entry(c.id, int(n)) if n.isdigit() else None
-            gone = j.pruned(self._store.journal(c.id))
+            e = self._entry(c.id, int(n)) if n.isdigit() else None
+            gone = j.pruned(self._journal(c.id))
         if e is None or e.kind != "artifact":
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n!r}")
         if e.id in gone:
@@ -1012,6 +1036,8 @@ class Cards:
             ended = [s.id for s in rules.cards.states if rules.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
+            held = self._artifacts.of_each(f"card:{c.id}" for c in found)
+            weighed = {n: j.filled(lines, held[f"card:{n}"]) for n, lines in weighed.items()}
             said = self._store.progress(c.id for c in found)
             aside = self._store.paused(c.id for c in found)
             names = self._names(c.requester for c in found)
@@ -1362,7 +1388,7 @@ class Cards:
     def _told(self, c: CardEntry, owned: Sequence[SessionView]) -> Timeline:
         """The card's timeline, told from the sessions that work for it."""
         with self._lock:
-            journal = self._store.journal(c.id)
+            journal = self._journal(c.id)
         runs: dict[tuple[str, int], tl.Run] = {}
         for s in owned:
             for x in self._sessions.tree(s.id).sessions:
@@ -1591,7 +1617,7 @@ class Cards:
             if o.archiving and archived >= archivable:
                 continue
             with self._lock:
-                came = [e.text for e in self._store.journal(c.id) if e.kind == "state"]
+                came = [e.text for e in self._journal(c.id) if e.kind == "state"]
                 there = [x.id for x in live if x.state == c.state and x.id != c.id]
             where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
             sojourn = f"est dans l'état `{c.state}` depuis {c.state_at}" if o.after else f"est entrée dans l'état `{c.state}`"
@@ -1913,21 +1939,6 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
-
-
-URL_MAX = 2000  # the longest address of a link
-
-
-def _checked_url(text: str) -> str:
-    """A link's address, trimmed, or refused: https, no blank in it, `URL_MAX` characters at most."""
-    url = text.strip()
-    try:
-        ok = urlsplit(url).scheme == "https" and bool(urlsplit(url).netloc) and not any(c.isspace() for c in url)
-    except ValueError:
-        ok = False
-    if not ok or len(url) > URL_MAX:
-        raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
-    return url
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:

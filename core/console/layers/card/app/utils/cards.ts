@@ -74,7 +74,7 @@ export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -251,6 +251,8 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
   if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
   if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
+  if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
+  if (l.kind === "resumed") return "a repris la carte";
   if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
   if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
   if (l.kind === "artifact") return `a déposé « ${l.text} »`;
@@ -339,6 +341,29 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   }
 }
 
+/** A comment on a line of a file of text deposited on a card (`line` from 1, as the brick counts them), as the queue holds it and `POST /cards/{id}/comments` takes it. */
+export type CardLineComment = { artifact: number; line: number; text: string };
+
+/** What tells a line comment of another: its artifact and its line. */
+export const cardLineKey = (c: { artifact: number; line: number }) => `${c.artifact}:${c.line}`;
+
+/** Where the queue of line comments of one artifact of a card is kept in the browser (`sessionStorage`): per card and per artifact. */
+export const cardLineStore = (card: string, artifact: number) => `debussy:card:${card}:artifact:${artifact}:lines`;
+
+/** The queue read back from what was kept: the comments that are whole and on a line from 1, none if it is not a list. */
+export function cardLineQueue(raw: string | null): CardLineComment[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((c): c is CardLineComment => !!c && Number.isInteger(c.artifact) && Number.isInteger(c.line) && c.line >= 1 && typeof c.text === "string");
+  } catch {
+    return [];
+  }
+}
+
+/** The forms whose files have a margin: a text read line by line. A capture is commented as a whole; a prototype, a questionnaire and a link have no line. */
+export const cardLineCommentable = (form: string) => form === "file";
+
 /** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
 export type CardAnswerDraft = { option: string; other: boolean; note: string };
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
@@ -373,12 +398,13 @@ export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
+  { id: "card.pause", label: "Mettre la carte en pause, ou la reprendre", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
 ] };
 
-/** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), and the artifact's page, only
- *  when the open tab holds a version that has one (`open`). */
-export const cardActs = (step?: (by: number) => void, open?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open,
+/** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
+ *  the open tab holds a version that has one (`open`), and `pause`, which puts the card aside or takes it back when it is not archived. */
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause,
 });
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */

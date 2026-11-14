@@ -28,8 +28,8 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-NOT_BRICKS = {"kernel", "instance"}  # what every brick shares; a module, not a brick (the instance, ADR 0015: one table, its mode here)
-MODULES = ["instance"]
+NOT_BRICKS = {"kernel", "instance", "artifact"}  # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060)
+MODULES = ["instance", "artifact"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -84,6 +84,7 @@ ADAPTERS = {
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
+    "artifact": {"service", "store"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -253,6 +254,8 @@ NAMED_ABOVE = {
 
 def cli_options(module: str) -> set[str]:
     """The long options the commands of `debussy <module>` take, read from its typer app."""
+    if not (CLI / f"{NOUNS.get(module, module)}.py").is_file():
+        return set()  # a module with no command of its own (Artefact: deposited on a card, by `debussy card artifact`)
     command = typer.main.get_command(importlib.import_module(f"debussy_cli.{NOUNS.get(module, module)}").app)
     return {o for c in getattr(command, "commands", {}).values() for p in c.params for o in p.opts if o.startswith("--")}
 
@@ -324,6 +327,7 @@ FOR_TESTS = {
     "account": set(),
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
+FOR_TESTS["artifact"] = set()
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
@@ -373,6 +377,8 @@ def interface_unused(exports: list[str], used: set[str], verbs: list[str], calle
 
 
 def service_verbs(module: str) -> list[str]:
+    if not (DOMAIN / module / "service.py").is_file():
+        return []  # a module of rules alone, no service (yet)
     tree = ast.parse((DOMAIN / module / "service.py").read_text(encoding="utf-8"))
     service = max((c for c in tree.body if isinstance(c, ast.ClassDef)), key=lambda c: len(c.body))
     return [m.name for m in service.body if isinstance(m, ast.FunctionDef) and not m.name.startswith("_")]
@@ -434,6 +440,40 @@ def test_session_and_agent_name_no_brick_above_them(brick):
         if (m := ABOVE_SESSION.search(line)) and line not in shipped
     ]
     assert not named, f"{brick} names a brick above it (ADR 0016, 0028):\n" + "\n".join(named)
+
+
+# Artefact is a module below every brick that holds or declares artifacts (ADR 0060, D7): it knows its owner as an opaque key, a
+# type as its declarant gives it, and names no brick, no decision, no demand and no git, in its code, its docstrings, its messages or
+# its tests.
+OUTSIDE_THE_ARTIFACT = re.compile(
+    r"\b(cards?|cartes?|boards?|lanes?|sessions?|agents?|decisions?|demands?|git|orchestrat\w*)\b", re.IGNORECASE
+)
+
+
+ARTIFACT_TESTS = [
+    "test_artifact_model.py",
+    "test_artifact_store.py",
+]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
+
+
+def artifact_files() -> list[Path]:
+    found = [*(DOMAIN / "artifact").rglob("*.py"), *(CORE / "domain" / "tests" / t for t in ARTIFACT_TESTS)]
+    return [p for p in found if "__pycache__" not in p.parts]
+
+
+def test_the_artifact_names_no_brick():
+    named = [
+        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
+        for p in artifact_files()
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if (m := OUTSIDE_THE_ARTIFACT.search(line))
+    ]
+    assert {p.name for p in artifact_files()} >= {"__init__.py", "model.py", "test_artifact_model.py"}
+    assert not named, "Artefact names what is outside it (ADR 0060, D7):\n" + "\n".join(named)
+    assert (
+        OUTSIDE_THE_ARTIFACT.search("la Carte") and OUTSIDE_THE_ARTIFACT.search("its orchestrator") and OUTSIDE_THE_ARTIFACT.search("git")
+    )
+    assert not OUTSIDE_THE_ARTIFACT.search("discard, digit, dashboard, cardinal")
 
 
 def test_the_guard_reads_every_file_of_both():

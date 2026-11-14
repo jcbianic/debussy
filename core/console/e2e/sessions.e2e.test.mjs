@@ -1648,6 +1648,39 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
+test("a card is put aside from its page: its tile says « En pause » even when it awaits the Director, and resuming takes it back", async () => {
+  const r = await gateway(`/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte à mettre de côté", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  const demo = join(tmp, "demo-pause.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // it awaits the Director's verdict
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.click("[data-test=card-pause]");
+  await page.fill("[data-test=card-pause-reason]", "le temps de réfléchir");
+  await page.click("[data-test=card-pause-confirm]");
+  await page.locator("[data-test=card-paused]").waitFor();
+  assert.equal(await page.locator("[data-test=card-pause]").count(), 0);
+  await page.goto(`${BASE}/boards/livraison`);
+  const tile = boardCard("Une carte à mettre de côté");
+  await tile.waitFor();
+  assert.equal(await tile.getAttribute("data-activity"), "paused");   // it said « awaits » before: paused comes first
+  assert.match(await tile.innerText(), /en pause/i);   // the band is drawn in capitals
+  assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /Mise de côté : le temps de réfléchir/);
+  assert.equal(await tile.locator("[data-test=board-decide]").count(), 0);
+  await tile.locator("a", { hasText: "Ouvrir" }).click();
+  await page.waitForURL(`**/boards/livraison/cards/${id}`);
+  await page.click("[data-test=card-resume]");
+  await page.locator("[data-test=card-pause]").waitFor();   // back: it may be put aside again
+  await page.goto(`${BASE}/boards/livraison`);
+  await boardCard("Une carte à mettre de côté").locator("[data-test=board-decide]").waitFor();   // awaiting the Director again
+  assert.equal(await boardCard("Une carte à mettre de côté").getAttribute("data-activity"), "awaits");
+  const journal = (await (await gateway(`/cards/${id}`)).json()).journal;   // the journal is the memory: who put it aside, why, and who resumed it
+  assert.deepEqual(journal.filter((l) => l.kind === "paused" || l.kind === "resumed").map((l) => [l.kind, l.text, l.actor]),
+    [["paused", "le temps de réfléchir", "director"], ["resumed", "", "director"]]);
+});
+
 test("the header leads to the next card that awaits the Director, and so does a decision", async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
@@ -2458,6 +2491,32 @@ test("a text artifact opens on a page of its own, from its version's button or b
   await page.goto(`${BASE}/cards/${id}/artifacts/notes/1`);   // with no board in the address: led to the one on its board
   await page.waitForURL(`**/boards/proto/cards/${id}/artifacts/notes/1`);
   await page.locator("[data-test=artifact-page]", { hasText: "Le corps de la note." }).waitFor();
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("a line of a text artifact is commented from the margin of its page, queued then sent in one batch, and u leads back to the card", async () => {
+  const id = await prototypeCard("Un texte commenté ligne à ligne");
+  const note = join(tmp, "lignes.txt");
+  writeFileSync(note, "un\ndeux\ntrois\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);
+  const row = page.locator("[data-test=source-row]", { hasText: "deux" });
+  await row.waitFor();
+  assert.equal(await page.locator("[data-test=source-row]").count(), 3);
+  await row.locator("[data-test=source-add]").click({ force: true });   // the « + » shows on hover
+  await page.fill("[data-test=source-composer] textarea", "Pourquoi deux ?");
+  await page.click("[data-test=source-queue]");
+  await page.locator("[data-test=card-queued]", { hasText: "Pourquoi deux ?" }).waitFor();   // queued, in the rail: nothing sent yet
+  assert.equal((await (await gateway(`/cards/${id}`)).json()).journal.filter((j) => j.kind === "comment").length, 0);
+  await page.click("[data-test=card-queue-send]");
+  await page.locator("[data-test=source-note-sent]", { hasText: "Pourquoi deux ?" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-queued]").count(), 0);
+  const { journal } = await (await gateway(`/cards/${id}`)).json();
+  assert.equal(journal.filter((j) => j.kind === "comment").length, 1);
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the orchestrator told runs: leave no run to the next test
+  await page.keyboard.press("u");
+  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
