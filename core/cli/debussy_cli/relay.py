@@ -1,10 +1,14 @@
-"""relay: on a machine where the instance runs as a dev instance (`debussy instance dev`), every `debussy` command for it runs
-Debussy from the checkout its ledger names (`debussy.instance.runs_from`), whichever Debussy it was started with: the instance pins
-a tag for everyone, and here it runs the clone. `main` calls `handover` before anything else.
+"""relay: every `debussy` command for an instance runs the Debussy that instance runs on this machine, whichever `debussy` it was
+started with. `main` calls `handover` before anything else.
 
-    handover(argv)    when this Debussy is not that checkout's code, run the same command there instead, in this process
-                      (`uv run --project <checkout>/core debussy <argv>`, with DEBUSSY_HOME, DEBUSSY_INSTANCE and DEBUSSY_RUNTIME set
-                      so that it runs for the same instance and state); else return, and the command runs here
+- A dev instance (`debussy instance dev`) runs Debussy from the checkout its ledger names (`debussy.instance.runs_from`): the
+  command goes there (`uv run --project <checkout>/core debussy <argv>`, with DEBUSSY_HOME, DEBUSSY_INSTANCE and DEBUSSY_RUNTIME
+  set so that it runs for the same instance and state), unless it already runs that checkout's code.
+- Otherwise an installed Debussy (no checkout: the `debussy` that install.sh puts on the PATH) hands the command to the version the
+  instance pins in its `pyproject.toml` (`uv run --project <instance> debussy <argv>`: uv syncs the instance's environment first),
+  unless it already runs from that environment (`<instance>/.venv`, or UV_PROJECT_ENVIRONMENT). A checkout runs its own code.
+
+    handover(argv)    run the same command there instead, in this process; else return, and the command runs here
 
 A checkout gone, or `uv` missing, is said and the command runs here (so that `debussy instance dev --off` can still undo it).
 Nothing is handed over without an instance, or while its definition does not read: the command says why."""
@@ -12,6 +16,7 @@ Nothing is handed over without an instance, or while its definition does not rea
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -19,21 +24,35 @@ import typer
 
 from debussy.instance import runs_from
 from debussy.kernel.errors import DomainError
-from debussy.kernel.settings import checkout
+from debussy.kernel.settings import Settings, checkout
 from debussy_cli import wiring
 
 Exec = Callable[[str, list[str], dict[str, str]], object]
 
 
-def handover(argv: Sequence[str], *, here: Path | None = None, run: Exec = os.execvpe) -> None:
-    """`here`: the checkout this code lives in (default: found from this file; None when installed)."""
+def handover(
+    argv: Sequence[str],
+    *,
+    where: Callable[[], Path | None] = checkout,
+    prefix: Path | None = None,
+    run: Exec = os.execvpe,
+) -> None:
+    """`where`: the checkout this code lives in (None when installed); `prefix`: the environment it runs from (`sys.prefix`)."""
     try:
         s = wiring.settings()
     except DomainError:
         return
-    to, here = runs_from(s), here if here is not None else checkout()
-    if s.instance is None or to is None or (here is not None and here.resolve() == to.resolve()):
+    if s.instance is None:
         return
+    to, here = runs_from(s), where()
+    if to is not None:
+        if here is None or here.resolve() != to.resolve():
+            _to_checkout(argv, s, s.instance.folder, to, run)
+    elif here is None:
+        _to_pin(argv, s, s.instance.folder, prefix or Path(sys.prefix), run)
+
+
+def _to_checkout(argv: Sequence[str], s: Settings, folder: Path, to: Path, run: Exec) -> None:
     project = to / "core"
     if not (project / "pyproject.toml").is_file():
         typer.echo(
@@ -41,8 +60,22 @@ def handover(argv: Sequence[str], *, here: Path | None = None, run: Exec = os.ex
             err=True,
         )
         return
-    env = {**s.env, "DEBUSSY_HOME": str(to), "DEBUSSY_INSTANCE": str(s.instance.folder), "DEBUSSY_RUNTIME": str(s.runtime)}
+    env = {**s.env, "DEBUSSY_HOME": str(to), "DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(s.runtime)}
+    _exec(argv, project, env, run, f"from {to}")
+
+
+def _to_pin(argv: Sequence[str], s: Settings, folder: Path, prefix: Path, run: Exec) -> None:
+    if not (folder / "pyproject.toml").is_file():
+        return
+    venv = Path(s.env.get("UV_PROJECT_ENVIRONMENT") or ".venv")
+    if prefix.resolve() == (venv if venv.is_absolute() else folder / venv).resolve():
+        return
+    env = {k: v for k, v in s.env.items() if k != "DEBUSSY_HOME"}  # the pinned Debussy is installed: no checkout
+    _exec(argv, folder, {**env, "DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(s.runtime)}, run, "as the instance pins it")
+
+
+def _exec(argv: Sequence[str], project: Path, env: dict[str, str], run: Exec, how: str) -> None:
     try:
         run("uv", ["uv", "run", "--project", str(project), "debussy", *argv], env)
     except OSError as e:
-        typer.echo(f"RELAY: cannot run Debussy from {to} ({e}); this Debussy runs instead", err=True)
+        typer.echo(f"RELAY: cannot run Debussy {how} ({e}); this Debussy runs instead", err=True)
