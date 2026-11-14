@@ -72,7 +72,7 @@ from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
 from debussy.board.records import BoardEntry, BoardLine, LineKind
-from debussy.board.rules import Rules, agents_read, core_agent, declared
+from debussy.board.rules import Rules, agents_read, declared
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -96,6 +96,7 @@ from debussy.board.views import (
     PauseView,
     Pending,
     QueueShareView,
+    Recruit,
     RepositoryClone,
     SetCapacity,
     SetPause,
@@ -159,7 +160,6 @@ class Boards:
         product: str = "",
         clones_at: Path | None = None,
         remote: Callable[[str], str] = clones.github,
-        cards: Callable[[str], str] = lambda board: "",
         github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
         pulls: Callable[[str], d.Pull | None] | None = None,
         chance: d.Draw = d.weighted,
@@ -169,16 +169,14 @@ class Boards:
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
-        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `cards`:
-        what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
-        root); `github`: the issues of a group in a repository, read on GitHub
+        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `github`: the issues of a group in a repository, read on GitHub
         (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
         `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, assignments, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
-        self._cards, self._chance, self._groups, self._archive = cards, chance, groups, archive
+        self._chance, self._groups, self._archive = chance, groups, archive
         gh = Gh()
         self._github, self._pulls = github or gh.issues, pulls or gh.pull
         self._lock = ledger.lock
@@ -205,7 +203,6 @@ class Boards:
             title=clipped_title(f"Création du board {name}"),
             cwd=self._cwd,
             brief=prompt,
-            default=core_agent(d.AUTHOR_ROLE),
         )
         told = self._agents.tell(AssignmentTell(name=f"author-{id}", birth=author), caller)
         with self._lock, self._store.transaction():
@@ -298,7 +295,7 @@ class Boards:
         if x is not None and x.master is None:
             raise refused("NO_MASTER", f"le board {b.id} n'a pas de master (master = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
-        brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
+        brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
@@ -330,7 +327,6 @@ class Boards:
             title=title,
             cwd=self._cwd,
             brief=brief,
-            default=core_agent(role),
             over=declared(x, role) if x else None,
             threshold=post.threshold if post else 0,
             relief=True,
@@ -379,7 +375,7 @@ class Boards:
                 return None
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
-            brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
+            brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
             return self._master_birth(b, x, brief, a.title)
         state = a.name.removeprefix(f"stage-{b.id}-")
         o = self.rules(b.id).cards.stage(state) if x is not None and state != a.name else None
@@ -391,7 +387,6 @@ class Boards:
             title=a.title,
             cwd=self.workdir(b.id),
             brief=o.brief,
-            default=o.default,
             over=o.over,
             threshold=o.threshold,
             relief=True,
@@ -524,6 +519,37 @@ class Boards:
                     for id, weight in post.agents
                 ]
         return held
+
+    def recruits(self, key: str) -> builtins.list[Recruit]:
+        """The agents that hold the posts of the board's active definition, each once with all its posts, in the order of the file (the
+        Board Master's holder first, its head): none when the definition no longer reads. The agents' files are read, the lock is not
+        held for it: a read of its own, dearer than `get`."""
+        with self._lock:
+            b = self._need(key)
+        try:
+            x = _read(b)
+        except DomainError:
+            return []
+        live = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived]
+        known = {a.id: a for a in self._agents.agents().agents}
+        posts: dict[str, builtins.list[str]] = {}
+        duty: set[str] = set()
+        for label, post in x.posts():
+            on = _on_duty(b.id, x, label, live)
+            for id, _ in post.agents:
+                posts.setdefault(id, []).append(label)
+                if id in on:
+                    duty.add(id)
+        return [
+            Recruit(
+                agent=id,
+                agent_name=(a.name if (a := known.get(id)) else "") or id,
+                posts=held,
+                on_duty=id in duty,
+                conversation=bool(a and a.conversation),
+            )
+            for id, held in posts.items()
+        ]
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
         """The board paused or resumed (ADR 0048), or one of its states (`req.state`, ADR 0037). A paused board starts no card in line

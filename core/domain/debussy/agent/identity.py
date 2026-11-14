@@ -1,11 +1,13 @@
 """identity: a declared agent (ADR 0032, 0042), its grammar, how one completes another, and what it is in Claude Code's words (pure: the
 service reads the instance's files).
 
-An agent is declared by the core (the brick that bears its assignments, in its code), by the instance (`agents/<id>.toml`, in its
-repository) and by the brick above that bears its assignments, in its own files, in that order: each completes the one below it, field by
+An agent is declared by the instance (`agents/<id>.toml`, in its repository), the core declaring none (ADR 0017 A12), and by the brick above
+that bears its assignments, in its own files, in that order: each completes the one below it, field by
 field, a field written replacing the one below whole. Every key is known; another is a mistake, refused:
 
     instructions = \"\"\"…\"\"\"                  # what the agent is: added to Claude Code's system prompt
+    brief = \"\"\"…\"\"\"                         # what its session is told first, before the data its birth brings (ADR 0032, D7 bis)
+    template = "hr@2"                        # the template this file was pulled from, and its version: a note, it makes no version
     skills = ["tdd", "pr"]                   # the skills loaded when its session starts
     allowed_tools = ["Bash(debussy *)", "Read"]   # the only tools it has (unwritten: all)
     disallowed_tools = ["WebFetch"]          # the tools it never has
@@ -27,11 +29,13 @@ field, a field written replacing the one below whole. Every key is known; anothe
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.over(other)          this agent completed by `other`
     agent.args()               its launch arguments for Claude Code
-    agent.kept()               the agent whole, as an assignment keeps the one it was born of"""
+    agent.kept()               the agent whole, as an assignment keeps the one it was born of
+    cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options"""
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
@@ -45,6 +49,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department", "reports_to")  # where an agent sits in the organisation: the instance's file alone writes it
 NAME_MAX = 60
+TEMPLATE = re.compile(r"[a-z][a-z0-9-]*@[1-9][0-9]*")  # a template's reference: its id, a version
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
 
 
@@ -72,6 +77,8 @@ class Agent:
     department: str | None = None
     reports_to: str | None = None  # the id of the agent it reports to
     conversation: bool | None = None  # whether the Director may converse with it from its page (ADR 0050)
+    brief: str | None = None  # what its session is told first, before the data of its birth
+    template: str | None = None  # `<id>@<n>`: the template the file was pulled from; informs, makes no version
     persona: Persona = Persona()
 
     def over(self, other: Agent | None) -> Agent:
@@ -117,6 +124,24 @@ class Agent:
         return args
 
 
+COMMAND = re.compile(r"\bdebussy((?: [^`\n]*)?)")  # a command a text cites, up to the end of its line or its code span
+
+
+def cited(text: str) -> list[tuple[list[str], list[str]]]:
+    """The `debussy …` commands a text cites, each as its words (`thing show`: the leading lowercase words) and its options (`--id`)."""
+    found = []
+    for rest in COMMAND.findall(text):
+        tokens = rest.split()
+        words: list[str] = []
+        for t in tokens:
+            if not re.fullmatch(r"[a-z][a-z-]*", t):
+                break
+            words.append(t)
+        if words:
+            found.append((words, [t.split("=")[0] for t in tokens if re.fullmatch(r"--[a-z][a-z-]*(=.*)?", t)]))
+    return found
+
+
 def an_image(face: str) -> bool:
     return face.lower().endswith(FACES)
 
@@ -135,7 +160,7 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "model", "effort", "function", "conversation", "persona", *LISTS, *LINE}
+    known = {"instructions", "brief", "template", "model", "effort", "function", "conversation", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
     if not line and (written := [k for k in LINE if k in table]):
@@ -164,6 +189,9 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
     conversation = table.get("conversation")
     if conversation is not None and not isinstance(conversation, bool):
         raise bad(".conversation", "true ou false est attendu")
+    template = table.get("template")
+    if template is not None and not (isinstance(template, str) and TEMPLATE.fullmatch(template)):
+        raise bad(".template", "« <id>@<n> » est attendu : l'id du template et sa version (hr@1)")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -176,6 +204,8 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
     return Agent(
         id=id,
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
+        brief=text("brief", table["brief"], line=False) if "brief" in table else None,
+        template=template,
         skills=strings("skills", table["skills"]) if "skills" in table else None,
         allowed_tools=strings("allowed_tools", table["allowed_tools"]) if "allowed_tools" in table else None,
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,

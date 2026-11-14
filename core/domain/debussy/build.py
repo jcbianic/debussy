@@ -146,15 +146,12 @@ def build(settings: Settings | None = None) -> Debussy:
         ledger,
         s,
         sessions,
-        core=(*board.core_agents(), *instance.CORE_AGENTS),
         functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
         labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work
-    boards = board.wire(
-        ledger, s, sessions, assignments, cards=card.commands_on_board
-    )  # a board's master is told of its cards in Card's words
+    boards = board.wire(ledger, s, sessions, assignments)
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     keeper = instance.wire(

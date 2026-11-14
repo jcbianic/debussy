@@ -39,7 +39,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
-      <UButton v-if="data.agent.conversation" color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="agent-talk-open" @click="talk.open.value = true" />
+      <UButton v-if="data.agent.conversation" color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="talk-open" @click="talk.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
@@ -78,8 +78,8 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <BaseEmpty v-else>Aucune instruction : Claude Code tel qu'il est.</BaseEmpty>
     </template>
     <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" /></template>
-    <AgentConversation v-model:open="talk.open.value" v-model:message="talk.message.value" :agent="data.agent" :conversations="data.conversations" :session="talk.session.value"
-                       :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
+    <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" :title="`Conversation · ${data.agent.name || data.agent.id}`" :conversations="data.conversations" :session="talk.session.value"
+                 :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
                        @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />
   </AppPage>
   <AppPage v-else>

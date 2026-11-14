@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -33,6 +33,13 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   master: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
   masterTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
+  /** The agents that hold a post of the board, its head first: their files are read, so it is read once, never polled. */
+  recruits: (id: string) => gateway<BoardRecruit[]>(`${at(id)}/recruits`),
+  /** A recruit as the Agent brick reads it, with its conversations: read when its panel is opened. */
+  recruit: (agent: string) => gateway<BoardRecruitAgent>(`/api/agents/${encodeURIComponent(agent)}`),
+  /** A message from the Director to a recruit, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
+  recruitTell: (agent: string, text: string, talk: BoardRecruitTalk = {}) =>
+    gateway<BoardTold>(`/api/agents/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...talk } }),
   /** The path of the clone of one of the board's repositories (its id) on this machine, absolute; empty: Debussy's, in the instance's runtime. */
   designate: (id: string, path: string, repository: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path, repository } }),
   /** The clone of one of the board's repositories (its id) made where it belongs, if it is not there (`git clone` of it). */

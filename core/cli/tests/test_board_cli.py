@@ -63,6 +63,13 @@ def test_create_starts_the_author_session_and_check_reads_a_file(world, tmp_path
     assert cli("board", "check").exit_code == 2
 
 
+def test_show_says_the_recruits_of_a_board_and_the_posts_each_holds(world, cli):
+    world.define("livraison", LIVRAISON)
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "recruits:\n  board-master (board-master): Board Master\n" in shown
+    assert "recruits:" not in cli("board", "show", "--id", "livraison", "--definition").output
+
+
 def test_show_list_edit(world, tmp_path, cli, verb):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output

@@ -282,10 +282,15 @@ def show(
             lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
+        if recruits := boards.recruits(d.board.id):
+            lines += [
+                "recruits:",
+                *(f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}: {'; '.join(r.posts)}" for r in recruits),
+            ]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
 
-    output(wiring.debussy().boards.get(_needed(id)), as_json, text)
+    output(boards.get(_needed(id)), as_json, text)
 
 
 @app.command("file")

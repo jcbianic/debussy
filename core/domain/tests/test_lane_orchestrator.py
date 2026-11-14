@@ -79,7 +79,7 @@ def test_the_first_message_starts_the_orchestrator_on_what_its_board_and_its_lan
     first = said(flux)[0]
     assert "Prépare le scope" in first and "Tout ce qui part en juin" in first
     assert f"{a} « Le tableau »" in first and "`release/1.8.0`" in first and "le tronc" in first
-    assert "`debussy lane show --id 1.8.0`" in first and "`debussy lane state --id 1.8.0 --to <état>`" in first
+    assert "`debussy lane show --id 1.8.0`" in first and "lane state" not in first and "Les commandes" not in first  # its template's
     assert "`scope`" in first and "`integrated`" in first  # the board's own cycle and states, as it declares them
 
 

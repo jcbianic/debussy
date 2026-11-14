@@ -86,26 +86,28 @@ def test_a_card_stays_untold_until_it_has_stayed_the_delay_then_is_told_once(arc
     assert len(said(archiving)) == n and f"carte {c}" in said(archiving)[-1]
 
 
-def test_the_message_names_the_card_and_the_words_to_recap_then_archive_it(archiving):
+def test_the_message_is_the_data_of_the_card_and_where_to_read_it_never_what_to_do(archiving):
     c = finish(archiving)
     archiving.at = DAY.format(9)
     archiving.cards.sweep()
     text = said(archiving)[-1]
-    assert f"carte {c}" in text and f"card recap --id {c}" in text and f"card archive --id {c}" in text and f"card show --id {c}" in text
-    assert text.index("card recap") < text.index("card archive")  # the recap first
+    assert f"carte {c} « " in text and "est livrée" in text and "`done`" in text and f"`debussy card show --id {c}`" in text
+    assert not any(w in text for w in ("card recap", "card archive", "card prune", "À toi")), (
+        text
+    )  # the archivist's own: its template (ADR 0055, D6)
 
 
-def test_with_prune_the_message_adds_the_pruning_between_the_recap_and_the_archiving_without_it_not(archiving):
+def test_with_prune_the_message_says_the_instance_asks_for_it_without_it_not(archiving):
     finish(archiving)
     archiving.at = DAY.format(9)
     archiving.cards.sweep()
-    assert "card prune" not in said(archiving)[-1]
+    assert "élagage" not in said(archiving)[-1]
     archiving.archive = Archive(agent="nadia", prune=True)
     c = finish(archiving, "beta")
     archiving.at = DAY.format(19)
     archiving.cards.sweep()
     text = said(archiving, "beta")[-1]
-    assert f"carte {c}" in text and text.index("card recap") < text.index(f"card prune --id {c}") < text.index("card archive")
+    assert f"carte {c}" in text and "L'instance demande l'élagage" in text and "card prune" not in text
 
 
 def test_a_failure_is_told_as_a_delivery_is(archiving):

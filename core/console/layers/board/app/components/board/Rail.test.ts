@@ -42,11 +42,16 @@ test("a board that watches its cards says who keeps them, how many each, and aft
   assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde|Retard/);
 });
 
-test("the agents that hold a post of the board are in a fold that starts folded, each leading to its page in the organisation", async () => {
-  const { find, findAll } = await mount(Rail, { detail: detail() });
+test("on its definition's page, the agents that hold a post of the board are in a fold that starts folded, each leading to its page in the organisation", async () => {
+  const { find, findAll } = await mount(Rail, { detail: detail(), here: true });
   const fold = find("[data-test=board-agents]")!.closest("section")!;
   assert.equal(fold.getAttribute("data-open"), null);   // folded
   const links = findAll("[data-test=board-agents] a");
   assert.deepEqual(links.map((a) => a.getAttribute("href")), ["/organisation/lead"]);
   assert.match(find("[data-test=board-agents]")!.textContent!, /lead[\s\S]*board-master/);
+});
+
+test("on the board's page the agents are its recruits, not a fold of the rail", async () => {
+  const { find } = await mount(Rail, { detail: detail() });
+  assert.equal(find("[data-test=board-agents]"), null);
 });

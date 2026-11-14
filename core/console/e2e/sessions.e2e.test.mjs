@@ -837,8 +837,10 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   assert.ok(identity.includes(`Debussy ${RUNNING} · checkout`));   // the e2e runs Debussy from its checkout
   assert.equal(await page.locator("[data-test=product]").getAttribute("href"), "https://github.com/acme/demo");
   assert.match(await page.locator("[data-test=definition]").innerText(), /appliquée[\s\S]*Nom\s+Démo[\s\S]*Product\s+acme\/demo/);
-  // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet.
-  assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session"]);
+  // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet, and its
+  // master holds a post with no file (a template to pull).
+  assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session", "attention-unfilled"]);
+  assert.match(await page.locator("[data-test=attention-unfilled]").innerText(), /instance agents pull --id instance-master/);
   assert.match(await page.locator("[data-test=attention-behind]").innerText(), /Debussy 99\.0\.0 est publié/);
   assert.ok(await page.locator("[data-test=attention-act-update]").isVisible());   // not clicked: it would pull
   assert.ok(await page.locator("[data-test=apply]").isVisible());
@@ -1959,7 +1961,7 @@ test("an icon sent from the page and a definition changed are announced, and the
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-test("the Organisation page, reached from the sidebar, draws the agents the core declares in its views, the one chosen kept", async () => {
+test("the Organisation page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
@@ -1976,22 +1978,22 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.locator("[data-test=org-preview]").waitFor();
   await page.keyboard.press("c");
   await page.waitForURL(/view=constellation/);
-  assert.equal(await page.locator("[data-test=org-star]").count(), 7);
+  assert.equal(await page.locator("[data-test=org-star]").count(), 5);   // the core declares no agent: only the files and the agents played ; no lane has been opened yet, `lane-orchestrator` is not played
   await page.keyboard.press("l");
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
-  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "hr", "instance", "instance-master", "lane-orchestrator"]);
+  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-master')");
   await page.waitForURL(/\/organisation\/board-master$/);
   await page.locator("[data-test=agent-tab]").waitFor();
-  assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /le core/);
+  assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /personne/);
   await page.keyboard.press("i");
   await page.waitForURL(/view=instructions/);
-  await page.locator("[data-test=agent-instructions]").waitFor();
+  await page.getByText("Aucune instruction : Claude Code tel qu'il est.").waitFor();   // no file: a generic agent, until the instance pulls its template
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
@@ -3054,22 +3056,22 @@ test("the Director converses with an agent from its page: a message and its answ
   writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\nconversation = true\n[persona]\nname = "AIR"\n');
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
   await page.goto(`${BASE}/organisation/air`);
-  const open = page.locator("[data-test=agent-talk-open]");
+  const open = page.locator("[data-test=talk-open]");
   await open.waitFor();
   await hydrated();
   await shot("1-page.png");
   await open.click();
   const panel = page.locator("[role=dialog]");
-  await panel.locator("[data-test=agent-talk-start]").waitFor();
+  await panel.locator("[data-test=talk-start]").waitFor();
   await shot("2-panneau-vide.png");
-  await panel.locator("[data-test=agent-talk]").fill("Que sais-tu de nos agents ?");
+  await panel.locator("[data-test=talk]").fill("Que sais-tu de nos agents ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Que sais-tu de nos agents ?").first().waitFor();
   await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
   await shot("3-message-et-reponse.png");
-  const pick = panel.locator("[data-test=agent-talk-pick]");
+  const pick = panel.locator("[data-test=talk-pick]");
   await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
-  await panel.locator("[data-test=agent-talk]").fill("Un autre sujet.");
+  await panel.locator("[data-test=talk]").fill("Un autre sujet.");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
   assert.equal(await pick.getByRole("button").count(), 3);   // two conversations and the new one to begin
@@ -3079,8 +3081,45 @@ test("the Director converses with an agent from its page: a message and its answ
   const archived = await gateway(`/sessions/${names[1]}/archive`, { method: "POST", headers: json, body: "{}" });
   assert.equal(archived.status, 200);
   await page.goto(`${BASE}/organisation/air`);
-  await page.locator("[data-test=agent-talk-open]").click();
+  await page.locator("[data-test=talk-open]").click();
   await pick.getByRole("button", { name: `${names[1]} (archivée)` }).waitFor();
+  await page.keyboard.press("Escape");
+});
+
+test("a board lists its recruits: the master and two pills in its header, +N for the others, all in the rail; a recruit is conversed with from its pill", async () => {
+  // the agents that hold its posts; only those whose file writes `conversation = true` are conversed with (ADR 0050), the others lead to their page
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  const agent = (name) => `conversation = true\n[persona]\nname = "${name}"\n`;
+  writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
+  writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
+  writeFileSync(join(instance, "boards", "equipe.toml"), [
+    '[board]\nname = "Équipe"\nmaster = "ravel"',
+    '[[states]]\nid = "todo"\nmaster = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]',
+    '[[types]]\nid = "carte"\norchestrator = "lucie"',
+    '[watch]\nmaster = "faure"\nstalled = "30m"',
+    ...[["ravel", "board-master"], ["satie", "stage-master"], ["lucie", "orchestrator"], ["faure", "task-master"]].map(([id, f]) => `[agents.${id}]\nfunction = "${f}"`),
+  ].join("\n") + "\n");
+  await page.goto(`${BASE}/boards/equipe`);
+  await hydrated();
+  const pills = page.locator("[data-test=board-recruit-pills]");
+  await pills.waitFor();
+  // four recruits: the master's pill (the first), then the pills of two others, then « +1 »
+  assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").allInnerTexts(), ["SATIE", "lucie"]);
+  assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
+  assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
+  await page.locator("[data-test=board-recruit-page]", { hasText: "Sa page" }).first().waitFor();   // lucie may not converse: her page
+  await pills.locator("[data-test=board-recruit-pill]", { hasText: "SATIE" }).click();
+  const panel = page.locator("[role=dialog]");
+  await panel.locator("[data-test=talk-start]").waitFor();
+  await panel.locator("[data-test=talk]").fill("Où en sont tes états ?");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
+  await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  // the head, from the rail, opens the master's own panel
+  await page.locator("[data-test=board-recruit]", { hasText: "RAVEL" }).locator("[data-test=board-recruit-talk]").click();
+  await page.locator("[role=dialog] [data-test=board-talk-start], [role=dialog] [data-test=board-talk]").first().waitFor();
   await page.keyboard.press("Escape");
 });
 
@@ -3217,10 +3256,12 @@ test("on a 560 px window the send button of the session page and of the board ma
   };
   // Enter sends (once the thread is long), Shift+Enter breaks the line and sends nothing; the button is in view at each step.
   let posts = 0;
-  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/")) posts++; };
+  const sent = [];
+  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/")) { posts++; sent.push(r.url().replace(BASE, "")); } };
   page.on("request", count);
   const converse = async (field, thread, what) => {
     posts = 0;
+    sent.length = 0;
     for (let i = 1; i <= 6; i++) {
       await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
       await field.press("Enter");
@@ -3246,7 +3287,7 @@ test("on a 560 px window the send button of the session page and of the board ma
     assert.ok(area.whole > area.shown && area.shown <= 8 * area.line + 40, `${what}: the area is ${area.shown} px for ${area.whole} px of text`);
     await inView(field, `${what}, 14 lines`);
     await field.fill("");
-    assert.equal(posts, 6, `${what}: ${posts} requests went out for six sends, Shift+Enter sent`);
+    assert.equal(posts, 6, `${what}: ${posts} requests went out for six sends, Shift+Enter sent: ${sent.join(", ")}`);
   };
   // A failing send: its notice grows the foot, the button stays in view.
   const failing = async (field, what) => {

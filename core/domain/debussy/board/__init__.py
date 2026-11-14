@@ -15,6 +15,7 @@ another brick, an extension):
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author, an agent, writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
+    boards.recruits("livraison")                 # (`Recruit`) the agents that hold its posts, each once, its master's holder first: a read of the agents' files, of its own
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
@@ -73,8 +74,8 @@ another brick, an extension):
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
-    wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
-                                         Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
+    wire(ledger, settings, sessions, assignments)    the brick on the ledger and on the instance's `boards/` folder, above
+                                         Agent and Session
     SCHEMA_V1…SCHEMA_V13                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
@@ -87,7 +88,6 @@ Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 from debussy.agent import Assignments
@@ -119,7 +119,7 @@ from debussy.board.model import (
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.poste import INSTANCE as POSTE_INSTANCE
-from debussy.board.rules import Rules, core_agents
+from debussy.board.rules import Rules
 from debussy.board.service import Boards
 from debussy.board.store import (
     SCHEMA_V1,
@@ -169,6 +169,7 @@ from debussy.board.views import (
     PauseView,
     PresetView,
     QueueShareView,
+    Recruit,
     RetypeView,
     RoutineView,
     SetCapacity,
@@ -197,15 +198,14 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
         return ()
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments, *, cards: Callable[[str], str]) -> Boards:
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too, its
     issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited. `cards`: what a board's master is told of its cards, in the Card brick's words, which the composition root hands it (a
-    brick names none above it)."""
+    edited."""
     gh = Gh(settings.env.get("DEBUSSY_GH", "gh"))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, assignments, None, cards=cards, github=gh.issues, pulls=gh.pull)
+        return Boards(ledger, sessions, assignments, None, github=gh.issues, pulls=gh.pull)
     return Boards(
         ledger,
         sessions,
@@ -217,7 +217,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
-        cards=cards,
         github=gh.issues,
         pulls=gh.pull,
     )
@@ -290,6 +289,7 @@ __all__ = [
     "PresetView",
     "Pull",
     "QueueShareView",
+    "Recruit",
     "RetypeView",
     "RoutineView",
     "Rules",
@@ -305,7 +305,6 @@ __all__ = [
     "Works",
     "checked_id",
     "checked_state",
-    "core_agents",
     "fold",
     "read_post",
     "wire",

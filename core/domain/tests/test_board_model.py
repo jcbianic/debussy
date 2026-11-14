@@ -359,7 +359,15 @@ def test_a_board_puts_agents_at_its_posts_declared_by_it_the_instance_or_the_cor
         ("chef", 1),
     )  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'orchestrator = "card-orchestrator"\n')
-    assert grammar.parse(core, agents={}).cards.types[0].orchestrator == m.Post(m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),))  # the core's
+    with pytest.raises(DomainError) as e:  # the core declares no agent: the default roles are the instance's, from its templates
+        grammar.parse(core, agents={"board-master": "board-master"})
+    assert (
+        "l'agent 'card-orchestrator' n'est déclaré ni par le board ([agents.card-orchestrator]), ni par l'instance (agents/card-orchestrator.toml)"
+        in e.value.why
+    )
+    assert grammar.parse(core, agents={"board-master": "board-master", "card-orchestrator": "orchestrator"}).cards.types[
+        0
+    ].orchestrator == m.Post(m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),))  # the instance's, pulled from the template
 
 
 def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_their_weights():
@@ -406,7 +414,7 @@ def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any
 
 def test_a_post_takes_only_agents_of_its_function_and_says_why_otherwise():
     text = minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n')
-    agents = {"satie": "orchestrator", "ravel": "board-master", "faure": ""}
+    agents = {"board-master": "board-master", "satie": "orchestrator", "ravel": "board-master", "faure": ""}
     assert refused(text, agents=agents) == (
         "types[0].orchestrator : l'agent 'ravel' n'est pas de la fonction orchestrator (la sienne : board-master) ; un poste ne prend que"
         ' des agents de sa fonction : function = "orchestrator", dans sa déclaration'
@@ -417,8 +425,8 @@ def test_a_post_takes_only_agents_of_its_function_and_says_why_otherwise():
     stage = minimal().replace('id = "todo"\n', 'id = "todo"\nmaster = "satie"\n', 1)
     assert "states[0].master : l'agent 'satie' n'est pas de la fonction stage-master" in refused(stage, agents=agents)
     assert "board.master : l'agent 'card-orchestrator' n'est pas de la fonction board-master" in refused(
-        minimal().replace('name = "B"\n', 'name = "B"\nmaster = "card-orchestrator"\n', 1), agents={}
-    )  # the core's agents have theirs
+        minimal().replace('name = "B"\n', 'name = "B"\nmaster = "card-orchestrator"\n', 1), agents={"card-orchestrator": "orchestrator"}
+    )  # the instance's, by its template's function
 
 
 def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_assignment():
@@ -709,11 +717,8 @@ BRIEF_BEFORE_ADR_0056 = (
     "## Le board « B » (`b`)\nUn board.\n\nSes états, dans l'ordre :\n- `todo` todo (une carte y naît)\n"
     "- `done` done (une carte y a fini, réussie) ; depuis todo\n\n"
     "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :\n"
-    "- `t` Type : todo → done\n\nCARDS\n"
-    "Le board lui-même et son journal : `debussy board show --id b` ; ce que tu constates ou décides pour le board, "
-    'note-le à son journal : `debussy board note --id b "…"`.\n\n'
-    "Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : "
-    '`debussy session annotate --title "…"`. Retitre-la quand le sujet change.'
+    "- `t` Type : todo → done\n\n"
+    "Le board lui-même et son journal : `debussy board show --id b`."
 )
 
 
@@ -721,17 +726,18 @@ def test_the_brief_of_a_board_not_to_migrate_is_what_it_was_before_the_repositor
     body = '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\nend = "success"\n[[types]]\nid = "t"\nlabel = "Type"\n'
     for head in ("", 'repository = ""\n'):
         d = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{head}{body}')
-        assert prompts.brief("b", d, cards="CARDS") == BRIEF_BEFORE_ADR_0056
+        assert prompts.brief("b", d) == BRIEF_BEFORE_ADR_0056
     declared = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{body}' + REPOSITORIES)
-    assert prompts.brief("b", declared, cards="CARDS") == BRIEF_BEFORE_ADR_0056
+    assert prompts.brief("b", declared) == BRIEF_BEFORE_ADR_0056
 
 
-def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
-    text = prompts.brief("livraison", grammar.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
+def test_the_master_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
+    text = prompts.brief("livraison", grammar.parse(FULL))
     assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
-    assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
-    assert prompts.INSTRUCTIONS not in prompts.brief("b", grammar.parse(minimal())) and "groupes d'issues" not in text
+    assert "`debussy board show --id livraison`" in text and "Du brouillon à la livraison." in text
+    assert "board note" not in text and "annotate" not in text and "debussy card" not in text  # what to do is its agent's (ADR 0017, A12)
+    assert "Tu es" not in prompts.brief("b", grammar.parse(minimal())) and "groupes d'issues" not in text
     armed = prompts.brief("b", grammar.parse(minimal()), groups=GROUPS)
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
@@ -744,13 +750,14 @@ def test_the_orchestrator_is_sent_to_the_two_commands_that_say_the_board_and_its
     assert "Ses états" not in told and "Ses décisions" not in told  # described by the commands, not here
 
 
-def test_a_board_that_declares_test_steps_tells_its_orchestrator_to_test_through_debussy_test_and_the_queue():
+def test_a_board_that_declares_test_steps_points_its_orchestrator_to_them():
     d = grammar.parse(GATED + '\n[[test]]\nid = "unit"\nrun = "make test"\n')
     told = prompts.orchestration("auto", d, d.cards.types[0])
-    assert "## Tester" in told and "`debussy test`" in told and "`debussy test --list`" in told
-    assert "`debussy run -- <commande>`" in told and "--detach" in told and "`debussy run wait --id N`" in told
-    assert "make test" not in told  # the steps are not copied here: `--list` says them as the file does now
-    assert told.index("## Tester") > told.index("--card-type idea")  # after the bearings, not before
+    assert (
+        "`debussy test --list`" in told and "make test" not in told
+    )  # the steps are not copied here: `--list` says them as the file does now
+    assert "debussy run" not in told and "--detach" not in told  # how to run them is its agent's (ADR 0017, A12)
+    assert told.index("debussy test --list") > told.index("--card-type idea")  # after the bearings, not before
 
 
 def test_a_board_that_declares_no_test_step_tells_nothing_of_testing():
@@ -776,7 +783,7 @@ def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_a
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
     plain = grammar.parse(minimal(TYPE))
-    assert prompts.ORCHESTRATION not in prompts.workflow("b", plain) + prompts.card_type(plain.cards.types[0])
+    assert "Tu es" not in prompts.workflow("b", plain) + prompts.card_type(plain.cards.types[0])
     assert "Pas encore de type de carte : aucune carte ne s'y pose" in prompts.brief("b", grammar.parse(minimal()))
 
 
@@ -922,7 +929,7 @@ def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_addre
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'))
     t = d.cards.types[0]
     assert [(a.id, a.form) for a in t.artifacts] == [("pr", "link")]
-    assert "`pr` La PR (un lien : `--url`, pas `--file`)" in prompts.card_type(t)
+    assert "`pr` La PR (un lien)" in prompts.card_type(t) and "--url" not in prompts.card_type(t)
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
 

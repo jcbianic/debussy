@@ -59,7 +59,7 @@ from collections.abc import Callable
 
 from debussy.agent import Assignments
 from debussy.board import Boards
-from debussy.card.model import ENTRY_KINDS, commands_on_board
+from debussy.card.model import ENTRY_KINDS
 from debussy.card.service import Cards
 from debussy.card.store import (
     SCHEMA_V1,
@@ -200,6 +200,5 @@ __all__ = [
     "WaitingCards",
     "Write",
     "Written",
-    "commands_on_board",
     "wire",
 ]

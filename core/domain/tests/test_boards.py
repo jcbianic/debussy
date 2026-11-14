@@ -37,10 +37,7 @@ from debussy.board import (
 from debussy.board.github import Gh
 from debussy.board.grammar import starter
 from debussy.board.model import IssueProject
-from debussy.board.prompts import INSTRUCTIONS, ORCHESTRATION
-from debussy.board.rules import core_agent
 from debussy.board.store import BoardStore
-from debussy.card import commands_on_board
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -361,9 +358,8 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
 def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
     o = world.boards.rules("auto").cards.orchestration()
-    assert o is not None and (o.role, o.default, o.over) == (
+    assert o is not None and (o.role, o.over) == (
         ORCHESTRATOR_ROLE,
-        Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION, function="orchestrator"),
         Agent(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
     )
     assert o.brief.startswith("## Le board « Auto » (`auto`)") and "debussy board show --id auto --workflow" in o.brief
@@ -400,7 +396,9 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
     assert prompt.startswith("## Le board « Deux » (`b`)") and prompt.endswith("---\n\nOù en est-on ?")
     args = world.agent.launches[-1][0].args
     assert args[args.index("--append-system-prompt") + 1] == "Veille."  # what it is: its role
-    assert commands_on_board("b") in prompt  # its cards, in the Card brick's words, handed to the board by the composition root
+    assert (
+        "`debussy board show --id b`" in prompt and "debussy card" not in prompt and "board note" not in prompt
+    )  # data and a pointer, no consigne (ADR 0017, A12)
     d = world.boards.get("b")
     assert d.master is not None and d.master.name == "master-b" and [x.name for x in d.sessions] == ["master-b"]
 
@@ -465,7 +463,6 @@ def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_boar
     with pytest.raises(DomainError) as e:
         world.boards.check(TWO + '[agents.chef]\nmodele = "opus"\n')
     assert e.value.code == "DEFINITION" and e.value.why.startswith("agents.chef.modele : clé inconnue")
-    assert core_agent("chef") is None and core_agent(MASTER_ROLE) == Agent(MASTER_ROLE, instructions=INSTRUCTIONS, function="board-master")
 
 
 def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instance_declares_it(world):
@@ -692,10 +689,11 @@ def test_an_empty_note_or_a_note_to_no_board_is_refused_and_writes_nothing(world
     assert [x.kind for x in world.boards.get("b").journal] == ["created"]
 
 
-def test_the_master_is_told_how_to_write_the_boards_journal(world):
+def test_the_masters_opening_message_is_the_board_and_where_to_read_it_never_what_to_do(world):
     world.define("b", TWO)
     world.boards.tell("b", "Veille.")
-    assert 'note-le à son journal : `debussy board note --id b "…"`' in world.sessions.get("master-b").messages[0].body
+    opening = world.sessions.get("master-b").messages[0].body
+    assert "`debussy board show --id b`" in opening and "board note" not in opening and "session annotate" not in opening
 
 
 def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(tmp_path):
@@ -869,7 +867,6 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.sessions,
         world.assignments,
-        cards=commands_on_board,
     )
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
@@ -889,7 +886,6 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
         Settings(home=tmp_path, runtime=tmp_path / "runtime"),
         world.sessions,
         world.assignments,
-        cards=commands_on_board,
     )
     assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
@@ -1484,7 +1480,6 @@ def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
         Settings(home=None, runtime=tmp_path / "r", instance=inst, env={"DEBUSSY_GH": gh}),
         world.sessions,
         world.assignments,
-        cards=commands_on_board,
     )
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
@@ -1496,17 +1491,16 @@ def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
         Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": gh}),
         world.sessions,
         world.assignments,
-        cards=commands_on_board,
     )
     assert kind_of(lambda: bare.issues("b")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_the_master_is_told_the_boards_issue_groups_and_how_to_arm_a_card(world):
+def test_the_master_is_told_the_boards_issue_groups_and_not_how_to_arm_a_card(world):
     grouped(world)
     world.boards.tell("b", "Quoi de neuf ?")
     first = world.sessions.get("master-b").messages[0].body
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in first
-    assert "debussy card arm --board b --group <groupe> --issue N" in first
+    assert "debussy card arm" not in first
 
 
 # ---- capacity: how many cards work at once, a setting of the machine kept by the ledger
@@ -1993,11 +1987,10 @@ def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world)
     assert [x.text for x in d.journal if x.kind == "handover"] == ["master-b : Fait."]
 
 
-def test_the_masters_brief_asks_it_to_title_its_conversation(world):
+def test_the_masters_opening_message_does_not_ask_it_to_title_its_conversation(world):
     world.define("b", TWO)
     world.boards.tell("b", "Bonjour.")
-    brief = world.sessions.get("master-b").messages[0].body
-    assert 'debussy session annotate --title "' in brief and "retitre" in brief.lower()
+    assert "debussy session annotate" not in world.sessions.get("master-b").messages[0].body
 
 
 def test_a_relief_keeps_the_title_the_master_gave_its_conversation(world):
@@ -2137,7 +2130,6 @@ def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.sessions,
         world.assignments,
-        cards=commands_on_board,
     )
     (tmp_path / "boards").mkdir()
     for id in ("a", "b"):

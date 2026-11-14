@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import Recruits from "./Recruits.vue";
+import RecruitPills from "./RecruitPills.vue";
+
+const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[] }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, conversation: true, ...o });
+
+test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
+  const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], on_duty: true })];
+  const { find, findAll } = await mount(Recruits, { recruits, head: "ravel" });
+  const rows = findAll("[data-test=board-recruit]");
+  assert.equal(rows.length, 2);
+  assert.match(rows[0]!.textContent!, /RAVEL\s*Board Master/);
+  assert.match(rows[1]!.textContent!, /SATIE\s*Stage Master todo, Stage Master done/);
+  assert.ok(rows[0]!.querySelector("[data-head]"));
+  assert.equal(rows[1]!.querySelector("[data-head]"), null);
+  assert.equal(rows[0]!.querySelector("[data-test=board-recruit-duty]"), null);
+  assert.ok(rows[1]!.querySelector("[data-test=board-recruit-duty]"));
+  assert.equal(find(".fold__head b")!.textContent, "2");   // the gutter's count
+  assert.equal((await mount(Recruits, { recruits: [], head: undefined })).find("[data-test=board-recruits]"), null);
+});
+
+test("a recruit that may converse asks for its panel; one that may not leads to its page", async () => {
+  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel"), recruit("lucie", { conversation: false })], head: "ravel" });
+  (findAll("[data-test=board-recruit-talk]")[0] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["ravel"]]);
+  assert.equal(findAll("[data-test=board-recruit-talk]").length, 1);
+  assert.equal(findAll("[data-test=board-recruit-page]")[0]!.getAttribute("href"), "/organisation/lucie");
+});
+
+test("the header draws the recruits that fit as pills, then +N with the others in its popover", async () => {
+  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie"), recruit("lucie", { conversation: false })], more: [recruit("faure"), recruit("debussy")] });
+  const pills = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+  assert.deepEqual(pills.map((p) => p.textContent!.trim()), ["SATIE", "LUCIE"]);
+  (pills[0] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["satie"]]);
+  assert.equal(pills[1]!.getAttribute("href"), "/organisation/lucie");   // it may not converse: its page
+  assert.equal(find("[data-test=board-recruit-more]")!.textContent, "+2");
+  assert.equal(findAll("[data-test=board-recruit-more-list] [data-test=board-recruit-pill]").length, 2);
+});
+
+test("the header draws nothing for a master alone, and no +N when everything fits", async () => {
+  assert.equal((await mount(RecruitPills, { shown: [], more: [] })).find("[data-test=board-recruit-pills]"), null);
+  assert.equal((await mount(RecruitPills, { shown: [recruit("satie")], more: [] })).find("[data-test=board-recruit-more]"), null);
+});
+
+test("the head always asks for the master's panel, even when its agent's file does not allow a conversation", async () => {
+  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("board-master", { conversation: false }), recruit("lucie", { conversation: false })], head: "board-master" });
+  assert.equal(findAll("[data-test=board-recruit-talk]").length, 1);   // the head's; lucie leads to her page
+  (findAll("[data-test=board-recruit-talk]")[0] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["board-master"]]);
+  assert.equal(findAll("[data-test=board-recruit-page]").length, 1);
+});

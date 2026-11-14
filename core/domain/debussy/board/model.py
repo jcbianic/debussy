@@ -40,7 +40,6 @@ DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
 MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
-LANE_ORCHESTRATOR_ROLE = "lane-orchestrator"  # the session a lane owns (ADR 0024, D4)
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
 BOARD_MASTER, LANE_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
     "board-master",
@@ -56,12 +55,6 @@ FUNCTIONS = {
     TASK_MASTER: "Task Master",
     ORCHESTRATOR: "Orchestrateur",
 }  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
-CORE_AGENTS = {
-    MASTER_ROLE: BOARD_MASTER,
-    AUTHOR_ROLE: "",  # no post: the board's author is born to write its file
-    ORCHESTRATOR_ROLE: ORCHESTRATOR,
-    LANE_ORCHESTRATOR_ROLE: LANE_MASTER,  # a lane's orchestrator is its Lane Master (ADR 0042)
-}  # the agents the core declares for a board's assignments, with their functions
 WEIGHT_MAX = 99  # the most an agent may weigh at a post
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans [agents.<id>] ou dans agents/<id>.toml de l\'instance'
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
@@ -289,7 +282,9 @@ def handed_over(result: str) -> str:
     return said or "(son dernier run n'a rien dit)"
 
 
-MASTER_POST = Post(BOARD_MASTER, ((MASTER_ROLE, 1),))  # a board's Board Master when its file names none: the core's agent
+MASTER_POST = Post(
+    BOARD_MASTER, ((MASTER_ROLE, 1),)
+)  # a board's Board Master when its file names none: the agent of that name, the instance's
 
 
 @dataclass(frozen=True)

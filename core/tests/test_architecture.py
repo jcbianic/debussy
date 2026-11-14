@@ -76,7 +76,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
-    "agent": {"service", "store"},
+    "agent": {"service", "store", "templates"},
     "board": {"service", "store", "files", "clones", "github"},
     "card": {"service", "store", "git"},
     "lane": {"service", "store"},
@@ -206,7 +206,7 @@ def test_the_page_guard_bites():
 
 # A brick names only the bricks below it (ADR 0016), in what its code tells a session too: a brick's prompts never name a command of a
 # brick or a module above it (`debussy card …` in the Board brick): the brick above writes those words, the composition root hands them
-# down (`debussy.card.commands_on_board`, ADR 0017 A9), so they change with the commands they name.
+# down, so they change with the commands they name (ADR 0017 A9; since A12 no prompt carries a command to act on at all).
 
 
 def above(brick: str) -> list[str]:
@@ -245,11 +245,9 @@ def test_the_command_guard_bites():
 # and refusals): the console shows those refusals too, where no option means anything. The options are read from the CLI's own apps.
 # What a brick names today is listed below, with why: the list only shrinks.
 NAMED_ABOVE = {
-    # The card type's part of a board's prompts and the refusals of a journal line are Card's words, still written by Board: they move
-    # into Card with the Board/Card rework (handed down by the composition root, as `card.commands_on_board` is).
+    # The refusals of a journal line (`INVALID TO`) are Card's words, still written by Board, and the Director reads them in the console:
+    # they cannot name a card command less than they name its option.
     ("domain/debussy/board/definition.py", "--to"),
-    ("domain/debussy/board/prompts.py", "--to"),
-    ("domain/debussy/board/prompts.py", "--url"),
 }
 
 
@@ -816,3 +814,124 @@ def test_the_extension_import_guard_bites():
     assert [f for f in extension_faults("gateway/routes.py", bad) if "fastapi" in f] == []
     assert not extension_faults("engine.py", "from debussy.session import Sessions\nfrom debussy.kernel.extension import config\n")
     assert len(extension_faults("gateway.py", bad)) == 2  # an edge may speak HTTP, never the CLI
+
+
+# The core declares no agent (ADR 0017 A12, ADR 0032): an agent is the instance's file, which it pulls from a template of the package. In
+# the code of the core, an `Agent(...)` is only ever its id (a bare one, Claude Code's defaults), and the names of the declarations that
+# were there are gone.
+
+AGENT_NAMES = re.compile(r"\b(CORE_AGENTS|HR_AGENT|core_agent)\b")
+
+
+def code_of_the_core() -> list[Path]:
+    """The Python of the core that runs in production: no tests, no conftest."""
+    return [
+        p
+        for p in files_of_the_core()
+        if p.suffix == ".py" and "tests" not in p.relative_to(CORE).parts and not p.name.startswith(("test_", "conftest"))
+    ]
+
+
+def agents_declared_in(source: str) -> list[int]:
+    """The lines of `source` that call `Agent(...)` with anything but its id."""
+    return [
+        n.lineno
+        for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Agent" and (n.keywords or len(n.args) > 1)
+    ]
+
+
+def test_the_core_declares_no_agent():
+    found = []
+    for p in code_of_the_core():
+        text = p.read_text(encoding="utf-8")
+        if p != DOMAIN / "agent" / "identity.py":  # the grammar: it builds an `Agent` from the table of a file the instance wrote
+            found += [f"{p.relative_to(CORE)}:{n}: Agent(…)" for n in agents_declared_in(text)]
+        found += [f"{p.relative_to(CORE)}: {m.group(0)}" for m in AGENT_NAMES.finditer(text)]
+    assert not found, "the core declares an agent (the instance's file does, pulled from a template):\n" + "\n".join(found)
+
+
+def test_the_agent_guard_bites():
+    assert agents_declared_in("Agent('lead', model='opus')\nAgent('lead', 'x')\nAgent('lead')\nAgent(id).over(x)") == [1, 2]
+    assert AGENT_NAMES.search("x = core_agent('hr')") and not AGENT_NAMES.search("the core agents")
+
+
+# Nor does the core tell an agent what to do (ADR 0017 A12, glossary « Pointer »): no string of a brick names a `debussy <noun> <verb>`
+# but where it points to read. IN_RUN is the closed list of those the core keeps, by file; STILL_SAID, what it still sends as an
+# instruction, which leaves with the next pull request that moves it to a template. Both lists only shrink. What a refusal says (read
+# by whoever was refused) and a docstring are not told to an agent: they are not read.
+
+COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|card|lane|run|instance|test)\b(?: [a-z][a-z-]*)?")
+REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
+
+IN_RUN = {
+    "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
+    "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
+    "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
+    "board/prompts.py": {"debussy board show"},  # where a master reads its board
+    "card/model.py": {"debussy card show"},
+    "card/service.py": {"debussy card show"},
+    "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
+    "lane/model.py": {"debussy lane show"},
+    "session/model.py": {"debussy session show"},
+}
+STILL_SAID = {
+    "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
+    "card/model.py": {
+        "debussy card progress",  # the nudge to a card's orchestrator
+        "debussy board clone",  # the repositories of a board (ADR 0056): how to make a clone that is absent
+    },
+    "instance/shortcuts.py": {"debussy instance show"},
+    "instance/upkeep.py": {  # the instance master's brief and the verification after an update
+        "debussy board clone",
+        "debussy board list",
+        "debussy board show",
+        "debussy board sync",
+        "debussy card awaiting",
+        "debussy card list",
+        "debussy instance restart",
+        "debussy instance show",
+        "debussy session list",
+    },
+}
+
+
+def commands_told_in(source: str) -> set[str]:
+    """The `debussy <noun> <verb>` the strings of `source` name, but its docstrings and what its refusals say."""
+    tree = ast.parse(source)
+    docs = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
+    }
+    found: set[str] = set()
+
+    def walk(node: ast.AST) -> None:
+        for n in ast.iter_child_nodes(node):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) in REFUSALS:
+                continue
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
+                found.update(m.group(0) for m in COMMAND.finditer(n.value))
+            walk(n)
+
+    walk(tree)
+    return found
+
+
+def test_the_core_names_no_command_to_an_agent():
+    told = {
+        str(p.relative_to(DOMAIN)): found
+        for p in sorted(DOMAIN.rglob("*.py"))
+        if (found := commands_told_in(p.read_text(encoding="utf-8")))
+    }
+    kept = {f: IN_RUN.get(f, set()) | STILL_SAID.get(f, set()) for f in {*IN_RUN, *STILL_SAID}}
+    new = {f: sorted(c - kept.get(f, set())) for f, c in told.items() if c - kept.get(f, set())}
+    gone = {f: sorted(c - told.get(f, set())) for f, c in kept.items() if c - told.get(f, set())}
+    assert not new, f"the core names a command to an agent (a pointer goes in IN_RUN, an instruction in a template): {new}"
+    assert not gone, f"no longer named: remove it from IN_RUN or STILL_SAID: {gone}"
+    assert not any(IN_RUN[f] & STILL_SAID.get(f, set()) for f in IN_RUN), "a command is a pointer or an instruction, not both"
+
+
+def test_the_command_to_an_agent_guard_bites():
+    source = '"""debussy card show in a docstring"""\nx = f"Lance `debussy card state --id 3` puis debussy lane show"\nraise refused("X", "debussy board show")\n'
+    assert commands_told_in(source) == {"debussy card state", "debussy lane show"}

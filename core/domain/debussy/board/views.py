@@ -521,12 +521,11 @@ class DemandedView(View):
 
 
 class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the core's declaration of it and
-    the board's (the instance's comes between, the Agent brick's to read), and what it is told first before its card. Where it works is
+    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the board's declaration of it
+    (the instance's, the Agent brick's to read, is below it), and what it is told first before its card. Where it works is
     the board's `workdir`."""
 
     role: str
-    default: Agent | None = None
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
@@ -744,6 +743,18 @@ class BoardLineView(View):
     @classmethod
     def of(cls, line: BoardLine, names: Mapping[str, str]) -> BoardLineView:
         return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=line.kind, text=line.text)
+
+
+class Recruit(View):
+    """An agent that holds a post of a board (card 75), once, with every post it holds there, in the order the board's file says them:
+    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts; `conversation`: whether its
+    file lets the Director converse with it (ADR 0050)."""
+
+    agent: str
+    agent_name: str
+    posts: list[str]
+    on_duty: bool
+    conversation: bool
 
 
 class BoardDetail(View):

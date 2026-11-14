@@ -19,7 +19,7 @@ whose grammar is this module's:
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
                                         # one board at most in an instance
-    master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the core's); a post is an agent
+    master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the instance's); a post is an agent
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
                                         # percent of its sessions' context window, over its model's and the instance's ([relief])
@@ -55,7 +55,7 @@ whose grammar is this module's:
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
     orchestrator = "card-orchestrator"  # optional: the Orchestrator's post of this type, the agent each card is given, born with the
-                                        # card (default: none; card-orchestrator is the core's)
+                                        # card (default: none)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
     from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
@@ -165,8 +165,7 @@ whose grammar is this module's:
     id = "release"                      # like a card type's (label, artifacts, decisions, journal, orchestrator, states, from), and
     branch = "release"                  # optional: the prefix of its lanes' branch, `release/<id>` (default: lane, so `lane/<id>`)
     wake = ["integrated"]               # optional: the states of cards that wake its lanes' orchestrator (default: all)
-    orchestrator = "chef"               # optional: its Lane Master's post, its lanes' orchestrator (default: none; lane-orchestrator is
-                                        # the core's)
+    orchestrator = "chef"               # optional: its Lane Master's post, its lanes' orchestrator (default: none)
 
     [[test]]                            # optional, in order: the steps `debussy test` runs for this board's cards, the first failure stops (ADR 0052)
     id = "pytest"                       # a word, unique among the steps (30 steps at most)
@@ -183,9 +182,9 @@ board does not declare (a **stray**, after the board was edited or its type chan
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
-An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `orchestrator`) is declared by the board, the instance or the core,
+An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `orchestrator`) is declared by the board or the instance,
 and its function is the post's: a Board Master, a Stage Master, a Task Master, an Orchestrator, a Lane Master; checked when the file is checked, edited
-or adopted, given what the core and the instance declare (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
+or adopted, given what the instance declares (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
 A condition (`when`) is one of three forms, the first two naming what at least one card type (a lane type, for a lane) declares, and
@@ -220,7 +219,6 @@ from debussy.board.model import (
     BOARD_MASTER,
     CAPACITY_MAX,
     COLORS,
-    CORE_AGENTS,
     CORE_KINDS,
     DEFAULT_ICON,
     DESCRIPTION_MAX,
@@ -279,8 +277,8 @@ def derived_id(repository: str) -> str:
 
 
 def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
-    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `agents`: the agents the core and
-    the instance declare, each with its function; the agents its posts take checked declared by the board, the instance or the core, and
+    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `agents`: the agents
+    the instance declares, each with its function; the agents its posts take checked declared by the board or the instance, and
     of the post's function (ADR 0042, D4); None: not checked (an adopted definition)."""
     try:
         data = tomllib.loads(text)
@@ -288,23 +286,23 @@ def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
     x = _Reader().board(data)
     if agents is not None:
-        known = {**CORE_AGENTS, **agents, **{id: t.get("function", agents.get(id, CORE_AGENTS.get(id, ""))) for id, t in x.agents}}
+        known = {**agents, **{id: t.get("function", agents.get(id, "")) for id, t in x.agents}}
         posts = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
         posts += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
         posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
         posts += [("watch.master", x.watch.master)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
-            _held(at, post, known, "ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml), ni par le core")
+            _held(at, post, known, "ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml)")
     return x
 
 
 def post(value: Any, at: str, function: str, agents: Mapping[str, str] | None = None) -> Post:
     """A post declared outside a board's file (the instance's Instance Master, ADR 0042), in the grammar of a board's: an agent, a list
-    of agents or their weights, refused with its place `at`; `agents`: the agents the core and the instance declare, each with its
+    of agents or their weights, refused with its place `at`; `agents`: the agents the instance declares, each with its
     function, those it takes checked declared and of `function`; None: not checked."""
     p = _Reader().post(value, at, function)
     if agents is not None:
-        _held(at, p, {**CORE_AGENTS, **agents}, "ni par l'instance (agents/{id}.toml), ni par le core")
+        _held(at, p, agents, "ni par l'instance (agents/{id}.toml)")
     return p
 
 

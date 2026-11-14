@@ -1,8 +1,10 @@
-"""prompts: what the Board brick tells its agents first, pure: the master of a board (`brief`, and when its file no longer reads,
-`unreadable` and `repair`), the author of a board (`author_prompt`) and of a card type (`type_prompt`), the orchestrator of a card
-(`orchestration`, which sends it to `workflow` and `card_type`, the board's two reads) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
-(`INSTRUCTIONS`, `AUTHORING`, `ORCHESTRATION`, `LANE_ORCHESTRATION`). In French, as the Director reads them. The board is described
-in a few lines from its definition (`definition.Definition`); the grammar given to an author is `grammar`'s docstring."""
+"""prompts: what the Board brick tells its agents first (the data of their birth, where to read it again and, for now, the grammars pushed to
+authors; never what to do, which is their agent's instructions, written in the instance's agent from a template: ADR 0017, A12), pure: the
+master of a board (`brief`, and when its file no longer reads, `unreadable` and `repair`), the author of a board (`author_prompt`) and of a
+card type (`type_prompt`), the orchestrator of a card (`orchestration`, which sends it to `workflow` and `card_type`, the board's two reads)
+and of a lane (`lane_orchestration`), the stage master of a state (`stage`) and a task master (`task_master`). In French, as the Director
+reads them. The board is described in a few lines from its definition (`definition.Definition`); the grammar given to an author is
+`grammar`'s docstring."""
 
 from __future__ import annotations
 
@@ -18,27 +20,6 @@ from debussy.board.model import (
     IssueGroup,
     criteria,
 )
-
-INSTRUCTIONS = "Tu es le master de ce board : tu veilles sur lui tout entier, où en sont ses cartes et ce qui les retient, et tu en rends compte au Directeur."
-
-
-AUTHORING = (
-    "Tu es l'auteur d'un board de Debussy : tu écris son fichier dans le dépôt de l'instance, selon la grammaire d'un board, tu le"
-    " vérifies et tu le commites, sans toucher à rien d'autre."
-)
-
-
-ORCHESTRATION = (
-    "Tu es l'orchestrateur de cette carte : tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes"
-    " ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état."
-)
-
-
-LANE_ORCHESTRATION = (
-    "Tu es l'orchestrateur de cette lane : tu la fais avancer d'état en état, tu tiens ses cartes en mouvement par leurs orchestrateurs,"
-    " tu déposes ses artefacts, tu poses ses questions au Directeur et tu demandes les décisions qu'il lui faut, sans jamais décider à sa place."
-)
-
 
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
@@ -73,46 +54,32 @@ CAPTURES = (
 )
 
 
-def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
-    """What a board's master is told first, its role saying what it is (ADR 0032): the board in a few lines (and its issue groups, which
-    the ledger keeps), how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it
-    reads the board."""
+def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = ()) -> str:
+    """What a board's master is told first, its opening message (ADR 0032, D7 bis): the board in a few lines (and its issue groups, which
+    the ledger keeps) and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
     return "\n".join(
         [
             *_described(id, d),
             *_grouped(groups),
             "",
-            *([cards] if cards else []),
-            f"Le board lui-même et son journal : `debussy board show --id {id}` ; ce que tu constates ou décides pour le board, "
-            f'note-le à son journal : `debussy board note --id {id} "…"`.',
-            "",
-            "Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : "
-            '`debussy session annotate --title "…"`. Retitre-la quand le sujet change.',
+            f"Le board lui-même et son journal : `debussy board show --id {id}`.",
         ]
     )
 
 
-# What an orchestrator is told of testing, when its board declares test steps (ADR 0052): through `debussy test`, which runs them and queues
-# the heavy ones, and `debussy run` for any other heavy command (Queue is below Board: its commands may be named here). The steps themselves are
-# not copied: `--list` says them as the file says them now. A guard against forgetting, not a boundary (ADR 0018).
-TESTING = [
-    "",
-    "## Tester",
-    "Pour lancer les tests de ce board, utilise `debussy test` : il lance les étapes que le board déclare, dans l'ordre, et s'arrête à la première qui échoue ; les étapes lourdes passent par la file de la machine. `debussy test --list` dit ce qu'il lance, sans rien lancer.",
-    "Pour toute autre commande lourde (suite e2e, build, tests complets), lance-la par `debussy run -- <commande>`, jamais directement.",
-    "Si l'appel risque de durer plus de deux minutes, ajoute `--detach` (`debussy test --detach`, `debussy run --detach -- <commande>`) puis suis le job avec `debussy run wait --id N` et `debussy run output --id N`.",
-    "Avant de lancer la suite, lance d'abord le test le plus étroit qui couvre ton changement.",
-]
+# What an orchestrator is told of testing, when its board declares test steps (ADR 0052): where to read them. How to run them is its
+# agent's instructions.
+TESTING = ["", "Ce board déclare des étapes de test : `debussy test --list` les dit, sans rien lancer."]
 
 
 def orchestration(id: str, d: Definition, t: CardType) -> str:
-    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): not the board,
-    but how to find its bearings at the start of its assignment, with two commands (`workflow` and `card_type` say what they print)."""
+    """What the orchestrator of a card of type `t` is told first, before its card: not the board, but where to read it, with two commands
+    (`workflow` and `card_type` say what they print), and where its test steps are, if the board declares some."""
     return "\n".join(
         [
             f"## Le board « {d.name} » (`{id}`)",
             "",
-            "Au début de ton assignation, oriente-toi avec deux commandes :",
+            "À lire pour t'orienter :",
             f"- `debussy board show --id {id} --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;",
             f"- `debussy board show --id {id} --card-type {t.id}` : le type de ta carte (`{t.id}`), ce qu'elle porte et ce que prend son journal.",
             *(TESTING if d.tests else []),
@@ -131,44 +98,14 @@ def card_type(t: CardType) -> str:
 
 
 def stage(id: str, d: Definition, state: str) -> str:
-    """What the stage master of a state is told first, before its first card, its role saying what it is (ADR 0040): the board in a few
-    lines and the state it watches, which it hears of each card that enters."""
-    return "\n".join(
-        [
-            *_described(id, d),
-            "",
-            f"Tu es le stage master de l'état `{state}` : tu es prévenu de chaque carte qui y entre, et des cartes qui y sont déjà.",
-        ]
-    )
-
-
-def archivist(id: str, d: Definition) -> str:
-    """What the instance's archivist is told first, before its first card (ADR 0055): the board in a few lines and what it is for. The
-    commands it needs are in each message, written by the Card brick: this brief names none."""
-    return "\n".join(
-        [
-            *_described(id, d),
-            "",
-            "Tu es l'archiviste de l'instance : tu es prévenu de chaque carte restée un temps à un état de fin, sur n'importe quel board.",
-            "Chaque message te dit la carte et les commandes pour la relire, en garder un récap et l'archiver. Tu ne déplaces aucune carte"
-            " et tu n'inventes aucun chiffre : ceux du récap sont ajoutés par Debussy.",
-        ]
-    )
+    """What the stage master of a state is told first, before its first card (ADR 0040): the board in a few lines and the state it watches."""
+    return "\n".join([*_described(id, d), "", f"Ton état : `{state}`."])
 
 
 def task_master(id: str, d: Definition, pool: int) -> str:
-    """What a task master is told first, before its first card, its role saying what it is (ADR 0046): the board in a few lines and
-    what it does: it keeps up to `pool` cards, is told of each that stopped without a word, and asks its orchestrator to say why. The
-    commands it needs are in each message, written by the Card brick: this brief names none."""
-    return "\n".join(
-        [
-            *_described(id, d),
-            "",
-            f"Tu es un task master de ce board : tu gardes jusqu'à {pool} cartes et tu es prévenu de chacune qui s'est arrêtée sans un mot.",
-            "Chaque message te dit la carte, depuis quand elle est arrêtée et les commandes pour la relire et la relancer : relis-la, puis"
-            " demande à son orchestrateur de dire pourquoi. Tu ne déplaces aucune carte et tu ne décides de rien à la place du Directeur.",
-        ]
-    )
+    """What a task master is told first, before its first card (ADR 0046): the board in a few lines and how many cards it keeps at most.
+    Its role is its agent's instructions."""
+    return "\n".join([*_described(id, d), "", f"Tu gardes au plus {pool} cartes."])
 
 
 def handover(name: str, said: str) -> str:
@@ -280,7 +217,7 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
         lines += ["", f"Ses artefacts (des fichiers, ou des liens, déposés sur une {noun}) :"]
         shown = {
             "questionnaire": " (un questionnaire)",
-            "link": " (un lien : `--url`, pas `--file`)",
+            "link": " (un lien)",
             "captures": " (des captures)",
             "prototype": " (un prototype)",
         }
@@ -313,7 +250,7 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
             who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
             line = f"- `{k.id}` {k.label}, écrit par {who}"
             if k.answers:
-                line += f" : répond à `{k.answers}` (`--to` : la place de la ligne)"
+                line += f" : répond à `{k.answers}`"
             if answered := t.answering(k.id):
                 line += (" : " if not k.answers else " ; ") + "attend une réponse (" + ", ".join(f"`{a.id}`" for a in answered) + ")"
             lines.append(line)

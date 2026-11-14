@@ -16,6 +16,8 @@ debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
     machine, as `instance dev` does); and
     `git init` when D is not in a repository and was new or empty (a folder that holds files: only if a person says yes). What is missing is asked on a terminal; without one it is invalid (2). Never in
     Debussy's checkout (2). `debussy start` offers it where it finds no instance.
+debussy instance agents list|pull|diff|check
+    the agent templates Debussy carries and the instance pulls into its agents/ (instance_agents.py)
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
@@ -31,10 +33,11 @@ import typer
 from debussy.instance import About, Created, Shortcuts, chosen_shortcuts, entries
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
-from debussy_cli import stack, wiring
+from debussy_cli import instance_agents, stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
+app.add_typer(instance_agents.app, name="agents")
 
 
 @app.command()

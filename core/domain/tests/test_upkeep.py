@@ -67,7 +67,7 @@ def test_a_subject_is_a_sub_agent_of_the_instance_s_master_its_session_in_its_fo
     [first] = prompts(world)
     assert first.startswith("L'instance « Démo », c'est son dépôt") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
     args = world.agent.launches[-1][0].args
-    assert args[args.index("--append-system-prompt") + 1].startswith("Tu es une session de l'instance de Debussy")  # its role
+    assert "--append-system-prompt" not in args  # no file, no template pulled: a generic agent, the brief alone (ADR 0032, D7 bis)
     assert "acme/app" in first and str(tmp_path / "state") in first and "debussy instance restart" in first
 
 
@@ -257,7 +257,7 @@ def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_w
 @pytest.mark.parametrize(
     ("master", "why"),
     [
-        ('"debussy"', "instance.master : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml), ni par le core"),
+        ('"debussy"', "instance.master : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)"),
         ("{ ravel = 0 }", "instance.master.ravel : le poids d'un agent"),
         ("3", "instance.master : un poste prend un agent"),
     ],
@@ -279,7 +279,7 @@ def archived(world, tmp_path, agent):
 
 def test_an_archivist_the_instance_does_not_declare_does_not_read_for_it_would_never_be_told(world, tmp_path):
     kept = archived(world, tmp_path, "debussy")
-    assert "archive.agent : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml), ni par le core" in kept.state().problem
+    assert "archive.agent : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)" in kept.state().problem
     with pytest.raises(DomainError) as e:
         kept.restart()
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive.agent" in e.value.why

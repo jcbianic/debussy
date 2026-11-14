@@ -36,7 +36,7 @@ def parse(watch=WATCH, board=BOARD):
 
 def refusal(watch, board=BOARD):
     with pytest.raises(DomainError) as e:
-        grammar.parse(board + watch, agents={})
+        grammar.parse(board + watch, agents={"board-master": "board-master"})
     assert e.value.kind is Kind.INVALID and e.value.code == "DEFINITION"
     return e.value.why
 
@@ -89,7 +89,9 @@ def test_a_board_lists_the_post_of_its_task_masters():
 
 def test_a_task_master_is_told_first_what_it_watches_and_how_to_reach_an_orchestrator():
     said = prompts.task_master("veille", parse(), pool=3)
-    assert "Veille" in said and "3 cartes" in said and "dire pourquoi" in said and "debussy card" not in said
+    assert (
+        "Veille" in said and "3 cartes" in said and "dire pourquoi" not in said and "debussy card" not in said
+    )  # data: its role is its agent's
 
 
 def test_a_boards_view_and_its_rules_carry_its_watch(world):

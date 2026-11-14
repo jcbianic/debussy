@@ -67,6 +67,7 @@ from debussy.board import (
     NewType,
     PauseView,
     QueueShareView,
+    Recruit,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -117,6 +118,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}", response_model=BoardDetail)
     def get_board(id: str) -> BoardDetail:
         return bricks().boards.get(id)
+
+    @r.get("/{id}/recruits", response_model=list[Recruit])
+    def get_recruits(id: str) -> list[Recruit]:
+        return bricks().boards.recruits(id)
 
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:
