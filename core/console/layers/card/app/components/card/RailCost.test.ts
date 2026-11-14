@@ -14,7 +14,7 @@ test("the total, a bar as wide as each part's cost, the models in a line", async
   const { find, findAll } = await mount(RailCost, { cost });
   assert.equal(find("[data-test=rail-cost-total]")!.textContent, "$10.00");
   assert.match(find("[data-test=rail-cost]")!.textContent!, /Sonnet 80 % · Opus 20 %/);
-  assert.deepEqual(findAll("[data-test=rail-cost-part]").map((p) => [p.getAttribute("data-part"), (p as HTMLElement).style.flexGrow]), [["orchestrator", "6"], ["delegation", "4"]]);
+  assert.deepEqual(findAll("[data-test=rail-cost-part]").map((p) => [p.getAttribute("data-part"), (p as HTMLElement).style.flexGrow]), [["orchestrator", "60"], ["delegation", "40"]]);
   assert.match(find(".rail-legend")!.textContent!, /Orchestrateur\s*\$6\.00/);
 });
 

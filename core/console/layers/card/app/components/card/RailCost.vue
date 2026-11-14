@@ -12,7 +12,7 @@ const split = computed(() => (props.cost ? cardRailCost(props.cost) : null));
   <div v-if="cost && split && cost.total_usd" data-test="rail-cost">
     <p class="rail-cost__total"><b class="num" data-test="rail-cost-total">{{ usd(cost.total_usd) }}</b><small>{{ split.models }}</small></p>
     <div class="rail-bar" role="img" :aria-label="split.parts.map((p) => `${p.label} ${p.pct} %`).join(', ')">
-      <i v-for="p in split.parts" :key="p.part" :data-part="p.part" :style="{ flexGrow: p.cost_usd }" :title="`${p.label} ${usd(p.cost_usd)}`" data-test="rail-cost-part" />
+      <i v-for="p in split.parts" :key="p.part" :data-part="p.part" :style="{ flexGrow: p.pct || 1 }" :title="`${p.label} ${usd(p.cost_usd)}`" data-test="rail-cost-part" />
     </div>
     <ul class="rail-legend">
       <li v-for="p in split.parts" :key="p.part"><i :data-part="p.part" />{{ p.label }} <b class="num">{{ usd(p.cost_usd) }}</b></li>
