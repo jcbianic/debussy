@@ -244,7 +244,7 @@ label = "Feature"
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.lanes`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
-    Debussy's repository; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
+    Debussy's repository; the instance's Product is acme/produit, and `world.clone` plays the agent that clones a board's repository from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
     `world.claude(...)` sets; GitHub is played too: `world.on_github[repo]` the issues it gives for any group of `repo`, `world.github_asked`
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
@@ -311,7 +311,6 @@ class World:
             product="acme/produit",
             archive=lambda: self.archive,
             clones_at=self.folder.parent / "runtime" / "clones",
-            remote=lambda repo: str(self.remotes / repo),
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
             chance=lambda ids, weights: self.chance(ids, weights),
@@ -445,6 +444,14 @@ class World:
         subprocess.run([*git, "init", "-q"], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "un"], check=True)
         return path
+
+    def clone(self, board, repository=""):
+        """What the agent that works on a board's cards does, Debussy no longer: `git clone` of one of its repositories (its id; "": the
+        default one) from `world.remotes` into the folder the board says its clone is in; the clone as the board then shows it."""
+        r = next(x for x in self.boards.repositories(board) if (x.id == repository if repository else x.default))
+        if not Path(r.path).is_dir():
+            subprocess.run(["git", "clone", "-q", str(self.remotes / r.repository), r.path], check=True)
+        return next(c for c in self.boards.get(board).clones if c.repository == r.id)
 
     def commit(self, message="work", card=1):
         """A commit on the branch of card `card` (`card-<n>-work`) in the instance's repository, which it makes (with a `main` and its

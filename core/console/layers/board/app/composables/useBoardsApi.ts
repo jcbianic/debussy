@@ -43,7 +43,6 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The path of the clone of one of the board's repositories (its id) on this machine, absolute; empty: Debussy's, in the instance's runtime. */
   designate: (id: string, path: string, repository: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path, repository } }),
   /** The clone of one of the board's repositories (its id) made where it belongs, if it is not there (`git clone` of it). */
-  clone: (id: string, repository: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "POST", body: { repository } }),
   /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */
   capacity: (id: string, value: number, state = "") =>
     gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: state ? { value, state } : { value } }),

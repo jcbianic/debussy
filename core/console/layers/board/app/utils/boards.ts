@@ -133,7 +133,7 @@ export const boardDefaultRepository = (b: BoardView): string => b.repositories.f
 /** The board's clone in words: who put it where it is, and whether it is made. */
 export function boardCloneText(c: BoardClone): string {
   if (!c.path) return "nulle part : désignez un chemin";
-  return `${c.designated ? "chemin désigné" : "celui de Debussy, dans le runtime de l'instance"} — ${c.present ? "cloné" : "pas encore cloné"}`;
+  return `${c.designated ? "chemin désigné" : "dans le runtime de l'instance"} — ${c.present ? "cloné" : "pas encore cloné"}`;
 }
 
 /** A board's icon as the console draws it: the board names one of Lucide's (among those its brick knows, `model.ICONS`). With its

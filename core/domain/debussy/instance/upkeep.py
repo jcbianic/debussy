@@ -91,7 +91,7 @@ VERIFY_TOPIC = "Vérification après la mise à jour"
 VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau code. Certains déploiements cassent les boards : vérifie que tout est reparti, avant que le Directeur ne s'en aperçoive.
 
 1. `debussy instance show` : la version de Debussy qui tourne, et la définition de l'instance.
-2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son master répond-il, son clone est-il là (`debussy board clone --id <id>`) ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
+2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son master répond-il, son clone est-il là ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
 3. `debussy card list` et `debussy card awaiting` : les cartes sont-elles là, dans des états que leur board connaît, aucune bloquée par la mise à jour ?
 4. `debussy session list` : aucune session en erreur depuis le redémarrage.
 

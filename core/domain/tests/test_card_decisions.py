@@ -176,15 +176,12 @@ def test_a_board_with_one_repository_gives_its_orchestrator_the_same_brief_as_be
 def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
     world.remote("acme/api")
     world.define("auto", APP_API)
-    world.boards.clone("auto", repository="api")
+    world.clone("auto", repository="api")
     c = world.cards.create(NewCard(title="Un tableau", brief="Une page.", board="auto")).id
     [first] = world.sessions.get(f"card-{c}").messages
     runtime = world.folder.parent / "runtime" / "clones"
     assert "## Les dépôts du board" in first.body and first.body.index("## Les dépôts du board") < first.body.index("## Ta carte")
-    assert (
-        f"- `app` (par défaut) : acme/app, l'app mobile ; clone : {runtime / 'auto'} (absent : `debussy board clone --id auto --repository app`)"
-        in first.body
-    )
+    assert f"- `app` (par défaut) : acme/app, l'app mobile ; clone : {runtime / 'auto'} (absent : pas encore cloné)" in first.body
     assert f"- `api` : acme/api, l'API ; clone : {runtime / 'auto+api'} (présent)" in first.body
     assert f"ta branche `card-{c}` et ton worktree dans le clone du dépôt concerné (`git -C <clone> worktree add …`)" in first.body
     assert f"une branche `card-{c}` dans chacun" in first.body and "L'ordre de fusion des PR est à toi" in first.body

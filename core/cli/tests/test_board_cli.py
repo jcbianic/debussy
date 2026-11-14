@@ -213,19 +213,15 @@ def test_a_boards_repository_and_its_clone(world, tmp_path, cli):
     assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
     assert "[[repositories]]" in world.sessions.get("author-site").messages[0].body
     assert cli("board", "create", "--id", "x", "--repository", "acme").exit_code == 2
-    world.remote("acme/produit")
     world.define("b", LIVRAISON)
     shown = cli("board", "show", "--id", "b").output
-    assert "repository acme/produit (the instance's Product)" in shown and "(Debussy's): not cloned yet" in shown
+    assert "repository acme/produit (the instance's Product)" in shown and "(in the runtime): not there yet" in shown
     r = cli("board", "designate", "--id", "b", "--path", str(tmp_path / "b"))
-    assert r.exit_code == 0 and r.output.strip() == f"clone {tmp_path / 'b'} (designated): not cloned yet"
+    assert r.exit_code == 0 and r.output.strip() == f"clone {tmp_path / 'b'} (designated): not there yet"
     assert cli("board", "designate", "--id", "b", "--path", "relatif").exit_code == 2
-    r = cli("board", "clone", "--id", "b")
-    assert r.exit_code == 0 and r.output.strip().endswith("(designated): cloned") and (tmp_path / "b" / ".git").is_dir()
+    (tmp_path / "b").mkdir()  # an agent cloned it there
+    assert cli("board", "show", "--id", "b").output.count("(designated): there") == 1
     assert json.loads(cli("board", "designate", "--id", "b", "--json").output)["designated"] is False
-    world.define("c", LIVRAISON.replace('name = "Livraison"', 'name = "C"\nrepository = "acme/absent"'))
-    assert cli("board", "clone", "--id", "c").exit_code == 3  # git fails: refused
-    assert cli("board", "clone", "--id", "z").exit_code == 1
 
 
 TWO_REPOSITORIES = """
@@ -277,25 +273,10 @@ def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
     assert "to migrate" not in cli("board", "check", "--file", str(f)).output
 
 
-def test_board_clone_a_connected_repository(world, cli, tmp_path):
-    world.remote("acme/app")
-    world.remote("acme/api")
-    world.define("b", LIVRAISON + TWO_REPOSITORIES)
-    runtime = world.folder.parent / "runtime" / "clones"
-    shown = cli("board", "show", "--id", "b").output
-    assert f"clone app {runtime / 'b'} (Debussy's): not cloned yet" in shown and f"clone api {runtime / 'b+api'}" in shown
-    r = cli("board", "clone", "--id", "b", "--repository", "api")
-    assert r.exit_code == 0 and r.output.strip() == f"clone api {runtime / 'b+api'} (Debussy's): cloned"
-    assert (runtime / "b+api" / ".git").is_dir() and not (runtime / "b").exists()
-    assert cli("board", "clone", "--id", "b", "--repository", "web").exit_code == 2  # no such repository: invalid
-    assert json.loads(cli("board", "clone", "--id", "b", "--repository", "api", "--json").output)["repository"] == "api"
-    assert cli("board", "clone", "--id", "b", "--repository", "app").exit_code == 0
-
-
 def test_board_designate_for_a_repository(world, cli, tmp_path):
     world.define("b", LIVRAISON + TWO_REPOSITORIES)
     r = cli("board", "designate", "--id", "b", "--repository", "api", "--path", str(tmp_path / "api"))
-    assert r.exit_code == 0 and r.output.strip() == f"clone api {tmp_path / 'api'} (designated): not cloned yet"
+    assert r.exit_code == 0 and r.output.strip() == f"clone api {tmp_path / 'api'} (designated): not there yet"
     shown = cli("board", "show", "--id", "b").output
     assert f"clone api {tmp_path / 'api'} (designated)" in shown and "clone app" in shown
     assert cli("board", "designate", "--id", "b", "--repository", "web", "--path", str(tmp_path / "x")).exit_code == 2

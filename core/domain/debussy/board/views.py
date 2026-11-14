@@ -30,7 +30,7 @@ class NewBoard(BaseModel):
     name: str = ""  # default: the id
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
     repository: str = ""  # owner/name; default: the instance's Product
-    clone: str = ""  # an absolute path; default: Debussy clones the repository in the instance's runtime (<runtime>/clones/<id>)
+    clone: str = ""  # an absolute path; default: in the instance's runtime (<runtime>/clones/<id>)
 
 
 class GroupIssues(BaseModel):
@@ -119,12 +119,6 @@ class Designate(BaseModel):
     absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
 
     path: str = ""
-    repository: str = ""
-
-
-class MakeClone(BaseModel):
-    """The clone of one of a board's repositories to make (`repository`, its id in the board; "": its default one)."""
-
     repository: str = ""
 
 
@@ -682,7 +676,7 @@ class BoardView(View):
 
 class CloneView(View):
     """The clone of one of a board's repositories on this machine: where it is (the path designated, or Debussy's in the instance's runtime; empty without an
-    instance), whether that path was designated, and whether a git clone is there."""
+    instance), whether that path was designated, and whether its folder is there."""
 
     path: str
     designated: bool = False
@@ -693,7 +687,7 @@ class CloneView(View):
 class RepositoryClone(View):
     """One of a board's repositories with its clone on this machine, for the sessions that work on its cards: its id in the board,
     its owner/name, its role, whether it is the default one, where its clone is (the path designated, or Debussy's; empty without a
-    runtime) and whether a git clone is there."""
+    runtime) and whether its folder is there."""
 
     id: str
     repository: str

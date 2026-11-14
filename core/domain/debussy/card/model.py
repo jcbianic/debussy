@@ -277,11 +277,7 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
         "L'ordre de fusion des PR est à toi : dis-le au journal.",
     ]
     for r in repositories:
-        where = (
-            f"{r.path} (présent)"
-            if r.present
-            else f"{r.path or 'nulle part'} (absent : `debussy board clone --id {c.board} --repository {r.id}`)"
-        )
+        where = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
         lines.append(
             f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository}{', ' + r.role if r.role else ''} ; clone : {where}"
         )

@@ -63,8 +63,7 @@ before(async () => {
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
   for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", [...NO_SIGN, "tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
-  // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment), so that
-  // the Instance page checks it without the network.
+  // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment).
   const product = join(aside, "github", "acme", "demo.git");
   execFileSync("git", ["init", "-q", product]);
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
@@ -3200,7 +3199,7 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
   }
 });
 
-test("a board of two repositories: its second is cloned, a group reads it, and a card's diff shows the files of both", async () => {
+test("a board of two repositories: each clone is there once an agent makes it, a group reads the second, and a card's diff shows the files of both", async () => {
   const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, where `github.com/acme/api` is found
   execFileSync("git", ["init", "-q", api]);
@@ -3215,13 +3214,11 @@ test("a board of two repositories: its second is cloned, a group reads it, and a
   }
   assert.deepEqual(board.board.repositories.map((r) => [r.id, r.repository, r.default]), [["demo", "acme/demo", true], ["api", "acme/api", false]]);
   assert.deepEqual(board.clones.map((c) => [c.repository, c.present]), [["demo", false], ["api", false]]);
-  for (const body of [{}, { repository: "api" }]) {   // each repository is cloned apart
-    const r = await gateway("/boards/duo/clone", { method: "POST", headers: json, body: JSON.stringify(body) });
-    assert.equal(r.status, 200);
-    assert.equal((await r.json()).present, true);
-  }
   const clones = join(tmp, "runtime", "clones");
-  assert.ok(existsSync(join(clones, "duo", ".git")) && existsSync(join(clones, "duo+api", ".git")));
+  for (const [repository, dir] of [["demo", "duo"], ["api", "duo+api"]]) {   // what an agent does, Debussy no longer: each repository cloned apart
+    execFileSync("git", ["clone", "-q", join(aside, "github", "acme", `${repository}.git`), join(clones, dir)]);
+  }
+  assert.deepEqual((await (await gateway("/boards/duo")).json()).clones.map((c) => [c.repository, c.present]), [["demo", true], ["api", true]]);
   // A group of the second repository reads its issues.
   const set = await gateway("/boards/duo/groups", { method: "PUT", headers: json, body: JSON.stringify({ id: "back", assignee: "", repository: "api" }) });
   assert.equal(set.status, 200);

@@ -78,7 +78,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
     "agent": {"service", "store", "templates"},
-    "board": {"service", "store", "files", "clones", "github"},
+    "board": {"service", "store", "files", "github"},
     "card": {"service", "store", "git"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
@@ -420,7 +420,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (85, 37),
+    "board": (84, 36),
     "card": (57, 44),
     "lane": (13, 11),
     "host": (8, 3),
@@ -470,8 +470,8 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
     "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
-    # GitHub and the clones played; the grammar, the rules, the prompts and the store reached past the package
-    "board": {"clones", "github", "definition", "grammar", "model", "poste", "prompts", "rules", "store"},
+    # GitHub played; the grammar, the rules, the prompts and the store reached past the package
+    "board": {"github", "definition", "grammar", "model", "poste", "prompts", "rules", "store"},
     "card": {"journal", "model", "patch", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
@@ -1076,13 +1076,9 @@ IN_RUN = {
 }
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
-    "card/model.py": {
-        "debussy card progress",  # the nudge to a card's orchestrator
-        "debussy board clone",  # the repositories of a board (ADR 0056): how to make a clone that is absent
-    },
+    "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
     "instance/shortcuts.py": {"debussy instance show"},
     "instance/upkeep.py": {  # the instance master's brief and the verification after an update
-        "debussy board clone",
         "debussy board list",
         "debussy board show",
         "debussy board sync",

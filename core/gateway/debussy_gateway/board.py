@@ -30,9 +30,7 @@ POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of 
 POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
 PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0054; 404 PRESET), the ledger's; answers the board
 PUT    /boards/{id}/clone            {path, repository?}  the path of the clone of its repository (its id; none: the default one) on this
-                                     machine, absolute ("": Debussy's, in the runtime); 422 for a repository it does not have
-POST   /boards/{id}/clone            {repository?}  that clone made where it belongs, if none is there (`git clone` of it); 409 CLONE,
-                                     also for a folder Debussy made that is a clone of another repository; 422 for a repository it does not have
+                                     machine, absolute ("": in the runtime); 422 for a repository it does not have
 PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?, repository?}  one of its issue groups set (kept by the
                                      ledger), on one of the board's repositories (its id; none: the default one; 422 for one it does not have)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
@@ -62,7 +60,6 @@ from debussy.board import (
     FileView,
     GroupIssues,
     IssueGroups,
-    MakeClone,
     NewBoard,
     NewType,
     PauseView,
@@ -196,10 +193,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:
         return bricks().boards.designate(id, body.path, DIRECTOR, body.repository)
-
-    @r.post("/{id}/clone", response_model=CloneView)
-    def make_clone(id: str, body: MakeClone | None = None) -> CloneView:
-        return bricks().boards.clone(id, DIRECTOR, body.repository if body else "")
 
     @r.put("/{id}/groups", response_model=IssueGroups)
     def set_issue_group(id: str, body: GroupIssues) -> IssueGroups:
