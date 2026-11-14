@@ -288,13 +288,6 @@ class Detail(View):
     steps: list[StepView] = []
 
 
-class WorkspaceView(View):
-    repo: str = ""  # owner/name when the remote is a GitHub-like URL, else the URL
-    branch: str = ""
-    cwd: str = ""
-    linked: bool = False  # the folder is a linked worktree of a repository whose main checkout is elsewhere
-
-
 class ChangeView(View):
     path: str
     kind: Literal["edit", "write"]
@@ -362,7 +355,7 @@ class Trace(View):
 
     session: str
     runs: list[TracedRun]
-    workspace: WorkspaceView
+    cwd: str  # the folder it works in
     changes: list[ChangeView] = []
     skills: list[SkillView] = []
     connectors: list[ConnectorView] = []

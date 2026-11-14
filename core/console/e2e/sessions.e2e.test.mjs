@@ -63,8 +63,7 @@ before(async () => {
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
   for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", [...NO_SIGN, "tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
-  // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment), so that
-  // the Instance page checks it without the network.
+  // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment).
   const product = join(aside, "github", "acme", "demo.git");
   execFileSync("git", ["init", "-q", product]);
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
@@ -422,8 +421,8 @@ test("the rail says where the session works, how full its context is, its permis
   await page.goto(`${BASE}/observability/sessions/demo`);
   const env = page.locator("[data-test=env]");
   await env.waitFor();
-  assert.match(await env.innerText(), /example\/demo/);   // the repository, from the folder's remote
-  assert.match(await env.innerText(), /e2e-branch/);   // and its branch, though it has no commit yet
+  assert.match(await env.innerText(), /Dossier\s+\S/);   // the folder it works in; its repository and branch are the agent's to say
+  assert.doesNotMatch(await env.innerText(), /e2e-branch/);   // Debussy asks git nothing of it (ADR 0063)
   assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);   // 100k of the 200k window
   assert.match(await env.innerText(), /Modèle\s+Opus 5\.5/);   // the model served (its init: claude-opus-5-5), not the alias asked
   assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
@@ -837,7 +836,6 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   await page.click("[data-test=check]");
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
   assert.match(await page.locator("[data-test=rail-engine]").innerText(), /Suit\s+…\/debussy-e2e-aside-\w+\/upstream/);   // the source checked
-  assert.equal(await page.locator("[data-test=attention-unreachable]").count(), 0);   // the Product, checked as the page opened, answers
   assert.match(await page.locator("[data-test=rail-repo]").innerText(), /Id\s+demo[\s\S]*…\/debussy-e2e-aside-\w+\/demo/);
   assert.match(await page.locator("[data-test=rail-state]").innerText(), /Pause\s+non/);
 });
@@ -1364,8 +1362,8 @@ test("a board's journal, a view of its page, keeps what happened to it, and the 
 test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
   await page.goto(`${BASE}/instance/boards/flux`);
   assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);
-  assert.equal(await page.locator("[data-test=board-clone]").innerText(), "celui de Debussy, dans le runtime de l'instance — pas encore cloné");
-  await page.locator("[data-test=board-clone-make]").waitFor();
+  assert.equal(await page.locator("[data-test=board-clone]").innerText(), "dans le runtime de l'instance — pas encore cloné");
+  assert.equal(await page.locator("[data-test=board-clone-make]").count(), 0);   // an agent clones it, not Debussy (ADR 0063)
   await page.fill("[data-test=board-clone-path]", join(tmp, "clones", "flux"));
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone]", { hasText: "chemin désigné — pas encore cloné" }).waitFor();
@@ -1736,7 +1734,8 @@ function solid(w, h, [r, g, b]) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr.set([8, 2, 0, 0, 0], 8);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
 }
-const MANIFEST = `[[shots]]
+const MANIFEST = `commit = "c0ffee1"
+[[shots]]
 file = "avant-mobile.png"
 key = "board"
 description = "Le board, sur mobile"
@@ -1771,13 +1770,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   const manifest = join(tmp, "manifeste.toml");
   writeFileSync(manifest, MANIFEST);
   const put = () => debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f]));
-  assert.equal(put().status, 1);   // the card's branch is not there: a version is a commit, none to tie the captures to
-  // The board has no clone here: its cards work in the instance's folder, which gets a repository and the card's branch.
-  execFileSync("git", ["init", "-q"], { cwd: instance });
-  const tree = execFileSync("git", ["hash-object", "-t", "tree", "-w", "--stdin"], { cwd: instance, input: "", encoding: "utf8" }).trim();
-  const commit = execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit-tree", tree, "-m", "the card's work"], { cwd: instance, encoding: "utf8" }).trim();
-  execFileSync("git", ["update-ref", `refs/heads/card-${id}`, commit], { cwd: instance });
-  const deposit = put();
+  const deposit = put();   // a version is the commit the manifest declares: Debussy reads no branch
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/ecrans/cards/${id}?vue=screens`);
   await page.locator("[data-test=card-captures]").waitFor();
@@ -3201,7 +3194,7 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
   }
 });
 
-test("a board of two repositories: its second is cloned, a group reads it, and a card's diff shows the files of both", async () => {
+test("a board of two repositories: each clone is there once an agent makes it, a group reads the second, and a card's diff shows the files of both", async () => {
   const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, where `github.com/acme/api` is found
   execFileSync("git", ["init", "-q", api]);
@@ -3216,13 +3209,11 @@ test("a board of two repositories: its second is cloned, a group reads it, and a
   }
   assert.deepEqual(board.board.repositories.map((r) => [r.id, r.repository, r.default]), [["demo", "acme/demo", true], ["api", "acme/api", false]]);
   assert.deepEqual(board.clones.map((c) => [c.repository, c.present]), [["demo", false], ["api", false]]);
-  for (const body of [{}, { repository: "api" }]) {   // each repository is cloned apart
-    const r = await gateway("/boards/duo/clone", { method: "POST", headers: json, body: JSON.stringify(body) });
-    assert.equal(r.status, 200);
-    assert.equal((await r.json()).present, true);
-  }
   const clones = join(tmp, "runtime", "clones");
-  assert.ok(existsSync(join(clones, "duo", ".git")) && existsSync(join(clones, "duo+api", ".git")));
+  for (const [repository, dir] of [["demo", "duo"], ["api", "duo+api"]]) {   // what an agent does, Debussy no longer: each repository cloned apart
+    execFileSync("git", ["clone", "-q", join(aside, "github", "acme", `${repository}.git`), join(clones, dir)]);
+  }
+  assert.deepEqual((await (await gateway("/boards/duo")).json()).clones.map((c) => [c.repository, c.present]), [["demo", true], ["api", true]]);
   // A group of the second repository reads its issues.
   const set = await gateway("/boards/duo/groups", { method: "PUT", headers: json, body: JSON.stringify({ id: "back", assignee: "", repository: "api" }) });
   assert.equal(set.status, 200);

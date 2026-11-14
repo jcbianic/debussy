@@ -480,7 +480,7 @@ def two_clones(world):
     for repo in ("acme/app", "acme/api"):
         world.remote(repo)
     world.define("act", APP_API)
-    return world.boards.clone("act").path, world.boards.clone("act", repository="api").path
+    return world.clone("act").path, world.clone("act", repository="api").path
 
 
 def test_the_diff_reads_the_branch_in_every_clone_the_connected_ones_paths_prefixed(world):

@@ -48,7 +48,7 @@ const paired = (k: { proofs: readonly CardProof[] }) => cardProofsPaired(k.proof
 
 function versionLabel(v?: CardVersion) {
   if (!v) return "";
-  return v.commit ? `Version ${v.n} · ${v.commit.slice(0, 7)} · ${shortTime(v.commit_at)}` : `Version ${v.n}`;
+  return [`Version ${v.n}`, v.commit.slice(0, 7), v.commit_at && shortTime(v.commit_at)].filter(Boolean).join(" · ");   // a commit declared has no date
 }
 const alt = (label: string) => `${open.value?.label} (${cardConfigText(proof.value?.config ?? "")}), ${label.toLowerCase()}`;
 function pick(k: string) { key.value = k; config.value = null; }

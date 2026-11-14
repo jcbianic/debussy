@@ -47,9 +47,9 @@ CAPTURES = (
     "Des captures se déposent par un fichier TOML, le manifeste, et les images qu'il décrit : un `[[shots]]` par image (`file`, `key` : un"
     " mot, la clé de l'écran ; `description` : une ligne, ce qu'elle montre ; `side` : before ou after ; facultatifs : `config`, `\"axe=valeur,…\"`, une valeur"
     " pour chaque axe que le board déclare sur l'artefact (`axes`), refusée sans axe déclaré ou hors des valeurs permises,"
-    " `expect` : ce qu'on doit y voir, `ref` : le commit ou la branche dont elle est tirée). Debussy lie le dépôt au commit où est la"
-    " branche de la carte (`card-<n>`, dans le clone du board), qu'il faut donc avoir commité avant : deux dépôts au même commit sont une"
-    " seule version, un commit nouveau en ouvre une autre ; sans branche, le dépôt est refusé. Le Directeur commente une capture ; chaque"
+    " `expect` : ce qu'on doit y voir, `ref` : le commit ou la branche dont elle est tirée). En tête du manifeste, `commit` dit le commit où"
+    " les captures sont prises, tel que tu le déclares : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre"
+    " une autre ; sans `commit`, chaque dépôt est sa propre version. Le Directeur commente une capture ; chaque"
     " commentaire t'est dit par un message."
 )
 
@@ -283,7 +283,7 @@ def repair(id: str, problem: str) -> str:
             "## Comment le réparer",
             f"1. Lis `{path}` et dis au Directeur, en quelques lignes, ce qui ne se lit plus et ce que tu proposes d'y changer.",
             f"2. Une fois d'accord, corrige `{path}` et vérifie-le : `debussy board check --file {path}` ; jusqu'à ce qu'il passe.",
-            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition réparée"`.',
+            f"3. Commite `{path}` seul, sur la branche courante.",
             "Ne touche à aucun autre fichier.",
         ]
     )
@@ -307,7 +307,7 @@ def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
             f"1. Ajoute une entrée `[[types]]` à la fin de `{path}`, `id = \"{type}\"` : le premier type reste celui d'une carte qui n'en"
             " nomme pas. Si son chemin demande un état que le board n'a pas, dis-le au Directeur avant de l'ajouter.",
             f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
-            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : le type {type}"`.',
+            f"3. Commite `{path}` seul, sur la branche courante.",
             "4. Debussy l'adopte à sa prochaine passe. Réponds en quelques lignes : son chemin, et ce qu'une carte de ce type porte.",
             "Ne touche à aucun autre fichier.",
         ]
@@ -351,7 +351,7 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             "## Comment faire",
             f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas. Il a au moins un type de carte (`[[types]]`).",
             f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
-            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition"`.',
+            f"3. Commite `{path}` seul, sur la branche courante.",
             "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, d'où l'on entre dans chacun.",
             "Ne touche à aucun autre fichier.",
         ]

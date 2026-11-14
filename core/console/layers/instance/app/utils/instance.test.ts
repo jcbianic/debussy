@@ -138,13 +138,13 @@ test("the last restart or update, in a line", () => {
 test("each act has its button, and those that restart everything want a confirmation", () => {
   assert.equal(instanceActButton("restart")!.confirm, "Confirmer le redémarrage");
   assert.match(instanceActButton("update")!.confirm!, /tirer le dépôt/);
-  for (const act of ["start", "open", "check"] as const) assert.ok(instanceActButton(act)!.label && !instanceActButton(act)!.confirm);
+  for (const act of ["start", "open"] as const) assert.ok(instanceActButton(act)!.label && !instanceActButton(act)!.confirm);
   assert.equal(instanceActButton("start")!.label, "Nouvelle session");
   assert.equal(instanceActButton(""), null);
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null): Upkeep => ({
-  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, queue_held: "", product: null,
+  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, queue_held: "",
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "" }, attention: [],
 });
 

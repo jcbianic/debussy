@@ -56,7 +56,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       </BaseFold>
       <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" here />
-      <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
+      <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"

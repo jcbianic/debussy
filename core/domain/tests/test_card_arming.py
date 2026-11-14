@@ -185,7 +185,7 @@ def test_the_orchestrator_of_an_armed_card_is_told_the_issue_it_comes_from(armed
     assert o is not None and o.role == ORCHESTRATOR_ROLE
     first = armed.sessions.get(o.name).messages[0].body
     assert "## Ta carte : 1 « Le tableau »\nUne page qui liste les cartes.\n\nElle est armée depuis l'issue acme/produit#12" in first
-    assert "(https://github.com/acme/produit/issues/12) : `gh issue view 12 --repo acme/produit`." in first
+    assert "Elle est armée depuis l'issue acme/produit#12 : https://github.com/acme/produit/issues/12." in first
     armed.cards.create(NewCard(title="À la main", board="p"))
     assert "armée depuis" not in armed.sessions.get("card-2").messages[0].body
 

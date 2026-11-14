@@ -1,7 +1,7 @@
 // A board's configuration: its read (light, read again and again, with the sessions it owns and its clone), its file (read when the
 // page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
-// definition, the form of an issue group, and its acts (save the definition, speak to its master, designate the path of its clone, make
-// it, set or remove an issue group), and the draft's workflow: the graph the Board brick reads in it (asked again a moment after the draft
+// definition, the form of an issue group, and its acts (save the definition, speak to its master, designate the path of its clone,
+// set or remove an issue group), and the draft's workflow: the graph the Board brick reads in it (asked again a moment after the draft
 // stops changing; a draft that does not read keeps the last graph and says why), with what is selected in it and which of its zones are drawn as one box. The board's
 // configuration page speaks to the gateway only through here.
 export function useBoardConfig(id: Ref<string>) {
@@ -64,7 +64,6 @@ export function useBoardConfig(id: Ref<string>) {
     paths.value = { ...paths.value, [repository]: "" };
     await refresh();
   });
-  const clone = (repository: string) => cloning.run(async () => { await api.clone(id.value, repository); await refresh(); });
   const save = () => editing.run(async () => { await api.edit(id.value, draft.value); await Promise.all([refresh(), reread()]); reset(); });
   const tell = (talk?: BoardTalk) => telling.run(async () => {
     await api.tell(id.value, message.value, talk, await Promise.all(files.value.map(toUpload)));
@@ -79,5 +78,5 @@ export function useBoardConfig(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
+  return { flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
 }

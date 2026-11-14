@@ -28,9 +28,9 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal"}
-MODULES = ["instance", "artifact", "journal"]
+# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git"}
+MODULES = ["instance", "artifact", "journal", "git"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -76,17 +76,18 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
+    "session": {"service", "store", "runner", "_supervise", "fake"},
     "agent": {"service", "store", "templates"},
-    "board": {"service", "store", "files", "clones", "github"},
-    "card": {"service", "store", "git"},
+    "board": {"service", "store", "files"},
+    "card": {"service", "store"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
-    "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
+    "instance": {"service", "store", "cycle", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
+    "git": {"github", "branch", "repository"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -251,6 +252,10 @@ NAMED_ABOVE = {
     # The refusals of a journal line (`INVALID TO`) are Card's words, still written by Board, and the Director reads them in the console:
     # they cannot name a card command less than they name its option.
     ("domain/debussy/board/definition.py", "--to"),
+    # The filters `gh issue list` takes, the same words as `debussy board group`'s: the module Git asks GitHub with them, not Board.
+    ("domain/debussy/git/github.py", "--assignee"),
+    ("domain/debussy/git/github.py", "--milestone"),
+    ("domain/debussy/git/github.py", "--state"),
 }
 
 
@@ -331,6 +336,7 @@ FOR_TESTS = {
 }
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
+FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
@@ -420,15 +426,16 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (85, 37),
+    "board": (84, 36),
     "card": (57, 44),
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
-    "instance": (21, 17),
+    "instance": (20, 16),
     "artifact": (19, 7),
     "journal": (3, 5),
+    "git": (15, 0),
 }
 
 
@@ -468,15 +475,15 @@ def test_the_size_guard_bites():
 REACHED_BY_TESTS: dict[str, set[str]] = {
     "host": {"probe"},  # the probe on a made-up /proc and a made-up Mac: its seams (`proc`, `run`), which `wire` does not open
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
-    "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree", "views"},
+    "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
-    # GitHub and the clones played; the grammar, the rules, the prompts and the store reached past the package
-    "board": {"clones", "github", "definition", "grammar", "model", "poste", "prompts", "rules", "store"},
-    "card": {"journal", "model", "patch", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
+    # GitHub played; the grammar, the rules, the prompts and the store reached past the package
+    "board": {"definition", "grammar", "model", "poste", "prompts", "rules", "store"},
+    "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR to come)
-    "instance": {"attention", "cycle", "icon", "product", "scaffold", "shortcuts", "update", "upkeep"},
+    "instance": {"attention", "cycle", "icon", "scaffold", "shortcuts", "update", "upkeep"},
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
 }
@@ -825,6 +832,116 @@ def adr_numbers(names: list[str]) -> list[str]:
     return sorted({n for n in numbers if numbers.count(n) > 1})
 
 
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE CORE DOES NOT KNOW GIT (ADR 0063). The work being built is the agents': they know git and GitHub, and they clone, branch,
+# commit, push, open their pull requests, read their issues and declare the commit of a capture. Debussy does none of it, and tells
+# an agent no git command: an instruction lives in the agent's file, which the instance pulls from a template (ADR 0017 A12). What
+# Debussy cannot hand to an agent (the issues a card is armed from, a pull request's state, a card's branch diff, its own versions)
+# is the module Git's, `debussy.git`, alone. Two guards, and no list of exceptions: a hit is git leaking back, not a case to allow.
+#   - the core runs git in its module alone: no `"git"`, `"gh"`, `".git"`, shell command `"git …"` nor git library anywhere else in
+#     the domain, the CLI or the gateway; and the console, which relays the gateway, starts no process and imports no git library;
+#   - the core tells no git command: no string of the domain, the CLI or the gateway (but a docstring, which is not told) names one.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+GIT = re.compile(
+    r"""["'](?:git|gh)["']|["']\.git["']|["'](?:git|gh) """
+    r"""|^\s*(?:import|from)\s+(?:git|pygit2|dulwich)\b"""
+)
+CONSOLE_GIT = re.compile(r"""["'](?:node:)?child_process["']|["'](?:simple-git|isomorphic-git|nodegit)["']""")
+GIT_TOLD = re.compile(
+    r"\b(?:git (?:-C|add|am|apply|bisect|blame|branch|checkout|cherry-pick|clean|clone|commit|config|diff|fetch|init|log|ls-remote"
+    r"|merge|mv|pull|push|rebase|remote|reset|restore|rev-parse|rm|show|stash|status|switch|tag|worktree)"
+    r"|gh (?:api|auth|issue|pr|repo|release|run|workflow))\b"
+)
+CONSOLE = CORE / "console"
+
+
+def runs_git(sources: dict[str, str], pattern: re.Pattern[str] = GIT) -> list[str]:
+    """The lines of `sources` (by file) that run git: `git`, `gh` or `.git` as a word of their own (a command, a tree's root), a shell
+    command that starts with one, or a git library imported (in the console: a process started, a git library imported)."""
+    return [
+        f"{name}:{n}: {line.strip()}"
+        for name, text in sorted(sources.items())
+        for n, line in enumerate(text.splitlines(), 1)
+        if pattern.search(line)
+    ]
+
+
+def git_told_in(source: str) -> set[str]:
+    """The git and gh commands the strings of a Python `source` name, but its docstrings (a refusal's words included: they are read)."""
+    tree = ast.parse(source)
+    docs = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
+    }
+    return {
+        m.group(0)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
+        for m in GIT_TOLD.finditer(n.value)
+    }
+
+
+def outside_the_git_module() -> dict[str, str]:
+    """The Python sources of the domain, the CLI and the gateway, but the module Git's, by path."""
+    module = DOMAIN / "git"
+    return {
+        str(p.relative_to(CORE)): p.read_text(encoding="utf-8")
+        for root in (DOMAIN, CLI, GATEWAY)
+        for p in root.rglob("*.py")
+        if module not in p.parents
+    }
+
+
+def test_the_core_runs_git_only_in_its_module():
+    console = {
+        str(p.relative_to(CORE)): p.read_text(encoding="utf-8")
+        for root in (CONSOLE / "app", CONSOLE / "layers", CONSOLE / "lint")
+        for p in root.rglob("*")
+        if p.suffix in {".ts", ".vue", ".mjs"} and not p.name.endswith(".gen.ts") and "node_modules" not in p.parts
+    }
+    assert console, "the console's sources are read"
+    leaks = runs_git(outside_the_git_module()) + runs_git(console, CONSOLE_GIT)
+    assert not leaks, "git or gh run outside the module Git (ADR 0063: the core does not know git):\n" + "\n".join(leaks)
+    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")})  # the module itself does
+
+
+def test_the_core_tells_no_agent_a_git_command():
+    told = {f: sorted(c) for f, text in outside_the_git_module().items() if (c := git_told_in(text))}
+    assert not told, "the core names a git command (ADR 0063: git is the agents', who know it; an instruction goes in a template): " + str(
+        told
+    )
+
+
+def test_the_git_guard_bites():
+    assert runs_git(
+        {
+            "a.py": 'subprocess.run(["git", "clone", url])\nsubprocess.run(["gh", "pr"])\n(p / ".git").exists()\n'
+            'subprocess.run(f"git -C {repo} log", shell=True)\nimport pygit2\nfrom git import Repo',
+        }
+    ) == [
+        'a.py:1: subprocess.run(["git", "clone", url])',
+        'a.py:2: subprocess.run(["gh", "pr"])',
+        'a.py:3: (p / ".git").exists()',
+        'a.py:4: subprocess.run(f"git -C {repo} log", shell=True)',
+        "a.py:5: import pygit2",
+        "a.py:6: from git import Repo",
+    ]
+    console = {
+        "b.ts": 'import git from "isomorphic-git";\nimport { execFile } from "node:child_process";\nconst x = "i-lucide-git-branch";'
+    }
+    assert runs_git(console, CONSOLE_GIT) == [
+        'b.ts:1: import git from "isomorphic-git";',
+        'b.ts:2: import { execFile } from "node:child_process";',
+    ]
+    assert runs_git({"a.py": "# a git clone, the `gh` of this machine, a .gitignore, 'github', \"digit\"\nfrom debussy import git"}) == []
+    source = (
+        '"""`git pull` in a docstring"""\nx = f"3. Commite : `git add {p} && git commit -m x`, puis `gh pr create`"\n'
+        'raise refused("X", "lance git worktree add")\ny = "git ne répond pas ; le digit, github"\n'
+    )
+    assert git_told_in(source) == {"git add", "git commit", "gh pr", "git worktree"}
+
+
 def test_adr_numbers_are_unique():
     assert not adr_numbers([p.name for p in (ROOT / "docs" / "adr").glob("*.md")]), "two ADRs carry the same number"
 
@@ -1076,13 +1193,9 @@ IN_RUN = {
 }
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
-    "card/model.py": {
-        "debussy card progress",  # the nudge to a card's orchestrator
-        "debussy board clone",  # the repositories of a board (ADR 0056): how to make a clone that is absent
-    },
+    "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
     "instance/shortcuts.py": {"debussy instance show"},
     "instance/upkeep.py": {  # the instance master's brief and the verification after an update
-        "debussy board clone",
         "debussy board list",
         "debussy board show",
         "debussy board sync",

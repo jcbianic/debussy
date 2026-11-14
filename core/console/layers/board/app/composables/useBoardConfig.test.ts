@@ -106,20 +106,6 @@ test("a path is typed and designated for one repository: the others' typing is k
   await unmount();
 });
 
-test("a repository's clone is made by its id, and a refusal is said under the clone alone", async () => {
-  gateway.on("GET /api/boards/b1", board("v1"));
-  gateway.on("GET /api/boards/b1/file", file("v1"));
-  gateway.on("POST /api/boards/b1/clone", { path: "/r/clones/b+api", designated: false, present: true, repository: "api" });
-  const { result, unmount } = await open();
-  assert.equal(await result.clone("api"), true);
-  assert.deepEqual(gateway.to("POST /api/boards/b1/clone")[0]!.body, { repository: "api" });
-  gateway.on("POST /api/boards/b1/clone", () => { throw gateway.failure(409, "git clone a échoué"); });
-  assert.equal(await result.clone("app"), false);
-  assert.equal(result.cloning.failure.value, "git clone a échoué");
-  assert.equal(result.editing.failure.value, "");
-  await unmount();
-});
-
 const flowOf = (id: string) => ({ workflow: { states: [{ id }], edges: [], types: [] } });
 
 test("the draft's workflow is read when the page opens, then a moment after the typing stops; a draft that does not read keeps the last one", async () => {

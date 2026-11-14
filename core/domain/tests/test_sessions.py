@@ -686,29 +686,9 @@ def test_the_trace_of_runs_that_did_nothing_yet_is_empty(world):
     assert d.changes == [] and d.skills == [] and d.context is None and d.access is None
 
 
-def test_the_trace_says_where_the_session_works(world, tmp_path):
-    import subprocess
-
-    def git(where, *cmd):
-        subprocess.run(["git", "-C", str(where), *cmd], check=True)
-
-    repo = tmp_path / "proj"
-    repo.mkdir()
-    git(repo, "init", "-q", "-b", "feature")  # a branch with no commit yet
-    git(repo, "remote", "add", "origin", "https://github.com/acme/shop.git")
-    tell(world, "alpha", "x", Start(cwd=str(repo)))
-    w = world.sessions.trace("alpha").workspace
-    assert (w.repo, w.branch, w.cwd, w.linked) == ("acme/shop", "feature", str(repo), False)
-
-    git(repo, "-c", "user.email=a@b", "-c", "user.name=n", "commit", "-q", "--allow-empty", "-m", "i")
-    wt = tmp_path / "wt"
-    git(repo, "worktree", "add", "-q", str(wt), "-b", "other")
-    tell(world, "gamma", "x", Start(cwd=str(wt)))
-    w = world.sessions.trace("gamma").workspace
-    assert (w.branch, w.linked) == ("other", True)
-
-    tell(world, "beta", "x", Start(cwd="/not/a/repo"))
-    assert world.sessions.trace("beta").workspace.repo == ""
+def test_the_trace_says_the_folder_the_session_works_in_and_asks_nothing_of_it(world):
+    tell(world, "alpha", "x", Start(cwd="/not/a/repo"))
+    assert world.sessions.trace("alpha").cwd == "/not/a/repo"
 
 
 # ---- list: a page, a search, status groups, and how many there are

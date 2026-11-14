@@ -3,7 +3,6 @@ list, tell (its master), note (its journal), sync (the engine's pass over the fi
 issues: its issue groups read on GitHub)."""
 
 import sqlite3
-import subprocess
 import threading
 
 import pytest
@@ -22,7 +21,6 @@ from debussy.board import (
     Facts,
     GroupIssues,
     Issue,
-    IssueGroup,
     MoveView,
     NewBoard,
     NewType,
@@ -31,13 +29,11 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     Synced,
-    clones,
     wire,
 )
-from debussy.board.github import Gh
 from debussy.board.grammar import starter
-from debussy.board.model import IssueProject
 from debussy.board.store import BoardStore
+from debussy.git import IssueProject
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -69,7 +65,7 @@ def test_a_board_asked_for_makes_its_author_born_an_agent_of_the_board_working_i
     prompt = world.sessions.get("author-livraison").messages[0].body
     assert prompt.startswith("Tu crées le board `livraison` (« Livraison ») de l'instance Test : son fichier `boards/livraison.toml`")
     assert "Trois états, la revue exige un diff." in prompt and "debussy board check --file boards/livraison.toml" in prompt
-    assert "git commit" in prompt and "[[states]]" in prompt
+    assert "Commite `boards/" in prompt and "[[states]]" in prompt
     assert "Les icônes : kanban, rocket, " in prompt and "Les couleurs : red, orange, " in prompt  # its look, to tell it apart
     assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until the session writes it
 
@@ -366,7 +362,7 @@ def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     assert "--card-type work" in o.brief
     assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
     world.remote("acme/produit")
-    where = world.boards.clone("auto").path
+    where = world.clone("auto").path
     assert world.boards.workdir("auto") == where
     assert world.define("b", TWO) and world.boards.rules("b").cards.orchestration() is None
     assert kind_of(lambda: world.boards.workdir("z")) == (Kind.NOT_FOUND, "UNKNOWN")
@@ -585,8 +581,7 @@ def test_a_board_whose_definition_no_longer_reads_is_still_shown_with_why(world)
 def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_repaired(world):
     world.define("b", TWO)
     world.outdate("b", OLD)
-    for ask in (lambda: world.boards.rules("b"), lambda: world.boards.clone("b")):
-        assert kind_of(ask) == (Kind.REFUSED, "UNREADABLE")
+    assert kind_of(lambda: world.boards.rules("b")) == (Kind.REFUSED, "UNREADABLE")
     with pytest.raises(DomainError) as e:
         world.boards.rules("b")
     assert e.value.why.startswith("le board b ne se lit plus (decisions : ") and "boards/b.toml" in e.value.why and "master" in e.value.why
@@ -613,7 +608,11 @@ def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_
     assert s.session.model == "sonnet"  # Debussy's default: its file's model no longer reads either
     first = s.messages[0].body
     assert f"Le board `b` ne se lit plus : sa définition active ne suit plus la grammaire de Debussy ({problem})" in first
-    assert "## La grammaire d'un board (TOML)" in first and "debussy board check --file boards/b.toml" in first and "git commit" in first
+    assert (
+        "## La grammaire d'un board (TOML)" in first
+        and "debussy board check --file boards/b.toml" in first
+        and "Commite `boards/b.toml` seul" in first
+    )
     assert first.endswith("---\n\nAide-moi à le réparer.")
     world.boards.tell("b", "Et maintenant ?")
     again = world.sessions.get("master-b").messages[-1].body
@@ -979,15 +978,14 @@ def test_a_board_asked_for_with_a_bad_repository_or_a_relative_clone_is_refused(
     assert world.sessions.list().total == 0
 
 
-def test_without_a_path_designated_debussy_clones_the_repository_in_the_instances_runtime(world):
+def test_without_a_path_designated_the_clone_is_in_the_instances_runtime_once_an_agent_makes_it(world):
     world.remote("acme/produit")
     world.define("b", TWO)
     runtime = world.folder.parent / "runtime" / "clones" / "b"
     c = world.boards.get("b").clones[0]
     assert (c.path, c.designated, c.present) == (str(runtime), False, False)
-    c = world.boards.clone("b")
-    assert c.present and (runtime / ".git").is_dir()
-    assert world.boards.clone("b") == c  # already there: nothing to do
+    c = world.clone("b")
+    assert c.present and c == world.boards.get("b").clones[0]
 
 
 def test_a_path_designated_is_where_the_clone_is_made_and_undesignated_it_is_debussys_again(world, tmp_path):
@@ -995,7 +993,7 @@ def test_a_path_designated_is_where_the_clone_is_made_and_undesignated_it_is_deb
     world.define("b", TWO)
     c = world.boards.designate("b", str(tmp_path / "ailleurs" / "b"))
     assert (c.path, c.designated, c.present) == (str(tmp_path / "ailleurs" / "b"), True, False)
-    assert world.boards.clone("b").present and (tmp_path / "ailleurs" / "b" / ".git").is_dir()
+    assert world.clone("b").present and (tmp_path / "ailleurs" / "b" / ".git").is_dir()
     assert not world.boards.designate("b", "~/b").path.startswith("~")  # the home, spelled out
     c = world.boards.designate("b", "")
     assert (c.designated, c.path) == (False, str(world.folder.parent / "runtime" / "clones" / "b"))
@@ -1025,23 +1023,20 @@ def test_a_board_shows_a_clone_for_each_of_its_repositories_the_default_one_firs
     assert [(c.repository, c.path) for c in world.boards.get("c").clones] == [("product", str(runtime / "c"))]
 
 
-def test_a_connected_repository_is_cloned_beside_the_default_one(world):
+def test_a_connected_repository_s_clone_is_beside_the_default_one(world):
     world.remote("acme/app")
     world.remote("acme/api")
     world.define("b", APP_API)
     runtime = world.folder.parent / "runtime" / "clones"
-    api = world.boards.clone("b", repository="api")
+    api = world.clone("b", repository="api")
     assert (api.repository, api.path, api.present) == ("api", str(runtime / "b+api"), True) and (runtime / "b+api" / ".git").is_dir()
     assert not (runtime / "b").exists()  # the default repository's clone is its own, made apart
-    app = world.boards.clone("b")
+    app = world.clone("b")
     assert (app.repository, app.path, app.present) == ("app", str(runtime / "b"), True)
-    assert world.boards.clone("b", repository="app") == app  # the default one, by its id
-    assert world.boards.clone("b", repository="api") == api  # already there: nothing to do
 
 
 def test_a_repository_the_board_does_not_have_is_refused(world):
     world.define("b", APP_API)
-    assert kind_of(lambda: world.boards.clone("b", repository="web")) == (Kind.INVALID, "REPOSITORY")
     assert kind_of(lambda: world.boards.designate("b", "/x", repository="web")) == (Kind.INVALID, "REPOSITORY")
 
 
@@ -1098,8 +1093,7 @@ def test_a_group_set_again_takes_its_new_repository_and_keeps_its_place(world):
     assert [(g.id, g.repository) for g in again.groups] == [("one", "api"), ("two", "app")]
 
 
-def test_the_repositories_of_a_board_with_their_clones(world, tmp_path, monkeypatch):
-    monkeypatch.setattr(clones, "origin", lambda path: pytest.fail("reading the repositories asks no origin"))
+def test_the_repositories_of_a_board_with_their_clones(world, tmp_path):
     world.remote("acme/api")
     swapped = TWO + (
         '[[repositories]]\nid = "api"\nrepository = "acme/api"\nrole = "l\'API"\n'
@@ -1112,7 +1106,7 @@ def test_the_repositories_of_a_board_with_their_clones(world, tmp_path, monkeypa
         ("app", "acme/app", "l'app", True, str(runtime / "b"), False),
         ("api", "acme/api", "l'API", False, str(runtime / "b+api"), False),
     ]  # the default one first, whatever its place in the file
-    world.boards.clone("b", repository="api")
+    world.clone("b", repository="api")
     world.boards.designate("b", str(tmp_path / "mine"))
     got = world.boards.repositories("b")
     assert [(r.id, r.path, r.present) for r in got] == [("app", str(tmp_path / "mine"), False), ("api", str(runtime / "b+api"), True)]
@@ -1131,92 +1125,6 @@ def test_the_repositories_of_a_board_that_does_not_read_or_takes_a_model_are_non
     world.outdate("b", OLD)
     assert world.boards.repositories("b") == []  # what the card asks waits for its file to be repaired
     assert world.boards.repositories("poste-instance") == []  # a post's board has no repository (ADR 0051)
-
-
-def test_a_failed_git_clone_of_a_connected_repository_is_refused(world):
-    world.define("b", APP_API)  # acme/api is nowhere
-    assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")
-
-
-def test_a_folder_made_by_debussy_for_another_repository_is_refused_not_used(world):
-    world.remote("acme/app")
-    world.define("b", APP_API)
-    app = world.boards.clone("b")
-    subprocess.run(["git", "-C", app.path, "remote", "set-url", "origin", "https://github.com/acme/autre.git"], check=True)
-    why = kind_of(lambda: world.boards.clone("b"))
-    assert why == (Kind.REFUSED, "CLONE")
-    with pytest.raises(DomainError) as e:
-        world.boards.clone("b")
-    assert "acme/autre" in e.value.why and "acme/app" in e.value.why and app.path in e.value.why
-    world.define(
-        "c", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/app"')
-    )  # the same repository, another way of writing it
-    ok = world.boards.clone("c")
-    subprocess.run(["git", "-C", ok.path, "remote", "set-url", "origin", "git@github.com:Acme/App"], check=True)
-    assert world.boards.clone("c").present  # ssh, no `.git`, another case: the same repository
-
-
-def test_the_origin_is_not_asked_of_a_path_designated_nor_when_the_board_is_read(world, tmp_path, monkeypatch):
-    asked = []
-    origin = clones.origin
-
-    def counted(path):
-        asked.append(path)
-        return origin(path)
-
-    monkeypatch.setattr(clones, "origin", counted)
-    world.remote("acme/app")
-    world.define("b", APP_API)
-    mine = tmp_path / "mine"
-    subprocess.run(["git", "clone", "-q", str(world.remotes / "acme" / "app"), str(mine)], check=True)
-    subprocess.run(["git", "-C", str(mine), "remote", "set-url", "origin", "https://github.com/someone/fork.git"], check=True)
-    world.boards.designate("b", str(mine))
-    assert world.boards.clone("b").present  # a human's clone, a fork: accepted
-    assert asked == []  # a path designated is not asked
-    api = world.folder.parent / "runtime" / "clones" / "b+api"  # a folder Debussy made, a clone of another repository
-    api.mkdir(parents=True)
-    subprocess.run(["git", "-C", str(api), "init", "-q"], check=True)
-    subprocess.run(["git", "-C", str(api), "remote", "add", "origin", "https://github.com/acme/autre.git"], check=True)
-    assert clones.origin(api) == "acme/autre"
-    asked.clear()
-    assert clones_of(world, "b")["api"].present and world.boards.workdir("b") == str(mine)  # reading says nothing of it
-    assert asked == []
-    assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")  # cloning does
-    assert asked == [api]
-
-
-@pytest.mark.parametrize(
-    ("url", "named"),
-    [
-        ("https://github.com/acme/app.git", "acme/app"),
-        ("https://github.com/acme/app", "acme/app"),
-        ("https://user:tok@github.com/acme/app.git", "acme/app"),
-        ("git@github.com:acme/app.git", "acme/app"),
-        ("ssh://git@github.com/acme/app.git", "acme/app"),
-        ("https://github.com/acme/app/", "acme/app"),
-        ("https://github.com/acme/app.v2.git", "acme/app.v2"),
-        ("/srv/remotes/acme/app", ""),
-        ("https://gitlab.com/acme/app.git", ""),
-        ("", ""),
-    ],
-)
-def test_the_repository_an_origin_names_is_read_from_its_url(tmp_path, url, named):
-    git = ["git", "-C", str(tmp_path)]
-    subprocess.run([*git, "init", "-q"], check=True)
-    if url:
-        subprocess.run([*git, "remote", "add", "origin", url], check=True)
-    assert clones.origin(tmp_path) == named
-
-
-def test_the_origin_of_a_folder_that_is_no_clone_is_nothing(tmp_path):
-    assert clones.origin(tmp_path / "absent") == ""
-
-
-def test_the_origin_of_a_local_path_is_not_a_refusal(world):
-    world.remote("acme/app")
-    world.define("b", APP_API)
-    world.boards.clone("b")
-    assert world.boards.clone("b").present  # the test's remote is a path: not a GitHub address, nothing to compare
 
 
 def test_designating_a_path_for_a_repository_leaves_the_default_one_alone(world, tmp_path):
@@ -1248,32 +1156,19 @@ def test_workdir_stays_the_default_repositorys_clone(world):
     world.define("b", APP_API)
     inst = str(world.folder.parent)
     assert world.boards.workdir("b") == inst  # no clone yet: the instance's repository
-    world.boards.clone("b", repository="api")
+    world.clone("b", repository="api")
     assert world.boards.workdir("b") == inst  # a connected clone is not where the cards' sessions work
-    app = world.boards.clone("b")
+    app = world.clone("b")
     assert world.boards.workdir("b") == app.path == str(world.folder.parent / "runtime" / "clones" / "b")
 
 
-def test_a_clone_is_refused_when_git_fails_and_not_found_without_a_repository_or_a_place(world, tmp_path):
+def test_without_an_instance_a_clone_is_nowhere_until_a_path_is_designated(world, tmp_path):
     world.define("b", TWO)
-    assert kind_of(lambda: world.boards.clone("b")) == (Kind.REFUSED, "CLONE")  # acme/produit is nowhere
-    assert not world.boards.get("b").clones[0].present
     bare = Boards(world.store._ledger, world.sessions, world.assignments, None)
-    assert kind_of(lambda: bare.clone("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
     product_only = Boards(world.store._ledger, world.sessions, world.assignments, None, product="acme/produit")
-    assert kind_of(lambda: product_only.clone("b")) == (Kind.NOT_FOUND, "NO_INSTANCE")  # nowhere to make it
     assert product_only.get("b").clones[0].path == ""
     bare.designate("b", str(tmp_path / "b"))
     assert bare.get("b").clones[0].path == str(tmp_path / "b")
-
-
-def test_a_boards_clone_is_made_from_github_by_default_and_a_git_that_cannot_run_is_refused(world, monkeypatch, tmp_path):
-    world.define("b", TWO)
-    boards = Boards(world.store._ledger, world.sessions, world.assignments, None, product="acme/produit", clones_at=tmp_path / "clones")
-    monkeypatch.setenv("PATH", "")  # no git to run
-    with pytest.raises(DomainError) as e:
-        boards.clone("b")
-    assert e.value.code == "CLONE" and "git clone https://github.com/acme/produit.git" in e.value.why
 
 
 # ---- issues: its issue groups, read on GitHub (played by the world, `gh` by a script)
@@ -1374,66 +1269,6 @@ def test_issues_are_refused_for_a_group_the_board_lacks_without_a_repository_or_
     assert kind_of(lambda: world.boards.issues("b")) == (Kind.REFUSED, "GITHUB")
 
 
-def fake_gh(tmp_path, said="[]", code=0, err=""):
-    """A `gh` that writes the arguments it was given, one a line, says `said` (and `err` on its errors) and exits `code`."""
-    (tmp_path / "said").write_text(said)
-    (tmp_path / "err").write_text(err)
-    gh = tmp_path / "gh"
-    gh.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{tmp_path}/args"\ncat "{tmp_path}/said"\ncat "{tmp_path}/err" >&2\nexit {code}\n')
-    gh.chmod(0o755)
-    return str(gh)
-
-
-def test_gh_is_asked_for_a_groups_issues_and_what_it_says_is_read(tmp_path):
-    said = (
-        '[{"number": 12, "title": " Le tableau ", "body": "Une page.", "url": "https://github.com/acme/app/issues/12", "state": "OPEN",'
-        ' "assignees": [{"login": "octocat"}, {"name": "sans login"}], "milestone": {"title": "v5"}, "labels": [{"name": "ui"}],'
-        ' "updatedAt": "2026-11-01T10:00:00Z",'
-        ' "projectItems": [{"status": {"name": "In progress"}, "title": "Roadmap"}, {"status": null, "title": "Autre"}, "odd"]},'
-        ' {"number": 3, "milestone": null, "labels": "odd"}, {"title": "sans numéro"}]'
-    )
-    gh = Gh(fake_gh(tmp_path, said))
-    first, second = gh.issues("acme/app", IssueGroup("b", "b", "all", "@me", "v5"))
-    assert first == Issue(
-        12,
-        "Le tableau",
-        "https://github.com/acme/app/issues/12",
-        "Une page.",
-        "open",
-        ("octocat",),
-        "v5",
-        ("ui",),
-        "2026-11-01T10:00:00Z",
-        (IssueProject("Roadmap", "In progress"), IssueProject("Autre")),
-    )
-    assert second == Issue(3, "")
-    args = (tmp_path / "args").read_text().splitlines()
-    assert args[:8] == ["issue", "list", "--repo", "acme/app", "--state", "all", "--limit", "100"]
-    assert (
-        args[-4:] == ["--assignee", "@me", "--milestone", "v5"]
-        and "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems" in args
-    )
-    gh.issues("acme/app", IssueGroup("b", "b"))
-    assert "--assignee" not in (tmp_path / "args").read_text() and Gh(fake_gh(tmp_path, "")).issues("a/b", IssueGroup("b", "b")) == ()
-
-
-def test_a_gh_that_fails_is_refused_with_what_it_said_and_one_that_cannot_run_is_not_found(tmp_path):
-    group = IssueGroup("b", "b")
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, code=1, err="To get started with GitHub CLI, please run:  gh auth login\n")).issues("acme/app", group)
-    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "GITHUB")
-    assert e.value.why == "gh issue list --repo acme/app : To get started with GitHub CLI, please run:  gh auth login"
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, said="", code=4)).issues("acme/app", group)
-    assert e.value.why.endswith(": code 4")
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, said="pas du json")).issues("acme/app", group)
-    assert (e.value.kind, e.value.why) == (Kind.REFUSED, "gh issue list --repo acme/app : une réponse illisible")
-    with pytest.raises(DomainError) as e:
-        Gh(str(tmp_path / "nowhere")).issues("acme/app", group)
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
-
-
 def test_a_pull_request_of_github_is_told_from_any_other_address(world):
     assert world.boards.is_pull("https://github.com/acme/app/pull/12/files")
     assert not any(
@@ -1442,34 +1277,21 @@ def test_a_pull_request_of_github_is_told_from_any_other_address(world):
     )
 
 
-def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tmp_path):
+def test_a_state_github_cannot_give_is_no_error_for_the_board(world):
     url = "https://github.com/acme/app/pull/12"
-    gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
-    assert gh.pull(url) == Pull("merged", "Le tableau")
-    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title"]
-    assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
-    assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
-    assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
-
-
-def test_gh_is_not_asked_about_an_address_that_is_not_a_pull_request_of_github(tmp_path):
-    gh = Gh(fake_gh(tmp_path, '{"state": "OPEN"}'))
-    for url in ["https://example.org/a/b/pull/1", "https://github.com/acme/app/issues/1", "http://github.com/a/b/pull/1", "-h"]:
-        assert gh.pull(url) is None
-    assert not (tmp_path / "args").exists()
-
-
-def test_a_gh_that_fails_on_a_pull_request_is_refused_and_the_board_says_nothing_of_it(world, tmp_path):
-    url = "https://github.com/acme/app/pull/12"
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, said="pas du json")).pull(url)
-    assert (e.value.kind, e.value.why) == (Kind.REFUSED, f"gh pr view {url} : une réponse illisible")
-    with pytest.raises(DomainError):
-        Gh(str(tmp_path / "nowhere")).pull(url)
     world.on_pulls[url] = Pull("open", "t")
     assert world.boards.pull(url) == Pull("open", "t")
     world.github_down = "gh auth login"
     assert world.boards.pull(url) is None  # a state GitHub cannot give is no error: a link without a state
+
+
+def fake_gh(tmp_path, said="[]"):
+    """A `gh` that says `said`."""
+    (tmp_path / "said").write_text(said)
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\ncat "{tmp_path}/said"\n')
+    gh.chmod(0o755)
+    return str(gh)
 
 
 def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
@@ -1622,7 +1444,6 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
         ("a", "/srv/a"),
         ("later", "/srv/later"),
     ]  # left as it was
-    world.remote("acme/produit")
     asked = []
 
     def github(repo, group):
@@ -1636,7 +1457,6 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
         None,
         product="acme/produit",
         clones_at=tmp_path / "runtime" / "clones",
-        remote=lambda repo: str(world.remotes / repo),
         github=github,
     )
     a, b = boards.get("a"), boards.get("b")
@@ -1645,8 +1465,6 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
     assert [g.id for g in a.board.issues] == ["ouvertes"]
     assert boards.issues("a").repository == "acme/produit" and asked == [("acme/produit", "ouvertes")]
     assert boards.designate("b", "").designated is False
-    cloned = boards.clone("b")  # made where it was going to be, the default repository's folder
-    assert cloned.present and (tmp_path / "runtime" / "clones" / "b" / ".git").is_dir()
     assert BoardStore(ledger).clone("later") == "/srv/later"  # designated before its board existed: still there for it
 
 

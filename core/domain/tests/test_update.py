@@ -13,7 +13,7 @@ from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.kernel.instance import FILE, debussy_version, read, tagged
 from debussy.kernel.settings import Settings
 
-LS_REMOTE = "aaa\trefs/tags/v0.0.0\nbbb\trefs/tags/v0.2.0\nccc\trefs/tags/v0.10.0\nddd\trefs/tags/v0.1.0\neee\trefs/tags/nightly\nfff\trefs/tags/v1.0.0-rc1\n"
+TAGS = ["v0.0.0", "v0.2.0", "v0.10.0", "v0.1.0", "nightly", "v1.0.0-rc1"]  # what Debussy's repository publishes, as `git.tags` names them
 
 
 def updates(tags, running="0.1.0"):
@@ -23,7 +23,7 @@ def updates(tags, running="0.1.0"):
 
 
 def test_versions_above_the_running_one_oldest_first_compared_as_numbers():
-    c = updates(update.parse_tags(LS_REMOTE)).check()
+    c = updates(update.versions(TAGS)).check()
     assert (c.by, c.running, c.latest, c.behind) == ("tag", "0.1.0", "0.10.0", ["0.2.0", "0.10.0"])
     assert (c.source, c.checked_at, c.up_to_date) == ("https://example.org/debussy.git", "2026-11-08T10:00:00Z", False)
 
@@ -38,15 +38,15 @@ def test_nothing_published_yet():
     assert (c.latest, c.behind, c.up_to_date) == (None, [], True)
 
 
-def test_parse_tags_keeps_only_releases():
-    assert update.parse_tags(LS_REMOTE) == ["0.0.0", "0.2.0", "0.10.0", "0.1.0"]
+def test_the_versions_are_the_tags_of_releases_only():
+    assert update.versions(TAGS) == ["0.0.0", "0.2.0", "0.10.0", "0.1.0"]
 
 
 NIGHTLIES = ["0.1.0", "0.2.0-nightly.1", "0.2.0-nightly.10", "0.2.0-nightly.2", "0.2.0", "0.3.0-nightly.1"]
 
 
-def test_parse_tags_keeps_the_nightlies_too():
-    assert update.parse_tags("a\trefs/tags/v0.2.0-nightly.3\nb\trefs/tags/v0.2.0-beta.1\n") == ["0.2.0-nightly.3"]
+def test_the_versions_are_the_nightlies_too():
+    assert update.versions(["v0.2.0-nightly.3", "v0.2.0-beta.1"]) == ["0.2.0-nightly.3"]
 
 
 def test_a_nightly_sits_below_its_version_above_the_one_before():
@@ -73,16 +73,10 @@ def test_a_package_version_as_its_tag_says_it():
     assert (tagged("0.2.0.dev3"), tagged("0.2.0")) == ("0.2.0-nightly.3", "0.2.0")
 
 
-def test_remote_tags_asks_git_for_the_tags_only(monkeypatch):
-    seen = []
-
-    def run(argv, **kw):
-        seen.append((argv, kw["timeout"]))
-        return subprocess.CompletedProcess(argv, 0, stdout=LS_REMOTE, stderr="")
-
-    monkeypatch.setattr(subprocess, "run", run)
+def test_remote_tags_are_the_versions_among_the_tags_git_names(monkeypatch):
+    lines = "".join(f"x\trefs/tags/{t}\n" for t in TAGS)
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout=lines, stderr=""))
     assert update.remote_tags("u") == ["0.0.0", "0.2.0", "0.10.0", "0.1.0"]
-    assert seen == [(["git", "ls-remote", "--tags", "--refs", "u"], update.TIMEOUT)]
 
 
 @pytest.mark.parametrize(
@@ -197,16 +191,6 @@ def test_a_dev_instance_without_a_branch_to_follow_or_a_checkout_says_why(checko
     with pytest.raises(DomainError) as e:
         Updates(commits(None)).check()
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_CHECKOUT")
-
-
-def test_git_that_does_not_run_is_not_found(monkeypatch, tmp_path):
-    def run(argv, **kw):
-        raise subprocess.TimeoutExpired("git", 20)
-
-    monkeypatch.setattr(subprocess, "run", run)
-    with pytest.raises(DomainError) as e:
-        update.run_git(tmp_path, "fetch")
-    assert e.value.code == "UPSTREAM"
 
 
 def test_about_says_which_commit_runs_when_debussy_runs_from_a_checkout(world, checkout, tmp_path):

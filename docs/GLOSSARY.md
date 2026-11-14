@@ -109,8 +109,17 @@ _Avoid_: Snapshot, dev version, release candidate
 
 **Product**:
 The repository an instance moves forward (`owner/name`, `product` in its `debussy.toml`): what its sessions work on and deliver to.
-One per instance. It is not the instance's own repository, which holds its definition and configuration.
+One per instance. It is not the instance's own repository, which holds its definition and configuration. Debussy does not check
+that it answers: an agent that clones it finds out (ADR 0063).
 _Avoid_: Target, project, codebase
+
+**Git**:
+The module of the core that holds what Debussy still asks of git and GitHub itself, and nothing else of the core runs `git` or `gh`
+(ADR 0063): the issues of a repository a card is armed from and the state of a pull request a link shows (`gh`), what a branch
+changed (its diff, which the Director reads and comments), Debussy's own versions (its repository's tags, its checkout) and the root
+of the tree `debussy test` runs in. The rest is an agent's: it clones, branches, commits, pushes, opens its pull requests, and
+declares what Debussy needs of it (a capture's commit). A module, not a brick: it names none and has no table.
+_Avoid_: VCS, forge
 
 **Account**:
 The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
@@ -305,7 +314,7 @@ French: *consigne*.
 _Avoid_: Prompt, rule
 
 **Pointer**:
-A line of an opening or a living message that tells where to read, not what to do (`Relis-la : debussy card show --id n`, `gh issue view`).
+A line of an opening or a living message that tells where to read, not what to do (`Relis-la : debussy card show --id n`, an issue's address). Never a git or gh command: git is the agents' (ADR 0063).
 It stays in the core, in a closed list that only shrinks (`IN_RUN`, a guard of the stack). French: *pointeur*.
 _Avoid_: Instruction, link (a session's)
 
@@ -483,7 +492,7 @@ its state (`<runtime>/media/cards/<id>/`). A **deposit** is two lines written at
 event (its type, its place), and a row of the table `artifacts`, the thing (its file or address, its token, what its form carries, its
 commit, whether it was pruned), kept by the module Artefact, known by its owner and that place. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
-**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (screenshots, each said by its key and its side; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files), except for captures, whose version is a commit of the card's branch (see *Captures*);
+**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (screenshots, each said by its key and its side; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files), except for captures, whose version is the commit its manifest declares (see *Captures*);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*, *dépôt* (said of an
 artifact; a board's *dépôt* is a Repository).
@@ -515,9 +524,9 @@ An artifact type whose form is `captures` (ADR 0033, D2 to D4): a deposit is a *
 **shot** per image, each with its **key** (one word: what is shown), its **description** (one line) and its **side** (`before` or `after`),
 all three required; its **config** (one value per axis), its `expect` (what to see on it) and its **ref** (the commit or branch it was
 taken from, a label) are optional. The **axes** are declared by the board, on the artifact (the core knows none); there is no proof plan
-in the manifest: the keys are born of the shots. The **version** of a captures type is the **commit** at the head of the card's branch
-when the shots are deposited: two deposits at the same commit are one version, a new commit opens a new one, and a decision on the type
-closes it (a deposit with no known commit is refused). The brick pairs, in each version, the last shot of each (key, config, side) and
+in the manifest: the keys are born of the shots. The **version** of a captures type is the **commit** the manifest declares (`commit`,
+declared by whoever deposits, never read: ADR 0063): two deposits at the same commit are one version, a new commit opens a new one, and
+a decision on the type closes it (a deposit that declares none is a version of its own). The brick pairs, in each version, the last shot of each (key, config, side) and
 says what is missing; the console compares the same key, config and side of two commits, or sweeps a curtain between a pair's two sides.
 A **feedback** (*retour*), a line of the journal of the core's kind `comment`, is made on one capture (so at its commit) and told to the
 orchestrator; it is a text, a verdict (`validated`, the Director's alone, for the capture's key and config at that commit), or both,
@@ -706,8 +715,9 @@ _Avoid_: Import, sync, Go, launch
 
 **Clone**:
 A git copy of one of a board's repositories on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a
-path of that machine, kept in the ledger by repository, not in the board's file), or made by Debussy in the instance's runtime:
-`<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0056).
+path of that machine, kept in the ledger by repository, not in the board's file), or in the instance's runtime:
+`<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0056). An agent makes
+it there; Debussy says where it is and whether its folder is there, and clones nothing (ADR 0063).
 French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
 

@@ -617,6 +617,21 @@ def test_listeners_finds_the_process_that_listens_on_a_port():
         assert os.getpid() in stack.listeners(sock.getsockname()[1])
 
 
+def test_a_descriptor_that_closes_during_the_scan_does_not_hide_the_others_of_its_process(tmp_path):
+    proc = tmp_path / "proc"
+    (proc / "net").mkdir(parents=True)
+    header = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+    (proc / "net" / "tcp").write_text(
+        header + "   0: 0100007F:0BB8 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 123\n"
+    )
+    fds = proc / "30" / "fd"
+    fds.mkdir(parents=True)
+    (fds / "0").write_text("")  # no link any more: what a descriptor closed between the listing and its reading looks like
+    (fds / "1").symlink_to("socket:[123]")
+    (proc / "31").mkdir()  # a process whose descriptors cannot be read
+    assert stack.listeners(3000, proc) == [30]
+
+
 def test_nobody_is_found_on_a_port_nothing_listens_on():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))

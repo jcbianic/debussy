@@ -2,14 +2,13 @@
 from the name, version 0.1.0), a `boards/meta.toml` (the board of the instance itself, meta.toml here, unless one is there) and, unless one is there, a `.gitignore` that keeps `.env.local` and the Claude Code folder out of git (appended to the one there), a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
 tag). Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
-already. The folder becomes a git repository when it is not in one and was new or empty, or when the caller says so. No ledger
+already. It writes files only: making the folder a repository is whoever creates the instance's, not Debussy's. No ledger
 (where a dev instance is marked so: `Keeper.set_dev`)."""
 
 from __future__ import annotations
 
 import json
 import re
-import subprocess
 import unicodedata
 from pathlib import Path
 
@@ -54,10 +53,8 @@ def init(
     upstream: str,
     home: Path | None = None,
     dev: bool = False,
-    git_init: bool = False,
 ) -> Created:
-    """The instance's files in `folder`; `home`: Debussy's checkout (None when installed); `git_init`: make a folder that already
-    holds files a repository too (a new or empty one always is, unless it is in one)."""
+    """The instance's files in `folder`; `home`: Debussy's checkout (None when installed)."""
     if in_checkout(folder, home):
         raise invalid(
             "IN_CHECKOUT", f"{folder} est dans le checkout de Debussy, qui ne tient aucune instance : créez-la dans un dossier à part"
@@ -65,7 +62,6 @@ def init(
     if dev and home is None:
         raise not_found("NO_CHECKOUT", "ce Debussy est installé, pas tiré d'un checkout : une instance de dev tourne depuis un checkout")
     checkout = home if dev else None
-    fresh = not entries(folder)
     if (folder / FILE).exists():
         raise refused("EXISTS", f"{folder / FILE} : une instance y est déjà définie")
     if not (id_ := slug(name)):
@@ -91,7 +87,7 @@ def init(
             how = f"The instance runs Debussy {debussy}: `uv sync`, then `uv run debussy start`. Updating Debussy moves the tag below."
         else:
             source = f"{{ path = {q(str(checkout / 'core' / 'cli'))}, editable = true }}"
-            how = f"A dev instance: it runs Debussy from its checkout, {checkout}; `git pull` there updates it, with no tag."
+            how = f"A dev instance: it runs Debussy from its checkout, {checkout}; `debussy update apply` pulls it, with no tag."
         (folder / "pyproject.toml").write_text(
             f"# {how}\n"
             f'[project]\nname = {q(id_)}\nversion = {q(FIRST_VERSION)}\nrequires-python = ">=3.14"\ndependencies = ["debussy-cli"]\n\n'
@@ -109,8 +105,4 @@ def init(
             + "\n"
         )
         files.append(".gitignore")
-    in_repo = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True, check=False).returncode == 0
-    if not in_repo and (fresh or git_init):
-        subprocess.run(["git", "init", "-q", str(folder)], check=True)
-        files.append(".git")
     return Created(instance=read(folder), files=files)

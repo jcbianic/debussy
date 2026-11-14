@@ -19,7 +19,6 @@ gateway, `debussy.build`, `debussy.schema`):
     keeper.state(); keeper.start(text, caller); keeper.restart(caller)
                                               # the instance's subjects (assignments of role `instance`, under its master), the restart (`<runtime>/RESTART`);
                                               # the state also says what waits for the Director (`attention`)
-    keeper.product()                          # whether the Product answers, checked now
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
@@ -29,15 +28,15 @@ gateway, `debussy.build`, `debussy.schema`):
     chosen_shortcuts(definition)              # what `keeper.shortcuts()` says, without a ledger
     Cycle(runtime)                            # the restart and update cycle `debussy start` and the Upkeep share, which owns its files
                                               # (RESTART, UPDATE, RESTARTED): ask, take, fail, settle, and `phase()`, which the state carries
-    create(folder, name, product, settings, dev=False, git_init=False)
+    create(folder, name, product, settings, dev=False)
                                               # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy (with `dev`,
-                                              # its checkout; the mode is then said to the new instance's ledger), a repository
-                                              # (a new or empty folder; else if `git_init`); `entries(folder)` counts what it holds,
+                                              # its checkout; the mode is then said to the new instance's ledger), files only;
+                                              # `entries(folder)` counts what it holds,
                                               # `inside_checkout(folder, settings)` says where `create` refuses
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
 
 Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), update.py (the versions: tags of Debussy's repository, or commits of its
-checkout), product.py (the Product answers or not), shortcuts.py (the console's shortcuts the instance chooses: their grammar, their tables), cycle.py (the restart and update cycle: its files and their order), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
+checkout), shortcuts.py (the console's shortcuts the instance chooses: their grammar, their tables), cycle.py (the restart and update cycle: its files and their order), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
 Director, pure), store.py (its mode on this machine, in the ledger), service.py (`Keeper`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
@@ -48,8 +47,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from debussy.agent import Assignments
+from debussy.git import run as run_git
 from debussy.instance.cycle import Cycle, Phase
-from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
@@ -57,7 +56,7 @@ from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, chosen_shortcuts
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.store import SCHEMA_V1, read_runs_from
-from debussy.instance.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags, run_git
+from debussy.instance.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags
 from debussy.instance.upkeep import (
     FUNCTIONS,
     Restart,
@@ -84,7 +83,6 @@ def wire(
     *,
     tags: Callable[[str], Iterable[str]] = remote_tags,
     git: Callable[..., str] = run_git,
-    ls: Callable[[str], str] = remote_head,
     clock: Callable[[], str] = now,
     running: str = "",
     queue_held: Callable[[], str] = lambda: "",
@@ -92,7 +90,7 @@ def wire(
 ) -> Keeper:
     """The instance's module on the ledger (its mode on this machine) and the settings: its definition, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a
-    dev instance the commits to take; `ls` asks the Product for its head), the instance's sessions and assignments. `running`: the version
+    dev instance the commits to take), the instance's sessions and assignments. `running`: the version
     updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version);
     `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it (the instance's page says it);
     `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired."""
@@ -110,7 +108,6 @@ def wire(
         upkeep,
         runtime=settings.runtime,
         claude_dir=settings.claude_dir,
-        ls=ls,
         git=git,
         clock=clock,
         extensions=extensions,
@@ -122,14 +119,11 @@ def runs_from(settings: Settings) -> Path | None:
     return None if settings.instance is None else read_runs_from(settings.ledger)
 
 
-def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, git_init: bool = False) -> Created:
-    """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout, and a
-    repository when the folder was new or empty, or `git_init`. Refused in Debussy's checkout (INVALID `IN_CHECKOUT`); a dev
+def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False) -> Created:
+    """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout. Refused in Debussy's checkout (INVALID `IN_CHECKOUT`); a dev
     instance needs one (NOT_FOUND `NO_CHECKOUT`). It writes files only: that it runs here as a dev instance is said to its ledger
     (`Keeper.set_dev`), which `debussy.schema` opens."""
-    return _init(
-        folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev, git_init=git_init
-    )
+    return _init(folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev)
 
 
 def inside_checkout(folder: Path, settings: Settings) -> bool:
@@ -138,7 +132,7 @@ def inside_checkout(folder: Path, settings: Settings) -> bool:
 
 
 def entries(folder: Path) -> int:
-    """How many entries a folder holds (0 when it does not exist): what a caller asks before offering `git_init`."""
+    """How many entries a folder holds (0 when it does not exist): what a caller asks before creating an instance there."""
     return _entries(folder)
 
 
@@ -152,7 +146,6 @@ __all__ = [
     "Cycle",
     "Keeper",
     "Phase",
-    "ProductCheck",
     "Restart",
     "Shortcuts",
     "UpdateCheck",

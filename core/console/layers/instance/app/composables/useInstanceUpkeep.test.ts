@@ -71,7 +71,6 @@ test("a restart the gateway refuses says why under the restart alone", async () 
   const { result, unmount } = await open();
   assert.equal(await result.restart(), false);
   assert.equal(result.restartFailure.value, "déjà en cours");
-  assert.equal(result.productFailure.value, "");
   assert.equal(result.startFailure.value, "");
   assert.equal(result.transition.value, null);
   await unmount();

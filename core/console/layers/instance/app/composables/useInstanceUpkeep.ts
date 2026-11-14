@@ -1,6 +1,6 @@
 // The instance's upkeep, for its page: what the gateway says of it (read again and again: its sessions, its definition, the restart,
 // the pause, and what waits for the Director), and the acts: start a session of the instance (the page then opens it), restart Debussy,
-// check the Product, change its icon. The update is asked from useInstanceUpdate, which owns it (the header's pill asks it too). A
+// change its icon. The update is asked from useInstanceUpdate, which owns it (the header's pill asks it too). A
 // restart or an update is followed (`transition`, shared): asked, going, then down while the gateway and the console no longer answer
 // (the reads fail, silently), then back once the phase is done: what runs is read again, its name and version may have changed.
 import { nextInstanceTransition } from "../utils/instance";
@@ -29,8 +29,6 @@ export function useInstanceUpkeep() {
     transition.value = { kind: "restart", phase: "asked" };   // followed from the ask: the next read may find the gateway already down
     await poll();
   });
-  const look = useAct();
-  const checkProduct = () => look.run(async () => { await api.product(); await poll(); });
   const stamp = useInstanceIconStamp();
   const drawing = useAct();
   const setIcon = (image: Blob) => drawing.run(async () => { await api.setIcon(image); stamp.value++; await poll(); });
@@ -41,7 +39,6 @@ export function useInstanceUpkeep() {
     ready, upkeep, transition, dismiss: () => { transition.value = null; },
     draft, start, starting: opening.busy, startFailure: opening.failure,
     restart, restarting: again.busy, restartFailure: again.failure,
-    checkProduct, checkingProduct: look.busy, productFailure: look.failure,
     setIcon, settingIcon: drawing.busy, iconFailure: drawing.failure,
   };
 }

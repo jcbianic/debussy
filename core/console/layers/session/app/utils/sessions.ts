@@ -12,7 +12,6 @@ export type ToolView = Schemas["ToolView"];
 export type RunView = Schemas["RunView"];
 export type MessageView = Schemas["MessageView"];
 export type AttachmentView = Schemas["AttachmentView"];
-export type WorkspaceView = Schemas["WorkspaceView"];
 export type ChangeView = Schemas["ChangeView"];
 export type SkillView = Schemas["SkillView"];
 export type ConnectorView = Schemas["ConnectorView"];

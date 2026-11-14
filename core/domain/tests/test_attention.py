@@ -1,5 +1,5 @@
-"""What waits for the Director about the instance (`debussy.instance`, attention.py, through `Keeper.state`), whether the Product
-answers (`Keeper.product`, product.py) and the instance's icon (`Keeper.icon`)."""
+"""What waits for the Director about the instance (`debussy.instance`, attention.py, through `Keeper.state`) and the instance's
+icon (`Keeper.icon`)."""
 
 from pathlib import Path
 
@@ -8,10 +8,9 @@ import pytest
 from debussy.agent import Unfilled
 from debussy.instance.attention import attention
 from debussy.instance.cycle import Cycle, Phase
-from debussy.instance.product import remote_head, url
 from debussy.instance.update import UpdateCheck
 from debussy.kernel.caller import DIRECTOR
-from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.settings import Settings
 from debussy.queue import Pressure
@@ -111,19 +110,15 @@ def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo,
     world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
     world.agent.finish(world.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w", model="sonnet"))).run, cost=1.5)
     world.sessions.sweep()
-    world.product_down = "remote: Repository not found."
-    k.product()
     (demo / FILE).write_text(TOML.replace("Démo", "Démo II"))
     got = [(a.kind, a.tone, a.act) for a in k.state().attention]
     assert got == [
         ("budget", "warn", ""),
-        ("unreachable", "warn", "check"),
         ("behind", "warn", "update"),
         ("changed", "info", "restart"),
         ("no_session", "info", "start"),
     ]
     by = {a.kind: a for a in k.state().attention}
-    assert by["unreachable"].text == "Le Product acme/app ne répond pas" and by["unreachable"].detail == "remote: Repository not found."
     assert (by["behind"].text, by["behind"].detail) == ("Debussy 0.2.0 est publié", "1 version au-dessus de 0.0.0")
     assert by["changed"].detail == "name : Démo → Démo II"
     (demo / FILE).write_text("[instance]\n")  # the file does not read: the session can fix it
@@ -165,7 +160,6 @@ def test_a_dev_instance_is_behind_by_commits():
         budget_recomputed=False,
         queue_held="",
         update=u,
-        product=None,
     )[:1]
     assert (a.kind, a.text, a.detail, a.act) == ("behind", "2 commits de Debussy à tirer sur origin/v5", "dernier : c3", "update")
 
@@ -216,33 +210,12 @@ def test_a_failed_or_lost_session_of_the_instance_waits(world, demo, tmp_path):
     assert k.state().attention[0].text == f"La session de l'instance {told.name} a été perdue (son processus a disparu)"
 
 
-def test_an_instance_without_a_product_says_so_and_cannot_check_it(world, tmp_path):
+def test_an_instance_without_a_product_says_so(world, tmp_path):
     folder = tmp_path / "bare"
     folder.mkdir()
     (folder / FILE).write_text('[instance]\nid = "b"\nname = "B"\nversion = "0.1.0"\n')
     k = keeper(world, folder, tmp_path)
     assert (k.state().attention[0].kind, k.state().attention[0].act) == ("no_product", "start")
-    with pytest.raises(DomainError) as e:
-        k.product()
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_PRODUCT")
-
-
-def test_the_product_check_is_kept_and_a_check_of_another_product_is_not_used(world, demo, tmp_path):
-    k = keeper(world, demo, tmp_path)
-    assert k.state().product is None  # nothing touches the network until asked
-    p = k.product()
-    assert (p.product, p.reachable, p.why, p.checked_at) == ("acme/app", True, "", p.checked_at) and k.state().product == p
-    world.product_down = "fatal: could not read Username"
-    assert k.product().reachable is False and "unreachable" in kinds(k)
-    (demo / FILE).write_text(TOML.replace("acme/app", "acme/other"))
-    moved = keeper(world, demo, tmp_path)  # restarted on another Product: the former check says nothing of it
-    moved._product = k.state().product
-    assert "unreachable" not in kinds(moved)
-
-
-def test_the_product_is_asked_for_its_head_without_a_prompt(tmp_path):
-    assert url("acme/app") == "https://github.com/acme/app.git"
-    assert remote_head(str(tmp_path / "nowhere")) != ""  # not a repository: git says why
 
 
 def test_the_icon_is_a_file_inside_the_instance_s_folder(world, demo, tmp_path):
@@ -266,11 +239,10 @@ def test_the_icon_is_a_file_inside_the_instance_s_folder(world, demo, tmp_path):
     assert e.value.code == "NO_ICON"
 
 
-def test_bare_there_is_no_product_nor_icon(world):
-    for act in (world.instance.product, world.instance.icon):
-        with pytest.raises(DomainError) as e:
-            act()
-        assert e.value.code == "NO_INSTANCE"
+def test_bare_there_is_no_icon(world):
+    with pytest.raises(DomainError) as e:
+        world.instance.icon()
+    assert e.value.code == "NO_INSTANCE"
 
 
 def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path):
@@ -278,23 +250,6 @@ def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path
     a = keeper(world, demo, tmp_path).about()
     assert a.updatable is False and a.runtime == tmp_path / "state"  # installed
     assert world.instance.about().updatable is False  # bare
-
-
-def test_the_product_answers_when_its_repository_has_a_head(tmp_path, monkeypatch):
-    import subprocess
-
-    repo = tmp_path / "repo"
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "x"], check=True
-    )
-    assert remote_head(str(repo)) == ""
-
-    def boom(*a, **kw):
-        raise OSError("no git here")
-
-    monkeypatch.setattr(subprocess, "run", boom)
-    assert remote_head(str(repo)) == "no git here"
 
 
 def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
@@ -312,7 +267,6 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
         budget_recomputed=False,
         queue_held="",
         update=None,
-        product=None,
         unfilled=unfilled,
     )[-1:]
     assert (a.kind, a.tone, a.text) == ("unfilled", "info", "1 agent sans fichier tenant un poste : générique")
