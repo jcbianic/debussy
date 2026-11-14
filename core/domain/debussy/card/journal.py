@@ -361,6 +361,7 @@ def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) ->
         at=e.at,
         actor=key(e.actor),
         actor_name=shown(e.actor, names),
+        actor_kind=e.actor.kind,
         questions=questions,
         plan=d.plan is not None,
         key=shot.key,

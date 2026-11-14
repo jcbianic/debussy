@@ -379,6 +379,15 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 /* The page of a version of an artifact: its file, with what says it is old, decided or pruned above it. */
 .card-artifact { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
 .card-artifact > .card-doc, .card-artifact > .viewer, .card-artifact > .card-file { align-self: stretch; }
+
+/* The author of a version, in the rail of its page, and the panel that talks to it. */
+.card-author { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.card-author__name { font-weight: 600; overflow-wrap: anywhere; }
+.card-author__hint { font-size: 13px; color: var(--sk-ink2); }
+.card-author-talk { max-width: min(var(--sk-talk-width), 100vw); }
+.card-author-talk__body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.card-author-talk__body .chat { flex: 1; height: auto; min-height: 0; }
+
 /* A card's title in its header, and the pencil that renames it in place. */
 .card-title { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: bottom; }
 .card-title__editor { display: inline-flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
