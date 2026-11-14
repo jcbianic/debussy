@@ -125,7 +125,7 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     made = init(folder, "Acme Shop", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
     i = made.instance
     assert (i.id, i.name, i.version, i.product, i.folder) == ("acme-shop", "Acme Shop", "0.1.0", "acme/shop", folder)
-    assert made.files == ["debussy.toml", "boards/meta.toml", "pyproject.toml", ".git"]
+    assert made.files == ["debussy.toml", "boards/meta.toml", "pyproject.toml", ".gitignore", ".git"]
     pin = tomllib.loads((folder / "pyproject.toml").read_text())
     assert pin["project"]["name"] == "acme-shop" and pin["project"]["dependencies"] == ["debussy-cli"]
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
@@ -144,7 +144,7 @@ def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_
 def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
     (tmp_path / "pyproject.toml").write_text("# mine\n")
     made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
-    assert made.files == ["debussy.toml", "boards/meta.toml"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
+    assert made.files == ["debussy.toml", "boards/meta.toml", ".gitignore"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
     assert made.instance.id == "demo"
     with pytest.raises(DomainError) as e:
         init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
@@ -190,7 +190,7 @@ def test_a_new_or_empty_folder_becomes_a_repository_and_one_that_holds_files_onl
     (tmp_path / "asked").mkdir()
     (tmp_path / "asked" / "a.txt").write_text("x")
     assert init(tmp_path / "asked", "A", "a/b", debussy="0.0.0", upstream="u", git_init=True).files[-1] == ".git"
-    assert entries(tmp_path / "asked") == 5 and entries(tmp_path / "nowhere") == 0
+    assert entries(tmp_path / "asked") == 6 and entries(tmp_path / "nowhere") == 0
 
 
 def test_a_folder_already_in_a_repository_is_not_initialised_again(tmp_path):
@@ -467,3 +467,16 @@ def test_bad_groups_are_invalid_and_say_where(tmp_path, groups):
     with pytest.raises(DomainError) as e:
         read(define(tmp_path, TOML + groups + "\n" if groups.startswith("[") else groups + "\n" + TOML))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "groups" in e.value.why
+
+
+def test_init_keeps_this_machine_s_settings_and_the_claude_login_out_of_git(tmp_path):
+    folder = tmp_path / "acme"
+    made = init(folder, "Acme", "acme/shop", debussy="0.1.0", upstream="https://x/y.git")
+    lines = (folder / ".gitignore").read_text().splitlines()
+    assert ".env.local" in lines and "/.claude-instance/" in lines and ".gitignore" in made.files
+    again = tmp_path / "old"
+    again.mkdir()
+    (again / ".gitignore").write_text("node_modules/\n.env.local\n")
+    init(again, "Old", "acme/shop", debussy="0.1.0", upstream="https://x/y.git")
+    kept = (again / ".gitignore").read_text().splitlines()
+    assert kept.count(".env.local") == 1 and "node_modules/" in kept and "/.claude-instance/" in kept

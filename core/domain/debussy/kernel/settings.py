@@ -8,6 +8,12 @@ DEBUSSY_INSTANCE  the instance's folder, its repository, which holds `debussy.to
 DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. Default: out of the instance's repository, so that no
                   agent working there reaches it by accident (ADR 0015), `$XDG_STATE_HOME/debussy/<id>` (`~/.local/state/debussy/<id>`);
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
+<instance>/.env.local   this machine's settings for the instance, git-ignored (`kernel.instance.read_local`): DEBUSSY_GATEWAY_PORT,
+                  DEBUSSY_CONSOLE_PORT and DEBUSSY_CLAUDE_DIR; the shell's environment comes first, then this file, then
+                  `debussy.toml`, then the defaults. It is merged into `env`, so every command, `debussy start` and the sessions it runs have it
+DEBUSSY_CLAUDE_DIR  Claude Code's folder for this instance (`Settings.claude_dir`), handed to its sessions, its `auth` commands and its quota
+                  probe as CLAUDE_CONFIG_DIR: its login and its transcripts, one account per instance (ADR 0020). Default: `.claude-instance/`
+                  at the instance's root (git-ignored); a relative one is read from there; bare, `<runtime>/.claude-instance`. Never `~/.claude`
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
 <runtime>/director.key, director.login   the Director's credentials, which the gateway asks of whoever reaches it (`director`,
                   `kernel.director`, ADR 0027)
@@ -52,6 +58,8 @@ class Settings:
         here = (cwd or Path.cwd()).resolve()
         folder = Path(named) if named else _instance.find(here)
         inst = _instance.read(folder) if folder else None
+        if folder:
+            env = {**_instance.read_local(folder), **env}  # the shell comes first
         named_runtime = env.get("DEBUSSY_RUNTIME")
         runtime = Path(named_runtime) if named_runtime else default_runtime(home, inst, env, here)
         return cls(home=home, runtime=runtime, env=env, instance=inst)
@@ -60,6 +68,16 @@ class Settings:
     def ledger(self) -> Path:
         """Debussy's one ledger: every brick's tables (see `debussy.schema`)."""
         return self.runtime / "debussy.sqlite"
+
+    @property
+    def claude_dir(self) -> Path:
+        """Claude Code's folder for this instance: DEBUSSY_CLAUDE_DIR (relative: from the instance's root), else `.claude-instance/` at
+        the instance's root, else, bare, `<runtime>/.claude-instance`. Not made here: whoever starts Claude Code makes it."""
+        base = self.instance.folder if self.instance else self.runtime
+        named = self.env.get("DEBUSSY_CLAUDE_DIR")
+        if named:
+            return base / Path(named).expanduser()
+        return base / _instance.CLAUDE_FOLDER
 
     @property
     def logs(self) -> Path:

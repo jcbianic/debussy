@@ -68,6 +68,7 @@ class About(View):
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     instance: Instance | None
     runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
+    claude_dir: Path | None = None  # Claude Code's folder for this instance: its login (one account per instance) and its transcripts
     dev: Path | None = None  # the instance runs on this machine as a dev instance, from this checkout of Debussy (its mode, in the
     # ledger, not in its definition); None: in production
     extensions: tuple[Extension, ...] = ()  # the extensions the instance declares, and how each loaded (loaded, off, absent, failed: why)
@@ -94,6 +95,7 @@ class Keeper:
         upkeep: Upkeep,
         *,
         runtime: Path | None = None,
+        claude_dir: Path | None = None,
         ls: Callable[[str], str] = remote_head,
         git: Callable[..., str] = run_git,
         clock: Callable[[], str] = now,
@@ -102,7 +104,7 @@ class Keeper:
         self._extensions = extensions
         self.definition, self._checkout, self._updates, self._upkeep = definition, checkout, updates, upkeep
         self._store, self._lock = InstanceStore(ledger), ledger.lock
-        self._runtime, self._ls, self._git, self._clock = runtime, ls, git, clock
+        self._runtime, self._claude_dir, self._ls, self._git, self._clock = runtime, claude_dir, ls, git, clock
         self._product: ProductCheck | None = None  # the Product's last check
         self._about: About | None = None  # what runs, read once
 
@@ -114,6 +116,7 @@ class Keeper:
                 commit=head(self._checkout, git=self._git),
                 instance=self.definition,
                 runtime=self._runtime,
+                claude_dir=self._claude_dir,
             )
         return self._about.model_copy(update={"dev": self._dev(), "extensions": self._extensions()})
 

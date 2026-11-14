@@ -13,6 +13,9 @@ operating/PAUSE
 # An instance's data and clones: instance/<id>/data/, instance/<id>/clones/. Never versioned.
 instance/*/data/
 instance/*/clones/
+# An instance's machine-local settings and its Claude Code login (ADR 0020, D11).
+instance/*/.env.local
+instance/*/.claude-instance/
 # Worktrees of work on Debussy itself, kept inside the checkout.
 .worktrees/
 

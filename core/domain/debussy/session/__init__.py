@@ -43,11 +43,9 @@ DEBUSSY_CLAUDE            the `claude` executable (default: claude)
 DEBUSSY_MODEL             the model of a session started without one (default: sonnet)
 DEBUSSY_CAP               the most runs live at once (default: 4)
 DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
-CLAUDE_DIR                Claude Code's own folder, where it keeps transcripts (default: ~/.claude)"""
+DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)"""
 
 from __future__ import annotations
-
-from pathlib import Path
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -106,7 +104,7 @@ def wire(ledger: Ledger, settings: Settings) -> Sessions:
     runner = ClaudeLocal(
         settings.logs,
         claude=env.get("DEBUSSY_CLAUDE", "claude"),
-        claude_dir=Path(env.get("CLAUDE_DIR") or Path.home() / ".claude"),
+        claude_dir=settings.claude_dir,
         permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
     )
     return Sessions(

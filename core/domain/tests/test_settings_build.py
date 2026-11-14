@@ -215,3 +215,47 @@ def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(t
     assert len(told) == 2
     assert any(f"La requête {one}" in body and name != "master-a" for name, body in told)  # the instance's master, a new subject
     assert any(f"La requête {two}" in body and name == "master-a" for name, body in told)
+
+
+def _acme(tmp_path: Path, local: str | None = None, toml_extra: str = "") -> Path:
+    folder = tmp_path / "acme"
+    folder.mkdir()
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "A"\nversion = "0.1.0"\n' + toml_extra)
+    if local is not None:
+        (folder / ".env.local").write_text(local)
+    return folder
+
+
+def test_env_local_gives_this_machine_s_settings_under_the_shell(tmp_path):
+    folder = _acme(tmp_path, "# a comment\nDEBUSSY_GATEWAY_PORT=4001\nexport DEBUSSY_CONSOLE_PORT = '4000'\nDEBUSSY_CAP=9\nnot a line\n")
+    env = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")}).env
+    assert (env["DEBUSSY_GATEWAY_PORT"], env["DEBUSSY_CONSOLE_PORT"]) == ("4001", "4000")
+    assert "DEBUSSY_CAP" not in env  # only the recognised keys are read
+    shell = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_GATEWAY_PORT": "5000"})
+    assert shell.env["DEBUSSY_GATEWAY_PORT"] == "5000"  # the shell comes first
+
+
+def test_without_env_local_the_instance_has_its_own_hidden_claude_folder(tmp_path):
+    folder = _acme(tmp_path)
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
+    assert s.claude_dir == folder / ".claude-instance"
+    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).claude_dir == Path(
+        "/h/runtime/.claude-instance"
+    )  # bare: never ~/.claude
+
+
+def test_env_local_places_the_claude_folder_elsewhere(tmp_path):
+    folder = _acme(tmp_path, "DEBUSSY_CLAUDE_DIR=.other\n")
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
+    assert s.claude_dir == folder / ".other"
+    far = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_CLAUDE_DIR": "/elsewhere"})
+    assert far.claude_dir == Path("/elsewhere")
+
+
+def test_the_instance_says_which_claude_folder_it_runs_under(tmp_path):
+    folder = _acme(tmp_path)
+    s = Settings.from_env(
+        {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
+    )
+    build.init_ledger(s)
+    assert build.build(s).instance.about().claude_dir == folder / ".claude-instance"
