@@ -48,14 +48,15 @@ export function useCardPage(id: Ref<string>) {
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();
-  const timing = computed(() => tab.value === CARD_TIMELINE_TAB);
+  const metricsOpen = ref(false);   // the rail's figures come from the timeline: read once they are asked for, like its tab
+  const timing = computed(() => tab.value === CARD_TIMELINE_TAB || metricsOpen.value);
   const timed = usePolledRead(() => `card-timeline-${id.value}:${timing.value}`, () => (timing.value ? api.timeline(id.value) : Promise.resolve(null)), {
     watch: [id, timing], ms: 10_000, when: () => timing.value && !!data.value && !data.value.card.archived_at,
   });
   const timeline = computed(() => timed.data.value ?? null);
   const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
   const recapped = useCardRecap(id, () => data.value?.recapped_at);   // read once it exists and again when a new one is written
-  const costed = useCardCost(id, timing, () => changes.value);   // the cost beside the timeline: read when the tab opens and when the card moved
+  const costed = useCardCost(id, computed(() => !!data.value), () => changes.value);   // the cost, in the rail and beside the timeline: read when the card moved, never on a tick
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
   /** Told to its orchestrator, its conversation is read again (the first message makes it born: the card is read again, which names it). */
@@ -86,5 +87,5 @@ export function useCardPage(id: Ref<string>) {
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }
