@@ -1,5 +1,9 @@
 # ADR 0060 — L'artefact a sa table : le journal garde l'événement, la table la chose
 
+*Amendé par l'ADR 0062* (son option écartée « un journal générique avec une table de propriétaires ») : c'est la carte de l'ADR 0062 ;
+elle garde les places du journal des cartes et renvoie celui des lanes et des boards à leur besoin. D3 tient : la place d'un artefact
+est celle de sa ligne, désormais dans la table `journal`.
+
 **Statut** : proposé (2026-11-13), cadrage de la carte 50 validé par le Directeur (« Go : on essaie avec une base de données. Ne t'en fais
 pas pour les données en cours »). Le numéro : proposé d'abord en 0058, puis en 0059, il est passé à 0060 quand la carte 51 a pris 0057 et
 0058 (les extensions, la voix) et la carte 88 0059 (la pause d'une carte) sur `v5`. **Amende** l'ADR 0021 (D3 et « Ce que la carte garde, et où »), l'ADR 0024 (D10,

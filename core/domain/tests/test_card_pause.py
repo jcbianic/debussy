@@ -6,7 +6,7 @@ import pytest
 from debussy.board import SetCapacity, SetPause
 from debussy.card import Decide, NewCard, Write
 from debussy.card import model as d
-from debussy.card.model import Entry
+from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Tell
@@ -293,5 +293,5 @@ def test_the_time_a_card_is_put_aside_is_the_directors_wait_in_its_timeline(asid
 
 
 def test_putting_a_card_aside_is_no_intervention_on_its_work():
-    journal = [Entry(1, "t", DIRECTOR, k, id=n) for n, k in enumerate(("created", "state", "paused", "resumed"), 1)]
+    journal = [Entry("card:1", "t", DIRECTOR, k, id=n) for n, k in enumerate(("created", "state", "paused", "resumed"), 1)]
     assert d.interventions(journal) == 0  # his lines of its life, like its archiving: not a correction of its agent (ADR 0042, D9)

@@ -1,11 +1,11 @@
 """store: the Card brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own tables: `cards` and `card_journal` (the append-only journal of each card, each line with its
-data in JSON, an artifact's type and file, a decision's option and note, and the state the card was at). The file's
-machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
+brick's dataclasses. It writes only its own tables: `cards`, and what Card keeps of each beside it (in line, told, watched, paused,
+its routines switched off). A card's journal is the module Journal's table (ADR 0062), written through it; `card_journal`, named by
+the migrations below, is the table it was until SCHEMA_V14 handed its lines over. The file's machinery (WAL, migrations, transactions,
+`:memory:` for a test) is the kernel's `Ledger`.
 
     store.card(12)                         # by its number, or None
-    store.listed(board="self", query="x")  # newest first, a page of them
-    store.lines(board="self", limit=100)   # the last lines of its cards' journals, in order, and whether older ones remain"""
+    store.listed(board="self", query="x")  # newest first, a page of them"""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.card.model import CardEntry, Entry
+from debussy.card.model import CardEntry
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 
@@ -133,6 +133,18 @@ SCHEMA_V13 = """
       SELECT MAX(p.id) FROM card_journal AS p, json_each('[' || COALESCE(json_extract(p.data, '$.lines'), '') || ']') AS x
       WHERE p.kind = 'pruned' AND CAST(p.card_id AS TEXT) = artifacts.owner_ref AND x.value = artifacts.place), 0)
     WHERE owner_kind = 'card';
+"""
+
+# The cards' journals handed to the module Journal's table (ADR 0062): every line copied at its place (`id`), owned by its card (`card`,
+# its number), its data and state as they were; the sequence carried over, so the next place follows the last one ever given; then the
+# table dropped. No line is rewritten: each keeps its place, which artifacts, answers, comments and prunings name.
+SCHEMA_V14 = """
+    INSERT INTO journal (id, owner_kind, owner_ref, at, actor_kind, actor_ref, kind, text, data, state)
+    SELECT id, 'card', CAST(card_id AS TEXT), at, actor_kind, actor_ref, kind, text, data, state FROM card_journal ORDER BY id;
+    INSERT INTO sqlite_sequence (name, seq) SELECT 'journal', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'journal');
+    UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'card_journal'), 0))
+    WHERE name = 'journal';
+    DROP TABLE card_journal;
 """
 
 # What a search looks into: the title and the brief.
@@ -283,25 +295,6 @@ class CardStore:
         else:
             self._db.execute("INSERT OR IGNORE INTO card_routine_off (board, routine, since) VALUES (?, ?, ?)", (board, routine, since))
 
-    def write(self, e: Entry) -> Entry:
-        cur = self._db.execute(
-            "INSERT INTO card_journal (card_id, at, actor_kind, actor_ref, kind, text, data, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (e.card, e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False), e.state),
-        )
-        return replace(e, id=int(cur.lastrowid or 0))
-
-    def journal(self, card: int) -> list[Entry]:
-        return [_entry(r) for r in self._db.execute("SELECT * FROM card_journal WHERE card_id=? ORDER BY id", (card,))]
-
-    def journals(self, cards: Iterable[int]) -> dict[int, list[Entry]]:
-        """The journals of these cards, by number, each in its order (a card without a line is left out). One query."""
-        found: dict[int, list[Entry]] = {}
-        sql = "SELECT * FROM card_journal WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY id"
-        for r in self._db.execute(sql, (json.dumps(sorted(set(cards))),)):
-            e = _entry(r)
-            found.setdefault(e.card, []).append(e)
-        return found
-
     def in_line(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
         """Of `cards`, those told they wait in line: the state and the entry (`state_at`) they were told at."""
         ids = list(cards)
@@ -396,78 +389,10 @@ class CardStore:
         self._db.execute("DELETE FROM card_pause WHERE card_id = ?", (card,))
         return [str(x) for x in json.loads(row[0])] if row else []
 
-    def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
-        """The last progress line of each of these cards' journals (a card that has none is left out)."""
-        ids = list(cards)
-        if not ids:
-            return {}
-        marks = ",".join("?" * len(ids))
-        sql = (
-            "SELECT * FROM card_journal WHERE id IN"
-            f" (SELECT MAX(id) FROM card_journal WHERE card_id IN ({marks}) AND kind = 'progress' GROUP BY card_id)"
-        )
-        return {r["card_id"]: _entry(r) for r in self._db.execute(sql, ids)}
-
-    def spoken(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, str]:
-        """When each of these cards' journals last took a line of one of these kinds (a card that has none is left out)."""
-        ids, kinds = list(cards), list(kinds)
-        if not ids or not kinds:
-            return {}
-        sql = (
-            "SELECT card_id, at FROM card_journal WHERE id IN (SELECT MAX(id) FROM card_journal"
-            " WHERE card_id IN (SELECT value FROM json_each(?)) AND kind IN (SELECT value FROM json_each(?)) GROUP BY card_id)"
-        )
-        return {r["card_id"]: r["at"] for r in self._db.execute(sql, (json.dumps(ids), json.dumps(kinds)))}
-
-    def weighed(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, list[Entry]]:
-        """The lines of these kinds in these cards' journals, in order: what their boards read."""
-        ids, kinds = list(cards), list(kinds)
-        found: dict[int, list[Entry]] = {c: [] for c in ids}
-        if ids:
-            sql = (
-                "SELECT * FROM card_journal WHERE card_id IN (SELECT value FROM json_each(?))"
-                " AND kind IN (SELECT value FROM json_each(?)) ORDER BY id"
-            )
-            for r in self._db.execute(sql, (json.dumps(ids), json.dumps(kinds))):
-                found[r["card_id"]].append(_entry(r))
-        return found
-
-    def lines(
-        self, *, card: int = 0, board: str = "", state: str = "", actor: Caller | None = None, before: int = 0, limit: int
-    ) -> tuple[list[Entry], bool]:
-        """The last `limit` lines of the journals in scope written before the line `before` (0: the latest), in the journal's order, and
-        whether older ones remain. The scope: one card's journal, its board's cards' (archived ones too), the lines written at a state,
-        those an actor wrote; nothing: every card's."""
-        terms: list[str] = []
-        args: list[Any] = []
-        if card:
-            terms.append("card_id=?")
-            args.append(card)
-        if board:
-            terms.append("card_id IN (SELECT id FROM cards WHERE board=?)")
-            args.append(board)
-        if state:
-            terms.append("state=?")
-            args.append(state)
-        if actor is not None:
-            terms.append("actor_kind=? AND actor_ref=?")
-            args += [actor.kind, actor.ref]
-        if before:
-            terms.append("id<?")
-            args.append(before)
-        where = (" WHERE " + " AND ".join(terms)) if terms else ""
-        rows = self._db.execute(f"SELECT * FROM card_journal{where} ORDER BY id DESC LIMIT ?", [*args, limit + 1]).fetchall()
-        return [_entry(r) for r in reversed(rows[:limit])], len(rows) > limit
-
     def cards(self, ids: Iterable[int]) -> dict[int, CardEntry]:
         """These cards, by number (those that do not exist are left out)."""
         rows = self._db.execute("SELECT * FROM cards WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
         return {r["id"]: _card(r) for r in rows}
-
-
-def _entry(r: sqlite3.Row) -> Entry:
-    actor = Caller(r["actor_kind"], r["actor_ref"])
-    return Entry(r["card_id"], r["at"], actor, r["kind"], r["text"], r["id"], json.loads(r["data"]), r["state"])
 
 
 def _card(r: sqlite3.Row) -> CardEntry:

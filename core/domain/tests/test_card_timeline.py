@@ -2,8 +2,8 @@
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its orchestrator played."""
 
 from debussy.card import Decide, NewCard
-from debussy.card.model import Entry
 from debussy.card.timeline import Run, Split, timeline
+from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
 
@@ -15,7 +15,7 @@ def at(hm: str) -> str:
 
 
 def line(n, hm, kind, text="", by=DIRECTOR, **data):
-    return Entry(card=1, at=at(hm), actor=by, kind=kind, text=text, id=n, data=data)
+    return Entry(owner="card:1", at=at(hm), actor=by, kind=kind, text=text, id=n, data=data)
 
 
 # A card framed then built: the Director takes 30 minutes to decide on its framing, its orchestrator runs before and after.

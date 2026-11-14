@@ -1,4 +1,5 @@
-"""journal: a card's journal, read in one place. It touches no file, no process, no ledger: it is handed the lines the ledger holds,
+"""journal: a card's journal, read in one place (the module Journal, `debussy.journal`, keeps its lines; this file is Card's: what
+they say). It touches no file, no process, no ledger: it is handed the lines the module Journal holds for the card (`card:<n>`),
 what its deposits hold (`held`: their rows in the module Artefact's table, by place; ADR 0060), what their boards call their words, and
 the parties' names, and returns what the card shows of them, the brick's views. A line's data is written and read here, and nowhere
 else, but for the keys the board folds (`board.fold`: an artifact's `type`, a decision's `decision` and `option`, a demand's `for`,
@@ -42,7 +43,7 @@ from typing import Literal
 from debussy.artifact import AnswerView, Artifact, ArtifactView, CommentView, Version, applicable, proofs, shelves
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card import patch
-from debussy.card.model import CardEntry, Choice, Entry, EntryKind, Reply
+from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.patch import FilePatch
 from debussy.card.views import (
     ArtifactGroup,
@@ -57,6 +58,7 @@ from debussy.card.views import (
     Visit,
     WaitingLine,
 )
+from debussy.journal import Entry
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller, key, shown
 
@@ -91,36 +93,36 @@ class Words:
 def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str) -> Entry:
     """The line of a file or a link deposited on a card as an artifact, the event (ADR 0060, D1): `name`, the name it was deposited with
     (a link's title), and its type, which the board folds; what it holds is its row in the module Artefact's table, at its place."""
-    return Entry(card, at, actor, "artifact", name, data={"type": type}, state=state)
+    return Entry(owner(card), at, actor, "artifact", name, data={"type": type}, state=state)
 
 
 def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str) -> Entry:
     """The line of a decision taken on a card: `text`, the decision and its option in words, as the board names them now."""
     data = {"decision": c.decision, "option": c.option, "note": c.note, "green": "1" if c.green else ""}
-    return Entry(card, at, actor, "decision", text, data=data, state=state)
+    return Entry(owner(card), at, actor, "decision", text, data=data, state=state)
 
 
 def demand(card: int, at: str, actor: Caller, text: str, to: str, required: Sequence[str], optional: Sequence[str], state: str) -> Entry:
     """The line of a demand: `text`, the step it aims at (`to`) and the artifacts asked of it in words; the types required and optional,
     each a list of words separated by spaces, as the board folds them."""
     data = {"for": to, "required": " ".join(required), "optional": " ".join(optional)}
-    return Entry(card, at, actor, "demand", text, data=data, state=state)
+    return Entry(owner(card), at, actor, "demand", text, data=data, state=state)
 
 
 def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -> Entry:
     """The line of a question answered (its kind: `reply`): `text`, the question and the answer in words."""
     data = {"artifact": str(r.artifact), "question": r.question, "option": r.option, "note": r.note}
-    return Entry(card, at, actor, "reply", text, data=data, state=state)
+    return Entry(owner(card), at, actor, "reply", text, data=data, state=state)
 
 
 def closing(card: int, at: str, actor: Caller, text: str, state: str) -> Entry:
     """The line of the closing word that comes with a batch of answers (its kind: `closing`): `text`, the word."""
-    return Entry(card, at, actor, "closing", text, state=state)
+    return Entry(owner(card), at, actor, "closing", text, state=state)
 
 
 def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str) -> Entry:
     """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none)."""
-    return Entry(card, at, actor, kind, text, data={"to": str(to)} if to else {}, state=state)
+    return Entry(owner(card), at, actor, kind, text, data={"to": str(to)} if to else {}, state=state)
 
 
 def chosen(e: Entry) -> Choice:
@@ -161,7 +163,7 @@ def commented(
         **({"validated": "1"} if validated else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
     }
-    return Entry(card, at, actor, "comment", text, data=data, state=state)
+    return Entry(owner(card), at, actor, "comment", text, data=data, state=state)
 
 
 def source_lines(text: str) -> list[str]:
@@ -177,7 +179,7 @@ def line_said(name: str, line: int, anchor: str, text: str) -> str:
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
     """The line of a comment on a line of the diff (its kind: `comment`): it reads `path:line : comment`, its comment alone in `comment`."""
     data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit}
-    return Entry(card, at, actor, "comment", f"{spot.path}:{spot.line} : {text}", data={**data, "comment": text}, state=state)
+    return Entry(owner(card), at, actor, "comment", f"{spot.path}:{spot.line} : {text}", data={**data, "comment": text}, state=state)
 
 
 def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str]) -> dict[str, list[DiffComment]]:
@@ -488,7 +490,7 @@ def read(
     of a kind its card's type declares, with that kind's label."""
     out: list[JournalLine] = []
     for e in lines:
-        c = cards[e.card]
+        c = cards[number(e)]
         w = words.get((c.board, c.type), Words())
         line = JournalLine(
             id=e.id or 0,

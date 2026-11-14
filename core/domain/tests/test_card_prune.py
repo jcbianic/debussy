@@ -5,8 +5,8 @@ finished or archived. Through the interface, on an in-memory ledger."""
 import pytest
 
 from debussy.card import NewCard
-from debussy.card.model import Entry
 from debussy.card.prune import droppable
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -96,9 +96,10 @@ def test_it_keeps_the_last_version_of_each_type_and_drops_the_files_of_the_other
 
 
 def test_a_deposit_the_director_commented_is_kept_and_said_so(world, done):
-    world.cards._store.write(
-        Entry(1, "2026-11-08T11:00:00Z", DIRECTOR, "comment", "Le bandeau déborde.", data={"artifact": str(world.ids["a.md"])})
-    )
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(
+            Entry("card:1", "2026-11-08T11:00:00Z", DIRECTOR, "comment", "Le bandeau déborde.", data={"artifact": str(world.ids["a.md"])})
+        )
     got = world.cards.prune(done)
     assert got.dropped == [world.ids["b.md"]] and got.kept == [world.ids["a.md"]]
     assert files(world, done) == ["a.md", "c.md", "d.md"]
