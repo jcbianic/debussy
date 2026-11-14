@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
-import { senderSpeaker } from "../../../session/app/utils/chat.ts";
+import { directorVoice } from "../../../../app/utils/persona.ts";
 import { useCardTalk } from "./useCardTalk.ts";
 
 startEach(import.meta.url);
@@ -79,7 +79,7 @@ test("the Director is drawn with their name and image in the orchestrator's conv
   await settle();
   const chat = result.chat.value;
   assert.deepEqual(chat?.who?.director, director);
-  const voice = senderSpeaker(detail.messages[0]!, chat?.who).voice;
+  const voice = directorVoice(chat?.who?.director);
   assert.equal(voice.face, "/api/director/avatar");
   assert.equal(voice.name, "jc");
   await unmount();
