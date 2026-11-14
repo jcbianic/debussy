@@ -110,7 +110,7 @@ Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {ru
 
 Pour la mettre en place :
 1. Lis sa définition (`debussy instance show`) et dis au Directeur ce qui manque ou paraît faux ; ne devine pas ce qu'il n'a pas dit.
-2. Vérifie que le Product est accessible (`gh repo view {i.product or "<owner/name>"}`, ou `git ls-remote https://github.com/{i.product or "<owner/name>"}`) et dis ce qui bloque.
+2. Vérifie que le Product est accessible et dis ce qui bloque.
 3. Écris ou complète `README.md` et `CLAUDE.md`.
 
 Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue."""

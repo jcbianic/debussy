@@ -65,7 +65,7 @@ def test_a_board_asked_for_makes_its_author_born_an_agent_of_the_board_working_i
     prompt = world.sessions.get("author-livraison").messages[0].body
     assert prompt.startswith("Tu crées le board `livraison` (« Livraison ») de l'instance Test : son fichier `boards/livraison.toml`")
     assert "Trois états, la revue exige un diff." in prompt and "debussy board check --file boards/livraison.toml" in prompt
-    assert "git commit" in prompt and "[[states]]" in prompt
+    assert "Commite `boards/" in prompt and "[[states]]" in prompt
     assert "Les icônes : kanban, rocket, " in prompt and "Les couleurs : red, orange, " in prompt  # its look, to tell it apart
     assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until the session writes it
 
@@ -608,7 +608,11 @@ def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_
     assert s.session.model == "sonnet"  # Debussy's default: its file's model no longer reads either
     first = s.messages[0].body
     assert f"Le board `b` ne se lit plus : sa définition active ne suit plus la grammaire de Debussy ({problem})" in first
-    assert "## La grammaire d'un board (TOML)" in first and "debussy board check --file boards/b.toml" in first and "git commit" in first
+    assert (
+        "## La grammaire d'un board (TOML)" in first
+        and "debussy board check --file boards/b.toml" in first
+        and "Commite `boards/b.toml` seul" in first
+    )
     assert first.endswith("---\n\nAide-moi à le réparer.")
     world.boards.tell("b", "Et maintenant ?")
     again = world.sessions.get("master-b").messages[-1].body

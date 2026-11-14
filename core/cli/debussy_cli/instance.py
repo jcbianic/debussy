@@ -100,7 +100,7 @@ def init(
     product: Annotated[str, typer.Option(help="The Product: the repository it moves forward, owner/name.")] = "",
     folder: Annotated[Path, typer.Option(help="Where (default: here).")] = Path("."),
     dev: Annotated[
-        bool, typer.Option("--dev", help="A dev instance: run Debussy from this checkout (no tag; `git pull` updates it).")
+        bool, typer.Option("--dev", help="A dev instance: run Debussy from this checkout (no tag; `debussy update apply` pulls it).")
     ] = False,
 ) -> None:
     """Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."""
@@ -119,7 +119,7 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
         product = product or typer.prompt("Product, the repository it moves forward (owner/name)")
         if dev is None and s.home is not None:
             dev = typer.confirm(
-                f"Run Debussy from this checkout ({s.home})? A dev instance: `git pull` there updates it, no tag", default=False
+                f"Run Debussy from this checkout ({s.home})? A dev instance: `debussy update apply` pulls it, no tag", default=False
             )
     made = define(folder, name, product, s, dev=bool(dev))
     if dev:  # a dev instance on this machine: said to its ledger, where `debussy start` will find it

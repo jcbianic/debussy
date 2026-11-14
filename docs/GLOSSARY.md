@@ -110,12 +110,12 @@ _Avoid_: Snapshot, dev version, release candidate
 **Product**:
 The repository an instance moves forward (`owner/name`, `product` in its `debussy.toml`): what its sessions work on and deliver to.
 One per instance. It is not the instance's own repository, which holds its definition and configuration. Debussy does not check
-that it answers: an agent that clones it finds out (ADR 0062).
+that it answers: an agent that clones it finds out (ADR 0063).
 _Avoid_: Target, project, codebase
 
 **Git**:
 The module of the core that holds what Debussy still asks of git and GitHub itself, and nothing else of the core runs `git` or `gh`
-(ADR 0062): the issues of a repository a card is armed from and the state of a pull request a link shows (`gh`), what a branch
+(ADR 0063): the issues of a repository a card is armed from and the state of a pull request a link shows (`gh`), what a branch
 changed (its diff, which the Director reads and comments), Debussy's own versions (its repository's tags, its checkout) and the root
 of the tree `debussy test` runs in. The rest is an agent's: it clones, branches, commits, pushes, opens its pull requests, and
 declares what Debussy needs of it (a capture's commit). A module, not a brick: it names none and has no table.
@@ -314,7 +314,7 @@ French: *consigne*.
 _Avoid_: Prompt, rule
 
 **Pointer**:
-A line of an opening or a living message that tells where to read, not what to do (`Relis-la : debussy card show --id n`, `gh issue view`).
+A line of an opening or a living message that tells where to read, not what to do (`Relis-la : debussy card show --id n`, an issue's address). Never a git or gh command: git is the agents' (ADR 0063).
 It stays in the core, in a closed list that only shrinks (`IN_RUN`, a guard of the stack). French: *pointeur*.
 _Avoid_: Instruction, link (a session's)
 
@@ -525,7 +525,7 @@ An artifact type whose form is `captures` (ADR 0033, D2 to D4): a deposit is a *
 all three required; its **config** (one value per axis), its `expect` (what to see on it) and its **ref** (the commit or branch it was
 taken from, a label) are optional. The **axes** are declared by the board, on the artifact (the core knows none); there is no proof plan
 in the manifest: the keys are born of the shots. The **version** of a captures type is the **commit** the manifest declares (`commit`,
-declared by whoever deposits, never read: ADR 0062): two deposits at the same commit are one version, a new commit opens a new one, and
+declared by whoever deposits, never read: ADR 0063): two deposits at the same commit are one version, a new commit opens a new one, and
 a decision on the type closes it (a deposit that declares none is a version of its own). The brick pairs, in each version, the last shot of each (key, config, side) and
 says what is missing; the console compares the same key, config and side of two commits, or sweeps a curtain between a pair's two sides.
 A **feedback** (*retour*), a line of the journal of the core's kind `comment`, is made on one capture (so at its commit) and told to the
@@ -717,7 +717,7 @@ _Avoid_: Import, sync, Go, launch
 A git copy of one of a board's repositories on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a
 path of that machine, kept in the ledger by repository, not in the board's file), or in the instance's runtime:
 `<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0056). An agent makes
-it there; Debussy says where it is and whether its folder is there, and clones nothing (ADR 0062).
+it there; Debussy says where it is and whether its folder is there, and clones nothing (ADR 0063).
 French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
 

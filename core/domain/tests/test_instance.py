@@ -177,7 +177,7 @@ def test_a_dev_instance_pins_debussy_s_checkout_and_needs_no_tag(tmp_path):
     made = init(tmp_path / "dev", "Debussy dev", "jcbianic/debussy", debussy="0.0.0", upstream="u", home=Path("/src/debussy"), dev=True)
     pin = tomllib.loads((tmp_path / "dev" / "pyproject.toml").read_text())
     assert pin["tool"]["uv"]["sources"]["debussy-cli"] == {"path": "/src/debussy/core/cli", "editable": True}
-    assert made.instance.id == "debussy-dev" and "git pull" in (tmp_path / "dev" / "pyproject.toml").read_text()
+    assert made.instance.id == "debussy-dev" and "`debussy update apply` pulls it" in (tmp_path / "dev" / "pyproject.toml").read_text()
     assert "dev" not in tomllib.loads((tmp_path / "dev" / FILE).read_text())["instance"]  # the mode is said to its ledger, on this machine
 
 

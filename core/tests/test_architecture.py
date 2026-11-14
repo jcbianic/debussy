@@ -832,41 +832,114 @@ def adr_numbers(names: list[str]) -> list[str]:
     return sorted({n for n in numbers if numbers.count(n) > 1})
 
 
-# The core runs `git` and `gh` in its module Git alone (ADR 0062): what an agent can do (clone, branch, commit, push, say the commit of
-# a capture) it does, and what Debussy still asks of them is gathered there. A command named `git` or `gh`, or the `.git` a tree's root
-# holds, anywhere else in the domain, the CLI or the gateway, is git leaking back into the core.
-GIT = re.compile(r"""["'](?:git|gh)["']|["']\.git["']""")
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE CORE DOES NOT KNOW GIT (ADR 0063). The work being built is the agents': they know git and GitHub, and they clone, branch,
+# commit, push, open their pull requests, read their issues and declare the commit of a capture. Debussy does none of it, and tells
+# an agent no git command: an instruction lives in the agent's file, which the instance pulls from a template (ADR 0017 A12). What
+# Debussy cannot hand to an agent (the issues a card is armed from, a pull request's state, a card's branch diff, its own versions)
+# is the module Git's, `debussy.git`, alone. Two guards, and no list of exceptions: a hit is git leaking back, not a case to allow.
+#   - the core runs git in its module alone: no `"git"`, `"gh"`, `".git"`, shell command `"git …"` nor git library anywhere else in
+#     the domain, the CLI or the gateway; and the console, which relays the gateway, starts no process and imports no git library;
+#   - the core tells no git command: no string of the domain, the CLI or the gateway (but a docstring, which is not told) names one.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+GIT = re.compile(
+    r"""["'](?:git|gh)["']|["']\.git["']|["'](?:git|gh) """
+    r"""|^\s*(?:import|from)\s+(?:git|pygit2|dulwich)\b"""
+)
+CONSOLE_GIT = re.compile(r"""["'](?:node:)?child_process["']|["'](?:simple-git|isomorphic-git|nodegit)["']""")
+GIT_TOLD = re.compile(
+    r"\b(?:git (?:-C|add|am|apply|bisect|blame|branch|checkout|cherry-pick|clean|clone|commit|config|diff|fetch|init|log|ls-remote"
+    r"|merge|mv|pull|push|rebase|remote|reset|restore|rev-parse|rm|show|stash|status|switch|tag|worktree)"
+    r"|gh (?:api|auth|issue|pr|repo|release|run|workflow))\b"
+)
+CONSOLE = CORE / "console"
 
 
-def runs_git(sources: dict[str, str]) -> list[str]:
-    """The lines of `sources` (by file) that name `git`, `gh` or `.git` as a word of their own: a command, or a tree's root."""
+def runs_git(sources: dict[str, str], pattern: re.Pattern[str] = GIT) -> list[str]:
+    """The lines of `sources` (by file) that run git: `git`, `gh` or `.git` as a word of their own (a command, a tree's root), a shell
+    command that starts with one, or a git library imported (in the console: a process started, a git library imported)."""
     return [
         f"{name}:{n}: {line.strip()}"
         for name, text in sorted(sources.items())
         for n, line in enumerate(text.splitlines(), 1)
-        if GIT.search(line)
+        if pattern.search(line)
     ]
 
 
-def test_the_core_runs_git_only_in_its_module():
+def git_told_in(source: str) -> set[str]:
+    """The git and gh commands the strings of a Python `source` name, but its docstrings (a refusal's words included: they are read)."""
+    tree = ast.parse(source)
+    docs = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
+    }
+    return {
+        m.group(0)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
+        for m in GIT_TOLD.finditer(n.value)
+    }
+
+
+def outside_the_git_module() -> dict[str, str]:
+    """The Python sources of the domain, the CLI and the gateway, but the module Git's, by path."""
     module = DOMAIN / "git"
-    sources = {
+    return {
         str(p.relative_to(CORE)): p.read_text(encoding="utf-8")
         for root in (DOMAIN, CLI, GATEWAY)
         for p in root.rglob("*.py")
         if module not in p.parents
     }
-    assert not runs_git(sources), "git or gh run outside the module Git (ADR 0062):\n" + "\n".join(runs_git(sources))
-    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in module.glob("*.py")})  # the module itself does
+
+
+def test_the_core_runs_git_only_in_its_module():
+    console = {
+        str(p.relative_to(CORE)): p.read_text(encoding="utf-8")
+        for root in (CONSOLE / "app", CONSOLE / "layers", CONSOLE / "lint")
+        for p in root.rglob("*")
+        if p.suffix in {".ts", ".vue", ".mjs"} and not p.name.endswith(".gen.ts") and "node_modules" not in p.parts
+    }
+    assert console, "the console's sources are read"
+    leaks = runs_git(outside_the_git_module()) + runs_git(console, CONSOLE_GIT)
+    assert not leaks, "git or gh run outside the module Git (ADR 0063: the core does not know git):\n" + "\n".join(leaks)
+    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")})  # the module itself does
+
+
+def test_the_core_tells_no_agent_a_git_command():
+    told = {f: sorted(c) for f, text in outside_the_git_module().items() if (c := git_told_in(text))}
+    assert not told, "the core names a git command (ADR 0063: git is the agents', who know it; an instruction goes in a template): " + str(
+        told
+    )
 
 
 def test_the_git_guard_bites():
-    assert runs_git({"a.py": 'subprocess.run(["git", "clone", url])\nsubprocess.run(["gh", "pr"])\n(p / ".git").exists()'}) == [
+    assert runs_git(
+        {
+            "a.py": 'subprocess.run(["git", "clone", url])\nsubprocess.run(["gh", "pr"])\n(p / ".git").exists()\n'
+            'subprocess.run(f"git -C {repo} log", shell=True)\nimport pygit2\nfrom git import Repo',
+        }
+    ) == [
         'a.py:1: subprocess.run(["git", "clone", url])',
         'a.py:2: subprocess.run(["gh", "pr"])',
         'a.py:3: (p / ".git").exists()',
+        'a.py:4: subprocess.run(f"git -C {repo} log", shell=True)',
+        "a.py:5: import pygit2",
+        "a.py:6: from git import Repo",
     ]
-    assert runs_git({"a.py": "# a git clone, the `gh` of this machine, a .gitignore, 'github', \"digit\""}) == []
+    console = {
+        "b.ts": 'import git from "isomorphic-git";\nimport { execFile } from "node:child_process";\nconst x = "i-lucide-git-branch";'
+    }
+    assert runs_git(console, CONSOLE_GIT) == [
+        'b.ts:1: import git from "isomorphic-git";',
+        'b.ts:2: import { execFile } from "node:child_process";',
+    ]
+    assert runs_git({"a.py": "# a git clone, the `gh` of this machine, a .gitignore, 'github', \"digit\"\nfrom debussy import git"}) == []
+    source = (
+        '"""`git pull` in a docstring"""\nx = f"3. Commite : `git add {p} && git commit -m x`, puis `gh pr create`"\n'
+        'raise refused("X", "lance git worktree add")\ny = "git ne répond pas ; le digit, github"\n'
+    )
+    assert git_told_in(source) == {"git add", "git commit", "gh pr", "git worktree"}
 
 
 def test_adr_numbers_are_unique():

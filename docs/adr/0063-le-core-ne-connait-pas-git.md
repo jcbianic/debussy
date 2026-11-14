@@ -1,6 +1,6 @@
 # ADR 0063 — Le core ne connaît pas Git : ce qu'un agent peut faire, il le fait ; le reste, un module Git
 
-**Statut** : proposé (2026-11-14), en attente de la confirmation du Directeur. Vient d'une discussion sur la revue du diff d'une carte
+**Statut** : accepté (2026-11-14), le Directeur l'ayant demandé « au centre et haut » : le principe ouvre `AGENTS.md`. Vient d'une discussion sur la revue du diff d'une carte
 (« la carte n'a pas à connaître la notion de diff ») qui a remonté jusqu'à Git lui-même : « si on peut s'en passer, il faut s'en
 passer » ; « un module Git pour vraiment ce qu'on n'arrive pas à déléguer à l'agent ». Inventaire et reliquat : issue #604.
 **Amende** l'ADR 0056 (le clone n'est plus fait par Debussy), l'ADR 0033 (la version d'une capture est un commit déclaré), l'ADR 0015
@@ -53,9 +53,18 @@ commande `gh` ou le `.git` d'un arbre. `test_the_core_runs_git_only_in_its_modul
 **D4. Un module, pas une extension, pour l'instant.** Une extension demanderait des prises que le core n'a pas (un panneau dans la page
 d'une carte, une remarque à adresse opaque). Le module rassemble ce qui reste ; s'il devait sortir du core, ce serait d'un bloc.
 
-## Ce qui n'est pas fait ici
+**D5. Le core ne dit aucune commande git, et deux gardes le tiennent, sans liste d'exceptions.** Le travail construit est celui des
+agents, qui connaissent git et gh ; ce qu'un agent fait avec eux (cloner, faire sa branche et son worktree, commiter, pousser, ouvrir sa
+PR, lire son issue) est dit dans son fichier, tiré d'un gabarit (ADR 0017 A12), jamais par le core. Les consignes qui restaient partent :
+`board/prompts.py` dit « commite le fichier », sans commande ; `card/model.py` dit la branche `card-<n>` où Debussy lit le diff, sans
+`git worktree`, et l'adresse d'une issue, sans `gh issue view` ; `instance/upkeep.py` ne dit plus comment vérifier le Product. Le gabarit
+`card-orchestrator` dit, lui, que le code de la carte est à l'agent.
 
-Le core **dit** encore des commandes git à ses agents, en texte : `board/prompts.py` (`git add && git commit` d'une définition
-réparée), `card/model.py` (`git -C <clone> worktree add …`, la branche `card-<n>`), `instance/upkeep.py` (vérifier le Product). Ce
-sont des consignes, que l'ADR 0017 A12 renvoie aux gabarits ; ce n'est pas un processus lancé, et la garde de D1 ne les voit pas.
-Elles partent avec le travail sur `STILL_SAID`.
+- `test_the_core_runs_git_only_in_its_module` : hors du module Git, ni le domaine, ni la CLI, ni la passerelle ne nomment `"git"`,
+  `"gh"`, `".git"`, une commande shell `"git …"` ou une bibliothèque git ; la console ne lance aucun processus et n'importe aucune
+  bibliothèque git.
+- `test_the_core_tells_no_agent_a_git_command` : aucune chaîne du domaine, de la CLI ou de la passerelle (hors docstring) ne nomme une
+  commande git ou gh, à un agent comme au Directeur ; ce que la CLI disait de la mise à jour d'une instance de dev nomme
+  `debussy update apply`.
+
+Une garde qui échoue est git qui revient : on retire la fuite, on n'ajoute pas d'exception.

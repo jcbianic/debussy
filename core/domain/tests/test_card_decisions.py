@@ -183,7 +183,7 @@ def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
     assert "## Les dépôts du board" in first.body and first.body.index("## Les dépôts du board") < first.body.index("## Ta carte")
     assert f"- `app` (par défaut) : acme/app, l'app mobile ; clone : {runtime / 'auto'} (absent : pas encore cloné)" in first.body
     assert f"- `api` : acme/api, l'API ; clone : {runtime / 'auto+api'} (présent)" in first.body
-    assert f"ta branche `card-{c}` et ton worktree dans le clone du dépôt concerné (`git -C <clone> worktree add …`)" in first.body
+    assert f"une carte qui touche deux dépôts a une branche `card-{c}` dans chacun" in first.body and "git" not in first.body
     assert f"une branche `card-{c}` dans chacun" in first.body and "L'ordre de fusion des PR est à toi" in first.body
 
 

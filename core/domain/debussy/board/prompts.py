@@ -283,7 +283,7 @@ def repair(id: str, problem: str) -> str:
             "## Comment le réparer",
             f"1. Lis `{path}` et dis au Directeur, en quelques lignes, ce qui ne se lit plus et ce que tu proposes d'y changer.",
             f"2. Une fois d'accord, corrige `{path}` et vérifie-le : `debussy board check --file {path}` ; jusqu'à ce qu'il passe.",
-            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition réparée"`.',
+            f"3. Commite `{path}` seul, sur la branche courante.",
             "Ne touche à aucun autre fichier.",
         ]
     )
@@ -307,7 +307,7 @@ def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
             f"1. Ajoute une entrée `[[types]]` à la fin de `{path}`, `id = \"{type}\"` : le premier type reste celui d'une carte qui n'en"
             " nomme pas. Si son chemin demande un état que le board n'a pas, dis-le au Directeur avant de l'ajouter.",
             f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
-            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : le type {type}"`.',
+            f"3. Commite `{path}` seul, sur la branche courante.",
             "4. Debussy l'adopte à sa prochaine passe. Réponds en quelques lignes : son chemin, et ce qu'une carte de ce type porte.",
             "Ne touche à aucun autre fichier.",
         ]
@@ -351,7 +351,7 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             "## Comment faire",
             f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas. Il a au moins un type de carte (`[[types]]`).",
             f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
-            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition"`.',
+            f"3. Commite `{path}` seul, sur la branche courante.",
             "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, d'où l'on entre dans chacun.",
             "Ne touche à aucun autre fichier.",
         ]

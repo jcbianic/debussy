@@ -87,7 +87,7 @@ def init(
             how = f"The instance runs Debussy {debussy}: `uv sync`, then `uv run debussy start`. Updating Debussy moves the tag below."
         else:
             source = f"{{ path = {q(str(checkout / 'core' / 'cli'))}, editable = true }}"
-            how = f"A dev instance: it runs Debussy from its checkout, {checkout}; `git pull` there updates it, with no tag."
+            how = f"A dev instance: it runs Debussy from its checkout, {checkout}; `debussy update apply` pulls it, with no tag."
         (folder / "pyproject.toml").write_text(
             f"# {how}\n"
             f'[project]\nname = {q(id_)}\nversion = {q(FIRST_VERSION)}\nrequires-python = ">=3.14"\ndependencies = ["debussy-cli"]\n\n'
