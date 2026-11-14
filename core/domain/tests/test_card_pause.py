@@ -1,4 +1,4 @@
-"""A card put aside by the Director (ADR 0057): a flag Card keeps, a signed line of its journal, a word of its activity. Soft: Card starts
+"""A card put aside by the Director (ADR 0059): a flag Card keeps, a signed line of its journal, a word of its activity. Soft: Card starts
 and tells nothing for it, and Session, which knows no card, holds nothing back. Through the interface, on an in-memory ledger."""
 
 import pytest
@@ -269,7 +269,7 @@ def test_archiving_keeps_the_pause_and_unarchiving_gives_it_back(aside):
 
 
 def test_the_limit_of_a_soft_pause_a_message_to_the_session_itself_still_wakes_it(aside):
-    """Session knows no card: `Sessions.tell` reaches the orchestrator's session whatever Card holds. Said so, not forgotten (ADR 0057)."""
+    """Session knows no card: `Sessions.tell` reaches the orchestrator's session whatever Card holds. Said so, not forgotten (ADR 0059)."""
     c = new(aside)
     rest(aside, c)
     aside.cards.pause(str(c))

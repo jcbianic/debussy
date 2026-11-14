@@ -15,7 +15,7 @@ its verbs:
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
-  pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0057): nothing started or told for it, a run under way
+  pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
                                 finishes, what is told meanwhile is kept; the journal says who and why
   resume(key, caller)           back at work: its orchestrator told what was kept, in one message; its turn is by its number
   unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
@@ -324,7 +324,7 @@ class Cards:
             return self._view(self._need(key))
 
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
-        """The card put aside by the Director (ADR 0057), and the journal says why: no run starts for it and Card tells its orchestrator
+        """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its orchestrator
         nothing until `resume` (what it is told is kept and told then, in one message); a run under way finishes, nothing is killed, and
         Session, which knows no card, holds nothing back. It holds no place of its board, and is neither asked of the Director nor late.
         The Director's alone; idempotent: a card already put aside keeps its first pause. Refused on an archived card."""
@@ -1461,7 +1461,7 @@ class Cards:
         capacity: int, paused: bool, rules: Rules, cards: Sequence[CardEntry], assignments: Mapping[str, Any], aside: Iterable[int] = ()
     ) -> d.Turns:
         """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
-        end state, put `aside` by the Director (it neither works nor waits: ADR 0057) or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
+        end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
         a message waiting); the others wait, the oldest first."""
         ends = {s.id for s in rules.cards.states if s.end}
         gives: dict[str, bool] = {}
@@ -1709,7 +1709,7 @@ class Cards:
         journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait; `facts` are read from it. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
-        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0057), if he did. `rules`: its board's (None: on no board)."""
+        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         sub_waiting = sum(s.tree_pending for s in owned)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")

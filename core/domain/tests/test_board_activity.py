@@ -264,7 +264,7 @@ def test_since_when_a_card_asks_is_its_earliest_waiting_line():
 
 @pytest.mark.parametrize("failed_first", [False, True])
 def test_a_card_put_aside_says_paused_before_anything_but_done(failed_first):
-    """ADR 0057: `paused` comes right after `done`, whatever the card asks or awaits and whatever its orchestrator did."""
+    """ADR 0059: `paused` comes right after `done`, whatever the card asks or awaits and whatever its orchestrator did."""
     held = {
         **{"asks": True, "awaits": True, "failed_first": failed_first, "orchestrated": True},
         **{"orchestrator": "failed", "active": 1, "turn": 2, "paused": True},

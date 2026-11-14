@@ -11,8 +11,18 @@ EXTENSIONS = Path(__file__).resolve().parents[2] / "extensions"
 DOMAIN = Path(__file__).resolve().parents[1] / "domain"
 
 
-def test_the_folder_holds_only_the_readme_and_the_template():
-    assert sorted(p.name for p in EXTENSIONS.iterdir()) == ["README.md", "template"]
+SECTIONS = ("Intent", "What it spares", "What it asks of the core", "What it must never do", "Off and removed", "Not yet decided")
+
+
+def test_the_folder_holds_the_readme_the_template_and_extensions_with_their_intent():
+    folders = sorted(p for p in EXTENSIONS.iterdir() if p.is_dir() and p.name not in {"template", "__pycache__"})
+    assert sorted(p.name for p in EXTENSIONS.iterdir() if p.name != "__pycache__") == sorted(
+        ["README.md", "template", *(f.name for f in folders)]
+    )
+    for folder in folders:
+        text = (folder / "README.md").read_text()
+        for section in SECTIONS:
+            assert re.search(rf"^## {section}", text, re.M), f"{folder.name}: {section}"
 
 
 def test_the_readme_gives_the_intent_of_the_three_extensions():
@@ -61,4 +71,4 @@ def test_a_copy_renamed_as_the_readme_says_passes_its_own_tests(tmp_path):
         text=True,
     )
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "2 passed" in r.stdout
+    assert "3 passed" in r.stdout

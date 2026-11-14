@@ -1,4 +1,4 @@
-# ADR 0057 — La pause d'une carte : mise de côté par le Directeur, douce, dans la brique Card seule
+# ADR 0059 — La pause d'une carte : mise de côté par le Directeur, douce, dans la brique Card seule
 
 **Statut** : proposé (2026-11-14), en attente de la confirmation du Directeur. Vient de sa demande (carte 88) : suspendre *une* carte
 sans toucher au reste du board. Prolonge la pause de Debussy (`PAUSE`), celle d'un board (ADR 0048) et celle d'un état (ADR 0037), qui

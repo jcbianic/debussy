@@ -456,7 +456,7 @@ def checked_progress(text: str) -> str:
 
 
 def resumed(c: CardEntry, held: Sequence[str]) -> str:
-    """What a card's orchestrator is told when the card resumes: the messages that came while it was put aside (ADR 0057), in the order
+    """What a card's orchestrator is told when the card resumes: the messages that came while it was put aside (ADR 0059), in the order
     they came, in one message. Empty when none came."""
     if not held:
         return ""

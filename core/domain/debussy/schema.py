@@ -71,7 +71,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V11,  # 53. board_preset: the last preset applied to a board, this machine's (ADR 0054)
     board.SCHEMA_V12,  # 54. board_repository_clones: the path designated for a board's clone, by repository; board_clones' rows taken over (ADR 0056)
     board.SCHEMA_V13,  # 55. board_issue_groups.repository: the repository an issue group reads, the default one when empty (ADR 0056)
-    card.SCHEMA_V12,  # 56. card_pause: a card put aside by the Director, since when, why, and what was held for its orchestrator (ADR 0057)
+    card.SCHEMA_V12,  # 56. card_pause: a card put aside by the Director, since when, why, and what was held for its orchestrator (ADR 0059)
 )
 
 

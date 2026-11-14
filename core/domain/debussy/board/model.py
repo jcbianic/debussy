@@ -497,7 +497,7 @@ class Works:
     whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
     (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
-    for none), and since when the Director has put it aside (`paused`; empty: it is not, ADR 0057)."""
+    for none), and since when the Director has put it aside (`paused`; empty: it is not, ADR 0059)."""
 
     orchestrated: bool = False
     orchestrator_status: str = ""
@@ -587,7 +587,7 @@ def activity(
     paused: bool = False,
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `paused` when the Director
-    put it aside (ADR 0057), whatever it awaits; then `asks` (a waiting line the
+    put it aside (ADR 0059), whatever it awaits; then `asks` (a waiting line the
     Director may answer: ADR 0024, D13), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
     card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
     (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below

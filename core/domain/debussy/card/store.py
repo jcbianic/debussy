@@ -102,7 +102,7 @@ SCHEMA_V11 = """
     CREATE TABLE card_watch_told (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, since TEXT NOT NULL);
 """
 
-# A card put aside by the Director (ADR 0057): since when, why, and what was said to its orchestrator meanwhile (a JSON list of texts, told
+# A card put aside by the Director (ADR 0059): since when, why, and what was said to its orchestrator meanwhile (a JSON list of texts, told
 # in one message when it resumes). A row is a card in pause; resuming deletes it.
 SCHEMA_V12 = """
     CREATE TABLE card_pause (

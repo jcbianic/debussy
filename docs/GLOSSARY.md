@@ -78,7 +78,8 @@ _Avoid_: Tick, tend
 
 **Extension**:
 An optional capability an instance turns on or off. It names the core, the core never names it, and removing it leaves Debussy
-whole.
+whole. The instance declares it (`[extensions.<name>]` in its `debussy.toml`); its package says it provides one (an entry point of the
+group `debussy.extensions`), and Debussy finds it there, at start (ADR 0057).
 _Avoid_: Module, plugin, integration
 
 **Instance**:
@@ -216,7 +217,7 @@ _Avoid_: Guard, lock
 **Pause**:
 The hard gate the Director sets on a host to refuse every new run. A **board** can be paused too (ADR 0048): it starts no card in
 line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
-(ADR 0037): it places no card that was not there. A **card** can be put aside by the Director alone (ADR 0057, *paused*): Card starts
+(ADR 0037): it places no card that was not there. A **card** can be put aside by the Director alone (ADR 0059, *paused*): Card starts
 and tells nothing for it, what is told to its orchestrator meanwhile is kept and told once, in one message, when it resumes; a run
 under way finishes, and Session, which knows no card, holds nothing back (the pause is soft). The four are independent and hold
 together; each is lifted on its own.
@@ -523,7 +524,7 @@ _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
 What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
-the decisions he alone takes) and its assignments' sessions: *done*, *paused* (the Director put the card aside, ADR 0057: it says so even when it asks or awaits, and leaves « À vous »), *asks* (an answer from the Director), *awaits* (his verdict;
+the decisions he alone takes) and its assignments' sessions: *done*, *paused* (the Director put the card aside, ADR 0059: it says so even when it asks or awaits, and leaves « À vous »), *asks* (an answer from the Director), *awaits* (his verdict;
 never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
 its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). The cards that *await* the Director are those whose activity is *awaits* or
