@@ -383,11 +383,12 @@ def is_image(head: bytes) -> bool:
     return head.startswith(_IMAGES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
 
 
-def manifest(text: str, files: Sequence[str]) -> tuple[tuple[str, Shot], ...]:
-    """The captures a manifest describes, by the name of their file, checked whole (a mistake is refused with its place) against the
-    names of the files deposited with it: TOML with a `[[shots]]` table per image (`file`, one of the files; `key`, a word;
-    `description`, one line; `side`, before or after; optionally `config`, `expect`, `ref`). Every file is a capture; the keys are born
-    of the captures, the axes are those its type declares."""
+def manifest(text: str, files: Sequence[str]) -> tuple[str, tuple[tuple[str, Shot], ...]]:
+    """The commit the captures were taken at and the captures a manifest describes, by the name of their file, checked whole (a
+    mistake is refused with its place) against the names of the files deposited with it: TOML with, optionally, a `commit` (declared
+    by whoever deposits, never read: empty, each deposit is its own version) and a `[[shots]]` table per image (`file`, one of the
+    files; `key`, a word; `description`, one line; `side`, before or after; optionally `config`, `expect`, `ref`). Every file is a
+    capture; the keys are born of the captures, the axes are those its type declares."""
 
     def bad(where: str, why: str) -> DomainError:
         return invalid("PLAN", f"{where} : {why}" if where else why)
@@ -398,8 +399,11 @@ def manifest(text: str, files: Sequence[str]) -> tuple[tuple[str, Shot], ...]:
         raise invalid("PLAN", f"un manifeste de captures est un fichier TOML : {e}") from None
     if old := sorted(set(data) & {"axes", "keys"}):
         raise bad(old[0], "plus déclaré ici : les clés naissent des captures, les axes sont ceux de la déclaration du type")
-    if unknown := sorted(set(data) - {"shots"}):
-        raise bad("", f"clé inconnue {unknown[0]!r} (connue : shots)")
+    if unknown := sorted(set(data) - {"commit", "shots"}):
+        raise bad("", f"clé inconnue {unknown[0]!r} (connues : commit, shots)")
+    commit = data.get("commit", "")
+    if not isinstance(commit, str) or (commit and not _REF.fullmatch(commit)):
+        raise invalid("COMMIT", "commit : le commit où les captures sont prises, sans espace, 100 caractères au plus")
     raw = data.get("shots", [])
     if not isinstance(raw, list) or not all(isinstance(x, dict) for x in raw):
         raise bad("shots", "une liste de tables est attendue ([[shots]])")
@@ -413,7 +417,7 @@ def manifest(text: str, files: Sequence[str]) -> tuple[tuple[str, Shot], ...]:
         raise bad(
             "shots", f"le fichier {loose[0]} n'est décrit par aucune capture : un dépôt de captures n'a que des captures et son manifeste"
         )
-    return shots
+    return commit, shots
 
 
 def _shot(x: dict[str, Any], at: str, files: Sequence[str]) -> tuple[str, Shot]:

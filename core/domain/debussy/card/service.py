@@ -79,7 +79,6 @@ import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
@@ -470,9 +469,7 @@ class Cards:
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         owner, added = f"card:{c.id}", []
         with (
-            self._artifacts.prepare(
-                owner, _declared(a), files, url=url, title=title, interactive=interactive, commit=partial(self._commit, c)
-            ) as ready,
+            self._artifacts.prepare(owner, _declared(a), files, url=url, title=title, interactive=interactive) as ready,
             self._lock,
             self._store.transaction(),
         ):
@@ -499,14 +496,6 @@ class Cards:
                 "INTERACTIVE", f"« {a.label} » n'est pas interactif : le board ne le déclare pas (interactive = optional ou always)"
             )
         return a.interactive == "always" or flag
-
-    def _commit(self, c: CardEntry) -> tuple[str, str]:
-        """The commit a card's captures are tied to, its branch's, read now in the board's clone with the lock released: none, the
-        deposit is refused (`COMMIT`)."""
-        head = git.branch_head(Path(self._boards.workdir(c.board)), c.id)
-        if head is None:
-            raise not_found("COMMIT", f"carte {c.id} : pas de branche à laquelle lier les captures (card-{c.id}, dans le clone du board)")
-        return head
 
     def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
         """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its orchestrator

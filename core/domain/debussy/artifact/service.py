@@ -7,7 +7,7 @@ copied. Pruning is the same shape: `prune` marks the rows in the owner's transac
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -37,10 +37,6 @@ from debussy.kernel.text import checked_title
 _OWNER = re.compile(r"[a-z][a-z0-9_-]*:\S+")
 
 
-def _uncommitted() -> tuple[str, str]:
-    raise RuntimeError("captures are tied to a commit its owner reads: none was handed")
-
-
 class Artifacts:
     def __init__(self, ledger: Ledger, *, media: Path):
         """`media`: where its owners' files are kept, a folder per owner, named by its ref (the owner chooses the root: a kind each)."""
@@ -57,13 +53,12 @@ class Artifacts:
         url: str = "",
         title: str = "",
         interactive: bool = False,
-        commit: Callable[[], tuple[str, str]] = _uncommitted,
     ) -> Iterator[list[tuple[str, Deposit]]]:
         """Step (1) of a deposit on `owner` (ADR 0060, D8), to be entered with the lock released: `files`, or the link `url` (its line
         named `title`, by default the address), checked as the form of `type` says, and each file copied into the owner's media. It
         yields what to write, each deposit with the name it is deposited with, one token for them all: the owner writes its lines and
         `add`s their rows in its transaction, inside the block. Anything raised in the block drops the files copied. Captures are tied to
-        the commit `commit` reads (its hash and date), asked only of them, once they are checked."""
+        the commit their manifest declares (never read: ADR 0018)."""
         ref = _ref(owner)
         token = uuid4().hex[:8]
         if type.form == "link":
@@ -76,13 +71,13 @@ class Artifacts:
             raise invalid("ARTIFACT", f"« {type.label} » se dépose comme un fichier, pas comme une adresse")
         if not files:
             raise invalid("FILE", "aucun fichier à déposer")
-        found, (sha, at) = _checked(type, files, commit)
+        found, sha = _checked(type, files)
         kept: list[str] = []
         try:
             for f, _, _ in found:
                 kept.append(self._media.keep(ref, f))
             yield [
-                (f.name, Deposit(type.id, n, q, token, shot=s, interactive=interactive, commit=sha, commit_at=at))
+                (f.name, Deposit(type.id, n, q, token, shot=s, interactive=interactive, commit=sha))
                 for (f, q, s), n in zip(found, kept, strict=True)
             ]
         except BaseException:
@@ -139,25 +134,24 @@ def _ref(owner: str) -> str:
     return owner.partition(":")[2]
 
 
-def _checked(
-    t: ArtifactType, files: Sequence[Path], commit: Callable[[], tuple[str, str]]
-) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None]], tuple[str, str]]:
+def _checked(t: ArtifactType, files: Sequence[Path]) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None]], str]:
     """The files of a deposit checked by the form of `t`, each with what its form reads from it (a questionnaire's questions, a
-    capture's shot), and the commit captures are tied to; a mistake is refused. Captures drop their manifest: it is not kept."""
+    capture's shot), and the commit captures declare; a mistake is refused. Captures drop their manifest: it is not kept."""
     if t.form == "captures":
-        shots, head = _captures(t, files, commit)
-        return [(f, (), shots[f]) for f in files if f in shots], head
+        shots, commit = _captures(t, files)
+        return [(f, (), shots[f]) for f in files if f in shots], commit
     if t.form == "prototype":
         if len(files) != 1:
             raise invalid("PROTOTYPE", f"{t.label} : un prototype est un seul fichier .html")
         prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
     asked = [questionnaire(_text(f)) if t.form == "questionnaire" else () for f in files]
-    return [(f, q, None) for f, q in zip(files, asked, strict=True)], ("", "")
+    return [(f, q, None) for f, q in zip(files, asked, strict=True)], ""
 
 
-def _captures(t: ArtifactType, files: Sequence[Path], commit: Callable[[], tuple[str, str]]) -> tuple[dict[Path, Shot], tuple[str, str]]:
-    """A deposit of captures is its manifest (one TOML, `[[shots]]`) and the images it describes, each checked to be an image, then
-    tied to the commit `commit` reads. A capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
+def _captures(t: ArtifactType, files: Sequence[Path]) -> tuple[dict[Path, Shot], str]:
+    """A deposit of captures is its manifest (one TOML, `[[shots]]`) and the images it describes, each checked to be an image, and the
+    commit they were taken at, as the manifest declares it (`commit`: declared, never read; none, each deposit is its own version). A
+    capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
     after."""
     names = [f.name for f in files]
     if len(set(names)) < len(names):
@@ -165,15 +159,14 @@ def _captures(t: ArtifactType, files: Sequence[Path], commit: Callable[[], tuple
     toml = [f for f in files if f.suffix == ".toml"]
     if len(toml) != 1:
         raise invalid("MANIFEST", f"{t.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
-    found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+    commit, found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
     configured(found, dict(t.axes))
     by = {f.name: f for f in files}
     for n, _ in found:
         if not is_image(_head(by[n])):
             raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
-    head = commit()
-    ref = {"before": "origin/HEAD", "after": head[0][:7]}
-    return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, head
+    ref = {"before": "origin/HEAD", "after": commit[:7]}
+    return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, commit
 
 
 def _head(file: Path, size: int = 12) -> bytes:

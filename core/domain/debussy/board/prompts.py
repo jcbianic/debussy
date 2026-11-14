@@ -47,9 +47,9 @@ CAPTURES = (
     "Des captures se déposent par un fichier TOML, le manifeste, et les images qu'il décrit : un `[[shots]]` par image (`file`, `key` : un"
     " mot, la clé de l'écran ; `description` : une ligne, ce qu'elle montre ; `side` : before ou after ; facultatifs : `config`, `\"axe=valeur,…\"`, une valeur"
     " pour chaque axe que le board déclare sur l'artefact (`axes`), refusée sans axe déclaré ou hors des valeurs permises,"
-    " `expect` : ce qu'on doit y voir, `ref` : le commit ou la branche dont elle est tirée). Debussy lie le dépôt au commit où est la"
-    " branche de la carte (`card-<n>`, dans le clone du board), qu'il faut donc avoir commité avant : deux dépôts au même commit sont une"
-    " seule version, un commit nouveau en ouvre une autre ; sans branche, le dépôt est refusé. Le Directeur commente une capture ; chaque"
+    " `expect` : ce qu'on doit y voir, `ref` : le commit ou la branche dont elle est tirée). En tête du manifeste, `commit` dit le commit où"
+    " les captures sont prises, tel que tu le déclares : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre"
+    " une autre ; sans `commit`, chaque dépôt est sa propre version. Le Directeur commente une capture ; chaque"
     " commentaire t'est dit par un message."
 )
 
