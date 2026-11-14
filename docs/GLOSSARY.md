@@ -661,7 +661,7 @@ _Avoid_: Retry, restart, nudge
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
 are grouped in **columns**, what it takes to enter each (its **conditions**), which are **end states**, its **card types** (what its
-cards carry: artifacts, decisions, journal kinds, an orchestrator), its **issue groups** (what a card may be armed from), how long a
+cards carry: artifacts, decisions, journal kinds, an orchestrator), how long a
 card may await the Director before it is **late** and which comes first between that wait and a failed orchestrator, its look (an icon
 and a colour, each among those Debussy knows, to tell it apart at a glance), its **master**, and the life cycle of its **lanes**
 (their states, and their **lane types**: the same grammar, one level up). A board has one or more **repositories**, its cards moving
@@ -675,7 +675,7 @@ _Avoid_: Workflow, pipeline, project, kanban
 How an instance sets its boards in order for the Director: a list of boards, with an optional name, in the order the instance gives
 (`[[groups]]` of its `debussy.toml`). The groups come in the order of the file, the boards of a group in the order of its list;
 the boards no group names come last, together, by id. A choice of presentation, the instance's, read at each ask, which the
-console and the CLI draw and which gives a board no right (a board is in one group at most). Not an **issue group**, nor a
+console and the CLI draw and which gives a board no right (a board is in one group at most). Not an issue group (an extension's), nor a
 department of agents. French: *groupe de boards*.
 _Avoid_: Folder, category, family, team, swimlane
 
@@ -700,17 +700,10 @@ detail, its journal what the post notes of it. It goes through four states, each
 journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a step ahead of a card. French: *requête*.
 _Avoid_: Demand, ticket, task
 
-**Issue group**:
-Issues of one of a board's repositories on GitHub (the default one unless the group names another, ADR 0056), named in advance by their filters: their state (open, closed or both), whom they are
-assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this
-machine's, never in its file; a group on a repository the file no longer declares is refused when read, never read on another. A card is **armed** from one of their issues, one at a time. GitHub is read when the group is shown,
-through the `gh` of the host, logged in there; Debussy keeps neither a token nor an issue (ADR 0029). French: *groupe d'issues*.
-_Avoid_: Intake, backlog, query, filter
-
 **Arm**:
-Creating a card from an issue of an issue group of its board: the issue's title and text become the card's title and brief, and the
-card keeps the issue it comes from (`owner/name#12`), fixed, shown with its link and told to its orchestrator. An issue arms one card
-not archived at most. French: *armer*.
+Creating a card from an issue of GitHub. An extension does it, through what any card's creation goes through: its board does not
+know where a card comes from, from GitHub or from the console. Its **issue groups** (the issues it offers, named in advance by their
+filters) are the extension's words, not the core's. French: *armer*.
 _Avoid_: Import, sync, Go, launch
 
 **Clone**:
