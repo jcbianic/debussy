@@ -45,3 +45,16 @@ Board ne nomment une commande de Card : le texte dit à l'archiviste est écrit 
 ## Ce qui n'est pas décidé
 
 L'élagage (D4) ; la note d'un sujet de l'instance master ; le board Meta de mauricio ; une relance d'une carte prévenue et non archivée.
+
+## Amendement (2026-11-13, carte 74 « Agent du Core »)
+
+*Proposé, à confirmer par le Directeur.*
+
+**D6. Les consignes de l'archiviste sont de son agent.** Le Core écrivait deux textes pour lui : son premier brief (`prompts.archivist`,
+« tu es l'archiviste… ») et, à chaque carte, la suite de gestes avec leurs commandes (relire, écrire le récap, élaguer, archiver : `_archiving`).
+Ce sont des consignes (ADR 0017, A12) : elles passent dans un template `archivist` du paquet Debussy, que l'instance tire (ADR 0032, D6 bis),
+et `[archive] agent` nomme un agent de l'instance, plus « de l'instance ou du Core ». Le message du Core garde la **donnée** (la carte, son titre,
+l'état où elle est restée et depuis quand, livrée ou fermée, et si l'instance demande l'élagage : `[archive] prune`) et le pointeur
+`Relis-la : card show`. L'ordre « récap, élagage, archivage » (D5) n'est plus écrit par le Core mais tenu par lui, comme avant, pour ce qui est
+irréversible : `Cards.prune` refuse sans récap. Une instance qui n'a pas tiré le template a un archiviste générique, qui reçoit la donnée sans
+savoir quoi en faire : l'attention le dit, comme pour tout poste non pourvu. D1 à D5 sont inchangés.

@@ -48,3 +48,13 @@ son `master` garde le sien.
 Réagir à la sortie d'un état, au dépôt d'un artefact ou à une décision ; plusieurs stage masters pour un état ; la pastille du stage
 master dans l'en-tête de la colonne (il se lit aujourd'hui dans l'onglet Agents de l'Observabilité, owner `board:<id>`, et dans l'indice
 de grammaire de la page du board).
+
+## Amendement (2026-11-13, carte 74 « Agent du Core »)
+
+*Proposé, à confirmer par le Directeur.*
+
+**D5. Le brief du stage master est de son agent.** Le message de naissance (D2) et celui de chaque carte qui entre (D3) ne disent plus
+« tu es le stage master » : c'est une consigne, que porte désormais le template `stage-master` du paquet Debussy, tiré par
+l'instance (ADR 0032, D6 bis). Le message du Core garde la donnée (la carte, d'où elle vient, les cartes déjà là) et son pointeur,
+`Relis-la : card show`. D1 est inchangé : le Core ne fournit toujours aucun rôle par défaut ; il propose un template, qui n'a pas de
+poste.
