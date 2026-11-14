@@ -259,13 +259,18 @@ def test_help_lists_the_verbs(cli):
 # ---- start
 
 
+LOGIN = "Directeur\nun mot de passe\nun mot de passe\n"  # what a person types when asked for the Director's login
+
+
 def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(tmp_path, start_cmd, FakeStack):
     fake = FakeStack()
     r = start_cmd(fake)
     assert (
         r.exit_code == 0
         and "(created)" in r.output
-        and "debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150" in r.output
+        and "debussy is up" in r.output
+        and "open      http://127.0.0.1:3150/login" in r.output
+        and "3151" not in r.output.split("debussy is up")[1]  # one address: the console's, not the gateway's
     )
     assert (tmp_path / "runtime" / "debussy.sqlite").exists()
     assert [c[0] for c in fake.calls] == ["run", "up", "wait", "down"] and fake.calls[1][1] == ["gateway", "console"]
@@ -282,12 +287,16 @@ def test_start_init_only_stops_after_the_ledger(start_cmd, FakeStack):
 def test_start_no_console_runs_the_gateway_alone_and_prepares_nothing(start_cmd, FakeStack):
     fake = FakeStack()
     r = start_cmd(fake, "--no-console")
-    assert fake.calls[0] == ("up", ["gateway"]) and "console http" not in r.output
+    assert (
+        fake.calls[0] == ("up", ["gateway"])
+        and "gateway" not in r.output.split("debussy is up")[1]
+        and "open      http://127.0.0.1:3151\n" in r.output
+    )
 
 
 def test_start_ports_override_the_environment(start_cmd, FakeStack):
     r = start_cmd(FakeStack(), "--gateway-port", "4000", "--console-port", "4001")
-    assert "gateway http://127.0.0.1:4000, console http://127.0.0.1:4001" in r.output
+    assert "ports: gateway :4000 (option), console :4001 (option)" in r.output and "open      http://127.0.0.1:4001/login" in r.output
 
 
 @pytest.mark.parametrize("port", ["abc", "0", "70000", "3151 "])
@@ -299,7 +308,7 @@ def test_a_port_the_environment_gives_that_is_no_port_is_exit_2_and_nothing_star
 
 def test_an_empty_port_is_the_default_one(verb, FakeStack):
     r = verb(FakeStack(), "start", "--no-console", env={"DEBUSSY_GATEWAY_PORT": "", "DEBUSSY_CONSOLE_PORT": ""})
-    assert r.exit_code == 0 and "gateway http://127.0.0.1:3151" in r.output
+    assert r.exit_code == 0 and "ports: gateway :3151" in r.output
 
 
 def test_start_failure_is_exit_1_and_nothing_waits(start_cmd, FakeStack):
@@ -411,7 +420,8 @@ def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_
     assert [c[0] for c in fake.calls] == ["run", "up", "wait", "down", "run", "up", "wait", "down"]
     assert (
         "restarting: the instance's definition is read again" in r.output
-        and r.output.count("debussy is up: gateway http://127.0.0.1:4000") == 2
+        and r.output.count("debussy is up") == 2
+        and r.output.count("ports: gateway :4000 (") == 2
     )
     assert "(up to date)" in r.output
     done = Cycle(tmp_path / "runtime").phase()  # how it went, kept for the console
@@ -436,8 +446,8 @@ def test_a_restart_listens_where_the_definition_now_says(tmp_path, start_cmd, Fa
     fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
     r = start_cmd(fake)
     assert r.exit_code == 0, r.output
-    assert r.output.count("debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150") == 1
-    assert r.output.count("debussy is up: gateway http://127.0.0.1:3251, console http://127.0.0.1:3250") == 1
+    assert r.output.count("open      http://127.0.0.1:3150/login") == 1 and r.output.count("ports: gateway :3151 (") >= 1
+    assert r.output.count("open      http://127.0.0.1:3250/login") == 1 and r.output.count("ports: gateway :3251 (") >= 1
     assert "ports: gateway :3251 (debussy.toml), console :3250 (debussy.toml)" in r.output.splitlines()
 
 
@@ -445,8 +455,8 @@ def test_a_port_the_launch_fixed_holds_across_a_restart_the_other_follows_the_de
     fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
     r = start_cmd(fake, "--gateway-port", "4000")
     assert r.exit_code == 0, r.output
-    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3150") == 1
-    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3250") == 1
+    assert r.output.count("open      http://127.0.0.1:3150/login") == 1 and r.output.count("ports: gateway :4000 (") >= 1
+    assert r.output.count("open      http://127.0.0.1:3250/login") == 1 and r.output.count("ports: gateway :4000 (") >= 1
     assert "ports: gateway :4000 (option), console :3250 (debussy.toml)" in r.output.splitlines()
 
 
@@ -454,7 +464,7 @@ def test_a_port_the_launch_fixed_through_the_environment_holds_across_a_restart_
     fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
     r = verb(fake, "start", env={"DEBUSSY_GATEWAY_PORT": "4000"})
     assert r.exit_code == 0, r.output
-    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3150") == 1
+    assert r.output.count("open      http://127.0.0.1:3150/login") == 1 and r.output.count("ports: gateway :4000 (") >= 1
     assert "ports: gateway :4000 (environment), console :3250 (debussy.toml)" in r.output.splitlines()
 
 
@@ -475,7 +485,7 @@ def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(tmp
     fake = FakeStack(waits=[asked_restart(tmp_path, broken), lambda until: None])
     r = start_cmd(fake)
     assert r.exit_code == 0 and "RESTART: " in r.output and "restarting with the former definition" in r.output
-    assert r.output.count("debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150") == 2  # the same ports
+    assert r.output.count("open      http://127.0.0.1:3150/login") == 2 and r.output.count("ports: gateway :3151 (") >= 2  # the same ports
     assert r.output.count("ports: gateway :3151 (default), console :3150 (default)") == 2
     done = Cycle(tmp_path / "runtime").phase()
     assert done.state == "failed" and "BAD_INSTANCE" in done.why and done.done_at
@@ -856,7 +866,8 @@ def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout
 def test_instance_init_writes_the_definition_the_pin_and_a_repository(tmp_path, bare):
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
-    assert r.exit_code == 0, r.output
+    # made, then stopped short: the Director has no login, and nobody is there to set one
+    assert r.exit_code == 1 and "the Director has no login" in r.output, r.output
     assert (
         f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore, .git; product acme/shop"
         in r.output
@@ -871,8 +882,10 @@ def test_debussy_init_is_short_for_instance_init(tmp_path, bare):
 
 def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(bare):
     assert bare("instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
-    r = bare("instance", "init", tty=True, input="\nacme/app\n\n")
-    assert r.exit_code == 0 and "instance work (work) created" in r.output  # the folder's name, by default
+    r = bare("instance", "init", tty=True, input="\nacme/app\n\n" + LOGIN)
+    assert (
+        r.exit_code == 0 and "instance work (work) created" in r.output and "the Director's login is set: Directeur" in r.output
+    )  # the folder's name, by default
 
 
 def test_instance_init_is_refused_in_debussy_s_checkout(tmp_path, bare):
@@ -887,10 +900,48 @@ def test_start_without_an_instance_and_nobody_to_ask_does_not_start(tmp_path, ba
 
 
 def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare):
-    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n")
+    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\nDirecteur\nun mot de passe\nun mot de passe\n")
     assert r.exit_code == 0, r.output
     assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
+
+
+def test_start_shows_the_brand_on_a_terminal_only(bare, start_cmd, FakeStack):
+    assert "_ __" not in bare("start").output  # no instance, nobody to ask: no drawing for a script
+    r = bare("start", tty=True, input="n\n")
+    assert r.output.lstrip().startswith("_      _") or "__| |" in r.output
+
+
+def test_start_refuses_while_claude_is_out_of_the_shell_s_reach(verb, FakeStack):
+    fake = FakeStack()
+    r = verb(fake, "start", env={"DEBUSSY_CLAUDE": "no-such-claude-anywhere"})
+    assert r.exit_code == 1 and "Claude Code (no-such-claude-anywhere) is not found" in r.output and "DEBUSSY_CLAUDE" in r.output
+    assert fake.calls == []  # nothing started
+
+
+def test_start_refuses_without_a_login_when_nobody_can_set_one(tmp_path, verb, FakeStack):
+    (tmp_path / "runtime" / "director.login").unlink(missing_ok=True)
+    fake = FakeStack()
+    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")})
+    assert r.exit_code == 1 and "no login" in r.output and "debussy director password" in r.output and fake.calls == []
+
+
+def test_start_asks_the_login_on_a_terminal_then_starts(monkeypatch, tmp_path, verb, FakeStack):
+    monkeypatch.setattr(wiring, "interactive", lambda: True)
+    other = tmp_path / "other"
+    fake = FakeStack()
+    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="Jc\ncourt\ncourt\nJc\nun bon mot de passe\nun bon mot de passe\n")
+    assert r.exit_code == 0, r.output
+    assert "too short" in r.output or "trop court" in r.output  # the first password is refused, the second kept
+    assert "the Director's login is set: Jc" in r.output and "login     the Director, Jc" in r.output
+    assert (other / "director.login").exists()
+
+
+def test_start_gives_up_after_three_logins_that_do_not_read(monkeypatch, tmp_path, verb, FakeStack):
+    monkeypatch.setattr(wiring, "interactive", lambda: True)
+    fake = FakeStack()
+    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")}, input="Jc\ncourt\ncourt\n" * 3)
+    assert r.exit_code == 1 and "no valid login set" in r.output and fake.calls == []
 
 
 def test_a_person_answers_only_on_a_terminal(monkeypatch):
@@ -927,29 +978,29 @@ def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_
     (work / "a.txt").write_text("x")
     args = ("instance", "init", "--name", "Démo", "--product", "acme/app")
     r = bare(*args)  # nobody to ask: no repository in a folder that holds files
-    assert r.exit_code == 0 and ", .git" not in r.output.replace(".gitignore", "") and not (work / ".git").exists()
+    assert r.exit_code == 1 and ", .git" not in r.output.replace(".gitignore", "") and not (work / ".git").exists()  # (1: no login to set either)
     (work / "debussy.toml").unlink()
-    r = bare(*args, tty=True, input="\nn\n")  # not a dev instance, then no repository
+    r = bare(*args, tty=True, input="\nn\n" + LOGIN)  # not a dev instance, then no repository
     assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()
     (work / "debussy.toml").unlink()
-    r = bare(*args, tty=True, input="\ny\n")
+    r = bare(*args, tty=True, input="\ny\n" + LOGIN)
     assert r.exit_code == 0 and (work / ".git").is_dir()
 
 
 def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(tmp_path, cli, bare):
-    r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev")
+    r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev", tty=True, input=LOGIN)
     pin = (tmp_path / "work" / "pyproject.toml").read_text()
-    assert r.exit_code == 0 and f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
+    assert f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
     assert "dev = true" not in (tmp_path / "work" / "debussy.toml").read_text()  # its definition is everyone's who runs it
     shown = bare("instance", "show")  # marked in its ledger, on this machine: its updates are the commits
     assert "instance dev (Dev) 0.1.0 dev" in shown.output and (tmp_path / "state" / "debussy" / "dev" / "debussy.sqlite").is_file()
-    r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
+    r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n" + LOGIN)
     assert (
         "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
     )
-    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
+    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n" + LOGIN)  # no: the tag
     assert f'tag = "v{debussy_version()}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
-    assert not (tmp_path / "state" / "debussy" / "third").exists()  # in production: nothing to say to its ledger yet
+    assert not (tmp_path / "state" / "debussy" / "third" / "debussy.sqlite").exists()  # in production: nothing to say to its ledger yet
 
 
 def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path, cli):

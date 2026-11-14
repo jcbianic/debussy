@@ -13,19 +13,16 @@ def credentials(tmp_path):
     return Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}).director
 
 
-def test_start_makes_the_director_s_key_before_the_gateway_and_prints_the_console_s_link_that_gives_it(tmp_path, start_cmd, FakeStack):
+def test_start_makes_the_director_s_key_and_prints_the_console_s_door_without_it(tmp_path, start_cmd, FakeStack):
     r = start_cmd(FakeStack())
-    key = (tmp_path / "runtime" / "director.key").read_text().strip()
-    assert key and f"the console asks the Director's key for a day: http://127.0.0.1:3150/login#{key}" in r.output
-    alone = start_cmd(FakeStack(), "--no-console").output  # no console, no link: where the key is
-    assert "login#" not in alone and f"the gateway asks the Director's key: {tmp_path / 'runtime' / 'director.key'}" in alone
+    assert (tmp_path / "runtime" / "director.key").read_text().strip()  # the gateway asks it, the console signs in with it
+    assert "open      http://127.0.0.1:3150/login" in r.output and "login#" not in r.output  # the key is never in a link
+    assert "login     the Director, Directeur" in r.output
 
 
-def test_once_the_director_s_login_is_set_start_prints_the_console_s_door_without_the_key(tmp_path, start_cmd, FakeStack):
-    credentials(tmp_path).set_login("jc", "un mot de passe")
-    out = start_cmd(FakeStack()).output
-    assert "the console asks the Director's login for a day: http://127.0.0.1:3150/login\n" in out and "login#" not in out
-    assert "director.key" not in start_cmd(FakeStack(), "--no-console").output
+def test_with_no_console_the_one_address_is_the_gateway_s(start_cmd, FakeStack):
+    alone = start_cmd(FakeStack(), "--no-console").output
+    assert "open      http://127.0.0.1:3151\n" in alone and "login#" not in alone
 
 
 @pytest.fixture

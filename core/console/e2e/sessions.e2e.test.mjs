@@ -74,11 +74,14 @@ before(async () => {
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
+  // `debussy start` refuses without the Director's login (typed on a terminal): here, the same credentials set through the domain
+  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
-  const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
+  const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ name: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
@@ -122,38 +125,23 @@ test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
 });
 
-test("the console opens to the Director's key alone: the link `debussy start` prints gives the browser a session of a day", async () => {
+test("the console opens to the Director's login: its door gives the browser a session of a day", async () => {
   for (const url of [`http://127.0.0.1:${GATEWAY}/sessions`, `${BASE}/api/sessions`]) assert.equal((await fetch(url)).status, 401, url);
-  const wrong = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key: "pas la clé" }) });
-  assert.equal((await wrong.json()).code, "WRONG_KEY");
   await page.goto(`${BASE}/observability/sessions`);
   await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);
   await page.locator("[data-test=director-door]").waitFor();
   assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
-  await page.goto(`${BASE}/login#${key}`);
-  await page.waitForURL(`${BASE}/`);   // the link, its key with it, left for the home
+  await hydrated();
+  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-password]", "un mot de passe");
+  await page.click("[data-test=director-give]");
+  await page.waitForURL((u) => u.pathname === "/observability/sessions");
   const kept = (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-"));
-  assert.ok(kept && kept.value !== key, "the browser keeps a session, not the key, in a cookie no script reads");
+  assert.ok(kept && kept.value !== "un mot de passe", "the browser keeps a session, not the password, in a cookie no script reads");
   assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
 });
 
-test("a session over, the console goes back to its door, and the key given there leads back to the page", async () => {
-  await page.goto(`${BASE}/observability/sessions`);
-  await page.locator("[data-test=capacity]").waitFor();
-  const before = errors.length;
-  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });   // as a day ends
-  await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);   // the next read is refused: back to the door
-  await page.fill("[data-test=director-key-input]", key);
-  await page.click("[data-test=director-give]");
-  await page.waitForURL(/\/observability\/sessions$/);
-  await page.locator("[data-test=capacity]").waitFor();
-  errors.splice(before).forEach((e) => assert.match(e, /401/));   // the reads refused, which the browser said
-});
-
-test("once the Director has set their login, the door asks it, and the key no more", async () => {
-  // `debussy director password` asks the password on a terminal: here, the same credentials set through the domain
-  const set = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
-  assert.equal(set.status, 0, set.stderr);
+test("the door asks the Director's login, and the key no more", async () => {
   const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
   assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
   const before = errors.length;

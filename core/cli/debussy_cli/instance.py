@@ -34,7 +34,7 @@ import typer
 from debussy.instance import About, Created, Shortcuts, chosen_shortcuts, entries
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
-from debussy_cli import instance_agents, stack, wiring
+from debussy_cli import instance_agents, preflight, stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
@@ -104,7 +104,10 @@ def init(
     ] = False,
 ) -> None:
     """Create an instance: its debussy.toml, a pyproject.toml that pins this Debussy, and a git repository."""
-    said(create(folder.resolve(), name, product, dev=dev or None))
+    made = create(folder.resolve(), name, product, dev=dev or None)
+    said(made)
+    # to the end: Claude Code reachable, the Director's login set (asked for on a terminal); else the instance is made, and says what is left
+    preflight.ensure(Settings.from_env({**wiring.settings().env, "DEBUSSY_INSTANCE": str(made.instance.folder)}))
 
 
 def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None = None) -> Created:
