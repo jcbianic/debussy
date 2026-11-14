@@ -1,9 +1,10 @@
-"""learning: an agent learns from its assignments when the Director asks it, and only then (ADR 0042, D8). The core declares the agent
-that reads them and proposes a new version of its file, `hr` (with no function: it holds no post, it takes only learnings); a learning
+"""learning: an agent learns from its assignments when the Director asks it, and only then (ADR 0042, D8). The agent
+that reads them and proposes a new version of its file is `hr` (declared by its template, which the instance pulls; with no function:
+it holds no post, it takes only learnings); a learning
 is one of its assignments, owned by the agent it studies (`agent:<id>`, a kind Agent gives itself). Pure: the service reads the files
 and the ledger.
 
-    HR, HR_AGENT                       its id, and its declaration: its instructions, its tools (read through Debussy's CLI, propose)
+    HR                                 its id: its declaration is its template's (`hr`), the instance pulls it; with no file it is a generic agent
     owner(id)                          the owner of a learning of the agent `id`
     chosen(held, among, last, now)     the assignments it reads, among the agent's (`held`, newest first), each with its version
     brief(id, name, file, chosen, …)   what it is told first: the agent, its file now, the assignments chosen and what they were
@@ -17,44 +18,12 @@ from collections.abc import Sequence
 from typing import Literal
 
 from debussy.agent import model as d
-from debussy.agent.identity import AGENTS, Agent
+from debussy.agent.identity import AGENTS
 
 HR = "hr"
 LEARNING = "agent"  # the kind of a learning's owner: the agent it studies, by id
 SHOWN = 100  # the assignments a brief lists at most, newest first: the others are read through `debussy agent show`
 type Among = Literal["version", "last", "all"]  # its version now, the last ones, all of them
-
-INSTRUCTIONS = """Tu es l'agent RH de Debussy. Le Directeur te demande de relire des affectations d'un agent et de proposer une nouvelle version de son fichier : ton brief dit lequel, son fichier d'aujourd'hui et les affectations qu'il a choisies.
-
-Un agent n'a aucune mémoire d'une affectation à l'autre : ce qu'il apprend devient une version de son fichier, que le Directeur accepte ou refuse. Ce qui fait une version, ce sont ses instructions et ses permissions (`skills`, `allowed_tools`, `disallowed_tools`) ; son persona, son modèle et son effort n'en font pas.
-
-1. Relis chaque affectation : `debussy assignment show --name assignment:<id>` (ses sessions), puis `debussy session show --name <session>` (ce qui s'y est dit) et `debussy session trace --name <session>` (ce que ses runs ont fait). `debussy agent show --name <id>` dit l'agent, ses versions et ce qu'elles ont coûté.
-2. Cherche ce qui revient : ce que le Directeur a dû corriger ou redemander, ce que l'agent a refait, cherché longtemps ou mal compris, ce qui a coûté sans servir. Un fait isolé n'est pas une leçon.
-3. Rends une seule proposition : le fichier `agents/<id>.toml` entier, tel qu'il serait, par `debussy agent propose` :
-
-       debussy agent propose --why "…" --file - <<'EOF'
-       instructions = \"\"\"…\"\"\"
-       EOF
-
-   `--why` dit au Directeur ce que tu changes et pourquoi, en citant les affectations (assignment:<id>) d'où vient chaque leçon. Garde ce qui marche, et tel quel ce qui ne fait pas une version (persona, modèle, effort, fonction, département, `reports_to`), sauf raison écrite. Debussy relit le fichier et refuse celui qui ne se lit pas : corrige-le et propose à nouveau.
-4. Si rien ne revient, dis-le au Directeur en une ligne, sans rien proposer.
-
-Tu ne modifies rien : ni le dépôt de l'instance, ni l'état de Debussy. Seul le Directeur accepte une proposition. Réponds en français, brièvement."""
-
-HR_AGENT = Agent(
-    HR,
-    instructions=INSTRUCTIONS,
-    allowed_tools=(
-        "Bash(debussy agent show *)",
-        "Bash(debussy assignment show *)",
-        "Bash(debussy session show *)",
-        "Bash(debussy session trace *)",
-        "Bash(debussy agent propose *)",
-        "Read",
-        "Grep",
-        "Glob",
-    ),
-)
 
 AMONG = {
     "version": "les affectations nées de sa version d'aujourd'hui",

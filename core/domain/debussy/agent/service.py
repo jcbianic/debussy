@@ -257,7 +257,6 @@ class Assignments:
             title=f"Apprendre : {agent.persona.name or id}",
             cwd=str(self._agents.parent) if self._agents is not None else "",
             brief=brief,
-            default=learning.HR_AGENT,
         )
         return self.tell(AssignmentTell(birth=birth), caller)
 

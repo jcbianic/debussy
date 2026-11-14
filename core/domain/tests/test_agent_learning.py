@@ -49,13 +49,9 @@ FILE = 'instructions = "Tu mènes."\nmodel = "sonnet"\n[persona]\nname = "Ravel"
 # ---- the agent that learns: the core's, with no function
 
 
-def test_the_core_declares_hr_with_no_function_reading_through_debussy_and_proposing_only(world, tmp_path):
+def test_the_core_declares_no_hr_it_is_the_template_s_and_a_generic_agent_with_no_file(world, tmp_path):
     wired = agent_brick.wire(world.ledger, Settings(home=None, runtime=tmp_path), world.sessions)
-    hr = next(a for a in wired.agents().agents if a.id == "hr")
-    assert (hr.declared_by, hr.function) == (["core"], "")
-    assert "Bash(debussy agent propose *)" in hr.allowed_tools and "Bash(debussy session show *)" in hr.allowed_tools
-    assert not [t for t in hr.allowed_tools if t in ("Write", "Edit") or t == "Bash(debussy *)"]
-    assert "proposer une nouvelle version de son fichier" in hr.instructions
+    assert "hr" not in [a.id for a in wired.agents().agents]  # a template of the package, pulled by the Director (ADR 0032, D6 bis)
 
 
 # ---- the launch: the Director's, from the agent's page
@@ -74,7 +70,13 @@ def test_a_learning_is_born_owned_by_the_agent_it_studies_and_told_its_file_and_
     assert "- assignment:1 lead-7 « Mène le ticket 7 » pour ticket:7, née le" in brief and "version 1, 1 session(s), $0.00" in brief
     assert "### Version 1\n\n- toutes les permissions de Claude Code\n\nTu mènes." in brief
     args = world.agent.launches[-1][0].args
-    assert "--append-system-prompt" in args and "Tu es l'agent RH de Debussy" in args[args.index("--append-system-prompt") + 1]
+    assert "--append-system-prompt" not in args and "tools" not in " ".join(args)  # no file: generic, no restriction (ADR 0042, D1 bis)
+    declare(world, "hr", 'instructions = "Tu relis."\nallowed_tools = ["Read"]\n')
+    world.assignments.learn("lead", Learning(among="all"))
+    args = world.agent.launches[-1][0].args
+    assert args[args.index("--append-system-prompt") + 1].startswith("Tu relis.") and '"tools": ["Read"]' in " ".join(
+        args
+    )  # a pulled file speaks for it
 
 
 def test_the_director_chooses_its_version_now_the_last_ones_or_all(world):
