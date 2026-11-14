@@ -745,3 +745,16 @@ def test_a_session_cannot_pause_or_resume_a_card_the_director_alone_can(world, c
     cli("card", "pause", "--id", "1")
     assert cli("card", "resume", "--id", "1", env=mine).exit_code == 3
     assert "activity paused" in cli("card", "show", "--id", "1").output  # nothing changed
+
+
+def test_talk_to_an_agent_about_a_card(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\nconversation = true\n')
+    r = cli("card", "talk", "--id", "1", "--with", "reviewer", "Alors", "?")
+    assert r.exit_code == 0 and r.output.startswith("started talk-reviewer")
+    [talk] = world.assignments.agent("reviewer").conversations
+    body = world.sessions.get(talk.current.id).messages[0].body
+    assert "debussy card show --id 1" in body and body.endswith("Alors ?")
+    assert cli("card", "talk", "--id", "1", "x").exit_code == 2  # no --with

@@ -536,6 +536,21 @@ class CardActivity(View):
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
 
 
+class CardAgent(View):
+    """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
+    it has a face to fetch (`Assignments.face`), its function in words a person reads ("" when it has none), its newest session on the
+    card and that session's status, and its interventions: how many of its sessions worked there (orchestrator, delegations, and any
+    agent whose session wrote on the card, a master or an archivist among them)."""
+
+    id: str
+    name: str
+    has_face: bool
+    function_name: str
+    session: str
+    status: str
+    interventions: int
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -567,6 +582,7 @@ class CardDetail(View):
     waited: int = 0
     ask_steps: list[StepView] = []  # the steps a demand may aim at (ahead on its type's path, applying demands): what the console offers
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
+    agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
 
 
@@ -901,6 +917,9 @@ class Timeline(View):
     cost_usd: float = 0.0
     waiting_s: int = 0
     friction: list[TimelineFriction] = []
+    runs: int = 0  # the runs of the sessions that worked for it, and how many sessions they were of
+    sessions: int = 0
+    interventions: int = 0  # the Director's lines of its journal on its work
     phases: list[TimelinePhase] = []
 
     @classmethod
@@ -916,6 +935,9 @@ class Timeline(View):
             cost_usd=t.cost,
             waiting_s=t.waiting,
             friction=[TimelineFriction(kind=k, count=n) for k, n in t.friction.items()],
+            runs=t.runs,
+            sessions=t.sessions,
+            interventions=t.interventions,
             phases=[
                 TimelinePhase(
                     state=p.state,

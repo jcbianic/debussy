@@ -365,3 +365,32 @@ def interveners(spends: Iterable[Spend]) -> list[Intervener]:
         by.setdefault((part_of(s.depth), s.agent), []).append(s.cost)
     rows = [Intervener(part, agent, len(c), round(sum(c), 6)) for (part, agent), c in by.items()]
     return sorted(rows, key=lambda i: (PARTS.index(i.part), -i.cost, i.agent))
+
+
+@dataclass(frozen=True)
+class Served:
+    """A session of an agent that worked on a card: the agent (its role), the session, its status and when it started."""
+
+    agent: str
+    session: str
+    status: str
+    started_at: str
+
+
+@dataclass(frozen=True)
+class Worker:
+    """An agent that intervened on a card: its newest session there, that session's status, and how many sessions of it worked."""
+
+    agent: str
+    session: str
+    status: str
+    interventions: int
+
+
+def workers(served: Iterable[Served]) -> list[Worker]:
+    """The agents that intervened on a card, one each, the first to come first: the status and the session are its newest's, and its
+    interventions are its sessions that worked there (a session rotated or restarted counts again; its lines do not)."""
+    by: dict[str, list[Served]] = {}
+    for s in sorted(served, key=lambda s: (s.started_at, s.session)):
+        by.setdefault(s.agent, []).append(s)
+    return [Worker(agent, mine[-1].session, mine[-1].status, len(mine)) for agent, mine in by.items()]
