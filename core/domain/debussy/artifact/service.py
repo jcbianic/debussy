@@ -1,29 +1,99 @@
-"""service: `Artifacts`, the module Artefact's table read and written for an owner it knows only as an opaque `<kind>:<ref>`
-(ADR 0060). A deposit is written in two steps around its owner's transaction: the owner writes its line, then `add` writes the row
-at that line's place, in the same transaction, which `add` never opens itself (`Ledger.transaction` does not nest)."""
+"""service: `Artifacts`, the module Artefact's table and media, read and written for an owner it knows only as an opaque `<kind>:<ref>`
+(ADR 0060). A deposit is made in two steps around its owner's transaction (D8): `prepare` checks what is deposited by its type's form
+and copies its files into the media, the lock released; then, in the transaction the owner holds open, the owner writes its line and
+`add` writes the row at that line's place (`add` never opens one itself: `Ledger.transaction` does not nest); a failure drops the files
+copied. Pruning is the same shape: `prune` marks the rows in the owner's transaction, `drop` removes their files after it."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+from uuid import uuid4
 
-from debussy.artifact.model import Artifact, Deposit
+from debussy.artifact.model import (
+    PROTOTYPE_MAX,
+    Artifact,
+    ArtifactType,
+    Deposit,
+    Question,
+    Shot,
+    checked_url,
+    configured,
+    is_image,
+    manifest,
+    prototype,
+    questionnaire,
+)
 from debussy.artifact.store import ArtifactStore
 from debussy.kernel.caller import Caller
+from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import checked_title
 
 _OWNER = re.compile(r"[a-z][a-z0-9_-]*:\S+")
 
 
+def _uncommitted() -> tuple[str, str]:
+    raise RuntimeError("captures are tied to a commit its owner reads: none was handed")
+
+
 class Artifacts:
-    def __init__(self, ledger: Ledger):
+    def __init__(self, ledger: Ledger, *, media: Path):
+        """`media`: where its owners' files are kept, a folder per owner, named by its ref (the owner chooses the root: a kind each)."""
         self._ledger, self._store, self._lock = ledger, ArtifactStore(ledger), ledger.lock
+        self._media = Media(media)
+
+    @contextmanager
+    def prepare(
+        self,
+        owner: str,
+        type: ArtifactType,
+        files: Sequence[Path] = (),
+        *,
+        url: str = "",
+        title: str = "",
+        interactive: bool = False,
+        commit: Callable[[], tuple[str, str]] = _uncommitted,
+    ) -> Iterator[list[tuple[str, Deposit]]]:
+        """Step (1) of a deposit on `owner` (ADR 0060, D8), to be entered with the lock released: `files`, or the link `url` (its line
+        named `title`, by default the address), checked as the form of `type` says, and each file copied into the owner's media. It
+        yields what to write, each deposit with the name it is deposited with, one token for them all: the owner writes its lines and
+        `add`s their rows in its transaction, inside the block. Anything raised in the block drops the files copied. Captures are tied to
+        the commit `commit` reads (its hash and date), asked only of them, once they are checked."""
+        ref = _ref(owner)
+        token = uuid4().hex[:8]
+        if type.form == "link":
+            if files:
+                raise invalid("ARTIFACT", f"« {type.label} » est un lien : une adresse, pas de fichier")
+            address = checked_url(url)
+            yield [(checked_title(title) or address, Deposit(type.id, "", url=address, set=token, interactive=interactive))]
+            return
+        if url.strip() or title.strip():
+            raise invalid("ARTIFACT", f"« {type.label} » se dépose comme un fichier, pas comme une adresse")
+        if not files:
+            raise invalid("FILE", "aucun fichier à déposer")
+        found, (sha, at) = _checked(type, files, commit)
+        kept: list[str] = []
+        try:
+            for f, _, _ in found:
+                kept.append(self._media.keep(ref, f))
+            yield [
+                (f.name, Deposit(type.id, n, q, token, shot=s, interactive=interactive, commit=sha, commit_at=at))
+                for (f, q, s), n in zip(found, kept, strict=True)
+            ]
+        except BaseException:
+            for n in kept:
+                self._media.drop(ref, n)
+            raise
 
     def add(self, owner: str, place: int, at: str, actor: Caller, name: str, deposit: Deposit) -> Artifact:
         """The row of a deposit, at `place`, the place of its line in `owner`'s journal, written in the transaction the owner holds
         open: written alone, it would say a deposit its owner's journal does not."""
-        if not _OWNER.fullmatch(owner):
-            raise ValueError(f"an owner is `<kind>:<ref>`, not {owner!r}")
+        _ref(owner)
         found = Artifact(place, at, actor, name, deposit)
         with self._lock:
             if not self._ledger.db.in_transaction:
@@ -41,10 +111,87 @@ class Artifacts:
         with self._lock:
             return self._store.of_each(owners)
 
+    def path(self, owner: str, a: Artifact) -> Path:
+        """Where the file of `a`, which `owner` holds, is kept (it may be gone: pruned, or removed by hand)."""
+        return self._media.path(_ref(owner), a.deposit.file)
+
     def prune(self, owner: str, places: Sequence[int], at: int) -> None:
         """The artifacts at `places` marked as their files gone, by the line at place `at` of `owner`'s journal that says it, written
-        in the same transaction the owner holds open."""
+        in the same transaction the owner holds open; `drop` removes the files once it is over."""
         with self._lock:
             if not self._ledger.db.in_transaction:
                 raise RuntimeError("an artifact's row is written in its owner's transaction, with its line")
             self._store.prune(owner, places, at)
+
+    def drop(self, owner: str, places: Sequence[int]) -> None:
+        """The files of the artifacts at `places` that `owner` holds removed from its media (a link has none), the lock released: once
+        the transaction that pruned them is over."""
+        held = self.of(owner)
+        for n in places:
+            if file := held[n].deposit.file:
+                self._media.drop(_ref(owner), file)
+
+
+def _ref(owner: str) -> str:
+    """The ref of an owner (`<kind>:<ref>`), which names its folder of the media."""
+    if not _OWNER.fullmatch(owner):
+        raise ValueError(f"an owner is `<kind>:<ref>`, not {owner!r}")
+    return owner.partition(":")[2]
+
+
+def _checked(
+    t: ArtifactType, files: Sequence[Path], commit: Callable[[], tuple[str, str]]
+) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None]], tuple[str, str]]:
+    """The files of a deposit checked by the form of `t`, each with what its form reads from it (a questionnaire's questions, a
+    capture's shot), and the commit captures are tied to; a mistake is refused. Captures drop their manifest: it is not kept."""
+    if t.form == "captures":
+        shots, head = _captures(t, files, commit)
+        return [(f, (), shots[f]) for f in files if f in shots], head
+    if t.form == "prototype":
+        if len(files) != 1:
+            raise invalid("PROTOTYPE", f"{t.label} : un prototype est un seul fichier .html")
+        prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
+    asked = [questionnaire(_text(f)) if t.form == "questionnaire" else () for f in files]
+    return [(f, q, None) for f, q in zip(files, asked, strict=True)], ("", "")
+
+
+def _captures(t: ArtifactType, files: Sequence[Path], commit: Callable[[], tuple[str, str]]) -> tuple[dict[Path, Shot], tuple[str, str]]:
+    """A deposit of captures is its manifest (one TOML, `[[shots]]`) and the images it describes, each checked to be an image, then
+    tied to the commit `commit` reads. A capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
+    after."""
+    names = [f.name for f in files]
+    if len(set(names)) < len(names):
+        raise invalid("SHOT", "deux fichiers portent le même nom : le manifeste les désigne par leur nom")
+    toml = [f for f in files if f.suffix == ".toml"]
+    if len(toml) != 1:
+        raise invalid("MANIFEST", f"{t.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
+    found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+    configured(found, dict(t.axes))
+    by = {f.name: f for f in files}
+    for n, _ in found:
+        if not is_image(_head(by[n])):
+            raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
+    head = commit()
+    ref = {"before": "origin/HEAD", "after": head[0][:7]}
+    return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, head
+
+
+def _head(file: Path, size: int = 12) -> bytes:
+    """The first `size` bytes of a file: twelve tell an image."""
+    if not file.is_file():
+        raise not_found("FILE", f"pas de fichier {file}")
+    try:
+        with file.open("rb") as f:
+            return f.read(size)
+    except OSError as e:
+        raise invalid("FILE", f"{file} : {e.strerror}") from None
+
+
+def _text(file: Path) -> str:
+    """A file of a deposit (a questionnaire, a manifest), read as text."""
+    try:
+        return file.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise not_found("FILE", f"pas de fichier {file}") from None
+    except (OSError, UnicodeDecodeError) as e:
+        raise invalid("FILE", f"{file} : {e}") from None

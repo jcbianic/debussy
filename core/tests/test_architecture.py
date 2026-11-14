@@ -418,13 +418,13 @@ INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
     "board": (85, 37),
-    "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
+    "card": (56, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
     "instance": (21, 17),
-    "artifact": (23, 4),
+    "artifact": (19, 7),
 }
 
 
@@ -473,6 +473,8 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR to come)
     "instance": {"attention", "cycle", "icon", "product", "scaffold", "shortcuts", "update", "upkeep"},
+    # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
+    "artifact": {"model"},
 }
 TESTS = [
     CORE / "domain" / "tests",
@@ -573,6 +575,7 @@ OUTSIDE_THE_ARTIFACT = re.compile(
 ARTIFACT_TESTS = [
     "test_artifact_model.py",
     "test_artifact_store.py",
+    "test_artifact_deposit.py",
 ]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
 
 
@@ -588,7 +591,13 @@ def test_the_artifact_names_no_brick():
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := OUTSIDE_THE_ARTIFACT.search(line))
     ]
-    assert {p.name for p in artifact_files()} >= {"__init__.py", "model.py", "test_artifact_model.py"}
+    assert {p.name for p in artifact_files()} >= {
+        "__init__.py",
+        "model.py",
+        "views.py",
+        "test_artifact_model.py",
+        "test_artifact_deposit.py",
+    }
     assert not named, "Artefact names what is outside it (ADR 0060, D7):\n" + "\n".join(named)
     assert (
         OUTSIDE_THE_ARTIFACT.search("la Carte") and OUTSIDE_THE_ARTIFACT.search("its orchestrator") and OUTSIDE_THE_ARTIFACT.search("git")

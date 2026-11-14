@@ -51,7 +51,7 @@ another brick, an extension):
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
 folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished card keeps of itself, pure), store.py (its tables),
-service.py (`Cards`; its artifacts' files are kept by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+service.py (`Cards`; its artifacts kept by the module Artefact, its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
@@ -83,7 +83,6 @@ from debussy.card.views import (
     Arm,
     ArmableIssue,
     ArmableIssues,
-    ArtifactSource,
     Ask,
     AwaitingCards,
     BoardStats,
@@ -166,7 +165,6 @@ __all__ = [
     "Arm",
     "ArmableIssue",
     "ArmableIssues",
-    "ArtifactSource",
     "Ask",
     "AwaitingCards",
     "BoardStats",

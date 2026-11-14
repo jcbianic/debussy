@@ -3,7 +3,8 @@ questions are asked, what an image starts with, a link's address."""
 
 import pytest
 
-from debussy.artifact import Artifact, Deposit, applicable, checked_url, is_image, questionnaire, versions
+from debussy.artifact import Artifact, ArtifactType, applicable, shelves, versions
+from debussy.artifact.model import Deposit, checked_url, is_image, questionnaire  # the forms' rules, behind `Artifacts.prepare`
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 
@@ -118,3 +119,19 @@ def test_a_deposit_from_before_the_tokens_joins_the_open_version():
 def test_a_seal_closes_only_its_types_and_again_a_closed_version_at_its_own_place():
     found = versions([held(2, "a"), held(3, "b")], {1: ("a",), 4: ("a",), 5: ("a", "c")})
     assert shape(found) == {"a": [([2], 5)], "b": [([3], 0)]}  # a seal before any deposit closes nothing
+
+
+def test_shelves_follow_the_declared_types_by_category_an_optional_one_from_its_first_deposit():
+    declared = [
+        ArtifactType("plan", "Plan", group="framing"),
+        ArtifactType("extra", "Extra", group="framing", optional=True),
+        ArtifactType("shots", "Shots", group="proof"),
+        ArtifactType("notes", "Notes"),
+    ]
+    found = shelves([held(4, "gone"), held(2, "shots"), held(3, "gone")], {}, declared)
+    assert {g: [(t, len(vs)) for t, vs in ts] for g, ts in found.items()} == {
+        "framing": [("plan", 0)],
+        "proof": [("shots", 1)],
+        "": [("notes", 0), ("gone", 1)],
+    }  # every type declared, but the optional one with nothing yet; one no longer declared after, with no category
+    assert [t for t, _ in shelves([held(5, "extra")], {}, declared)["framing"]] == ["plan", "extra"]
