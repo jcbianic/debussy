@@ -1,5 +1,5 @@
 """scaffold: a new instance in a folder (`debussy instance init`, and `debussy start` where it finds none): its `debussy.toml` (id
-from the name, version 0.1.0), a `boards/meta.toml` (the board of the instance itself, meta.toml here, unless one is there) and, unless one is there, a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
+from the name, version 0.1.0), a `boards/meta.toml` (the board of the instance itself, meta.toml here, unless one is there) and, unless one is there, a `.gitignore` that keeps `.env.local` and the Claude Code folder out of git (appended to the one there), a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
 tag). Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
 already. The folder becomes a git repository when it is not in one and was new or empty, or when the caller says so. No ledger
@@ -14,10 +14,11 @@ import unicodedata
 from pathlib import Path
 
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.kernel.instance import FILE, PRODUCT, Instance, read
+from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, Instance, read
 from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
+IGNORED = (LOCAL, f"/{CLAUDE_FOLDER}/")  # what an instance's repository never versions: this machine's settings and Claude Code's login
 META_BOARD = Path(__file__).with_name("meta.toml")  # the board every new instance ships with, `boards/meta.toml`
 
 
@@ -97,6 +98,17 @@ def init(
             f"[tool.uv]\npackage = false\n\n[tool.uv.sources]\ndebussy-cli = {source}\n"
         )
         files.append("pyproject.toml")
+    ignore = folder / ".gitignore"
+    kept = ignore.read_text().splitlines() if ignore.exists() else []
+    if missing := [line for line in IGNORED if line not in kept]:
+        head = "\n".join(kept) + "\n" if kept else ""
+        ignore.write_text(
+            head
+            + "# This machine's own: its settings and its Claude Code login (one account per instance, ADR 0020).\n"
+            + "\n".join(missing)
+            + "\n"
+        )
+        files.append(".gitignore")
     in_repo = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True, check=False).returncode == 0
     if not in_repo and (fresh or git_init):
         subprocess.run(["git", "init", "-q", str(folder)], check=True)

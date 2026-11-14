@@ -136,7 +136,7 @@ def test_a_failing_claude_has_its_exit_code(tmp_path):
 
 
 def test_a_missing_claude_is_exit_127(tmp_path):
-    runner = ClaudeLocal(tmp_path / "logs", claude="/nonexistent/claude")
+    runner = ClaudeLocal(tmp_path / "logs", claude="/nonexistent/claude", claude_dir=tmp_path / "cd")
     ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))
     assert _wait(runner, ref).exit_code == 127
 
@@ -176,7 +176,7 @@ def test_launch_error_when_the_supervisor_cannot_start(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "Popen", boom)
     with pytest.raises(LaunchError, match="no fork"):
-        ClaudeLocal(tmp_path / "logs").launch(Launch(session="s", run="r", prompt="x", cwd="/", model="m"))
+        ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "cd").launch(Launch(session="s", run="r", prompt="x", cwd="/", model="m"))
 
 
 def test_the_transcript_is_found_by_session_id(tmp_path):
@@ -303,3 +303,11 @@ def test_a_tool_output_is_cut(tmp_path):
     ]
     p.write_text("\n".join(json.dumps(e) for e in events))
     assert len(read_stream(p)[2].calls[0].output) == 2000
+
+
+def test_a_run_gets_the_instance_s_claude_folder_and_leaves_it_with_nothing_of_the_user_s(tmp_path):
+    runner = _stub(tmp_path, "import os,json\nprint(json.dumps({'type':'result','result':os.environ['CLAUDE_CONFIG_DIR'],'num_turns':1}))")
+    ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))
+    ev = _wait(runner, ref)
+    assert ev.summary.result == str(tmp_path / "cd")
+    assert (tmp_path / "cd").is_dir() and list((tmp_path / "cd").iterdir()) == []  # no CLAUDE.md, no commands, no skills

@@ -23,7 +23,8 @@ commands and the probe, the processes), quota.py (the readings: the runs', kept 
 the ledger; and those kept), store.py (its tables), service.py (`Accounts`). The quota is never read with a token: Claude
 Code reports it in the stream of every run (ADR 0020).
 
-DEBUSSY_CLAUDE   the `claude` executable, the one the sessions run (default: claude)"""
+DEBUSSY_CLAUDE   the `claude` executable, the one the sessions run (default: claude)
+DEBUSSY_CLAUDE_DIR   the instance's Claude Code folder, whose login this brick shows and changes (`Settings.claude_dir`)"""
 
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
     """The account of the `claude` the environment names, the one the sessions run; `sessions` says whether one runs (no logout then)
     and what their runs saw of the quota; the probe keeps its reading, and the pass the quota's history, in the ledger; the probe runs
     in the runtime's `probe/` folder."""
-    claude = Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"))
+    claude = Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir)
     return Accounts(ledger, claude, sessions, Quotas(claude, sessions, settings.runtime, ledger, clock=clock), clock=clock)
 
 

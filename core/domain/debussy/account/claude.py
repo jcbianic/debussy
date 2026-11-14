@@ -1,6 +1,6 @@
 """claude: Claude Code's own `auth` commands, run on this machine. The only file of the module that starts a process.
 
-    claude = Claude("claude")
+    claude = Claude("claude", config_dir=folder)   every command below runs with CLAUDE_CONFIG_DIR=folder, the instance's (made if missing)
     claude.status()                  Answer(code, out, err) of `claude auth status --json`
     claude.logout()                  Answer of `claude auth logout`
     prompt = claude.login()          `claude auth login` started, its sign-in address read (`prompt.url`), waiting for the code
@@ -14,6 +14,7 @@ A command that cannot start or does not end in time is NOT_FOUND (`CLAUDE`): Cla
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import threading
@@ -44,8 +45,15 @@ class Answer:
 
 
 class Claude:
-    def __init__(self, claude: str, *, timeout: float = TIMEOUT):
-        self._claude, self._timeout = claude, timeout
+    def __init__(self, claude: str, *, timeout: float = TIMEOUT, config_dir: Path | None = None):
+        self._claude, self._timeout, self._config_dir = claude, timeout, config_dir
+
+    def _env(self) -> dict[str, str] | None:
+        """The environment of every command: the instance's folder as CLAUDE_CONFIG_DIR, made if missing (None: Claude Code's own)."""
+        if self._config_dir is None:
+            return None
+        self._config_dir.mkdir(parents=True, exist_ok=True)
+        return {**os.environ, "CLAUDE_CONFIG_DIR": str(self._config_dir)}
 
     def status(self) -> Answer:
         return self._run("auth", "status", "--json")
@@ -56,7 +64,9 @@ class Claude:
     def login(self) -> Prompt:
         argv = [self._claude, "auth", "login"]
         try:
-            proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            proc = subprocess.Popen(
+                argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=self._env()
+            )
         except OSError as e:
             raise not_found("CLAUDE", f"{self._claude} auth login : {e}") from None
         return Prompt(proc, self._timeout)
@@ -67,7 +77,13 @@ class Claude:
     def _run(self, *args: str, cwd: Path | None = None) -> Answer:
         try:
             r = subprocess.run(
-                [self._claude, *args], capture_output=True, text=True, timeout=self._timeout, stdin=subprocess.DEVNULL, cwd=cwd
+                [self._claude, *args],
+                capture_output=True,
+                text=True,
+                timeout=self._timeout,
+                stdin=subprocess.DEVNULL,
+                cwd=cwd,
+                env=self._env(),
             )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise not_found("CLAUDE", f"{self._claude} {' '.join(args)} : {e}") from None

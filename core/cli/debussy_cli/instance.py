@@ -2,7 +2,8 @@
 
 debussy instance show [--json]   which Debussy runs (its version; from a checkout, its commit), the instance (its id, name,
                                  version, `dev` when it runs here as a dev instance, Product, folder, icon, the console's
-                                 shortcuts it chooses, read now, or why they do not read), where its state is
+                                 shortcuts it chooses, read now, or why they do not read), where its state is, and the Claude Code folder it runs
+                                 its sessions under (its own account, ADR 0020)
 debussy instance dev [--checkout C] [--off]
     run the instance on this machine as a dev instance, from Debussy's checkout C (default: the one this Debussy runs from; 1 when
     it is installed, 2 when C is no checkout of Debussy), or with --off in production: a mode kept in this machine's ledger, not in
@@ -60,6 +61,7 @@ def show(as_json: Json = False) -> None:
         ]
     lines += [f"extension {e.name} {e.state}" + (f" ({e.why})" if e.why else "") for e in a.extensions]
     lines.append(f"state {s.runtime}")
+    lines.append(f"claude {a.claude_dir or '-'}")
     output(a, as_json, lambda _: "\n".join(lines))
 
 

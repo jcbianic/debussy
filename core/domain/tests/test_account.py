@@ -203,3 +203,20 @@ def test_a_login_that_never_ends_after_its_code_is_stopped(tmp_path):
 
 def test_an_answer_says_its_last_line():
     assert Answer(1, "a\nb\n", "").last == "b" and Answer(1, "out", "err\n").last == "err" and Answer(3, "").last == "code 3"
+
+
+def test_every_command_and_the_probe_run_under_the_instance_s_claude_folder(tmp_path):
+    echo = tmp_path / "claude"
+    echo.write_text(
+        '#!/bin/sh\necho "$CLAUDE_CONFIG_DIR $*"\n[ "$1" = auth ] && [ "$2" = login ] && echo https://claude.example/x && sleep 0.2\nexit 0\n'
+    )
+    echo.chmod(0o755)
+    folder = tmp_path / "inst" / ".claude-instance"
+    claude = Claude(str(echo), config_dir=folder)
+    assert claude.status().out.startswith(f"{folder} auth status")
+    assert claude.logout().out.startswith(f"{folder} auth logout")
+    assert claude.probe(tmp_path).out.startswith(f"{folder} -p")
+    prompt = claude.login()
+    assert prompt.url == "https://claude.example/x" and folder.is_dir()
+    prompt.cancel()
+    assert list(folder.iterdir()) == []  # Debussy puts nothing of its own in it: no CLAUDE.md, commands or skills

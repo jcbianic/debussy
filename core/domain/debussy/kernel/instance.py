@@ -36,8 +36,16 @@ owns it, and its definition is a versioned file of its repository, not a table o
     [extensions.<name>]         # optional: an extension the instance turns on, its own configuration in the table (ADR 0057; `kernel.extension`)
     language = "fr"             # `enabled = false` turns it off; the kernel keeps the rest as written and the extension validates it
 
+    # <the instance's repository>/.env.local     git-ignored, this machine's own settings (ADR 0020, amended)
+    DEBUSSY_GATEWAY_PORT=3251   # `KEY=value` lines, `#` comments; only the keys below are read, others are ignored
+    DEBUSSY_CONSOLE_PORT=3250   # over `[ports]`, under the shell's environment
+    DEBUSSY_CLAUDE_DIR=.claude-b  # where Claude Code keeps this instance's login and transcripts (default: `.claude-instance/` at the
+                                # instance's root, git-ignored, made when needed; relative: from the instance's root); it holds nothing
+                                # of the user's own `~/.claude`, no CLAUDE.md, command or skill
+
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
+    read_local(folder)   the settings of its `.env.local` (`LOCAL_KEYS` only), {} when there is none
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
     debussy_version()    the version of Debussy that runs (its package's)
 
@@ -153,6 +161,33 @@ class Instance(View):
     extensions: Any = Field(
         default=None, exclude=True
     )  # `[extensions]` as written, read by `kernel.extension`: a table that does not read stops nothing
+
+
+LOCAL = ".env.local"  # the instance's settings for this machine, never versioned
+LOCAL_KEYS = ("DEBUSSY_GATEWAY_PORT", "DEBUSSY_CONSOLE_PORT", "DEBUSSY_CLAUDE_DIR")
+CLAUDE_FOLDER = (
+    ".claude-instance"  # Claude Code's folder of the instance, by default: its login and its transcripts, at its root, never versioned
+)
+
+
+def read_local(folder: Path) -> dict[str, str]:
+    """The recognised settings of `<folder>/.env.local`: `KEY=value` lines (`export ` and quotes allowed, `#` lines ignored); the
+    shell's environment is stronger, the instance's `debussy.toml` weaker. A key not in `LOCAL_KEYS` is not read."""
+    try:
+        text = (folder / LOCAL).read_text()
+    except OSError:
+        return {}
+    found: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.strip().removeprefix("export ").strip()
+        key, eq, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if line.startswith("#") or not eq or key not in LOCAL_KEYS:
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        found[key] = value
+    return found
 
 
 def find(start: Path) -> Path | None:

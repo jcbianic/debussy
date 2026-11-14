@@ -26,8 +26,8 @@ code. `claude auth logout` déconnecte la machine ; `claude auth status --json` 
 
 ## La décision
 
-**D1. Le compte est celui de Claude Code ; Debussy n'en garde rien.** Il est un par machine : celui du `claude` que les sessions font
-tourner (`DEBUSSY_CLAUDE`). Ni table, ni jeton, ni cache : chaque lecture demande à Claude Code (`claude auth status --json`), et n'en
+**D1. Le compte est celui de Claude Code ; Debussy n'en garde rien.** Il est un par instance (D11) : celui du `claude` que les sessions font
+tourner (`DEBUSSY_CLAUDE`), dans le dossier de l'instance. Ni table, ni jeton, ni cache : chaque lecture demande à Claude Code (`claude auth status --json`), et n'en
 garde que ce qu'une personne lit : connecté ou non, comment (`authMethod`, `apiProvider`), qui (`email`, `orgName`), sur quelle
 offre (`subscriptionType`), jusqu'à quand (`loginExpiresAt`). L'identifiant d'organisation, les dossiers de Claude Code et ses jetons
 ne passent jamais.
@@ -95,12 +95,33 @@ redemande à Claude Code qui est connecté quand c'est dû (D9) ; une personne q
 que la console relit en boucle, ne lit plus de fichier et ne lance plus de processus. Un `quota.json` d'avant n'est plus lu : la
 sonde suivante remplit le ledger.
 
+**D11. Un compte Claude par instance** (amendement, 2026-11-14). Le compte n'est plus celui de la machine (`~/.claude`) : chaque
+instance a son dossier Claude Code, et deux instances d'une même machine tournent sous deux comptes (celle de Mauricio sous le compte
+de Libon, Conservatorium sous le compte personnel). D1 en est amendé : « un par machine » devient « un par instance ».
+
+- **Le dossier** est `.claude-instance/`, caché, à la racine de l'instance (`.claude/` est pris : c'est le dossier de projet de
+  Claude Code, que lisent les agents de l'instance), fait au besoin. `DEBUSSY_CLAUDE_DIR` le place ailleurs (un chemin relatif se lit
+  depuis la racine de l'instance) ; sans instance, `<runtime>/.claude-instance`. Il n'y a **plus de repli sur `~/.claude`**
+  (`Settings.claude_dir`).
+- **Il est passé à Claude Code** comme `CLAUDE_CONFIG_DIR` : aux sessions (`session/runner.py`), aux commandes `auth` et à la sonde
+  (`account/claude.py`). Les transcripts se cherchent dans `<dossier>/projects`. Sur macOS, les identifiants de Claude Code sont au
+  trousseau, par dossier de config : deux dossiers, deux connexions.
+- **Il ne contient que la connexion et les transcripts.** Aucun `CLAUDE.md`, aucune commande, aucun skill : Debussy n'y copie ni n'y
+  lie rien de `~/.claude`, les sessions ne voient plus le `CLAUDE.md` global de l'utilisateur ni ses skills ; ce que l'instance veut
+  leur donner, elle l'injecte.
+- **Les réglages propres à la machine vont dans `.env.local`**, à la racine de l'instance, jamais versionné : `DEBUSSY_GATEWAY_PORT`,
+  `DEBUSSY_CONSOLE_PORT`, `DEBUSSY_CLAUDE_DIR` (`KEY=value`, `#` ignoré ; les autres clés ne sont pas lues). La priorité : l'environnement du
+  shell, puis `.env.local`, puis `debussy.toml` (les ports), puis le défaut. Il est lu avec `Settings` (`kernel.instance.read_local`) et
+  versé dans `Settings.env` : chaque commande, `debussy start` et les sessions qu'il fait tourner l'ont.
+- **Git** : `debussy instance init` écrit (ou complète) le `.gitignore` de l'instance : `.env.local` et `/.claude-instance/`, le dossier
+  tenant des identifiants. `debussy instance show` dit le dossier retenu.
+- **La reconnexion** : une instance déjà en marche perd sa connexion à la première mise à jour (le dossier neuf est vide) ; il faut se
+  reconnecter **une fois par instance**, par la page Compte ou `CLAUDE_CONFIG_DIR=<dossier> claude auth login`. Rien n'est migré.
+
 ## Ce qui reste hors de cet ADR
 
 - **Agir sur le quota** (retenir les sessions quand une fenêtre approche de sa limite, comme les portes de la V4) : le quota est
   montré, aucune règle ne s'en sert encore.
 - **Le rythme** (la part utilisée contre la part écoulée de la fenêtre, et où elle arriverait à sa réinitialisation, que la V4
   montrait) : l'historique le laisse voir, aucune règle ne le calcule encore.
-- **Un compte par instance** (un `CLAUDE_CONFIG_DIR` dans l'état de l'instance, pour que deux instances d'une même machine tournent
-  sous deux comptes) : il changerait D1, et demanderait que le runner des sessions le reçoive aussi.
 - **Refuser une session sous un autre compte que celui attendu** : D9 avertit, ne refuse pas ; la V4 l'annonçait sans le vérifier.
