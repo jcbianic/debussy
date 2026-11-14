@@ -1362,8 +1362,8 @@ test("a board's journal, a view of its page, keeps what happened to it, and the 
 test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
   await page.goto(`${BASE}/instance/boards/flux`);
   assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);
-  assert.equal(await page.locator("[data-test=board-clone]").innerText(), "celui de Debussy, dans le runtime de l'instance — pas encore cloné");
-  await page.locator("[data-test=board-clone-make]").waitFor();
+  assert.equal(await page.locator("[data-test=board-clone]").innerText(), "dans le runtime de l'instance — pas encore cloné");
+  assert.equal(await page.locator("[data-test=board-clone-make]").count(), 0);   // an agent clones it, not Debussy (ADR 0062)
   await page.fill("[data-test=board-clone-path]", join(tmp, "clones", "flux"));
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone]", { hasText: "chemin désigné — pas encore cloné" }).waitFor();
