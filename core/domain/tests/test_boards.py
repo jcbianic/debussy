@@ -21,7 +21,6 @@ from debussy.board import (
     Facts,
     GroupIssues,
     Issue,
-    IssueGroup,
     MoveView,
     NewBoard,
     NewType,
@@ -32,10 +31,9 @@ from debussy.board import (
     Synced,
     wire,
 )
-from debussy.board.github import Gh
 from debussy.board.grammar import starter
-from debussy.board.model import IssueProject
 from debussy.board.store import BoardStore
+from debussy.git import IssueProject
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -1267,66 +1265,6 @@ def test_issues_are_refused_for_a_group_the_board_lacks_without_a_repository_or_
     assert kind_of(lambda: world.boards.issues("b")) == (Kind.REFUSED, "GITHUB")
 
 
-def fake_gh(tmp_path, said="[]", code=0, err=""):
-    """A `gh` that writes the arguments it was given, one a line, says `said` (and `err` on its errors) and exits `code`."""
-    (tmp_path / "said").write_text(said)
-    (tmp_path / "err").write_text(err)
-    gh = tmp_path / "gh"
-    gh.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{tmp_path}/args"\ncat "{tmp_path}/said"\ncat "{tmp_path}/err" >&2\nexit {code}\n')
-    gh.chmod(0o755)
-    return str(gh)
-
-
-def test_gh_is_asked_for_a_groups_issues_and_what_it_says_is_read(tmp_path):
-    said = (
-        '[{"number": 12, "title": " Le tableau ", "body": "Une page.", "url": "https://github.com/acme/app/issues/12", "state": "OPEN",'
-        ' "assignees": [{"login": "octocat"}, {"name": "sans login"}], "milestone": {"title": "v5"}, "labels": [{"name": "ui"}],'
-        ' "updatedAt": "2026-11-01T10:00:00Z",'
-        ' "projectItems": [{"status": {"name": "In progress"}, "title": "Roadmap"}, {"status": null, "title": "Autre"}, "odd"]},'
-        ' {"number": 3, "milestone": null, "labels": "odd"}, {"title": "sans numéro"}]'
-    )
-    gh = Gh(fake_gh(tmp_path, said))
-    first, second = gh.issues("acme/app", IssueGroup("b", "b", "all", "@me", "v5"))
-    assert first == Issue(
-        12,
-        "Le tableau",
-        "https://github.com/acme/app/issues/12",
-        "Une page.",
-        "open",
-        ("octocat",),
-        "v5",
-        ("ui",),
-        "2026-11-01T10:00:00Z",
-        (IssueProject("Roadmap", "In progress"), IssueProject("Autre")),
-    )
-    assert second == Issue(3, "")
-    args = (tmp_path / "args").read_text().splitlines()
-    assert args[:8] == ["issue", "list", "--repo", "acme/app", "--state", "all", "--limit", "100"]
-    assert (
-        args[-4:] == ["--assignee", "@me", "--milestone", "v5"]
-        and "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems" in args
-    )
-    gh.issues("acme/app", IssueGroup("b", "b"))
-    assert "--assignee" not in (tmp_path / "args").read_text() and Gh(fake_gh(tmp_path, "")).issues("a/b", IssueGroup("b", "b")) == ()
-
-
-def test_a_gh_that_fails_is_refused_with_what_it_said_and_one_that_cannot_run_is_not_found(tmp_path):
-    group = IssueGroup("b", "b")
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, code=1, err="To get started with GitHub CLI, please run:  gh auth login\n")).issues("acme/app", group)
-    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "GITHUB")
-    assert e.value.why == "gh issue list --repo acme/app : To get started with GitHub CLI, please run:  gh auth login"
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, said="", code=4)).issues("acme/app", group)
-    assert e.value.why.endswith(": code 4")
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, said="pas du json")).issues("acme/app", group)
-    assert (e.value.kind, e.value.why) == (Kind.REFUSED, "gh issue list --repo acme/app : une réponse illisible")
-    with pytest.raises(DomainError) as e:
-        Gh(str(tmp_path / "nowhere")).issues("acme/app", group)
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
-
-
 def test_a_pull_request_of_github_is_told_from_any_other_address(world):
     assert world.boards.is_pull("https://github.com/acme/app/pull/12/files")
     assert not any(
@@ -1335,34 +1273,21 @@ def test_a_pull_request_of_github_is_told_from_any_other_address(world):
     )
 
 
-def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tmp_path):
+def test_a_state_github_cannot_give_is_no_error_for_the_board(world):
     url = "https://github.com/acme/app/pull/12"
-    gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
-    assert gh.pull(url) == Pull("merged", "Le tableau")
-    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title"]
-    assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
-    assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
-    assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
-
-
-def test_gh_is_not_asked_about_an_address_that_is_not_a_pull_request_of_github(tmp_path):
-    gh = Gh(fake_gh(tmp_path, '{"state": "OPEN"}'))
-    for url in ["https://example.org/a/b/pull/1", "https://github.com/acme/app/issues/1", "http://github.com/a/b/pull/1", "-h"]:
-        assert gh.pull(url) is None
-    assert not (tmp_path / "args").exists()
-
-
-def test_a_gh_that_fails_on_a_pull_request_is_refused_and_the_board_says_nothing_of_it(world, tmp_path):
-    url = "https://github.com/acme/app/pull/12"
-    with pytest.raises(DomainError) as e:
-        Gh(fake_gh(tmp_path, said="pas du json")).pull(url)
-    assert (e.value.kind, e.value.why) == (Kind.REFUSED, f"gh pr view {url} : une réponse illisible")
-    with pytest.raises(DomainError):
-        Gh(str(tmp_path / "nowhere")).pull(url)
     world.on_pulls[url] = Pull("open", "t")
     assert world.boards.pull(url) == Pull("open", "t")
     world.github_down = "gh auth login"
     assert world.boards.pull(url) is None  # a state GitHub cannot give is no error: a link without a state
+
+
+def fake_gh(tmp_path, said="[]"):
+    """A `gh` that says `said`."""
+    (tmp_path / "said").write_text(said)
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\ncat "{tmp_path}/said"\n')
+    gh.chmod(0o755)
+    return str(gh)
 
 
 def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):

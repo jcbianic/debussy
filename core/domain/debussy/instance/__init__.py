@@ -47,6 +47,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from debussy.agent import Assignments
+from debussy.git import run as run_git
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
@@ -55,7 +56,7 @@ from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, chosen_shortcuts
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.store import SCHEMA_V1, read_runs_from
-from debussy.instance.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags, run_git
+from debussy.instance.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags
 from debussy.instance.upkeep import (
     FUNCTIONS,
     Restart,

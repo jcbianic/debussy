@@ -1,8 +1,7 @@
-"""git: what a card's branch changed, read from its board's clone: `git diff origin/HEAD...<branch>`, where the branch is named after
-the card (`card-<n>` or `card-<n>-…`, the newest if several). What the card's sessions did through `Bash` leaves no `Edit` in their
-stream, but it leaves commits. The text is read here and understood by `patch`.
+"""branch: what a branch changed, read from a clone: `git diff origin/HEAD...<branch>`, the branch found by its name (`<name>` or
+`<name>-…`, the newest if several). The text is read here and understood by `patch`. What a branch is the work of is its caller's.
 
-    branch_diff(repo, card)   the card's branch and its diff, three lines of context; ("", "") if it has no branch
+    branch_diff(repo, name)   the branch and its diff, three lines of context; ("", "") if there is none of that name
     head(repo, branch)        the short id of the branch's last commit; empty if git cannot say"""
 
 from __future__ import annotations
@@ -21,13 +20,13 @@ def _git(repo: Path, *args: str) -> str:
     return r.stdout if r.returncode == 0 else ""
 
 
-def _branch(repo: Path, card: int) -> str:
+def _branch(repo: Path, name: str) -> str:
     heads = _git(repo, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads").split()
-    return next((b for b in heads if b == f"card-{card}" or b.startswith(f"card-{card}-")), "")
+    return next((b for b in heads if b == name or b.startswith(f"{name}-")), "")
 
 
-def branch_diff(repo: Path, card: int) -> tuple[str, str]:
-    if not (branch := _branch(repo, card)):
+def branch_diff(repo: Path, name: str) -> tuple[str, str]:
+    if not (branch := _branch(repo, name)):
         return "", ""
     return branch, _git(repo, "diff", "--no-color", "-U3", f"origin/HEAD...{branch}")
 

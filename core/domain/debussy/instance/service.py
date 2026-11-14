@@ -41,12 +41,13 @@ from pathlib import Path
 from pydantic import computed_field
 
 from debussy.agent import AgentPost
+from debussy.git import run as run_git
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.store import InstanceStore
-from debussy.instance.update import By, UpdateCheck, Updates, head, run_git
+from debussy.instance.update import By, UpdateCheck, Updates, head
 from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now

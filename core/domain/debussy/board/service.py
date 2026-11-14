@@ -69,7 +69,6 @@ from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
-from debussy.board.github import Gh
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.board.rules import Rules, agents_read, declared
 from debussy.board.store import BoardStore
@@ -106,6 +105,7 @@ from debussy.board.views import (
     Workflow,
     WorkflowText,
 )
+from debussy.git import Gh, Issue, Pull, is_pull
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -158,8 +158,8 @@ class Boards:
         instance: str = "",
         product: str = "",
         clones_at: Path | None = None,
-        github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
-        pulls: Callable[[str], d.Pull | None] | None = None,
+        github: Callable[[str, d.IssueGroup], tuple[Issue, ...]] | None = None,
+        pulls: Callable[[str], Pull | None] | None = None,
         chance: d.Draw = d.weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
@@ -168,7 +168,7 @@ class Boards:
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `github`: the issues of a group in a repository, read on GitHub
-        (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
         `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none)."""
@@ -176,7 +176,7 @@ class Boards:
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
         gh = Gh()
-        self._github, self._pulls = github or gh.issues, pulls or gh.pull
+        self._github, self._pulls = github or issues_by(gh), pulls or gh.pull
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -856,9 +856,9 @@ class Boards:
     @staticmethod
     def is_pull(url: str) -> bool:
         """Whether `url` is a pull request of GitHub (`board.model.is_pull`): a link says it, and the console draws it as one."""
-        return d.is_pull(url)
+        return is_pull(url)
 
-    def pull(self, url: str) -> d.Pull | None:
+    def pull(self, url: str) -> Pull | None:
         """The state of the pull request at `url`, read on GitHub now (`pulls`): None when it cannot be said, because `url` is not one
         of GitHub's, `gh` is not there or not logged in, or the pull request is not visible to it. A link is shown without a state then."""
         try:
@@ -1072,6 +1072,11 @@ def _is_self(text: str) -> bool:
 def _clone_view(where: Path | None, designated: bool, repository: str = "") -> CloneView:
     """The clone at `where`, looked at with the lock released (a stat of the folder)."""
     return CloneView(path=str(where or ""), designated=designated, present=where is not None and _present(where), repository=repository)
+
+
+def issues_by(gh: Gh) -> Callable[[str, d.IssueGroup], tuple[Issue, ...]]:
+    """The issues of an issue group of a repository, as `gh` reads them by the group's filters."""
+    return lambda repository, g: gh.issues(repository, g.state, g.assignee, g.milestone)
 
 
 def _present(where: Path) -> bool:

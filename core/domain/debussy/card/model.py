@@ -148,6 +148,11 @@ def number(e: Entry) -> int:
     return int(e.owner.removeprefix("card:"))
 
 
+def branch(card: int) -> str:
+    """The name a card's branch takes in each repository it touches, `card-<n>` (or `card-<n>-…`): its diff is read on it."""
+    return f"card-{card}"
+
+
 def orchestrator(card: int) -> str:
     """The name of a card's orchestrator."""
     return f"card-{card}"

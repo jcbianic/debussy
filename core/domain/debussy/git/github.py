@@ -1,8 +1,8 @@
-"""github: the issues of a board's repository and the state of a pull request, read on GitHub through its command line (`gh`), logged in on this machine: Debussy keeps
-no token of it. The only file of the brick that asks GitHub.
+"""github: the issues of a repository and the state of a pull request, read on GitHub through its command line (`gh`), logged in on
+this machine: Debussy keeps no token of it. The only file of the core that asks GitHub.
 
-    Gh("gh").issues("acme/app", group)    the issues of an issue group (`model.IssueGroup`), as `gh issue list` gives them: the
-                                          newest first, `LIMIT` at most
+    Gh("gh").issues("acme/app", "open", "@me", "v5")   the issues of a repository by their state, their assignee (empty: anyone) and
+                                          their milestone (empty: any), as `gh issue list` gives them: the newest first, `LIMIT` at most
     Gh("gh").pull(url)                    the state and the title of the pull request at `url`, or None when `url` is not one of
                                           GitHub's (nothing is asked then)
 
@@ -16,22 +16,23 @@ import os
 import subprocess
 from typing import Any
 
-from debussy.board.model import Issue, IssueGroup, IssueProject, Pull, is_pull
+from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.kernel.errors import not_found, refused
 
+GH = "gh"  # the command line of GitHub, unless the environment names another (DEBUSSY_GH)
 LIMIT = 100
 TIMEOUT = 30.0
 FIELDS = "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems"
 
 
 class Gh:
-    def __init__(self, gh: str = "gh", *, timeout: float = TIMEOUT):
+    def __init__(self, gh: str = GH, *, timeout: float = TIMEOUT):
         self._gh, self._timeout = gh, timeout
 
-    def issues(self, repository: str, g: IssueGroup) -> tuple[Issue, ...]:
-        args = ["issue", "list", "--repo", repository, "--state", g.state, "--limit", str(LIMIT), "--json", FIELDS]
-        args += ["--assignee", g.assignee] if g.assignee else []
-        args += ["--milestone", g.milestone] if g.milestone else []
+    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "") -> tuple[Issue, ...]:
+        args = ["issue", "list", "--repo", repository, "--state", state, "--limit", str(LIMIT), "--json", FIELDS]
+        args += ["--assignee", assignee] if assignee else []
+        args += ["--milestone", milestone] if milestone else []
         said = self._run(args, f"gh issue list --repo {repository}")
         try:
             found = json.loads(said or "[]")

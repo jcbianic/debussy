@@ -2,8 +2,8 @@
 
 from conftest import card_branch
 from debussy.board import Issue, Pull
-from debussy.board.model import IssueProject
 from debussy.card import NewCard, Write
+from debussy.git import IssueProject
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
 

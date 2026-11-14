@@ -99,9 +99,9 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
-from debussy.card import git, patch, prune, recap
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card import prune, recap
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
@@ -160,6 +160,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
+from debussy.git import FilePatch, branch_diff, head, locate, parse_diff
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now, seconds, shifted
@@ -589,7 +590,7 @@ class Cards:
                 raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {d.TEXT_MAX} caractères")
             if x.path not in {f.path for f in files}:
                 raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}")
-            if (at := patch.locate(files, x.path, x.side, x.line)) is None:
+            if (at := locate(files, x.path, x.side, x.line)) is None:
                 raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas de ligne {x.line} ({x.side}) dans le diff de la branche")
             found.append((at, j.Spot(x.path, x.line, x.side, at[1].text[: d.TEXT_MAX], commit), text))
         with self._lock, self._store.transaction():
@@ -601,7 +602,7 @@ class Cards:
         told, why = self._tell_orchestrator(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
-    def _branch(self, c: CardEntry) -> tuple[str, list[patch.FilePatch], str]:
+    def _branch(self, c: CardEntry) -> tuple[str, list[FilePatch], str]:
         """The card's branch, its files as it changed them and its last commit, read now from the board's clones (empty: no branch): the
         default repository's, where its cards work (the instance's repository while it has no clone), then each connected repository's that
         is cloned, its files named by its id (`api/src/x.py`). The branch and the commit are those of the first clone that has one."""
@@ -611,11 +612,11 @@ class Cards:
         reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
         branch, files, commit = "", [], ""
         for prefix, repo in reads:
-            found, text = git.branch_diff(repo, c.id)
+            found, text = branch_diff(repo, d.branch(c.id))
             if not found:
                 continue
-            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in patch.parse(text)]
-            branch, commit = branch or found, commit or git.head(repo, found)
+            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in parse_diff(text)]
+            branch, commit = branch or found, commit or head(repo, found)
         return branch, files, commit
 
     def links(self, key: str) -> CardLinks:

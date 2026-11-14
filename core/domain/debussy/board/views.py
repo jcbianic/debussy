@@ -14,6 +14,7 @@ from debussy.artifact import ArtifactType
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
+from debussy.git import Issue
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -453,7 +454,7 @@ class IssueView(View):
     projects: list[IssueProjectView] = []
 
     @classmethod
-    def of(cls, repository: str, i: d.Issue) -> IssueView:
+    def of(cls, repository: str, i: Issue) -> IssueView:
         return cls(
             ref=d.issue_ref(repository, i.number),
             number=i.number,

@@ -28,9 +28,9 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal"}
-MODULES = ["instance", "artifact", "journal"]
+# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git"}
+MODULES = ["instance", "artifact", "journal", "git"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -78,8 +78,8 @@ def test_outside_a_brick_nothing_reaches_its_files():
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
     "agent": {"service", "store", "templates"},
-    "board": {"service", "store", "files", "github"},
-    "card": {"service", "store", "git"},
+    "board": {"service", "store", "files"},
+    "card": {"service", "store"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
@@ -87,6 +87,7 @@ ADAPTERS = {
     "instance": {"service", "store", "cycle", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
+    "git": {"github", "branch", "repository"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -251,6 +252,10 @@ NAMED_ABOVE = {
     # The refusals of a journal line (`INVALID TO`) are Card's words, still written by Board, and the Director reads them in the console:
     # they cannot name a card command less than they name its option.
     ("domain/debussy/board/definition.py", "--to"),
+    # The filters `gh issue list` takes, the same words as `debussy board group`'s: the module Git asks GitHub with them, not Board.
+    ("domain/debussy/git/github.py", "--assignee"),
+    ("domain/debussy/git/github.py", "--milestone"),
+    ("domain/debussy/git/github.py", "--state"),
 }
 
 
@@ -331,6 +336,7 @@ FOR_TESTS = {
 }
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
+FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
@@ -429,6 +435,7 @@ INTERFACE = {
     "instance": (20, 16),
     "artifact": (19, 7),
     "journal": (3, 5),
+    "git": (15, 0),
 }
 
 
@@ -471,8 +478,8 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # GitHub played; the grammar, the rules, the prompts and the store reached past the package
-    "board": {"github", "definition", "grammar", "model", "poste", "prompts", "rules", "store"},
-    "card": {"journal", "model", "patch", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
+    "board": {"definition", "grammar", "model", "poste", "prompts", "rules", "store"},
+    "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR to come)
@@ -823,6 +830,43 @@ def adr_numbers(names: list[str]) -> list[str]:
     """The numbers carried by more than one ADR file."""
     numbers = [n[:4] for n in names]
     return sorted({n for n in numbers if numbers.count(n) > 1})
+
+
+# The core runs `git` and `gh` in its module Git alone (ADR 0062): what an agent can do (clone, branch, commit, push, say the commit of
+# a capture) it does, and what Debussy still asks of them is gathered there. A command named `git` or `gh`, or the `.git` a tree's root
+# holds, anywhere else in the domain, the CLI or the gateway, is git leaking back into the core.
+GIT = re.compile(r"""["'](?:git|gh)["']|["']\.git["']""")
+
+
+def runs_git(sources: dict[str, str]) -> list[str]:
+    """The lines of `sources` (by file) that name `git`, `gh` or `.git` as a word of their own: a command, or a tree's root."""
+    return [
+        f"{name}:{n}: {line.strip()}"
+        for name, text in sorted(sources.items())
+        for n, line in enumerate(text.splitlines(), 1)
+        if GIT.search(line)
+    ]
+
+
+def test_the_core_runs_git_only_in_its_module():
+    module = DOMAIN / "git"
+    sources = {
+        str(p.relative_to(CORE)): p.read_text(encoding="utf-8")
+        for root in (DOMAIN, CLI, GATEWAY)
+        for p in root.rglob("*.py")
+        if module not in p.parents
+    }
+    assert not runs_git(sources), "git or gh run outside the module Git (ADR 0062):\n" + "\n".join(runs_git(sources))
+    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in module.glob("*.py")})  # the module itself does
+
+
+def test_the_git_guard_bites():
+    assert runs_git({"a.py": 'subprocess.run(["git", "clone", url])\nsubprocess.run(["gh", "pr"])\n(p / ".git").exists()'}) == [
+        'a.py:1: subprocess.run(["git", "clone", url])',
+        'a.py:2: subprocess.run(["gh", "pr"])',
+        'a.py:3: (p / ".git").exists()',
+    ]
+    assert runs_git({"a.py": "# a git clone, the `gh` of this machine, a .gitignore, 'github', \"digit\""}) == []
 
 
 def test_adr_numbers_are_unique():

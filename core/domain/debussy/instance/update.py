@@ -18,26 +18,26 @@ What a version is depends on the instance:
     head(checkout)       # the commit the checkout is at (its short hash), or None: what `About.commit` says
 
 The repository is read through one function: `tags(url) -> versions` (`remote_tags` on this machine) or `git(checkout, *args) -> output`
-(`run_git`); any other in the tests."""
+(`run_git`, the module Git's); any other in the tests."""
 
 from __future__ import annotations
 
 import re
-import subprocess
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Literal
 
 from pydantic import computed_field
 
+from debussy.git import run as run_git
+from debussy.git import tags as git_tags
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found
 from debussy.kernel.instance import Channel, tagged
 from debussy.kernel.views import View
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
-TIMEOUT = 20.0
-RELEASE = re.compile(r"refs/tags/v(\d+\.\d+\.\d+(?:-nightly\.\d+)?)$")  # a published version, or a nightly
+RELEASE = re.compile(r"v(\d+\.\d+\.\d+(?:-nightly\.\d+)?)")  # the tag of a published version, or of a nightly
 NUMBERS = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:(?:-nightly\.|\.dev)(\d+))?")  # a version as its tag or its package says it
 
 By = Literal["tag", "commit"]
@@ -74,29 +74,14 @@ def is_nightly(v: str) -> bool:
     return key(v)[3] == 0
 
 
-def parse_tags(ls_remote: str) -> list[str]:
-    """The versions in `git ls-remote --tags` output (`<sha>\trefs/tags/vX.Y.Z`, `…-nightly.N`), in its order; other tags are none."""
-    return [m.group(1) for line in ls_remote.splitlines() if (m := RELEASE.search(line.strip()))]
+def versions(tags: Iterable[str]) -> list[str]:
+    """The versions among a repository's tags (`vX.Y.Z`, `vX.Y.Z-nightly.N`), in their order; other tags are none."""
+    return [m.group(1) for t in tags if (m := RELEASE.fullmatch(t))]
 
 
 def remote_tags(url: str) -> list[str]:
-    try:
-        r = subprocess.run(["git", "ls-remote", "--tags", "--refs", url], capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise not_found("UPSTREAM", f"{url}: {e}") from None
-    if r.returncode != 0:
-        raise not_found("UPSTREAM", f"{url}: {(r.stderr.strip().splitlines() or ['git ls-remote a échoué'])[-1]}")
-    return parse_tags(r.stdout)
-
-
-def run_git(checkout: Path, *args: str) -> str:
-    try:
-        r = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise not_found("UPSTREAM", f"{checkout}: {e}") from None
-    if r.returncode != 0:
-        raise not_found("UPSTREAM", f"{checkout}: {(r.stderr.strip().splitlines() or [f'git {args[0]} a échoué'])[-1]}")
-    return r.stdout.strip()
+    """The versions Debussy's repository at `url` publishes, asked of it now (`debussy.git.tags`)."""
+    return versions(git_tags(url))
 
 
 def head(checkout: Path | None, *, git: Callable[..., str] = run_git) -> str | None:

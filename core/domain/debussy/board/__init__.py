@@ -81,7 +81,7 @@ another brick, an extension):
 
 Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
-github.py (its repository's issues, read by `gh`), service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
+service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
 by), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s."""
 
@@ -91,7 +91,6 @@ from pathlib import Path
 
 from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.github import Gh
 from debussy.board.grammar import post as read_post
 from debussy.board.model import (
     AUTHOR_ROLE,
@@ -106,11 +105,9 @@ from debussy.board.model import (
     ActivityWord,
     Doing,
     Facts,
-    Issue,
     IssueGroup,
     Line,
     Post,
-    Pull,
     Works,
     checked_id,
     checked_state,
@@ -119,7 +116,7 @@ from debussy.board.model import (
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.poste import INSTANCE as POSTE_INSTANCE
 from debussy.board.rules import Rules
-from debussy.board.service import Boards
+from debussy.board.service import Boards, issues_by
 from debussy.board.store import (
     SCHEMA_V1,
     SCHEMA_V2,
@@ -180,6 +177,7 @@ from debussy.board.views import (
     WaitingView,
     WorkflowText,
 )
+from debussy.git import GH, Gh, Issue, Pull
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
@@ -200,10 +198,10 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too, its
     issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
     edited."""
-    gh = Gh(settings.env.get("DEBUSSY_GH", "gh"))
+    gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, assignments, None, github=gh.issues, pulls=gh.pull)
+        return Boards(ledger, sessions, assignments, None, github=issues_by(gh), pulls=gh.pull)
     return Boards(
         ledger,
         sessions,
@@ -215,7 +213,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
-        github=gh.issues,
+        github=issues_by(gh),
         pulls=gh.pull,
     )
 

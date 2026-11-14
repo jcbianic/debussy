@@ -21,7 +21,6 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -30,6 +29,7 @@ from typing import Annotated
 
 import typer
 
+from debussy import git
 from debussy.board import TestStepView
 from debussy.instance import UpdateCheck
 from debussy.kernel.errors import DomainError, invalid
@@ -59,7 +59,7 @@ def sync_step(s: Site) -> Command:
 
 def pull_steps(s: Site) -> list[Command]:
     """The code and its packages: what `debussy start` runs before it runs again on the new code."""
-    return [Command("pull", ("git", "pull", "--ff-only"), a_checkout(s, "UPDATE")), sync_step(s)]
+    return [Command("pull", git.PULL, a_checkout(s, "UPDATE")), sync_step(s)]
 
 
 def update_steps(s: Site) -> list[Command]:
@@ -104,9 +104,8 @@ def steps_for(declared: Sequence[TestStepView], root: Path) -> list[Step] | None
 
 
 def repository(s: Site) -> Path | None:
-    """The root of the repository this runs in (a card's session works in its own tree, not in Debussy's clone), else Debussy's checkout."""
-    done = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
-    return Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else s.home
+    """The root of the tree this runs in (a card's session works in its own tree, not in Debussy's clone), else Debussy's checkout."""
+    return git.root(Path.cwd()) or s.home
 
 
 update_app = typer.Typer(
