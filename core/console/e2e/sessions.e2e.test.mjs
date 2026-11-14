@@ -20,6 +20,8 @@ const BASE = `http://127.0.0.1:${CONSOLE}`;
 // The version of Debussy that runs, its packages' (ADR 0015 D4): the tests do not hard-code it.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
 // The e2e runs Debussy from its checkout: the console says its version and its commit.
+// The test repositories ignore the machine's signing config (`tag.gpgsign`, `commit.gpgsign` in the global gitconfig).
+const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
 const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
@@ -59,13 +61,13 @@ before(async () => {
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
-  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
-  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
+  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", [...NO_SIGN, "tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
   // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment), so that
   // the Instance page checks it without the network.
   const product = join(aside, "github", "acme", "demo.git");
   execFileSync("git", ["init", "-q", product]);
-  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...cleanEnv(process.env), DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
@@ -1785,7 +1787,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   // The board has no clone here: its cards work in the instance's folder, which gets a repository and the card's branch.
   execFileSync("git", ["init", "-q"], { cwd: instance });
   const tree = execFileSync("git", ["hash-object", "-t", "tree", "-w", "--stdin"], { cwd: instance, input: "", encoding: "utf8" }).trim();
-  const commit = execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit-tree", tree, "-m", "the card's work"], { cwd: instance, encoding: "utf8" }).trim();
+  const commit = execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit-tree", tree, "-m", "the card's work"], { cwd: instance, encoding: "utf8" }).trim();
   execFileSync("git", ["update-ref", `refs/heads/card-${id}`, commit], { cwd: instance });
   const deposit = put();
   assert.equal(deposit.status, 0, deposit.stderr);
@@ -3212,7 +3214,7 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
 });
 
 test("a board of two repositories: its second is cloned, a group reads it, and a card's diff shows the files of both", async () => {
-  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "-c", "commit.gpgsign=false", ...args], { cwd });
+  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, where `github.com/acme/api` is found
   execFileSync("git", ["init", "-q", api]);
   gitIn(api, "commit", "-q", "--allow-empty", "-m", "a");
