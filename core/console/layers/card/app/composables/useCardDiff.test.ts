@@ -79,13 +79,15 @@ test("the branch read is kept, empty when the card has none", async () => {
 const C1 = { path: "core/tri.py", line: 5, side: "new" as const, text: "un" };
 const C2 = { path: "notes.md", line: 1, side: "new" as const, text: "deux" };
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+/** This file's own storage, put in place by each test that reads it: other files of the one process put theirs in place too. */
+const keep = () => Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
   getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); },
 } });
 const queued = (card = "42") => JSON.parse(store.get(`debussy:card:${card}:review`) ?? "[]");
 
 test("queuing, rewording and taking back comments asks the gateway for nothing, and sessionStorage keeps them for this card alone", async () => {
   store.clear();
+  keep();
   read(CHANGES);
   const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
   await tick(0);
@@ -104,6 +106,7 @@ test("queuing, rewording and taking back comments asks the gateway for nothing, 
 
 test("a queue kept by a reload is read back, and another card starts with its own", async () => {
   store.clear();
+  keep();
   store.set("debussy:card:42:review", JSON.stringify([C1, { nope: 1 }]));
   store.set("debussy:card:43:review", "not json");
   read(CHANGES);
@@ -121,6 +124,7 @@ test("a queue kept by a reload is read back, and another card starts with its ow
 
 test("sending puts the whole queue in one request, then empties it and the storage, and reads the diff again", async () => {
   store.clear();
+  keep();
   read(CHANGES);
   gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
   const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
@@ -138,6 +142,7 @@ test("sending puts the whole queue in one request, then empties it and the stora
 
 test("a refused batch keeps the queue and its storage and says why; an empty queue sends nothing", async () => {
   store.clear();
+  keep();
   read(CHANGES);
   gateway.on("POST /api/cards/42/review", () => { throw gateway.failure(422, "Le fichier n'est pas dans le diff"); });
   const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));

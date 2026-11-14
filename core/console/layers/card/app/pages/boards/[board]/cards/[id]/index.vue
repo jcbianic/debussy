@@ -8,7 +8,7 @@ definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "i
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping } = page;
+const { briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -35,7 +35,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       <BasePill v-if="data.since" outline data-test="card-since">depuis {{ lasting(cardAge(data.since, now)) }}</BasePill>
     </template>
     <CardDashboard
-      v-model:brief-open="briefOpen" v-model:who="who" v-model:message="message" v-model:files="files" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
+      v-model:brief-open="briefOpen" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
       :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :replying="replying.busy.value" :reply-failure="replying.failure.value" :chat="chat" :tree="tree" :unread="unread" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       :changes="diff.files.value" :changes-file="diff.selected.value" :changes-branch="diff.branch.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value" :review="diff.queue.value" :reviewing="diff.sending.value" :review-failure="diff.sendFailure.value"

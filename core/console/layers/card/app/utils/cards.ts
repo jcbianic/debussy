@@ -199,9 +199,8 @@ export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${car
  *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
 export const cardArtifactPath = (c: Pick<CardView, "id" | "board">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
 
-/** Whether a type's versions have a page that reads them: a file (text, markdown, diff, image) and captures do. The others (a link, a
- *  prototype, a questionnaire) keep their tab. */
-export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form === "file" || shelf.form === "captures";
+/** Whether a type's versions have a page that reads them: every form but a link, which is only a reference to somewhere else. */
+export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";
 
 /** The trail of a version's page: where the card is seen (its board, or the cards), the card, the tab of its type (a link that keeps
  *  the tab: « up » leads back to it), and the version. */
@@ -332,6 +331,35 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
     return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old"));
   } catch {
     return [];
+  }
+}
+
+/** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
+export type CardAnswerDraft = { option: string; other: boolean; note: string };
+/** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
+export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
+/** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
+export type CardCaptureDraft = { artifact: number; validated: boolean; text: string };
+export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
+export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts };
+
+/** Where a card's drafts (and, apart, the proposal of its prototype) are kept in the browser, one each per card. */
+export const cardDraftsStore = (card: string) => `debussy:card:${card}:drafts`;
+export const cardProposalStore = (card: string) => `debussy:card:${card}:proposal`;
+
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+/** The drafts read back from what was kept: the sound ones, none if it is not what was written. */
+export function cardDraftsRead(raw: string | null): CardDrafts {
+  const none: CardDrafts = { answers: {}, captures: {} };
+  try {
+    const kept: unknown = raw ? JSON.parse(raw) : null;
+    if (!isRecord(kept)) return none;
+    const answers = isRecord(kept.answers) ? Object.entries(kept.answers).flatMap(([deposit, qs]) => (isRecord(qs) ? [[deposit, Object.fromEntries(Object.entries(qs).filter(([, d]) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string"))]] : [])) : [];
+    const captures = isRecord(kept.captures) ? Object.entries(kept.captures).filter(([, d]) => isRecord(d) && Number.isInteger(d.artifact) && typeof d.validated === "boolean" && typeof d.text === "string") : [];
+    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts };
+  } catch {
+    return none;
   }
 }
 

@@ -2,11 +2,21 @@
 // What a version's page draws of one of its files (the page's body; the page gives the frame, the title and the rail): a text as it is,
 // a markdown formatted unless its source is asked for, a diff tinted, the images of a version of captures in a BaseViewer. A version
 // of several files offers each (the page chooses which is shown); an older version, one whose file was pruned away, a version that
-// is not there and a link (which has no page) say so. The other forms are read in the card's tabs.
-import type { CardArtifact, CardShelf, CardVersion } from "../../utils/cards";
+// is not there and a link (which has no page) say so. A version of captures, a questionnaire and a prototype are read as in the card's tab,
+// as of that version (the newer ones left out), and share its drafts (`v-model:answer-drafts`, `v-model:capture-drafts`): going between
+// the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays.
+import type { CardAnswerDrafts, CardAnswers, CardArtifact, CardCaptureDrafts, CardComment, CardShelf, CardVersion } from "../../utils/cards";
 
-const props = defineProps<{ shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>> }>();
-const emit = defineEmits<{ file: [id: number] }>();
+const props = defineProps<{
+  shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
+  answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
+}>();
+const emit = defineEmits<{ file: [id: number]; answer: [a: CardAnswers]; comment: [batch: CardComment[]]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
+const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
+const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default: () => ({}) });
+/** The shelf as it was at this version: what was deposited after it is not read here. */
+const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
+const whole = computed(() => props.shelf.form === "questionnaire" || props.shelf.form === "captures");   // read as a whole, not file by file
 
 const VIEWS = [{ id: "formatted", label: "Formaté" }, { id: "source", label: "Source" }] as const;
 const source = ref(false);
@@ -24,11 +34,19 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "�
       <BaseNotice v-if="!latest" tone="warn" icon="i-lucide-history" data-test="artifact-older">Une ancienne version : une plus récente a été déposée depuis.</BaseNotice>
       <BasePill v-if="version.decision" :tone="version.decision.green ? 'ok' : 'bad'" outline data-test="artifact-decision">{{ version.decision.text }}</BasePill>
       <blockquote v-if="version.decision?.note" class="card-line__note">{{ version.decision.note }}</blockquote>
-      <div v-if="version.deposits.length > 1" data-test="artifact-files">
+      <div v-if="version.deposits.length > 1 && !whole" data-test="artifact-files">
         <BaseSegmented :model-value="String(deposit?.id)" :options="files" label="Fichiers de la version" @update:model-value="emit('file', Number($event))" />
       </div>
-      <figure v-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ deposit.name }} · fichier retiré par l'élagage</figcaption></figure>
-      <BaseViewer v-else-if="shelf.form === 'captures' || (deposit && cardArtifactIsImage(deposit))" :count="images.length" :index="viewing" autofocus @step="viewing = viewerStepped(viewing, $event, images.length)">
+      <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" :shelf="upto" :card="card" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
+      <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ deposit.name }} · fichier retiré par l'élagage</figcaption></figure>
+      <template v-else-if="shelf.form === 'prototype' && deposit">
+        <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">Le prototype se recharge à chaque retour sur cette page : ce qu'il montrait est perdu, une proposition en attente est gardée.</BaseNotice>
+        <CardPrototypeProposal v-if="proposal" :text="proposal" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
+        <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="artifact-prototype-failure">{{ prototypeFailure }}</BaseNotice>
+        <CardPrototype :src="cardArtifactUrl(card, deposit.id)" :title="deposit.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
+      </template>
+      <BaseViewer v-else-if="deposit && cardArtifactIsImage(deposit)" :count="images.length" :index="viewing" autofocus @step="viewing = viewerStepped(viewing, $event, images.length)">
         <figure v-if="images[viewing]" class="card-file">
           <div class="viewer__stage"><img :src="cardArtifactUrl(card, images[viewing]!.id)" :alt="images[viewing]!.name"></div>
           <figcaption>{{ images[viewing]!.name }}</figcaption>

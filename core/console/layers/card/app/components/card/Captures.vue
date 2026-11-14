@@ -3,16 +3,13 @@
 // or an arrow apart, the configs of the key chosen, and its two sides: side by side, stacked (the after over the before, shown alone or
 // blended), swept (a curtain slid over both) or, between commits, the same key and config of two versions. Each side carries a band of
 // its own colour with its ref (the commit or the branch it was taken from). The key and the config stay when the version changes. The
-// Director's feedback (validate a key and config, comment a config) is queued here, counted, and sent as one batch; what was sent is shown,
+// Director's feedback (validate a key and config, comment a config) is queued (`v-model:queue`: the page keeps it), counted here, and sent as one batch; what was sent is shown,
 // not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
 // screen, the focus on opening, « n / N » and ← → from key to key). The brick pairs the sides and gives the commits: this only draws.
-import type { CardComment, CardProof, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardCaptureDraft as Draft, CardCaptureDrafts, CardComment, CardProof, CardShelf, CardVersion } from "../../utils/cards";
 
 const props = defineProps<{ shelf: CardShelf; card: number; busy: boolean; failure: string }>();
 const emit = defineEmits<{ comment: [batch: CardComment[]] }>();
-
-/** What the Director queued for a key and config: the capture it is given on (the after, else the before), a verdict, a text. */
-type Draft = { artifact: number; validated: boolean; text: string };
 
 type Mode = "side" | "overlay" | "sweep" | "commits";
 const MIXES = [{ id: "before", label: "Avant" }, { id: "blend", label: "Mélange" }, { id: "after", label: "Après" }] as const;
@@ -26,7 +23,7 @@ const mode = ref<Mode>("side");
 const mix = ref<"before" | "blend" | "after">("blend");
 const side = ref<"before" | "after">("after");
 const sweep = ref(50);
-const queue = ref<Record<string, Draft>>({});
+const queue = defineModel<CardCaptureDrafts>("queue", { default: () => ({}) });   // what the Director queued for each key and config, the page's to keep
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
 const other = computed(() => versions.value.find((v) => v.n === against.value && v !== current.value) ?? versions.value.find((v) => v !== current.value));

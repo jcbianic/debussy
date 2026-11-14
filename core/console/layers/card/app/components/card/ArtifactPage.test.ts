@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { DEMO, FRAMING, PR } from "../../../test/fixtures.ts";
+import { CAPTURES, DEMO, FRAMING, PR, QUESTIONS } from "../../../test/fixtures.ts";
 import ArtifactPage from "./ArtifactPage.vue";
 
 const of = (shelf: typeof FRAMING, n: number, more = {}) => {
@@ -45,4 +45,39 @@ test("a pruned file is named and nothing leads to it", async () => {
   const shelf = { ...FRAMING, versions: [{ ...FRAMING.versions[0]!, deposits: [pruned] }, FRAMING.versions[1]!] };
   const { find } = await mount(ArtifactPage, of(shelf, 1, { deposit: pruned }));
   assert.match(find("[data-test=artifact-pruned]")!.textContent!, /cadrage\.md · fichier retiré/);
+});
+
+test("a questionnaire is read as in the tab, from the drafts it is given, and its answers leave through the page", async () => {
+  const drafts = { 12: { mobile: { option: "keep", other: false, note: "Plus étroite." }, tri: { option: "a", other: false, note: "" } } };
+  const { find, emitted } = await mount(ArtifactPage, of(QUESTIONS, 1, { answerDrafts: drafts }));
+  assert.ok(find("[data-test=card-questionnaire]") !== null);
+  assert.equal((find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Plus étroite.");
+  assert.ok(find("[data-test=artifact-other]") === null);
+  assert.ok(find("[data-test=artifact-files]") === null);
+  (find("[data-test=card-next]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  (find("[data-test=card-next]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  (find("[data-test=card-send]") as HTMLButtonElement).click();
+  assert.equal((emitted.answer![0]![0] as { answers: unknown[] }).answers.length, 2);
+});
+
+test("captures are read with their queue of feedback, as of the version asked for", async () => {
+  const { find } = await mount(ArtifactPage, of(CAPTURES, CAPTURES.versions.at(-1)!.n));
+  assert.ok(find("[data-test=card-captures]") !== null);
+  assert.ok(find("[data-test=card-feedback-send]") !== null);
+});
+
+test("a prototype is played in its frame, says it is read again on return, and puts its proposal to the Director", async () => {
+  const shelf = { ...QUESTIONS, type: "proto", label: "Le prototype", form: "prototype" };
+  const { find, emitted } = await mount(ArtifactPage, of(shelf, 1, { proposal: "Le prototype propose : La garder." }));
+  assert.equal(find("iframe.card-prototype")!.getAttribute("src"), "/api/cards/1/artifacts/12");
+  assert.equal(find("iframe.card-prototype")!.getAttribute("sandbox"), "allow-scripts");
+  assert.match(find("[data-test=artifact-reload]")!.textContent!, /se recharge/);
+  assert.deepEqual(emitted.frame!.map((f) => f[1]), [true]);
+  (find("[data-test=card-prototype-send]") as HTMLButtonElement).click();
+  (find("[data-test=card-prototype-ignore]") as HTMLButtonElement).click();
+  assert.ok(emitted.sendPrototype !== undefined && emitted.dropPrototype !== undefined);
+  const none = await mount(ArtifactPage, of(shelf, 1));
+  assert.ok(none.find("[data-test=card-prototype-proposal]") === null);
 });
