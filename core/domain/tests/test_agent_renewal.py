@@ -9,7 +9,7 @@ from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Relief
 from debussy.session import Renewal
 
-LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.", default=Agent("lead", model="opus"))
+LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.", over=Agent("lead", model="opus"))
 
 
 def tell(assignments, text, birth=LEAD):

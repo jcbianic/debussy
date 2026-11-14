@@ -20,7 +20,7 @@ def agent(world, monkeypatch, *args, noun="assignment"):
 
 
 def born(world):
-    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", default=Agent("lead", model="opus"))
+    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", over=Agent("lead", model="opus"))
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=lead))
     world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:8"))
 
@@ -69,13 +69,13 @@ def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
 
 def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
     assert agent(world, monkeypatch, "list", noun="agent").output.strip() == "no agent declared"
-    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="opus"),))
+    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
-    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
+    (world.folder.parent / "agents" / "lead.toml").write_text('model = "opus"\n[persona]\nname = "Ravel"\n')
     world.debussy = replace(world.debussy, assignments=assignments)
     lines = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
-    assert lines[0].split() == ["lead", "core+instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
+    assert lines[0].split() == ["lead", "instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
     assert lines[1].split()[:2] == ["scribe", "-"] and lines[2].startswith("  ! ") and "clé inconnue" in lines[2]
     assert json.loads(agent(world, monkeypatch, "list", "--json", noun="agent").output)["agents"][0]["id"] == "lead"
 

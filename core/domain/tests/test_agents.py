@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import Agent, Assignments, AssignmentTell, Birth, Persona
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -22,7 +22,7 @@ LEAD = Birth(
     title="Mène le ticket 7",
     cwd="/w",
     brief="Tu mènes le ticket 7.",
-    default=Agent("lead", model="opus", effort="high"),
+    over=Agent("lead", model="opus", effort="high"),
 )
 
 
@@ -79,10 +79,14 @@ def launched(world):
     return {args[i]: args[i + 1] for i in range(0, len(args), 2) if args[i].startswith("--")}
 
 
-def test_the_cores_role_is_completed_by_the_instances_then_by_the_brick_above_field_by_field(world):
-    declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
-    core = Agent("lead", instructions="Tu mènes le ticket.", model="haiku", effort="low", disallowed_tools=("WebFetch",))
-    tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7", default=core, over=Agent("lead", effort="max")))
+def test_the_instances_role_is_completed_by_the_brick_above_field_by_field(world):
+    declare(
+        world,
+        "lead",
+        'instructions = "Tu mènes le ticket."\nmodel = "sonnet"\neffort = "low"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n'
+        '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
+    )
+    tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7", over=Agent("lead", effort="max")))
     s = world.sessions.get("lead-7").session
     assert (s.model, s.effort) == ("sonnet", "max")  # the instance's model, the brick above's effort
     args = launched(world)
@@ -98,55 +102,48 @@ def test_the_cores_role_is_completed_by_the_instances_then_by_the_brick_above_fi
     assert world.sessions.get("lead-7").messages[0].body == "go"  # what it is goes in its role, not in its first message
 
 
-def test_every_declared_role_is_listed_the_cores_completed_by_the_instances_with_its_agents_and_what_they_cost(world):
-    world.assignments = agent_brick.Assignments(
-        world.ledger,
-        world.sessions,
-        agents=world.folder.parent / "agents",
-        core=(Agent("lead", instructions="Tu mènes.", model="haiku", skills=("tdd",)), Agent("keeper")),
+def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world):
+    declare(
+        world,
+        "lead",
+        'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
     )
-    declare(world, "lead", 'model = "sonnet"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    declare(world, "keeper", "")
     declare(world, "scribe", 'effort = "low"\n')
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     keeper, lead, scribe = world.assignments.agents().agents  # by id
     assert (lead.id, lead.declared_by, lead.model, lead.instructions, lead.skills) == (
         "lead",
-        ["core", "instance"],
+        ["instance"],
         "sonnet",
         "Tu mènes.",
         ["tdd"],
     )
     assert (lead.name, lead.face, lead.assignments) == ("Ravel", "imagery/ravel.png", 1)
-    assert (keeper.id, keeper.declared_by, keeper.assignments) == ("keeper", ["core"], 0)
+    assert (keeper.id, keeper.declared_by, keeper.assignments) == ("keeper", ["instance"], 0)
     assert (scribe.id, scribe.declared_by, scribe.effort, scribe.model, scribe.assignments) == ("scribe", ["instance"], "low", "", 0)
 
 
-def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_the_cores_declaration(world):
-    world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="haiku"),)
-    )
+def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_declared_by_nobody(world):
     declare(world, "lead", 'modele = "opus"\n')
     declare(world, "scribe", "effort = 3\n")
     lead, scribe = world.assignments.agents().agents
-    assert (lead.id, lead.model, lead.declared_by) == ("lead", "haiku", ["core"]) and "clé inconnue" in lead.error
+    assert (lead.id, lead.model, lead.declared_by) == ("lead", "", []) and "clé inconnue" in lead.error
     assert (scribe.id, scribe.declared_by) == ("scribe", []) and "effort" in scribe.error  # declared by nobody that reads
 
 
-def test_each_agent_declared_is_known_by_its_function_the_cores_completed_by_the_instances(world):
+def test_each_agent_declared_is_known_by_its_function(world):
     world.assignments = agent_brick.Assignments(
-        world.ledger,
-        world.sessions,
-        agents=world.folder.parent / "agents",
-        core=(Agent("lead", function="chief"), Agent("keeper"), Agent("scout", function="chief")),
-        functions=("chief", "runner"),
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", functions=("chief", "runner")
     )
+    declare(world, "keeper", "")
     declare(world, "lead", 'function = "runner"\n')
     declare(world, "scribe", 'effort = "low"\n')
-    declare(world, "scout", 'function = "boss"\n')  # does not read: the core's function stands
+    declare(world, "scout", 'function = "boss"\n')  # does not read: it has none
     assert {k: v for k, v in world.assignments.functions().items() if k in ("keeper", "lead", "scout", "scribe")} == {
         "keeper": "",
         "lead": "runner",
-        "scout": "chief",
+        "scout": "",
         "scribe": "",
     }
     lead = next(a for a in world.assignments.agents().agents if a.id == "lead")
@@ -155,10 +152,12 @@ def test_each_agent_declared_is_known_by_its_function_the_cores_completed_by_the
 
 
 def labelled(world, *agents, labels=None, posts=lambda: ()):
+    for a in agents:
+        declare(world, a.id, f'function = "{a.function}"\n' if a.function else "")
     world.assignments = agent_brick.Assignments(
         world.ledger,
         world.sessions,
-        core=agents,
+        agents=world.folder.parent / "agents",
         functions=("chief", "runner", "bare"),
         labels={"chief": "Chef", "runner": "Coureur"} if labels is None else labels,
         posts=posts,
@@ -183,9 +182,9 @@ def test_a_persona_and_a_post_box_say_the_function_by_its_label_too(world):
     assert (box.function, box.function_name) == ("chief", "Chef")
 
 
-def test_a_bare_instance_declares_only_the_cores_roles(world):
-    bare = agent_brick.Assignments(world.ledger, world.sessions, core=(Agent("lead"),))
-    assert [r.id for r in bare.agents().agents] == ["lead"]
+def test_a_bare_instance_declares_no_role(world):
+    bare = agent_brick.Assignments(world.ledger, world.sessions)
+    assert bare.agents().agents == []
 
 
 def test_a_role_declared_nowhere_is_claude_codes_own(world):
@@ -614,17 +613,18 @@ def holding(agent, weight, share, scope="ticket:7", label="Chef"):
 
 def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
     held = holding("lead", 2, 67)
+    declare(world, "scout", "")
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, core=(Agent("lead"), Agent("scout")), posts=lambda: [held, holding("other", 1, 33)]
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", posts=lambda: [held, holding("other", 1, 33)]
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
 
 
 def test_the_listing_boxes_each_post_with_its_agents_their_weights_and_shares_in_the_order_the_bricks_above_give_them(world):
     given = [holding("lead", 2, 67), holding("scout", 1, 33), holding("lead", 1, 100, scope="ticket:8", label="Second")]
-    world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, core=(Agent("lead", persona=Persona(name="Ravel")), Agent("scout")), posts=lambda: given
-    )
+    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    declare(world, "scout", "")
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", posts=lambda: given)
     boxes = world.assignments.agents().posts
     assert [(b.scope, b.scope_name, b.post, b.function) for b in boxes] == [
         ("ticket:7", "Le ticket 7", "Chef", "chief"),
@@ -651,13 +651,11 @@ def test_an_agent_nobody_declares_and_no_assignment_plays_is_not_found_and_a_mal
     assert (d.agent.declared_by, d.assignments, d.versions) == ([], [], []) and "clé inconnue" in d.agent.error
 
 
-def test_the_core_declaration_completed_by_the_instances_is_the_one_read(world):
-    core = Agent("lead", instructions="Tu mènes.", model="haiku")
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(core,))
-    declare(world, "lead", 'model = "sonnet"\n')
-    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7", default=core))
+def test_the_instances_declaration_is_the_one_read(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "sonnet"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     d = world.assignments.agent("lead")
-    assert (d.agent.declared_by, d.agent.model, d.agent.instructions) == (["core", "instance"], "sonnet", "Tu mènes.")
+    assert (d.agent.declared_by, d.agent.model, d.agent.instructions) == (["instance"], "sonnet", "Tu mènes.")
     assert [(v.number, v.declared) for v in d.versions] == [(1, True)]
 
 
@@ -699,9 +697,7 @@ def played(world, name="lead-7", role="lead"):
 
 
 def test_the_persona_of_an_assignment_is_its_agents_name_face_and_function_read_from_its_file_today(world):
-    world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead"),), functions=("chief",)
-    )
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", functions=("chief",))
     declare(world, "lead", 'function = "chief"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
     a = played(world)
     p = world.assignments.persona(world.sessions.get("lead-7").session.owner)
@@ -718,19 +714,13 @@ def test_an_agent_without_a_persona_is_shown_by_its_id_with_no_face_and_no_funct
     assert (p.id, p.name, p.has_face, p.function) == ("lead", "lead", False, "")
 
 
-def test_an_agent_the_core_declares_has_a_persona_without_a_file_and_a_file_that_does_not_read_gives_the_cores(world):
-    world.assignments = agent_brick.Assignments(
-        world.ledger,
-        world.sessions,
-        agents=world.folder.parent / "agents",
-        core=(Agent("lead", function="chief", persona=Persona(name="Chef")),),
-        functions=("chief",),
-    )
+def test_a_file_that_does_not_read_gives_a_bare_persona_and_raises_nothing(world):
+    declare(world, "lead", '[persona]\nname = "Chef"\n')
     a = played(world)
+    assert world.assignments.persona(a.key).name == "Chef"
+    declare(world, "lead", "modele = 1\n")  # does not read: the agent is read bare, nothing raised
     p = world.assignments.persona(a.key)
-    assert (p.name, p.function, p.has_face) == ("Chef", "chief", False)
-    declare(world, "lead", "modele = 1\n")  # does not read: it is read as the core declares it, nothing raised
-    assert world.assignments.persona(a.key) == p
+    assert (p.name, p.function, p.has_face) == ("lead", "", False)
 
 
 def test_an_archived_assignment_still_has_its_persona(world):
@@ -833,7 +823,7 @@ def test_a_run_still_going_counts_up_to_now_and_an_agent_without_posts_compares_
     world.at = "2026-11-08T10:03:00Z"
     [c] = compared(world, post(("ticket:1", "success", 0)))  # its owner ended while its run still goes
     assert (c.agents[0].finished, c.agents[0].work_s) == (1, 180)
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, core=(Agent("lead"),))
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions)
     assert world.assignments.agent("lead").comparisons == []
 
 

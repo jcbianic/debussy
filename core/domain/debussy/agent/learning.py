@@ -47,9 +47,7 @@ def chosen(held: Sequence[d.Listed], among: Among, last: int, now: str) -> list[
     return [(a, number[a.entry.id]) for a in picked]
 
 
-def brief(
-    id: str, name: str, file: str, declared_by: Sequence[str], chosen: Sequence[tuple[d.Listed, int]], among: Among, last: int
-) -> str:
+def brief(id: str, name: str, file: str, chosen: Sequence[tuple[d.Listed, int]], among: Among, last: int) -> str:
     """What a learning is told first: the agent it studies, its file now (`file`, empty when the instance writes none), the assignments the
     Director chose and what each was (its owner, its version, its sessions, its cost), and what each of their versions was."""
     path = f"{AGENTS}/{id}.toml"
@@ -62,12 +60,7 @@ def brief(
     if file.strip():
         lines += ["```toml", file.rstrip("\n"), "```"]
     else:
-        lines += ["L'instance ne lui écrit pas de fichier : il est tel que le core le déclare. Ton fichier le complétera, champ par champ."]
-    if "core" in declared_by:
-        lines += [
-            "",
-            f"Le core le déclare aussi ; ce que dit son fichier remplace, champ par champ, ce que dit le core (`debussy agent show --name {id}`).",
-        ]
+        lines += ["L'instance ne lui écrit pas de fichier : il est générique, sans instructions. Ton fichier le déclarera."]
     lines += ["", f"## Les affectations à relire ({len(chosen)})", ""]
     for a, version in chosen[:SHOWN]:
         e = a.entry

@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import Agent, AssignmentTell, Birth, Learning
+from debussy.agent import AssignmentTell, Birth, Learning
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -199,15 +199,12 @@ def test_only_a_learning_proposes(world):
     )
 
 
-def test_an_agent_the_core_declares_too_is_told_so_and_one_born_before_its_agent_was_kept_says_where_to_read_it(world):
-    world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", instructions="Tu mènes."),)
-    )
+def test_one_born_before_its_agent_was_kept_says_where_to_read_it(world):
     play(world, 7)
     world.ledger.db.execute("UPDATE assignments SET agent = '' WHERE name = 'lead-7'")  # born before agent.SCHEMA_V4
     world.assignments.learn("lead", Learning(among="all"))
     _, brief = learning_of(world)
-    assert "Le core le déclare aussi" in brief
+    assert "Le core le déclare aussi" not in brief
     assert "Née avant que l'affectation garde son agent : ses sessions disent ce qu'il était." in brief
 
 

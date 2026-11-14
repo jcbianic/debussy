@@ -1,8 +1,8 @@
 """identity: a declared agent (ADR 0032, 0042), its grammar, how one completes another, and what it is in Claude Code's words (pure: the
 service reads the instance's files).
 
-An agent is declared by the core (the brick that bears its assignments, in its code), by the instance (`agents/<id>.toml`, in its
-repository) and by the brick above that bears its assignments, in its own files, in that order: each completes the one below it, field by
+An agent is declared by the instance (`agents/<id>.toml`, in its repository), the core declaring none (ADR 0017 A12), and by the brick above
+that bears its assignments, in its own files, in that order: each completes the one below it, field by
 field, a field written replacing the one below whole. Every key is known; another is a mistake, refused:
 
     instructions = \"\"\"…\"\"\"                  # what the agent is: added to Claude Code's system prompt
