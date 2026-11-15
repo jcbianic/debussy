@@ -292,7 +292,7 @@ _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, sub
 
 **Agent template**:
 An agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the role
-the core used to declare (`hr`, `instance-master`, `instance`, `board-master`, `board-author`, `card-orchestrator`, `lane-orchestrator`,
+the core used to declare (`hr`, `instance-master`, `instance`, `board-master`, `card-orchestrator`, `lane-orchestrator`,
 `stage-master`, `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
 not an agent, has no post, and copies no grammar (ADR 0032, 0042). French: *template d'agent*.
 _Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint

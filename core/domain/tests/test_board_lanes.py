@@ -228,8 +228,8 @@ def test_the_example_release_board_reads_whole(world):
     world.define("release", text)
 
 
-def test_the_session_that_writes_a_board_is_shown_the_lanes():
-    prompt = prompts.author_prompt("livraison", "Livraison", "", "inst")
+def test_the_master_that_writes_a_board_is_shown_the_lanes():
+    prompt = prompts.founding("livraison", "Livraison", "", "inst")
     assert "[[lanes.states]]" in prompt and "{ cards =" in prompt
 
 

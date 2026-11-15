@@ -1,10 +1,10 @@
 """prompts: what the Board brick tells its agents first (the data of their birth, where to read it again and, for now, the grammars pushed to
-authors; never what to do, which is their agent's instructions, written in the instance's agent from a template: ADR 0017, A12), pure: the
-master of a board (`brief`, and when its file no longer reads, `unreadable` and `repair`), the author of a board (`author_prompt`) and of a
-card type (`type_prompt`), the orchestrator of a card (`orchestration`, which sends it to `workflow` and `card_type`, the board's two reads)
-and of a lane (`lane_orchestration`), the stage master of a state (`stage`) and a task master (`task_master`). In French, as the Director
-reads them. The board is described in a few lines from its definition (`definition.Definition`); the grammar given to an author is
-`grammar`'s docstring."""
+the masters that write a board's file; never what to do, which is their agent's instructions, written in the instance's agent from a
+template: ADR 0017, A12), pure: the master of a board (`brief`; when its board is initiated, `founding`; when its file no longer reads,
+`unreadable` and `repair`; when it is asked a card type, `type_prompt`), the orchestrator of a card (`orchestration`, which sends it to
+`workflow` and `card_type`, the board's two reads) and of a lane (`lane_orchestration`), the stage master of a state (`stage`) and a task
+master (`task_master`). In French, as the Director reads them. The board is described in a few lines from its definition
+(`definition.Definition`); the grammar given to a master is `grammar`'s docstring."""
 
 from __future__ import annotations
 
@@ -323,24 +323,22 @@ def _grammar() -> str:
     )
 
 
-def author_prompt(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
-    """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants (its
-    repository, when it is not the instance's Product), its look to choose, the grammar (`grammar`'s) with the starter as an example,
-    how to check the file, and to commit it."""
+def founding(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
+    """What the Board Master of a board just initiated is told first (ADR 0065, D9): the file to write in the instance's repository, what
+    the Director wants (its repository, when it is not the instance's Product), the looks to choose from, the grammar (`grammar`'s) with
+    the starter as an example. How to write, check and keep the file is its agent's instructions (ADR 0017, A12)."""
     path = f"boards/{id}.toml"
     return "\n".join(
         [
-            f"Tu crées le board `{id}` (« {name} ») de l'instance {instance} : son fichier `{path}`, dans ce dépôt (ton dossier de travail).",
+            f"Le board `{id}` (« {name} ») de l'instance {instance} est à écrire : son fichier `{path}`, dans ce dépôt (ton dossier de travail).",
             "",
             "## Ce que le Directeur veut",
-            brief.strip() or f"Un board « {name} » : pars de l'exemple ci-dessous et ajuste-le à son nom.",
+            brief.strip() or f"Un board « {name} », à partir de l'exemple ci-dessous.",
             "",
-            f'Son dépôt : `{repository}` ; écris un `[[repositories]]` à `default = true` : `id = "…"` (un mot), `repository = "{repository}"`.'
+            f'Son dépôt : `{repository}`, un `[[repositories]]` à `default = true` : `id = "…"` (un mot), `repository = "{repository}"`.'
             if repository
-            else "Son dépôt est le Product de l'instance : n'écris aucun `[[repositories]]`.",
+            else "Son dépôt : le Product de l'instance, sans `[[repositories]]`.",
             "",
-            "Donne-lui une allure dans `[board]`, une icône (`icon`) et une couleur (`color`) qui disent ce qu'il fait et le distinguent des"
-            " autres boards de l'instance (les fichiers de `boards/`) : le Directeur le repère d'un coup d'œil dans la console.",
             f"Les icônes : {', '.join(ICONS)}.",
             f"Les couleurs : {', '.join(COLORS)}.",
             "",
@@ -349,12 +347,5 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             "",
             "## Un exemple (la définition de départ)",
             starter(name).rstrip(),
-            "",
-            "## Comment faire",
-            f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas. Il a au moins un type de carte (`[[types]]`).",
-            f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
-            f"3. Commite `{path}` seul, sur la branche courante.",
-            "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, d'où l'on entre dans chacun.",
-            "Ne touche à aucun autre fichier.",
         ]
     )

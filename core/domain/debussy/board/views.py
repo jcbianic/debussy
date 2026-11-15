@@ -780,11 +780,11 @@ class Unloaded(View):
 
 
 class Pending(View):
-    """A board being created: the agent writing its file (role `board-author`), until the pass registers it."""
+    """A board being created: its Board Master writing its file, until the pass registers it."""
 
     id: str
-    session: str  # the author's current session's id, what its page's link follows ("" while it has none)
-    session_name: str  # its name, for a person (the author's own while it has none)
+    session: str  # its master's current session's id, what its page's link follows ("" while it has none)
+    session_name: str  # its name, for a person (its conversation's while it has none)
     status: str
 
 

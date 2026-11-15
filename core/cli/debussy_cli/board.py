@@ -1,8 +1,8 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
     debussy board create --id ID [--name N] [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
-        a new board asked for, in an instance only: its author, an agent of the board, starts in the instance's repository, writes
-        `boards/<id>.toml` from the brief, checks it and commits it; the pass then registers the board. Its repository is the
+        a board initiated, in an instance only: its Board Master, the agent of the board, is born in the instance's repository and
+        writes `boards/<id>.toml` from the brief; the pass then registers the board. Its repository is the
         instance's Product unless --repository names another; --clone designates the path of its clone. Prints
         `creating <id>: <outcome> <session> run <n>`
     debussy board check --file F [--json]
@@ -217,7 +217,7 @@ def create(
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Ask for a board: its author, an agent of the board, writes its file in the instance's repository."""
+    """Initiate a board: its Board Master, an agent of the board, is born and writes its file in the instance's repository."""
     brief = read_text(brief_file) if brief_file else brief
     req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()

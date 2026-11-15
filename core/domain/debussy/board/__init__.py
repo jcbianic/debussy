@@ -12,7 +12,7 @@ Its interface is this package, and nothing else may be imported from outside the
 another brick, an extension):
 
     from debussy.board import Boards, Facts, NewBoard
-    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author, an agent, writes boards/livraison.toml
+    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its Board Master, an agent, writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.recruits("livraison")                 # (`Recruit`) the agents that hold its posts, each once, its master's holder first: a read of the agents' files, of its own
@@ -93,7 +93,6 @@ from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.grammar import post as read_post
 from debussy.board.model import (
-    AUTHOR_ROLE,
     AWAITS,
     COLORS,
     CORE_KINDS,
@@ -219,7 +218,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
 
 
 __all__ = [
-    "AUTHOR_ROLE",
     "AWAITS",
     "CAPACITY_MAX",
     "COLORS",

@@ -1242,7 +1242,7 @@ class Cards:
         if board:
             try:
                 name = self._boards.get(board).board.name
-            except DomainError:  # a board not registered (yet): its author's session belongs to nothing shown
+            except DomainError:  # a board not registered (yet): its master's session belongs to nothing shown
                 board = ""
         return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
 

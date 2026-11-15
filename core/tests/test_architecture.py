@@ -316,7 +316,6 @@ FOR_TESTS = {
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes) and the GitHub values it plays
     "board": {
         "BoardFiles",
-        "AUTHOR_ROLE",
         "MASTER_ROLE",
         "ORCHESTRATOR_ROLE",
         "ICONS",
@@ -428,7 +427,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (84, 36),
+    "board": (83, 36),
     "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),

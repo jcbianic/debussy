@@ -67,10 +67,10 @@ def test_a_board_without_master_nor_agent_has_no_recruit(world):
     assert world.boards.recruits("b") == []
 
 
-def test_the_author_of_a_board_is_no_recruit(world):
+def test_the_master_that_wrote_a_board_s_file_is_its_head_on_duty(world):
     world.boards.create(NewBoard(id="b", name="Deux", brief="x"))
     world.define("b", TWO)
-    assert "board-author" not in [r.agent for r in world.boards.recruits("b")]
+    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits("b")] == [("board-master", ["Board Master"], True)]
 
 
 def test_a_recruit_is_on_duty_when_a_relief_of_its_post_lives(world):
