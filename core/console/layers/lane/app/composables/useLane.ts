@@ -12,8 +12,9 @@ export function useLane(id: Ref<string>) {
 
   const telling = useAct();
   const message = ref("");
+  const files = ref<File[]>([]);
   /** The first message starts its orchestrator; it is read again once told. */
-  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
+  const tell = () => telling.run(async () => { await api.tell(id.value, message.value, await Promise.all(files.value.map(toUpload))); message.value = ""; files.value = []; await refresh(); });
 
-  return { ready, data, error, busy, failure, refresh, setState, archive, telling, message, tell };
+  return { ready, data, error, busy, failure, refresh, setState, archive, telling, message, files, tell };
 }

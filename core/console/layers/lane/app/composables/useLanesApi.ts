@@ -27,7 +27,7 @@ export const useLanesApi = (gateway = useGateway()) => ({   // with the Director
   /** A card's orchestrator asked where it is, as on its board's page. */
   relaunchCard: (card: number) => gateway<unknown>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** A message to its orchestrator; the first one starts it when it has none (404 when its type declares none). */
-  tell: (id: string, text: string) => gateway<Schemas["Told"]>(`${at(id)}/tell`, { method: "POST", body: { text } }),
+  tell: (id: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/tell`, { method: "POST", body: { text, files } }),
   /** Archived, with the reason the Director gives, if any: out of the default lists, its state no longer changes. */
   archive: (id: string, reason: string) => gateway<LaneView>(`${at(id)}/archive`, { method: "POST", body: { reason } }),
 });

@@ -80,6 +80,15 @@ def test_a_recruit_is_on_duty_when_a_relief_of_its_post_lives(world):
     assert [r.on_duty for r in world.boards.recruits("b")] == [True]
 
 
+def test_a_recruit_counts_its_live_assignments_of_the_board_and_says_whether_it_has_a_face(world):
+    agents(world, ravel='[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    world.define("b", STAFFED)
+    by = lambda: {r.agent: r for r in world.boards.recruits("b")}  # noqa: E731
+    assert (by()["ravel"].assignments, by()["ravel"].has_face, by()["satie"].has_face) == (0, True, False)
+    world.boards.tell("b", "Bonjour.")
+    assert by()["ravel"].assignments == 1 and by()["satie"].assignments == 0
+
+
 def test_a_board_that_does_not_read_has_no_recruits_and_an_unknown_one_is_not_found(world):
     world.define("b", TWO)
     world.outdate("b", "[board]\nname = 1\n")

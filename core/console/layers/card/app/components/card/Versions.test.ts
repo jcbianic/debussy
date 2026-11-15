@@ -46,6 +46,16 @@ test("an image opens in the viewer with the version's other images a step away, 
   assert.equal(findAll("[data-test=card-image-open]").length, 2);
 });
 
+test("a video is drawn in a player that reads the artifact, not as an image or a link only", async () => {
+  const shelf = { ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [{ ...DEMO.versions[0]!.deposits[0]!, id: 20, name: "parcours.mp4" }] }] };
+  const { find, findAll } = await mount(Versions, { shelf, card: 1, texts: {} });
+  const video = find("video[data-test=card-video]")!;
+  assert.equal(video.getAttribute("src"), "/api/cards/1/artifacts/20");
+  assert.equal(video.hasAttribute("controls"), true);
+  assert.equal(findAll("img").length, 0);
+  assert.equal(find("figcaption a")!.textContent, "parcours.mp4");
+});
+
 test("a type with nothing deposited says so", async () => {
   const { find } = await mount(Versions, { shelf: { ...DEMO, count: 0, versions: [] }, card: 1, texts: {} });
   assert.match(find("[data-test=card-versions]")!.textContent!, /Rien n'est encore déposé/);

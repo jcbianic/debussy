@@ -50,10 +50,11 @@ function closeViewer(version: number) {
         <figure v-else-if="d.pruned" class="card-file" data-pruned data-test="card-file-pruned">
           <figcaption>{{ d.name }} · fichier retiré par l'élagage</figcaption>
         </figure>
-        <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || shelf.form === 'prototype' || undefined">
+        <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || cardArtifactIsVideo(d) || shelf.form === 'prototype' || undefined">
           <button v-if="cardArtifactIsImage(d)" type="button" class="card-file__open" aria-label="Agrandir l'image" data-test="card-image-open" @click="viewing = { ...viewing, [v.n]: images(v.deposits).indexOf(d) }">
             <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" loading="lazy">
           </button>
+          <video v-else-if="cardArtifactIsVideo(d)" :src="cardArtifactUrl(card, d.id)" controls preload="metadata" :aria-label="d.name" data-test="card-video" />
           <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
           <template v-else-if="cardArtifactIsText(d)">
             <BaseSegmented v-if="cardArtifactIsMarkdown(d)" :model-value="source[d.id] ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source[d.id] = $event === 'source'" />

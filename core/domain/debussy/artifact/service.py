@@ -139,7 +139,7 @@ def _checked(t: ArtifactType, files: Sequence[Path]) -> tuple[list[tuple[Path, t
     capture's shot), and the commit captures declare; a mistake is refused. Captures drop their manifest: it is not kept."""
     if t.form == "captures":
         shots, commit = _captures(t, files)
-        return [(f, (), shots[f]) for f in files if f in shots], commit
+        return [(f, (), s) for f, s in shots.items()], commit  # in the manifest's order: the flow's, not the command line's
     if t.form == "prototype":
         if len(files) != 1:
             raise invalid("PROTOTYPE", f"{t.label} : un prototype est un seul fichier .html")
@@ -160,6 +160,9 @@ def _captures(t: ArtifactType, files: Sequence[Path]) -> tuple[dict[Path, Shot],
     if len(toml) != 1:
         raise invalid("MANIFEST", f"{t.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
     commit, found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+    found = tuple(
+        (n, replace(s, config=s.config or t.reference)) for n, s in found
+    )  # a capture that names no config is taken in the reference
     configured(found, dict(t.axes))
     by = {f.name: f for f in files}
     for n, _ in found:

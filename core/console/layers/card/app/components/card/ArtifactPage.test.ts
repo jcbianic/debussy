@@ -81,3 +81,12 @@ test("a prototype is played in its frame, says it is read again on return, and p
   const none = await mount(ArtifactPage, of(shelf, 1));
   assert.ok(none.find("[data-test=card-prototype-proposal]") === null);
 });
+
+test("a video has its page: a player and its name", async () => {
+  const shelf = { ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [{ ...DEMO.versions[0]!.deposits[0]!, id: 20, name: "parcours.webm" }] }] };
+  const { find } = await mount(ArtifactPage, of(shelf, 1));
+  const video = find("video[data-test=artifact-video]")!;
+  assert.equal(video.getAttribute("src"), "/api/cards/1/artifacts/20");
+  assert.equal(video.hasAttribute("controls"), true);
+  assert.equal(find(".card-file figcaption")!.textContent, "parcours.webm");
+});

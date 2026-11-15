@@ -9,6 +9,7 @@ const props = defineProps<{
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const message = defineModel<string>("message", { required: true });
+const files = defineModel<File[] | undefined>("files", { default: undefined });   // unbound: the composer offers no file
 const emit = defineEmits<{ tell: []; pick: [name: string]; begin: [] }>();
 // The conversations drawn; « Nouvelle » is the choice of "".
 const options = computed(() => [
@@ -30,13 +31,13 @@ const choose = (name: string) => (name ? emit("pick", name) : emit("begin"));
       </div>
       <SessionChat v-if="session && chat" :chat="chat" :session="session.name" :now="now">
         <template #footer>
-          <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire à l'agent" placeholder="Que faut-il faire ?" data-test="talk" @submit="$emit('tell')" />
+          <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :rows="3" label="Dire à l'agent" placeholder="Que faut-il faire ?" data-test="talk" @submit="$emit('tell')" />
         </template>
       </SessionChat>
       <div v-else class="talk__start" data-test="talk-start">
         <BaseEmpty v-if="session">La conversation se lit…</BaseEmpty>
         <BaseEmpty v-else>Pas encore de conversation : le premier message la fait naître. L'agent agit dans le dépôt de l'instance, avec ses outils.</BaseEmpty>
-        <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire à l'agent" placeholder="Que faut-il faire ?" data-test="talk" @submit="$emit('tell')" />
+        <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :rows="3" label="Dire à l'agent" placeholder="Que faut-il faire ?" data-test="talk" @submit="$emit('tell')" />
       </div>
     </template>
   </USlideover>

@@ -42,6 +42,16 @@ class ArtifactType:
     interactive: str = "never"  # INTERACTIVES: "always" suspends the verdict at each deposit, "optional" when deposited with the flag
     description: str = ""  # what it must hold, in a few lines of free text: told to whoever deposits it when it is asked for
     axes: tuple[tuple[str, tuple[str, ...]], ...] = ()  # captures only: the axes a capture's config gives a value on, each with its values
+    default: tuple[
+        tuple[str, str], ...
+    ] = ()  # captures only: the value of each axis a capture takes when it names none; empty: the first of each axis
+
+    @property
+    def reference(self) -> str:
+        """The config of reference of a captures type, canonical (`axis=value,…`): the one a capture with no config is taken in, the one
+        a page opens on. The declared default, an axis it leaves out on its first value; empty: no axis."""
+        given = dict(self.default)
+        return ",".join(f"{a}={given.get(a, v[0])}" for a, v in sorted(self.axes))
 
 
 @dataclass(frozen=True)

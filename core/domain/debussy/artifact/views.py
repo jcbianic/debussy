@@ -156,16 +156,18 @@ class ProofView(View):
     label: str
     expect: str
     config: str = ""
+    reference: bool = False  # its config is the type's config of reference: the one a page opens on, the others apart
     validated: bool = False
     before: ArtifactView | None = None
     after: ArtifactView | None = None
 
 
-def proofs(v: Version, deposits: Sequence[ArtifactView]) -> list[ProofView]:
+def proofs(v: Version, deposits: Sequence[ArtifactView], reference: str = "") -> list[ProofView]:
     """What a version's captures prove (`deposits`, its artifacts as shown), key by key and config by config, with the last capture of
     each side. A plan from before (its manifest's, the last of the version that has one) asks first (what it asks and nothing shows is
     missing); the keys the captures bring follow, in the order they came, each labelled and told what to expect by its latest capture. A
-    key and config are validated when a capture of theirs, on either side, holds a verdict."""
+    key and config are validated when a capture of theirs, on either side, holds a verdict. `reference` is the type's config of
+    reference: the proofs taken in it say so."""
     plan = next((a.deposit.plan for a in reversed(v.artifacts) if a.deposit.plan), None)
     last = {(d.key, d.config, d.side): d for d in deposits if d.side}
     latest = {(d.key, d.config): d for d in deposits if d.side}
@@ -179,6 +181,7 @@ def proofs(v: Version, deposits: Sequence[ArtifactView]) -> list[ProofView]:
             label=label,
             expect=expect,
             config=c,
+            reference=c == reference,
             validated=(k, c) in validated,
             before=last.get((k, c, "before")),
             after=last.get((k, c, "after")),

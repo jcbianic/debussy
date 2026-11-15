@@ -83,7 +83,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactType, ArtifactView, applicable
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
 from debussy.board import (
     DIRECTOR_ONLY,
     ArtifactTypeView,
@@ -104,7 +104,7 @@ from debussy.card import model as d
 from debussy.card import prune, recap
 from debussy.card import stats as st
 from debussy.card import timeline as tl
-from debussy.card.journal import Words
+from debussy.card.journal import Words, declared_type
 from debussy.card.model import CardEntry, Choice, Reply
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -471,7 +471,7 @@ class Cards:
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         owner, added = f"card:{c.id}", []
         with (
-            self._artifacts.prepare(owner, _declared(a), files, url=url, title=title, interactive=interactive) as ready,
+            self._artifacts.prepare(owner, declared_type(a), files, url=url, title=title, interactive=interactive) as ready,
             self._lock,
             self._store.transaction(),
         ):
@@ -1914,12 +1914,6 @@ def _archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
     return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
-
-
-def _declared(a: ArtifactTypeView) -> ArtifactType:
-    """A type of artifact as its board declares it, in the module Artefact's words."""
-    axes = tuple((n, tuple(v)) for n, v in a.axes.items())
-    return ArtifactType(a.id, a.label, a.group, a.form, a.optional, a.interactive, a.description, axes)
 
 
 def _text(file: Path) -> str:

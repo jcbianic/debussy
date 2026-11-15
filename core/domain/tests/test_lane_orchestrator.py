@@ -360,3 +360,14 @@ def test_a_card_put_aside_without_an_orchestrator_is_refused_the_lanes_message_w
     flux.cards.pause(str(a))
     [told] = flux.lanes.join("1.8.0", [a], DIRECTOR).told
     assert (told.card, told.outcome) == (a, "") and "en pause" in told.why  # nothing to keep it for, said; the join is not undone
+
+
+def test_files_go_to_the_lanes_orchestrator_and_a_message_may_be_only_files(flux):
+    from debussy.session import Attachment
+
+    lane(flux)
+    told = flux.lanes.tell("1.8.0", "", DIRECTOR, [Attachment(name="n.txt", data=b"notes")])
+    [view] = flux.sessions.get(told.session).messages[-1].files
+    assert flux.sessions.attachment(told.session, view.name).read_bytes() == b"notes"
+    again = flux.lanes.tell("1.8.0", "suite", DIRECTOR, [Attachment(name="m.txt", data=b"x")])
+    assert [f.name.endswith("m.txt") for f in flux.sessions.get(again.session).messages[-1].files] == [True]

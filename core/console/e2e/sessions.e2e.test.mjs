@@ -9,13 +9,12 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, metaKey } from "./env.mjs";
+import { cleanEnv, e2ePorts, metaKey } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
 const core = join(consoleDir, "..");
-const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
-const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
+const { gateway: GATEWAY, console: CONSOLE } = await e2ePorts("E2E");
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 // The version of Debussy that runs, its packages' as its tag says it (ADR 0015 D4, C2: 0.2.0.dev3 is 0.2.0-nightly.3): not hard-coded.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1].replace(/\.dev(\d+)$/, "-nightly.$1");
@@ -58,7 +57,8 @@ before(async () => {
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
-    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'
+);
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -753,6 +753,26 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
   await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
   await page.locator("[data-test=close]").click();
   await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("a click on a sub-session's column inspects it beside the tree: its conversation, its page one click away, Escape closes it", async () => {
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto(`${BASE}/observability/sessions/mere?view=tree`);
+  await page.locator("[data-test=tree]").waitFor();
+  const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
+  await shot("avant");
+  await page.locator("[data-test=column] .seq__name", { hasText: /^Directeur$/ }).click();   // the Director has no session to enter
+  assert.equal(await page.locator("[data-test=inspect]").count(), 0);
+  await page.locator("[data-test=column] .seq__name", { hasText: /^sous-a$/ }).click();
+  await page.locator("[data-test=inspect]").waitFor();
+  assert.equal(await page.locator("[data-test=inspect-name]").innerText(), "sous-a");
+  await page.getByText("Écris la partie A : le store, avec ses tests.").first().waitFor();   // what its owner asked, in its own conversation
+  assert.equal(await page.locator("[data-test=link-panel]").count(), 0, "the inspector takes the link's place");
+  await shot("apres");
+  assert.match(await page.locator("[data-test=inspect-open]").getAttribute("href"), /\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=inspect]").waitFor({ state: "detached" });
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
@@ -1789,6 +1809,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /Avant\s+v5/);
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /Après\s+card-8/);
   assert.equal(await page.locator("[data-test=card-shot-before] img").count(), 1);
+  await page.click("[data-test=card-configs-apart] summary");   // the configs other than the reference are apart, folded
   await page.click("[data-test=card-config-1]");   // its before is missing
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
   await page.click("[data-test=card-config-0]");
@@ -3161,7 +3182,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").allInnerTexts(), ["SATIE", "lucie"]);
   assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
   assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
-  await page.locator("[data-test=board-recruit-page]", { hasText: "Sa page" }).first().waitFor();   // lucie may not converse: her page
+  await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie may not converse: her face leads to her page
   await pills.locator("[data-test=board-recruit-pill]", { hasText: "SATIE" }).click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
@@ -3427,6 +3448,25 @@ test("on an 800 px window the composer's area grows with the lines typed", async
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
+test("a # in a composer opens the cards as a dropdown under the word, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
+  assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: "self" }) })).status, 201);
+  await page.goto(`${BASE}/instance`);
+  await hydrated();
+  const area = page.locator("textarea").first();
+  await area.click();
+  await page.keyboard.type("une première ligne", { delay: 10 });
+  await page.keyboard.press("Shift+Enter");   // Enter alone would send it
+  await page.keyboard.type("voir #", { delay: 20 });
+  const list = page.locator("[data-test=mentions]");
+  await list.waitFor();
+  const [box, drop] = [await area.boundingBox(), await list.boundingBox()];
+  assert.ok(drop.y > box.y + 20, "under the line of the word, not under the field's top");
+  assert.ok(drop.x >= box.x + 4 && drop.x < box.x + box.width / 2, "at the word, at the start of its line");
+  await page.keyboard.press("Enter");
+  assert.match(await area.inputValue(), /^une première ligne\nvoir carte .+ \(id: \d+\) $/);
+  await list.waitFor({ state: "detached" });
+});
+
 test("an extension's console layer is in the build, attaches to the text fields by delegation, writes in them, and adds its command to the keyboard", async () => {
   const probe = page.locator("[data-test=probe-button]");
   const typed = async (selector, shown) => {   // a field of Nuxt UI, focused: the layer's button comes near it and writes in it
@@ -3462,4 +3502,47 @@ test("`debussy stop` stops the gateway and the console, and `debussy start` with
   await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
   assert.equal(procs[0].exitCode, 0);
   for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
+});
+
+test("a video deposited on a card is played in the console, in its versions and on its own page", async () => {
+  writeFileSync(join(instance, "boards", "video.toml"),
+    '[board]\nname = "Vidéo"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\n');
+  for (let i = 0; i < 100 && (await gateway(`/boards/video`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo en vidéo", board: "video" }) });
+  assert.equal(made.status, 201);
+  const card = (await made.json()).id;
+  // A real video, recorded by the browser from a canvas: no encoder is needed on the machine.
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // as the Director, whatever ran before
+  await page.goto(BASE);
+  const b64 = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320; canvas.height = 180;
+    const g = canvas.getContext("2d");
+    const rec = new MediaRecorder(canvas.captureStream(25), { mimeType: "video/webm" });
+    const chunks = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    const stopped = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    for (let i = 0; i < 40; i++) { g.fillStyle = `hsl(${i * 9} 70% 45%)`; g.fillRect(0, 0, 320, 180); g.fillStyle = "#fff"; g.font = "32px sans-serif"; g.fillText(`image ${i}`, 90, 100); await new Promise((r) => setTimeout(r, 40)); }
+    rec.stop();
+    await stopped;
+    const buf = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    return btoa(Array.from(buf, (c) => String.fromCharCode(c)).join(""));
+  });
+  const file = join(tmp, "parcours.webm");
+  writeFileSync(file, Buffer.from(b64, "base64"));
+  execFileSync("uv", ["run", "debussy", "card", "artifact", "--id", String(card), "--type", "demo", "--file", file], { cwd: core, env });
+  const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
+  await page.goto(`${BASE}/boards/video/cards/${card}?tab=demo`);
+  const video = page.locator("video[data-test=card-video]");
+  await video.waitFor();
+  assert.match(await video.getAttribute("src"), new RegExp(`/api/cards/${card}/artifacts/\\d+$`));
+  await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await video.elementHandle());   // the player reads the file: it is a video the browser decodes
+  await video.scrollIntoViewIfNeeded();
+  await shot("apres-carte");
+  await page.getByRole("link", { name: "Ouvrir en pleine page" }).first().click();
+  const full = page.locator("video[data-test=artifact-video]");
+  await full.waitFor();
+  await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
+  await shot("apres-page");
 });

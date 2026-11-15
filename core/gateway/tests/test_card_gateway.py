@@ -212,6 +212,18 @@ def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(cli
     assert client.get("/cards/1/artifacts/99").status_code == 404
 
 
+def test_a_video_is_served_inline_and_can_be_sought(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "parcours.mp4"
+    f.write_bytes(b"0123456789")
+    a = world.cards.deposit("1", "demo", f)
+    whole = client.get(f"/cards/1/artifacts/{a.id}")
+    assert whole.status_code == 200 and whole.headers["content-type"] == "video/mp4" and whole.headers["accept-ranges"] == "bytes"
+    part = client.get(f"/cards/1/artifacts/{a.id}", headers={"Range": "bytes=2-5"})
+    assert part.status_code == 206 and part.content == b"2345"
+
+
 def test_an_artifact_is_never_served_with_the_right_to_run_a_script(client, world, tmp_path):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})

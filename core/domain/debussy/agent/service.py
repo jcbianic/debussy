@@ -257,15 +257,25 @@ class Assignments:
         )
         return self.tell(AssignmentTell(birth=birth), caller)
 
-    def converse(self, id: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
+    def converse(
+        self,
+        id: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> Told:
         """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
-        one if `new`; by default the newest not archived, else a new one. The Director's act alone, refused while Debussy is paused."""
+        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. The Director's act alone, refused while Debussy is paused."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur converse avec un agent, depuis sa page (ADR 0050)")
         d.checked_agent(id)
-        checked_text(text)
+        if not files:
+            checked_text(text)
         mine, error = self._declarations(id)
         talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if d.is_talk(a.name, id)]
         if mine is None and not error and not self.list(role=id, archived=None).total:
@@ -280,7 +290,7 @@ class Assignments:
             if conversation and held is None:
                 raise not_found("CONVERSATION", f"pas de conversation {conversation!r} avec l'agent {id!r}")
         if held is not None:
-            return self.tell(AssignmentTell(name=held.key, text=text), caller)
+            return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         name = next(n for n in (d.talk_name(id, i) for i in range(1, len(talks) + 3)) if all(a.name != n or a.archived for a in talks))
         agent = Agent(id).over(mine)
         birth = Birth(
@@ -289,7 +299,7 @@ class Assignments:
             title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
             cwd=str(self._agents.parent) if self._agents is not None else "",
         )
-        return self.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
+        return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 
     def propose(self, file: str, why: str, caller: Caller) -> AgentProposal:
         """A new version of the file of the agent a learning studies, proposed by that learning's session (the caller: the agent is

@@ -214,6 +214,7 @@ class ArtifactTypeView(View):
     interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
     description: str = ""  # what it must hold; empty: the board says nothing
     axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
+    default: dict[str, str] = {}  # captures: the value a capture takes on an axis when it names none; an axis left out: its first value
 
     @classmethod
     def of(cls, a: ArtifactType) -> ArtifactTypeView:
@@ -226,6 +227,7 @@ class ArtifactTypeView(View):
             interactive=a.interactive,
             description=a.description,
             axes={n: list(v) for n, v in a.axes},
+            default=dict(a.default),
         )
 
 
@@ -751,6 +753,8 @@ class Recruit(View):
     posts: list[str]
     on_duty: bool
     conversation: bool
+    has_face: bool  # its file gives it an image to fetch
+    assignments: int  # its assignments of this board not archived: the reliefs it holds
 
 
 class BoardDetail(View):
