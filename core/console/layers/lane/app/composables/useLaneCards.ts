@@ -1,6 +1,6 @@
 // The cards of an open lane: their read (in the columns of its board, light, read again and again), what the dialog offers (the board's
 // cards it does not hold, read when it opens), and the acts of the Director on them (make some join, with or without taking them out
-// of another lane; make one leave; move one among the states of its board; relaunch its orchestrator; fold the tiles). The lane's own
+// of another lane; make one leave; relaunch its orchestrator; fold the tiles). The lane's own
 // read is the page's (useLane): `refreshLane` reads it again once the cards changed.
 import type { LaneCard } from "../utils/lanes";
 
@@ -20,7 +20,6 @@ export function useLaneCards(id: Ref<string>, board: Ref<string>, refreshLane: (
   const reading = useAct();
   const joining = useAct();
   const leaving = useAct();
-  const moving = useAct();
   const relaunching = useAct();
   const told = ref<string[]>([]);
   const candidates = computed(() => laneCandidates(offered.value, held.value.map((c) => c.id)));
@@ -39,15 +38,13 @@ export function useLaneCards(id: Ref<string>, board: Ref<string>, refreshLane: (
   });
   /** A card leaves the lane. */
   const leave = (card: number) => leaving.run(async () => { told.value = laneNotTold(await api.leave(id.value, [card])); await refresh(); });
-  /** A card moved to a state of its board; its refusal is in `moving.failure`. */
-  const moveCard = (card: number, to: string) => moving.run(async () => { await api.moveCard(card, to); await read.refresh(); });
   /** A card's orchestrator asked where it is; a refusal (the pause) is in `relaunching.failure`. */
   const relaunch = (card: number) => relaunching.run(async () => { await api.relaunchCard(card); await read.refresh(); });
   /** One tile reduced to a line, or opened again, for as long as the page is open. */
   const fold = (card: number, to: boolean) => { folds.value = { ...folds.value, [card]: to }; };
 
   return {
-    ready: read.ready, columns, strays, held, open, chosen, takeOut, candidates, unoffered, reading, joining, join, leaving, leave, moving, moveCard, relaunching, relaunch,
+    ready: read.ready, columns, strays, held, open, chosen, takeOut, candidates, unoffered, reading, joining, join, leaving, leave, relaunching, relaunch,
     notTold: computed(() => told.value), folds, fold,
   };
 }

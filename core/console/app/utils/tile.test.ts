@@ -1,18 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
-import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileRefusal, tileSince, tileSpan, tileTime } from "./tile.ts";
+import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileSince, tileSpan, tileTime } from "./tile.ts";
 
 const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "" },
   activity: { ...QUIET, ...activity }, moves: [], awaited, waiting, outcome: "",
-});
-
-test("a board says why it refuses a card a state, and nothing for a state it admits or the card already holds", () => {
-  const p: PlacedCard = { ...on({}), moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }] };
-  assert.deepEqual([tileRefusal(p, "doing"), tileRefusal(p, "done"), tileRefusal(p, "todo")], ["", "pas depuis todo", ""]);
 });
 
 test("what a card awaits reads as its decisions' labels, and nothing when it awaits nothing", () => {

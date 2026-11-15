@@ -28,8 +28,8 @@ useHead({ title: computed(() => `${data.value?.lane.title ?? id.value}`) });
     </template>
     <LaneBrief :brief="data.lane.brief" />
     <BaseNotice v-if="c.notTold.value.length" tone="info" icon="i-lucide-bell-off" data-test="lane-not-told">Leur orchestrateur n'a pas été prévenu : {{ c.notTold.value.join(" ; ") }}</BaseNotice>
-    <BaseNotice v-for="f in [c.moving.failure.value, c.leaving.failure.value, c.relaunching.failure.value].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert" data-test="lane-cards-error">{{ f }}</BaseNotice>
-    <LaneCards :columns="c.columns.value" :strays="c.strays.value" :busy="c.moving.busy.value || c.relaunching.busy.value" :now="now" :folded="c.folds.value" :card-to="cardTo" :session-to="sessionTo" @move="c.moveCard" @relaunch="c.relaunch" @fold="c.fold" />
+    <BaseNotice v-for="f in [c.leaving.failure.value, c.relaunching.failure.value].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert" data-test="lane-cards-error">{{ f }}</BaseNotice>
+    <LaneCards :columns="c.columns.value" :strays="c.strays.value" :busy="c.relaunching.busy.value" :now="now" :folded="c.folds.value" :card-to="cardTo" :session-to="sessionTo" @relaunch="c.relaunch" @fold="c.fold" />
     <LaneJournal :journal="data.journal" />
     <template #rail>
       <LaneRail v-model:message="message" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value" @state="setState" @archive="archive" @tell="tell" />

@@ -22,8 +22,6 @@ export const useLanesApi = (gateway = useGateway()) => ({   // with the Director
   join: (id: string, cards: number[], move: boolean) => gateway<LaneRoster>(`${at(id)}/join`, { method: "POST", body: { cards, move } }),
   /** Cards leave the lane (404: one it does not hold). */
   leave: (id: string, cards: number[]) => gateway<LaneRoster>(`${at(id)}/leave`, { method: "POST", body: { cards } }),
-  /** A card moved to a state of its board, as on its board's page; its board refuses what it must (409). */
-  moveCard: (card: number, to: string) => gateway<LaneCard>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
   /** A card's orchestrator asked where it is, as on its board's page. */
   relaunchCard: (card: number) => gateway<unknown>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** A message to its orchestrator; the first one starts it when it has none (404 when its type declares none). */

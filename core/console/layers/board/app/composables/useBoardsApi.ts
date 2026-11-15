@@ -75,5 +75,4 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A card armed from an issue of one of the board's groups: its title and text, the issue kept (409: it has its card, or left the group). */
   arm: (id: string, f: BoardArming) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: toBoardArmRequest(id, f) }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
-  move: (card: number, to: string) => gateway<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

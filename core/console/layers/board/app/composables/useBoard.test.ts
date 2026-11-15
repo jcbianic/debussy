@@ -159,7 +159,7 @@ test("a text searched reads the board's cards again with it, and an empty one as
   await unmount();
 });
 
-test("what waits is read apart from the cards: the search narrows the cards, never the line, and a move reads it again", async () => {
+test("what waits is read apart from the cards: the search narrows the cards, never the line, and a refresh reads it again", async () => {
   const { result, unmount } = await open();
   assert.equal(result.waiting.value.length, 0);
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [wait(3), wait(4)] });

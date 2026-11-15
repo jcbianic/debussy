@@ -945,11 +945,11 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
 });
 
-test("the state is changed from the rail, to a state of its board, and the journal says so", async () => {
+test("the rail offers no move: the state is changed by the CLI, as an orchestrator does, and the journal says so", async () => {
   await openFold("Réglages");
-  assert.deepEqual(await page.locator("[data-test=card-move] option").allInnerTexts(), ["déplacer vers…", "En attente"]);   // its board's other states
-  await page.selectOption("[data-test=card-move]", "on-hold");
-  await page.click("button:has-text('Changer')");
+  assert.equal(await page.locator("[data-test=card-move]").count(), 0);   // the Director moves no card (ADR 0065)
+  assert.equal(debussy("card", "state", "--id", "1", "--to", "on-hold").status, 0);
+  await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=card-journal] li").length === 3);   // its journal, read again once the card is
   assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a passé la carte à En attente/);   // the newest first
@@ -1283,7 +1283,7 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
 
-test("a move the board refuses is not taken when the card is dragged there, and says why; the card stays", async () => {
+test("a card dragged to another state is not moved: its orchestrator moves it; the card stays", async () => {
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-done]"));
   assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
@@ -1414,8 +1414,9 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.click("[data-test=card-retype-submit]");
   await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
   await page.locator("[data-test=card-journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
-  await page.selectOption("[data-test=card-move]", "done");
-  await page.click("[data-test=moves-submit]");
+  assert.equal(debussy("card", "state", "--id", new URL(page.url()).pathname.split("/").at(-1), "--to", "done").status, 0);   // as its orchestrator would
+  await page.reload();
+  await openFold("Réglages");
   await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
 });
 
@@ -1574,14 +1575,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
-  await openFold("Réglages");
-  assert.match(await page.locator("[data-test=card-move] option", { hasText: "Livrée" }).innerText(), /il faut une décision verte « Validation »/);
+  const early = debussy("card", "state", "--id", String(id), "--to", "delivered");   // as its orchestrator would: its board refuses it
+  assert.equal(early.status, 3);
+  assert.match(early.stdout + early.stderr, /Validation/);
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a new demo
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // awaited again, read on the next poll
   await page.click("[data-test=card-option-validation-ok]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
-  await page.selectOption("[data-test=card-move]", "delivered");
-  await page.click("button:has-text('Changer')");
+  assert.equal(debussy("card", "state", "--id", String(id), "--to", "delivered").status, 0);   // its orchestrator moves it
+  await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
   // Its journal told as time (its own tab): a phase per state it went through, the Director's wait among what happened, the friction named.
   await page.click("[data-test=card-tab-timeline]");
@@ -2833,21 +2835,19 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
   assert.match(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
   // « Construction » opens (the framing came after its demand, the prototype is only optional); « À valider » waits for the captures.
-  await openFold("Réglages");
-  await page.selectOption("[data-test=card-move]", "build");
-  await page.click("[data-test=moves-submit]");
+  assert.equal(debussy("card", "state", "--id", id, "--to", "build").status, 0);   // as its orchestrator would
+  await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "build");
-  const validation = page.locator("[data-test=card-move] option[value=validation]");
-  assert.equal(await validation.isDisabled(), true);
-  assert.match(await validation.innerText(), /les artefacts demandés : « Les captures »/);
+  const held = debussy("card", "state", "--id", id, "--to", "validation");
+  assert.equal(held.status, 3);
+  assert.match(held.stdout + held.stderr, /les artefacts demandés : « Les captures »/);
   assert.equal(await page.locator("[data-test=card-tab-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");   // never in the way
   await shot("4-refused");
   const captures = join(tmp, "captures.md");
   writeFileSync(captures, "avant / après\n");
   assert.equal(debussy("card", "artifact", "--id", id, "--type", "shots", "--file", captures).status, 0);
-  await page.waitForFunction(() => document.querySelector("[data-test=card-move] option[value=validation]")?.disabled === false);
-  await page.selectOption("[data-test=card-move]", "validation");
-  await page.click("[data-test=moves-submit]");
+  assert.equal(debussy("card", "state", "--id", id, "--to", "validation").status, 0);
+  await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "validation");
   assert.equal(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
   await shot("5-opened");

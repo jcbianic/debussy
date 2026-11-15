@@ -1,7 +1,7 @@
 // The card's tile and the columns that hold it, without Vue or Nuxt: the gateway's shapes (generated from its OpenAPI, see
 // app/utils/gateway.gen.ts) and the display rules of BaseCardTile and BaseColumns, which every page that draws a board's cards shares.
-// Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the board's columns, each with its moves (the
-// board's other states, and why the board refuses some) and what it is doing, which the brick computes; the console words them.
+// Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the board's columns, each with what it is doing,
+// which the brick computes; the console words it.
 import type { Schemas } from "~/utils/gateway.gen";
 import { ago, usd } from "./format.ts";
 
@@ -16,9 +16,6 @@ export type PlacedMove = Schemas["MoveView"];
  * work and what they cost, its deposits, its last progress. */
 export type PlacedActivity = Schemas["CardActivity"];
 export type PlacedActivityWord = PlacedActivity["word"];
-
-/** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
-export const tileRefusal = (p: PlacedCard, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
 
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
  * Director's answer (their kinds' labels), as the brick computed them. */

@@ -66,10 +66,11 @@ def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a
     assert client.post("/boards/check", json={"text": "[board]\n"}).status_code == 422
 
 
-def test_a_card_is_moved_on_its_board_through_the_cards_routes_and_read_there(client, world):
+def test_a_card_moved_by_its_orchestrator_is_read_on_its_board_and_the_director_has_no_route_to_move_it(client, world):
     world.define("flux", FLOW)
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
-    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).json()["state"] == "doing"
+    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404  # its orchestrator moves it (ADR 0065)
+    world.cards.set_state(str(card["id"]), "doing")
     on = client.get("/cards/board/flux").json()
     assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
     assert [x["id"] for x in client.get("/cards", params={"board": "flux"}).json()["cards"]] == [card["id"]]
@@ -224,7 +225,7 @@ def test_a_states_capacity_is_set_read_and_held_against_the_cards_at_it(client, 
     for title in ("un", "deux"):
         client.post("/cards", json={"title": title, "board": "b"})
     for n in (1, 2):
-        client.post(f"/cards/{n}/state", json={"to": "doing"})
+        world.cards.set_state(str(n), "doing")
     on = client.get("/cards/board/b").json()
     assert on["state_lines"] == {"doing": {"capacity": 1, "placed": [1], "queue": [2], "paused": False}}
     assert client.get("/cards/2").json()["activity"]["turn"] == 1
@@ -251,7 +252,7 @@ def test_a_state_is_paused_read_with_who_waits_and_resumed(client, world):
     assert client.put("/boards/b/pause", json={"state": "doing", "paused": True}).json() == {"board": "b", "state": "doing", "paused": True}
     assert list(client.get("/boards/b").json()["board"]["state_pause"]) == ["doing"]
     client.post("/cards", json={"title": "un", "board": "b"})
-    client.post("/cards/1/state", json={"to": "doing"})
+    world.cards.set_state("1", "doing")
     line = client.get("/cards/board/b").json()["state_lines"]["doing"]
     assert (line["paused"], line["placed"], line["queue"]) == (True, [], [1])
     assert client.get("/cards/1").json()["activity"]["paused"] is True
