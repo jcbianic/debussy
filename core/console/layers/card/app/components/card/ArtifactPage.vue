@@ -53,6 +53,10 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
           <figcaption>{{ images[viewing]!.name }}</figcaption>
         </figure>
       </BaseViewer>
+      <figure v-else-if="deposit && cardArtifactIsVideo(deposit)" class="card-file">
+        <video :src="cardArtifactUrl(card, deposit.id)" controls preload="metadata" :aria-label="deposit.name" data-test="artifact-video" />
+        <figcaption>{{ deposit.name }}</figcaption>
+      </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
         <BaseSegmented v-if="cardArtifactIsMarkdown(deposit)" :model-value="source ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source = $event === 'source'" />
         <BaseMarkdown v-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" class="card-doc card-doc--md" />
