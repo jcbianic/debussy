@@ -4,7 +4,7 @@
 import type { Layout } from "../../utils/sessionTree";
 
 defineProps<{ layout: Layout; pair: number | null; item: string | null }>();
-const emit = defineEmits<{ select: [pair: number, item: string] }>();
+const emit = defineEmits<{ select: [pair: number, item: string]; enter: [session: string] }>();
 </script>
 
 <template>
@@ -14,7 +14,8 @@ const emit = defineEmits<{ select: [pair: number, item: string] }>();
         <marker id="seq-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="seq__head" d="M0 0L8 4L0 8z" /></marker>
         <marker id="seq-result" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="seq__head" d="M0 4L4 0L8 4L4 8z" /></marker>
       </defs>
-      <g v-for="c in layout.columns" :key="c.id" :data-hue="c.hue" :data-test="`column`">
+      <g v-for="c in layout.columns" :key="c.id" :data-hue="c.hue" :data-test="`column`" :data-enterable="c.hue !== 'director' || undefined"
+         :data-session="c.id" @click="c.hue !== 'director' && emit('enter', c.id)">
         <line class="seq__life" :x1="c.x" :x2="c.x" y1="70" :y2="layout.height" />
         <rect class="seq__head-box" :x="c.x - layout.colWidth / 2 + 8" y="6" :width="layout.colWidth - 16" height="64" rx="3" />
         <text class="seq__name" :x="c.x" y="24" text-anchor="middle">{{ c.name }}</text>

@@ -18,6 +18,10 @@ const railBusy = computed(() => stopping.busy.value || archiving.busy.value);
 const railFailure = computed(() => stopping.failure.value || archiving.failure.value);
 // The tree's view draws the sequence and the chosen link; it measures itself and exposes how many links there are, and how to step.
 const treeView = ref<{ pairs: unknown[]; step: (by: number) => void } | null>(null);
+// A sub-session chosen in the tree is inspected beside it: read as a session of its own (the same read as the page's while none is chosen).
+const inspected = ref<string | null>(null);
+const inspectedKey = computed(() => inspected.value ?? key.value);
+const inspecting = useSession(inspectedKey);
 const { ready: treeReady, tree, refresh: refreshTree } = useSessionTree(key);
 const { ready: limitsReady, limits } = useLimits();
 await Promise.all([ready, treeReady, limitsReady]);
@@ -47,7 +51,11 @@ useHead({ title: computed(() => name.value) });
         <SessionComposer v-model="draft" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="send" />
       </template>
     </SessionChat>
-    <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :now="now" />
+    <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :now="now" :inspected="inspected" @enter="inspected = $event" @leave="inspected = null">
+      <template #inspector>
+        <SessionInspect v-if="inspecting.chat.value && inspecting.data.value" :id="inspected!" :name="inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
+      </template>
+    </SessionTreeView>
     <template #rail>
       <SessionRail :detail="data" :trace="trace" :chat="chat" :now="now" :busy="railBusy" :failure="railFailure" @stop="stop" @archive="archive" />
     </template>
