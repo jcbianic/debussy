@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
-  INSTANCE_MASTER_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
+  INSTANCE_MASTER_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
@@ -124,7 +124,7 @@ test("the ports are one fact, marked when the file moves one of them", () => {
 
 test("the last restart or update, in a line", () => {
   const ago = (iso: string) => `(${iso})`;
-  const r = (o: Partial<Phase>): Phase => ({ state: "done", kind: "restart", asked_at: "a", done_at: "d", why: "", debussy: "0.2.0", ...o });
+  const r = (o: Partial<Phase>): Phase => ({ state: "done", kind: "restart", asked_at: "a", done_at: "d", why: "", debussy: "0.2.0", target: "", stage: "", pin: "", ...o });
   assert.equal(instanceLastRestart(null, ago), null);
   assert.equal(instanceLastRestart(r({ state: "nothing", kind: null }), ago), null);
   assert.deepEqual(instanceLastRestart(r({}), ago), { tone: "ok", text: "Redémarré (d)" });
@@ -135,9 +135,31 @@ test("the last restart or update, in a line", () => {
   assert.equal(instanceLastRestart(r({ kind: "update", state: "asked", done_at: null }), ago)!.text, "Mise à jour en cours, demandée (a)");
 });
 
+test("an installed Debussy's update says its target, its stage and a pin that could not be pushed", () => {
+  const ago = (iso: string) => `(${iso})`;
+  const u = (o: Partial<Phase>): Phase => ({ state: "going", kind: "update", asked_at: "a", done_at: null, why: "", debussy: "", target: "0.4.0", stage: "", pin: "", ...o });
+  assert.deepEqual(instanceLastRestart(u({ stage: "preparing" }), ago), { tone: "active", text: "Mise à jour vers 0.4.0 en cours (préparation), demandée (a)" });
+  assert.equal(instanceLastRestart(u({ stage: "ready" }), ago)!.text, "Mise à jour vers 0.4.0 en cours (prête), demandée (a)");
+  assert.equal(instanceLastRestart(u({ stage: "pinning" }), ago)!.text, "Mise à jour vers 0.4.0 en cours (épingle), demandée (a)");
+  assert.deepEqual(instanceLastRestart(u({ state: "done", done_at: "d", debussy: "0.4.0" }), ago), { tone: "ok", text: "Mis à jour (d), Debussy 0.4.0" });
+  assert.deepEqual(
+    instanceLastRestart(u({ state: "done", done_at: "d", debussy: "0.4.0", pin: "le distant a avancé" }), ago),
+    { tone: "warn", text: "Mis à jour (d), Debussy 0.4.0 ; l'épingle n'est pas poussée : le distant a avancé" },
+  );
+});
+
+test("the versions an installed Debussy may be updated to: those its channel offers above it, none for a checkout or a dev instance", () => {
+  const behind = check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false });
+  assert.deepEqual(instanceVersions(about({ updatable: true }), behind), ["0.2.0", "0.3.0"]);
+  assert.deepEqual(instanceVersions(about({ updatable: true, checkout: "/src/debussy" }), behind), []);
+  assert.deepEqual(instanceVersions(about({ updatable: true }), commits(["a1"])), []);
+  assert.deepEqual(instanceVersions(about({ updatable: false }), behind), []);
+  assert.deepEqual(instanceVersions(about({ updatable: true }), null), []);
+});
+
 test("each act has its button, and those that restart everything want a confirmation", () => {
   assert.equal(instanceActButton("restart")!.confirm, "Confirmer le redémarrage");
-  assert.match(instanceActButton("update")!.confirm!, /tirer le dépôt/);
+  assert.match(instanceActButton("update")!.confirm!, /mise à jour et le redémarrage/);
   for (const act of ["start", "open"] as const) assert.ok(instanceActButton(act)!.label && !instanceActButton(act)!.confirm);
   assert.equal(instanceActButton("start")!.label, "Nouvelle session");
   assert.equal(instanceActButton(""), null);
@@ -145,7 +167,7 @@ test("each act has its button, and those that restart everything want a confirma
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null): Upkeep => ({
   sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, queue_held: "",
-  phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "" }, attention: [],
+  phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "", target: "", stage: "", pin: "" }, attention: [],
 });
 
 test("a restart is followed from the page: asked, going, down while nothing answers, then back once it is done", () => {
@@ -188,16 +210,39 @@ test("a restart or an update waits for its button while it is asked or going on,
 });
 
 test("the steps of a transition, and its title", () => {
-  assert.deepEqual(instanceTransitionSteps({ kind: "restart", phase: "asked" }).map((s) => s.state), ["now", "todo", "todo"]);
-  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "down" }).map((s) => s.state), ["done", "now", "todo"]);
-  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "going" }).map((s) => s.state), ["now", "todo", "todo"]);   // pulling, building
-  assert.deepEqual(instanceTransitionSteps({ kind: "restart", phase: "going" }).map((s) => s.state), ["done", "now", "todo"]);   // stopping
-  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "back" }).map((s) => s.state), ["done", "done", "done"]);
+  const states = (t: Transition, p?: Phase | null) => instanceTransitionSteps(t, p).map((s) => s.state);
+  assert.deepEqual(states({ kind: "restart", phase: "asked" }), ["now", "todo", "todo"]);
+  assert.deepEqual(states({ kind: "restart", phase: "going" }), ["done", "now", "todo"]);   // stopping
+  assert.deepEqual(states({ kind: "update", phase: "asked" }), ["now", "todo", "todo", "todo"]);   // a checkout: pulling, building
+  assert.deepEqual(states({ kind: "update", phase: "going" }), ["now", "todo", "todo", "todo"]);
+  assert.deepEqual(states({ kind: "update", phase: "down" }), ["done", "done", "now", "todo"]);   // it stops to switch
+  assert.deepEqual(states({ kind: "update", phase: "back" }), ["done", "done", "done", "done"]);
+  assert.deepEqual(states({ kind: "restart", phase: "back" }), ["done", "done", "done"]);
   assert.match(instanceTransitionSteps({ kind: "update", phase: "asked" })[0]!.label, /git pull/);   // prepared while Debussy runs
-  assert.equal(instanceTransitionSteps({ kind: "update", phase: "down" })[1]!.label, "Bascule sur le nouveau code");
+  assert.equal(instanceTransitionSteps({ kind: "update", phase: "down" })[2]!.label, "Bascule sur le nouveau code");
   assert.equal(instanceTransitionTitle({ kind: "restart", phase: "asked" }), "Redémarrage de Debussy");
   assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }), "Debussy est revenu après sa mise à jour");
   assert.equal(instanceTransitionTitle({ kind: "restart", phase: "back" }), "Debussy est revenu");
+});
+
+test("an installed Debussy's update goes through preparation, ready, switch and pin, as its cycle says, and is back done", () => {
+  const phase = (o: Partial<Phase>): Phase => ({ state: "going", kind: "update", asked_at: "a", done_at: null, why: "", debussy: "", target: "0.4.0", stage: "preparing", pin: "", ...o });
+  const at = (t: Transition["phase"], p: Partial<Phase>) => instanceTransitionSteps({ kind: "update", phase: t }, phase(p)).map((s) => s.state);
+  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "going" }, phase({})).map((s) => s.label),
+    ["Préparation : épingle, paquets, console à côté", "Prête", "Bascule sur le nouveau code", "Épingle poussée", "Réussie"]);
+  assert.deepEqual(at("going", { stage: "preparing" }), ["now", "todo", "todo", "todo", "todo"]);
+  assert.deepEqual(at("going", { stage: "ready" }), ["done", "now", "todo", "todo", "todo"]);
+  assert.deepEqual(at("going", { stage: "switching" }), ["done", "done", "now", "todo", "todo"]);
+  assert.deepEqual(at("down", { stage: "ready" }), ["done", "done", "now", "todo", "todo"]);   // the gateway is gone: the last stage read is behind
+  assert.deepEqual(at("down", { stage: "pinning" }), ["done", "done", "done", "now", "todo"]);   // the new code answers, not settled: its pin goes
+  assert.deepEqual(at("back", { state: "done", stage: "", debussy: "0.4.0" }), ["done", "done", "done", "done", "done"]);
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "going" }, phase({})), "Mise à jour de Debussy vers 0.4.0");
+});
+
+test("an update that failed is back with its preparation failed, and the title says so", () => {
+  const failed: Phase = { state: "failed", kind: "update", asked_at: "a", done_at: "d", why: "sync failed (exit 1)", debussy: "0.3.0", target: "0.4.0", stage: "", pin: "" };
+  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "back" }, failed).map((s) => s.state), ["bad", "todo", "todo", "todo", "todo"]);
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }, failed), "La mise à jour a échoué : Debussy tourne comme avant");
 });
 
 test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {

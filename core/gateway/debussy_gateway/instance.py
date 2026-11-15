@@ -57,7 +57,7 @@ class Say(BaseModel):
     text: str = ""  # may be empty: the brief is said anyway
 
 
-class Ask(BaseModel):
+class UpdateTarget(BaseModel):
     version: str | None = None  # the version an update reaches; None: the last the channel offers
 
 
@@ -117,7 +117,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.restart()
 
     @r.post("/update", response_model=Restart, status_code=202)
-    def update(body: Ask | None = None) -> Restart:
+    def update(body: UpdateTarget | None = None) -> Restart:
         return bricks().instance.update(version=body.version if body else None)
 
     return r

@@ -14,9 +14,9 @@ export function useInstanceUpdate() {
   }
   const asking = useAct();
   const transition = useInstanceTransition();
-  async function applyInstanceUpdate() {
+  async function applyInstanceUpdate(version?: string) {
     await asking.run(async () => {
-      await api.apply();
+      await api.apply(version);
       transition.value = { kind: "update", phase: "asked" };   // followed from the page, which may open after the ask
       await refreshNuxtData("instance-upkeep");
       await navigateTo("/instance");
