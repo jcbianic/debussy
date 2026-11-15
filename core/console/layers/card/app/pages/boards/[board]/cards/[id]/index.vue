@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Orchestrator: a card, in its board (it is created and seen there; the board's entry stays the sidebar's current page). Under its
 // header, its dashboard: what is asked, its course on its board's states, its tabs by category (its types of artifact, then its
-// journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, its facts, its state, its
-// orchestrator, its sessions and a way to archive it (or to unarchive it). A card that is not this board's is led to its page. It
+// journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, what it is doing and what it cost, its agents (a
+// click talks to one about the card), what it holds, its figures, and its settings. A card that is not this board's is led to its page. It
 // alone reads and acts (useCardPage); the components present.
 definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "id" }], commands: CARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { pausing, briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
+const { metricsOpen, talking, talked, talk, pausing, briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -47,8 +47,10 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     />
     <template #rail>
       <CardRail
-        v-model:line="line" :detail="data" :busy="busy" :failure="failure" :asking="asking.busy.value" :ask-failure="asking.failure.value"
-        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand"
+        v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :busy="busy" :failure="failure" :asking="asking.busy.value"
+        :ask-failure="asking.failure.value" :writing="writing.busy.value"
+        :wrote="writing.failure.value" :now="now" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked"
+        @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @talk="talk"
       />
     </template>
   </AppPage>

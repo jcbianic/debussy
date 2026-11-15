@@ -51,6 +51,12 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
+  const talking = useAct();
+  const talked = ref("");   // the agent whose conversation about this card the Director has begun (the rail then leads to it)
+  /** A conversation with an agent that intervened, the card in its context: true once begun. */
+  const talk = (say: { agent: string; text: string }) => talking.run(async () => { await api.talkAbout(id.value, say.agent, say.text); talked.value = say.agent; });
+  watch(id, () => { talked.value = ""; });
+
   const writing = useAct();
   const line = ref(emptyCardWrite());
   const write = () => writing.run(async () => {
@@ -60,5 +66,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, refresh, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

@@ -76,6 +76,7 @@ def test_friction_is_counted_and_an_open_wait_says_how_long_the_director_has_bee
     runs = [Run("id-2", "sub", 1, "failed", at("10:05"), at("10:06")), Run("id-3", "sub2", 1, "lost", at("10:07"), at("10:08"))]
     t = timeline(entries, runs, [(), (), ("Verdict de cadrage",), ("Verdict de cadrage",)], end=at("10:45"), live=True)
     assert t.friction == {"failed": 2, "long_wait": 1, "not_green": 1}
+    assert (t.runs, t.sessions, t.interventions) == (2, 2, 1)  # the Director's one line (the decision) but those of its life
     assert t.waiting == 2100 and t.split.wait == 2100
     [phase] = t.phases
     wait = next(r.wait for r in phase.rows if r.wait)
@@ -177,6 +178,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     # decision, told to the orchestrator, woke it
     assert next(r for r in framing.rows if r.kind == "artifact").actor_name == "card-1"
     assert [(f.kind, f.count) for f in t.friction] == [("failed", 1)]
+    assert (t.runs, t.sessions, t.interventions) == (3, 2, 1)
     assert sum(p.total_s for p in t.phases) == t.total_s
 
 
