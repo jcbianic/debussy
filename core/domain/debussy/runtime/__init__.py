@@ -11,12 +11,14 @@ instance's module):
     runtime.last()                          # the last check that answered, or None
     runtime.phase(); runtime.restart(); runtime.update()
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
+    runtime.repin(version=None)             # the instance's pin moved to the newest version its channel offers, or back
     Cycle(folder)                           # the cycle's files, the half `debussy start` runs: take, fail, settle, phase
     runs_from(settings)                     # the checkout the instance runs from here, read from the ledger's file without migrating
                                             # it (any Debussy reads it): what `debussy` hands a dev instance's commands over to
     upstream(settings)                      # Debussy's repository, where its versions are published, and that a new instance pins
 
-Behind it: update.py (the versions: tags of Debussy's repository, or commits of its checkout), cycle.py (the restart and update
+Behind it: update.py (the versions: tags of Debussy's repository, or commits of its checkout), pin.py (the version the instance's
+pyproject.toml pins, read and moved: pure), cycle.py (the restart and update
 cycle: its files and their order), store.py (the mode on this machine, in the ledger), service.py (`Runtime`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
@@ -59,7 +61,8 @@ def wire(
         "tag": Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock),
         "commit": Updates(commits(settings.home, channel=channel, git=git), clock=clock),
     }
-    return Runtime(ledger, settings.home, updates, Cycle(settings.runtime, clock=clock), bare=settings.instance is None, git=git)
+    pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
+    return Runtime(ledger, settings.home, updates, Cycle(settings.runtime, clock=clock), pyproject=pyproject, git=git)
 
 
 def runs_from(settings: Settings) -> Path | None:

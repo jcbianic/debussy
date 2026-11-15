@@ -858,11 +858,86 @@ def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkey
     assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
 
 
-def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout(installed_verb, FakeStack):
+def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_pin(installed_verb, FakeStack):
     r = installed_verb(FakeStack(), "start", "--dev")
     assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
-    r = installed_verb(FakeStack(), "update", "apply")
-    assert r.exit_code == 1 and "installed, not checked out" in r.output
+    fake = FakeStack()
+    r = installed_verb(fake, "update", "apply")
+    assert r.exit_code == 3 and "NO_PIN" in r.output and fake.calls == []  # its instance pins no tag: nothing to move, nothing run
+
+
+PINNED = '[tool.uv.sources]\ndebussy-cli = {{ git = "https://example.org/d.git", tag = "v{tag}", subdirectory = "core/cli" }}\n'
+
+
+def pinned_on(world, monkeypatch, tmp_path, tag="0.0.0"):
+    """The installed instance `tmp_path/acme` pinning `tag`, its runtime the world's, whose upstream publishes 0.1.0."""
+    (tmp_path / "acme").mkdir(exist_ok=True)
+    (tmp_path / "acme" / "pyproject.toml").write_text(PINNED.format(tag=tag))
+    world.published = ["0.1.0"]
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
+    shipped = tmp_path / "wheel"  # the console's sources the installed package carries
+    (shipped / "app").mkdir(parents=True, exist_ok=True)
+    (shipped / "package.json").write_text("{}")
+    monkeypatch.setattr(stack, "SHIPPED", shipped)
+    return tmp_path / "acme" / "pyproject.toml"
+
+
+def test_update_apply_on_an_installed_debussy_moves_its_pin_then_syncs_and_builds(world, monkeypatch, tmp_path, installed_verb, FakeStack):
+    pin = pinned_on(world, monkeypatch, tmp_path)
+    fake = FakeStack()
+    r = installed_verb(fake, "update", "apply")
+    assert r.exit_code == 0, r.output
+    assert "the instance's pin moved from 0.0.0 to 0.1.0" in r.output and pin.read_text() == PINNED.format(tag="0.1.0")
+    assert fake.calls == [("run, to the terminal", ["sync", "install", "build"])]  # no checkout to pull
+
+
+def test_an_installed_update_that_fails_puts_the_pin_back(world, monkeypatch, tmp_path, installed_verb, FakeStack):
+    pin = pinned_on(world, monkeypatch, tmp_path)
+    r = installed_verb(FakeStack(fail="sync failed (exit 1)"), "update", "apply")
+    assert r.exit_code == 1 and "the instance's pin is back on 0.0.0" in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
+
+
+def installed_update(tmp_path):
+    """A `wait` that asks an update of the installed Debussy (its state in `tmp_path/state`) and sees it asked."""
+
+    def wait(until):
+        Cycle(tmp_path / "state", clock=lambda: "now").ask("update")
+        assert until()
+        return stack.RESTART
+
+    return wait
+
+
+def test_an_installed_debussy_that_runs_moves_its_pin_syncs_and_runs_the_new_code(world, monkeypatch, tmp_path, installed_verb, FakeStack):
+    pin = pinned_on(world, monkeypatch, tmp_path)
+    monkeypatch.setattr(wiring, "reexec", lambda: (_ for _ in ()).throw(Reexec()))
+    fake = FakeStack(waits=[installed_update(tmp_path)])
+    r = installed_verb(fake, "start")
+    assert isinstance(r.exception, Reexec), r.output
+    assert [c for c in fake.calls if c[0] == "run, to the terminal"] == [
+        ("run, to the terminal", ["sync"])
+    ]  # the new code builds its console
+    assert fake.calls[-1] == ("down",) and pin.read_text() == PINNED.format(tag="0.1.0")
+    assert "the instance's pin moved from 0.0.0 to 0.1.0" in r.output
+
+
+def test_an_installed_update_that_fails_while_debussy_runs_puts_the_pin_back_and_stops_nothing(
+    world, monkeypatch, tmp_path, installed_verb, FakeStack
+):
+    pin = pinned_on(world, monkeypatch, tmp_path)
+    monkeypatch.setattr(wiring, "reexec", lambda: pytest.fail("no new code to run"))
+    fake = FakeStack(waits=[installed_update(tmp_path), lambda until: None])
+
+    def run(steps, logged=True):
+        if not logged:
+            raise stack.StartError("sync failed (exit 1)")
+
+    fake.run = run
+    r = installed_verb(fake, "start")
+    assert r.exit_code == 0, r.output
+    assert "the pin is back on 0.0.0 and Debussy keeps running as it was" in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
+    done = Cycle(tmp_path / "state").phase()
+    assert (done.state, done.why) == ("failed", "sync failed (exit 1)")
 
 
 # ---- creating an instance: `debussy instance init`, and `debussy start` where there is none
@@ -1153,3 +1228,13 @@ def test_tell_attaches_files_and_a_missing_one_is_not_found(world, tmp_path, cli
     [m] = world.sessions.get("a").messages
     assert [x.label for x in m.files] == ["photo.png"] and "photo.png" in world.agent.launches[0][0].prompt
     assert cli("session", "tell", "--name", "a", "--file", str(tmp_path / "none.png")).exit_code == 1
+
+
+def test_an_installed_update_with_nowhere_to_go_moves_nothing_and_stops_nothing(world, monkeypatch, tmp_path, installed_verb, FakeStack):
+    pin = pinned_on(world, monkeypatch, tmp_path)
+    world.published = ["0.0.0"]  # nothing published above the version that runs
+    monkeypatch.setattr(wiring, "reexec", lambda: pytest.fail("no new code to run"))
+    fake = FakeStack(waits=[installed_update(tmp_path), lambda until: None])
+    r = installed_verb(fake, "start")
+    assert r.exit_code == 0 and "UPDATE: UP_TO_DATE: " in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
+    assert [c for c in fake.calls if c[0] == "run, to the terminal"] == [] and Cycle(tmp_path / "state").phase().state == "failed"

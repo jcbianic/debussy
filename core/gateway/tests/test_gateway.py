@@ -313,7 +313,9 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
     assert "the update check failed" in caplog.text and last is not None and last.latest == "0.3.0"  # the last check stays
 
 
-def test_the_console_asks_an_update_of_a_checkout_and_an_installed_debussy_is_refused(instance_of, demo_folder, gateway, world, tmp_path):
+def test_the_console_asks_an_update_of_a_checkout_and_an_installed_debussy_without_a_pin_is_refused(
+    instance_of, demo_folder, gateway, world, tmp_path
+):
     instance_of()
     defined = read_instance(demo_folder)
     checkout = gateway(world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=defined)))
@@ -322,7 +324,7 @@ def test_the_console_asks_an_update_of_a_checkout_and_an_installed_debussy_is_re
     assert checkout.get("/instance/upkeep").json()["phase"]["kind"] == "update"
     installed = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=defined)))
     r = installed.post("/instance/update")
-    assert r.status_code == 409 and r.json()["code"] == "INSTALLED"
+    assert r.status_code == 409 and r.json()["code"] == "NO_PIN"  # its instance pins no tag: nothing to move
 
 
 def test_a_message_carries_files_and_each_is_served_by_its_name(client, world):

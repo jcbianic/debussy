@@ -435,7 +435,7 @@ INTERFACE = {
     "queue": (16, 10),
     "account": (12, 10),
     "instance": (12, 13),
-    "runtime": (10, 7),
+    "runtime": (10, 8),  # repin: an installed Debussy's update moves its pin (ADR 0064 D4)
     "artifact": (19, 7),
     "journal": (3, 5),
     "git": (15, 0),

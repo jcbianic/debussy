@@ -22,7 +22,7 @@ Three acts, one read:
                                 session other than the instance's; invalid while the definition does not read (the restart would
                                 come back with the former one)
     upkeep.update(caller)       ask the `debussy start` that runs to update Debussy, then restart on the new code, through the
-                                runtime (which refuses it to an installed Debussy). The Director's act
+                                runtime (which refuses it to an installed Debussy with no pin, or up to date). The Director's act
                                 alone (ADR 0015 D7): refused to every session, the instance's too
 
 How the cycle goes, and the files it is made of, is the runtime's.
