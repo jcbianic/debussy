@@ -644,7 +644,8 @@ def test_two_deposits_at_one_commit_are_one_version_paired_by_key_and_config(sho
         before.id,
         after.id,
     )
-    assert (empty.key, empty.config, empty.before, empty.after.id) == ("empty", "", None, desktop.id)
+    assert (empty.key, empty.config, empty.before, empty.after.id) == ("empty", "device=mobile,theme=dark", None, desktop.id)
+    assert home.reference and empty.reference  # no axis named: the first value of each, the reference
 
 
 def test_a_before_capture_without_ref_comes_from_the_default_branch_and_the_last_capture_wins(shots, tmp_path):

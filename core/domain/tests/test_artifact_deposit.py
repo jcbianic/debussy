@@ -105,13 +105,33 @@ def test_captures_drop_their_manifest_and_are_tied_to_the_commit_it_declares(w):
     m = w.file("m.toml", manifest(("a.png", "before", ""), ("b.png", "after", 'config = "theme=dark"'), ("c.png", "after", 'ref = "v2"')))
     a, b, c = w.deposit(SCREENS, [m, w.file("a.png", PNG), w.file("b.png", PNG), w.file("c.png", PNG)])
     assert [(x.name, x.deposit.shot.ref, x.deposit.shot.config) for x in (a, b, c)] == [
-        ("a.png", "origin/HEAD", ""),
+        ("a.png", "origin/HEAD", "theme=dark"),
         ("b.png", "0123456", "theme=dark"),
-        ("c.png", "v2", ""),
+        ("c.png", "v2", "theme=dark"),
     ]
     assert {(x.deposit.commit, x.deposit.commit_at) for x in (a, b, c)} == {(COMMIT, "")} and w.kept() == ["a.png", "b.png", "c.png"]
     bad = w.file("m2.toml", manifest(("d.gif", "after", "")))
     assert kind_of(lambda: w.deposit(SCREENS, [bad, w.file("d.gif", "pas une image")])) == (Kind.INVALID, "IMAGE")
+
+
+def test_a_capture_with_no_config_is_taken_in_the_reference_and_the_manifest_orders_the_flow(w):
+    both = ArtifactType(
+        "s", "S", form="captures", axes=(("device", ("mobile", "desktop")), ("theme", ("dark", "light"))), default=(("theme", "light"),)
+    )
+    assert both.reference == "device=mobile,theme=light"  # an axis the default leaves out takes its first value
+    m = w.file(
+        "m.toml", manifest(("c.png", "after", ""), ("a.png", "after", 'config = "device=desktop,theme=dark"'), ("b.png", "after", ""))
+    )
+    files = [
+        m,
+        *(w.file(n, PNG) for n in ("a.png", "b.png", "c.png")),
+    ]  # the command line's order is the alphabet's: the flow is the manifest's
+    got = w.deposit(both, files)
+    assert [(x.name, x.deposit.shot.config) for x in got] == [
+        ("c.png", "device=mobile,theme=light"),
+        ("a.png", "device=desktop,theme=dark"),
+        ("b.png", "device=mobile,theme=light"),
+    ]
 
 
 def test_captures_with_no_commit_declared_are_tied_to_none(w):

@@ -82,22 +82,22 @@ export const CAPTURES: CardShelf = {
   versions: [{
     n: 1, decision: null, commit: "", commit_at: "", validated: 0, deposits: [deposit(20, "screens", "plan.toml", { plan: true })],
     proofs: [
-      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=mobile,theme=dark", validated: false, before: shot(21, "before", "v5"), after: shot(22, "after", "card-8", { comments: [{ text: "Le bandeau déborde.", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", validated: false }] }) },
-      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=desktop,theme=light", validated: false, before: null, after: shot(23, "after", "card-8", { config: "device=desktop,theme=light" }) },
-      { key: "card", label: "La page d'une carte", expect: "Le bandeau de verdict reste visible.", config: "", validated: false, before: null, after: null },
+      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=mobile,theme=dark", reference: true, validated: false, before: shot(21, "before", "v5"), after: shot(22, "after", "card-8", { comments: [{ text: "Le bandeau déborde.", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", validated: false }] }) },
+      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=desktop,theme=light", reference: false, validated: false, before: null, after: shot(23, "after", "card-8", { config: "device=desktop,theme=light" }) },
+      { key: "card", label: "La page d'une carte", expect: "Le bandeau de verdict reste visible.", config: "", reference: true, validated: false, before: null, after: null },
     ],
   }],
 };
 /** The same screens at two commits: the second version has the board in both its configs, both sides, and the card's key with nothing yet. */
 const paired = (id: number, ref: string, config = "device=mobile,theme=dark") => ({
-  key: "board", label: "Le board", expect: "", config, validated: false,
+  key: "board", label: "Le board", expect: "", config, reference: config === "device=mobile,theme=dark", validated: false,
   before: shot(id, "before", "v5", { config }), after: shot(id + 1, "after", ref, { config }),
 });
 export const CAPTURES_AT_COMMITS: CardShelf = {
   ...CAPTURES, count: 6,
   versions: [
     { ...CAPTURES.versions[0]!, commit: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", commit_at: "2026-11-09T10:00:00Z" },
-    { n: 2, decision: null, validated: 0, commit: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432", commit_at: "2026-11-10T16:30:00Z", deposits: [], proofs: [paired(31, "9f8e7d6"), paired(33, "9f8e7d6", "device=desktop,theme=light"), { key: "card", label: "La page d'une carte", expect: "", config: "", validated: false, before: null, after: null }] },
+    { n: 2, decision: null, validated: 0, commit: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432", commit_at: "2026-11-10T16:30:00Z", deposits: [], proofs: [paired(31, "9f8e7d6"), paired(33, "9f8e7d6", "device=desktop,theme=light"), { key: "card", label: "La page d'une carte", expect: "", config: "", reference: true, validated: false, before: null, after: null }] },
   ],
 };
 /** What the card's branch changed: an edit with two hunks' worth of context, and a new file. */
