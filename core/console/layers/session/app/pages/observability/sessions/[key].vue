@@ -53,7 +53,7 @@ useHead({ title: computed(() => name.value) });
     </SessionChat>
     <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :now="now" :inspected="inspected" @enter="inspected = $event" @leave="inspected = null">
       <template #inspector>
-        <SessionInspect v-if="inspecting.chat.value && inspecting.data.value" :id="inspected!" :name="inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
+        <SessionInspect v-if="inspecting.chat.value && inspecting.data.value?.session.id === inspected" :id="inspected!" :name="inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
       </template>
     </SessionTreeView>
     <template #rail>
