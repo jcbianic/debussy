@@ -57,7 +57,8 @@ before(async () => {
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
-    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'
+);
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -3501,4 +3502,47 @@ test("`debussy stop` stops the gateway and the console, and `debussy start` with
   await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
   assert.equal(procs[0].exitCode, 0);
   for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
+});
+
+test("a video deposited on a card is played in the console, in its versions and on its own page", async () => {
+  writeFileSync(join(instance, "boards", "video.toml"),
+    '[board]\nname = "Vidéo"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\n');
+  for (let i = 0; i < 100 && (await gateway(`/boards/video`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo en vidéo", board: "video" }) });
+  assert.equal(made.status, 201);
+  const card = (await made.json()).id;
+  // A real video, recorded by the browser from a canvas: no encoder is needed on the machine.
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // as the Director, whatever ran before
+  await page.goto(BASE);
+  const b64 = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320; canvas.height = 180;
+    const g = canvas.getContext("2d");
+    const rec = new MediaRecorder(canvas.captureStream(25), { mimeType: "video/webm" });
+    const chunks = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    const stopped = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    for (let i = 0; i < 40; i++) { g.fillStyle = `hsl(${i * 9} 70% 45%)`; g.fillRect(0, 0, 320, 180); g.fillStyle = "#fff"; g.font = "32px sans-serif"; g.fillText(`image ${i}`, 90, 100); await new Promise((r) => setTimeout(r, 40)); }
+    rec.stop();
+    await stopped;
+    const buf = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    return btoa(Array.from(buf, (c) => String.fromCharCode(c)).join(""));
+  });
+  const file = join(tmp, "parcours.webm");
+  writeFileSync(file, Buffer.from(b64, "base64"));
+  execFileSync("uv", ["run", "debussy", "card", "artifact", "--id", String(card), "--type", "demo", "--file", file], { cwd: core, env });
+  const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
+  await page.goto(`${BASE}/boards/video/cards/${card}?tab=demo`);
+  const video = page.locator("video[data-test=card-video]");
+  await video.waitFor();
+  assert.match(await video.getAttribute("src"), new RegExp(`/api/cards/${card}/artifacts/\\d+$`));
+  await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await video.elementHandle());   // the player reads the file: it is a video the browser decodes
+  await video.scrollIntoViewIfNeeded();
+  await shot("apres-carte");
+  await page.getByRole("link", { name: "Ouvrir en pleine page" }).first().click();
+  const full = page.locator("video[data-test=artifact-video]");
+  await full.waitFor();
+  await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
+  await shot("apres-page");
 });
