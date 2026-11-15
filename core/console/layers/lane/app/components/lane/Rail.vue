@@ -8,6 +8,7 @@ import type { LaneDetail } from "../../utils/lanes";
 
 const props = defineProps<{ detail: LaneDetail; busy: boolean; failure: string; telling?: boolean; told?: string }>();
 const message = defineModel<string>("message", { default: "" });
+const files = defineModel<File[]>("files", { default: () => [] });
 const emit = defineEmits<{ state: [to: string]; archive: [reason: string]; tell: [] }>();
 const activity = computed(() => props.detail.activity);
 const gives = computed(() => !!props.detail.type?.orchestrator);   // its type declares an orchestrator
@@ -32,7 +33,7 @@ const facts = computed(() => [
     </p>
     <p v-else-if="!gives" class="rail-note" data-test="lane-no-orchestrator">Son type n'en donne pas : la lane avance à la main.</p>
     <p v-else class="rail-note" data-test="lane-unstarted">Pas encore lancé : le premier message le démarre ; une lane qui n'attend rien ne coûte rien.</p>
-    <BaseComposer v-if="gives" v-model="message" :busy="telling" :failure="told" :rows="3" :label="detail.orchestrator ? 'Lui parler' : 'Le lancer'"
+    <BaseComposer v-if="gives" v-model="message" v-model:files="files" :busy="telling" :failure="told" :rows="3" :label="detail.orchestrator ? 'Lui parler' : 'Le lancer'"
       placeholder="Ce qu'il doit savoir ou faire" data-test="lane-tell" @submit="emit('tell')" />
   </BaseFold>
   <BaseFold title="Sessions" icon="i-lucide-radar" :count="detail.sessions.length">

@@ -49,7 +49,7 @@ from debussy.lane import model as d
 from debussy.lane.model import Entry, Held, LaneEntry
 from debussy.lane.store import LaneStore
 from debussy.lane.views import CardTold, LaneActivity, LaneDetail, LaneLine, LaneListing, LaneRoster, LaneView, NewLane, Woken
-from debussy.session import Sessions, SessionView, Told
+from debussy.session import Attachment, Sessions, SessionView, Told
 
 
 class Lanes:
@@ -194,19 +194,20 @@ class Lanes:
             self._tell_orchestrator(lane, d.left_lane_text(lane, c, titles.get(c, "")), caller)
         return LaneRoster(lane=self._view(lane), cards=held, told=told)
 
-    def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
+    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
         """A message to the lane's orchestrator, an agent the lane owns, woken even archived; when it has none, it is born, if the lane's
-        type declares one, its first session told what it is told first before the message."""
-        text = checked_text(text)
+        type declares one, its first session told what it is told first before the message. Files may go with it, and then the text may be
+        empty."""
+        text = text.strip() if files else checked_text(text)
         with self._lock:
             lane = self._need(key)
         if (orchestrator := self._orchestrator(lane.id)) is not None:  # one it has, whatever its board says now
-            return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text), caller)
+            return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text, files=files or []), caller)
         rules = self._boards.rules(lane.board)
         o = rules.lanes.orchestration(lane.type)
         if o is None:
             raise self._none(lane.board, rules.lanes.type(lane.type).label)
-        return self._agents.tell(self._address(lane, o, text), caller)
+        return self._agents.tell(self._address(lane, o, text).model_copy(update={"files": files or []}), caller)
 
     def sweep(self) -> Woken:
         """The engine's pass, idempotent: each lane's orchestrator, if it has one, is told in one message what its cards did (entered a

@@ -5,7 +5,7 @@ import Talk from "./Talk.vue";
 
 const session = { id: "s1", name: "talk-air" };
 const talk = (name: string, archived = false) => ({ name, archived });
-const base = { title: "Conversation · Air", chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as { name: string; archived: boolean }[], selected: "", fresh: false };
+const base = { title: "Conversation · Air", chat: null, now: 0, busy: false, failure: "", open: true, message: "", files: [] as File[], conversations: [] as { name: string; archived: boolean }[], selected: "", fresh: false };
 
 test("without a conversation, the panel says the first message makes it born, in the instance's repository, and sends it", async () => {
   const { find, emitted } = await mount(Talk, { ...base, session: null, message: "Crée un agent" });

@@ -7,7 +7,7 @@
 definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { label: "Lanes", to: "/boards/[board]/lanes" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { ready, data, error, busy, failure, refresh, setState, archive, telling, message, tell } = useLane(id);
+const { ready, data, error, busy, failure, refresh, setState, archive, telling, message, files, tell } = useLane(id);
 const board = computed(() => data.value?.lane.board ?? String(route.params.board));
 const c = useLaneCards(id, board, refresh);
 const now = useNow();
@@ -32,7 +32,7 @@ useHead({ title: computed(() => `${data.value?.lane.title ?? id.value}`) });
     <LaneCards :columns="c.columns.value" :strays="c.strays.value" :busy="c.moving.busy.value || c.relaunching.busy.value" :now="now" :folded="c.folds.value" :card-to="cardTo" :session-to="sessionTo" @move="c.moveCard" @relaunch="c.relaunch" @fold="c.fold" />
     <LaneJournal :journal="data.journal" />
     <template #rail>
-      <LaneRail v-model:message="message" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value" @state="setState" @archive="archive" @tell="tell" />
+      <LaneRail v-model:message="message" v-model:files="files" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value" @state="setState" @archive="archive" @tell="tell" />
       <LaneRoster :cards="c.held.value" :busy="c.leaving.busy.value" :archived="!!data.lane.archived_at" @leave="c.leave" />
     </template>
   </AppPage>

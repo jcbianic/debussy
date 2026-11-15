@@ -1,0 +1,41 @@
+// What a composer suggests when the Director types `@` (an agent) or `#` (a card), without Vue or Nuxt. The two signs only open the
+// list: choosing replaces the sign and what followed it with the precise id, which is what the agent reads (it gives the sign no
+// meaning). Tested by `pnpm test`.
+import type { InjectionKey } from "vue";
+
+export type MentionTrigger = "@" | "#";
+/** A suggestion: what the Director reads (`label`), and what the message gets (`insert`). */
+export type Mention = { id: string; label: string; insert: string };
+/** Where a composer finds its suggestions: the shell provides it (`useMentions`); without one, a composer suggests nothing. */
+export type MentionSource = (trigger: MentionTrigger, query: string) => Promise<Mention[]>;
+export const MENTIONS: InjectionKey<MentionSource> = Symbol("mentions");
+
+/** The sign being typed just before the caret, at the start of a word, and what follows it; null when there is none. */
+export function mentionAt(text: string, caret: number): { trigger: MentionTrigger; query: string; start: number } | null {
+  const found = /(^|\s)([@#])([^\s@#]*)$/.exec(text.slice(0, caret));
+  if (!found) return null;
+  const query = found[3]!;
+  return { trigger: found[2] as MentionTrigger, query, start: caret - query.length - 1 };
+}
+
+/** The text with the sign and its query (from `start` to `caret`) replaced by `insert` and a space, and where the caret goes. */
+export function mentioned(text: string, start: number, caret: number, insert: string): { text: string; caret: number } {
+  const after = text.slice(caret);
+  const gap = after.startsWith(" ") ? "" : " ";
+  return { text: `${text.slice(0, start)}${insert}${gap}${after}`, caret: start + insert.length + 1 };
+}
+
+/** The agents that match what was typed (by id or by name), each as « Name · id »; the message gets « agent Name (id: id) », or
+ * « agent id » for one with no name. */
+export function agentMentions(agents: { id: string; name: string }[], query: string, max = 8): Mention[] {
+  const q = query.toLowerCase();
+  return agents
+    .filter((a) => a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q))
+    .slice(0, max)
+    .map((a) => ({ id: a.id, label: a.name ? `${a.name} · ${a.id}` : a.id, insert: a.name ? `agent ${a.name} (id: ${a.id})` : `agent ${a.id}` }));
+}
+
+/** The cards, each as « Title · carte 7 »; the message gets « carte Title (id: 7) », as an agent is cited. */
+export function cardMentions(cards: { id: number; title: string }[]): Mention[] {
+  return cards.map((c) => ({ id: String(c.id), label: `${c.title} · carte ${c.id}`, insert: `carte ${c.title} (id: ${c.id})` }));
+}
