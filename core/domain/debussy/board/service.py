@@ -40,9 +40,10 @@ and, for the Card brick, which asks its card's board before it writes a state, a
   workdir(board)            where its cards' orchestrators work: its clone's folder once there, else the instance's repository
   issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
-Its **journal** is what happened to the board, each line signed by who declared it (`records.BoardLine`): registered (`created`), a
-definition adopted, by an edit or by the pass (`defined`, with the states it gained and lost), a message told to its master (`told`),
-a note (`note`).
+Its **journal** is what happened to the board, each line signed by who declared it, kept by the module Journal as the owner
+`board:<id>` with no state (ADR 0065, D7), written in the transaction that decides it: registered (`created`), a definition adopted,
+by an edit or by the pass (`defined`, with the states it gained and lost), a message told to its master (`told`), a note (`note`), a
+relief's handover (`handover`).
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -69,7 +70,7 @@ from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
-from debussy.board.records import BoardEntry, BoardLine, LineKind
+from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, agents_read, declared
 from debussy.board.store import BoardStore
 from debussy.board.views import (
@@ -106,6 +107,7 @@ from debussy.board.views import (
     WorkflowText,
 )
 from debussy.git import Gh, Issue, Pull, is_pull
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -178,6 +180,7 @@ class Boards:
         gh = Gh()
         self._github, self._pulls = github or issues_by(gh), pulls or gh.pull
         self._lock = ledger.lock
+        self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
@@ -667,7 +670,7 @@ class Boards:
                 if b is None:
                     at = self._clock()
                     self._store.add(BoardEntry(id, x.name, text, at, at, caller))
-                    self._store.write(BoardLine(id, at, caller, "created", x.name))
+                    self._journals.write(Entry(f"board:{id}", at, caller, "created", x.name))
                     registered.append(id)
                 else:
                     self._adopt(b, x, text, caller)
@@ -704,7 +707,7 @@ class Boards:
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
-            journal = self._store.journal(b.id)
+            journal = self._journals.of(f"board:{b.id}")
         owned = self._agents.owned(f"board:{b.id}")
         talks = _conversations(owned.assignments, b.id)
         names = self._actors(journal)
@@ -973,12 +976,12 @@ class Boards:
         at = self._clock()
         self._store.adopt(b.id, x.name, text, at)
         before = None if _problem(b.definition) else _parsed(b.definition)
-        self._store.write(BoardLine(b.id, at, caller, "defined", definition.changed(before, x)))
+        self._journals.write(Entry(f"board:{b.id}", at, caller, "defined", definition.changed(before, x)))
 
-    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> BoardLine:
-        return self._store.write(BoardLine(board, self._clock(), caller, kind, text))
+    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> Entry:
+        return self._journals.write(Entry(f"board:{board}", self._clock(), caller, kind, text))
 
-    def _actors(self, lines: builtins.list[BoardLine]) -> dict[str, str]:
+    def _actors(self, lines: builtins.list[Entry]) -> dict[str, str]:
         """The names of the sessions that signed these lines of the journal, which it shows by their names."""
         return self._sessions.names(x.actor.ref for x in lines if x.actor.kind == "session")
 

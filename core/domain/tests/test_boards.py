@@ -34,6 +34,7 @@ from debussy.board import (
 from debussy.board.grammar import starter
 from debussy.board.store import BoardStore
 from debussy.git import IssueProject
+from debussy.journal import Journal
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -704,8 +705,37 @@ def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(t
         (TWO,),
     )
     del old
-    [line] = BoardStore(open_ledger(path)).journal("b")
+    [line] = Journal(open_ledger(path)).of("board:b")
     assert (line.at, line.actor, line.kind, line.text) == ("2026-11-01T10:00:00Z", Caller("engine", "sweep"), "created", "Deux")
+
+
+def test_the_migration_hands_each_boards_journal_to_the_module_journal_in_its_order_with_no_state(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V14)])
+    for id, name in (("a", "Un"), ("b", "Deux")):
+        old.db.execute(
+            "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind, requester_ref) "
+            "VALUES (?, ?, ?, '2026-11-01T10:00:00Z', 't', 'director', '')",
+            (id, name, TWO),
+        )
+    lines = [("b", "director", "", "created", "Deux"), ("a", "director", "", "created", "Un"), ("b", "session", "s1", "note", "Vu.")]
+    old.db.executemany(
+        "INSERT INTO board_journal (board, at, actor_kind, actor_ref, kind, text) VALUES (?, '2026-11-02T10:00:00Z', ?, ?, ?, ?)", lines
+    )
+    old.db.execute(
+        "INSERT INTO journal (owner_kind, owner_ref, at, actor_kind, kind) VALUES ('card', '1', '2026-11-02T10:00:00Z', 'director', 'created')"
+    )
+    old.db.commit()
+    del old
+    ledger = open_ledger(path)
+    journals = Journal(ledger).of_each(["board:a", "board:b", "card:1"])
+    assert [(x.actor, x.kind, x.text, x.state) for x in journals["board:b"]] == [
+        (Caller("director"), "created", "Deux", ""),
+        (Caller("session", "s1"), "note", "Vu.", ""),
+    ]
+    assert [(x.kind, x.text) for x in journals["board:a"]] == [("created", "Un")]
+    assert (journals["board:a"][0].id or 0) > (journals["card:1"][0].id or 0)  # a new place each, after every line written before
+    assert not ledger.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'board_journal'").fetchone()
 
 
 # ---- the ledger's lock guards its connection, nothing else

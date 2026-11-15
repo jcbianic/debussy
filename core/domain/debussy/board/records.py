@@ -1,5 +1,6 @@
-"""records: what the ledger keeps of a board, as data (pure): the board itself (`BoardEntry`) and a line of its journal (`BoardLine`).
-The store reads and writes them; the service and the views read them, without the store."""
+"""records: what the ledger keeps of a board, as data (pure): the board itself (`BoardEntry`), and the kinds of line the core writes in
+its journal (`LineKind`), which the module Journal keeps as the owner `board:<id>` (ADR 0065, D7). The store reads and writes a board;
+the service and the views read it, without the store."""
 
 from __future__ import annotations
 
@@ -8,7 +9,9 @@ from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 
-type LineKind = Literal["created", "defined", "told", "note", "handover"]  # what the core writes in a board's journal
+# What the core writes in a board's journal: the board's name (`created`), what its new definition did to its states (`defined`, `+review
+# -qa`; empty: they stayed), what was told to its master (`told`), a note (`note`), what a relief that leaves hands over (`handover`).
+type LineKind = Literal["created", "defined", "told", "note", "handover"]
 
 LINE_KINDS: tuple[LineKind, ...] = get_args(LineKind.__value__)
 
@@ -23,17 +26,3 @@ class BoardEntry:
     created_at: str
     updated_at: str
     requester: Caller = DIRECTOR
-
-
-@dataclass(frozen=True)
-class BoardLine:
-    """One line of a board's journal: when, who (declared, never proven), what kind, and its text: the board's name (`created`), what
-    its new definition did to its states (`defined`, `+review -qa`; empty: they stayed), what was told to its master (`told`), a note
-    (`note`). `id` is its place in the journal."""
-
-    board: str
-    at: str
-    actor: Caller
-    kind: LineKind
-    text: str = ""
-    id: int | None = None

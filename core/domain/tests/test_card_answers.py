@@ -250,7 +250,8 @@ def test_an_answer_names_a_line_of_the_kind_it_answers_that_waits(ask):
     answer = lambda **kw: put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, **kw)  # noqa: E731
     assert kind_of(lambda: answer()) == (Kind.INVALID, "TO")  # it names nothing
     assert kind_of(lambda: answer(to=note.id)) == (Kind.INVALID, "TO")  # a line, but not of the kind it answers
-    assert kind_of(lambda: answer(to=1)) == (Kind.INVALID, "TO")  # nor is the card's first line, one of the core's
+    first = ask.cards.get(c).journal[0].id
+    assert kind_of(lambda: answer(to=first)) == (Kind.INVALID, "TO")  # nor is the card's first line, one of the core's
     assert kind_of(lambda: answer(to=999)) == (Kind.NOT_FOUND, "TO")  # no such line
     assert kind_of(lambda: put(ask, c, "Je lis.", kind="phase", to=q.id)) == (Kind.INVALID, "TO")  # a kind that answers nothing: no `to`
     answer(to=q.id)
