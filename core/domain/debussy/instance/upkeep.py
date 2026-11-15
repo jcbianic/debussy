@@ -3,10 +3,10 @@ the Agent and Session bricks' interfaces and the instance's state, and owns no t
 
 Three acts, one read:
 
-    upkeep = Upkeep(sessions, assignments, definition, runtime, paused=settings.paused)
+    upkeep = Upkeep(sessions, assignments, definition, runtime, folder, paused=settings.paused)
     upkeep.state()              UpkeepState: the instance's sessions (newest first), the definition as its `debussy.toml` says it now
                                 (`defined`, or `problem` when it does not read), whether it differs from the one Debussy runs with
-                                (`changed`) and in which fields (`changes`), where the restart and update cycle is (`phase`, cycle.py),
+                                (`changed`) and in which fields (`changes`), where the runtime's restart and update cycle is (`phase`),
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
     upkeep.start(text, caller, subject=, topic=)
@@ -18,14 +18,14 @@ Three acts, one read:
     upkeep.verify()             after an update that went through: a subject of the master, topic `VERIFY_TOPIC`, told to check that the
                                 boards and their cards came up whole (`VERIFY`), for the Director to read what it found
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
-                                definition again: asked through the cycle (cycle.py), which `debussy start` watches. Refused to a
+                                definition again: asked of the runtime (ADR 0064), whose cycle `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
                                 come back with the former one)
     upkeep.update(caller)       ask the `debussy start` that runs to update Debussy, then restart on the new code, through the
-                                cycle (`Keeper.update` refuses it to an installed Debussy). The Director's act
+                                runtime (which refuses it to an installed Debussy). The Director's act
                                 alone (ADR 0015 D7): refused to every session, the instance's too
 
-How the cycle goes, and the files it is made of, is cycle.py's.
+How the cycle goes, and the files it is made of, is the runtime's.
 
 The instance's sessions are the sessions not archived whose role is `instance`, its subjects': the right to restart goes with the role. They may edit
 the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), never its state, which changes only through Debussy."""
@@ -41,13 +41,12 @@ from pydantic import Field
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfilled
 from debussy.board import POSTE_INSTANCE, Post, read_post
 from debussy.instance.attention import Attention, Change, changes
-from debussy.instance.cycle import Cycle, Phase
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title
 from debussy.kernel.views import View
+from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
 
 ROLE = "instance"  # a subject's: a sub-agent of the instance's master
@@ -71,10 +70,6 @@ class UpkeepState(View):
         ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
     )
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
-
-
-class Restart(View):
-    asked_at: str
 
 
 def title(i: Instance, text: str, topic: str = "") -> str:
@@ -122,17 +117,17 @@ class Upkeep:
         sessions: Sessions,
         assignments: Assignments,
         instance: Instance | None,
-        runtime: Path,
+        runtime: Runtime,
+        folder: Path,
         *,
-        clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
         queue_held: Callable[[], str] = lambda: "",
         chance: Callable[[Sequence[str], Sequence[int]], str] = lambda ids, weights: random.choices(ids, weights)[0],
     ):
-        """`chance`: how the Instance Master's post draws the agent of an assignment (default: at weighted random)."""
+        """`runtime`: the Debussy that runs here, asked to restart and to update; `folder`: its folder, where the instance's state is
+        kept; `chance`: how the Instance Master's post draws the agent of an assignment (default: at weighted random)."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
-        self._chance, self._queue_held = chance, queue_held
-        self._cycle = Cycle(runtime, clock=clock)
+        self._folder, self._chance, self._queue_held = folder, chance, queue_held
 
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
@@ -141,7 +136,7 @@ class Upkeep:
     def state(self) -> UpkeepState:
         st = UpkeepState(
             sessions=self._sessions.find(role=ROLE, limit=SHOWN),
-            phase=self._cycle.phase(),
+            phase=self._runtime.phase(),
             paused=self._paused(),
             budget_held=(capacity := self._sessions.capacity()).budget_held,
             budget_recomputed=capacity.budget_recomputed,
@@ -167,7 +162,7 @@ class Upkeep:
             cwd=str(i.folder),
         )
         owner = self._agents.birth(MASTER, master, caller).key
-        told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
+        told = "\n\n---\n\n".join(part for part in (brief(i, self._folder), subject) if part)
         born = Birth(
             role=ROLE,
             owner=owner,
@@ -186,14 +181,14 @@ class Upkeep:
         if caller.kind == "session" and not self._is_instance_session(caller.ref):
             raise refused("NOT_YOURS", "seuls le Directeur et la session de l'instance redémarrent Debussy")
         self._defined(i.folder)  # INVALID while the file does not read: fix it first
-        return Restart(asked_at=self._cycle.ask("restart"))
+        return self._runtime.restart()
 
     def update(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur met Debussy à jour")
         self._defined(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
-        return Restart(asked_at=self._cycle.ask("update"))
+        return self._runtime.update()
 
     def posts(self) -> list[AgentPost]:
         """The Instance Master's post in the definition Debussy runs with, each agent that holds it with its weight and its share, and

@@ -1,10 +1,10 @@
-"""The restart and update cycle (`debussy.instance`, cycle.py): its verbs and its phase, on a temporary folder."""
+"""The restart and update cycle (`debussy.runtime`, cycle.py): its verbs and its phase, on a temporary folder."""
 
 from pathlib import Path
 
 import pytest
 
-from debussy.instance import Cycle, Phase
+from debussy.runtime import Cycle, Phase
 
 
 class Clock:

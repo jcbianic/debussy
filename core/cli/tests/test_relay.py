@@ -42,13 +42,13 @@ class Site:
 
 def test_in_production_every_command_runs_the_debussy_it_was_started_with(site):
     site.handover("start")  # no ledger yet
-    build(site.s).instance.set_dev(False)
+    build(site.s).runtime.set_dev(False)
     site.handover("start")
     assert site.ran == []
 
 
 def test_a_dev_instance_s_command_runs_debussy_from_its_checkout_for_the_same_instance_and_state(site):
-    build(site.s).instance.set_dev(True)  # from the checkout this Debussy runs from: `src`
+    build(site.s).runtime.set_dev(True)  # from the checkout this Debussy runs from: `src`
     site.handover("start", "--build")  # started with the instance's pin (a tag): `tagged`
     [(file, args, env)] = site.ran
     assert (file, args) == ("uv", ["uv", "run", "--project", str(site.src / "core"), "debussy", "start", "--build"])
@@ -62,7 +62,7 @@ def test_a_dev_instance_s_command_runs_debussy_from_its_checkout_for_the_same_in
 
 
 def test_a_checkout_gone_or_uv_missing_is_said_and_the_command_runs_here(site, capsys):
-    build(site.s).instance.set_dev(True)
+    build(site.s).runtime.set_dev(True)
 
     def missing(file, args, env):
         raise FileNotFoundError(2, "No such file or directory", "uv")
@@ -75,7 +75,7 @@ def test_a_checkout_gone_or_uv_missing_is_said_and_the_command_runs_here(site, c
 
 
 def test_nothing_is_relayed_without_an_instance_or_while_its_definition_does_not_read(site, monkeypatch):
-    build(site.s).instance.set_dev(True)
+    build(site.s).runtime.set_dev(True)
     (site.s.instance.folder / FILE).write_text("[instance]\n")
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env}))
     site.handover("instance", "show")  # it says why the definition does not read

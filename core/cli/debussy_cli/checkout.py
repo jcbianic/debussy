@@ -31,9 +31,9 @@ import typer
 
 from debussy import git
 from debussy.board import TestStepView
-from debussy.instance import UpdateCheck
 from debussy.kernel.errors import DomainError, invalid
 from debussy.queue import inside_a_job
+from debussy.runtime import UpdateCheck
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.run import follow
@@ -125,7 +125,7 @@ def update(ctx: typer.Context) -> None:
 @guarded
 def check(as_json: Json = False) -> None:
     """The versions of Debussy published above the one that runs."""
-    output(wiring.debussy().instance.check(), as_json, said)
+    output(wiring.debussy().runtime.updates(fresh=True), as_json, said)
 
 
 def said(c: UpdateCheck) -> str:

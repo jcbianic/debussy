@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
+from debussy import instance
 from debussy.agent import Unfilled
 from debussy.instance.attention import attention
-from debussy.instance.cycle import Cycle, Phase
-from debussy.instance.update import UpdateCheck
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.settings import Settings
 from debussy.queue import Pressure
+from debussy.runtime import Cycle, Phase, UpdateCheck
 from debussy.session import SetCeilings, Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
@@ -29,6 +29,13 @@ def demo(tmp_path):
 
 def keeper(world, folder, tmp_path, *, home=None):
     return world.keeper(Settings(home=home, runtime=tmp_path / "state", instance=read(folder)))
+
+
+def kept_and_runtime(world, folder, tmp_path, *, home=None):
+    """The instance's module and the runtime it reads, for what the runtime checks (the versions above the running one)."""
+    s = Settings(home=home, runtime=tmp_path / "state", instance=read(folder))
+    here = world.runtime_for(s)
+    return instance.wire(s, world.sessions, world.assignments, here, queue_held=lambda: world.queue.held()), here
 
 
 def kinds(k):
@@ -104,9 +111,9 @@ def test_a_line_held_by_the_machine_waits_for_the_director_with_nothing_to_press
 
 
 def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo, tmp_path):
-    k = keeper(world, demo, tmp_path, home=tmp_path / "src")  # from a checkout: the console may update it
+    k, here = kept_and_runtime(world, demo, tmp_path, home=tmp_path / "src")  # from a checkout: the console may update it
     world.published = ["0.2.0"]
-    k.check()
+    here.updates(fresh=True)
     world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
     world.agent.finish(world.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w", model="sonnet"))).run, cost=1.5)
     world.sessions.sweep()
@@ -138,9 +145,9 @@ def test_a_port_the_file_now_says_otherwise_is_a_change_a_restart_applies(world,
 
 
 def test_an_installed_debussy_behind_is_said_without_an_act(world, demo, tmp_path):
-    k = keeper(world, demo, tmp_path)  # no checkout: installed
+    k, here = kept_and_runtime(world, demo, tmp_path)  # no checkout: installed
     world.published = ["0.1.0", "0.2.0"]
-    k.check()
+    here.updates(fresh=True)
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
     assert behind.act == "" and behind.detail.startswith("2 versions au-dessus de 0.0.0 ; un Debussy installé")
 

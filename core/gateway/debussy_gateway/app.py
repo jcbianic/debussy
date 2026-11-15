@@ -83,7 +83,7 @@ def create_app(
     async def update_loop() -> None:  # Debussy's published versions, checked at start and then every `update_every` seconds
         while True:
             try:
-                await asyncio.to_thread(bricks().instance.check)
+                await asyncio.to_thread(bricks().runtime.updates, True)
             except Exception:  # Debussy's repository unreachable: the last check stays, the next one tries again
                 logging.getLogger("debussy.gateway").warning("the update check failed", exc_info=True)
             await asyncio.sleep(update_every)

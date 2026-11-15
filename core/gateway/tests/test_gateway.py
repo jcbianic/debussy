@@ -178,7 +178,7 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway
     assert j["instance"]["ports"] == {"gateway": 3151, "console": 3150}  # where it listens, for the console's definition panel
     (src / "core").mkdir()
     (src / "core" / "pyproject.toml").write_text("")  # a checkout of Debussy: its workspace
-    d.instance.set_dev(True)  # this machine runs it as a dev instance (`debussy instance dev`): the console sees it, no restart
+    d.runtime.set_dev(True)  # this machine runs it as a dev instance (`debussy instance dev`): the console sees it, no restart
     assert gateway(d).get("/instance").json()["dev"] == str(src)
 
 
@@ -297,10 +297,11 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
     world.published[:] = ["0.3.0"]
     with gateway(update_every=0.02):
         for _ in range(100):
-            if world.instance._updates["tag"].last is not None:
+            if world.debussy.runtime.last() is not None:
                 break
             time.sleep(0.02)
-    assert world.instance._updates["tag"].last is not None and world.instance._updates["tag"].last.latest == "0.3.0"
+    last = world.debussy.runtime.last()
+    assert last is not None and last.latest == "0.3.0"
 
     world.upstream_down = True
     with gateway(update_every=0.02):
@@ -308,7 +309,8 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
             if "the update check failed" in caplog.text:
                 break
             time.sleep(0.02)
-    assert "the update check failed" in caplog.text and world.instance._updates["tag"].last.latest == "0.3.0"  # the last check stays
+    last = world.debussy.runtime.last()
+    assert "the update check failed" in caplog.text and last is not None and last.latest == "0.3.0"  # the last check stays
 
 
 def test_the_console_asks_an_update_of_a_checkout_and_an_installed_debussy_is_refused(instance_of, demo_folder, gateway, world, tmp_path):
