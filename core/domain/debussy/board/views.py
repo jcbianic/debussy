@@ -751,6 +751,8 @@ class Recruit(View):
     posts: list[str]
     on_duty: bool
     conversation: bool
+    has_face: bool  # its file gives it an image to fetch
+    assignments: int  # its assignments of this board not archived: the reliefs it holds
 
 
 class BoardDetail(View):

@@ -3161,7 +3161,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").allInnerTexts(), ["SATIE", "lucie"]);
   assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
   assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
-  await page.locator("[data-test=board-recruit-page]", { hasText: "Sa page" }).first().waitFor();   // lucie may not converse: her page
+  await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie may not converse: her face leads to her page
   await pills.locator("[data-test=board-recruit-pill]", { hasText: "SATIE" }).click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();

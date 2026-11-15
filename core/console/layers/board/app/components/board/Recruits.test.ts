@@ -4,8 +4,8 @@ import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[] }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, conversation: true, ...o });
+const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[]; assignments: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, conversation: true, has_face: false, assignments: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
   const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], on_duty: true })];
@@ -20,6 +20,16 @@ test("the rail lists every recruit with its posts, the head crowned, its count i
   assert.ok(rows[1]!.querySelector("[data-test=board-recruit-duty]"));
   assert.equal(find(".fold__head b")!.textContent, "2");   // the gutter's count
   assert.equal((await mount(Recruits, { recruits: [], head: undefined })).find("[data-test=board-recruits]"), null);
+});
+
+test("a recruit shows its face or its initial, and the number of its live assignments only when there is one", async () => {
+  const { findAll } = await mount(Recruits, { recruits: [recruit("ravel", { has_face: true, assignments: 3 }), recruit("satie")], head: "ravel" });
+  const rows = findAll("[data-test=board-recruit]");
+  assert.equal(rows[0]!.querySelector("img")!.getAttribute("src"), "/api/agents/ravel/face");
+  assert.equal(rows[0]!.querySelector("[data-test=board-recruit-assignments]")!.textContent, "3");
+  assert.equal(rows[1]!.querySelector("img"), null);
+  assert.equal(rows[1]!.querySelector(".persona__initial")!.textContent, "S");   // the name's initial
+  assert.equal(rows[1]!.querySelector("[data-test=board-recruit-assignments]"), null);
 });
 
 test("a recruit that may converse asks for its panel; one that may not leads to its page", async () => {
