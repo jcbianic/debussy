@@ -2299,9 +2299,7 @@ test("a state is paused from its popover: a card that arrives waits in line, and
     '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "pause" }) }).then((r) => r.json());
-  const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0);   // as its orchestrator would
-  const there = await put("Déjà là");
-  await move(there.id, "build");
+  await put("Déjà là");   // born at build, its board's first state
   // The ledger's time is to the second, and a card that entered in the second the state was paused waits as one that came after: the
   // pause comes in the next second, so that this one was there before it.
   await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
@@ -2309,8 +2307,7 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   await page.locator("[data-test=column-limit-build]").click();
   await page.locator("[data-test=column-limit-pause]").click();   // from now on no card is placed at the state that was not there
   await page.locator("[data-test=column-limit-build][data-paused]").waitFor();
-  const late = await put("Arrivée en pause");
-  await move(late.id, "build");
+  const late = await put("Arrivée en pause");   // born at build too, while it is paused
   const tile = page.locator("[data-test=board-card]", { hasText: "Arrivée en pause" });
   await tile.locator("[data-test=board-card-band]", { hasText: /en file · n° 1/i }).waitFor();
   assert.match(await tile.innerText(), /en pause/i);   // the tile says why it waits
