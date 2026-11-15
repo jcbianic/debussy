@@ -174,6 +174,12 @@ def _described(id: str, d: Definition) -> list[str]:
             "",
             f"Puis `debussy board check --file boards/{id}.toml`, et commite.",
         ]
+    if d.decided_by:
+        lines += [
+            "",
+            f"Son fichier `boards/{id}.toml` dit encore `by` sur une décision : il est à migrer, une décision est toujours prise par le "
+            f"Directeur. Retire cette clé : {', '.join(f'`{x}`' for x in d.decided_by)}.",
+        ]
     lines += ["", "Ses états, dans l'ordre :"]
     for s in d.cards.states:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
@@ -241,11 +247,10 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:
             on = ", ".join(a.label for a in t.artifacts if a.id in x.on)
-            who = "le Directeur seul" if x.by == DIRECTOR_ONLY else "le Directeur ou une session"
             options = ", ".join(
                 f"`{o.id}` {o.label}" + (" (verte)" if o.green else "") + (" (avec une note)" if o.note else "") for o in x.options
             )
-            lines.append(f"- `{x.id}` {x.label}" + (f", sur {on}" if on else "") + f", prise par {who} : {options}")
+            lines.append(f"- `{x.id}` {x.label}" + (f", sur {on}" if on else "") + f", prise par le Directeur : {options}")
     if t.journal:
         lines += ["", "Ce que son journal prend :"]
         for k in t.journal:

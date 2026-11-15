@@ -30,7 +30,6 @@ label = "Le cadrage"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }]
 
 [[types.journal]]

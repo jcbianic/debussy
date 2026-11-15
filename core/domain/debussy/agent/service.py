@@ -112,6 +112,7 @@ class Assignments:
         posts: Callable[[], Sequence[AgentPost]] = lambda: (),
         works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
+        denied: Sequence[str] = (),
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
@@ -121,7 +122,7 @@ class Assignments:
         holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._functions, self._posts, self._relief = tuple(functions), posts, relief or Relief()
-        self._works, self._labels = works, dict(labels or {})
+        self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self.templates = Templates(agents)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
@@ -748,7 +749,7 @@ class Assignments:
             effort=role.effort or "",
             cwd=birth.cwd,
             brief="\n\n".join(x for x in ((role.brief or "").strip(), birth.brief.strip()) if x),
-            args=json.dumps(role.args(), ensure_ascii=False),
+            args=json.dumps(role.args(self._denied), ensure_ascii=False),
             agent=role.kept(),
             threshold=birth.threshold,
             relief=birth.relief,

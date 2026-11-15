@@ -239,13 +239,11 @@ class OptionView(View):
 
 
 class DecisionView(View):
-    """A decision the board declares: its name, the artifacts it is taken on, who takes it (`director`: the Director only; empty: the
-    Director or a session), its options."""
+    """A decision the board declares: its name, the artifacts it is taken on, its options. The Director alone takes it (ADR 0065)."""
 
     id: str
     label: str
     on: list[str] = []
-    by: str = ""
     options: list[OptionView]
 
     @classmethod
@@ -254,7 +252,6 @@ class DecisionView(View):
             id=x.id,
             label=x.label,
             on=list(x.on),
-            by=x.by,
             options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note) for o in x.options],
         )
 
@@ -573,6 +570,7 @@ class BoardView(View):
     migration: str = (
         ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
     )
+    decided_by: list[str] = []  # where a decision of its file still says `by`, the former form (ADR 0065): to remove; empty: none
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -667,6 +665,7 @@ class BoardView(View):
             watch=WatchView.of(x.watch) if x.watch else None,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
+            decided_by=list(x.decided_by),
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -894,6 +893,7 @@ class Checked(View):
     states: list[str]
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
+    decided_by: list[str] = []  # where a decision of the file still says `by`, the former form (ADR 0065): to remove
 
 
 class Synced(View):

@@ -28,7 +28,7 @@ field, a field written replacing the one below whole. Every key is known; anothe
                                one line, wherever it works)
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.over(other)          this agent completed by `other`
-    agent.args()               its launch arguments for Claude Code
+    agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options"""
 
@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
@@ -100,15 +100,18 @@ class Agent:
         and what it was."""
         return json.dumps(asdict(self), ensure_ascii=False)
 
-    def args(self) -> list[str]:
+    def args(self, denied: Sequence[str] = ()) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
         its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
-        the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing."""
+        the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing. `denied`: the tools
+        every agent of the instance never has, which the bricks above give (a permission, no instruction), added to those it never has;
+        not the agent's, they make no version of it."""
+        never = tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied))) or self.disallowed_tools
         defined: dict[str, Any] = {
             key: list(value) if isinstance(value, tuple) else value
             for key, value in (
                 ("tools", self.allowed_tools),
-                ("disallowedTools", self.disallowed_tools),
+                ("disallowedTools", never),
                 ("skills", self.skills),
                 ("model", self.model),
                 ("effort", self.effort),

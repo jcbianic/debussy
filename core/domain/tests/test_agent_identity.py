@@ -112,6 +112,8 @@ def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_
     }
     assert args[5] == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
     assert Agent("lead").args() == []
+    bare = Agent("lead").args(("Bash(debussy ticket close *)",))  # what no agent runs, which the bricks above give: a definition
+    assert json.loads(bare[1])["lead"]["disallowedTools"] == ["Bash(debussy ticket close *)"] and bare[2:] == ["--agent", "lead"]
     assert Agent("lead", instructions="Tu mènes.").args() == ["--append-system-prompt", "Tu mènes."]
 
 

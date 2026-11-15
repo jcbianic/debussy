@@ -285,9 +285,9 @@ class Cycle:
                 found.append(x)
         return tuple(found)
 
-    def allow(self, f: Facts, decision: str, option: str, note: str, director: bool) -> tuple[Decision, Option]:
+    def allow(self, f: Facts, decision: str, option: str, note: str) -> tuple[Decision, Option]:
         """A decision the card may be given, or the refusal says why: its type declares it and the option, the note it asks for is
-        there, the artifacts it is on were deposited, and `by = "director"` is taken by the Director (`director`: the caller is)."""
+        there, and the artifacts it is on were deposited. Who takes it is not the board's question: always the Director (ADR 0065)."""
         t = self.type_of(f)
         x = t.decision(decision)
         if x is None:
@@ -298,8 +298,6 @@ class Cycle:
             raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
         if o.note and not note.strip():
             raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
-        if x.by == DIRECTOR_ONLY and not director:
-            raise refused("DIRECTOR_ONLY", f"la décision « {x.label} » est prise par le Directeur seul")
         if missing := [a for a in x.on if a not in f.deposits]:
             labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
@@ -496,6 +494,7 @@ class Definition:
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
     legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
+    decided_by: tuple[str, ...] = ()  # where a decision of its file still says `by`, the former form (ADR 0065, D6): to remove
 
     @property
     def default_repository(self) -> str:

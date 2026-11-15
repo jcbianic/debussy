@@ -164,27 +164,29 @@ def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cl
 def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):
     world.define("b", FLOW)
     cli("board", "tell", "--id", "b", "où en est-on ?")
-    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent")
+    master = {"DEBUSSY_SESSION_ID": world.sessions.get("master-b").session.id}
+    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent", env=master)
     assert (
         r.exit_code == 0
         and r.output.startswith("noted ")
-        and r.output.rstrip().endswith("director             note     deux cartes attendent")
+        and r.output.rstrip().endswith("master-b             note     deux cartes attendent")
     )
     p = tmp_path / "note.md"
     p.write_text("sur\ndeux lignes\n")
-    assert cli("board", "note", "--id", "b", "--file", str(p)).exit_code == 0
+    assert cli("board", "note", "--id", "b", "--file", str(p), env=master).exit_code == 0
     out = cli("board", "show", "--id", "b").output
     journal = out[out.index("journal:") :].splitlines()[1:]
     assert [line.split()[1:] for line in journal] == [
         ["engine:sweep", "created", "Flux"],
         ["director", "told", "où", "en", "est-on", "?"],
-        ["director", "note", "deux", "cartes", "attendent"],
-        ["director", "note", "sur", "deux", "lignes"],
+        ["master-b", "note", "deux", "cartes", "attendent"],
+        ["master-b", "note", "sur", "deux", "lignes"],
     ]
-    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json").output)
-    assert (noted["kind"], noted["actor"], noted["text"]) == ("note", "director", "vu")
-    assert cli("board", "note", "--id", "b").exit_code == 2  # nothing to note
-    assert cli("board", "note", "--id", "z", "x").exit_code == 1
+    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json", env=master).output)
+    assert (noted["kind"], noted["actor_name"], noted["text"]) == ("note", "master-b", "vu")
+    assert cli("board", "note", "--id", "b", env=master).exit_code == 2  # nothing to note
+    assert cli("board", "note", "--id", "z", "x", env=master).exit_code == 1
+    assert cli("board", "note", "--id", "b", "vu").exit_code == 3  # the Director's lines are his acts' (ADR 0065)
 
 
 def test_a_file_that_is_not_utf8_text_is_invalid_with_its_path(world, tmp_path, cli):
@@ -273,6 +275,17 @@ def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
     assert "to migrate" not in cli("board", "check", "--file", str(f)).output
 
 
+def test_board_check_of_a_decision_that_still_says_by_says_to_remove_it(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(
+        '[board]\nname = "B"\n[[types]]\nid = "t"\n[[types.decisions]]\nid = "d"\nby = "director"\noptions = [{ id = "go", green = true }]\n'
+        '[[states]]\nid = "todo"\n'
+    )
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and out.output.endswith("to migrate: remove types[0].decisions[0].by (a decision is always the Director's)\n")
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["decided_by"] == ["types[0].decisions[0].by"]
+
+
 def test_board_designate_for_a_repository(world, cli, tmp_path):
     world.define("b", LIVRAISON + TWO_REPOSITORIES)
     r = cli("board", "designate", "--id", "b", "--repository", "api", "--path", str(tmp_path / "api"))
@@ -297,7 +310,8 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     shown = cli("board", "show", "--id", "auto").output
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
-    assert "  decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
+    assert "  decision validation « Validation » on demo: ok (green), fix (note)" in shown
+    assert "to migrate: remove types[0].decisions[0].by (a decision is always the Director's)" in shown  # the former `by`, read
     assert "  orchestrator: each card is given one, its agent drawn among card-orchestrator (100 %)" in shown
 
 

@@ -74,7 +74,6 @@ label = "Le scope"
 id = "scope"
 label = "Validation du scope"
 on = ["scope"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
 
 [[lanes.types.journal]]
@@ -305,12 +304,9 @@ def test_the_journal_of_a_lane_takes_the_kinds_of_its_type_and_its_questions_wai
 
 
 def test_a_decision_is_taken_on_a_lane_as_on_a_card(rules):
-    rules.lanes.allow(RELEASE, "scope", "go", "", director=True)
+    rules.lanes.allow(RELEASE, "scope", "go", "")
     with pytest.raises(DomainError) as e:
-        rules.lanes.allow(RELEASE, "scope", "go", "", director=False)
-    assert e.value.code == "DIRECTOR_ONLY"
-    with pytest.raises(DomainError) as e:
-        rules.lanes.allow(replace(RELEASE, deposits={}), "scope", "go", "", director=True)
+        rules.lanes.allow(replace(RELEASE, deposits={}), "scope", "go", "")
     assert e.value.code == "NO_ARTIFACT"
 
 

@@ -1,6 +1,7 @@
 """The agent templates the package carries and the instance pulls (ADR 0032, D6 bis), through `Assignments.templates`: listed, pulled
 only by the Director and never over a file, diffed against the instance's file, their commands cited, the posts they would fill."""
 
+import json
 import shutil
 import tomllib
 from pathlib import Path
@@ -109,6 +110,21 @@ def test_an_agent_that_holds_a_post_with_no_file_is_unfilled_with_the_template_t
     assert (u.agent, u.template, u.posts) == ("hr", "hr@1", ["Poste (B)", "Poste (B)"])
     a.templates.pull("hr", DIRECTOR)
     assert a.unfilled() == []
+
+
+def test_what_no_agent_runs_is_added_at_its_birth_and_makes_no_version(world):
+    (agents_of(world)).mkdir()
+    (agents_of(world) / "lead.toml").write_text('instructions = "Tu mènes."\ndisallowed_tools = ["WebFetch"]\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7")), DIRECTOR)
+    before = world.assignments.agent("lead")
+    denied = ("Bash(debussy ticket close *)", "WebFetch")  # a made-up verb: the bricks above give theirs, a permission each
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world), denied=denied)
+    world.assignments.tell(AssignmentTell(name="lead-8", text="go", birth=Birth(role="lead", owner="ticket:8")), DIRECTOR)
+    args = world.agent.launches[-1][0].args
+    defined = json.loads(args[args.index("--agents") + 1])["lead"]
+    assert defined["disallowedTools"] == ["WebFetch", "Bash(debussy ticket close *)"]  # its own, then what none runs, once each
+    after = world.assignments.agent("lead")
+    assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]  # the same agent, the same version
 
 
 def test_an_agents_version_does_not_move_when_only_the_package_changes(world, monkeypatch, tmp_path):

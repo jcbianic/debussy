@@ -276,7 +276,6 @@ label = "Le cadrage"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
 [[states]]
 id = "framing"
@@ -317,11 +316,10 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
     [t] = b.types
     [x] = t.decisions
-    assert (x.id, x.label, x.on, x.by, [(o.id, o.label, o.green, o.note) for o in x.options]) == (
+    assert (x.id, x.label, x.on, [(o.id, o.label, o.green, o.note) for o in x.options]) == (
         "framing",
         "Verdict de cadrage",
         ["framing"],
-        "director",
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
     assert t.orchestrator is not None and [(a.agent, a.weight, a.share) for a in t.orchestrator.agents] == [(ORCHESTRATOR_ROLE, 1, 100)]
@@ -338,9 +336,8 @@ def test_a_board_judges_a_cards_artifacts_and_decisions(world):
     assert kind_of(lambda: cards.type("bug")) == (Kind.INVALID, "TYPE")
     framed = Facts("framing", {"framing": 2})
     assert [x.id for x in cards.awaited(framed)] == ["framing"]
-    ok = cards.allow(framed, "framing", "go", "", director=True)
+    ok = cards.allow(framed, "framing", "go", "")
     assert (ok.decision, ok.label, ok.option, ok.option_label, ok.green) == ("framing", "Verdict de cadrage", "go", "Go", True)
-    assert kind_of(lambda: cards.allow(framed, "framing", "go", "", director=False)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     cards.admit(Facts("framing", {"framing": 2}, {"framing": ("go", 3)}), "build")
 
 
@@ -663,11 +660,9 @@ def test_a_note_is_a_line_in_the_words_of_who_writes_it_and_the_master_is_shown_
     master = world.sessions.get("master-b").session.id
     line = world.boards.note("b", "  Deux cartes attendent la revue.\n", Caller("session", master))
     assert (line.actor, line.actor_name, line.kind, line.text) == (master, "master-b", "note", "Deux cartes attendent la revue.")
-    world.boards.note("b", "Vu.")
     world.boards.note("b", "D'ailleurs.", Caller("session", "s9"))  # a session the board does not own: shown by its id
-    assert journal(world, "b")[-3:] == [
+    assert journal(world, "b")[-2:] == [
         (master, "master-b", "note", "Deux cartes attendent la revue."),
-        ("director", "director", "note", "Vu."),
         ("s9", "s9", "note", "D'ailleurs."),
     ]
     assert [x.id for x in world.boards.get("b").journal] == sorted(x.id for x in world.boards.get("b").journal)
@@ -680,10 +675,12 @@ def test_a_card_type_asked_of_the_master_is_a_short_line_of_the_journal_not_the_
     assert "analyse" in world.sessions.get("master-b").messages[-1].body  # the master was told the whole of it
 
 
-def test_an_empty_note_or_a_note_to_no_board_is_refused_and_writes_nothing(world):
+def test_an_empty_note_a_note_to_no_board_or_the_directors_is_refused_and_writes_nothing(world):
     world.define("b", TWO)
-    assert kind_of(lambda: world.boards.note("b", " \n")) == (Kind.INVALID, "TEXT")
-    assert kind_of(lambda: world.boards.note("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
+    s = Caller("session", "s1")
+    assert kind_of(lambda: world.boards.note("b", " \n", s)) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: world.boards.note("z", "x", s)) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.note("b", "Vu.")) == (Kind.REFUSED, "NOT_AN_ACT")  # his lines are his acts' (ADR 0065)
     assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert [x.kind for x in world.boards.get("b").journal] == ["created"]
 
@@ -789,7 +786,7 @@ def test_the_ledger_is_read_and_written_by_the_boards_with_its_lock_held(world):
     boards.ungroup("a", "backlog")
     boards.designate("a", "/srv/a")
     boards.edit("a", TWO + "# édité\n")
-    boards.note("a", "Un mot.")
+    boards.note("a", "Un mot.", Caller("session", "s1"))
     boards.tell("a", "Où en est-on ?")
     boards.sync()
     assert len(held.used) > 30 and [sql for sql, free in held.used if free] == []  # what it did with the lock free, if anything

@@ -85,7 +85,6 @@ from typing import Any, Literal
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
 from debussy.board import (
-    DIRECTOR_ONLY,
     ArtifactTypeView,
     Boards,
     CardTypeView,
@@ -636,15 +635,18 @@ class Cards:
         return CardLinks(links=links)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
-        """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
-        took it itself. The journal is the truth; the message wakes it, and a refused message leaves the decision taken."""
+        """A decision the Director takes on the card, if its board's rules allow it, written in the journal; then told to its
+        orchestrator. A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes it, and a
+        refused message leaves the decision taken."""
         self._own(key, caller)
+        if caller.kind != "director":
+            raise refused("DIRECTOR_ONLY", "une décision est prise par le Directeur seul : une session la demande")
         with self._lock, self._store.transaction():
             c = self._live(key)
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
             facts = self._facts(c, *self._journal(c.id))
-            ok = self._boards.rules(c.board).cards.allow(facts, req.decision, req.option, req.note, caller.kind == "director")
+            ok = self._boards.rules(c.board).cards.allow(facts, req.decision, req.option, req.note)
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
             e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state))
@@ -1810,7 +1812,7 @@ class Cards:
     def _awaits(
         self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], rules: Rules | None
     ) -> builtins.list[tuple[str, ...]]:
-        """After each line of the journal, the decisions only the Director takes that its board then says the card awaits (none on no
+        """After each line of the journal, the decisions (the Director's, all of them) that its board then says the card awaits (none on no
         board): what the timeline's Director's waits are made of."""
         found: list[tuple[str, ...]] = []
         now: tuple[str, ...] = ()
@@ -1819,7 +1821,7 @@ class Cards:
             state = e.text if e.kind == "state" else state
             if rules is not None and e.kind in ("state", "artifact", "decision"):
                 awaited = rules.cards.awaited(j.facts(state, journal[: i + 1], held, c.type))
-                now = tuple(x.label for x in awaited if x.by == DIRECTOR_ONLY)
+                now = tuple(x.label for x in awaited)
             found.append(now)
         return found
 

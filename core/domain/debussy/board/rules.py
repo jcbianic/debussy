@@ -107,9 +107,9 @@ class CycleRules:
         """The decisions the card awaits (`definition.Cycle.awaited`)."""
         return [DecisionView.of(x) for x in self._cycle.awaited(facts)]
 
-    def allow(self, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
+    def allow(self, facts: d.Facts, decision: str, option: str, note: str) -> Allowed:
         """A decision the card may be given, or refused (`definition.Cycle.allow`)."""
-        x, o = self._cycle.allow(facts, decision, option, note, director)
+        x, o = self._cycle.allow(facts, decision, option, note)
         return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
 
     def allow_write(self, facts: d.Facts, kind: str, author: str, to: int = 0) -> JournalKindView:
@@ -141,7 +141,7 @@ class CycleRules:
     ) -> d.Doing:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
-        the decisions only he takes among those it `awaited` (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
+        the decisions it `awaited` (all his, ADR 0065) (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
         its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
         is the board's (`[activity]`), not the cycle's (ADR 0024, D14). `spoke`: when the card last said where it is, or wrote a line of a
         kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
@@ -150,7 +150,7 @@ class CycleRules:
         doing = self._x.activity.doing(
             end=bool(self._cycle.outcome(facts.state)),
             works=works,
-            on=[x.on for x in awaited if x.by == d.DIRECTOR_ONLY],
+            on=[x.on for x in awaited],
             lines=[w.id for w in asked if w.answerable],
             questions=opened,
             replies=[x.id for x in facts.lines if x.to],

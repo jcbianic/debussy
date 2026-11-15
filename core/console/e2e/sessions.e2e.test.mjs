@@ -1352,16 +1352,14 @@ test("a board's master has several conversations: a new one is begun, each is re
   await page.keyboard.press("Escape");
 });
 
-test("a board's journal, a view of its page, keeps what happened to it, and the Director notes in it", async () => {
+test("a board's journal, a view of its page, keeps what happened to it, and the Director writes nothing in it himself", async () => {
   await page.goto(`${BASE}/boards/flux`);
   await page.click("[data-test=board-tab] button:has-text('Journal')");
   await page.waitForURL(/\/boards\/flux\?view=journal$/);
   const lines = page.locator("[data-test=board-line]");
   await lines.filter({ hasText: "a dit au master : Où en est le flux ?" }).waitFor();
   assert.match(await lines.first().innerText(), /engine:sweep\s+a enregistré le board « Le flux »/);
-  await page.locator("[data-test=board-note]").fill("Le flux tourne.");
-  await page.click("button:has-text('Noter au journal')");
-  await lines.filter({ hasText: "director a noté : Le flux tourne." }).waitFor();
+  assert.equal(await page.locator("[data-test=board-journal] form").count(), 0);   // his lines are what his acts leave (ADR 0065)
   await page.click("[data-test=board-tab] button:has-text('Cartes')");
   await page.locator("[data-test=board-columns]").waitFor();
 });
@@ -1471,7 +1469,6 @@ group = "Revue"
 id = "validation"
 label = "Validation"
 on = ["demo"]
-by = "director"
 options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
 [[states]]
 id = "review"

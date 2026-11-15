@@ -145,7 +145,8 @@ def build(settings: Settings | None = None) -> Debussy:
         labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
-    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work
+        denied=card.DENIED,
+    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(ledger, s, sessions, assignments)
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them

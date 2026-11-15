@@ -428,8 +428,8 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (84, 36),
-    "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
+    "board": (83, 36),  # - DIRECTOR_ONLY: a decision is always the Director's, Card alone refuses a session (ADR 0065)
+    "card": (58, 45),  # + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6)
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),
@@ -1195,6 +1195,10 @@ IN_RUN = {
     "lane/model.py": {"debussy lane show"},
     "session/model.py": {"debussy session show"},
 }
+# A permission is not a message: the verbs no agent runs, handed to Claude Code as tools its agent never has, and never told to it.
+PERMISSIONS = {
+    "card/model.py": {"debussy card decide"},  # a decision is the Director's (ADR 0065, D6): the whole verb, its options in any order
+}
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
     "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
@@ -1240,7 +1244,7 @@ def test_the_core_names_no_command_to_an_agent():
         for p in sorted(DOMAIN.rglob("*.py"))
         if (found := commands_told_in(p.read_text(encoding="utf-8")))
     }
-    kept = {f: IN_RUN.get(f, set()) | STILL_SAID.get(f, set()) for f in {*IN_RUN, *STILL_SAID}}
+    kept = {f: IN_RUN.get(f, set()) | STILL_SAID.get(f, set()) | PERMISSIONS.get(f, set()) for f in {*IN_RUN, *STILL_SAID, *PERMISSIONS}}
     new = {f: sorted(c - kept.get(f, set())) for f, c in told.items() if c - kept.get(f, set())}
     gone = {f: sorted(c - told.get(f, set())) for f, c in kept.items() if c - told.get(f, set())}
     assert not new, f"the core names a command to an agent (a pointer goes in IN_RUN, an instruction in a template): {new}"

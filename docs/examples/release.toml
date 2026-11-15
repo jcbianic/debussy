@@ -77,7 +77,6 @@ label = "La démo (GIF, captures)"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [
   { id = "go", label = "Go", green = true },
   { id = "revise", label = "Réviser le cadrage", note = true },
@@ -88,7 +87,6 @@ options = [
 id = "validation"
 label = "Validation"
 on = ["demo"]
-by = "director"
 options = [
   { id = "ok", label = "Validé", green = true },
   { id = "fix", label = "Corriger", note = true },
@@ -139,7 +137,6 @@ label = "La démo (GIF, captures)"
 id = "validation"
 label = "Validation"
 on = ["demo"]
-by = "director"
 options = [
   { id = "ok", label = "Validé", green = true },
   { id = "fix", label = "Corriger", note = true },
@@ -212,7 +209,6 @@ label = "La PR vers le tronc, ses notes et sa CI"
 id = "scope"
 label = "Validation du scope"
 on = ["scope"]
-by = "director"
 options = [
   { id = "go", label = "Go", green = true },
   { id = "revise", label = "Réviser", note = true },
@@ -222,7 +218,6 @@ options = [
 id = "landing"
 label = "Atterrissage sur le tronc"
 on = ["pr"]
-by = "director"
 options = [
   { id = "merged", label = "Fusionnée", green = true },
   { id = "fix", label = "Corriger", note = true },
@@ -259,7 +254,6 @@ label = "La feature assemblée (démo)"
 id = "merge"
 label = "Intégrer dans la release"
 on = ["demo"]
-by = "director"
 options = [
   { id = "go", label = "Intégrer", green = true },
   { id = "fix", label = "Corriger", note = true },

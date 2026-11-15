@@ -27,7 +27,6 @@ GET    /boards/{id}/queue-share     how many of its jobs the queue lets run at o
 PUT    /boards/{id}/queue-share     {value}  that share set (0 to 99, else 422; the Director's)
 GET    /boards/{id}/test            the steps `debussy test` runs for its cards (`[[test]]` in its file), in order, from its active definition alone
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
-POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
 PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0054; 404 PRESET), the ledger's; answers the board
 PUT    /boards/{id}/clone            {path, repository?}  the path of the clone of its repository (its id; none: the default one) on this
                                      machine, absolute ("": in the runtime); 422 for a repository it does not have
@@ -48,7 +47,6 @@ from pydantic import BaseModel, Field
 from debussy.board import (
     ApplyPreset,
     BoardDetail,
-    BoardLineView,
     BoardListing,
     BoardView,
     CapacityView,
@@ -185,10 +183,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/types", response_model=Told)
     def ask_type(id: str, body: NewType) -> Told:
         return bricks().boards.ask_type(id, body, DIRECTOR)
-
-    @r.post("/{id}/journal", response_model=BoardLineView, status_code=201)
-    def note_journal(id: str, body: Text) -> BoardLineView:
-        return bricks().boards.note(id, body.text, DIRECTOR)
 
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:
