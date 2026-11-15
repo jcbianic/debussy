@@ -9,13 +9,12 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, metaKey } from "./env.mjs";
+import { cleanEnv, e2ePorts, metaKey } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
 const core = join(consoleDir, "..");
-const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
-const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
+const { gateway: GATEWAY, console: CONSOLE } = await e2ePorts("E2E");
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 // The version of Debussy that runs, its packages' as its tag says it (ADR 0015 D4, C2: 0.2.0.dev3 is 0.2.0-nightly.3): not hard-coded.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1].replace(/\.dev(\d+)$/, "-nightly.$1");
