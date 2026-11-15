@@ -14,7 +14,6 @@ from debussy.artifact import ArtifactType
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
-from debussy.git import Issue
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -432,54 +431,13 @@ class IssueGroups(View):
     groups: list[IssueGroupView]
 
 
-class IssueProjectView(View):
-    """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
-
-    project: str = ""
-    status: str = ""
-
-
-class IssueView(View):
-    """An issue of the board's repository as GitHub told it when it was read: `ref` (`owner/name#12`) is what a card armed from it
-    keeps."""
-
-    ref: str
-    number: int
-    title: str
-    url: str = ""
-    body: str = ""
-    state: str = "open"
-    assignees: list[str] = []
-    milestone: str = ""
-    labels: list[str] = []
-    updated_at: str = ""
-    projects: list[IssueProjectView] = []
-
-    @classmethod
-    def of(cls, repository: str, i: Issue) -> IssueView:
-        return cls(
-            ref=d.issue_ref(repository, i.number),
-            number=i.number,
-            title=i.title,
-            url=i.url,
-            body=i.body,
-            state=i.state,
-            assignees=list(i.assignees),
-            milestone=i.milestone,
-            labels=list(i.labels),
-            updated_at=i.updated_at,
-            projects=[IssueProjectView(project=p.project, status=p.status) for p in i.projects],
-        )
-
-
-class IssueListing(View):
-    """The issues of one of the board's groups, read on GitHub now, in the board's repository, the newest first."""
+class IssueSource(View):
+    """Where one of the board's issue groups reads: the group and its filters, and the repository on GitHub (owner/name). What the Card
+    brick reads GitHub by, through the module Git: the board reads no issue (ADR 0065, D8)."""
 
     board: str
     group: IssueGroupView
     repository: str
-    statuses: list[str]  # the statuses the issues read have on their projects, each once: what the dialog may filter on
-    issues: list[IssueView]
 
 
 class Allowed(View):

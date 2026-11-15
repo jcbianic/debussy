@@ -3,8 +3,9 @@
 import json
 
 from conftest import card_branch
-from debussy.board import GroupIssues, Issue, Pull
+from debussy.board import GroupIssues
 from debussy.card import TimelineRow
+from debussy.git import Issue, Pull
 from debussy.session import Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration

@@ -313,7 +313,7 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
 FOR_TESTS = {
     "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
     "agent": {"Persona"},  # a role's persona a test declares
-    # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes) and the GitHub values it plays
+    # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
         "AUTHOR_ROLE",
@@ -324,9 +324,6 @@ FOR_TESTS = {
         "CAPACITY_MAX",
         "CORE_KINDS",
         "Doing",
-        "Issue",
-        "IssueGroup",
-        "Pull",
     },
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
     "lane": set(),
@@ -428,7 +425,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (84, 36),
+    "board": (81, 34),  # - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues; + IssueSource, issue_group (ADR 0065, D8)
     "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),
