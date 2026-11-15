@@ -19,8 +19,8 @@ export function useSession(key: Ref<string>) {
   const trace = computed(() => traced.data.value ?? null);
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any
   // more.
-  const runs = computed(() => data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
-  watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
+  const runs = computed(() => (data.value ? data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : null));   // null: not read yet
+  watch(runs, (now, before) => { if (changed(before, now)) void traced.refresh(); });
 
   // Who speaks in it: the agent that owns it, read once (an owner that is no assignment has none).
   const { persona } = usePersona(() => data.value?.session.owner ?? "");

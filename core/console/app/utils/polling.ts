@@ -2,7 +2,8 @@
 // them so that the shell and a page that read the same data do not double the requests, useNow so that the console has one clock. A
 // timer is keyed by the data it refreshes: `follow` holds the timer of a key that changes (a search typed), giving the old one back and
 // taking the new one. A key's timer ticks the newest of its holders still there. By default a timer does not tick while the page is
-// hidden (`whileShown`). `keepSame` keeps the data already there when a read answers the same. Tested by `pnpm test`.
+// hidden (`whileShown`). `keepSame` keeps the data already there when a read answers the same; `changed` says when a read said
+// something new, the first read aside. Tested by `pnpm test`.
 
 export interface Clock { start: (tick: () => void, ms: number) => unknown; stop: (handle: unknown) => void }
 
@@ -43,6 +44,13 @@ export function whileShown(clock: Clock, page: () => Page = () => document): Clo
  *  to the value it holds triggers nothing), so a poll that brings nothing new draws nothing again. */
 export function keepSame<T>(before: unknown, answer: T): T {
   return before !== undefined && JSON.stringify(before) === JSON.stringify(answer) ? (before as T) : answer;
+}
+
+/** Whether a read says something else than the read before, as a key of what matters in it (`null`: nothing read yet). The first read
+ *  is no change; from one read to another is, an empty one included: a session read with no run, then with one that went and ended
+ *  between the two reads, changed, and what it said must be read again. */
+export function changed(before: string | null | undefined, now: string | null | undefined): boolean {
+  return before != null && now != null && now !== before;
 }
 
 export function sharedTimers(clock: Clock = whileShown(intervals)) {
