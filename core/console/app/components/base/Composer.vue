@@ -72,10 +72,12 @@ const onKeydown = (e: KeyboardEvent) => {
         <UButton size="xs" color="neutral" variant="link" icon="i-lucide-x" :aria-label="`Retirer ${f.name}`" data-test="chip-remove" @click="files = files.filter((_, j) => j !== i)" />
       </BasePill>
     </div>
-    <UTextarea v-model="text" class="field-wide composer__area" autoresize :maxrows="8" :rows="rows" :placeholder="placeholder" :aria-describedby="fine ? hint : undefined" :aria-keyshortcuts="fine ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
-    <ul v-if="items.length" class="composer__mentions" role="listbox" data-test="mentions">
-      <li v-for="(m, i) in items" :key="m.id" role="option" :aria-selected="i === at" :data-active="i === at || undefined" data-test="mention" @mousedown.prevent="choose(m)">{{ m.label }}</li>
-    </ul>
+    <div class="field-wide composer__field">
+      <UTextarea v-model="text" class="field-wide composer__area" autoresize :maxrows="8" :rows="rows" :placeholder="placeholder" :aria-describedby="fine ? hint : undefined" :aria-keyshortcuts="fine ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
+      <ul v-if="items.length" class="composer__mentions" role="listbox" data-test="mentions">
+        <li v-for="(m, i) in items" :key="m.id" role="option" :aria-selected="i === at" :data-active="i === at || undefined" data-test="mention" @mousedown.prevent="choose(m)">{{ m.label }}</li>
+      </ul>
+    </div>
     <small v-if="fine" :id="hint" class="composer__hint" data-test="composer-hint">Entrée envoie · Maj+Entrée : nouvelle ligne</small>
     <BaseNotice v-if="failure" tone="bad">{{ failure }}</BaseNotice>
     <UButton type="submit" :label="label" :icon="icon" :loading="busy" :disabled="!canSend" />
