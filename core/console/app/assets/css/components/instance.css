@@ -62,6 +62,8 @@
 /* InstanceTransition: a restart or an update, its steps as pills. */
 .instance-transition { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--sk-accent); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .instance-transition[data-phase="back"] { border-color: var(--sk-ok); }
+.instance-transition[data-tone="warn"] { border-color: var(--sk-warn); }
+.instance-transition[data-tone="bad"] { border-color: var(--sk-bad); }
 .instance-transition__head { display: flex; align-items: center; gap: 8px; }
 /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the one loop: a restart's wait, which ends with it */
 .instance-transition__head [data-spin] { animation: instance-spin 1.2s linear infinite; }

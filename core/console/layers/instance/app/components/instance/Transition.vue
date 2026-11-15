@@ -11,7 +11,7 @@ const steps = computed(() => instanceTransitionSteps(props.transition, props.pha
 </script>
 
 <template>
-  <section class="instance-transition" :data-phase="transition.phase" data-test="transition" aria-live="polite">
+  <section class="instance-transition" :data-phase="transition.phase" :data-tone="outcome?.tone" data-test="transition" aria-live="polite">
     <header class="instance-transition__head">
       <UIcon :name="transition.phase !== 'back' ? 'i-lucide-loader' : phase?.state === 'failed' ? 'i-lucide-circle-alert' : 'i-lucide-circle-check'" class="icon-m" :data-spin="transition.phase !== 'back' || undefined" />
       <b>{{ instanceTransitionTitle(transition, phase) }}</b>

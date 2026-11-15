@@ -44,6 +44,7 @@ test("back after a failed update: why, and Debussy runs as before", async () => 
   assert.equal(find("b")!.textContent, "La mise à jour a échoué : Debussy tourne comme avant");
   assert.deepEqual(states(findAll), ["bad", "todo", "todo", "todo", "todo"]);
   assert.equal(find("[data-test=transition-outcome]")!.getAttribute("data-tone"), "bad");
+  assert.equal(find("[data-test=transition]")!.getAttribute("data-tone"), "bad");   // the card wears it
   assert.match(find("[data-test=transition-outcome]")!.textContent!, /sync failed \(exit 1\)/);
 });
 
