@@ -3310,7 +3310,8 @@ test("on a 560 px window the send button of the session page and of the board ma
   // Enter sends (once the thread is long), Shift+Enter breaks the line and sends nothing; the button is in view at each step.
   let posts = 0;
   const sent = [];
-  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/")) { posts++; sent.push(r.url().replace(BASE, "")); } };
+  // The composer's sends alone: the header's quota card posts its probe on its own clock, and may land among them.
+  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/") && !r.url().includes("/api/account/quota/probe")) { posts++; sent.push(r.url().replace(BASE, "")); } };
   page.on("request", count);
   const converse = async (field, thread, what) => {
     posts = 0;
