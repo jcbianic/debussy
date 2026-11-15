@@ -73,9 +73,7 @@ class Runtime:
         at = None
         if dev:
             if (at := checkout or self._checkout) is None:
-                raise not_found(
-                    "NO_CHECKOUT", "ce Debussy est installé : une instance de dev tourne depuis un checkout, qu'il faut nommer"
-                )
+                raise not_found("NO_CHECKOUT", "ce Debussy est installé : une instance de dev tourne depuis un checkout, qu'il faut nommer")
             at = at.resolve()
             if not (at / "core" / "pyproject.toml").is_file():
                 raise invalid("BAD_CHECKOUT", f"{at} : pas un checkout de Debussy (aucun core/pyproject.toml)")
