@@ -9,17 +9,17 @@ reads them. The board is described in a few lines from its definition (`definiti
 from __future__ import annotations
 
 from debussy.board import grammar
-from debussy.board.definition import Cycle, Definition
+from debussy.board.definition import (
+    Definition,
+)
 from debussy.board.grammar import starter
 from debussy.board.model import (
     COLORS,
-    DIRECTOR_ONLY,
     ICONS,
-    SESSION_ONLY,
-    CardType,
     IssueGroup,
     criteria,
 )
+from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType, Cycle
 
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"

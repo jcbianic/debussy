@@ -11,7 +11,7 @@ each line signed. Boards live in an instance only.
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
 
-    from debussy.board import Boards, Facts, NewBoard
+    from debussy.board import Boards, NewBoard
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author, an agent, writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
@@ -31,7 +31,8 @@ another brick, an extension):
     boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
-    rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
+    rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`); the judgement
+                                                 # of its cycles is the module Cycle's (`debussy.cycle`, ADR 0065 D10), its posts the board's
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
     rules.cards.doing(facts, awaited, asked, Works(orchestrator_status="idle"), at=stamps, entered=t, now=now)    # what a card is doing
                                                  # now (`Doing`: its activity, since when, late), by the cycle's end states and the board's
@@ -61,8 +62,6 @@ another brick, an extension):
     rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
     rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
     rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
-    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each,
-                                                 # the last demand for each state
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -79,7 +78,8 @@ another brick, an extension):
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
-Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), records.py (what the ledger keeps of a
+Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
+into a definition and the module Cycle's values), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
 service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
 by), views.py (what crosses the interface).
@@ -94,24 +94,15 @@ from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.grammar import post as read_post
 from debussy.board.model import (
     AUTHOR_ROLE,
-    AWAITS,
     COLORS,
     CORE_KINDS,
-    DIRECTOR_ONLY,
     FUNCTIONS,
     ICONS,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
-    ActivityWord,
-    Doing,
-    Facts,
     IssueGroup,
-    Line,
-    Post,
-    Works,
     checked_id,
     checked_state,
-    fold,
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.poste import INSTANCE as POSTE_INSTANCE
@@ -135,7 +126,6 @@ from debussy.board.store import (
 from debussy.board.views import (
     CAPACITY_MAX,
     ApplyPreset,
-    ArtifactTypeView,
     BoardDetail,
     BoardLimits,
     BoardLineView,
@@ -143,12 +133,8 @@ from debussy.board.views import (
     BoardView,
     CapacityView,
     CardTypeText,
-    CardTypeView,
     Checked,
     CloneView,
-    ColumnView,
-    DecisionView,
-    DemandedView,
     Describe,
     Designate,
     FileView,
@@ -156,8 +142,6 @@ from debussy.board.views import (
     IssueGroups,
     IssueGroupView,
     IssueView,
-    JournalKindView,
-    MoveView,
     NewBoard,
     NewType,
     Orchestration,
@@ -165,16 +149,12 @@ from debussy.board.views import (
     PresetView,
     QueueShareView,
     Recruit,
-    RetypeView,
     RoutineView,
     SetCapacity,
     SetPause,
     SetQueueShare,
-    StateView,
-    StepView,
     Synced,
     TestStepView,
-    WaitingView,
     WorkflowText,
 )
 from debussy.git import GH, Gh, Issue, Pull
@@ -220,11 +200,9 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
 
 __all__ = [
     "AUTHOR_ROLE",
-    "AWAITS",
     "CAPACITY_MAX",
     "COLORS",
     "CORE_KINDS",
-    "DIRECTOR_ONLY",
     "FUNCTIONS",
     "ICONS",
     "MASTER_ROLE",
@@ -244,9 +222,7 @@ __all__ = [
     "SCHEMA_V11",
     "SCHEMA_V12",
     "SCHEMA_V13",
-    "ActivityWord",
     "ApplyPreset",
-    "ArtifactTypeView",
     "BoardDetail",
     "BoardFiles",
     "BoardLimits",
@@ -256,16 +232,10 @@ __all__ = [
     "Boards",
     "CapacityView",
     "CardTypeText",
-    "CardTypeView",
     "Checked",
     "CloneView",
-    "ColumnView",
-    "DecisionView",
-    "DemandedView",
     "Describe",
     "Designate",
-    "Doing",
-    "Facts",
     "FileView",
     "GroupIssues",
     "Issue",
@@ -273,34 +243,24 @@ __all__ = [
     "IssueGroupView",
     "IssueGroups",
     "IssueView",
-    "JournalKindView",
-    "Line",
-    "MoveView",
     "NewBoard",
     "NewType",
     "Orchestration",
     "PauseView",
-    "Post",
     "PresetView",
     "Pull",
     "QueueShareView",
     "Recruit",
-    "RetypeView",
     "RoutineView",
     "Rules",
     "SetCapacity",
     "SetPause",
     "SetQueueShare",
-    "StateView",
-    "StepView",
     "Synced",
     "TestStepView",
-    "WaitingView",
     "WorkflowText",
-    "Works",
     "checked_id",
     "checked_state",
-    "fold",
     "read_post",
     "wire",
 ]

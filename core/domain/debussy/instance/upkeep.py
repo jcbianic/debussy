@@ -39,7 +39,8 @@ from pathlib import Path
 from pydantic import Field
 
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfilled
-from debussy.board import POSTE_INSTANCE, Post, read_post
+from debussy.board import POSTE_INSTANCE, read_post
+from debussy.cycle import Post
 from debussy.instance.attention import Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused

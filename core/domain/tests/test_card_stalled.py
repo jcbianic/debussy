@@ -3,8 +3,8 @@ its board's `[watch] stalled`. Never kept, no state's name. Through the interfac
 
 import pytest
 
-from debussy.board.model import Facts
 from debussy.card import NewCard, Write
+from debussy.cycle import Facts
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
 

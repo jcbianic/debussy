@@ -28,9 +28,10 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime, ADR 0064)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime"}
-MODULES = ["instance", "artifact", "journal", "git", "runtime"]
+# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
+# ADR 0064; Cycle, ADR 0065)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -89,6 +90,7 @@ ADAPTERS = {
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
     "git": {"github", "branch", "repository"},
+    "cycle": set(),  # pure, all of it
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -250,9 +252,9 @@ def test_the_command_guard_bites():
 # and refusals): the console shows those refusals too, where no option means anything. The options are read from the CLI's own apps.
 # What a brick names today is listed below, with why: the list only shrinks.
 NAMED_ABOVE = {
-    # The refusals of a journal line (`INVALID TO`) are Card's words, still written by Board, and the Director reads them in the console:
-    # they cannot name a card command less than they name its option.
-    ("domain/debussy/board/definition.py", "--to"),
+    # The refusals of a journal line (`INVALID TO`) are Card's words, still written by the module Cycle (ADR 0065, D10), and the
+    # Director reads them in the console: they cannot name a card command less than they name its option.
+    ("domain/debussy/cycle/judge.py", "--to"),
     # The filters `gh issue list` takes, the same words as `debussy board group`'s: the module Git asks GitHub with them, not Board.
     ("domain/debussy/git/github.py", "--assignee"),
     ("domain/debussy/git/github.py", "--milestone"),
@@ -323,7 +325,6 @@ FOR_TESTS = {
         "COLORS",
         "CAPACITY_MAX",
         "CORE_KINDS",
-        "Doing",
         "Issue",
         "IssueGroup",
         "Pull",
@@ -338,6 +339,7 @@ FOR_TESTS = {
 }
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
+FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
@@ -428,7 +430,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (84, 36),
+    "board": (64, 36),
     "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),
@@ -439,6 +441,7 @@ INTERFACE = {
     "artifact": (19, 7),
     "journal": (3, 5),
     "git": (15, 0),
+    "cycle": (43, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10): Board's pin fell by 20
 }
 
 
@@ -490,6 +493,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
+    "cycle": {"model"},  # the cycle's words and rules, reached past the package as Board's model was before they left it (ADR 0065, D10)
 }
 TESTS = [
     CORE / "domain" / "tests",

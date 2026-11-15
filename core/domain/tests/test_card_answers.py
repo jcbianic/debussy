@@ -7,9 +7,9 @@ any line. Distinct from a questionnaire's answers (`Cards.answer`, ADR 0025). Th
 import pytest
 from pydantic import ValidationError
 
-from debussy.board import WaitingView
 from debussy.card import Decide, NewCard, Write
 from debussy.card import journal as j
+from debussy.cycle import WaitingView
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 

@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import Facts, Rules, grammar, prompts
-from debussy.board import model as m
+from debussy.board import Rules, grammar, prompts
+from debussy.cycle import Facts
+from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
 
 BOARD = """
@@ -296,7 +297,7 @@ def test_a_feature_goes_only_through_its_own_path(rules):
 
 
 def test_the_journal_of_a_lane_takes_the_kinds_of_its_type_and_its_questions_wait(rules):
-    f = Facts(state="scope", type="release", lines=(m.Line(5, "question"),))
+    f = Facts(state="scope", type="release", lines=(c.Line(5, "question"),))
     assert [w.id for w in rules.lanes.waiting(f)] == [5]
     rules.lanes.allow_write(f, "answer", "director", to=5)
     with pytest.raises(DomainError) as e:

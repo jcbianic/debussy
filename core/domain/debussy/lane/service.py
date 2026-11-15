@@ -38,8 +38,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import Boards, Facts, MoveView, Orchestration, Rules, Works, checked_id, checked_state
+from debussy.board import Boards, Orchestration, Rules, checked_id, checked_state
 from debussy.card import Cards, CardsOnBoard, CardView
+from debussy.cycle import Facts, MoveView, Works
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found, refused

@@ -41,7 +41,7 @@ _Avoid_: Module (a module of the domain is not a brick, below), feature, plugin,
 A part of the domain that is not a brick: it has its words and rules, sometimes a table of the ledger, but the Director does not
 address it as a thing of its own, so it has no command, route or console layer of its own, and the bricks reach it through its
 interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060),
-**Journal** a third (the journals' lines, ADR 0062). A table belongs to one brick or one module, whose store alone writes it. French:
+**Journal** a third (the journals' lines, ADR 0062), **Cycle** a fourth (a board's rules, ADR 0065). A table belongs to one brick or one module, whose store alone writes it. French:
 *module*.
 _Avoid_: Brick, library, helper
 
@@ -743,6 +743,15 @@ definition**, the last valid text of its file, so a file edited into a mistake l
 no longer reads, once Debussy's grammar has changed, leaves the board shown with why; its cards wait (what they ask of it is
 refused) until its file reads again, and its **master**, told why, helps the Director repair it.
 _Avoid_: Config, settings, schema
+
+**Cycle**:
+The rules of a board, in the words of its file, apart from the rest of the board (ADR 0065, D10): the states of a cycle, in order,
+their columns, its end states and how each ends a card, its types and their paths, the conditions of each state and their judgement,
+and how the board weighs a card's activity. A board has two, the cycle of its cards and the cycle of its lanes, of the same grammar. A
+module of the domain, below Board and Card, which both read it: the grammar that reads a board's file into it stays the board's, and a
+card reads the cycle of its board through a function the composition root hands it. Not a **state**, the word a card is at.
+French: *cycle*.
+_Avoid_: Workflow, rules (what a board's whole definition gives), state machine
 
 **Condition**:
 What must hold, beyond whence it comes, for a card to enter a state (`when`), in three forms (ADR 0021, 0044): an **artifact** of a
