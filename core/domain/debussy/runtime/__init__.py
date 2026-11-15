@@ -9,15 +9,19 @@ instance's module):
     runtime.set_dev(dev, caller, checkout=) # the instance runs here as a dev instance, from a checkout, or in production
     runtime.updates(fresh=False)            # UpdateCheck: the versions above the running one (the gateway checks at start and every 6 h)
     runtime.last()                          # the last check that answered, or None
-    runtime.phase(); runtime.restart(); runtime.update()
+    runtime.phase(); runtime.restart(); runtime.update(version)
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
+    runtime.repin(version); runtime.publish(version)
+                                            # an installed Debussy's update: its pin moved (the ledger kept first), then committed
+                                            # and pushed once up on the new version
     Cycle(folder)                           # the cycle's files, the half `debussy start` runs: take, fail, settle, phase
     runs_from(settings)                     # the checkout the instance runs from here, read from the ledger's file without migrating
                                             # it (any Debussy reads it): what `debussy` hands a dev instance's commands over to
     upstream(settings)                      # Debussy's repository, where its versions are published, and that a new instance pins
 
 Behind it: update.py (the versions: tags of Debussy's repository, or commits of its checkout), cycle.py (the restart and update
-cycle: its files and their order), store.py (the mode on this machine, in the ledger), service.py (`Runtime`).
+cycle: its files and their order), pin.py (the tag of `debussy-cli` in the instance's `pyproject.toml`: read, moved, put back),
+backup.py (the ledger kept before an update), store.py (the mode on this machine, in the ledger), service.py (`Runtime`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
 
@@ -26,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from debussy.git import publish_pin
 from debussy.git import run as run_git
 from debussy.kernel.clock import now
 from debussy.kernel.instance import debussy_version
@@ -49,17 +54,31 @@ def wire(
     git: Callable[..., str] = run_git,
     clock: Callable[[], str] = now,
     running: str = "",
+    publish: Callable[[Path, str], str] = publish_pin,
 ) -> Runtime:
     """The runtime on the ledger (the mode on this machine) and the settings: the instance's channel, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a
     dev instance the commits to take), the cycle's files in the runtime's folder. `running`: the version updates are counted from
-    (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version)."""
+    (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `publish` commits and pushes
+    the pin of the instance's repository (the module Git's)."""
     channel = settings.instance.channel if settings.instance else "stable"
     updates: dict[By, Updates] = {
         "tag": Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock),
         "commit": Updates(commits(settings.home, channel=channel, git=git), clock=clock),
     }
-    return Runtime(ledger, settings.home, updates, Cycle(settings.runtime, clock=clock), bare=settings.instance is None, git=git)
+    folder = settings.instance.folder if settings.instance else None
+    cycle = Cycle(settings.runtime, clock=clock)
+    return Runtime(
+        ledger,
+        settings.home,
+        updates,
+        cycle,
+        bare=settings.instance is None,
+        git=git,
+        folder=folder,
+        backups=settings.runtime / "backups",
+        publish=publish,
+    )
 
 
 def runs_from(settings: Settings) -> Path | None:

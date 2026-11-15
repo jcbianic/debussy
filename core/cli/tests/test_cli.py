@@ -858,11 +858,11 @@ def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkey
     assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
 
 
-def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout(installed_verb, FakeStack):
+def test_installed_start_refuses_dev_and_update_apply_needs_a_running_debussy(installed_verb, FakeStack):
     r = installed_verb(FakeStack(), "start", "--dev")
     assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
     r = installed_verb(FakeStack(), "update", "apply")
-    assert r.exit_code == 1 and "installed, not checked out" in r.output
+    assert r.exit_code == 1 and "installed and does not run" in r.output
 
 
 # ---- creating an instance: `debussy instance init`, and `debussy start` where there is none

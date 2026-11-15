@@ -21,9 +21,10 @@ Three acts, one read:
                                 definition again: asked of the runtime (ADR 0064), whose cycle `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
                                 come back with the former one)
-    upkeep.update(caller)       ask the `debussy start` that runs to update Debussy, then restart on the new code, through the
-                                runtime (which refuses it to an installed Debussy). The Director's act
-                                alone (ADR 0015 D7): refused to every session, the instance's too
+    upkeep.update(caller, version)
+                                ask the `debussy start` that runs to update Debussy, then restart on the new code, through the
+                                runtime: a checkout by its commits, an installed Debussy to `version` (default: the last its channel
+                                offers). The Director's act alone (ADR 0015 D7): refused to every session, the instance's too
 
 How the cycle goes, and the files it is made of, is the runtime's.
 
@@ -183,12 +184,12 @@ class Upkeep:
         self._defined(i.folder)  # INVALID while the file does not read: fix it first
         return self._runtime.restart()
 
-    def update(self, caller: Caller = DIRECTOR) -> Restart:
+    def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
         i = self._need()
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur met Debussy à jour")
         self._defined(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
-        return self._runtime.update()
+        return self._runtime.update(version)
 
     def posts(self) -> list[AgentPost]:
         """The Instance Master's post in the definition Debussy runs with, each agent that holds it with its weight and its share, and

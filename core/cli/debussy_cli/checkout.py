@@ -3,11 +3,14 @@
     debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015), or, for a
                            dev instance, the commits of the checkout's branch it does not hold yet; the gateway answers the same
                            (`GET /instance/update`)
-    debussy update apply   the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
+    debussy update apply [--version V]
+                           the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
                            whose environment runs Debussy: the checkout's `core/`, `--locked`, or a dev instance's folder), the
                            console's dependencies and its build. While Debussy is up, it asks the `debussy start` that runs
-                           (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one pulls, syncs and builds the next
-                           console aside while it runs, then stops a second or so, switches, and runs again on the new code.
+                           (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one prepares the new code and builds
+                           the next console aside while it runs, then stops a second or so, switches, and runs again on the new code.
+                           An installed Debussy goes to `--version` of its channel (default: the last) by moving the pin of its
+                           instance, and pushes it once up: it updates while it runs, so `debussy start` comes first.
     debussy update         short for `debussy update apply`
     debussy test     the steps to pass before pushing, in order, the first failure stops the rest, in the tree of the repository it is run in.
                      The steps are the caller's board's (`[[test]]` in `boards/<id>.toml`: a session of a board's cards, or `--board ID`), else
@@ -142,14 +145,35 @@ def said(c: UpdateCheck) -> str:
 
 @update_app.command()
 @guarded
-def apply() -> None:
-    """Bring this checkout up to date: the code, the Python packages, the console's dependencies and its build."""
+def apply(
+    version: Annotated[
+        str | None, typer.Option(help="The version an installed Debussy goes to (default: the last of its channel).")
+    ] = None,
+) -> None:
+    """Bring Debussy up to date: a checkout's code, the Python packages, the console's dependencies and its build; an installed Debussy
+    moves to a version of its channel, its instance's pin with it."""
     s = Site.of(wiring.settings())
     if (pid := stack.running(s)) is not None:
         d = wiring.debussy()
-        asked = d.instance.update(caller_of(d))
-        typer.echo(f"update asked ({asked.asked_at}): the debussy start that runs (pid {pid}) pulls, syncs and restarts on the new code")
+        asked = d.instance.update(caller_of(d), version)
+        if s.home is None:
+            to = d.runtime.phase().target
+            typer.echo(
+                f"update to {to} asked ({asked.asked_at}): the debussy start that runs (pid {pid}) copies the ledger, moves the pin, "
+                "syncs and restarts on the new version"
+            )
+        else:
+            typer.echo(
+                f"update asked ({asked.asked_at}): the debussy start that runs (pid {pid}) pulls, syncs and restarts on the new code"
+            )
         return
+    if s.home is None:
+        typer.echo(
+            "UPDATE: this Debussy is installed and does not run: `debussy start` it, then `debussy update apply` moves its pin", err=True
+        )
+        raise typer.Exit(1)
+    if version:
+        raise invalid("BY_COMMITS", "ce Debussy tourne depuis un checkout : il se met à jour par ses commits, pas par une version")
     _run("UPDATE", s, update_steps(s))
     typer.echo("up to date; `debussy start` applies the ledger's migrations")
 

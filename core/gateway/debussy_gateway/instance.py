@@ -28,8 +28,12 @@ POST /instance/shortcuts/sessions {text, commands: [{id, label, page, keys}]}  a
                         text; 404 when Debussy runs bare
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
                         definition does not read, 404 when Debussy runs bare
-POST /instance/update   ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and run again on the new code
-                        (202); 409 for an installed Debussy (its update moves its pin), 404 when Debussy runs bare"""
+POST /instance/update {version}
+                        ask the `debussy start` that runs to update Debussy and run again on the new code (202): a checkout pulled and
+                        synced, an installed Debussy moved to `version` of its channel (default: the last), its pin rewritten and
+                        pushed; where it is, the cycle's stages, is `phase` of GET /instance/upkeep. No body is the default. 422 for a
+                        version the channel does not offer (and one asked of a checkout), 409 when the instance pins Debussy by no tag
+                        or there is nothing above the running version, 404 when Debussy runs bare"""
 
 from __future__ import annotations
 
@@ -51,6 +55,10 @@ SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'n
 
 class Say(BaseModel):
     text: str = ""  # may be empty: the brief is said anyway
+
+
+class Ask(BaseModel):
+    version: str | None = None  # the version an update reaches; None: the last the channel offers
 
 
 class Chosen(BaseModel):
@@ -109,7 +117,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.restart()
 
     @r.post("/update", response_model=Restart, status_code=202)
-    def update() -> Restart:
-        return bricks().instance.update()
+    def update(body: Ask | None = None) -> Restart:
+        return bricks().instance.update(version=body.version if body else None)
 
     return r
