@@ -15,13 +15,15 @@ instance's mode on this machine, and its restart and update asked of the `debuss
     update()              ask it to update Debussy and restart on the new code: its checkout pulled, or, installed, its pin moved to the
                           newest version its channel offers; REFUSED to an installed Debussy with no pin (NO_PIN), or up to date
                           (UP_TO_DATE)
-    repin(version=None)   the instance's pin moved to `version`, by default the newest version its channel offers (what an update of an
-                          installed Debussy does first, then `uv sync`), or back to where it was when a later step fails: before, after
+    repin(sync)           an installed Debussy's update: the instance's pin moved to the newest version its channel offers, then
+                          `sync` run (its packages, `uv sync`); whatever stops `sync`, the file is put back as it was and `sync` run
+                          again, so that the pin and the packages stay one truth (ADR 0064 D3): before, after
 
 Who may ask a restart or an update is the instance's to say: the runtime names no one (ADR 0064 D1, D7)."""
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -121,14 +123,22 @@ class Runtime:
             self._newest()
         return Restart(asked_at=self._cycle.ask("update"))
 
-    def repin(self, version: str | None = None) -> Repin:
+    def repin(self, sync: Callable[[], object]) -> Repin:
         if self._pyproject is None:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         text = self._pin_file()
         if (before := pinned(text)) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        after = version or self._newest()
+        after = self._newest()
         self._pyproject.write_text(repinned(text, after))
+        self._about = None  # the pin it says has moved
+        try:
+            sync()
+        except BaseException:  # a step that fails, an interrupt: the pin and the packages back where they were
+            self._pyproject.write_text(text)
+            with contextlib.suppress(Exception):
+                sync()
+            raise
         return Repin(before=before, after=after)
 
     def _pin_file(self) -> str:

@@ -11,7 +11,8 @@ instance's module):
     runtime.last()                          # the last check that answered, or None
     runtime.phase(); runtime.restart(); runtime.update()
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
-    runtime.repin(version=None)             # the instance's pin moved to the newest version its channel offers, or back
+    runtime.repin(sync)                     # the instance's pin moved to the newest version its channel offers, `sync` run; all undone
+                                            # if `sync` fails
     Cycle(folder)                           # the cycle's files, the half `debussy start` runs: take, fail, settle, phase
     runs_from(settings)                     # the checkout the instance runs from here, read from the ledger's file without migrating
                                             # it (any Debussy reads it): what `debussy` hands a dev instance's commands over to

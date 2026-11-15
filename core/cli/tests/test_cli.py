@@ -882,19 +882,21 @@ def pinned_on(world, monkeypatch, tmp_path, tag="0.0.0"):
     return tmp_path / "acme" / "pyproject.toml"
 
 
-def test_update_apply_on_an_installed_debussy_moves_its_pin_then_syncs_and_builds(world, monkeypatch, tmp_path, installed_verb, FakeStack):
+def test_update_apply_on_an_installed_debussy_moves_its_pin_then_syncs(world, monkeypatch, tmp_path, installed_verb, FakeStack):
     pin = pinned_on(world, monkeypatch, tmp_path)
     fake = FakeStack()
     r = installed_verb(fake, "update", "apply")
     assert r.exit_code == 0, r.output
     assert "the instance's pin moved from 0.0.0 to 0.1.0" in r.output and pin.read_text() == PINNED.format(tag="0.1.0")
-    assert fake.calls == [("run, to the terminal", ["sync", "install", "build"])]  # no checkout to pull
+    assert fake.calls == [("run, to the terminal", ["sync"])]  # no checkout to pull; the new code builds its own console at start
 
 
 def test_an_installed_update_that_fails_puts_the_pin_back(world, monkeypatch, tmp_path, installed_verb, FakeStack):
     pin = pinned_on(world, monkeypatch, tmp_path)
-    r = installed_verb(FakeStack(fail="sync failed (exit 1)"), "update", "apply")
-    assert r.exit_code == 1 and "the instance's pin is back on 0.0.0" in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
+    fake = FakeStack(fail="sync failed (exit 1)")
+    r = installed_verb(fake, "update", "apply")
+    assert r.exit_code == 1 and "back where they were" in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
+    assert fake.calls == [("run, to the terminal", ["sync"])] * 2  # synced again on the former pin
 
 
 def installed_update(tmp_path):
@@ -918,7 +920,7 @@ def test_an_installed_debussy_that_runs_moves_its_pin_syncs_and_runs_the_new_cod
         ("run, to the terminal", ["sync"])
     ]  # the new code builds its console
     assert fake.calls[-1] == ("down",) and pin.read_text() == PINNED.format(tag="0.1.0")
-    assert "the instance's pin moved from 0.0.0 to 0.1.0" in r.output
+    assert "update ready: from 0.0.0 to 0.1.0" in r.output
 
 
 def test_an_installed_update_that_fails_while_debussy_runs_puts_the_pin_back_and_stops_nothing(
@@ -928,14 +930,18 @@ def test_an_installed_update_that_fails_while_debussy_runs_puts_the_pin_back_and
     monkeypatch.setattr(wiring, "reexec", lambda: pytest.fail("no new code to run"))
     fake = FakeStack(waits=[installed_update(tmp_path), lambda until: None])
 
+    syncs = []
+
     def run(steps, logged=True):
         if not logged:
+            syncs.append([s.name for s in steps])
             raise stack.StartError("sync failed (exit 1)")
 
     fake.run = run
     r = installed_verb(fake, "start")
     assert r.exit_code == 0, r.output
-    assert "the pin is back on 0.0.0 and Debussy keeps running as it was" in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
+    assert "the pin and the packages are back where they were" in r.output and pin.read_text() == PINNED.format(tag="0.0.0")
+    assert syncs == [["sync"], ["sync"]]  # synced again on the former pin
     done = Cycle(tmp_path / "state").phase()
     assert (done.state, done.why) == ("failed", "sync failed (exit 1)")
 

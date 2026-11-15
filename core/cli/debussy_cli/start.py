@@ -131,21 +131,18 @@ def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, *, console: bool) -> b
 
 def _repinned(s: stack.Site, st: stack.Stack, cycle: Cycle) -> bool:
     """An installed Debussy's update (ADR 0064 D4): the instance's pin moved to the newest version its channel offers, its packages
-    synced; the new code stages and builds its own console once it runs. A step that fails puts the pin back and stops nothing."""
-    runtime = wiring.debussy().runtime
+    synced (`Runtime.repin`, which puts both back if the sync fails); the new code stages and builds its own console once it runs. A
+    failure stops nothing."""
+    typer.echo("updating: the instance's pin moved to the newest version its channel offers, its packages synced")
     try:
-        moved = runtime.repin()
+        moved = wiring.debussy().runtime.repin(lambda: st.run([checkout.sync_step(s)], logged=False))
     except DomainError as e:
         typer.echo(f"UPDATE: {e}; Debussy keeps running as it was", err=True)
         return _failed(cycle, e.why)
-    typer.echo(f"updating: the instance's pin moved from {moved.before} to {moved.after}, its packages synced")
-    try:
-        st.run([checkout.sync_step(s)], logged=False)
     except stack.StartError as e:
-        runtime.repin(moved.before)
-        typer.echo(f"UPDATE: {e}; the pin is back on {moved.before} and Debussy keeps running as it was", err=True)
+        typer.echo(f"UPDATE: {e}; the pin and the packages are back where they were and Debussy keeps running as it was", err=True)
         return _failed(cycle, str(e))
-    typer.echo("update ready: Debussy stops a moment and runs again on the new code")
+    typer.echo(f"update ready: from {moved.before} to {moved.after}, Debussy stops a moment and runs again on the new code")
     return True
 
 

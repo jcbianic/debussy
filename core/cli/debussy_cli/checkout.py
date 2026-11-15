@@ -64,10 +64,7 @@ def pull_steps(s: Site) -> list[Command]:
 
 
 def update_steps(s: Site) -> list[Command]:
-    """A checkout's update: pulled, synced, the console installed and built. Installed, the pin is moved first (`Runtime.repin`), then
-    the same without the pull."""
-    code = pull_steps(s) if s.home is not None else [sync_step(s)]
-    return [*code, stack.install_step(s), stack.build_step(s)]
+    return [*pull_steps(s), stack.install_step(s), stack.build_step(s)]
 
 
 @dataclass(frozen=True)
@@ -156,16 +153,13 @@ def apply() -> None:
         return
     if s.home is not None:
         _run("UPDATE", s, update_steps(s))
-    else:  # installed: the instance's pin moved, its packages synced, back where it was if a step fails
-        runtime = wiring.debussy().runtime
-        moved = runtime.repin()
-        typer.echo(f"the instance's pin moved from {moved.before} to {moved.after}")
+    else:  # installed: the pin moved and the packages synced, both back where they were if the sync fails (`Runtime.repin`)
         try:
-            _run("UPDATE", s, update_steps(s))
+            moved = wiring.debussy().runtime.repin(lambda: _run("UPDATE", s, [sync_step(s)]))
         except typer.Exit:
-            runtime.repin(moved.before)
-            typer.echo(f"the instance's pin is back on {moved.before}", err=True)
+            typer.echo("the instance's pin and its packages are back where they were", err=True)
             raise
+        typer.echo(f"the instance's pin moved from {moved.before} to {moved.after}; `debussy start` builds its console")
     typer.echo("up to date; `debussy start` applies the ledger's migrations")
 
 
