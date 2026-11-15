@@ -31,27 +31,12 @@ another brick, an extension):
     boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
-    rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`); the judgement
-                                                 # of its cycles is the module Cycle's (`debussy.cycle`, ADR 0065 D10), its posts the board's
-    rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
-    rules.cards.doing(facts, awaited, asked, Works(orchestrator_status="idle"), at=stamps, entered=t, now=now)    # what a card is doing
-                                                 # now (`Doing`: its activity, since when, late), by the cycle's end states and the board's
-                                                 # `[activity]` (`first`, `late`: the board's, not the cycle's; ADR 0023, 0024 D14)
+    rules = boards.rules("livraison")            # what is its own, its active definition read once (`Rules`): its name, its icon, its routines
+    rules.cards.orchestration("idea"); rules.cards.stage("review"); rules.cards.watch()    # (`Posts`) what its posts give: an orchestrator,
+                                                 # a stage master, a task master, each an agent drawn and its brief; `rules.lanes` for its lanes
     rules.routines                               # (`RoutineView`) the routines it declares: every, type, title, brief, when quota and places
-    Rules.none()                                 # the rules of a card on no board: no end state, the default weighing
-    rules.cards.admit(Facts(state="todo"), "doing")    # a card with these facts may enter `doing`, or the refusal says why
-    rules.cards.moves(facts); rules.cards.awaited(facts)    # each other state and why it may not enter it now; the decisions it awaits
-    rules.cards.type("idea"); rules.cards.type_of(facts)    # a card type ("" the first; none: refused); a card's (OFF once undeclared)
-    rules.cards.retype(facts, "idea"); rules.cards.retypes(facts)    # a type the card may take (its state on the new path), or why not
-    rules.cards.outcome("done"); rules.cards.on_path(facts)    # how a card at an end state finished; whether a card stands on its path
-    rules.cards.artifact(facts, "diff")          # a type of artifact the card's type declares, or refused
-    rules.cards.allow(facts, "framing", "go", "", director=True); rules.cards.allow_write(facts, "question", "session")
-    rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # the kinds it may write on its own; its orchestrator, briefed
-    rules.cards.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`, ADR 0024 D13)
-    rules.cards.waiting(facts); rules.cards.weighed    # the lines of its journal that wait for an answer; the kinds read to know it
-    rules.lanes                                  # (`CycleRules`, the same verbs) the cycle of its lanes, judging a lane on its facts, which gain the
-                                                 # states of its cards and of the lanes that land in it (`Facts.cards`, `.lanes`); `rules.lanes.type()`
-                                                 # is refused when the board declares no lane type (ADR 0024, D3)
+    cycles = boards.cycles("livraison")          # (`debussy.cycle.Cycles`) its cycles, read the same way: the module Cycle's judgement of its
+                                                 # cards and its lanes, what `build.py` hands Card and Lane as `cycle_for` (ADR 0065, D10)
     boards.workflow("livraison")                 # (`WorkflowText`) its states, whence each is entered, what it takes, its card types, in words
     boards.card_type("livraison", "idea")        # (`CardTypeText`) one card type in words ("" the first): artifacts, decisions, journal; both
                                                  # from the active definition alone, what an orchestrator is sent to read, not told
@@ -81,8 +66,7 @@ another brick, an extension):
 Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
-service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
-by), views.py (what crosses the interface).
+service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once, and its `cycles`), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations

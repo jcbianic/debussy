@@ -1,12 +1,13 @@
 """rules: a cycle's judgement read once, in the views that cross the module's interface (`CycleRules`): it judges a card or a lane on
 its facts (`model.Facts`) by its cycle (`judge.Cycle`: its states, its end states among them, its types) and weighs its activity by its
-board's `[activity]` and `[watch]` (the board's, not the cycle's: ADR 0024, D14). A card or a lane asks for them once, then judges as often
-as it needs on what was read."""
+board's `[activity]` and `[watch]` (the board's, not the cycle's: ADR 0024, D14). `Cycles` is what a board's file gives: the cycle of its
+cards, the cycle of its lanes and the columns of its cards' states. A card or a lane asks for them once, then judges as often as it
+needs on what was read."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import cached_property
 
 from debussy.cycle import judge
@@ -16,6 +17,7 @@ from debussy.cycle.views import (
     ArtifactTypeView,
     Asked,
     CardTypeView,
+    ColumnView,
     DecisionView,
     DemandedView,
     JournalKindView,
@@ -220,3 +222,36 @@ class CycleRules:
             known = ", ".join(y.id for y in t.artifacts) or "aucun"
             raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
         return ArtifactTypeView.of(a)
+
+
+@dataclass(frozen=True)
+class Cycles:
+    """What a board's file gives of its cycles, read once: `cards` judges a card on its facts, and weighs its activity by the board's
+    `[activity]` (`cards.doing`); `lanes` judges a lane on its facts by the cycle of its lanes (no state when the board declares none);
+    `columns` groups its cards' states for the console."""
+
+    columns: list[ColumnView]
+    cards: CycleRules
+    lanes: CycleRules
+
+    @classmethod
+    def of(
+        cls,
+        cards: judge.Cycle,
+        lanes: judge.Cycle,
+        columns: Sequence[d.Column] = (),
+        activity: d.Activity | None = None,
+        watch: d.Watch | None = None,
+    ) -> Cycles:
+        """The cycles of a board, its `activity` and its `watch` weighing both."""
+        return cls(
+            columns=[ColumnView.of(c) for c in columns],
+            cards=CycleRules(cards, activity, watch),
+            lanes=CycleRules(lanes, activity, watch),
+        )
+
+    @classmethod
+    def none(cls) -> Cycles:
+        """The cycles of a card on no board: no state, so no end state, and the default weighing of activity (`awaits` first, never
+        late)."""
+        return cls.of(judge.Cycle("", (), ""), judge.Cycle("", (), "", noun="lane"))

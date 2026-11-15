@@ -10,7 +10,7 @@ another brick, an extension):
     lanes.open(NewLane(id="tableau", board="self", title="Le tableau", destination="1.8.0"), caller)  # it lands in a lane of its board
     lanes.get("1.8.0"); lanes.list(board="self")    # a lane with its journal, its type and where it can go; the lanes not archived, newest first
                                                     # (of a board: with its lane types; `include_archived=True`: the archived ones too)
-    lanes.set_state("1.8.0", "building", caller)    # its board judges (`Boards.rules(board).lanes`) and says why it refuses; the journal signs it
+    lanes.set_state("1.8.0", "building", caller)    # its board judges (`cycle_for(board).lanes`) and says why it refuses; the journal signs it
     lanes.join("1.8.0", [12, 13], DIRECTOR)         # cards of its board join it, all or none; their orchestrators are told their branch
     lanes.join("1.9.0", [12], DIRECTOR, move=True)  # a card of another lane joins only moved: it leaves the other by the same act
     lanes.leave("1.8.0", [13], DIRECTOR)            # the Director's acts too; LaneRoster: the cards it holds now, who was told
@@ -30,9 +30,12 @@ another brick, an extension):
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.card import Cards
+from debussy.cycle import Cycles
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane.service import Lanes
@@ -41,10 +44,20 @@ from debussy.lane.views import LaneDetail, LaneLine, LaneListing, LaneRoster, La
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, boards: Boards, cards: Cards, agents: Assignments) -> Lanes:
-    """The brick on the ledger, its boards' rules read through the Board brick, the names of the sessions it shows through the Session
-    brick, its cards read and told through the Card brick, its orchestrators agents of the Agent brick. Its pass reads PAUSE."""
-    return Lanes(ledger, sessions, boards, cards, agents, paused=settings.paused)
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    sessions: Sessions,
+    boards: Boards,
+    cards: Cards,
+    agents: Assignments,
+    *,
+    cycle_for: Callable[[str], Cycles],
+) -> Lanes:
+    """The brick on the ledger, its boards read through the Board brick and their cycles through `cycle_for` (the composition root hands
+    `Boards.cycles`: ADR 0065, D10), the names of the sessions it shows through the Session brick, its cards read and told through the
+    Card brick, its orchestrators agents of the Agent brick. Its pass reads PAUSE."""
+    return Lanes(ledger, sessions, boards, cards, agents, cycle_for=cycle_for, paused=settings.paused)
 
 
 __all__ = [

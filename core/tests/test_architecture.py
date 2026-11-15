@@ -430,7 +430,10 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (64, 36),
+    "board": (
+        64,
+        37,
+    ),  # + cycles: what build.py hands Card and Lane as `cycle_for`, so that they judge without naming Board (ADR 0065, D10)
     "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),
