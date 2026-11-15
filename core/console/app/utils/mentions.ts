@@ -25,13 +25,14 @@ export function mentioned(text: string, start: number, caret: number, insert: st
   return { text: `${text.slice(0, start)}${insert}${gap}${after}`, caret: start + insert.length + 1 };
 }
 
-/** The agents that match what was typed (by id or by name), each as « Name · id »; the id is what the message gets. */
+/** The agents that match what was typed (by id or by name), each as « Name · id »; the message gets « agent Name (id: id) », or
+ * « agent id » for one with no name. */
 export function agentMentions(agents: { id: string; name: string }[], query: string, max = 8): Mention[] {
   const q = query.toLowerCase();
   return agents
     .filter((a) => a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q))
     .slice(0, max)
-    .map((a) => ({ id: a.id, label: a.name ? `${a.name} · ${a.id}` : a.id, insert: a.id }));
+    .map((a) => ({ id: a.id, label: a.name ? `${a.name} · ${a.id}` : a.id, insert: a.name ? `agent ${a.name} (id: ${a.id})` : `agent ${a.id}` }));
 }
 
 /** The cards, each as « Title · carte 7 »; the message gets « carte 7 » (a bare number could be any number). */

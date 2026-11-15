@@ -22,6 +22,8 @@ const source = inject(MENTIONS, null);
 const area = ref<HTMLTextAreaElement | null>(null);   // the text area, known by the events it sends
 const mention = ref<{ trigger: MentionTrigger; start: number; caret: number } | null>(null);
 const items = ref<Mention[]>([]);
+const under = ref({ left: 0, top: 0 });   // where the list opens: under the word being typed, in the field
+const field = ref<HTMLElement | null>(null);
 const at = ref(0);   // the suggestion the keys are on
 let asked = 0;   // an answer that comes after a newer question is dropped
 const close = () => { asked++; mention.value = null; items.value = []; };
@@ -35,6 +37,11 @@ const look = async (e: Event) => {
   mention.value = { trigger: found.trigger, start: found.start, caret: found.start + found.query.length + 1 };
   items.value = list;
   at.value = 0;
+  if (field.value) {
+    const box = area.value.getBoundingClientRect(); const around = field.value.getBoundingClientRect();
+    const word = caretPoint(area.value, found.start);
+    under.value = { left: Math.max(0, Math.min(box.left - around.left + word.left, around.width - 352)), top: box.top - around.top + word.top + word.height };
+  }
 };
 const choose = async (m: Mention) => {
   const el = area.value; const open = mention.value;
@@ -72,9 +79,9 @@ const onKeydown = (e: KeyboardEvent) => {
         <UButton size="xs" color="neutral" variant="link" icon="i-lucide-x" :aria-label="`Retirer ${f.name}`" data-test="chip-remove" @click="files = files.filter((_, j) => j !== i)" />
       </BasePill>
     </div>
-    <div class="field-wide composer__field">
+    <div ref="field" class="field-wide composer__field">
       <UTextarea v-model="text" class="field-wide composer__area" autoresize :maxrows="8" :rows="rows" :placeholder="placeholder" :aria-describedby="fine ? hint : undefined" :aria-keyshortcuts="fine ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
-      <ul v-if="items.length" class="composer__mentions" role="listbox" data-test="mentions">
+      <ul v-if="items.length" class="composer__mentions" role="listbox" :style="{ left: `${under.left}px`, top: `${under.top}px` }" data-test="mentions">
         <li v-for="(m, i) in items" :key="m.id" role="option" :aria-selected="i === at" :data-active="i === at || undefined" data-test="mention" @mousedown.prevent="choose(m)">{{ m.label }}</li>
       </ul>
     </div>
