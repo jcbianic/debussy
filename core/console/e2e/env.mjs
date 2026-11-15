@@ -1,3 +1,5 @@
+import { createServer } from "node:net";
+
 // The environment the e2e hands to `debussy start`: the shell's, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`).
 export function cleanEnv(shell) {
   return Object.fromEntries(Object.entries(shell).filter(([name]) => !name.startsWith("DEBUSSY_") && name !== "VIRTUAL_ENV"));
@@ -6,4 +8,38 @@ export function cleanEnv(shell) {
 // The key the console's `meta` shortcuts answer to in the browser the e2e drives: ⌘ on macOS, Ctrl elsewhere.
 export function metaKey(platform = process.platform) {
   return platform === "darwin" ? "Meta" : "Control";
+}
+
+/** Whether nothing listens on `port` of the loopback. */
+export function isFree(port) {
+  return new Promise((resolve) => {
+    const server = createServer().once("error", () => resolve(false)).once("listening", () => server.close(() => resolve(true)));
+    server.listen(port, "127.0.0.1");
+  });
+}
+
+/** A port nothing listens on, given by the system. */
+export function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer().once("error", reject).once("listening", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+    server.listen(0, "127.0.0.1");
+  });
+}
+
+/**
+ * The gateway's and the console's ports of an e2e: those the environment names (`<prefix>_GATEWAY_PORT`, `<prefix>_CONSOLE_PORT`),
+ * which must be free, else free ones. Another run on the machine may hold the fixed ports: its servers would answer for ours.
+ */
+export async function e2ePorts(prefix, shell = process.env) {
+  const named = { gateway: shell[`${prefix}_GATEWAY_PORT`], console: shell[`${prefix}_CONSOLE_PORT`] };
+  const ports = {};
+  for (const [which, value] of Object.entries(named)) {
+    if (value === undefined) { ports[which] = await freePort(); continue; }
+    ports[which] = Number(value);
+    if (!(await isFree(ports[which]))) throw new Error(`the ${which} port ${value} (${prefix}_${which.toUpperCase()}_PORT) is already in use: another run holds it`);
+  }
+  return ports;
 }
