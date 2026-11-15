@@ -3122,7 +3122,7 @@ test("the Director converses with an agent from its page: a message and its answ
   await panel.locator("[data-test=talk]").fill("Que sais-tu de nos agents ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Que sais-tu de nos agents ?").first().waitFor();
-  await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
+  await panel.locator("[data-test=chat]").getByText("Réponse à :").first().waitFor();   // the fake claude's answer (what it said on the way folds once its run ends)
   await shot("3-message-et-reponse.png");
   const pick = panel.locator("[data-test=talk-pick]");
   await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
@@ -3169,7 +3169,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   await panel.locator("[data-test=talk]").fill("Où en sont tes états ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
-  await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
+  await panel.locator("[data-test=chat]").getByText("Réponse à :").first().waitFor();   // the fake claude's answer (what it said on the way folds once its run ends)
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   // the head, from the rail, opens the master's own panel
