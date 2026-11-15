@@ -1,10 +1,11 @@
-# ADR 0064 — Le board au-dessus de la carte : la carte est une fiche libre, le board juge après coup et fait le contrôle aérien
+# ADR 0065 — Le board au-dessus de la carte : la carte est une fiche libre, le board juge après coup et fait le contrôle aérien
 
-**Statut** : proposé (2026-11-14), en attente de la confirmation du Directeur. Vient d'une revue de la brique Board comme module
+**Statut** : accepté (2026-11-15), le Directeur l'ayant confirmé et lancé en tranches. Vient d'une revue de la brique Board comme module
 profond : son cœur, le règlement, est profond, mais il est entouré d'une couronne large et peu profonde (des réglages verbe par verbe,
 GitHub pour le compte de Card, une question d'activité à neuf paramètres). Suit l'extraction du journal (ADR 0062) et celle de git
 (ADR 0063), qui la préparent. Renverse l'ordre de Card et de Board (ADR 0016) ; amende les ADR 0017, 0021, 0022, 0023, 0029, 0030,
-0034, 0036, 0040, 0046, 0056, 0059, 0062 (D7) et 0063 (D3). Les lanes (ADR 0024) restent hors de
+0034, 0036, 0040, 0046, 0056, 0059, 0062 (D7) et 0063 (D3) ; reprend une option qu'il écartait d'abord, l'objet de transition, comme
+étape (D10). Les lanes (ADR 0024) restent hors de
 cette décision : le concept sera retravaillé à part.
 
 ## Le contexte
@@ -58,11 +59,36 @@ de son concept, l'instance quand elle aura des lignes à elle.
 **D8. Board ne nomme plus le module Git.** Le diff est déjà au module Git (ADR 0063). Ce que Board y lisait encore le quitte : l'état
 d'une pull request est celui d'un lien de carte, que Card lit au module Git ; l'armement depuis une issue (ADR 0029) crée une carte
 par le même chemin que la console, et le board ne sait pas d'où vient une carte. L'armement sera une extension (ADR 0057) dès que le
-core aura les prises qu'elle demande (ADR 0063, D4) ; d'ici là, ses groupes d'issues et sa lecture de GitHub sortent de Board. Où
-est un clone et où travaille un agent sont l'affaire de l'agent : le board ne le dit plus.
+core aura les prises qu'elle demande (ADR 0063, D4) ; d'ici là, le board garde ses groupes d'issues (des réglages de la machine) et
+Card lit GitHub au module Git. Le dossier où travaille un agent est l'affaire de l'agent ; le board dit encore où est le clone de
+chacun de ses dépôts, le seul endroit où Debussy lit le diff d'une carte (ADR 0063, D3).
 
 **D9. Un seul agent par board : son Board Master.** L'auteur (`board-author`, ADR 0017, 0032) disparaît. L'Instance Master initie un
 board ; son Board Master écrit son fichier, le tient, et agit sur le board dans son ensemble.
+
+**D10. Le règlement est un module, Cycle, sous Card.** Les états d'un cycle, leur ordre, leurs colonnes, les états de fin et leur
+issue, les chemins des types, les conditions et leur jugement, la pondération de l'activité : un module pur du domaine
+(`debussy.cycle`), comme Artefact et Journal, qui ne nomme aucune brique ; ses mots sont ceux du fichier d'un board. Board le lit dans
+son fichier (la grammaire reste à Board), et la lane, dont le cycle a la même grammaire, le partage. Il sert la transition : tant que
+Card juge encore, elle lit le cycle de son board par une fonction que `build.py` lui passe (`cycle_for(board)`, comme `terms_for`
+pour la Queue), sans nommer Board ; c'est ce qui permet de renverser l'ordre (D1) avant que la carte soit libre (D2). Nommé Cycle et
+non State : un **état** est le mot où se trouve une carte ; le module tient l'ensemble des états et ce qu'il faut pour aller de l'un
+à l'autre.
+
+## L'ordre des tranches
+
+Chaque tranche est une pull request à part, sous les 800 lignes, contre `next`.
+
+1. **D7** : le journal du board rejoint le module Journal.
+2. **D8, et Session (D5)** : Board ne nomme plus ni le module Git ni Session.
+3. **D9** : un seul agent par board ; l'Instance Master initie un board.
+4. **D6** : le Directeur décide (le `by` d'une décision retiré, la restriction injectée au rôle, le geste « déplacer » retiré).
+5. **D10** : le module Cycle extrait de Board ; Card et Lane le lisent par `build.py`.
+6. **D1** : le renversement, Card ne nomme plus Board ; les contrats d'import suivent.
+7. **D5** : la passe de Card passe à Board, le contrôle aérien.
+8. **D2, D3, D4** : la carte libre, jugée après coup ; l'égarée et son agent.
+
+Les tranches 1 à 5 sont indépendantes ; 6 suit 5, 7 suit 6, 8 suit 7.
 
 ## Ce qui reste ouvert
 
@@ -73,17 +99,14 @@ board ; son Board Master écrit son fichier, le tient, et agit sur le board dans
   après coup un dépôt d'un type qu'il ne déclare pas, ou pas sous cette forme ?
 - **La page d'une carte.** Elle montre ce que le board en pense (ses déplacements possibles, les étapes d'une demande, les types
   qu'elle peut prendre) : Board offre cette lecture, et la console la lit à côté de celle de Card.
-- **Où vit l'armement d'ici à son extension.**
 - **Ce que devient le rythme verbe par verbe** (capacité, pauses, presets, part de la file) : une seule lecture et une seule écriture,
   et la part de la file rendue à la Queue.
-- **L'ordre des tranches** : chaque décision est une pull request à part, sous les 800 lignes. D7, D8 et D9 se font sans renverser
-  rien ; puis la passe de Card passe à Board (D5), puis la carte libre (D2, D3, D4), et le renversement (D1) en dernier, quand Card
-  ne demande plus rien à Board.
 
 ## Options écartées
 
-- **Un objet de transition sous Card, le type de carte résolu, que la carte consulte avant d'écrire.** Il garde la carte dépendante
-  du règlement et un refus qui n'a jamais rien empêché ; la carte libre jugée après coup le rend inutile.
+- **Un objet de transition sous Card, que la carte consulte avant d'écrire, comme état final.** Il garderait la carte dépendante du
+  règlement et un refus qui n'a jamais rien empêché ; la carte libre jugée après coup le rend inutile à la fin. Il reste une étape de
+  la transition (D10), qui permet de renverser l'ordre avant de libérer la carte.
 - **Une fonction « puis-je démarrer ? » passée à Card par `build.py`**, comme pour la Queue. Le rythme vit dans le board : c'est au
   board de l'appliquer.
 - **Interdire une option précise d'une décision dans le rôle de l'agent.** Les permissions de Claude Code filtrent les commandes par

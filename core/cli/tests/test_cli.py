@@ -5,11 +5,11 @@ import sys
 
 import pytest
 
-from debussy.instance import Cycle, UpdateCheck
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_version, read
 from debussy.kernel.settings import Settings
+from debussy.runtime import Cycle, UpdateCheck
 from debussy.session import Start, Tell
 from debussy_cli import common, stack, wiring
 from debussy_cli.checkout import said

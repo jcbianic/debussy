@@ -82,7 +82,8 @@ def dev(
 ) -> None:
     """Run this instance on this machine as a dev instance, from a checkout of Debussy, or in production with --off."""
     d = wiring.debussy(wiring.settings())
-    typer.echo(mode(d.instance.set_dev(not off, caller_of(d), checkout=checkout)))
+    d.runtime.set_dev(not off, caller_of(d), checkout=checkout)
+    typer.echo(mode(d.instance.about()))
 
 
 def mode(a: About) -> str:
@@ -123,7 +124,7 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
             )
     made = define(folder, name, product, s, dev=bool(dev))
     if dev:  # a dev instance on this machine: said to its ledger, where `debussy start` will find it
-        wiring.debussy(Settings.from_env({**s.env, "DEBUSSY_INSTANCE": str(made.instance.folder)})).instance.set_dev(True)
+        wiring.debussy(Settings.from_env({**s.env, "DEBUSSY_INSTANCE": str(made.instance.folder)})).runtime.set_dev(True)
     return made
 
 

@@ -3,14 +3,14 @@ through a file of its state that `debussy start` watches."""
 
 import pytest
 
-from debussy import instance
-from debussy.instance import Cycle
+from debussy import instance, runtime
 from debussy.instance.upkeep import MASTER, ROLE, VERIFY, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.text import TITLE_MAX
+from debussy.runtime import Cycle
 from debussy.session import Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
@@ -22,7 +22,15 @@ def kept(world, tmp_path):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
-    return Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state", clock=lambda: "2026-11-08T12:00:00Z")
+    return upkept(world, folder, tmp_path, clock=lambda: "2026-11-08T12:00:00Z")
+
+
+def upkept(world, folder, tmp_path, clock=None, **kw):
+    """The instance's upkeep for the instance defined in `folder`, on a runtime that runs from a checkout (it may be updated), its folder
+    `tmp_path/state`."""
+    s = Settings(home=tmp_path / "debussy", runtime=tmp_path / "state", instance=read(folder))
+    here = runtime.wire(world.ledger, s, **({"clock": clock} if clock else {}))
+    return Upkeep(world.sessions, world.assignments, s.instance, here, s.runtime, **kw)
 
 
 def prompts(world):
@@ -75,7 +83,7 @@ def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_n
     folder = tmp_path / "long"
     folder.mkdir()
     (folder / FILE).write_text(TOML.replace('"Démo"', '"' + "D" * 200 + '"'))
-    Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state").start("")
+    upkept(world, folder, tmp_path).start("")
     [s] = world.sessions.list().sessions
     assert s.title.startswith("L'instance DDD") and len(s.title) == TITLE_MAX
 
@@ -143,12 +151,8 @@ def test_a_restart_is_refused_to_another_session_and_while_the_definition_does_n
 
 def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
-    u = instance.wire(
-        world.ledger,
-        Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")}),
-        world.sessions,
-        world.assignments,
-    )
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
+    u = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s))
     assert u.restart().asked_at and Cycle(tmp_path / "st").phase().state == "asked"
 
 
@@ -168,9 +172,8 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
-    installed = instance.wire(
-        world.ledger, Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), world.sessions, world.assignments
-    )
+    s = Settings(home=None, runtime=tmp_path / "state", instance=read(folder))
+    installed = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s))
     with pytest.raises(DomainError) as e:
         installed.update()
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "INSTALLED") and installed.state().phase.state == "nothing"
@@ -185,7 +188,7 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
 def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
     settings = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
-    k = instance.wire(world.ledger, settings, world.sessions, world.assignments)
+    k = instance.wire(settings, world.sessions, world.assignments, world.runtime_for(settings))
     assert k.state().paused is False
     (tmp_path / "st").mkdir()
     (tmp_path / "st" / "PAUSE").write_text("")
@@ -196,7 +199,7 @@ def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept)
     told = kept.verify()
     assert told.outcome == "started" and world.sessions.get(told.session).session.title == VERIFY_TOPIC[:TITLE_MAX]
     (prompt,) = prompts(world)
-    assert prompt.startswith(brief(kept._instance, kept._runtime)) and VERIFY in prompt
+    assert prompt.startswith(brief(kept._instance, kept._folder)) and VERIFY in prompt
     assert "debussy board list" in VERIFY and "debussy card awaiting" in VERIFY
 
 
@@ -214,7 +217,7 @@ def defined(world, tmp_path, master, chance=None):
         (agents / f"{id}.toml").write_text('function = "instance-master"\n')
     (agents / "faure.toml").write_text('model = "opus"\n')
     kw = {"chance": chance} if chance else {}
-    return Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state", **kw)
+    return upkept(world, folder, tmp_path, **kw)
 
 
 def test_the_master_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_agent(world, tmp_path):
@@ -274,7 +277,7 @@ def archived(world, tmp_path, agent):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     (agents / "nadia.toml").write_text('model = "opus"\n')
-    return Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state")
+    return upkept(world, folder, tmp_path)
 
 
 def test_an_archivist_the_instance_does_not_declare_does_not_read_for_it_would_never_be_told(world, tmp_path):

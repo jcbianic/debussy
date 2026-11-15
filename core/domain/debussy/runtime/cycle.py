@@ -1,8 +1,8 @@
-"""cycle: the restart and update cycle of `debussy start`, one module that owns its three files (ADR 0015) and their order. Nothing
+"""cycle: the runtime's restart and update cycle, run by `debussy start`, one file that owns its three files (ADR 0015, 0064) and their order. Nothing
 else names them. Its interface, the verbs of both halves and one read:
 
     cycle = Cycle(runtime)
-    cycle.ask("restart" | "update")   the instance asks the `debussy start` that runs: `<runtime>/RESTART` or `<runtime>/UPDATE`, holding
+    cycle.ask("restart" | "update")   the runtime asks the `debussy start` that runs: `<runtime>/RESTART` or `<runtime>/UPDATE`, holding
                                       the time it was asked
     cycle.take()                      `debussy start` takes what is asked (an update before a restart): the record `<runtime>/RESTARTED`
                                       is opened and the request removed, in that order, so that the phase never falls to nothing between
@@ -30,9 +30,9 @@ from debussy.kernel.clock import now
 from debussy.kernel.views import View
 
 Kind = Literal["restart", "update"]
-RESTART = "RESTART"  # in the instance's state: a restart asked
-UPDATE = "UPDATE"  # in the instance's state: an update asked
-RESTARTED = "RESTARTED"  # in the instance's state: how the cycle taken goes, written as it goes
+RESTART = "RESTART"  # in the runtime's folder: a restart asked
+UPDATE = "UPDATE"  # in the runtime's folder: an update asked
+RESTARTED = "RESTARTED"  # in the runtime's folder: how the cycle taken goes, written as it goes
 
 
 class Phase(View):

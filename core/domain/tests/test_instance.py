@@ -219,21 +219,21 @@ def test_an_instance_runs_in_production_until_the_director_says_dev_from_a_check
     settings = Settings(home=src, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme")))
     k = world.keeper(settings)
     assert k.about().dev is None
-    assert k.set_dev(True).dev == src and k.about().dev == src  # by default, the checkout this Debussy runs from
-    again = world.keeper(settings)  # another process on the same ledger (the CLI, the gateway): it reads the mode as it is now
+    assert world.runtime_for(settings).set_dev(True).dev == src and k.about().dev == src  # by default, the checkout this Debussy runs from
+    again = world.runtime_for(settings)  # another process on the same ledger (the CLI, the gateway): it reads the mode as it is now
     assert again.about().dev == src
     assert again.set_dev(True, checkout=other / "core" / "..").dev == other  # another checkout, kept as an absolute path
     assert again.set_dev(False).dev is None and k.about().dev is None
 
 
 def test_the_mode_is_the_director_s_alone_and_needs_a_checkout_of_debussy(world, tmp_path):
-    installed = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme"))))
+    installed = world.runtime_for(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme"))))
     src = a_checkout(tmp_path / "src")
     for asked, kind, code in [
         (lambda: installed.set_dev(True, Caller("session", "id-0001"), checkout=src), Kind.REFUSED, "DIRECTOR_ONLY"),
         (lambda: installed.set_dev(True), Kind.NOT_FOUND, "NO_CHECKOUT"),  # installed, it runs from none: name one
         (lambda: installed.set_dev(True, checkout=tmp_path / "acme"), Kind.INVALID, "BAD_CHECKOUT"),
-        (lambda: world.instance.set_dev(True, checkout=src), Kind.NOT_FOUND, "NO_INSTANCE"),
+        (lambda: world.debussy.runtime.set_dev(True, checkout=src), Kind.NOT_FOUND, "NO_INSTANCE"),
     ]:
         with pytest.raises(DomainError) as e:
             asked()
@@ -243,24 +243,24 @@ def test_the_mode_is_the_director_s_alone_and_needs_a_checkout_of_debussy(world,
 
 
 def test_any_debussy_reads_the_checkout_from_the_ledger_s_file_without_migrating_it(tmp_path):
-    from debussy import instance
+    from debussy import runtime
     from debussy.build import build
 
     src = a_checkout(tmp_path / "src")
     settings = Settings(home=src, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme")))
-    assert instance.runs_from(settings) is None  # no ledger yet: production
-    build(settings).instance.set_dev(True)
-    assert instance.runs_from(settings) == src
+    assert runtime.runs_from(settings) is None  # no ledger yet: production
+    build(settings).runtime.set_dev(True)
+    assert runtime.runs_from(settings) == src
     db = sqlite3.connect(settings.ledger)
     db.execute("PRAGMA user_version = 999")  # a ledger a newer Debussy migrated: this one would not open it, and reads the mode
     db.commit()
     db.close()
-    assert instance.runs_from(settings) == src
-    assert instance.runs_from(Settings(home=src, runtime=tmp_path / "st")) is None  # bare: no instance, no mode
+    assert runtime.runs_from(settings) == src
+    assert runtime.runs_from(Settings(home=src, runtime=tmp_path / "st")) is None  # bare: no instance, no mode
     old = Settings(home=src, runtime=tmp_path / "old", instance=settings.instance)
     old.runtime.mkdir()
     sqlite3.connect(old.ledger).close()  # a ledger without the mode's table (a Debussy before it): production
-    assert instance.runs_from(old) is None
+    assert runtime.runs_from(old) is None
 
 
 def test_the_priority_is_optional_and_orders_nothing_by_default(tmp_path):

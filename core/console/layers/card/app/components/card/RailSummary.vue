@@ -1,0 +1,33 @@
+<script setup lang="ts">
+// The head of a card's rail, what a glance asks: what it is doing or awaiting (with the gesture that answers it, when the Director is
+// the one awaited, or a pull request waits to be opened), where it is on its course, and what it cost. The brick computed all of it.
+import type { CardDetail, CardLinkState } from "../../utils/cards";
+
+const props = defineProps<{ detail: CardDetail; links: Readonly<Record<number, CardLinkState>>; now: number }>();
+const emit = defineEmits<{ open: [tab: string] }>();
+const activity = computed(() => tileActivity(props.detail.activity.word));
+const title = computed(() => activity.value.label || props.detail.card.state);
+const sub = computed(() => tileAwaitedText(props.detail) || props.detail.activity.progress);
+const action = computed(() => cardRailAction(props.detail, props.links));
+const course = computed(() => cardRailCourse(props.detail.course));
+const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
+</script>
+
+<template>
+  <section class="rail-summary" :data-word="detail.activity.word" aria-label="Où en est la carte" data-test="rail-summary">
+    <p class="rail-summary__title" data-test="rail-activity">
+      <UIcon :name="activity.icon" class="icon-s" /><b>{{ title }}</b>
+      <small v-if="detail.activity.since">{{ tileSince(detail.activity, now) }}</small>
+    </p>
+    <p v-if="sub" class="rail-summary__sub" data-test="rail-sub">{{ sub }}</p>
+    <template v-if="action">
+      <a v-if="action.href" :href="action.href" target="_blank" rel="noopener noreferrer" class="rail-summary__go" data-test="rail-action">{{ action.label }} <UIcon name="i-lucide-external-link" /></a>
+      <UButton v-else size="sm" color="primary" :label="action.label" data-test="rail-action" @click="emit('open', action.tab!)" />
+    </template>
+    <div v-if="course" class="rail-summary__course" data-test="rail-course">
+      <span class="rail-steps" aria-hidden="true"><i v-for="s in steps" :key="s.state" :data-status="s.status" /></span>
+      <span><b>{{ course.label }}</b> <small class="num">étape {{ course.at }}/{{ course.of }}</small></span>
+    </div>
+    <p class="rail-summary__cost"><small>Coût</small><b class="num" data-test="rail-total">{{ usd(detail.activity.cost_usd) }}</b></p>
+  </section>
+</template>

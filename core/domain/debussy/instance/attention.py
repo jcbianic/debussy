@@ -29,8 +29,7 @@ from debussy.kernel.views import View
 
 if TYPE_CHECKING:
     from debussy.agent import Unfilled
-    from debussy.instance.cycle import Phase
-    from debussy.instance.update import UpdateCheck
+    from debussy.runtime import Phase, UpdateCheck
     from debussy.session import SessionView
 
 # the fields of the definition a restart applies: `[instance]`'s, and `ports`, which `[ports]` writes; `folder` is where it was found

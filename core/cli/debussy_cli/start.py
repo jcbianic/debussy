@@ -29,10 +29,11 @@ from typing import Annotated
 import typer
 
 from debussy.build import LedgerState, init_ledger
-from debussy.instance import Cycle, entries, inside_checkout
+from debussy.instance import entries, inside_checkout
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
+from debussy.runtime import Cycle
 from debussy_cli import checkout, instance, preflight, stack, wiring
 from debussy_cli.common import guarded
 

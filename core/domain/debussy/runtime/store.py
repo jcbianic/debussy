@@ -1,7 +1,8 @@
-"""store: the instance's one table in Debussy's ledger (`debussy.schema`): its mode on this machine, dev or production. The
+"""store: the runtime's one table in Debussy's ledger (`debussy.schema`): the instance's mode on this machine, dev or production (the
+dev mode goes, ADR 0064 D2; the table keeps its name, `instance_mode`). The
 definition does not say it: `debussy.toml` is the repository's, the same for everyone who runs the instance, while the mode is each
 machine's (the Director runs it as a dev instance, from a clone of Debussy; the others run it in production, pinned to a tag). One
-row, the checkout of Debussy it runs from here, or none: production. It writes only its own table, `instance_mode`; `Keeper` holds
+row, the checkout of Debussy it runs from here, or none: production. It writes only its own table, `instance_mode`; `Runtime` holds
 the ledger's lock around it.
 
     store.runs_from()             the checkout the instance runs from on this machine, or None
@@ -17,14 +18,14 @@ from pathlib import Path
 
 from debussy.kernel.sqlite import Ledger
 
-# The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
+# The runtime's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
 # new constant here and a new entry at the end of that tuple, never an edit of an old one.
 SCHEMA_V1 = """
     CREATE TABLE instance_mode (id INTEGER PRIMARY KEY CHECK (id = 1), checkout TEXT NOT NULL);
 """
 
 
-class InstanceStore:
+class RuntimeStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
         self._db = ledger.db

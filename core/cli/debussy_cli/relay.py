@@ -1,7 +1,7 @@
 """relay: every `debussy` command for an instance runs the Debussy that instance runs on this machine, whichever `debussy` it was
 started with. `main` calls `handover` before anything else.
 
-- A dev instance (`debussy instance dev`) runs Debussy from the checkout its ledger names (`debussy.instance.runs_from`): the
+- A dev instance (`debussy instance dev`) runs Debussy from the checkout its ledger names (`debussy.runtime.runs_from`): the
   command goes there (`uv run --project <checkout>/core debussy <argv>`, with DEBUSSY_HOME, DEBUSSY_INSTANCE and DEBUSSY_RUNTIME
   set so that it runs for the same instance and state), unless it already runs that checkout's code.
 - Otherwise an installed Debussy (no checkout: the `debussy` that install.sh puts on the PATH) hands the command to the version the
@@ -22,9 +22,9 @@ from pathlib import Path
 
 import typer
 
-from debussy.instance import runs_from
 from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings, checkout
+from debussy.runtime import runs_from
 from debussy_cli import wiring
 
 Exec = Callable[[str, list[str], dict[str, str]], object]

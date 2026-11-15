@@ -131,6 +131,12 @@ class CardSay(BaseModel):
     files: list[Upload] = []
 
 
+class CardTalk(BaseModel):
+    text: str
+    conversation: str = ""
+    new: bool = False
+
+
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/cards", tags=["cards"])
 
@@ -282,6 +288,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/orchestrator", response_model=Told)
     def tell_card_orchestrator(id: str, body: CardSay) -> Told:
         return bricks().cards.tell(id, body.text, DIRECTOR, [f.attachment() for f in body.files])
+
+    @r.post("/{id}/agents/{agent}/conversations", response_model=Told, status_code=201)
+    def talk_about_card(id: str, agent: str, body: CardTalk) -> Told:
+        return bricks().cards.converse(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
 
     @r.post("/{id}/relaunch", response_model=Told)
     def relaunch_card(id: str) -> Told:

@@ -118,6 +118,7 @@ from debussy.card.views import (
     AwaitingCards,
     BoardStats,
     CardActivity,
+    CardAgent,
     CardChange,
     CardColumn,
     CardCost,
@@ -886,6 +887,7 @@ class Cards:
             since=j.since(journal),
             groups=j.groups(journal, held, w, names, awaited),
             waited=j.waited(journal, w),
+            agents=self._intervened(c.id, journal),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
         )
 
@@ -1244,6 +1246,15 @@ class Cards:
                 board = ""
         return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
 
+    def converse(self, key: str, agent: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
+        """The Director's message to the agent `agent`, in one of their conversations (ADR 0050), the card in its context: the message
+        opens with where the card is read (data and a pointer, no order: ADR 0017, A12). The Director's act alone (the agent's own refusal
+        says so); NOT_FOUND when the card is none."""
+        with self._lock:
+            c = self._need(key)
+        about = f"À propos de la carte {c.id} « {c.title} » : debussy card show --id {c.id}"
+        return self._agents.converse(agent, f"{about}\n\n{text}", caller, conversation=conversation, new=new)
+
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand),
         of the delegations below its orchestrator and of their sub-sessions (`Sessions.tree`); and, replayed line after line, the
@@ -1329,6 +1340,38 @@ class Cards:
             level = [a.key for a in found]
             owners += level
         return _Reach(spends, sessions, owners)
+
+    def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
+        """The agents that intervened on a card (`model.workers`): those that work for it (its orchestrator's assignments, the delegations
+        below them) and those whose session wrote a line of its journal (a master, an archivist). A session of no agent is none."""
+        seen = {s.id: s for s in self._reach(card).sessions}
+        for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
+            try:
+                seen[ref] = self._sessions.get(ref).session
+            except DomainError:
+                continue  # a session the ledger no longer knows
+        served, persona = [], {}
+        for s in seen.values():
+            if s.owner not in persona:
+                try:
+                    persona[s.owner] = self._agents.persona(s.owner)
+                except DomainError:
+                    persona[s.owner] = None
+            if (p := persona[s.owner]) is not None:
+                served.append(d.Served(p.id, s.id, s.status, s.started_at))
+        by = {p.id: p for p in persona.values() if p is not None}
+        return [
+            CardAgent(
+                id=w.agent,
+                name=by[w.agent].name,
+                has_face=by[w.agent].has_face,
+                function_name=by[w.agent].function_name,
+                session=w.session,
+                status=w.status,
+                interventions=w.interventions,
+            )
+            for w in d.workers(served)
+        ]
 
     def _told(self, c: CardEntry, owned: Sequence[SessionView]) -> Timeline:
         """The card's timeline, told from the sessions that work for it."""

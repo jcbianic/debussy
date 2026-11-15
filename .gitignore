@@ -8,6 +8,8 @@ node_modules/
 .data/
 # A host's state: the ledger, the runs' files, the logs, the pid of `debussy start`. Never versioned.
 runtime/
+# …but not the module runtime of the domain, the code of the Debussy that runs (ADR 0064).
+!core/domain/debussy/runtime/
 # The pause: while this file exists, nothing new starts (a hard gate), set by hand on a host.
 operating/PAUSE
 # An instance's data and clones: instance/<id>/data/, instance/<id>/clones/. Never versioned.
