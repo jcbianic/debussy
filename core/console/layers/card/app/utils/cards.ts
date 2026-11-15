@@ -591,3 +591,65 @@ export const cardCostFamilyLabel = (f: CardCost["families"][number]) => `${COST_
 /** Each split as bars: a bar a line, as tall as its cost, its share of the total in its text. */
 export const cardCostBars = (rows: readonly { label: string; cost_usd: number }[], total: number) =>
   rows.map((r, i) => ({ key: i, label: r.label, value: r.cost_usd, text: `${usd(r.cost_usd)} · ${total ? Math.round((r.cost_usd / total) * 100) : 0} %` }));
+
+// ---- the rail: what the brick computed, picked and worded for a column that answers « where is this card? ».
+
+/** An agent that intervened on the card, as the brick lists them (`CardDetail.agents`). */
+export type CardAgent = CardDetail["agents"][number];
+
+/** A card's own first gesture, offered at the head of its rail: open the tab where the Director answers or decides, or the open pull
+ * request; none when nothing waits for them, or the card is archived. What waits is the brick's (`activity.word`, `awaited`, groups). */
+export type CardRailAction = { label: string; tab?: string; href?: string };
+
+/** The pull requests deposited on a card, the board's rule saying which links are (`LinkState.pull`), with what GitHub said of them. */
+export function cardPulls(groups: readonly CardGroup[], links: Readonly<Record<number, CardLinkState>>): { id: number; title: string; url: string; state: string }[] {
+  return groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions).flatMap((v) => v.deposits)
+    .filter((d) => links[d.id]?.pull)
+    .map((d) => ({ id: d.id, title: links[d.id]!.title || d.name, url: d.url, state: links[d.id]!.state }));
+}
+
+export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaited" | "groups">, links: Readonly<Record<number, CardLinkState>>): CardRailAction | null {
+  if (d.card.archived_at) return null;
+  const word = d.activity.word;
+  if (word === "asks") { const tab = cardAnswerAwaited(d.groups)[0]?.type; return tab ? { label: "Répondre", tab } : null; }
+  if (word === "awaits") { const tab = cardVerdictPieces(d.awaited, d.groups)[0]?.type; return tab ? { label: "Décider", tab } : null; }
+  const open = cardPulls(d.groups, links).find((p) => p.state === "open");
+  return open ? { label: "Ouvrir la PR", href: open.url } : null;
+}
+
+/** Where the card is on its course: its place among all the states it may go through, and the state's label. */
+export function cardRailCourse(course: readonly CardStage[]): { at: number; of: number; label: string } | null {
+  const steps = course.flatMap((g) => g.steps);
+  const at = steps.findIndex((s) => s.status === "current");
+  return at < 0 ? null : { at: at + 1, of: steps.length, label: steps[at]!.label };
+}
+
+/** What the card holds, a line a type deposited (a link has its own: the pull requests): its label, its last version and when it was last deposited. */
+export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string; label: string; version: number; at: string }[] {
+  return groups.flatMap((g) => g.types).filter((t) => t.form !== "link" && t.count > 0).map((t) => {
+    const last = t.versions.at(-1);
+    return { type: t.type, label: t.label, version: last?.n ?? 1, at: last?.deposits.at(-1)?.at ?? "" };
+  });
+}
+
+/** The cost's split in a bar: who worked, by part (the orchestrator, the delegations together, what was given by hand), each with its
+ * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
+export function cardRailCost(c: CardCost): { parts: { part: "orchestrator" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
+  const labels = { orchestrator: "Orchestrateur", delegation: "Délégations", direct: "À la main" } as const;
+  const sum = (p: "orchestrator" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
+  const pct = (n: number) => (c.total_usd ? Math.round((n / c.total_usd) * 100) : 0);
+  const parts = (["orchestrator", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
+  const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
+  return { parts, models };
+}
+
+/** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */
+export function cardRailMetrics(t: CardTimelineView): { label: string; value: string }[] {
+  return [
+    { label: "Temps de travail", value: lasting(t.split.work_s) },
+    { label: "Attente du Directeur", value: lasting(t.split.wait_s) },
+    { label: "Runs", value: String(t.runs) },
+    { label: "Sessions", value: String(t.sessions) },
+    { label: "Interventions du Directeur", value: String(t.interventions) },
+  ];
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
@@ -184,7 +184,7 @@ const phase = (o: Partial<CardPhase>): CardPhase => ({
   total_s: 2460, split: { work_s: 600, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
 });
 const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
-  card: 1, start: "", end: "", live: true, total_s: 3600, split: { work_s: 1500, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
+  card: 1, start: "", end: "", live: true, runs: 0, sessions: 0, interventions: 0, total_s: 3600, split: { work_s: 1500, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
   friction: [], phases: [], ...o,
 });
 
@@ -405,4 +405,54 @@ test("a line queue is read back whole or not at all, and only a file has a margi
   assert.deepEqual(cardLineQueue(null), []);
   assert.ok(cardLineCommentable("file"));
   for (const form of ["captures", "prototype", "questionnaire", "link"]) assert.ok(!cardLineCommentable(form), form);
+});
+
+// ---- the rail
+
+const linkType = { type: "pr", label: "La PR", form: "link", count: 1, versions: [{ n: 1, deposits: [{ id: 7, type: "pr", name: "https://x/pull/7", url: "https://x/pull/7", at: "" }] }] };
+const fileType = { type: "framing", label: "Le cadrage", form: "file", count: 2, versions: [{ n: 1, deposits: [{ id: 3, at: "2026-11-14T10:00:00Z" }] }, { n: 2, deposits: [{ id: 5, at: "2026-11-14T11:00:00Z" }] }] };
+const railGroups = [{ label: "", types: [fileType, linkType] }] as unknown as CardGroup[];
+
+test("a pull request is a link the board says is one, with its title from GitHub", () => {
+  assert.deepEqual(cardPulls(railGroups, {}), []);
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, pull: true, state: "open", title: "Le rail" } }), [{ id: 7, title: "Le rail", url: "https://x/pull/7", state: "open" }]);
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, pull: false, state: "", title: "" } }), []);   // a link that is no pull request
+});
+
+test("the rail offers the gesture that is waited for: answer, decide, else open the pull request; none for an archived card", () => {
+  const open = { 7: { id: 7, pull: true, state: "open", title: "" } };
+  const card = (word: string, archived_at: string | null = null) => ({ card: { archived_at }, activity: { word }, awaited: [], groups: railGroups }) as Record<string, unknown> as never;
+  assert.equal(cardRailAction(card("running"), {}), null);
+  assert.deepEqual(cardRailAction(card("running"), open), { label: "Ouvrir la PR", href: "https://x/pull/7" });
+  assert.equal(cardRailAction(card("running", "2026-11-14T10:00:00Z"), open), null);
+  const asked = [{ label: "", types: [{ ...fileType, open: 2 }] }] as unknown as CardGroup[];
+  assert.deepEqual(cardRailAction({ ...(card("asks") as Record<string, unknown>), groups: asked } as never, open), { label: "Répondre", tab: "framing" });
+  assert.equal(cardRailAction(card("asks"), open), null);   // nothing to open: no gesture
+  const verdict = { ...(card("awaits") as Record<string, unknown>), awaited: [{ deposits: [{ type: "framing" }] }] };
+  assert.deepEqual(cardRailAction(verdict as never, open), { label: "Décider", tab: "framing" });
+});
+
+test("the course says where the card is among its states", () => {
+  const stage = (statuses: string[]) => ({ steps: statuses.map((status, i) => ({ state: `s${i}`, label: `S${i}`, status })) }) as never;
+  assert.deepEqual(cardRailCourse([stage(["visited", "current"]), stage(["never", "never", "never"])]), { at: 2, of: 5, label: "S1" });
+  assert.equal(cardRailCourse([stage(["never"])]), null);
+});
+
+test("what it holds is each type's last version and when; the links are the pull requests'", () => {
+  assert.deepEqual(cardRailArtifacts(railGroups), [{ type: "framing", label: "Le cadrage", version: 2, at: "2026-11-14T11:00:00Z" }]);
+});
+
+test("the cost splits in a bar by part, the models in a line", () => {
+  const cost = { total_usd: 10, parts: [{ part: "orchestrator", agent: "o", count: 1, cost_usd: 6 }, { part: "delegation", agent: "a", count: 1, cost_usd: 1 }, { part: "delegation", agent: "b", count: 1, cost_usd: 3 }],
+    families: [{ family: "sonnet", cost_usd: 8, estimated: false }, { family: "opus", cost_usd: 2, estimated: true }] } as unknown as Parameters<typeof cardRailCost>[0];
+  const r = cardRailCost(cost);
+  assert.deepEqual(r.parts.map((p) => [p.part, p.cost_usd, p.pct]), [["orchestrator", 6, 60], ["delegation", 4, 40]]);
+  assert.equal(r.models, "Sonnet 80 % · Opus (estimé) 20 %");
+  assert.deepEqual(cardRailCost({ total_usd: 0, parts: [], families: [] } as never), { parts: [], models: "" });
+});
+
+test("the metrics are the timeline's figures", () => {
+  const m = cardRailMetrics({ split: { work_s: 3600, wait_s: 120, system_s: 0 }, runs: 9, sessions: 3, interventions: 4 } as never);
+  assert.deepEqual(m.map((x) => x.label), ["Temps de travail", "Attente du Directeur", "Runs", "Sessions", "Interventions du Directeur"]);
+  assert.deepEqual(m.slice(2).map((x) => x.value), ["9", "3", "4"]);
 });
