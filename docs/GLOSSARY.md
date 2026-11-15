@@ -104,6 +104,20 @@ Updating moves the version of Debussy the instance pins, which every host that r
 through is lines of its journal, which the instance reads.
 _Avoid_: Installation, deployment, engine (an actor)
 
+**Pin**:
+The version of Debussy an instance runs: the tag of `debussy-cli` in the instance's `pyproject.toml`, which `uv sync` reads. A runtime's
+update moves it, then commits and pushes it in the instance's repository, so that every host that runs the instance follows (ADR 0064
+D4). That commit is Debussy's own, never an agent's; a push the remote refuses is a failure that is said, and nothing is merged.
+French: *épingle*.
+_Avoid_: Lock, version file
+
+**Stage** (of an update):
+Where an update is, as its cycle says it and the console follows it: *preparing* (the ledger copied, the pin moved, the packages synced,
+the next console built beside the one that serves, all while Debussy serves), *ready*, *switching* (it stops a second or so and runs the
+new code, the migrations applied), *pinning* (up on the new version, its pin committed and pushed), then done or failed with why. A
+failed step puts the pin back and leaves Debussy running as it was. French: *étape*.
+_Avoid_: Step (a command of `debussy test`, a queue job)
+
 **Channel**:
 Which tags of Debussy a runtime takes: `stable`, the published versions only, or `nightly`, the nightlies too. Part of the runtime's
 configuration, so every host that runs the instance follows the same one.
