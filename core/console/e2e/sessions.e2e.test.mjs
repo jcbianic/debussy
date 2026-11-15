@@ -1218,12 +1218,14 @@ test("on a wide screen the board's three columns share the whole width beside it
   }
 });
 
-test("a card is put on the board in its first state, and dragged to the states its board allows", async () => {
+test("a card is put on the board in its first state, and moved by the CLI to a state its board allows, as its orchestrator does", async () => {
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
-  await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-doing]"));   // from todo, the starter allows doing only
+  const href = await boardCard("Une carte du flux").locator("a").first().getAttribute("href");
+  assert.equal(debussy("card", "state", "--id", href.split("/").at(-1), "--to", "doing").status, 0);   // from todo, the starter allows doing only
+  await page.reload();
   await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");   // the badge: the cards not at an end
 });
@@ -2237,7 +2239,7 @@ test("a state's capacity is set from the chip in its column's head: the second c
     '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "atterrissage" }) }).then((r) => r.json());
-  const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
+  const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0);   // as its orchestrator would
   const first = await put("Première carte");
   const second = await put("Seconde carte");
   await move(first.id, "landing");
@@ -2297,7 +2299,7 @@ test("a state is paused from its popover: a card that arrives waits in line, and
     '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "pause" }) }).then((r) => r.json());
-  const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
+  const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0);   // as its orchestrator would
   const there = await put("Déjà là");
   await move(there.id, "build");
   // The ledger's time is to the second, and a card that entered in the second the state was paused waits as one that came after: the
