@@ -29,8 +29,8 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
     watch: [id], when: () => !!id.value && live.value,
   });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
-  const runs = computed(() => read.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
-  watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
+  const runs = computed(() => (read.data.value ? read.data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : null));   // null: not read yet
+  watch(runs, (now, before) => { if (changed(before, now)) void traced.refresh(); });
 
   const who = useChatWho(() => read.data.value?.messages);
   const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, null, who.value) : null));

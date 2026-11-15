@@ -128,10 +128,11 @@ export function instanceTitle(page: string | null | undefined, a: About | null |
 /** The Product's GitHub page. */
 export const instanceProductUrl = (product: string): string => `https://github.com/${product}`;
 
-/** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (pinned). */
+/** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (and the version its instance pins). */
 export function instanceEngine(a: About): string {
   if (a.dev) return "instance de dev";
-  return a.checkout ? "checkout" : "installé";
+  if (a.checkout) return "checkout";
+  return a.pinned ? `installé, épinglé sur v${a.pinned}` : "installé";
 }
 
 /** The definition's facts (the file as it is now, else what runs), the changed fields marked. */

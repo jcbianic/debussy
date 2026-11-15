@@ -3,9 +3,10 @@
     debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015), or, for a
                            dev instance, the commits of the checkout's branch it does not hold yet; the gateway answers the same
                            (`GET /instance/update`)
-    debussy update apply   the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
-                           whose environment runs Debussy: the checkout's `core/`, `--locked`, or a dev instance's folder), the
-                           console's dependencies and its build. While Debussy is up, it asks the `debussy start` that runs
+    debussy update apply   the code (`git pull --ff-only` in Debussy's checkout; installed, the instance's pin moved to the newest
+                           version its channel offers, ADR 0064 D4), the Python packages (`uv sync` of the project whose environment
+                           runs Debussy: the checkout's `core/`, `--locked`, or the instance's folder), the console's dependencies and
+                           its build. While Debussy is up, it asks the `debussy start` that runs
                            (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one pulls, syncs and builds the next
                            console aside while it runs, then stops a second or so, switches, and runs again on the new code.
     debussy update         short for `debussy update apply`
@@ -143,14 +144,22 @@ def said(c: UpdateCheck) -> str:
 @update_app.command()
 @guarded
 def apply() -> None:
-    """Bring this checkout up to date: the code, the Python packages, the console's dependencies and its build."""
+    """Bring Debussy up to date: the code (this checkout pulled, or the instance's pin moved), the Python packages, the console."""
     s = Site.of(wiring.settings())
     if (pid := stack.running(s)) is not None:
         d = wiring.debussy()
         asked = d.instance.update(caller_of(d))
         typer.echo(f"update asked ({asked.asked_at}): the debussy start that runs (pid {pid}) pulls, syncs and restarts on the new code")
         return
-    _run("UPDATE", s, update_steps(s))
+    if s.home is not None:
+        _run("UPDATE", s, update_steps(s))
+    else:  # installed: the pin moved and the packages synced, both back where they were if the sync fails (`Runtime.repin`)
+        try:
+            moved = wiring.debussy().runtime.repin(lambda: _run("UPDATE", s, [sync_step(s)]))
+        except typer.Exit:
+            typer.echo("the instance's pin and its packages are back where they were", err=True)
+            raise
+        typer.echo(f"the instance's pin moved from {moved.before} to {moved.after}; `debussy start` builds its console")
     typer.echo("up to date; `debussy start` applies the ledger's migrations")
 
 

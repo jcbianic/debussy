@@ -1,8 +1,9 @@
 """service: `Runtime`, the Debussy that runs for an instance on this host (ADR 0064): what runs, the versions its channel offers, the
 instance's mode on this machine, and its restart and update asked of the `debussy start` that runs.
 
-    about()               what runs: Debussy's version, the checkout it runs from and its commit (read once: what runs does not change
-                          under a process), and the instance's mode here (`dev`, read each time from the ledger)
+    about()               what runs: Debussy's version, the checkout it runs from and its commit, the version the instance pins (read
+                          once: what runs does not change under a process), and the instance's mode here (`dev`, read each time from the
+                          ledger)
     set_dev(dev, caller, checkout=)
                           the instance runs here as a dev instance, from `checkout` (default: the one this Debussy runs from), or (False)
                           in production. The Director's alone, kept in the ledger, applied at once (it goes, ADR 0064 D2)
@@ -11,12 +12,18 @@ instance's mode on this machine, and its restart and update asked of the `debuss
     last()                the last check that answered, or None: nothing here touches the network
     phase()               where the restart and update cycle is (`cycle.Phase`)
     restart()             ask the `debussy start` that runs to restart
-    update()              ask it to update Debussy and restart on the new code; refused to an installed Debussy (INSTALLED)
+    update()              ask it to update Debussy and restart on the new code: its checkout pulled, or, installed, its pin moved to the
+                          newest version its channel offers; REFUSED to an installed Debussy with no pin (NO_PIN), or up to date
+                          (UP_TO_DATE)
+    repin(sync)           an installed Debussy's update: the instance's pin moved to the newest version its channel offers, then
+                          `sync` run (its packages, `uv sync`); whatever stops `sync`, the file is put back as it was and `sync` run
+                          again, so that the pin and the packages stay one truth (ADR 0064 D3): before, after
 
 Who may ask a restart or an update is the instance's to say: the runtime names no one (ADR 0064 D1, D7)."""
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -27,6 +34,7 @@ from debussy.kernel.instance import debussy_version
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.views import View
 from debussy.runtime.cycle import Cycle, Phase
+from debussy.runtime.pin import NOT_PINNED, pinned, repinned
 from debussy.runtime.store import RuntimeStore
 from debussy.runtime.update import By, UpdateCheck, Updates, head
 
@@ -38,10 +46,18 @@ class RuntimeView(View):
     checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     dev: Path | None = None  # the instance runs here as a dev instance, from this checkout of Debussy; None: in production
+    pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag); None: no tag, or no instance
 
 
 class Restart(View):
     asked_at: str
+
+
+class Repin(View):
+    """The instance's pin moved: from `before` to `after`."""
+
+    before: str
+    after: str
 
 
 class Runtime:
@@ -52,17 +68,24 @@ class Runtime:
         updates: Mapping[By, Updates],
         cycle: Cycle,
         *,
-        bare: bool = False,
+        pyproject: Path | None = None,
         git: Callable[..., str] = run_git,
     ):
-        """`bare`: Debussy runs for no instance (its own tests): it has no mode, and nothing to update."""
+        """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
+        has no mode, and nothing to update."""
         self._store, self._lock = RuntimeStore(ledger), ledger.lock
-        self._checkout, self._updates, self._cycle, self._bare, self._git = checkout, updates, cycle, bare, git
+        self._checkout, self._updates, self._cycle, self._pyproject, self._git = checkout, updates, cycle, pyproject, git
+        self._bare = pyproject is None
         self._about: RuntimeView | None = None
 
     def about(self) -> RuntimeView:
         if self._about is None:
-            self._about = RuntimeView(debussy=debussy_version(), checkout=self._checkout, commit=head(self._checkout, git=self._git))
+            self._about = RuntimeView(
+                debussy=debussy_version(),
+                checkout=self._checkout,
+                commit=head(self._checkout, git=self._git),
+                pinned=pinned(self._pin_file()),
+            )
         return self._about.model_copy(update={"dev": self._dev()})
 
     def set_dev(self, dev: bool, caller: Caller = DIRECTOR, *, checkout: Path | None = None) -> RuntimeView:
@@ -95,8 +118,42 @@ class Runtime:
 
     def update(self) -> Restart:
         if not self._bare and self._checkout is None:
-            raise refused("INSTALLED", "Debussy est installé, pas tiré d'un checkout : sa mise à jour change la version épinglée (à venir)")
+            if pinned(self._pin_file()) is None:
+                raise refused("NO_PIN", NOT_PINNED)
+            self._newest()
         return Restart(asked_at=self._cycle.ask("update"))
+
+    def repin(self, sync: Callable[[], object]) -> Repin:
+        if self._pyproject is None:
+            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
+        text = self._pin_file()
+        if (before := pinned(text)) is None:
+            raise refused("NO_PIN", NOT_PINNED)
+        after = self._newest()
+        self._pyproject.write_text(repinned(text, after))
+        self._about = None  # the pin it says has moved
+        try:
+            sync()
+        except BaseException:  # a step that fails, an interrupt: the pin and the packages back where they were
+            self._pyproject.write_text(text)
+            with contextlib.suppress(Exception):
+                sync()
+            raise
+        return Repin(before=before, after=after)
+
+    def _pin_file(self) -> str:
+        """The instance's `pyproject.toml` as it is now; empty when there is none (no instance, or a file it does not have)."""
+        try:
+            return self._pyproject.read_text() if self._pyproject is not None else ""
+        except OSError:
+            return ""
+
+    def _newest(self) -> str:
+        """The newest version the channel offers above the running one, as the last check says it (or one now); UP_TO_DATE when none."""
+        known = self._updates["tag"].known()
+        if not known.behind or known.latest is None:
+            raise refused("UP_TO_DATE", f"Debussy {known.running} est à jour : son canal n'offre rien au-dessus")
+        return known.latest
 
     def _dev(self) -> Path | None:
         if self._bare:  # Debussy runs for no instance: it has no mode

@@ -168,7 +168,7 @@ def test_an_update_is_asked_by_the_director_alone(world, kept, tmp_path):
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
-def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing_to_update(world, tmp_path):
+def test_an_installed_debussy_without_a_pin_is_not_updated_and_a_bare_one_has_nothing_to_update(world, tmp_path):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
@@ -176,7 +176,7 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
     installed = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s))
     with pytest.raises(DomainError) as e:
         installed.update()
-    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "INSTALLED") and installed.state().phase.state == "nothing"
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NO_PIN") and installed.state().phase.state == "nothing"
     with pytest.raises(DomainError) as e:
         world.instance.update()
     assert e.value.code == "NO_INSTANCE"

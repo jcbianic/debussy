@@ -12,7 +12,7 @@
                                sessions' cumulative, for one period
         queue_held      warn   the machine holds the line of long commands      —
         no_product      warn   the instance has no Product                     start
-        behind          warn   a newer Debussy is there to take                update (from a checkout; installed: none yet)
+        behind          warn   a newer Debussy is there to take                update (from a checkout, or pinned on a tag)
         changed         info   the file says something else than what runs     restart
         no_session      info   the instance has no session yet                 start
         unfilled        info   agents hold posts with no file: a template to pull —
@@ -94,7 +94,7 @@ def _behind(u: UpdateCheck, updatable: bool) -> Attention:
     else:
         text, detail = f"Debussy {u.latest} est publié", f"{n} version{'s' if n > 1 else ''} au-dessus de {u.running}"
     if not updatable:
-        detail += " ; un Debussy installé se met à jour en changeant son épingle (à venir)"
+        detail += " ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici"
     return Attention(kind="behind", tone="warn", text=text, detail=detail, act="update" if updatable else "")
 
 

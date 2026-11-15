@@ -31,6 +31,20 @@ test("the conversation is read only while its panel is open, and its trace while
   await unmount();
 });
 
+test("a run that starts and ends between two reads has its answer read: the trace is read again once it ended", async () => {
+  gateway.on("GET /api/sessions/s1", session("stopped"));   // stopped before its first run: no run, nothing goes
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { result, unmount } = await mountComposable(() => useAgentConversation(agent([talk("talk-air", "s1")]), noop));
+  result.open.value = true;
+  await tick(0);
+  const first = gateway.to("GET /api/sessions/s1/trace").length;
+  const ended = { id: "r1", n: 1, status: "done", started_at: "t", ended_at: "t", cost_usd: 0, turns: 1 };
+  gateway.on("GET /api/sessions/s1", { ...session("done"), runs: [ended] });   // woken: its run went and ended between two reads
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first + 1, "the answer is in the trace: read again");
+  await unmount();
+});
+
 test("an agent with no conversation yet reads nothing; a message makes one born and shows it", async () => {
   const detail = agent([]);
   gateway.on("POST /api/agents/air/conversations", () => ({ outcome: "started", session: "s1", name: "talk-air" }));
