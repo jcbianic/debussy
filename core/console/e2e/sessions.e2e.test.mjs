@@ -756,6 +756,26 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+test("a click on a sub-session's column inspects it beside the tree: its conversation, its page one click away, Escape closes it", async () => {
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto(`${BASE}/observability/sessions/mere?view=tree`);
+  await page.locator("[data-test=tree]").waitFor();
+  const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
+  await shot("avant");
+  await page.locator("[data-test=column] .seq__name", { hasText: /^Directeur$/ }).click();   // the Director has no session to enter
+  assert.equal(await page.locator("[data-test=inspect]").count(), 0);
+  await page.locator("[data-test=column] .seq__name", { hasText: /^sous-a$/ }).click();
+  await page.locator("[data-test=inspect]").waitFor();
+  assert.equal(await page.locator("[data-test=inspect-name]").innerText(), "sous-a");
+  await page.getByText("Écris la partie A : le store, avec ses tests.").first().waitFor();   // what its owner asked, in its own conversation
+  assert.equal(await page.locator("[data-test=link-panel]").count(), 0, "the inspector takes the link's place");
+  await shot("apres");
+  assert.match(await page.locator("[data-test=inspect-open]").getAttribute("href"), /\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=inspect]").waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("the title is edited from the page header and the tree shows the new one", async () => {
   await page.goto(`${BASE}/observability/sessions/sous-a`);
   assert.equal(await page.locator("[data-test=title-text]").innerText(), "Partie A : le store");

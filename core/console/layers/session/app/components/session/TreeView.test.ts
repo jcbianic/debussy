@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextTick } from "vue";
+import { h, nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import TreeView from "./TreeView.vue";
 import type { Tree } from "../../utils/sessionTree.ts";
@@ -38,4 +38,18 @@ test("drawn inline, the tree says so: its link stays under the sequence, no shee
   assert.equal(find("[data-test=tree]")!.getAttribute("data-inline"), "true");
   const page = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)) });
   assert.equal(page.find("[data-test=tree]")!.getAttribute("data-inline"), null);
+});
+
+test("a click on a sub-session's column asks to inspect it, the Director's column does nothing, and the inspector takes the link's place until Escape", async () => {
+  const { find, findAll, emitted } = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)), inspected: "ia" }, { inspector: () => h("aside", { "data-test": "inspect-slot" }, "ia") });
+  const click = (el: Element) => el.dispatchEvent(new Event("click", { bubbles: true }));
+  const columns = findAll("[data-test=column]");
+  click(columns[0]!);
+  assert.equal((emitted.enter?.length ?? 0), 0, "the Director has no session to enter");
+  click(columns[2]!);
+  assert.deepEqual(emitted.enter?.[0], ["ia"]);
+  assert.ok(find("[data-test=inspect-slot]"));
+  assert.equal(find("[data-test=link-panel]"), null);
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  assert.equal(emitted.leave?.length, 1);
 });

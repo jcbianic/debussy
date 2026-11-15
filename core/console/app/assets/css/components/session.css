@@ -245,3 +245,9 @@
 .talk__body .chat { flex: 1; height: auto; min-height: 0; }
 .talk__start { display: flex; flex-direction: column; gap: 14px; }
 .talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+
+/* A sub-session inspected from the tree: the link panel's frame, its conversation filling it. */
+.inspect { height: calc(100dvh - 80px); }
+.inspect .chat { flex: 1; min-height: 0; }
+[data-enterable] { cursor: pointer; }
+[data-enterable]:hover .seq__head-box { stroke: var(--sk-ink2); }

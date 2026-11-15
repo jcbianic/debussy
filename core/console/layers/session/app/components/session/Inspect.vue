@@ -1,0 +1,19 @@
+<script setup lang="ts">
+// A sub-session inspected from the tree: its conversation read-only (the runs, what was said to them, their tools), beside the tree. The page reads
+// it and hands it over; × closes it, and its own page opens in full.
+import type { Chat } from "../../utils/chat";
+
+defineProps<{ id: string; name: string; chat: Chat; now: number }>();
+const emit = defineEmits<{ close: [] }>();
+</script>
+
+<template>
+  <aside class="linkpanel inspect" data-test="inspect" aria-label="La sous-session inspectée">
+    <header class="linkpanel__head">
+      <div class="linkpanel__title"><b data-test="inspect-name">{{ name }}</b></div>
+      <UButton :to="sessionPath({ id })" size="xs" variant="ghost" color="neutral" icon="i-lucide-arrow-up-right" data-test="inspect-open">Ouvrir la page</UButton>
+      <button class="linkpanel__close" type="button" aria-label="Fermer" data-test="close" @click="emit('close')">×</button>
+    </header>
+    <SessionChat :chat="chat" :session="id" :now="now" />
+  </aside>
+</template>
