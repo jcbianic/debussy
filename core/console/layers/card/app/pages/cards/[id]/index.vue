@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). Its
-// dashboard (what is asked, its course on the words it went through, its journal) and, in the rail, its facts, its state, its sessions
-// and a way to archive it (or to unarchive it). It alone reads and acts (useCardPage); the components present.
+// dashboard (what is asked, its course on the words it went through, its journal) and, in the rail, what it is doing and what it cost, its agents, what it holds, its figures, its sessions
+// and its settings. It alone reads and acts (useCardPage); the components present.
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { pausing, briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
+const { metricsOpen, talking, talked, talk, pausing, briefOpen, data, error, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, unread, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -43,8 +43,10 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     />
     <template #rail>
       <CardRail
-        v-model:line="line" :detail="data" :busy="busy" :failure="failure" :asking="asking.busy.value" :ask-failure="asking.failure.value"
-        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand"
+        v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :busy="busy" :failure="failure" :asking="asking.busy.value"
+        :ask-failure="asking.failure.value" :writing="writing.busy.value"
+        :wrote="writing.failure.value" :now="now" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked"
+        @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @talk="talk"
       />
     </template>
   </AppPage>

@@ -542,3 +542,15 @@ def test_pausing_a_card_unknown_or_archived_answers_404_and_409(client, world):
     client.post("/cards", json={"title": "Le tableau", "board": "self"})
     client.post("/cards/1/archive")
     assert client.post("/cards/1/pause").status_code == 409 and client.post("/cards/1/resume").status_code == 409
+
+
+def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\nconversation = true\n')
+    r = client.post("/cards/1/agents/reviewer/conversations", json={"text": "Alors ?"})
+    assert (r.status_code, r.json()["outcome"]) == (201, "started")
+    [talk] = world.assignments.agent("reviewer").conversations
+    assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
+    assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404

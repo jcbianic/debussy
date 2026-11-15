@@ -74,6 +74,8 @@
         a message to its orchestrator (the first one makes it born, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
         a journal, its last lines oldest first: a card's, a board's, one of its states' (written while a card was at S), or every card's
+    debussy card talk --id N --with A [--conversation C] [--new] [--json] TEXT…
+        a message to an agent, in one of its conversations (`debussy agent talk`), the card in its context: it is told where to read it
     debussy card relaunch --id N [--json]
         its orchestrator asked where the card is, then to go on (born if it has none)
     debussy card progress --id N TEXT… [--json]
@@ -803,6 +805,25 @@ def journal(
 
     page = wiring.debussy().cards.journal(card=id, board=board, state=state, actor=actor, before=before, limit=limit)
     output(page, as_json, text)
+
+
+@app.command()
+@guarded
+def talk(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    id: Id = "",
+    agent: Annotated[str, typer.Option("--with", help="The agent to talk to: its id.")] = "",
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the agent.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to an agent, as `debussy agent talk` does, with the card in its context: the message opens with where to read it.
+    The Director's act: refused inside a session."""
+    if not agent.strip():
+        raise invalid("AGENT", "donnez un agent : --with <id>")
+    debussy = wiring.debussy()
+    told = debussy.cards.converse(_needed(id), agent.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @app.command()
