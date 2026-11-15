@@ -35,7 +35,7 @@ export function agentMentions(agents: { id: string; name: string }[], query: str
     .map((a) => ({ id: a.id, label: a.name ? `${a.name} · ${a.id}` : a.id, insert: a.name ? `agent ${a.name} (id: ${a.id})` : `agent ${a.id}` }));
 }
 
-/** The cards, each as « Title · carte 7 »; the message gets « carte 7 » (a bare number could be any number). */
+/** The cards, each as « Title · carte 7 »; the message gets « carte Title (id: 7) », as an agent is cited. */
 export function cardMentions(cards: { id: number; title: string }[]): Mention[] {
-  return cards.map((c) => ({ id: String(c.id), label: `${c.title} · carte ${c.id}`, insert: `carte ${c.id}` }));
+  return cards.map((c) => ({ id: String(c.id), label: `${c.title} · carte ${c.id}`, insert: `carte ${c.title} (id: ${c.id})` }));
 }
