@@ -2,7 +2,7 @@
 interface: `Rules.cards` judges a card on its facts (`model.Facts`) by the cycle of its cards (`definition.Cycle`: its states, its end states
 among them, its card types), `Rules.columns` groups their states for the console, and `CycleRules.doing` weighs a card's activity by
 the board's `[activity]` (the board's, not the cycle's: ADR 0024, D14). A card asks for them once, then judges as often as it needs on what was
-read. The rules themselves are `definition`'s and `model`'s; this module builds the brick's views, which name its store's entry and Session's view, so it
+read. The rules themselves are `definition`'s and `model`'s; this module builds the brick's views, which name its store's entry and Agent's views, so it
 stays outside the pure rules' import contract."""
 
 from __future__ import annotations

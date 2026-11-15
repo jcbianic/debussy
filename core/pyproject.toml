@@ -110,13 +110,14 @@ source_modules = ["debussy.instance"]
 forbidden_modules = ["debussy.card", "debussy.lane"]
 
 # Board sits above Agent and Session for the layers: it reads GitHub no more, the issues a card is armed from and the state of a pull
-# request being Card's to read through the module Git (ADR 0065, D8). What Agent imports below is Agent's.
+# request being Card's to read through the module Git (ADR 0065, D8); and it reads its agents' sessions through Agent (ADR 0065, D5).
+# What Agent imports below is Agent's.
 [[tool.importlinter.contracts]]
-name = "Board names no Git"
+name = "Board names neither Git nor Session"
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["debussy.board"]
-forbidden_modules = ["debussy.git"]
+forbidden_modules = ["debussy.git", "debussy.session"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"

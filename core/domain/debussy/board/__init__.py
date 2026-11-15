@@ -70,8 +70,8 @@ another brick, an extension):
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
-    wire(ledger, settings, sessions, assignments)    the brick on the ledger and on the instance's `boards/` folder, above
-                                         Agent and Session
+    wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Agent: it
+                                         names no Session (its agents' sessions, their names and what they said are read through Agent)
     SCHEMA_V1…SCHEMA_V13                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), records.py (what the ledger keeps of a
@@ -176,7 +176,6 @@ from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
-from debussy.session import Sessions
 
 
 def _groups_of(folder: Path) -> tuple[Group, ...]:
@@ -187,16 +186,15 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
         return ()
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments) -> Boards:
+def wire(ledger: Ledger, settings: Settings, assignments: Assignments) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
     edited."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, assignments, None)
+        return Boards(ledger, assignments, None)
     return Boards(
         ledger,
-        sessions,
         assignments,
         BoardFiles(inst.folder / FOLDER),
         cwd=str(inst.folder),

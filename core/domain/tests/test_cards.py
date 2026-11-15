@@ -334,7 +334,7 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
         world.store._ledger,
         world.sessions,
         world.assignments,
-        Boards(world.store._ledger, world.sessions, world.assignments, Unread(world.folder)),
+        Boards(world.store._ledger, world.assignments, Unread(world.folder)),
         media=world.media,
         clock=world.clock,
     )
@@ -348,7 +348,7 @@ class Asked(Boards):
     """The Board brick, counting the times a card asks for a board's rules: each reads the board's active definition."""
 
     def __init__(self, world):
-        super().__init__(world.store._ledger, world.sessions, world.assignments, None)
+        super().__init__(world.store._ledger, world.assignments, None)
         self.asked = 0
 
     def rules(self, board):
