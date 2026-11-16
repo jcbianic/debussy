@@ -133,6 +133,23 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
+def held_by(cards: card.Cards, lanes: lane.Lanes) -> Callable[[str], tuple[int, int]]:
+    """What goes with a board that is deleted, for Board (which names neither): how many cards and how many lanes it has, archived
+    ones too."""
+    return lambda board: (cards.held(board), lanes.held(board))
+
+
+def purge_by(cards: card.Cards, lanes: lane.Lanes) -> Callable[[str], None]:
+    """How a board that is deleted loses its work, for Board (which names neither): its lanes, which hold cards, then its cards, each
+    brick removing its own tables and archiving its own sessions."""
+
+    def purge(board: str) -> None:
+        lanes.purge(board)
+        cards.purge(board)
+
+    return purge
+
+
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
@@ -146,7 +163,9 @@ def build(settings: Settings | None = None) -> Debussy:
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work
-    boards = board.wire(ledger, s, sessions, assignments)
+    boards = board.wire(
+        ledger, s, sessions, assignments, held=lambda id: held_by(cards, lanes)(id), purge=lambda id: purge_by(cards, lanes)(id)
+    )  # a board deleted loses its cards and its lanes, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
@@ -166,12 +185,13 @@ def build(settings: Settings | None = None) -> Debussy:
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
     )  # the root reads the machine and the boards for it
+    lanes = lane.wire(ledger, s, sessions, boards, cards, assignments)
     debussy = Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
         cards=cards,
-        lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
+        lanes=lanes,
         host=machine,
         queue=line,
         instance=keeper,

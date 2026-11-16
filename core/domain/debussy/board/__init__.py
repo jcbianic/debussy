@@ -87,6 +87,7 @@ Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from debussy.agent import Assignments
@@ -164,6 +165,7 @@ from debussy.board.views import (
     PauseView,
     PresetView,
     QueueShareView,
+    Removal,
     Recruit,
     RetypeView,
     RoutineView,
@@ -194,14 +196,23 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
         return ()
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments) -> Boards:
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    sessions: Sessions,
+    assignments: Assignments,
+    *,
+    held: Callable[[str], tuple[int, int]] = lambda id: (0, 0),
+    purge: Callable[[str], None] = lambda id: None,
+) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too, its
     issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited."""
+    edited. `held` and `purge`: what goes with a board that is deleted, its cards and its lanes, which Board names neither of: how many
+    there are, and how they go (the composition root's)."""
     gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, assignments, None, github=issues_by(gh), pulls=gh.pull)
+        return Boards(ledger, sessions, assignments, None, github=issues_by(gh), pulls=gh.pull, held=held, purge=purge)
     return Boards(
         ledger,
         sessions,
@@ -215,6 +226,8 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         archive=lambda: inst.archive,
         github=issues_by(gh),
         pulls=gh.pull,
+        held=held,
+        purge=purge,
     )
 
 
@@ -284,6 +297,7 @@ __all__ = [
     "PresetView",
     "Pull",
     "QueueShareView",
+    "Removal",
     "Recruit",
     "RetypeView",
     "RoutineView",

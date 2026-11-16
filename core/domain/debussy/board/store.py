@@ -260,6 +260,22 @@ class BoardStore:
     def journal(self, id: str) -> list[BoardLine]:
         return [_line(r) for r in self._db.execute("SELECT * FROM board_journal WHERE board=? ORDER BY id", (id,))]
 
+    def purge(self, id: str) -> None:
+        """The board's own rows removed, its journal and its settings with them: what is left of a board that is deleted."""
+        for table in (
+            "board_journal",
+            "board_repository_clones",
+            "board_capacity",
+            "board_state_capacity",
+            "board_state_pause",
+            "board_queue_share",
+            "board_pause",
+            "board_preset",
+            "board_issue_groups",
+        ):
+            self._db.execute(f"DELETE FROM {table} WHERE board=?", (id,))
+        self._db.execute("DELETE FROM boards WHERE id=?", (id,))
+
     def ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT id FROM boards")}
 

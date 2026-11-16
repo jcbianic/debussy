@@ -18,7 +18,7 @@ import pytest
 from debussy import account, instance, runtime
 from debussy.agent import Assignments
 from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
-from debussy.build import Debussy, waking
+from debussy.build import Debussy, held_by, purge_by, waking
 from debussy.card import Cards
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
@@ -299,7 +299,7 @@ class World:
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         files = BoardFiles(self.folder)
-        for verb in ("read", "write", "ids"):
+        for verb in ("read", "write", "ids", "delete"):
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
         self.boards = Boards(
             ledger,
@@ -315,6 +315,8 @@ class World:
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
             chance=lambda ids, weights: self.chance(ids, weights),
             groups=lambda: self.groups,
+            held=lambda id: held_by(self.cards, self.lanes)(id),
+            purge=lambda id: purge_by(self.cards, self.lanes)(id),
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
