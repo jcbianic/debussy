@@ -129,6 +129,21 @@ class Lanes:
             self._tell_orchestrator(archived, d.archived_text(archived, reason.strip()), caller)
         return self._view(archived)
 
+    def held(self, board: str) -> int:
+        """How many lanes the board has, archived ones too: what goes with it when it is deleted."""
+        with self._lock:
+            return self._store.counted(board)
+
+    def purge(self, board: str) -> int:
+        """Every lane of a board that is deleted removed, archived ones too, with its journal and its roster, and its orchestrator's
+        sessions stopped and archived first (never destroyed): how many lanes went. The board's own act, handed down by the composition
+        root; a lane of another board is not touched."""
+        with self._lock:
+            ids = [x.id for x in self._store.listed(board=board, include_archived=True)]
+        self._agents.retire([d.owner(i) for i in ids], DIRECTOR, f"son board {board} est supprimé")  # before any row goes
+        with self._lock, self._store.transaction():
+            return len(self._store.purge(board))
+
     def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> LaneLine:
         """Where the lane is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its
         activity. Refused on an archived lane."""

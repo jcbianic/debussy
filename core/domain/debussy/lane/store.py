@@ -128,6 +128,18 @@ class LaneStore:
         rows = self._db.execute(f"SELECT * FROM lanes{clause} ORDER BY created_at DESC, rowid DESC", (board,) if board else ())
         return [_lane(r) for r in rows]
 
+    def purge(self, board: str) -> list[str]:
+        """Every lane of the board removed, archived ones too, with its journal and its roster (they go with it): their ids."""
+        gone = [r["id"] for r in self._db.execute("SELECT id FROM lanes WHERE board=?", (board,))]
+        for table in ("lane_cards", "lane_journal"):
+            self._db.execute(f"DELETE FROM {table} WHERE lane_id IN (SELECT value FROM json_each(?))", (json.dumps(gone),))
+        self._db.execute("DELETE FROM lanes WHERE board=?", (board,))
+        return gone
+
+    def counted(self, board: str) -> int:
+        """How many lanes the board has, archived ones too."""
+        return int(self._db.execute("SELECT COUNT(*) FROM lanes WHERE board=?", (board,)).fetchone()[0])
+
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(
             "INSERT INTO lane_journal (lane_id, at, actor_kind, actor_ref, kind, text) VALUES (?, ?, ?, ?, ?, ?)",
