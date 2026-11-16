@@ -32,13 +32,7 @@ label = "Le cadrage"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
-
-[[types.decisions]]
-id = "check"
-label = "Vérification"
-options = [{ id = "ok", label = "Vu", green = true }]
 
 [agents.card-orchestrator]
 instructions = "Fais avancer la carte."
@@ -49,10 +43,6 @@ id = "framing"
 [[states]]
 id = "build"
 when = { decision = "framing" }
-
-[[states]]
-id = "checked"
-when = { decision = "check" }
 
 [[states]]
 id = "done"
@@ -140,9 +130,9 @@ def test_a_card_whose_orchestrator_failed_or_was_lost_is_failed(act):
     assert placed(act, lost).activity.word == "failed"
 
 
-def test_a_card_awaits_the_director_only_for_a_decision_he_alone_takes(act, tmp_path):
+def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_deposited(act, tmp_path):
     c = new(act)
-    assert act.cards.get(c).awaited and act.cards.get(c).activity.word == "running"  # « Vérification »: a session may take it
+    assert not act.cards.get(c).awaited and act.cards.get(c).activity.word == "running"  # nothing deposited to decide on yet
     first = deposit(act, c, tmp_path)
     a = act.cards.get(c).activity
     assert (a.word, a.since, [(x.id, x.label, x.count) for x in a.deposited]) == (

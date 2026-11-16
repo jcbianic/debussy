@@ -51,7 +51,6 @@ def test_deleting_a_board_removes_its_cards_lanes_file_and_every_row_it_kept_and
     assert world.cards.held("flux") == 0 and world.lanes.held("flux") == 0 and world.cards.held("other") == 1
     for table in (
         "boards",
-        "board_journal",
         "board_capacity",
         "board_repository_clones",
         "board_state_capacity",
@@ -63,7 +62,8 @@ def test_deleting_a_board_removes_its_cards_lanes_file_and_every_row_it_kept_and
     ):
         column = "id" if table == "boards" else "board"
         assert db(world, f"SELECT 1 FROM {table} WHERE {column} = 'flux'") == [], table
-    assert db(world, "SELECT 1 FROM boards WHERE id = 'other'") and db(world, "SELECT 1 FROM board_journal WHERE board = 'other'")
+    assert db(world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'flux'") == []  # its journal is the module's, gone with it
+    assert db(world, "SELECT 1 FROM boards WHERE id = 'other'") and db(world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'other'")
 
 
 def test_the_sessions_of_the_board_and_of_its_cards_are_archived_and_what_runs_is_stopped(flux, world):

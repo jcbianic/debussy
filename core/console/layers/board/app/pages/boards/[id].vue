@@ -3,7 +3,7 @@
 // cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
-// to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its master (a post's board has none) has its
+// to a line; or the board's own journal, what happened to it and what its master notes in it. Its master (a post's board has none) has its
 // pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
 // its master first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states). « Supprimer » (a board of its own, never a post's), in its
@@ -22,8 +22,8 @@ const search = ref(boardSearch(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, looking, look, describing, editLook, turns, awaiting, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking, note, noting } = b;
-const removal = useBoardRemoval(id);   // « Supprimer », in the rail: a confirmation that asks for the board's name
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, looking, look, describing, editLook, turns, awaiting, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
+const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;
 const { dense, folded, fold, foldAll } = useBoardFolds();
@@ -74,16 +74,15 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
-    <BoardJournal v-if="tab === 'journal'" v-model:note="note" :journal="data.journal" :busy="noting.busy.value" :failure="noting.failure.value" @note="b.addNote" />
+    <BoardJournal v-if="tab === 'journal'" :journal="data.journal" />
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <template v-else>
       <BaseNotice v-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">Aucune carte ne correspond à « {{ search.trim() }} ».</BaseNotice>
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son master.</BaseNotice>
-      <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                   :card-to="cardTo" :session-to="sessionTo" @move="b.move" @relaunch="b.relaunch" @fold="fold">
+      <BaseColumns :columns="columns" :strays="strays" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @fold="fold">
         <template #limit="{ state }">
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
         </template>

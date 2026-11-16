@@ -1,5 +1,6 @@
 """The settings every brick shares, the composition root, and the Session brick wired on its real adapters by `wire`."""
 
+import json
 import sqlite3
 import time
 from pathlib import Path
@@ -7,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from debussy import account, board, build, host, instance, session
-from debussy.agent import Birth
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
 from debussy.kernel.caller import DIRECTOR
@@ -259,3 +260,11 @@ def test_the_instance_says_which_claude_folder_it_runs_under(tmp_path):
     )
     build.init_ledger(s)
     assert build.build(s).instance.about().claude_dir == folder / ".claude-instance"
+
+
+def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
+    d = _instance(tmp_path, "")
+    d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
+    with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
+        args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
+    assert json.loads(args[args.index("--agents") + 1]).popitem()[1]["disallowedTools"] == ["Bash(debussy card decide *)"]

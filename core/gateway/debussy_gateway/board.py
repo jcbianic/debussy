@@ -2,7 +2,7 @@
 
 GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
                                      files that are no board
-POST   /boards                       {id, name?, brief?, repository?, clone?}  a board asked for (201): its author session starts in
+POST   /boards                       {id, name?, brief?, repository?, clone?}  a board initiated (201): its Board Master is born in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
 GET    /boards/{id}                  one board: its active definition (its `repositories`, one by default; `migration`, what to write
                                      when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its
@@ -31,7 +31,6 @@ GET    /boards/{id}/queue-share     how many of its jobs the queue lets run at o
 PUT    /boards/{id}/queue-share     {value}  that share set (0 to 99, else 422; the Director's)
 GET    /boards/{id}/test            the steps `debussy test` runs for its cards (`[[test]]` in its file), in order, from its active definition alone
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
-POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
 PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0054; 404 PRESET), the ledger's; answers the board
 PUT    /boards/{id}/clone            {path, repository?}  the path of the clone of its repository (its id; none: the default one) on this
                                      machine, absolute ("": in the runtime); 422 for a repository it does not have
@@ -52,7 +51,6 @@ from pydantic import BaseModel, Field
 from debussy.board import (
     ApplyPreset,
     BoardDetail,
-    BoardLineView,
     BoardListing,
     BoardView,
     CapacityView,
@@ -198,10 +196,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/types", response_model=Told)
     def ask_type(id: str, body: NewType) -> Told:
         return bricks().boards.ask_type(id, body, DIRECTOR)
-
-    @r.post("/{id}/journal", response_model=BoardLineView, status_code=201)
-    def note_journal(id: str, body: Text) -> BoardLineView:
-        return bricks().boards.note(id, body.text, DIRECTOR)
 
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:

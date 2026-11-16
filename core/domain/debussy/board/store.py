@@ -3,12 +3,11 @@ brick's dataclasses. It writes only its own tables: `boards`, that a board exist
 valid text of its file (a file edited into a mistake leaves the board on it); `board_repository_clones`, the path designated for the clone of a board's repository (`''` its default one; `board_clones` is no longer read nor written),
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
 `board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_preset`, the last preset applied to it; `board_issue_groups`, a board's issue groups and
-their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each
-board, each line typed and signed. The file's machinery is the kernel's `Ledger`.
+their filters, set on this machine too (ADR 0029), in the order they were first set. A board's journal is no longer its own table: the
+module Journal keeps it, as the owner `board:<id>` (ADR 0065, D7). The file's machinery is the kernel's `Ledger`.
 
     store.board("self")            # by its id, or None
-    store.listed(query="livr")     # by id, a page of them
-    store.journal("self")          # its lines, oldest first"""
+    store.listed(query="livr")     # by id, a page of them"""
 
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ from contextlib import AbstractContextManager
 from typing import Any
 
 from debussy.board.model import IssueGroup
-from debussy.board.records import BoardEntry, BoardLine
+from debussy.board.records import BoardEntry
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 
@@ -103,6 +102,15 @@ SCHEMA_V5 = """
     CREATE INDEX board_journal_board ON board_journal(board, id);
     INSERT INTO board_journal (board, at, actor_kind, actor_ref, kind, text)
       SELECT id, created_at, requester_kind, requester_ref, 'created', name FROM boards ORDER BY created_at, id;
+"""
+
+# The boards' journals handed to the module Journal's table (ADR 0065, D7): each line copied in its order, owned by its board (`board`, its
+# id), its state empty (a board has none); no place of `board_journal` is named anywhere, so each line takes a new one, after every line
+# written so far. Then the table dropped.
+SCHEMA_V14 = """
+    INSERT INTO journal (owner_kind, owner_ref, at, actor_kind, actor_ref, kind, text)
+    SELECT 'board', board, at, actor_kind, actor_ref, kind, text FROM board_journal ORDER BY id;
+    DROP TABLE board_journal;
 """
 
 # What a search looks into: the id and the name.
@@ -249,21 +257,10 @@ class BoardStore:
         """The board's group `id` removed; False when there was none."""
         return self._db.execute("DELETE FROM board_issue_groups WHERE board=? AND id=?", (board, id)).rowcount > 0
 
-    def write(self, line: BoardLine) -> BoardLine:
-        """A line at the end of its board's journal; the line returned has its place."""
-        cur = self._db.execute(
-            "INSERT INTO board_journal (board, at, actor_kind, actor_ref, kind, text) VALUES (?, ?, ?, ?, ?, ?)",
-            (line.board, line.at, line.actor.kind, line.actor.ref, line.kind, line.text),
-        )
-        return BoardLine(line.board, line.at, line.actor, line.kind, line.text, cur.lastrowid)
-
-    def journal(self, id: str) -> list[BoardLine]:
-        return [_line(r) for r in self._db.execute("SELECT * FROM board_journal WHERE board=? ORDER BY id", (id,))]
-
     def purge(self, id: str) -> None:
-        """The board's own rows removed, its journal and its settings with them: what is left of a board that is deleted."""
+        """The board's own rows removed, its settings with them: what is left of a board that is deleted. Its journal is the module
+        Journal's, purged by the caller in the same transaction."""
         for table in (
-            "board_journal",
             "board_repository_clones",
             "board_capacity",
             "board_state_capacity",
@@ -299,7 +296,3 @@ def _board(r: sqlite3.Row) -> BoardEntry:
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),
     )
-
-
-def _line(r: sqlite3.Row) -> BoardLine:
-    return BoardLine(r["board"], r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["kind"], r["text"], r["id"])

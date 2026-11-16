@@ -176,7 +176,7 @@ def test_a_board_whose_id_leaves_no_room_for_its_post_s_gets_none(world):
 
 
 def test_the_pass_without_an_instance_writes_nothing(world):
-    bare = Boards(open_ledger(":memory:"), world.sessions, world.assignments, None)
+    bare = Boards(open_ledger(":memory:"), world.assignments, None)
     assert bare.sync() == Synced()
 
 

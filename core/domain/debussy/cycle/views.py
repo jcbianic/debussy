@@ -1,0 +1,246 @@
+"""views: what the module Cycle answers, pure: a cycle's states, its columns, its types and what each carries (`StateView`, `ColumnView`,
+`CardTypeView`, `ArtifactTypeView`, `DecisionView`, `JournalKindView`, `PostView`), and its judgement of a card or a lane (`MoveView`,
+`RetypeView`, `StepView`, `WaitingView`, `Allowed`, `Asked`, `DemandedView`). A card and a lane carry them in their own views."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from debussy.artifact import ArtifactType
+from debussy.cycle import judge
+from debussy.cycle import model as d
+from debussy.kernel.views import View
+
+
+class HolderView(View):
+    """An agent at a post, its weight, and its share of the post's assignments in percent (rounded)."""
+
+    agent: str
+    weight: int
+    share: int
+
+
+class PostView(View):
+    """A post of the board (ADR 0042, D3): its function, and the agents who hold it."""
+
+    function: str
+    agents: list[HolderView]
+
+    @classmethod
+    def of(cls, p: d.Post) -> PostView:
+        shares = p.shares()
+        return cls(function=p.function, agents=[HolderView(agent=a, weight=w, share=shares[a]) for a, w in p.agents])
+
+
+class StateView(View):
+    id: str
+    label: str
+    start: bool = False  # where a card of the board is born
+    sources: list[str] | None = None  # `from`: the states a card may come from; None: any
+    when: str = ""  # what it takes to enter, in words; empty: nothing
+    end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
+    fold: bool = False  # the console shows its cards folded to a line by default
+    master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
+
+    @classmethod
+    def of(cls, s: d.State, x: judge.Cycle) -> StateView:
+        return cls(
+            id=s.id,
+            label=s.label,
+            start=s.id == x.start,
+            sources=list(s.sources) if s.sources is not None else None,
+            when=" et ".join(x.describe(c) for c in s.when),
+            end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
+            fold=s.fold,
+            master=PostView.of(s.master) if s.master else None,
+            demandable=list(s.demandable),
+        )
+
+
+class MoveView(View):
+    """A state a card, or a lane, may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted).
+    The board judges it once (`model.admit`); the card or the lane carries it, the console draws a refused move disabled with its reason."""
+
+    state: str
+    label: str
+    refused: str = ""
+
+
+class StepView(View):
+    """A state of a card's board, as a step a demand may aim at: its id, its label and the artifact types that may be demanded for it."""
+
+    state: str
+    label: str
+    demandable: list[str] = []
+
+
+class RetypeView(View):
+    """A type a card may be given on its board, and why its board refuses it now (`refused`, in words; empty: admitted), judged once
+    (`judge.Cycle.retype`); the console offers a refused one disabled, with its reason."""
+
+    type: str
+    label: str
+    refused: str = ""
+
+
+class ColumnView(View):
+    id: str
+    label: str
+    states: list[str]
+
+    @classmethod
+    def of(cls, c: d.Column) -> ColumnView:
+        return cls(id=c.id, label=c.label, states=list(c.states))
+
+
+class ArtifactTypeView(View):
+    id: str
+    label: str
+    group: str = ""  # the category the console files it under; empty: none
+    form: str = "file"  # file, questionnaire, link or captures
+    optional: bool = False  # a card may never carry it: its page shows it from the first deposit
+    interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
+    description: str = ""  # what it must hold; empty: the board says nothing
+    axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
+    default: dict[str, str] = {}  # captures: the value a capture takes on an axis when it names none; an axis left out: its first value
+
+    @classmethod
+    def of(cls, a: ArtifactType) -> ArtifactTypeView:
+        return cls(
+            id=a.id,
+            label=a.label,
+            group=a.group,
+            form=a.form,
+            optional=a.optional,
+            interactive=a.interactive,
+            description=a.description,
+            axes={n: list(v) for n, v in a.axes},
+            default=dict(a.default),
+        )
+
+
+class OptionView(View):
+    id: str
+    label: str
+    green: bool = False  # it opens the condition on its decision
+    note: bool = False  # it is taken with a note
+
+
+class DecisionView(View):
+    """A decision the board declares: its name, the artifacts it is taken on, its options. The Director alone takes it (ADR 0065)."""
+
+    id: str
+    label: str
+    on: list[str] = []
+    options: list[OptionView]
+
+    @classmethod
+    def of(cls, x: d.Decision) -> DecisionView:
+        return cls(
+            id=x.id,
+            label=x.label,
+            on=list(x.on),
+            options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note) for o in x.options],
+        )
+
+
+class JournalKindView(View):
+    """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
+    the kind it answers (`answers`; empty: none): a line of it names the line it answers (ADR 0024, D13)."""
+
+    id: str
+    label: str
+    by: str = ""
+    answers: str = ""
+
+    @classmethod
+    def of(cls, k: d.JournalKind) -> JournalKindView:
+        return cls(id=k.id, label=k.label, by=k.by, answers=k.answers)
+
+
+class WaitingView(View):
+    """A line of a card's journal that waits for its answer (ADR 0024, D13), as its board's rules read it: its place (`id`), its kind
+    and the kind's label, who may write the answer (`by`: `director`, `session`, empty: either), and the kinds the Director may write
+    to answer it (`answerable`; empty: he cannot, and the line does not wait for him)."""
+
+    id: int
+    kind: str
+    label: str
+    by: str = ""
+    answerable: list[JournalKindView] = []
+
+    @classmethod
+    def of(cls, w: d.Waiting) -> WaitingView:
+        return cls(id=w.line.id, kind=w.kind.id, label=w.kind.label, by=w.by, answerable=[JournalKindView.of(k) for k in w.directors])
+
+
+class CardTypeView(View):
+    """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
+    orchestrator it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
+    gives some of them in place of the board's."""
+
+    id: str
+    label: str
+    states: list[str] = []
+    birth: str = ""
+    sources: dict[str, list[str]] = {}
+    artifacts: list[ArtifactTypeView] = []
+    decisions: list[DecisionView] = []
+    journal: list[JournalKindView] = []
+    orchestrator: PostView | None = None
+    branch: str = ""  # a lane type's: the prefix of its lanes' branch; empty for a card type
+    wake: list[str] = []  # a lane type's: the states of cards that wake its orchestrator; empty: every state
+
+    @classmethod
+    def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
+        o = t.orchestrator
+        return cls(
+            id=t.id,
+            label=t.label,
+            states=list(t.states) or [s.id for s in x.states],
+            birth=x.birth(t),
+            sources={s: list(w) for s, w in t.sources},
+            artifacts=[ArtifactTypeView.of(a) for a in x.staged(t)],
+            decisions=[DecisionView.of(y) for y in t.decisions],
+            journal=[JournalKindView.of(k) for k in t.journal],
+            orchestrator=PostView.of(o) if o else None,
+            branch=t.branch,
+            wake=list(t.wake),
+        )
+
+
+class Allowed(View):
+    """A decision a card may be given, as its board names it: the decision and the option, their labels, whether the option is green."""
+
+    decision: str
+    label: str
+    option: str
+    option_label: str
+    green: bool = False
+
+
+class Asked(View):
+    """A demand a card may be given, as its board names it: the state it aims at and its label, the artifact types it asks (ids), those
+    required and those optional."""
+
+    state: str
+    label: str
+    required: list[str]
+    optional: list[str]
+    briefs: list[str] = []  # what each type asked that has a description must hold, a line each: « Label » : description
+
+
+class DemandedView(View):
+    """An artifact type demanded for a state of a card, with the labels its board gives: whether it is required, deposited after the
+    demand, missing (required and not deposited), and asked by the board anyway (`always`)."""
+
+    state: str
+    state_label: str
+    type: str
+    type_label: str
+    required: bool
+    deposited: bool
+    missing: bool
+    always: bool
+    description: str = ""  # what the type must hold (its board's)

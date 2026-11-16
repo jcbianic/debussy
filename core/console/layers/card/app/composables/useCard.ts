@@ -1,4 +1,4 @@
-// An open card: its read (read again and again) and its acts (change its state, its type or its title, archive it, unarchive it, decide,
+// An open card: its read (read again and again) and its acts (change its type or its title (never its state: its orchestrator moves it), archive it, unarchive it, decide,
 // ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
 // The detail page speaks to the gateway only through here.
 import type { CardAnswer, CardAnswers, CardChoice, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
@@ -11,7 +11,6 @@ export function useCard(id: Ref<string>) {
 
   const { busy, failure, run } = useAct();
   /** Returns true when the state is changed. */
-  const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
   /** Returns true when the type is changed; otherwise its board's refusal is in `failure`. */
   const setType = (to: string) => run(async () => { await api.setType(id.value, to); await refresh(); });
   const renaming = useAct();
@@ -66,5 +65,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setState, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

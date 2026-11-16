@@ -3,11 +3,17 @@
 import json
 
 from conftest import card_branch
-from debussy.board import GroupIssues, Issue, Pull
+from debussy.board import GroupIssues
 from debussy.card import TimelineRow
+from debussy.git import Issue, Pull
 from debussy.session import Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration
+
+
+def first(world, card="1"):
+    """The place of a card's first line, from which its next lines follow while nothing else writes."""
+    return world.cards.get(card).journal[0].id
 
 
 def test_create_show_list_state_archive(world, cli):
@@ -128,7 +134,6 @@ form = "link"
 id = "validation"
 label = "Validation"
 on = ["demo"]
-by = "director"
 options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
 [[states]]
 id = "review"
@@ -155,19 +160,23 @@ label = "Correction"
 def test_an_artifact_a_decision_and_the_orchestrator(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
+    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator)
-    assert r.exit_code == 0 and r.output.strip() == "deposited 3 demo « demo.gif »"
+    assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} demo « demo.gif »"
     g = tmp_path / "capture.png"
     g.write_text("png")
     r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), "--file", str(g), env=orchestrator)
-    assert r.exit_code == 0 and r.output.splitlines() == ["deposited 4 demo « demo.gif »", "deposited 5 demo « capture.png »"]
+    assert r.exit_code == 0 and r.output.splitlines() == [
+        f"deposited {base + 3} demo « demo.gif »",
+        f"deposited {base + 4} demo « capture.png »",
+    ]
     assert [v.n for v in next(t for g in world.cards.get("1").groups for t in g.types if t.type == "demo").versions] == [1, 2]
     shown = cli("card", "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
-    assert "artifact 3  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown
+    assert f"artifact {base + 2}  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown
     assert "course review*: review* 1x" in shown and "course delivered: delivered 0x" in shown
     assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=orchestrator).exit_code == 3
     r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
@@ -214,16 +223,17 @@ def test_a_card_stalled_says_so(world, cli):
 def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
+    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
     url = "https://github.com/acme/produit/pull/12"
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     r = cli("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau", env=orchestrator)
-    assert r.exit_code == 0 and r.output.strip() == "deposited 3 pr « Le tableau »"
-    assert f"artifact 3  La PR: Le tableau  {url}  by card-1" in cli("card", "show", "--id", "1").output
-    assert cli("card", "links", "--id", "1").output.strip() == "link 3  -"
+    assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} pr « Le tableau »"
+    assert f"artifact {base + 2}  La PR: Le tableau  {url}  by card-1" in cli("card", "show", "--id", "1").output
+    assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  -"
     world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
-    assert cli("card", "links", "--id", "1").output.strip() == "link 3  merged  Le tableau, enfin"
+    assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  merged  Le tableau, enfin"
     assert json.loads(cli("card", "links", "--id", "1", "--json").output)["links"] == [
-        {"id": 3, "pull": True, "state": "merged", "title": "Le tableau, enfin"}
+        {"id": base + 2, "pull": True, "state": "merged", "title": "Le tableau, enfin"}
     ]
     cli("card", "create", "--title", "U", "--board", "auto")
     assert cli("card", "links", "--id", "2").output.strip() == "no link"
@@ -256,17 +266,18 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
 def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli):
     world.define("auto", AUTO)
     assert cli("card", "create", "--title", "Un bug", "--board", "auto", "--type", "fix").exit_code == 0
+    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
     assert cli("card", "create", "--title", "T", "--board", "auto", "--type", "bug").exit_code == 2
     cli("card", "create", "--title", "Une idée", "--board", "auto")
     shown = cli("card", "show", "--id", "1").output
     assert "board auto  type fix  state review" in shown and "its journal takes" not in shown
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("2").orchestrator.id}
     r = cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=orchestrator)
-    assert r.exit_code == 0 and r.output.strip() == "written 5 question"
+    assert r.exit_code == 0 and r.output.strip() == f"written {base + 4} question"
     f = tmp_path / "answer.md"
     f.write_text("Une seule.")
     r = cli("card", "write", "--id", "2", "--kind", "answer", "--file", str(f))
-    assert r.output.strip() == "written 6 answer  told to the orchestrator (queued)"
+    assert r.output.strip() == f"written {base + 5} answer  told to the orchestrator (queued)"
     shown = cli("card", "show", "--id", "2").output
     assert "its journal takes (card write): question (by session), answer (by director)" in shown
     assert "question Question au Directeur: Une page ?" in shown and "answer   Réponse: Une seule." in shown
@@ -300,35 +311,40 @@ instructions = "Pose tes questions."
 def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     world.define("qa", QA)
     cli("card", "create", "--title", "T", "--board", "qa")
+    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert (
-        cli("card", "write", "--id", "1", "--kind", "question", "Une", "page", "?", env=orchestrator).output.strip() == "written 3 question"
+        cli("card", "write", "--id", "1", "--kind", "question", "Une", "page", "?", env=orchestrator).output.strip()
+        == f"written {base + 2} question"
     )
     shown = cli("card", "show", "--id", "1").output
     assert "activity asks since 2026-" in shown
-    assert "waits for an answer to the line 3 « Question au Directeur » from the Director: Une page ?" in shown
+    assert f"waits for an answer to the line {base + 2} « Question au Directeur » from the Director: Une page ?" in shown
     assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
-    r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", "3", "Une seule.")
-    assert r.exit_code == 0 and r.output.strip() == "written 4 answer  told to the orchestrator (queued)"
+    r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", str(base + 2), "Une seule.")
+    assert r.exit_code == 0 and r.output.strip() == f"written {base + 3} answer  told to the orchestrator (queued)"
     shown = cli("card", "show", "--id", "1").output
     assert "waits for an answer" not in shown and "activity running since" in shown
-    assert "answer   Réponse du Directeur: Une seule.  (answers line 3)" in shown
-    assert "Une seule.  (answers line 3)" in cli("card", "journal", "--id", "1").output
+    assert f"answer   Réponse du Directeur: Une seule.  (answers line {base + 2})" in shown
+    assert f"Une seule.  (answers line {base + 2})" in cli("card", "journal", "--id", "1").output
 
 
 def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     world.define("qa", QA)
     cli("card", "create", "--title", "T", "--board", "qa")
+    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     cli("card", "write", "--id", "1", "--kind", "question", "Une page ?", env=orchestrator)
     answer = ("card", "write", "--id", "1", "--kind", "answer", "Une seule.")
     assert cli(*answer).exit_code == 2  # it names no line
-    assert cli("card", "write", "--id", "1", "--kind", "question", "--to", "3", "Et ?", env=orchestrator).exit_code == 2  # answers nothing
+    assert (
+        cli("card", "write", "--id", "1", "--kind", "question", "--to", str(base + 2), "Et ?", env=orchestrator).exit_code == 2
+    )  # answers nothing
     assert cli(*answer, "--to", "99").exit_code == 1  # no such line
-    assert cli(*answer, "--to", "1").exit_code == 2  # a line, but not a question
+    assert cli(*answer, "--to", str(base)).exit_code == 2  # a line, but not a question
     assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
-    assert cli(*answer, "--to", "3").exit_code == 0
-    assert cli(*answer, "--to", "3").exit_code == 3  # one answer to a line
+    assert cli(*answer, "--to", str(base + 2)).exit_code == 0
+    assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
 
 
 def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
@@ -402,6 +418,7 @@ instructions = "Pose tes questions."
 def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     world.define("ask", ASK)
     cli("card", "create", "--title", "T", "--board", "ask")
+    a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
@@ -414,16 +431,17 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     assert [(a["card"]["id"], a["word"]) for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [
         (1, "asks")
     ]  # his queue holds the answers he owes
-    r = cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--note", "Comme partout.")
+    r = cli("card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--option", "a", "--note", "Comme partout.")
     assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the orchestrator (resumed)"
     assert "  question tri  Quel tri ?  [a, c]  answered Activité: Comme partout." in cli("card", "show", "--id", "1").output
-    assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "z").exit_code == 2
+    assert cli("card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--option", "z").exit_code == 2
     assert cli("card", "answer", "--id", "1", "--artifact", "9", "--question", "tri", "--option", "a").exit_code == 1
 
 
 def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, tmp_path, cli):
     world.define("ask", ASK)
     cli("card", "create", "--title", "T", "--board", "ask")
+    a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text(
         "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
@@ -431,12 +449,14 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
-    free = cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--note", "Un tri à moi.")  # no option: a free answer
+    free = cli(
+        "card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--note", "Un tri à moi."
+    )  # no option: a free answer
     assert free.exit_code == 0 and free.output.startswith("answered Quel tri ? : Un tri à moi.")
     before = len(world.sessions.get("card-1").messages)
     batch = tmp_path / "a.json"
     batch.write_text(
-        json.dumps([{"artifact": 3, "question": "tri", "option": "a"}, {"artifact": 3, "question": "col", "note": "Les miennes."}])
+        json.dumps([{"artifact": a, "question": "tri", "option": "a"}, {"artifact": a, "question": "col", "note": "Les miennes."}])
     )
     r = cli("card", "answer", "--id", "1", "--batch", str(batch))
     assert r.exit_code == 0 and r.output.splitlines()[:3] == [
@@ -447,12 +467,14 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     assert len(world.sessions.get("card-1").messages) == before + 1
     assert json.loads(cli("card", "answer", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
     closing = lambda: [e.text for e in world.cards.get("1").journal if e.kind == "closing"]  # noqa: E731
-    assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--closing", "Merci.").exit_code == 0
-    batch.write_text(json.dumps({"answers": [{"artifact": 3, "question": "tri", "option": "c"}], "closing": "Dans le fichier."}))
+    assert (
+        cli("card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--option", "a", "--closing", "Merci.").exit_code == 0
+    )
+    batch.write_text(json.dumps({"answers": [{"artifact": a, "question": "tri", "option": "c"}], "closing": "Dans le fichier."}))
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 0
     assert cli("card", "answer", "--id", "1", "--batch", str(batch), "--closing", "En option.").exit_code == 0  # the option wins
     assert closing() == ["Merci.", "Dans le fichier.", "En option."]
-    batch.write_text(json.dumps([{"artifact": 3, "question": "tri", "option": "z"}]))
+    batch.write_text(json.dumps([{"artifact": a, "question": "tri", "option": "z"}]))
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2  # all or none
     batch.write_text("{pas une liste")
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2
@@ -534,6 +556,7 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
         ),
     )
     cli("card", "create", "--title", "T", "--board", "auto")
+    a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
     plan.write_text(
         "commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nref = 'card-16'\n"
@@ -541,21 +564,21 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
     deposit = lambda: cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))  # noqa: E731
     r = deposit()
-    assert r.exit_code == 0 and r.output.split("\n")[:1] == ["deposited 3 screens « a.png »"]
+    assert r.exit_code == 0 and r.output.split("\n")[:1] == [f"deposited {a} screens « a.png »"]
     assert deposit().exit_code == 0  # the same commit: the same version
     assert [v["n"] for v in json.loads(cli("card", "show", "--id", "1", "--json").output)["groups"][-1]["types"][0]["versions"]] == [1]
     assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2  # no manifest
-    r = cli("card", "comment", "--id", "1", "--artifact", "3", "Le bandeau", "déborde.")
+    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "Le bandeau", "déborde.")
     assert r.exit_code == 0 and r.output.strip() == "commented home (abc1234) : « Le bandeau déborde. »  told to the orchestrator (queued)"
     assert cli("card", "comment", "--id", "1", "--artifact", "99", "x").exit_code == 1  # no such capture
-    assert cli("card", "comment", "--id", "1", "--artifact", "3").exit_code == 2  # nothing to say
-    r = cli("card", "comment", "--id", "1", "--artifact", "3", "--validate")  # the console's caller is the Director
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a)).exit_code == 2  # nothing to say
+    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--validate")  # the console's caller is the Director
     assert r.exit_code == 0 and ": validée" in r.output
     batch = tmp_path / "batch.json"
-    batch.write_text('[{"artifact": 3, "validated": true}, {"artifact": 3, "text": "Encore"}]')
+    batch.write_text(f'[{{"artifact": {a}, "validated": true}}, {{"artifact": {a}, "text": "Encore"}}]')
     r = cli("card", "comment", "--id", "1", "--batch", str(batch))
     assert r.exit_code == 0 and r.output.startswith("commented 2:")
-    batch.write_text('[{"artifact": 3}]')
+    batch.write_text(f'[{{"artifact": {a}}}]')
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2  # neither a text nor a verdict
     batch.write_text("nope")
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2

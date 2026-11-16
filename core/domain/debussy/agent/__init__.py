@@ -22,6 +22,9 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
     assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
+    assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
+    SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
+                                      above that names no Session
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.renewal("assignment:3", "lead")   # when its sessions give way to a new one: its threshold (ADR 0042, D6), the pass's word
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
@@ -92,7 +95,7 @@ from debussy.agent.views import (
 from debussy.kernel.instance import Relief
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
-from debussy.session import Sessions
+from debussy.session import Attachment, Sessions, SessionView, Told
 
 
 def wire(
@@ -103,13 +106,17 @@ def wire(
     labels: Mapping[str, str] | None = None,
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
+    denied: Sequence[str] = (),
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `functions`: the words of the posts they give (ADR 0042, D4), `labels`: what a person reads for each word (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
-    0042, D9). The brick names none of them: `build.py` hands them down."""
+    0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
+    them down."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    return Assignments(ledger, sessions, agents=folder, functions=functions, labels=labels, posts=posts, works=works, relief=relief)
+    return Assignments(
+        ledger, sessions, agents=folder, functions=functions, labels=labels, posts=posts, works=works, relief=relief, denied=denied
+    )
 
 
 __all__ = [
@@ -134,6 +141,7 @@ __all__ = [
     "AssignmentTell",
     "AssignmentView",
     "Assignments",
+    "Attachment",
     "Birth",
     "Citation",
     "Delegation",
@@ -142,7 +150,9 @@ __all__ = [
     "Persona",
     "PostHolder",
     "PostWork",
+    "SessionView",
     "Tallied",
+    "Told",
     "Unfilled",
     "parse_agent",
     "wire",

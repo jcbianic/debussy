@@ -77,7 +77,8 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V11,  # 59. a run's cost is its own: sessions.cost_base_usd, session_model_base; the costs so far rewritten as deltas
     journal.SCHEMA_V1,  # 60. journal: a line per row, owned by an opaque `<kind>:<ref>`, one sequence of places, never rewritten (ADR 0062)
     card.SCHEMA_V14,  # 61. the cards' journals handed to journal, every line at its place; card_journal dropped (ADR 0062)
-    journal.SCHEMA_V2,  # 62. a journal may be purged with its deleted owner, announced to the trigger by journal_purged
+    board.SCHEMA_V14,  # 62. the boards' journals handed to journal, owned by `board:<id>`, with no state; board_journal dropped (ADR 0065, D7)
+    journal.SCHEMA_V2,  # 63. a journal may be purged with its deleted owner, announced to the trigger by journal_purged
 )
 
 

@@ -162,9 +162,10 @@ def build(settings: Settings | None = None) -> Debussy:
         labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
-    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work
+        denied=card.DENIED,
+    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
-        ledger, s, sessions, assignments, held=lambda id: held_by(cards, lanes)(id), purge=lambda id: purge_by(cards, lanes)(id)
+        ledger, s, assignments, held=lambda id: held_by(cards, lanes)(id), purge=lambda id: purge_by(cards, lanes)(id)
     )  # a board deleted loses its cards and its lanes, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
@@ -178,14 +179,15 @@ def build(settings: Settings | None = None) -> Debussy:
         sessions,
         assignments,
         boards,
+        cycle_for=lambda b: boards.cycles(b),
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
-    )  # a routine asks the quota; a request wakes its post
+    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
     machine = host.wire(ledger, s)
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
     )  # the root reads the machine and the boards for it
-    lanes = lane.wire(ledger, s, sessions, boards, cards, assignments)
+    lanes = lane.wire(ledger, s, sessions, boards, cards, assignments, cycle_for=lambda b: boards.cycles(b))
     debussy = Debussy(
         sessions=sessions,
         assignments=assignments,

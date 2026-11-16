@@ -5,6 +5,7 @@ import pytest
 
 from debussy.board import grammar, prompts
 from debussy.board import model as m
+from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
 
 BOARD = """
@@ -43,13 +44,13 @@ def refusal(watch, board=BOARD):
 
 def test_a_board_declares_its_watch_and_a_board_without_watches_nothing():
     w = parse().watch
-    assert w == m.Watch(m.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30, pool=3)
+    assert w == c.Watch(c.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30, pool=3)
     assert parse("").watch is None
 
 
 def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
     w = parse('[watch]\nmaster = { agents = "gardien", threshold = 60 }\nstalled = "2h"\n').watch
-    assert w is not None and (w.pool, w.stalled, w.master.threshold) == (m.WATCH_POOL, 120, 60)
+    assert w is not None and (w.pool, w.stalled, w.master.threshold) == (c.WATCH_POOL, 120, 60)
 
 
 @pytest.mark.parametrize(

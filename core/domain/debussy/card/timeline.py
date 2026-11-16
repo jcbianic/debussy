@@ -6,7 +6,7 @@ through: from the line that moved it there to the next, the last one running to 
 written before its first state open a phase of no state, folded into the next when it lasted no time. Each phase, and the whole,
 splits its time three ways, which add up to it:
 
-    wait      the Director's wait: while the card awaits a decision `by = "director"` (what its board says after each line), and while
+    wait      the Director's wait: while the card awaits a decision (always the Director's) (what its board says after each line), and while
               he has put it aside (from its `paused` line to its `resumed` one, ADR 0059)
     work      a run of one of its sessions going, outside that wait
     system    the rest: nothing runs and nobody is waited for (a full capacity, a session at rest, a card left aside)

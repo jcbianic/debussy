@@ -98,7 +98,7 @@ export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "conversat
 /** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
 
-/** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
+/** What the gateway answers when a board is asked for (its Board Master) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
 /** The board's clone on this machine: its path (designated, or Debussy's in the instance's runtime), and whether it is there. */
 export type BoardClone = Schemas["CloneView"];

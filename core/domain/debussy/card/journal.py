@@ -41,7 +41,6 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
-from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
@@ -56,6 +55,7 @@ from debussy.card.views import (
     Visit,
     WaitingLine,
 )
+from debussy.cycle import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.git import FilePatch, locate
 from debussy.journal import Entry
 from debussy.kernel import clock

@@ -25,7 +25,6 @@ GET    /cards/{id}/recap                        its last recap, a file read now 
 POST   /cards/{id}/prune                         the files of its earlier versions dropped, each type of artifact keeping its last (a link, and what the
                                                  Director commented, stay); 409 without a recap or on a card at work
 GET    /cards/{id}/timeline                     its journal told as time: a phase per state, its time as work, wait and system
-POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
 POST   /cards/{id}/title                        {title}  its title becomes `title`, one line (as at its creation); 422 if it is not, 409 if the card is archived
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
@@ -215,10 +214,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:
         return bricks().cards.cost(id)
-
-    @r.post("/{id}/state", response_model=CardView)
-    def set_card_state(id: str, body: To) -> CardView:
-        return bricks().cards.set_state(id, body.to, DIRECTOR)
 
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title) -> CardView:

@@ -8,6 +8,7 @@
     artifact/  the module Artefact, beside Session (ADR 0060; a module, not a brick: it names none): what may be deposited, in which form
     journal/   the module Journal, beside Session (ADR 0062; a module, not a brick: it names none): an owner's append-only lines; `Journal`
     git/       the module Git, beside Session (ADR 0063; a module, not a brick: it names none): all the core still asks of git and GitHub
+    cycle/     the module Cycle, beside Agent (ADR 0065; a module, not a brick: it names none): a board's rules, in its file's words
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
     lane/      the Lane brick, above Card: a body of work on a board that lands as one, its type, its destination, its branch (ADR 0024); `Lanes`
