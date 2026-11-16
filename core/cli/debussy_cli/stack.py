@@ -42,6 +42,7 @@ from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Instance, Ports,
 from debussy.kernel.settings import Settings
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
+SERVED = ".output"  # in the console's folder: the build that serves
 NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
 LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
 SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
@@ -146,9 +147,10 @@ class Command:
     origin: Origin | None = None  # for a service: where its port was set, said when something else already answers there
 
 
-def stage_console(s: Site, shipped: Path | None = None, version: str | None = None) -> bool:
+def stage_console(s: Site, shipped: Path | None = None, version: str | None = None, keep: tuple[str, ...] = ()) -> bool:
     """Lay the console's sources out in the instance's state, when Debussy is installed and they come from another version (or are not
-    there): the former sources and build go, its dependencies (`node_modules`) stay for pnpm to update. True when it staged them."""
+    there): the former sources and build go, its dependencies (`node_modules`) stay for pnpm to update, and so do the entries of `keep`
+    (an update keeps the build that serves, `.output`, while it lays the next sources out aside). True when it staged them."""
     if s.home is not None:
         return False
     shipped, v, c = shipped or SHIPPED, version or debussy_version(), s.console_dir
@@ -158,7 +160,7 @@ def stage_console(s: Site, shipped: Path | None = None, version: str | None = No
         raise StartError(f"the console's sources are not in this installation of Debussy ({shipped})")
     c.mkdir(parents=True, exist_ok=True)
     for p in c.iterdir():
-        if p.name != "node_modules":
+        if p.name != "node_modules" and p.name not in keep:
             shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
     shutil.copytree(shipped, c, dirs_exist_ok=True)
     (c / STAGED).write_text(v)

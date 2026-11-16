@@ -5,9 +5,9 @@ import type { Phase, UpdateCheck } from "../../utils/instance";
 
 const props = defineProps<{
   update: UpdateCheck | null; checking: boolean; checkError: string; phase: Phase | null; now: number;
-  updatable: boolean; applying: boolean; updating: boolean; applyError: string;
+  updatable: boolean; applying: boolean; updating: boolean; applyError: string; versions?: readonly string[];
 }>();
-defineEmits<{ check: []; apply: [] }>();
+defineEmits<{ check: []; apply: [version?: string] }>();
 const verdict = computed(() => (props.update ? updateVerdict(props.update) : null));
 const lastLine = computed(() => instanceLastRestart(props.phase, (iso) => ago(iso, props.now)));
 </script>
@@ -26,6 +26,6 @@ const lastLine = computed(() => instanceLastRestart(props.phase, (iso) => ago(is
     <p v-if="update" class="instance-panel__hint" :title="update.source">Vérifié {{ ago(update.checked_at, now) }} (ce qu'il suit : dans le rail)</p>
     <p v-if="lastLine" class="instance-panel__hint" :data-tone="lastLine.tone" data-test="last-restart">{{ lastLine.text }}</p>
     <BaseNotice v-if="applyError" tone="bad" icon="i-lucide-circle-alert">{{ applyError }}</BaseNotice>
-    <InstanceUpdateActs :checking="checking" :updatable="updatable" :applying="applying" :updating="updating" @check="$emit('check')" @apply="$emit('apply')" />
+    <InstanceUpdateActs :checking="checking" :updatable="updatable" :applying="applying" :updating="updating" :versions="versions" @check="$emit('check')" @apply="(...v) => $emit('apply', ...v)" />
   </section>
 </template>
