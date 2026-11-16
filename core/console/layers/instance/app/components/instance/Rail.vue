@@ -15,7 +15,7 @@ defineProps<{ about: About; upkeep: Upkeep | null; update: UpdateCheck | null; n
   </BaseFold>
   <BaseFold title="Moteur" icon="i-lucide-cpu">
     <dl class="facts" data-test="rail-engine">
-      <dt>Debussy</dt><dd class="mono">{{ debussyVersion(about) }}</dd>
+      <dt>Debussy</dt><dd class="mono">{{ debussyVersion(about, update) }}</dd>
       <dt>Tourne</dt><dd>{{ instanceEngine(about) }}</dd>
       <template v-if="about.checkout"><dt>Checkout</dt><dd><InstancePath :path="about.checkout" /></dd></template>
       <template v-if="update"><dt>Suit</dt><dd><InstancePath :path="update.source" /></dd><dt>Canal</dt><dd>{{ update.channel }}</dd><dt>Vérifié</dt><dd>{{ ago(update.checked_at, now) }}</dd></template>

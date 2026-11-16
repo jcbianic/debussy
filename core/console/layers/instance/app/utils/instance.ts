@@ -60,8 +60,13 @@ export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   return { tone: "warn", text: `${updateLag(c)} en retard${on} : ${c.behind.join(", ")}.` };
 }
 
-/** The version of Debussy that runs: its package's, and from a checkout the commit (`0.1.0+4853a38`), which a dev instance moves by. */
-export const debussyVersion = (a: About): string => (a.commit ? `${a.debussy}+${a.commit}` : a.debussy);
+/** The version of Debussy that runs: its package's, and from a checkout the commit (`0.1.0+4853a38`), which a dev instance moves by.
+ * Given the last check by tag, the version it counts from is the one said, so that a page never shows two (`About` is read once, the
+ * check is read again: after an update, the second is the newer). */
+export function debussyVersion(a: About, u?: UpdateCheck | null): string {
+  if (a.commit) return `${a.debussy}+${a.commit}`;
+  return u?.by === "tag" ? u.running : a.debussy;
+}
 
 /** What Debussy's lag is, said in the header's pill; null: nothing to say (up to date, nothing published, not checked yet). */
 export function updatePill(c: UpdateCheck | null | undefined): string | null {
@@ -89,7 +94,7 @@ export const instanceTag = (a: About | null | undefined): string | undefined => 
 export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined): string {
   if (u?.behind.length) return `${updateLag(u)} de Debussy en retard`;
   if (a?.dev) return a.commit ?? "";
-  return a ? `Debussy ${debussyVersion(a)}` : "Debussy";
+  return a ? `Debussy ${debussyVersion(a, u)}` : "Debussy";
 }
 
 /** The name the console shows: the instance's, or « Debussy » when it runs bare. */
