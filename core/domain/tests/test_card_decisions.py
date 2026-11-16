@@ -35,7 +35,6 @@ label = "La démo"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser le cadrage", note = true }]
 
 [[types.decisions]]
@@ -384,28 +383,20 @@ def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_orc
     assert [x.id for x in auto.cards.get(c).awaited] == ["framing"]
 
 
-def test_a_decision_for_the_director_alone_is_refused_to_a_session(auto, tmp_path):
+def test_a_decision_is_refused_to_a_session_even_its_own_cards_orchestrator(auto, tmp_path):
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
-    assert kind_of(lambda: decide(auto, c, "framing", "go", caller=ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    for caller in (ORCHESTRATOR, Caller("session", "id-0099")):  # a decision is the Director's: a session asks for it (ADR 0065, D6)
+        assert kind_of(lambda caller=caller: decide(auto, c, "framing", "go", caller=caller)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert auto.cards.get(c).decisions == []
-
-
-def test_a_decision_a_session_may_take_is_not_told_to_the_orchestrator_that_took_it(auto, tmp_path):
-    c = new(auto)
-    deposit(auto, c, "framing", tmp_path)
     decide(auto, c, "framing", "go")
     auto.cards.set_state(c, "build", ORCHESTRATOR)
     deposit(auto, c, "demo", tmp_path)
     auto.cards.set_state(c, "review", ORCHESTRATOR)
-    before = len(auto.sessions.get("card-1").messages)
-    decided = decide(auto, c, "validation", "ok", caller=ORCHESTRATOR)
-    assert (decided.told, decided.taken.actor, decided.taken.actor_name) == ("", "id-0001", "card-1")
-    assert len(auto.sessions.get("card-1").messages) == before
+    assert kind_of(lambda: decide(auto, c, "validation", "ok", caller=ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     d = auto.cards.get(c)  # a party is keyed by its id and read by its name, in every view of the card
-    assert {(x.actor, x.actor_name) for x in [*d.artifacts, *d.decisions[1:]]} == {("id-0001", "card-1")}
-    assert ("id-0001", "card-1") in {(e.actor, e.actor_name) for e in d.journal}
-    assert auto.cards.set_state(c, "delivered", ORCHESTRATOR).state == "delivered"
+    assert {(x.actor, x.actor_name) for x in d.artifacts} == {("id-0001", "card-1")}
+    assert {(x.actor, x.actor_name) for x in d.decisions} == {("director", "director")}
 
 
 def test_a_validation_taken_before_a_new_demo_no_longer_opens_the_state(auto, tmp_path):

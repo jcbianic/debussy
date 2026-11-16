@@ -111,27 +111,12 @@ test("a stray says so, and a card on no board has no type to change", async () =
   assert.doesNotMatch(find("[data-test=card-facts]")!.textContent!, /Type/);
 });
 
-test("on a board, a card is moved to one of the states its board offers, one it refuses greyed out with its reason", async () => {
-  const moves = [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }];
-  const { find, emitted } = await mount(Rail, { detail: { ...detail(null, "flux"), moves }, busy: false, failure: "" });
-  const pick = find("[data-test=card-move]") as HTMLSelectElement;
-  assert.deepEqual([...pick.options].map((o) => [o.textContent, o.disabled]), [["déplacer vers…", false], ["En cours", false], ["Fait — pas depuis todo", true]]);
-  pick.value = "doing";
-  pick.dispatchEvent(new Event("change"));
-  await new Promise((r) => setTimeout(r));
-  (find("[data-test=moves-submit]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.state, [["doing"]]);
-});
-
-test("on no board, a card is given a state by a word", async () => {
-  const { find, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+test("the Director moves no card, on a board or on none: its orchestrator does (ADR 0065)", async () => {
+  const moves = [{ state: "doing", label: "En cours", refused: "" }];
+  const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), moves }, busy: false, failure: "" });
   assert.equal(find("[data-test=card-move]"), null);
-  const word = find("[data-test=card-next-state]") as HTMLInputElement;
-  word.value = " idee ";
-  word.dispatchEvent(new Event("input"));
-  await new Promise((r) => setTimeout(r));
-  find("[data-test=card-state-submit]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.state, [["idee"]]);
+  await set({ detail: detail(null) });
+  assert.equal(find("[data-test=card-next-state]"), null);
 });
 
 const pressed = (find: (s: string) => Element | null, type: string) => find(`[data-test=ask-${type}]`)!.getAttribute("data-how");

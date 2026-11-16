@@ -265,7 +265,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"course {g.stage}{'*' if g.status == 'current' else ''}: {states}")
         for x in d.awaited:
             options = ", ".join(f"{o.id} ({o.label})" + (" with a note" if o.note else "") for o in x.options)
-            lines.append(f"awaits the decision {x.id} « {x.label} »" + (" of the Director" if x.by else "") + f": {options}")
+            lines.append(f"awaits the decision {x.id} « {x.label} » of the Director: {options}")
         for w in d.waiting:
             who = {"director": "the Director", "session": "a session"}.get(w.by, "the Director or a session")
             lines.append(f"waits for an answer to the line {w.id} « {w.label} » from {who}: {w.text}")
@@ -593,7 +593,8 @@ def decide(
     to: AskFor = "",
     as_json: Json = False,
 ) -> None:
-    """Take a decision on a card, with a demand for its next step if asked; it is told to its orchestrator."""
+    """Take a decision on a card, the Director's alone (a session asks for one), with a demand for its next step if asked; it is told
+    to its orchestrator."""
     req = Decide.model_validate({"decision": decision, "option": option, "note": note, "ask": asked(ask, to)})
     debussy = wiring.debussy()
 

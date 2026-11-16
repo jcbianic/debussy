@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, startEach, tick } from "../../../../test/composable.ts";
-import type { Call } from "../../../../test/nuxt.ts";
 import { useLaneCards } from "./useLaneCards.ts";
 
 startEach(import.meta.url);
@@ -98,15 +97,11 @@ test("a card leaves; the lane and its cards are read again", async () => {
   await unmount();
 });
 
-test("a card is moved or relaunched as on its board, through the cards' routes, and its refusal is shown", async () => {
+test("a card is relaunched as on its board, through the cards' routes", async () => {
   gateway.on("GET /api/lanes/1.8.0/cards", () => on([1]));
-  gateway.on("POST /api/cards/1/state", (req: Call) => { if ((req.body as { to: string }).to === "ready") throw gateway.failure(409, "pas depuis todo"); return card(1); });
   gateway.on("POST /api/cards/1/relaunch", () => ({}));
   const { result, unmount } = await use();
   await tick(0);
-  assert.equal(await result.moveCard(1, "doing"), true);
-  assert.equal(await result.moveCard(1, "ready"), false);
-  assert.match(result.moving.failure.value, /pas depuis todo/);
   assert.equal(await result.relaunch(1), true);
   assert.equal(gateway.to("POST /api/cards/1/relaunch").length, 1);
   await unmount();

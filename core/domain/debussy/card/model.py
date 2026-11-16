@@ -112,6 +112,8 @@ class Choice:
 # ---------------------------------------------------------------------------------------------------------------- the rules
 
 TEXT_MAX = 300  # a comment's text
+DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
+# A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
 REVIEW_MAX = 100  # comments of one review
 
 

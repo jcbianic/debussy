@@ -134,7 +134,6 @@ form = "link"
 id = "validation"
 label = "Validation"
 on = ["demo"]
-by = "director"
 options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
 [[states]]
 id = "review"

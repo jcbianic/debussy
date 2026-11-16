@@ -22,12 +22,7 @@ id = "framing"
 [[types.decisions]]
 id = "framing"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }]
-
-[[types.decisions]]
-id = "check"
-options = [{ id = "ok", label = "Vu", green = true }]
 
 [[types.journal]]
 id = "question"
@@ -44,10 +39,6 @@ id = "building"
 [[states]]
 id = "review"
 when = { decision = "framing" }
-
-[[states]]
-id = "checked"
-when = { decision = "check" }
 
 [[states]]
 id = "shipped"
@@ -113,11 +104,11 @@ def test_a_card_is_doing_what_its_sessions_and_its_orchestrator_say(rules, works
     assert doing(rules, CALM, works).word == word
 
 
-def test_a_card_awaits_a_verdict_only_for_what_he_alone_takes_and_asks_an_answer_for_a_line_he_may_answer(rules):
+def test_a_card_awaits_a_verdict_he_takes_and_asks_an_answer_for_a_line_he_may_answer(rules):
     assert doing(rules, AWAITING).word == "awaits" and doing(rules, ASKING).word == "asks"
-    assert [x.id for x in rules.cards.awaited(CALM)] == ["check"] and doing(rules, CALM).word == "idle"  # a session may take « check »
-    only_a_session = Facts(state="building", type="idea", decisions={"framing": ("go", 6)}, deposits={"framing": 5})
-    assert doing(rules, only_a_session).word == "idle"  # « framing » is taken: nothing waits for him
+    assert rules.cards.awaited(CALM) == [] and doing(rules, CALM).word == "idle"  # nothing to decide on yet
+    taken = Facts(state="building", type="idea", decisions={"framing": ("go", 6)}, deposits={"framing": 5})
+    assert doing(rules, taken).word == "idle"  # « framing » is taken: nothing waits for him
     taken_by_anyone = Facts(state="building", type="idea", lines=(Line(3, "question"), Line(4, "answer", 3)))
     assert doing(rules, taken_by_anyone).word == "idle"  # an answered line waits for no one
 
@@ -238,7 +229,7 @@ def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
     assert (
         cards.doing(Facts(state="shipped"), [], [], Works(active=1), at={}, entered=ENTERED, now=NOW).word == "running"
     )  # no word ends it
-    framing = DecisionView(id="framing", label="Cadrage", on=["framing"], by="director", options=[])
+    framing = DecisionView(id="framing", label="Cadrage", on=["framing"], options=[])
     failed = Works(orchestrated=True, orchestrator_status="failed")
     long_after = "2027-01-01T00:00:00Z"
     assert cards.doing(AWAITING, [framing], [], failed, at=AT, entered=ENTERED, now=long_after) == Doing("awaits", AT[5], False)

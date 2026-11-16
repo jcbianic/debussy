@@ -27,7 +27,7 @@ another brick, an extension):
     boards.apply_preset("livraison", ApplyPreset(preset="cadrage"))   # a preset of its file applied at once (ADR 0054)
     boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
-    boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
+    boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal, a session's (never the Director's)
     boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
@@ -44,7 +44,7 @@ another brick, an extension):
     rules.cards.retype(facts, "idea"); rules.cards.retypes(facts)    # a type the card may take (its state on the new path), or why not
     rules.cards.outcome("done"); rules.cards.on_path(facts)    # how a card at an end state finished; whether a card stands on its path
     rules.cards.artifact(facts, "diff")          # a type of artifact the card's type declares, or refused
-    rules.cards.allow(facts, "framing", "go", "", director=True); rules.cards.allow_write(facts, "question", "session")
+    rules.cards.allow(facts, "framing", "go", ""); rules.cards.allow_write(facts, "question", "session")
     rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # the kinds it may write on its own; its orchestrator, briefed
     rules.cards.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`, ADR 0024 D13)
     rules.cards.waiting(facts); rules.cards.weighed    # the lines of its journal that wait for an answer; the kinds read to know it
@@ -91,7 +91,6 @@ from debussy.board.model import (
     AWAITS,
     COLORS,
     CORE_KINDS,
-    DIRECTOR_ONLY,
     FUNCTIONS,
     ICONS,
     MASTER_ROLE,
@@ -211,7 +210,6 @@ __all__ = [
     "CAPACITY_MAX",
     "COLORS",
     "CORE_KINDS",
-    "DIRECTOR_ONLY",
     "FUNCTIONS",
     "ICONS",
     "MASTER_ROLE",

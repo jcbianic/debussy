@@ -213,7 +213,6 @@ label = "Le scope"
 id = "go"
 label = "Go"
 on = ["scope"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }]
 [[lanes.types]]
 id = "feature"

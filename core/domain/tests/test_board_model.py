@@ -86,7 +86,6 @@ label = "La démo"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [
   { id = "go", label = "Go", green = true },
   { id = "revise", label = "Réviser le cadrage", note = true },
@@ -193,11 +192,10 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
     assert fix.artifacts == () and fix.decisions == () and fix.journal == () and fix.orchestrator is None
     assert d.cards.type("nope") is None and d.cards.type_of(Facts(type="nope")) is m.OFF and d.cards.type_of(Facts(type="fix")) is fix
     framing, validation = idea.decisions
-    assert (framing.id, framing.label, framing.on, framing.by) == ("framing", "Verdict de cadrage", ("framing",), "director")
+    assert (framing.id, framing.label, framing.on) == ("framing", "Verdict de cadrage", ("framing",))
     assert framing.options == (m.Option("go", "Go", green=True), m.Option("revise", "Réviser le cadrage", note=True))
-    assert (validation.label, validation.by, validation.option("fix"), validation.option("x")) == (
+    assert (validation.label, validation.option("fix"), validation.option("x")) == (
         "validation",
-        "",
         m.Option("fix", "Corriger", note=True),
         None,
     )
@@ -535,7 +533,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ),
         (
             minimal(DECISION.format(options='{ id = "go", green = true }') + 'by = "session"\n'),
-            "types[0].decisions[0].by : director, ou rien",
+            "types[0].decisions[0].by : une décision est toujours prise par le Directeur : retirez by",
         ),
         (
             minimal(
@@ -665,41 +663,55 @@ def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_
 
 
 @pytest.mark.parametrize(
-    ("facts", "decision", "option", "note", "director", "kind", "code", "why"),
+    ("facts", "decision", "option", "note", "kind", "code", "why"),
     [
         (
             framed(),
             "shipping",
             "go",
             "",
-            True,
             Kind.INVALID,
             "DECISION",
             "le type « Idée » n'a pas de décision 'shipping' : framing, validation",
         ),
-        (framed(), "framing", "maybe", "", True, Kind.INVALID, "OPTION", "« Verdict de cadrage » n'a pas d'option 'maybe' : go, revise"),
-        (framed(), "framing", "revise", " ", True, Kind.INVALID, "NOTE", "« Réviser le cadrage » se prend avec une note"),
-        (framed(), "framing", "go", "", False, Kind.REFUSED, "DIRECTOR_ONLY", "« Verdict de cadrage » est prise par le Directeur seul"),
-        (Facts("framing"), "framing", "go", "", True, Kind.REFUSED, "NO_ARTIFACT", "se prend sur « Le cadrage » : pas encore déposé"),
+        (framed(), "framing", "maybe", "", Kind.INVALID, "OPTION", "« Verdict de cadrage » n'a pas d'option 'maybe' : go, revise"),
+        (framed(), "framing", "revise", " ", Kind.INVALID, "NOTE", "« Réviser le cadrage » se prend avec une note"),
+        (Facts("framing"), "framing", "go", "", Kind.REFUSED, "NO_ARTIFACT", "se prend sur « Le cadrage » : pas encore déposé"),
     ],
 )
-def test_a_decision_is_refused_with_the_reason(facts, decision, option, note, director, kind, code, why):
+def test_a_decision_is_refused_with_the_reason(facts, decision, option, note, kind, code, why):
     with pytest.raises(DomainError) as e:
-        grammar.parse(GATED).cards.allow(facts, decision, option, note, director)
+        grammar.parse(GATED).cards.allow(facts, decision, option, note)
     assert (e.value.kind, e.value.code) == (kind, code) and why in e.value.why
 
 
 def test_a_decision_the_board_declares_is_allowed():
     d = grammar.parse(GATED)
-    x, o = d.cards.allow(framed(), "framing", "revise", "trop large", director=True)
+    x, o = d.cards.allow(framed(), "framing", "revise", "trop large")
     assert (x.id, o.id, o.green) == ("framing", "revise", False)
-    x, o = d.cards.allow(Facts("review", {"demo": 4}), "validation", "ok", "", director=False)  # no `by`: a session takes it too
+    x, o = d.cards.allow(Facts("review", {"demo": 4}), "validation", "ok", "")
     assert (x.label, o.label, o.green) == ("validation", "Validé", True)
+    assert d.decided_by == ()  # its decisions say no `by`: nothing to migrate
+
+
+def test_a_decision_that_still_says_by_is_read_and_said_to_migrate():
+    old = GATED.replace('on = ["framing"]\n', 'on = ["framing"]\nby = "director"\n', 1)
+    assert old != GATED
+    d = grammar.parse(old)
+    assert d.cards.allow(framed(), "framing", "go", "")[1].id == "go"  # always the Director's: the board no longer asks who
+    assert d.decided_by == ("types[0].decisions[0].by",)
+    assert "`types[0].decisions[0].by`" in "\n".join(prompts._described("b", d))
+    with pytest.raises(DomainError) as e:
+        grammar.parse(GATED.replace('on = ["framing"]\n', 'on = ["framing"]\nby = "session"\n', 1))
+    assert (e.value.code, e.value.why) == (
+        "DEFINITION",
+        "types[0].decisions[0].by : une décision est toujours prise par le Directeur : retirez by",
+    )
 
 
 def test_a_board_without_decisions_says_so():
     with pytest.raises(DomainError) as e:
-        grammar.parse(FULL).cards.allow(Facts("todo"), "x", "y", "", director=True)
+        grammar.parse(FULL).cards.allow(Facts("todo"), "x", "y", "")
     assert e.value.why.endswith(": aucune")
 
 
@@ -773,10 +785,10 @@ def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_a
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
     assert (
-        "- `framing` Verdict de cadrage, sur Le cadrage, prise par le Directeur seul : `go` Go (verte), `revise` Réviser le cadrage (avec une note)"
+        "- `framing` Verdict de cadrage, sur Le cadrage, prise par le Directeur : `go` Go (verte), `revise` Réviser le cadrage (avec une note)"
         in text
     )
-    assert "- `validation` validation, sur La démo, prise par le Directeur ou une session" in text
+    assert "- `validation` validation, sur La démo, prise par le Directeur :" in text
     assert "- `idea` Idée : framing → build → review → delivered" in text and "## Le type de carte « Idée » (`idea`)" in text
     assert (
         "- `question` Question au Directeur, écrit par une session seule" in text

@@ -48,6 +48,8 @@ another brick, an extension):
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
     SCHEMA_V1…SCHEMA_V14               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
+                                        ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
     DEBUSSY_GH                          the `gh` executable that reads a board's issues and a link's pull request on GitHub, through the
                                         module Git, logged in on this machine (default: gh)
@@ -63,7 +65,7 @@ from collections.abc import Callable
 
 from debussy.agent import Assignments
 from debussy.board import Boards
-from debussy.card.model import ENTRY_KINDS
+from debussy.card.model import DENIED, ENTRY_KINDS
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
     SCHEMA_V1,
@@ -161,6 +163,7 @@ def wire(
 
 
 __all__ = [
+    "DENIED",
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",

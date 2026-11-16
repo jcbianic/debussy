@@ -106,13 +106,17 @@ def wire(
     labels: Mapping[str, str] | None = None,
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
+    denied: Sequence[str] = (),
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `functions`: the words of the posts they give (ADR 0042, D4), `labels`: what a person reads for each word (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
-    0042, D9). The brick names none of them: `build.py` hands them down."""
+    0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
+    them down."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    return Assignments(ledger, sessions, agents=folder, functions=functions, labels=labels, posts=posts, works=works, relief=relief)
+    return Assignments(
+        ledger, sessions, agents=folder, functions=functions, labels=labels, posts=posts, works=works, relief=relief, denied=denied
+    )
 
 
 __all__ = [

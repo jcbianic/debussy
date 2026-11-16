@@ -1,8 +1,8 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
 // the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
 // groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and what waits, whatever the reason (read apart, whatever its search) and its figures (cost, delivery: read apart, on a slow tick) and set a card at a time,
-// and its acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail or its panel, note its
-// journal), its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
+// and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its orchestrator does, ADR 0065), speak to its master from the rail or its panel),
+// its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
 // conversation, through useBoardMaster. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
 export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const api = useBoardsApi();
@@ -52,10 +52,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const setStatePause = (state: string, paused: boolean) => capacitating.run(async () => { await api.pause(id.value, state, paused); await refresh(); });
   /** One of the board's presets applied (ADR 0053): the board and its cards read again, and the boards' list; a refusal is in `capacitating.failure`. */
   const applyPreset = (name: string) => capacitating.run(async () => { await api.applyPreset(id.value, name); await Promise.all([refresh(), boards.refresh()]); });
-  const moving = useAct();
   const adding = useAct();
   const telling = useAct();
-  const noting = useAct();
   const relaunching = useAct();
   const newCard = ref(emptyNewBoardCard());
   const open = ref(false);
@@ -69,7 +67,6 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const newType = ref(emptyNewBoardType());
   const typing = ref(false);
   const asking = useAct();
-  const note = ref("");
   const looking = ref(false);
   const look = ref<BoardLook>({ name: "", description: "", icon: "", color: "" });
   const describing = useAct();
@@ -78,8 +75,6 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** The form's words written in the board's file: the dialog closes; the board and the boards' list (the sidebar's) are read again; a refusal is in `describing.failure`. */
   const describe = () => describing.run(async () => { await api.describe(id.value, toBoardLookRequest(look.value)); looking.value = false; await Promise.all([detail.refresh(), boards.refresh()]); });
 
-  /** Returns true when the card changed state; otherwise the board's refusal is in `moving.failure`. */
-  const move = (card: number, to: string) => moving.run(async () => { await api.move(card, to); await refresh(); });
   /** The form's card put on the board: the dialog closes and the form empties. */
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
   /** A card's orchestrator asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
@@ -101,8 +96,6 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
     message.value = ""; files.value = [];
     await detail.refresh();
   });
-  /** The note written in the board's journal. */
-  const addNote = () => noting.run(async () => { await api.note(id.value, note.value); note.value = ""; await detail.refresh(); });
 
   /** The form's type asked of the board's master; the page goes to the master's session, where it writes it with the Director. */
   const askType = () => asking.run(async () => {
@@ -115,7 +108,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
-    readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, note, noting, addNote, looking, look, describing, editLook, describe,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

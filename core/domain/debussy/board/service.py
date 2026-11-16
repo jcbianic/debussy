@@ -199,7 +199,12 @@ class Boards:
         """A definition read as a board, the agents it names declared by it, the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.functions())
         return Checked(
-            name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states], workflow=Workflow.of(x, text), migration=x.migration
+            name=x.name,
+            start=x.cards.start,
+            states=[s.id for s in x.cards.states],
+            workflow=Workflow.of(x, text),
+            migration=x.migration,
+            decided_by=list(x.decided_by),
         )
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
@@ -260,7 +265,10 @@ class Boards:
         return told
 
     def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
-        """A line of the board's journal in the words of who writes it: what its master sees or decides, what the Director notes."""
+        """A line of the board's journal in the words of the session that writes it: what its master sees or decides. Never the
+        Director's: a line of his is what one of his acts leaves (ADR 0065, D6)."""
+        if caller.kind == "director":
+            raise refused("NOT_AN_ACT", "le Directeur n'écrit pas au journal d'un board : ses lignes sont ce que laissent ses actes")
         checked_text(text)
         with self._lock, self._store.transaction():
             line = self._write(self._need(key).id, caller, "note", text.strip())

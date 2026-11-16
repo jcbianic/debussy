@@ -339,8 +339,7 @@ class Decision:
     id: str
     label: str
     options: tuple[Option, ...]
-    on: tuple[str, ...] = ()  # the artifact types it is taken on
-    by: str = ""  # DIRECTOR_ONLY, or "": the Director or a session
+    on: tuple[str, ...] = ()  # the artifact types it is taken on; always the Director's (ADR 0065, D6)
 
     def option(self, id: str) -> Option | None:
         return next((o for o in self.options if o.id == id), None)

@@ -36,14 +36,12 @@ group = "Revue"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
 
 [[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
-by = "director"
 options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
 
 [[states]]
@@ -334,14 +332,6 @@ def test_what_a_card_awaits_says_since_when_and_on_which_deposits(auto, tmp_path
     decide(auto, "framing", "go")
     c = auto.cards.get("1")
     assert c.awaited == [] and c.waited > 0  # the Director took that long
-
-
-def test_a_decision_a_session_takes_is_no_wait_of_the_directors(world, tmp_path):
-    world.define("self", SELF.replace('on = ["demo"]\nby = "director"', 'on = ["demo"]'))
-    world.cards.create(NewCard(title="Le tri", board="self"))
-    deposit(world, "demo", tmp_path, "a.png")
-    world.cards.decide("1", Decide(decision="validation", option="ok"), ORCHESTRATOR)
-    assert world.cards.get("1").waited == 0
 
 
 # ---- questionnaires
