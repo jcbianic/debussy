@@ -3530,15 +3530,6 @@ test("an extension's console layer is in the build, attaches to the text fields 
   await page.keyboard.press("Escape");
 });
 
-test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
-  const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
-  assert.equal(stop.status, 0, stop.stderr);
-  assert.match(stop.stdout, /stopped \(pid \d+\)/);
-  await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
-  assert.equal(procs[0].exitCode, 0);
-  for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
-});
-
 test("a video deposited on a card is played in the console, in its versions and on its own page", async () => {
   writeFileSync(join(instance, "boards", "video.toml"),
     '[board]\nname = "Vidéo"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\n');
@@ -3580,4 +3571,13 @@ test("a video deposited on a card is played in the console, in its versions and 
   await full.waitFor();
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
   await shot("apres-page");
+});
+
+test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
+  const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.match(stop.stdout, /stopped \(pid \d+\)/);
+  await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
+  assert.equal(procs[0].exitCode, 0);
+  for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
 });
