@@ -53,7 +53,7 @@ An active definition may no longer read once Debussy's grammar changes: the boar
 refused (UNREADABLE) until its file reads again and is adopted.
 Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE).
 
-The ledger's lock guards its connection, nothing else: the folder is read and written, and `Sessions.tell` called (it launches a
+The ledger's lock guards its connection, nothing else: the folder is read and written, and an agent told (`Assignments.tell` launches a
 process once its own transaction is committed), with the lock released. A file is read before the transaction that decides on it,
 and the ledger it is compared with is read inside; a file is written before the transaction that adopts it, so a ledger that failed
 to adopt it is caught up by the pass."""
@@ -66,7 +66,7 @@ from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
-from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView, Birth
+from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView, Attachment, Birth, Told
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
@@ -112,7 +112,6 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title
-from debussy.session import Attachment, Sessions, Told
 
 
 @lru_cache(maxsize=64)
@@ -150,7 +149,6 @@ class Boards:
     def __init__(
         self,
         ledger: Ledger,
-        sessions: Sessions,
         assignments: Assignments,
         files: BoardFiles | None,
         *,
@@ -168,7 +166,7 @@ class Boards:
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none)."""
-        self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, assignments, files, clock
+        self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
         self._lock = ledger.lock
@@ -331,8 +329,7 @@ class Boards:
         """`a`, a relief of one of the board's posts, relieved (ADR 0042, D5): the end of its last run is its handover, written in the
         board's journal signed by its session; a new relief of its name, `birth`'s, is told it, then `text`, then what waited."""
         assert a.current is not None  # due: it has a current session
-        runs = self._sessions.get(a.current.id).runs
-        said = d.handed_over(runs[-1].result if runs else "")
+        said = d.handed_over(self._agents.last_said(a.key))
         with self._lock, self._store.transaction():
             self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
         told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
@@ -695,7 +692,6 @@ class Boards:
         with self._lock:
             b = self._need(key)
             kept = [(id, self._clone_path(b.id, which), bool(self._store.clone(b.id, which))) for which, id in self._clone_ids(b)]
-            direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
@@ -709,7 +705,7 @@ class Boards:
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             master=(a.current if (a := _live(talks)) else None),
             conversations=talks,
-            sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
+            sessions=owned.sessions,
             journal=[BoardLineView.of(line, names) for line in journal],
         )
 
@@ -954,11 +950,11 @@ class Boards:
 
     def _actors(self, lines: builtins.list[Entry]) -> dict[str, str]:
         """The names of the sessions that signed these lines of the journal, which it shows by their names."""
-        return self._sessions.names(x.actor.ref for x in lines if x.actor.kind == "session")
+        return self._agents.names(x.actor.ref for x in lines if x.actor.kind == "session")
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
-        return self._sessions.names(b.requester.ref for b in boards if b.requester.kind == "session")
+        return self._agents.names(b.requester.ref for b in boards if b.requester.kind == "session")
 
     def _folder(self) -> BoardFiles:
         if self._files is None:

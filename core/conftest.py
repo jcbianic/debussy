@@ -304,7 +304,6 @@ class World:
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
         self.boards = Boards(
             ledger,
-            self.sessions,
             self.assignments,
             files,
             cwd=str(self.folder.parent),

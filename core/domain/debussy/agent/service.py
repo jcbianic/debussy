@@ -48,7 +48,7 @@ from __future__ import annotations
 
 import json
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import cast
@@ -579,6 +579,20 @@ class Assignments:
             found = self._store.listed(owner=o, role=role, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(owner=o, role=role, archived=archived)
             return AssignmentListing(assignments=[self._view(a) for a in found], total=total)
+
+    def names(self, ids: Iterable[str]) -> dict[str, str]:
+        """The name of each of these session ids (`Sessions.names`), for a brick above that names no Session and shows a party signed
+        by a session (`kernel.caller.shown`)."""
+        return self._sessions.names(ids)
+
+    def last_said(self, key: str) -> str:
+        """What the current session of the assignment `key` said at the end of its last run ("" before one, or with no current session):
+        what a relief hands over (ADR 0042, D5)."""
+        a = self.get(key).assignment
+        if a.current is None:
+            return ""
+        runs = self._sessions.get(a.current.id).runs
+        return runs[-1].result if runs else ""
 
     def owned(self, owner: str) -> Owned:
         """What `owner` has through its assignments (archived ones too, newest first) and all their sessions, newest first: what a brick

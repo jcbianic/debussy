@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import Agent, AssignmentView
+from debussy.agent import Agent, AssignmentView, SessionView
 from debussy.artifact import ArtifactType
 from debussy.board import definition, poste
 from debussy.board import model as d
@@ -17,7 +17,6 @@ from debussy.board.records import BoardEntry, LineKind
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
-from debussy.session import SessionView
 
 type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
@@ -595,7 +594,7 @@ class BoardView(View):
         place: tuple[str, int] = ("", 0),
         applied: str = "",
     ) -> BoardView:
-        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
+        """`names`: the names of the sessions among its parties (`Assignments.names`); `product`: the instance's; `groups`: its issue
         groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
         too; `place`: the name and the rank of its group, from the instance's file; `applied`: the last preset applied, which the ledger keeps too."""
         last = next((p for p in x.presets if p.id == applied), None)
@@ -718,8 +717,8 @@ class Recruit(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too, with
-    those it owns directly), its master's current session among them, and its journal, oldest first. Its file is no part of it
+    """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too), its
+    master's current session among them, and its journal, oldest first. Its file is no part of it
     (`Boards.file`): the console polls it."""
 
     board: BoardView

@@ -106,11 +106,11 @@ def test_the_id_limit_served_is_the_one_a_new_board_is_held_to(world):
 
 
 def test_without_an_instance_no_board_is_created_or_edited(world):
-    bare = Boards(open_ledger(":memory:"), world.sessions, world.assignments, None)
+    bare = Boards(open_ledger(":memory:"), world.assignments, None)
     assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
     assert bare.sync() == Synced() and bare.list().unloaded == []
     world.define("b", TWO)  # a board the ledger holds, read by Debussy running for no instance: no file beside it
-    bare_on_the_ledger = Boards(world.store._ledger, world.sessions, world.assignments, None)
+    bare_on_the_ledger = Boards(world.store._ledger, world.assignments, None)
     assert bare_on_the_ledger.file("b").status == "missing" and bare_on_the_ledger.rules("b").cards.start == "todo"
     assert kind_of(lambda: bare_on_the_ledger.edit("b", TWO)) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
@@ -764,9 +764,7 @@ class _Watched(BoardFiles):
 
 def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(world):
     files = _Watched(world)
-    boards = Boards(
-        world.store._ledger, world.sessions, world.assignments, files, cwd=str(world.folder.parent), instance="Test", clock=world.clock
-    )
+    boards = Boards(world.store._ledger, world.assignments, files, cwd=str(world.folder.parent), instance="Test", clock=world.clock)
     launch, launched = world.agent.launch, []
 
     def watched(x):
@@ -873,7 +871,7 @@ class Counted(BoardFiles):
 
 def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world):
     files = Counted(world.folder)
-    boards = Boards(world.store._ledger, world.sessions, world.assignments, files, product="acme/p", clock=world.clock)
+    boards = Boards(world.store._ledger, world.assignments, files, product="acme/p", clock=world.clock)
     world.define("b", TWO)
     files.reads = 0
     assert [r.repository for r in boards.get("b").board.repositories] == ["acme/p"]
@@ -892,7 +890,6 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
     boards = wire(
         open_ledger(":memory:"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
-        world.sessions,
         world.assignments,
     )
     (tmp_path / "boards").mkdir()
@@ -911,7 +908,6 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
     bare = wire(
         open_ledger(":memory:"),
         Settings(home=tmp_path, runtime=tmp_path / "runtime"),
-        world.sessions,
         world.assignments,
     )
     assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
@@ -938,7 +934,7 @@ def test_a_board_without_a_repository_reads_as_before(world):
     assert [r.product for r in b.repositories] == [True]
     declared = world.define("p", TWO + '[[repositories]]\nid = "product"\nrepository = "acme/autre"\ndefault = true\n')
     assert [r.product for r in declared.repositories] == [False]  # an id says nothing: only a file that names none gets the Product
-    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
+    bare = Boards(world.store._ledger, world.assignments, None)  # no instance, no Product
     assert shown(bare.get("b").board) == []
 
 
@@ -971,7 +967,7 @@ def test_a_definition_stored_in_the_former_form_reads_as_before_and_is_flagged(w
     before = world.define("old", plain)
     legacy = plain.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')
     world.outdate("old", legacy)  # what a ledger from before the lot holds: the former form, never read by this grammar's pass
-    restarted = Boards(world.store._ledger, world.sessions, world.assignments, world.folder, product="acme/produit", clock=world.clock)
+    restarted = Boards(world.store._ledger, world.assignments, world.folder, product="acme/produit", clock=world.clock)
     after = restarted.get("old").board
     for field in ("states", "columns", "types", "start"):
         assert getattr(after, field) == getattr(before, field)
@@ -1143,7 +1139,7 @@ def test_the_repositories_of_a_board_with_their_clones(world, tmp_path):
 def test_the_repositories_of_a_board_that_names_none_are_the_product_or_nothing(world):
     world.define("b", TWO)
     assert [(r.id, r.repository, r.default) for r in world.boards.repositories("b")] == [("product", "acme/produit", True)]
-    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
+    bare = Boards(world.store._ledger, world.assignments, None)  # no instance, no Product
     assert bare.repositories("b") == []
     assert kind_of(lambda: world.boards.repositories("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
 
@@ -1192,8 +1188,8 @@ def test_workdir_stays_the_default_repositorys_clone(world):
 
 def test_without_an_instance_a_clone_is_nowhere_until_a_path_is_designated(world, tmp_path):
     world.define("b", TWO)
-    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)
-    product_only = Boards(world.store._ledger, world.sessions, world.assignments, None, product="acme/produit")
+    bare = Boards(world.store._ledger, world.assignments, None)
+    product_only = Boards(world.store._ledger, world.assignments, None, product="acme/produit")
     assert product_only.get("b").clones[0].path == ""
     bare.designate("b", str(tmp_path / "b"))
     assert bare.get("b").clones[0].path == str(tmp_path / "b")
@@ -1253,7 +1249,7 @@ def test_an_issue_group_is_refused_when_the_board_lacks_it_or_has_no_repository(
         world.boards.issue_group("none")
     assert e.value.code == "GROUP" and "il n'en a aucun : réglez-les dans sa configuration" in e.value.why
     assert kind_of(lambda: world.boards.issue_group("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
-    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)
+    bare = Boards(world.store._ledger, world.assignments, None)
     assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
 
 
@@ -1262,7 +1258,6 @@ def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     boards = wire(
         open_ledger(":memory:"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
-        world.sessions,
         world.assignments,
     )
     (tmp_path / "boards").mkdir()
@@ -1270,7 +1265,7 @@ def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     boards.sync()
     boards.group("b", BACKLOG)
     assert boards.issue_group("b").repository == "acme/inst"
-    bare = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r"), world.sessions, world.assignments)
+    bare = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r"), world.assignments)
     assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
@@ -1401,7 +1396,7 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
         ("a", "/srv/a"),
         ("later", "/srv/later"),
     ]  # left as it was
-    boards = Boards(ledger, world.sessions, world.assignments, None, product="acme/produit", clones_at=tmp_path / "runtime" / "clones")
+    boards = Boards(ledger, world.assignments, None, product="acme/produit", clones_at=tmp_path / "runtime" / "clones")
     a, b = boards.get("a"), boards.get("b")
     assert (a.clones[0].path, a.clones[0].designated) == ("/srv/a", True)
     assert (b.clones[0].path, b.clones[0].designated) == (str(tmp_path / "runtime" / "clones" / "b"), False)
@@ -1474,7 +1469,7 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
         ("a", "ouvertes", ""),
         ("b", "ouvertes", ""),
     ]
-    boards = Boards(ledger, world.sessions, world.assignments, None, product="acme/produit")
+    boards = Boards(ledger, world.assignments, None, product="acme/produit")
     full = boards.issue_group("a", "tout")
     assert (full.repository, full.group.state, full.group.assignee, full.group.milestone, full.group.status) == (
         "acme/produit",
@@ -1884,7 +1879,6 @@ def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_
     boards = wire(
         open_ledger(":memory:"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
-        world.sessions,
         world.assignments,
     )
     (tmp_path / "boards").mkdir()

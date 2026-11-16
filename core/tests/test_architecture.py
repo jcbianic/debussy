@@ -424,7 +424,7 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (38, 21),
-    "agent": (33, 22),
+    "agent": (36, 24),  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5)
     "board": (82, 34),  # - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues; + IssueSource, issue_group (ADR 0065, D8)
     "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
