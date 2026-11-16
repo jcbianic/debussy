@@ -117,7 +117,9 @@ def test_a_posts_board_is_refused_and_a_board_masters_goes_with_its_board(world)
         assert (world.folder / f"{post}.toml").exists()
     world.boards.delete("brd", DIRECTOR)
     ids = [b.id for b in world.boards.list().boards]
-    assert poste.master_of("brd") not in ids and not (world.folder / f"{poste.master_of('brd')}.toml").exists()  # its Board Master's requests go with it
+    assert (
+        poste.master_of("brd") not in ids and not (world.folder / f"{poste.master_of('brd')}.toml").exists()
+    )  # its Board Master's requests go with it
     assert poste.INSTANCE in ids
     world.boards.sync()
     assert poste.master_of("brd") not in [b.id for b in world.boards.list().boards]  # and the pass does not write them again
