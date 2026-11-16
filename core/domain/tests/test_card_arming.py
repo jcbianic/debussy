@@ -6,11 +6,13 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import card as card_brick
-from debussy.board import ORCHESTRATOR_ROLE, GroupIssues, Issue
-from debussy.card import Arm, NewCard
+from debussy.board import ORCHESTRATOR_ROLE, GroupIssues
+from debussy.card import Arm, NewCard, wire
 from debussy.card.store import CardStore
+from debussy.git import Issue, IssueProject
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX
 from debussy.schema import MIGRATIONS, open_ledger
@@ -73,6 +75,35 @@ def test_a_group_offers_its_issues_each_with_the_card_armed_from_it(armed):
     assert [(x.issue.number, x.card) for x in armed.cards.armable("p").issues] == [(12, 1), (7, None)]
     assert armed.cards.armable("p", "v5").group.milestone == "v5" and armed.github_asked[-1][1].id == "v5"
     assert armed.lock_free()
+
+
+def test_an_issue_is_offered_as_github_told_it_with_the_statuses_of_its_projects(armed):
+    armed.on_github["acme/produit"] = [
+        Issue(12, "Le tableau", "u", "Une page.", "open", ("octocat",), "v5", ("ui",), "t", (IssueProject("Roadmap", "In progress"),)),
+        Issue(7, "Une autre", projects=(IssueProject("Roadmap", "Todo"), IssueProject("Autre", "Todo"), IssueProject("Hors"))),
+    ]
+    found = armed.cards.armable("p")
+    first, second = (x.issue for x in found.issues)
+    assert found.statuses == ["In progress", "Todo"]  # each once, in the order met
+    assert [(p.project, p.status) for p in first.projects] == [("Roadmap", "In progress")]
+    assert (first.ref, first.body, first.assignees, first.milestone, first.labels, first.updated_at) == (
+        "acme/produit#12",
+        "Une page.",
+        ["octocat"],
+        "v5",
+        ["ui"],
+        "t",
+    )
+    assert (second.ref, second.url, second.state) == ("acme/produit#7", "", "open")
+
+
+def test_wire_reads_github_with_the_gh_debussy_gh_names(armed, tmp_path):
+    gh = tmp_path / "gh"
+    gh.write_text('#!/bin/sh\necho \'[{"number": 1, "title": "Un"}]\'\n')
+    gh.chmod(0o755)
+    settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles)
+    assert [x.issue.ref for x in cards.armable("p").issues] == ["acme/produit#1"]
 
 
 def test_an_issue_arms_a_card_on_its_board_with_its_title_and_text_and_the_card_keeps_it(armed):

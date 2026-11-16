@@ -145,8 +145,9 @@ def build(settings: Settings | None = None) -> Debussy:
         labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
-    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work
-    boards = board.wire(ledger, s, sessions, assignments)
+        denied=card.DENIED,
+    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
+    boards = board.wire(ledger, s, assignments)
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
@@ -159,9 +160,10 @@ def build(settings: Settings | None = None) -> Debussy:
         sessions,
         assignments,
         boards,
+        cycle_for=lambda b: boards.cycles(b),
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
-    )  # a routine asks the quota; a request wakes its post
+    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
     machine = host.wire(ledger, s)
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
@@ -171,7 +173,7 @@ def build(settings: Settings | None = None) -> Debussy:
         assignments=assignments,
         boards=boards,
         cards=cards,
-        lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
+        lanes=lane.wire(ledger, s, sessions, boards, cards, assignments, cycle_for=lambda b: boards.cycles(b)),
         host=machine,
         queue=line,
         instance=keeper,

@@ -44,26 +44,13 @@ test("a card links to the page the link names", async () => {
   assert.equal(second!.querySelector("a")!.getAttribute("href"), "/else/2");
 });
 
-test("dropping a card on another state asks to move it; on its own state, or one its board refuses, nothing", async () => {
+test("a card is not dragged to another state: the Director moves none, its orchestrator does (ADR 0065)", async () => {
   const { find, findAll, emitted } = await mount(Columns, props());
-  const [first, second] = findAll("[data-test=board-card]");
-  fire(second!, "dragstart");
-  fire(find("[data-test=board-state-doing]")!, "drop");
-  assert.equal(emitted.move, undefined);
+  const [, second] = findAll("[data-test=board-card]");
+  assert.equal(second!.getAttribute("draggable"), null);
   fire(second!, "dragstart");
   fire(find("[data-test=board-state-review]")!, "drop");
-  assert.deepEqual(emitted.move, [[2, "review"]]);
-  fire(first!, "dragstart");
-  fire(find("[data-test=board-state-review]")!, "drop");
-  assert.deepEqual(emitted.move, [[2, "review"]]);
-});
-
-test("while a card is dragged, a state its board refuses says why", async () => {
-  const { find, findAll, set } = await mount(Columns, props());
-  fire(findAll("[data-test=board-card]")[0]!, "dragstart");
-  await set({});
-  assert.equal(text(find("[data-test=board-state-review] [data-test=board-state-refused]")), "pas depuis todo");
-  assert.equal(find("[data-test=board-state-doing] [data-test=board-state-refused]"), null);
+  assert.deepEqual(Object.keys(emitted), []);
 });
 
 test("cards at a state the board does not declare are set apart, with their state or none", async () => {
@@ -75,7 +62,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 });
 
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
-  const validation = { id: "validation", label: "Validation", on: ["demo"], by: "director", options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, states: [
     { state: "review", label: "En revue", start: true, fold: false, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
   ] }];

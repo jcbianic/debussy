@@ -25,7 +25,8 @@ test("the band says whose decisions they are: one line of pills (board, number, 
 
 test("a decision awaited says on which deposits and since when; a deposit opens its tab", async () => {
   const { find, findAll, emitted } = await mount(Decisions, { ...BASE });
-  assert.match(find("[data-decision-label=validation]")!.textContent!, /Validation\s*sur\s*avant\.png\s*apres\.png.*attendue depuis 1 h 12.*du Directeur/);
+  assert.match(find("[data-decision-label=validation]")!.textContent!, /Validation\s*sur\s*avant\.png\s*apres\.png.*attendue depuis 1 h 12/);
+  assert.doesNotMatch(find("[data-decision-label=validation]")!.textContent!, /du Directeur/);  // every decision is his (ADR 0065)
   (findAll(".card-decision__on")[1] as HTMLButtonElement).click();
   assert.deepEqual(emitted.open?.at(-1), ["demo"]);
 });

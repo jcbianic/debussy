@@ -28,9 +28,10 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime, ADR 0064)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime"}
-MODULES = ["instance", "artifact", "journal", "git", "runtime"]
+# what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
+# ADR 0064; Cycle, ADR 0065)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -89,6 +90,7 @@ ADAPTERS = {
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
     "git": {"github", "branch", "repository", "pin"},
+    "cycle": set(),  # pure, all of it
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -250,9 +252,9 @@ def test_the_command_guard_bites():
 # and refusals): the console shows those refusals too, where no option means anything. The options are read from the CLI's own apps.
 # What a brick names today is listed below, with why: the list only shrinks.
 NAMED_ABOVE = {
-    # The refusals of a journal line (`INVALID TO`) are Card's words, still written by Board, and the Director reads them in the console:
-    # they cannot name a card command less than they name its option.
-    ("domain/debussy/board/definition.py", "--to"),
+    # The refusals of a journal line (`INVALID TO`) are Card's words, still written by the module Cycle (ADR 0065, D10), and the
+    # Director reads them in the console: they cannot name a card command less than they name its option.
+    ("domain/debussy/cycle/judge.py", "--to"),
     # The filters `gh issue list` takes, the same words as `debussy board group`'s: the module Git asks GitHub with them, not Board.
     ("domain/debussy/git/github.py", "--assignee"),
     ("domain/debussy/git/github.py", "--milestone"),
@@ -313,20 +315,15 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
 FOR_TESTS = {
     "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
     "agent": {"Persona"},  # a role's persona a test declares
-    # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes) and the GitHub values it plays
+    # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
-        "AUTHOR_ROLE",
         "MASTER_ROLE",
         "ORCHESTRATOR_ROLE",
         "ICONS",
         "COLORS",
         "CAPACITY_MAX",
         "CORE_KINDS",
-        "Doing",
-        "Issue",
-        "IssueGroup",
-        "Pull",
     },
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
     "lane": set(),
@@ -338,6 +335,7 @@ FOR_TESTS = {
 }
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
+FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
@@ -427,9 +425,11 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (38, 21),
-    "agent": (33, 22),
-    "board": (84, 36),
-    "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
+    "agent": (36, 24),  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5)
+    # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
+    # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
+    "board": (61, 35),
+    "card": (58, 45),  # + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),
@@ -439,6 +439,7 @@ INTERFACE = {
     "artifact": (19, 7),
     "journal": (3, 5),
     "git": (16, 0),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4)
+    "cycle": (43, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10)
 }
 
 
@@ -480,7 +481,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
     "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
-    # GitHub played; the grammar, the rules, the prompts and the store reached past the package
+    # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
     "board": {"definition", "grammar", "model", "poste", "prompts", "rules", "store"},
     "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
@@ -490,6 +491,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
+    "cycle": {"model"},  # the cycle's words and rules, reached past the package as Board's model was before they left it (ADR 0065, D10)
 }
 TESTS = [
     CORE / "domain" / "tests",
@@ -1195,6 +1197,10 @@ IN_RUN = {
     "lane/model.py": {"debussy lane show"},
     "session/model.py": {"debussy session show"},
 }
+# A permission is not a message: the verbs no agent runs, handed to Claude Code as tools its agent never has, and never told to it.
+PERMISSIONS = {
+    "card/model.py": {"debussy card decide"},  # a decision is the Director's (ADR 0065, D6): the whole verb, its options in any order
+}
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
     "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
@@ -1240,7 +1246,7 @@ def test_the_core_names_no_command_to_an_agent():
         for p in sorted(DOMAIN.rglob("*.py"))
         if (found := commands_told_in(p.read_text(encoding="utf-8")))
     }
-    kept = {f: IN_RUN.get(f, set()) | STILL_SAID.get(f, set()) for f in {*IN_RUN, *STILL_SAID}}
+    kept = {f: IN_RUN.get(f, set()) | STILL_SAID.get(f, set()) | PERMISSIONS.get(f, set()) for f in {*IN_RUN, *STILL_SAID, *PERMISSIONS}}
     new = {f: sorted(c - kept.get(f, set())) for f, c in told.items() if c - kept.get(f, set())}
     gone = {f: sorted(c - told.get(f, set())) for f, c in kept.items() if c - told.get(f, set())}
     assert not new, f"the core names a command to an agent (a pointer goes in IN_RUN, an instruction in a template): {new}"

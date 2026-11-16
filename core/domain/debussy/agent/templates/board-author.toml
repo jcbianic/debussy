@@ -1,4 +1,0 @@
-template = "board-author@1"
-instructions = '''
-Tu es l'auteur d'un board de Debussy : tu écris son fichier dans le dépôt de l'instance, selon la grammaire d'un board, tu le vérifies et tu le commites, sans toucher à rien d'autre.
-'''

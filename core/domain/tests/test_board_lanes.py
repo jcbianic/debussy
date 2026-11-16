@@ -1,13 +1,14 @@
 """The cycle of a board's lanes (ADR 0024, D3): the `lanes` section reads with the grammar of the cards' cycle, one step higher, and
-`Boards.rules(board).lanes` judges a lane on its facts as `.cards` judges a card. Through the interface, on an in-memory ledger."""
+`Boards.cycles(board).lanes` judges a lane on its facts as `.cards` judges a card. Through the interface, on an in-memory ledger."""
 
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from debussy.board import Facts, Rules, grammar, prompts
-from debussy.board import model as m
+from debussy.board import grammar, prompts
+from debussy.cycle import Cycles, Facts
+from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
 
 BOARD = """
@@ -74,7 +75,6 @@ label = "Le scope"
 id = "scope"
 label = "Validation du scope"
 on = ["scope"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
 
 [[lanes.types.journal]]
@@ -107,9 +107,9 @@ def refusal(text: str, **kw) -> str:
 
 
 @pytest.fixture
-def rules(world) -> Rules:
+def rules(world) -> Cycles:
     world.define("livraison", BOARD)
-    rules: Rules = world.boards.rules("livraison")
+    rules: Cycles = world.boards.cycles("livraison")
     return rules
 
 
@@ -134,7 +134,7 @@ def test_a_board_declares_the_cycle_of_its_lanes(world):
 
 def test_a_board_without_lanes_opens_none(world):
     world.define("livraison", CARDS_ONLY)
-    lanes = world.boards.rules("livraison").lanes
+    lanes = world.boards.cycles("livraison").lanes
     assert lanes.states == []
     with pytest.raises(DomainError) as e:
         lanes.type()
@@ -228,8 +228,8 @@ def test_the_example_release_board_reads_whole(world):
     world.define("release", text)
 
 
-def test_the_session_that_writes_a_board_is_shown_the_lanes():
-    prompt = prompts.author_prompt("livraison", "Livraison", "", "inst")
+def test_the_master_that_writes_a_board_is_shown_the_lanes():
+    prompt = prompts.founding("livraison", "Livraison", "", "inst")
     assert "[[lanes.states]]" in prompt and "{ cards =" in prompt
 
 
@@ -296,7 +296,7 @@ def test_a_feature_goes_only_through_its_own_path(rules):
 
 
 def test_the_journal_of_a_lane_takes_the_kinds_of_its_type_and_its_questions_wait(rules):
-    f = Facts(state="scope", type="release", lines=(m.Line(5, "question"),))
+    f = Facts(state="scope", type="release", lines=(c.Line(5, "question"),))
     assert [w.id for w in rules.lanes.waiting(f)] == [5]
     rules.lanes.allow_write(f, "answer", "director", to=5)
     with pytest.raises(DomainError) as e:
@@ -305,17 +305,14 @@ def test_the_journal_of_a_lane_takes_the_kinds_of_its_type_and_its_questions_wai
 
 
 def test_a_decision_is_taken_on_a_lane_as_on_a_card(rules):
-    rules.lanes.allow(RELEASE, "scope", "go", "", director=True)
+    rules.lanes.allow(RELEASE, "scope", "go", "")
     with pytest.raises(DomainError) as e:
-        rules.lanes.allow(RELEASE, "scope", "go", "", director=False)
-    assert e.value.code == "DIRECTOR_ONLY"
-    with pytest.raises(DomainError) as e:
-        rules.lanes.allow(replace(RELEASE, deposits={}), "scope", "go", "", director=True)
+        rules.lanes.allow(replace(RELEASE, deposits={}), "scope", "go", "")
     assert e.value.code == "NO_ARTIFACT"
 
 
-def test_the_orchestrator_of_a_lane_is_its_types_role_briefed_with_the_lane_cycle(rules):
-    o = rules.lanes.orchestration("release")
+def test_the_orchestrator_of_a_lane_is_its_types_role_briefed_with_the_lane_cycle(world, rules):
+    o = world.boards.rules("livraison").lanes.orchestration("release")
     assert o is not None and o.role == "chef-release" and o.over is not None
     for said in (
         "Livraison",
@@ -327,7 +324,9 @@ def test_the_orchestrator_of_a_lane_is_its_types_role_briefed_with_the_lane_cycl
         "integrated, closed",
     ):
         assert said in o.brief
-    assert rules.lanes.orchestration("feature") is None  # a type without an orchestrator gives none: its lanes move by hand
+    assert (
+        world.boards.rules("livraison").lanes.orchestration("feature") is None
+    )  # a type without an orchestrator gives none: its lanes move by hand
 
 
 def test_a_lane_orchestrator_the_board_does_not_declare_is_the_instances_the_core_declares_none(world):

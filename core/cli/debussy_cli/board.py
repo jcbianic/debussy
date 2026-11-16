@@ -1,8 +1,8 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
     debussy board create --id ID [--name N] [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
-        a new board asked for, in an instance only: its author, an agent of the board, starts in the instance's repository, writes
-        `boards/<id>.toml` from the brief, checks it and commits it; the pass then registers the board. Its repository is the
+        a board initiated, in an instance only: its Board Master, the agent of the board, is born in the instance's repository and
+        writes `boards/<id>.toml` from the brief; the pass then registers the board. Its repository is the
         instance's Product unless --repository names another; --clone designates the path of its clone. Prints
         `creating <id>: <outcome> <session> run <n>`
     debussy board check --file F [--json]
@@ -25,7 +25,7 @@
     debussy board type --id ID --type T [--label L] [--brief B | --brief-file F] [--json]
         a card type asked of the board: its master is told to write it in the board's file, which the pass then adopts
     debussy board note --id ID (--file F | TEXT…) [--json]
-        a line of the board's journal, signed by who writes it: what its master sees or decides, what the Director notes
+        a line of the board's journal, signed by the session that writes it: what its master sees or decides (never the Director)
     debussy board tell --id ID (--prompt-file F | TEXT…)
         say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--repository RID] [--json]
@@ -69,13 +69,11 @@ from typing import Annotated
 import typer
 
 from debussy.board import (
-    AWAITS,
     ApplyPreset,
     BoardDetail,
     BoardLineView,
     BoardListing,
     BoardView,
-    CardTypeView,
     CloneView,
     Describe,
     FileView,
@@ -89,9 +87,9 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     SetQueueShare,
-    StateView,
 )
 from debussy.card import Routines, RoutineState, StateLineView, TurnsView
+from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
@@ -148,6 +146,8 @@ def board_text(b: BoardView) -> str:
         lines.append("repository none")
     if b.migration:
         lines.append(migration_text(b.migration))
+    if b.decided_by:
+        lines.append(decided_by_text(b.decided_by))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
@@ -178,7 +178,7 @@ def type_lines(t: CardTypeView) -> list[str]:
     for x in t.decisions:
         options = ", ".join(o.id + (" (green)" if o.green else "") + (" (note)" if o.note else "") for o in x.options)
         on = f" on {', '.join(x.on)}" if x.on else ""
-        lines.append(f"  decision {x.id} « {x.label} »{on}" + (" (the Director only)" if x.by else "") + f": {options}")
+        lines.append(f"  decision {x.id} « {x.label} »{on}: {options}")
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.orchestrator:
@@ -217,7 +217,7 @@ def create(
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Ask for a board: its author, an agent of the board, writes its file in the instance's repository."""
+    """Initiate a board: its Board Master, an agent of the board, is born and writes its file in the instance's repository."""
     brief = read_text(brief_file) if brief_file else brief
     req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()
@@ -228,6 +228,11 @@ def create(
 def migration_text(migration: str) -> str:
     """What a file that still says `[board] repository` is to say instead."""
     return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
+
+
+def decided_by_text(places: list[str]) -> str:
+    """Where a file still says `by` on a decision, which is always the Director's now (ADR 0065)."""
+    return f"to migrate: remove {', '.join(places)} (a decision is always the Director's)"
 
 
 @app.command()
@@ -241,7 +246,9 @@ def check(file: File = None, as_json: Json = False) -> None:
         wiring.debussy().boards.check(text),
         as_json,
         lambda c: (
-            f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})" + (f"\n{migration_text(c.migration)}" if c.migration else "")
+            f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})"
+            + (f"\n{migration_text(c.migration)}" if c.migration else "")
+            + (f"\n{decided_by_text(c.decided_by)}" if c.decided_by else "")
         ),
     )
 

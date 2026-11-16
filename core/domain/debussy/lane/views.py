@@ -9,7 +9,7 @@ from dataclasses import asdict
 
 from pydantic import BaseModel, ConfigDict
 
-from debussy.board import ActivityWord, CardTypeView, MoveView
+from debussy.cycle import ActivityWord, CardTypeView, MoveView
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.lane.model import Entry, LaneEntry

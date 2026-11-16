@@ -10,23 +10,22 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.artifact import ArtifactView, ProofView
-from debussy.board import (
+from debussy.board import IssueGroupView, RoutineView
+from debussy.card import stats as st
+from debussy.card import timeline as tl
+from debussy.card.model import CardEntry, Part, issue_ref, issue_url
+from debussy.cycle import (
     ActivityWord,
     CardTypeView,
     DecisionView,
     DemandedView,
-    IssueGroupView,
-    IssueView,
     JournalKindView,
     MoveView,
     RetypeView,
-    RoutineView,
     StepView,
     WaitingView,
 )
-from debussy.card import stats as st
-from debussy.card import timeline as tl
-from debussy.card.model import CardEntry, Part, issue_url
+from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
@@ -101,6 +100,46 @@ class CardView(View):
             issue=c.issue,
             issue_url=issue_url(c.issue),
             routine=c.routine,
+        )
+
+
+class IssueProjectView(View):
+    """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
+
+    project: str = ""
+    status: str = ""
+
+
+class IssueView(View):
+    """An issue of a board's repository as GitHub told it when it was read: `ref` (`owner/name#12`) is what a card armed from it
+    keeps."""
+
+    ref: str
+    number: int
+    title: str
+    url: str = ""
+    body: str = ""
+    state: str = "open"
+    assignees: list[str] = []
+    milestone: str = ""
+    labels: list[str] = []
+    updated_at: str = ""
+    projects: list[IssueProjectView] = []
+
+    @classmethod
+    def of(cls, repository: str, i: Issue) -> IssueView:
+        return cls(
+            ref=issue_ref(repository, i.number),
+            number=i.number,
+            title=i.title,
+            url=i.url,
+            body=i.body,
+            state=i.state,
+            assignees=list(i.assignees),
+            milestone=i.milestone,
+            labels=list(i.labels),
+            updated_at=i.updated_at,
+            projects=[IssueProjectView(project=p.project, status=p.status) for p in i.projects],
         )
 
 

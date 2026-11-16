@@ -111,3 +111,17 @@ def test_a_relief_while_paused_is_refused_and_no_assignment_is_born(world):
         world.assignments.relieve("keeper-9", AssignmentTell(name="keeper-9", text="x", birth=KEEPER), "relevée")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PAUSED")
     assert world.assignments.list(owner="ticket:9").total == 1
+
+
+def test_what_an_assignment_last_said_is_the_end_of_its_current_session_s_last_run(world):
+    first = tell(world.assignments, "Commence.")
+    assert world.assignments.last_said("lead-7") == ""  # no run ended yet
+    ends(world, first, 10_000, result="Étape 1 faite.")
+    assert world.assignments.last_said("assignment:1") == "Étape 1 faite."
+    world.assignments.birth("quiet", LEAD)  # born, never told: no current session
+    assert world.assignments.last_said("quiet") == ""
+
+
+def test_a_session_is_named_through_agent_for_a_brick_above_that_names_no_session(world):
+    told = tell(world.assignments, "Commence.")
+    assert world.assignments.names([told.session, "id-nowhere"]) == {told.session: "lead-7"}  # an unknown id is left out

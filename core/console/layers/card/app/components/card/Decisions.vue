@@ -38,7 +38,6 @@ function choose(decision: string, option: string) {
             </small>
             <small v-else-if="x.on.length">sur {{ x.on.join(", ") }}</small>
             <small v-if="x.since" class="num" data-test="card-decision-since">· attendue depuis {{ lasting(x.waiting) }}</small>
-            <small v-if="x.by">· du Directeur</small>
           </span>
         </template>
       </div>
