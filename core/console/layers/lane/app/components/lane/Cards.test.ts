@@ -20,7 +20,7 @@ test("a lane with no card says so, and the board's columns are not drawn", async
   assert.equal(find("[data-test=board-columns]"), null);
 });
 
-test("dropping a card on another state of its board asks to move it, and folding a tile is passed on", async () => {
+test("dropping a card on another state moves nothing (its orchestrator moves it), and folding a tile is passed on", async () => {
   const card = { ...placed(1), moves: [{ state: "doing", label: "En cours", refused: "" }] };
   const columns = [{ id: "a", label: "A", count: 1, states: [
     { state: "todo", label: "À faire", start: true, fold: false, cards: [card] },
@@ -30,7 +30,7 @@ test("dropping a card on another state of its board asks to move it, and folding
   const fire = (el: Element, type: string) => el.dispatchEvent(new Event(type, { cancelable: true }));
   fire(find("[data-test=board-card]")!, "dragstart");
   fire(find("[data-test=board-state-doing]")!, "drop");
-  assert.deepEqual(emitted.move, [[1, "doing"]]);
+  assert.equal(emitted.move, undefined);
   (find("[aria-label^='Replier']") as HTMLElement).click();
   assert.deepEqual(emitted.fold, [[1, true]]);
 });

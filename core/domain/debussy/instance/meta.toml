@@ -90,7 +90,6 @@ form = "link"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [
   { id = "go", label = "Go", green = true },
   { id = "revise", label = "Réviser le cadrage", note = true },
@@ -101,7 +100,6 @@ options = [
 id = "validation"
 label = "Validation"
 on = ["demo"]
-by = "director"
 options = [
   { id = "ok", label = "Validé", green = true },
   { id = "fix", label = "Corriger", note = true },

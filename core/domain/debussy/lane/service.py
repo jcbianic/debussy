@@ -1,4 +1,4 @@
-"""service: `Lanes`, the deep module of the Lane brick. Everything else (the ledger, the journal, the board's rules) sits behind its verbs:
+"""service: `Lanes`, the deep module of the Lane brick. Everything else (the ledger, the journal, the board's cycles) sits behind its verbs:
 
   open(req, caller)       a new lane, the Director's act: its id (which names its branch), board, title and brief; of a type its board
                           declares (the first by default), born in the first state of that type's path, landing in the trunk or in a
@@ -28,7 +28,8 @@
                           lets no error of the domain out
 
 Every view of a lane says its state's `state_label`, what its board calls it now (the id while its definition no longer reads).
-The core gives a state no meaning: a lane's board does, by its rules (`Boards.rules(board).lanes`). A board that declares no lane type
+The core gives a state no meaning: a lane's board does, by the cycle of its lanes (`cycle_for(board).lanes`, the module Cycle's judgement
+of its active definition, which the composition root hands Lane: ADR 0065, D10). A board that declares no lane type
 opens none, and says so (`NO_TYPE`). Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the
 ledger's lock."""
 
@@ -38,8 +39,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import Boards, Facts, MoveView, Orchestration, Rules, Works, checked_id, checked_state
+from debussy.board import Boards, Orchestration, checked_id, checked_state
 from debussy.card import Cards, CardsOnBoard, CardView
+from debussy.cycle import Cycles, Facts, MoveView, Works
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found, refused
@@ -61,9 +63,13 @@ class Lanes:
         cards: Cards,
         agents: Assignments,
         *,
+        cycle_for: Callable[[str], Cycles],
         paused: Callable[[], bool] = lambda: False,
         clock: Callable[[], str] = now,
     ):
+        """`cycle_for`: the cycles of a board, what its lanes are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
+        D10); `paused`: whether Debussy is paused (what its pass waits for)."""
+        self._cycle_for = cycle_for
         self._store, self._sessions, self._boards, self._cards, self._agents = LaneStore(ledger), sessions, boards, cards, agents
         self._paused, self._clock = paused, clock
         self._lock = ledger.lock
@@ -77,9 +83,9 @@ class Lanes:
         d.director_only(caller, "ouvre une lane")
         id, title, board = d.checked_id(req.id), checked_title(req.title, required=True), checked_id(req.board)
         with self._lock, self._store.transaction():
-            rules = self._boards.rules(board)
-            t = rules.lanes.type(req.type)
-            if req.message and rules.lanes.orchestration(t.id) is None:
+            cycles = self._cycle_for(board)
+            t = cycles.lanes.type(req.type)
+            if req.message and t.orchestrator is None:
                 raise self._none(board, t.label)
             if self._store.lane(id) is not None:
                 raise refused("EXISTS", f"la lane {id} existe déjà : un id n'est pris qu'une fois, archivée ou non")
@@ -95,10 +101,10 @@ class Lanes:
                 self.tell(id, req.message, caller)
             except DomainError as err:
                 raise refused("TELL", f"la lane {id} est ouverte, mais son orchestrateur n'a pas reçu le message : {err.why}") from None
-        return LaneView.of(lane, _labels(rules))
+        return LaneView.of(lane, _labels(cycles))
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> LaneView:
-        """The lane's state becomes `to` if its board admits it (`Boards.rules(board).lanes`), in one transaction with the journal's line
+        """The lane's state becomes `to` if its board admits it (`cycle_for(board).lanes`), in one transaction with the journal's line
         that says who and when; else the board's refusal says why. Asked for the state it is at, it stays. Not the Director's alone: the
         lane's orchestrator makes it advance. Refused on an archived lane, and while its board's definition no longer reads."""
         state = checked_state(to)
@@ -107,11 +113,11 @@ class Lanes:
             d.movable(lane)
             if lane.state == state:
                 return self._view(lane)
-            rules = self._boards.rules(lane.board)
-            rules.lanes.admit(self._facts(lane), state)
+            cycles = self._cycle_for(lane.board)
+            cycles.lanes.admit(self._facts(lane), state)
             self._store.set_state(lane.id, state)
             self._store.write(Entry(lane.id, self._clock(), caller, "state", state))
-            return LaneView.of(replace(lane, state=state), _labels(rules))
+            return LaneView.of(replace(lane, state=state), _labels(cycles))
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> LaneView:
         """Out of the default lists, its state no longer changing; the lane and its journal are kept, and the journal says who archived
@@ -203,10 +209,9 @@ class Lanes:
             lane = self._need(key)
         if (orchestrator := self._orchestrator(lane.id)) is not None:  # one it has, whatever its board says now
             return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text, files=files or []), caller)
-        rules = self._boards.rules(lane.board)
-        o = rules.lanes.orchestration(lane.type)
+        o = self._boards.rules(lane.board).lanes.orchestration(lane.type)
         if o is None:
-            raise self._none(lane.board, rules.lanes.type(lane.type).label)
+            raise self._none(lane.board, self._cycle_for(lane.board).lanes.type(lane.type).label)
         return self._agents.tell(self._address(lane, o, text).model_copy(update={"files": files or []}), caller)
 
     def sweep(self) -> Woken:
@@ -225,10 +230,10 @@ class Lanes:
         lands: dict[str, str] = {}  # per lane that lands in another: the state settled
         due: dict[str, tuple[list[Held], list[tuple[str, str, str]]]] = {}  # per lane: what its orchestrator is told
         for id, lane in lanes.items():
-            if (rules := self._rules(lane.board)) is None:  # its board no longer reads: it waits for it
+            if (cycles := self._cycles(lane.board)) is None:  # its board no longer reads: it waits for it
                 continue
             under = [Held(c, found[c].title, found[c].state, found[c].archived_at is not None) for c in held.get(id, {}) if c in found]
-            told, cards[id] = d.settle(under, held.get(id, {}), next((t.wake for t in rules.lanes.types if t.id == lane.type), []))
+            told, cards[id] = d.settle(under, held.get(id, {}), next((t.wake for t in cycles.lanes.types if t.id == lane.type), []))
             news = [(x.id, x.title, d.at(x)) for x in landed if x.destination == id and d.at(x) != x.seen]
             if told or news:
                 due[id] = (told, news)
@@ -262,18 +267,18 @@ class Lanes:
             direct = self._sessions.find(owner=d.owner(lane.id), archived=None)  # given to it by hand, outside an agent
         owned = self._agents.owned(d.owner(lane.id))
         sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
-        rules = self._rules(lane.board)
-        type = rules.lanes.type_of(Facts(type=lane.type)) if rules else None
+        cycles = self._cycles(lane.board)
+        type = cycles.lanes.type_of(Facts(type=lane.type)) if cycles else None
         moves: list[MoveView] = []
         with self._lock:
             facts = self._facts(lane)
             held = self._store.holds(lane.id)
-        if rules and lane.archived_at is None:  # its board's judgement, while it is not archived and the board reads
-            moves = rules.lanes.moves(facts)
+        if cycles and lane.archived_at is None:  # its board's judgement, while it is not archived and the board reads
+            moves = cycles.lanes.moves(facts)
         return LaneDetail(
-            lane=LaneView.of(lane, _labels(rules)),
+            lane=LaneView.of(lane, _labels(cycles)),
             activity=self._activity(
-                lane, journal, facts, sessions, owned.current(), rules, type is not None and type.orchestrator is not None
+                lane, journal, facts, sessions, owned.current(), cycles, type is not None and type.orchestrator is not None
             ),
             sessions=sessions,
             orchestrator=owned.current(),
@@ -293,17 +298,17 @@ class Lanes:
 
     def list(self, *, board: str = "", include_archived: bool = False) -> LaneListing:
         """The lanes not archived (`include_archived`: the archived ones too), newest first, each with its state as its board labels it
-        (one read of each board's rules, whatever the lanes). Of one `board`: with its lane types (the first is the default) and the
+        (one read of each board's cycles, whatever the lanes). Of one `board`: with its lane types (the first is the default) and the
         lanes that can be where a new lane lands (`model.landing_refused`: an archived lane is none), which the form that opens a lane
         offers."""
         with self._lock:
             found = self._store.listed(board=board, include_archived=include_archived)
-        read = {b: self._rules(b) for b in ({board} if board else {x.board for x in found})}
-        names = {b: _labels(rules) for b, rules in read.items()}
-        rules = read.get(board)
+        read = {b: self._cycles(b) for b in ({board} if board else {x.board for x in found})}
+        names = {b: _labels(cycles) for b, cycles in read.items()}
+        cycles = read.get(board)
         return LaneListing(
             lanes=[LaneView.of(x, names[x.board]) for x in found],
-            types=rules.lanes.types if rules else [],
+            types=cycles.lanes.types if cycles else [],
             destinations=[x.id for x in found if board and not d.landing_refused(board, x)],
         )
 
@@ -324,11 +329,11 @@ class Lanes:
         facts: Facts,
         owned: Sequence[SessionView],
         orchestrator: SessionView | None,
-        rules: Rules | None,
+        cycles: Cycles | None,
         orchestrated: bool,
     ) -> LaneActivity:
         """What the lane is doing now (ADR 0023): its orchestrator, its sessions and their trees, and its progress, given to its board's
-        rules, which weigh it as they weigh a card (`rules.lanes.doing`). Nothing in its journal yet makes it await the Director."""
+        cycles, which weigh it as they weigh a card (`cycles.lanes.doing`). Nothing in its journal yet makes it await the Director."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
         works = Works(
@@ -339,7 +344,9 @@ class Lanes:
             active=active,
         )
         entered = next((e.at for e in reversed(journal) if e.kind in ("state", "opened")), lane.created_at)
-        doing = (rules if rules is not None else Rules.none()).lanes.doing(facts, [], [], works, at={}, entered=entered, now=self._clock())
+        doing = (cycles if cycles is not None else Cycles.none()).lanes.doing(
+            facts, [], [], works, at={}, entered=entered, now=self._clock()
+        )
         said = next((e for e in reversed(journal) if e.kind == "progress"), None)
         return LaneActivity(
             word=doing.word,
@@ -400,8 +407,8 @@ class Lanes:
         return CardTold(card=card, outcome=told.outcome, why=told.why)
 
     def _view(self, lane: LaneEntry) -> LaneView:
-        """The lane as the Director reads it, its state labelled by its board's rules, read once (the id while it no longer reads)."""
-        return LaneView.of(lane, _labels(self._rules(lane.board)))
+        """The lane as the Director reads it, its state labelled by its board's cycles, read once (the id while it no longer reads)."""
+        return LaneView.of(lane, _labels(self._cycles(lane.board)))
 
     def _need(self, key: str) -> LaneEntry:
         lane = self._store.lane(d.key(key))
@@ -409,14 +416,14 @@ class Lanes:
             raise not_found("UNKNOWN", f"pas de lane {key!r}")
         return lane
 
-    def _rules(self, board: str) -> Rules | None:
-        """The board's rules, read once; None while its definition no longer reads (the lane's words are shown as it carries them)."""
+    def _cycles(self, board: str) -> Cycles | None:
+        """The board's cycles, read once; None while its definition no longer reads (the lane's words are shown as it carries them)."""
         try:
-            return self._boards.rules(board)
+            return self._cycle_for(board)
         except DomainError:
             return None
 
 
-def _labels(rules: Rules | None) -> Mapping[str, str]:
+def _labels(cycles: Cycles | None) -> Mapping[str, str]:
     """What its board calls the states of its lanes, by id; none while its definition no longer reads (the ids are shown as they are)."""
-    return {s.id: s.label for s in rules.lanes.states} if rules else {}
+    return {s.id: s.label for s in cycles.lanes.states} if cycles else {}

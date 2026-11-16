@@ -89,7 +89,8 @@ whose grammar is this module's:
     id = "framing"                      # a word
     label = "Verdict de cadrage"        # optional (default: the id)
     on = ["diff"]                       # optional: the artifacts it is taken on (each deposited before it may be taken)
-    by = "director"                     # optional: the Director only (default: the Director or a session)
+                                        # (always the Director's: an agent asks for it, never takes it, ADR 0065; the former `by` is
+                                        # still read, and said to be removed)
     options = [                         # one or more, at least one green
       { id = "go", label = "Go", green = true },               # green: it opens the condition `{ decision = "framing" }`
       { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the orchestrator
@@ -215,20 +216,23 @@ from typing import Any
 
 from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, ArtifactType
 from debussy.board import poste
-from debussy.board.definition import Cycle, Definition, Preset, Repository, Routine, TestStep
+from debussy.board.definition import (
+    Definition,
+    Preset,
+    Repository,
+    Routine,
+    TestStep,
+)
 from debussy.board.model import (
-    AWAITS,
     BOARD_MASTER,
     CAPACITY_MAX,
     COLORS,
     CORE_KINDS,
     DEFAULT_ICON,
     DESCRIPTION_MAX,
-    DIRECTOR_ONLY,
     EVERY,
     EVERY_MAX,
     EVERY_UNIT,
-    FAILED,
     ICONS,
     LABEL_MAX,
     LANE_BRANCH,
@@ -237,25 +241,31 @@ from debussy.board.model import (
     MASTER_ROLE,
     NAME_AN_AGENT,
     ORCHESTRATOR,
-    OUTCOMES,
     POOL_MAX,
     REPOSITORY,
     ROLE,
     ROUTINE_QUOTAS,
-    SESSION_ONLY,
     SHELL_OPERATORS,
     STAGE_MASTER,
     TASK_MASTER,
     TEST_STEPS_MAX,
-    WATCH_POOL,
     WEIGHT_MAX,
     WORD,
+)
+from debussy.cycle import (
+    AWAITS,
+    DIRECTOR_ONLY,
+    FAILED,
+    OUTCOMES,
+    SESSION_ONLY,
+    WATCH_POOL,
     Activity,
     AllCards,
     AllLanes,
     CardType,
     Column,
     Condition,
+    Cycle,
     Decided,
     Decision,
     Demanded,
@@ -438,6 +448,7 @@ class _Reader:
         self.card_states: set[str] = set()  # the states of the cards, which a lane's `wake` and `cards` name
         self.lane = False  # whether the cycle being read is the lanes'
         self.noun, self.types_at = "carte", "types"  # what the cycle being read is of, and where its types are declared
+        self.decided_by: list[str] = []  # where a decision still says `by`, the former form (before ADR 0065): to remove
 
     def board(self, data: dict[str, Any]) -> Definition:
         for moved in ("artifacts", "decisions", "orchestrator"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
@@ -504,6 +515,7 @@ class _Reader:
             model,
             tests,
             bool(former),
+            tuple(self.decided_by),
         )
 
     def repository(self, value: Any, at: str) -> str:
@@ -778,15 +790,16 @@ class _Reader:
             )
             for a in self.items(x.get("on", []), f"{at}.on")
         )
-        by = x.get("by", "")
-        if by not in ("", DIRECTOR_ONLY):
-            raise self.bad(f"{at}.by", f"director, ou rien (le Directeur ou une session), pas {by!r}")
+        if "by" in x:  # the former form: a decision is always the Director's now (ADR 0065, D6)
+            if x["by"] not in ("", DIRECTOR_ONLY):
+                raise self.bad(f"{at}.by", "une décision est toujours prise par le Directeur : retirez by")
+            self.decided_by.append(f"{at}.by")
         raw = self.tables(x.get("options", []), f"{at}.options")
         options = tuple(self.option(o, f"{at}.options[{i}]") for i, o in enumerate(raw))
         self.unique([o.id for o in options], f"{at}.options")
         if not any(o.green for o in options):
             raise self.bad(f"{at}.options", "au moins une option verte (green = true)")
-        return Decision(id, self.label(x.get("label"), id, f"{at}.label"), options, on, by)
+        return Decision(id, self.label(x.get("label"), id, f"{at}.label"), options, on)
 
     def option(self, o: dict[str, Any], at: str) -> Option:
         self.keys(o, at, {"id", "label", "green", "note"})

@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardRecruit, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -13,7 +13,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   detail: (id: string) => gateway<BoardDetail>(at(id)),
   /** Its file beside its active definition: a read of the folder, done when it is shown, not on every tick. */
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
-  /** A board asked for: its author session starts in the instance's repository and writes its file. */
+  /** A board initiated: its Board Master is born in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
   /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */
   check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),
@@ -27,8 +27,6 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   archiveMaster: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
   /** A card type asked of the board: its master is told to write it in the board's file. */
   askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
-  /** A note in the board's journal, signed by the Director. */
-  note: (id: string, text: string) => gateway<BoardLine>(`${at(id)}/journal`, { method: "POST", body: { text } }),
   /** The board's master, by its session's id: its runs and its messages (light, read again while its panel is open). */
   master: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
@@ -77,5 +75,4 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A card armed from an issue of one of the board's groups: its title and text, the issue kept (409: it has its card, or left the group). */
   arm: (id: string, f: BoardArming) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: toBoardArmRequest(id, f) }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
-  move: (card: number, to: string) => gateway<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

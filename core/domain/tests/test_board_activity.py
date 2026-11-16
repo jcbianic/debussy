@@ -5,8 +5,8 @@ inputs are made by hand."""
 
 import pytest
 
-from debussy.board import DecisionView, Doing, Facts, Line, Rules, Works
-from debussy.board import model as m
+from debussy.cycle import Cycles, DecisionView, Doing, Facts, Line, Works
+from debussy.cycle import model as c
 
 DOING = """
 [board]
@@ -22,12 +22,7 @@ id = "framing"
 [[types.decisions]]
 id = "framing"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }]
-
-[[types.decisions]]
-id = "check"
-options = [{ id = "ok", label = "Vu", green = true }]
 
 [[types.journal]]
 id = "question"
@@ -46,10 +41,6 @@ id = "review"
 when = { decision = "framing" }
 
 [[states]]
-id = "checked"
-when = { decision = "check" }
-
-[[states]]
 id = "shipped"
 end = "success"
 """
@@ -64,23 +55,23 @@ ASKING = Facts(state="building", type="idea", lines=(Line(3, "question"),))  # a
 CALM = Facts(state="building", type="idea")
 
 
-def _rules(world, text: str) -> Rules:
+def _rules(world, text: str) -> Cycles:
     world.define("other", text)
-    rules: Rules = world.boards.rules("other")
+    rules: Cycles = world.boards.cycles("other")
     return rules
 
 
 @pytest.fixture
-def rules(world) -> Rules:
+def rules(world) -> Cycles:
     world.define("doing", DOING)
-    rules: Rules = world.boards.rules("doing")
+    rules: Cycles = world.boards.cycles("doing")
     return rules
 
 
 RESTING = Works(orchestrated=True, orchestrator_status="idle", started_at=RAN[0])  # an orchestrator at rest, the card's own to say
 
 
-def doing(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
+def doing(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
     cards = rules.cards
     return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now)
 
@@ -113,11 +104,11 @@ def test_a_card_is_doing_what_its_sessions_and_its_orchestrator_say(rules, works
     assert doing(rules, CALM, works).word == word
 
 
-def test_a_card_awaits_a_verdict_only_for_what_he_alone_takes_and_asks_an_answer_for_a_line_he_may_answer(rules):
+def test_a_card_awaits_a_verdict_he_takes_and_asks_an_answer_for_a_line_he_may_answer(rules):
     assert doing(rules, AWAITING).word == "awaits" and doing(rules, ASKING).word == "asks"
-    assert [x.id for x in rules.cards.awaited(CALM)] == ["check"] and doing(rules, CALM).word == "idle"  # a session may take « check »
-    only_a_session = Facts(state="building", type="idea", decisions={"framing": ("go", 6)}, deposits={"framing": 5})
-    assert doing(rules, only_a_session).word == "idle"  # « framing » is taken: nothing waits for him
+    assert rules.cards.awaited(CALM) == [] and doing(rules, CALM).word == "idle"  # nothing to decide on yet
+    taken = Facts(state="building", type="idea", decisions={"framing": ("go", 6)}, deposits={"framing": 5})
+    assert doing(rules, taken).word == "idle"  # « framing » is taken: nothing waits for him
     taken_by_anyone = Facts(state="building", type="idea", lines=(Line(3, "question"), Line(4, "answer", 3)))
     assert doing(rules, taken_by_anyone).word == "idle"  # an answered line waits for no one
 
@@ -126,8 +117,8 @@ def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors
     failed = Works(orchestrated=True, orchestrator_status="failed", started_at=RAN[0], ended_at=RAN[1])
     assert doing(rules, AWAITING, failed).word == "awaits"  # `first = "awaits"`, the default
     world.define("failing", DOING + '\n[activity]\nfirst = "failed"\n')
-    assert doing(world.boards.rules("failing"), AWAITING, failed).word == "failed"
-    assert doing(world.boards.rules("failing"), AWAITING).word == "awaits"  # its orchestrator did not fail
+    assert doing(world.boards.cycles("failing"), AWAITING, failed).word == "failed"
+    assert doing(world.boards.cycles("failing"), AWAITING).word == "awaits"  # its orchestrator did not fail
 
 
 def test_a_card_never_awaits_both_asks_comes_before_awaits(rules):
@@ -143,7 +134,7 @@ def test_the_board_s_order_puts_a_failed_orchestrator_against_asks_as_against_aw
     assert doing(_rules(world, DOING + '\n[activity]\nfirst = "failed"\n'), ASKING, failed).word == "failed"
 
 
-def asking(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
+def asking(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
     cards = rules.cards
     return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now, opened=opened)
 
@@ -173,7 +164,7 @@ def test_a_card_that_asks_is_dated_by_its_earliest_open_question_and_is_late_as_
     assert asking(rules, opened=(8, 3)) == Doing("asks", AT[3], False)
     assert asking(rules, opened=(99,)).since == ENTERED  # a line `at` does not hold dates nothing
     world.define("late", DOING + "\n[activity]\nlate = 1\n")
-    assert asking(world.boards.rules("late"), now="2027-01-01T00:00:00Z").late is True
+    assert asking(world.boards.cycles("late"), now="2027-01-01T00:00:00Z").late is True
 
 
 # ---- since when
@@ -216,7 +207,7 @@ def test_the_other_words_say_since_when_by_the_run_of_the_orchestrator_or_the_ca
 
 def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(world):
     world.define("late", DOING + "\n[activity]\nlate = 30\n")
-    late = world.boards.rules("late")
+    late = world.boards.cycles("late")
     assert not doing(late, AWAITING, now="2026-11-09T10:34:59Z").late  # 29 minutes and 59 seconds
     assert doing(late, AWAITING, now="2026-11-09T10:35:00Z").late and doing(late, AWAITING).late  # 30 minutes
     assert doing(late, ASKING, now="2026-11-09T10:33:00Z").late  # one threshold weighs both words: a waiting line is dated like a decision
@@ -231,14 +222,14 @@ def test_a_card_is_never_late_when_its_board_sets_no_threshold(rules):
 
 
 def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
-    none = Rules.none()
+    none = Cycles.none()
     assert none.cards.states == []
     cards = none.cards
     assert cards.doing(CALM, [], [], Works(), at={}, entered=ENTERED, now=NOW) == Doing("manual", ENTERED, False)
     assert (
         cards.doing(Facts(state="shipped"), [], [], Works(active=1), at={}, entered=ENTERED, now=NOW).word == "running"
     )  # no word ends it
-    framing = DecisionView(id="framing", label="Cadrage", on=["framing"], by="director", options=[])
+    framing = DecisionView(id="framing", label="Cadrage", on=["framing"], options=[])
     failed = Works(orchestrated=True, orchestrator_status="failed")
     long_after = "2027-01-01T00:00:00Z"
     assert cards.doing(AWAITING, [framing], [], failed, at=AT, entered=ENTERED, now=long_after) == Doing("awaits", AT[5], False)
@@ -249,7 +240,7 @@ def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
 
 def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_not_before_the_last_answer():
     at = {3: "10:03", 5: "10:05", 8: "10:08"}
-    since = lambda on=(), deposits=None, replies=(): m.awaiting_since(on, deposits or {}, at, "10:00", replies)  # noqa: E731
+    since = lambda on=(), deposits=None, replies=(): c.awaiting_since(on, deposits or {}, at, "10:00", replies)  # noqa: E731
     assert since() == ""  # nothing awaited
     assert since([["framing"]], {"framing": 5}) == "10:05" and since([[]]) == "10:00"  # a decision on nothing: the card's entry
     assert since([["framing"]], {"framing": 5}, replies=[8]) == "10:08"  # the last answer came after
@@ -259,7 +250,7 @@ def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_not_before_th
 
 def test_since_when_a_card_asks_is_its_earliest_waiting_line():
     at = {3: "10:03", 5: "10:05"}
-    assert m.asking_since([5, 3], at) == "10:03" and m.asking_since([], at) == "" and m.asking_since([99], at) == ""
+    assert c.asking_since([5, 3], at) == "10:03" and c.asking_since([], at) == "" and c.asking_since([99], at) == ""
 
 
 @pytest.mark.parametrize("failed_first", [False, True])
@@ -269,6 +260,6 @@ def test_a_card_put_aside_says_paused_before_anything_but_done(failed_first):
         **{"asks": True, "awaits": True, "failed_first": failed_first, "orchestrated": True},
         **{"orchestrator": "failed", "active": 1, "turn": 2, "paused": True},
     }
-    assert m.activity(end=False, **held) == "paused"
-    assert m.activity(end=True, **held) == "done"
-    assert m.activity(end=False, **{**held, "paused": False}) in ("asks", "failed")
+    assert c.activity(end=False, **held) == "paused"
+    assert c.activity(end=True, **held) == "done"
+    assert c.activity(end=False, **{**held, "paused": False}) in ("asks", "failed")

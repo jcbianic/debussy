@@ -4,8 +4,8 @@ it. Through `Cards`, on an in-memory ledger; the grammar's `interactive` is read
 
 import pytest
 
-from debussy.board import Facts
 from debussy.card import Answer, NewCard, Write
+from debussy.cycle import Facts
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -40,7 +40,6 @@ label = "Les notes"
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
-by = "director"
 options = [{ id = "go", label = "Go", green = true }]
 
 [[types.journal]]
@@ -180,6 +179,6 @@ def test_an_invalid_interactive_is_refused_by_the_grammar(world, line):
 
 def test_the_grammar_says_what_each_type_does(world):
     world.define("self", BOARD)
-    cards = world.boards.rules("self").cards
+    cards = world.boards.cycles("self").cards
     shown = {a: cards.artifact(Facts(type="work"), a).interactive for a in ("framing", "questions", "maquette", "notes")}
     assert shown == {"framing": "never", "questions": "always", "maquette": "optional", "notes": "never"}

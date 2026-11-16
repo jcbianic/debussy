@@ -46,7 +46,7 @@ def test_an_agent_with_no_file_has_the_function_its_template_gives_and_a_file_ha
     """What a post checks an agent against: with no file, the package's template (the core declares no agent: ADR 0042, D1 bis)."""
     functions = world.assignments.functions()
     assert functions["card-orchestrator"] == "orchestrator" and functions["board-master"] == "board-master"
-    assert functions["lane-orchestrator"] == "lane-master" and functions["task-master"] == "task-master" and functions["board-author"] == ""
+    assert functions["lane-orchestrator"] == "lane-master" and functions["task-master"] == "task-master"
     (world.folder.parent / "agents").mkdir(parents=True, exist_ok=True)
     (world.folder.parent / "agents" / "card-orchestrator.toml").write_text('function = "board-master"\n')
     assert world.assignments.functions()["card-orchestrator"] == "board-master"

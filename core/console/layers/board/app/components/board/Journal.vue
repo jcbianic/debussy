@@ -1,11 +1,9 @@
 <script setup lang="ts">
 // A board's journal, oldest first: when, who signed it, what happened (the board registered, a definition adopted, a message to its
-// master, a note). It only grows. Below it, a note to write in it, signed by the Director.
+// master, a note of its master). It only grows; the Director writes nothing in it himself: his lines are what his acts leave (ADR 0065).
 import type { BoardLine } from "../../utils/boards";
 
-defineProps<{ journal: BoardLine[]; busy: boolean; failure: string }>();
-const note = defineModel<string>("note", { required: true });
-defineEmits<{ note: [] }>();
+defineProps<{ journal: BoardLine[] }>();
 </script>
 
 <template>
@@ -17,7 +15,5 @@ defineEmits<{ note: [] }>();
       </li>
     </ol>
     <BaseEmpty v-else>Rien n'est encore arrivé au board.</BaseEmpty>
-    <BaseComposer v-model="note" :busy="busy" :failure="failure" :rows="2" label="Noter au journal" icon="i-lucide-notebook-pen"
-                  placeholder="Ce que le journal du board doit garder…" data-test="board-note" @submit="$emit('note')" />
   </section>
 </template>
