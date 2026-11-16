@@ -18,17 +18,17 @@ function apply(...version: [string?]) { open.value = false; emit("apply", ...ver
 
 <template>
   <UPopover v-if="about" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="instance-pill" :data-tone="verdict?.tone ?? 'neutral'" :aria-label="`Debussy ${debussyVersion(about)}${lag ? ` : ${lag}` : ''}`"
+    <button type="button" class="instance-pill" :data-tone="verdict?.tone ?? 'neutral'" :aria-label="`Debussy ${debussyVersion(about, update)}${lag ? ` : ${lag}` : ''}`"
             data-test="update-pill">
       <UIcon :name="about.commit ? 'i-lucide-git-commit-horizontal' : 'i-lucide-tag'" class="icon-s" />
       <span class="instance-pill__dot" aria-hidden="true" />
-      <span class="instance-pill__version">{{ debussyVersion(about) }}</span>
+      <span class="instance-pill__version">{{ debussyVersion(about, update) }}</span>
       <span v-if="update?.behind.length" class="instance-pill__lag" data-test="update-lag"><UIcon name="i-lucide-arrow-up" class="icon-s" />{{ update.behind.length }}</span>
     </button>
     <template #content>
       <div class="instance-pop" data-test="update-pop">
         <p class="instance-pop__head">
-          <b>Debussy <span class="mono">{{ debussyVersion(about) }}</span></b>
+          <b>Debussy <span class="mono">{{ debussyVersion(about, update) }}</span></b>
           <BasePill v-if="verdict" :tone="verdict.tone" outline>{{ update?.behind.length ? "en retard" : "à jour" }}</BasePill>
         </p>
         <ol v-if="update" class="instance-track" aria-label="Versions">

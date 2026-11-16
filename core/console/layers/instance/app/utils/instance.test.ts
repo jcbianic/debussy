@@ -50,6 +50,14 @@ test("the version of Debussy that runs: its package's, and from a checkout its c
   assert.equal(debussyVersion(about({ checkout: "/src/debussy", commit: "4853a38" })), "0.1.0+4853a38");
 });
 
+test("one version runs on a page: the check's, when it counts by tag, over an About read before an update", () => {
+  const stale = about({ debussy: "0.2.0-nightly.2" });
+  assert.equal(debussyVersion(stale, check({ running: "0.2.0-nightly.4" })), "0.2.0-nightly.4");
+  assert.equal(debussyVersion(stale, null), "0.2.0-nightly.2");
+  assert.equal(debussyVersion(about({ checkout: "/src/debussy", commit: "4853a38" }), check({ running: "x" })), "0.1.0+4853a38");
+  assert.equal(instanceHint(stale, check({ running: "0.2.0-nightly.4" })), "Debussy 0.2.0-nightly.4");
+});
+
 test("the track of versions: the running one, then those above, the middle ones counted past three", () => {
   assert.deepEqual(instanceVersionTrack(check({})), [{ label: "0.1.0", at: "running" }]);
   assert.deepEqual(instanceVersionTrack(check({ behind: ["0.2.0", "0.3.0"] })).map((s) => s.label), ["0.1.0", "0.2.0", "0.3.0"]);

@@ -42,7 +42,7 @@ async function act(a: AttentionAct) {
         <a v-if="about.instance?.product" :href="instanceProductUrl(about.instance.product)" target="_blank" rel="noopener" class="instance-link mono" data-test="product">
           {{ about.instance.product }} <UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
-        <span>Debussy <span class="mono">{{ debussyVersion(about) }}</span> · {{ instanceEngine(about) }}</span>
+        <span>Debussy <span class="mono">{{ debussyVersion(about, update) }}</span> · {{ instanceEngine(about) }}</span>
         <BasePill v-if="about.dev" tone="active" data-test="dev">instance de dev</BasePill>
       </BaseMeta>
     </template>
