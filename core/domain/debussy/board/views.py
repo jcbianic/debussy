@@ -5,7 +5,7 @@ gateway serves them as JSON, the console mirrors them (`core/console/layers/boar
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
@@ -13,8 +13,9 @@ from debussy.agent import Agent, AssignmentView
 from debussy.artifact import ArtifactType
 from debussy.board import definition, poste
 from debussy.board import model as d
-from debussy.board.records import BoardEntry, BoardLine, LineKind
+from debussy.board.records import BoardEntry, LineKind
 from debussy.git import Issue
+from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -739,8 +740,9 @@ class BoardLineView(View):
     text: str = ""
 
     @classmethod
-    def of(cls, line: BoardLine, names: Mapping[str, str]) -> BoardLineView:
-        return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=line.kind, text=line.text)
+    def of(cls, line: Entry, names: Mapping[str, str]) -> BoardLineView:
+        kind = cast(LineKind, line.kind)  # the board's journal holds only the kinds the core writes there
+        return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=kind, text=line.text)
 
 
 class Recruit(View):

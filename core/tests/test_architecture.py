@@ -428,7 +428,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (33, 22),
-    "board": (84, 36),
+    "board": (85, 36),
     "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),

@@ -75,7 +75,7 @@ another brick, an extension):
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session
-    SCHEMA_V1…SCHEMA_V13                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V14                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -131,6 +131,7 @@ from debussy.board.store import (
     SCHEMA_V11,
     SCHEMA_V12,
     SCHEMA_V13,
+    SCHEMA_V14,
 )
 from debussy.board.views import (
     CAPACITY_MAX,
@@ -244,6 +245,7 @@ __all__ = [
     "SCHEMA_V11",
     "SCHEMA_V12",
     "SCHEMA_V13",
+    "SCHEMA_V14",
     "ActivityWord",
     "ApplyPreset",
     "ArtifactTypeView",
