@@ -84,22 +84,7 @@ from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
-from debussy.board import (
-    ArtifactTypeView,
-    Boards,
-    CardTypeView,
-    DecisionView,
-    Facts,
-    IssueGroupView,
-    IssueSource,
-    Orchestration,
-    RoutineView,
-    Rules,
-    WaitingView,
-    Works,
-    checked_id,
-    checked_state,
-)
+from debussy.board import Boards, IssueGroupView, IssueSource, Orchestration, RoutineView, Rules, checked_id, checked_state
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import prune, recap
@@ -163,6 +148,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
+from debussy.cycle import ArtifactTypeView, CardTypeView, DecisionView, Facts, WaitingView, Works
 from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine

@@ -69,13 +69,11 @@ from typing import Annotated
 import typer
 
 from debussy.board import (
-    AWAITS,
     ApplyPreset,
     BoardDetail,
     BoardLineView,
     BoardListing,
     BoardView,
-    CardTypeView,
     CloneView,
     Describe,
     FileView,
@@ -89,9 +87,9 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     SetQueueShare,
-    StateView,
 )
 from debussy.card import Routines, RoutineState, StateLineView, TurnsView
+from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text

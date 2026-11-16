@@ -17,12 +17,9 @@ from debussy.board import (
     BoardFiles,
     BoardLimits,
     Boards,
-    Facts,
     GroupIssues,
-    MoveView,
     NewBoard,
     NewType,
-    RetypeView,
     SetCapacity,
     SetPause,
     Synced,
@@ -30,6 +27,7 @@ from debussy.board import (
 )
 from debussy.board.grammar import starter
 from debussy.board.store import BoardStore
+from debussy.cycle import Facts, MoveView, RetypeView
 from debussy.git import Issue
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller

@@ -4,8 +4,8 @@ it. Through `Cards`, on an in-memory ledger; the grammar's `interactive` is read
 
 import pytest
 
-from debussy.board import Facts
 from debussy.card import Answer, NewCard, Write
+from debussy.cycle import Facts
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 

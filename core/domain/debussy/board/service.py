@@ -34,7 +34,7 @@ and, for the Card brick, which asks its card's board before it writes a state, a
   posts()                   every post the boards give and each agent that holds it, its weight and its share (ADR 0042): what the
                             Organisation and an agent's page show
   rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
-                            card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
+                            card on what it gathered from its journal (`cycle.Facts`), as often as it needs (`rules.Rules`)
   repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
                             orchestrators)
   workdir(board)            where its cards' orchestrators work: its clone's folder once there, else the instance's repository
@@ -105,6 +105,7 @@ from debussy.board.views import (
     Workflow,
     WorkflowText,
 )
+from debussy.cycle import Draw, weighted
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
@@ -156,7 +157,7 @@ class Boards:
         instance: str = "",
         product: str = "",
         clones_at: Path | None = None,
-        chance: d.Draw = d.weighted,
+        chance: Draw = weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
         clock: Callable[[], str] = now,
