@@ -13,7 +13,7 @@ const check = (o: Partial<UpdateCheck>): UpdateCheck =>
 const commits = (behind: string[]): UpdateCheck =>
   check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
 const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 } };
-const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, extensions: [], claude_dir: null, ...o });
+const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, extensions: [], claude_dir: null, pinned: null, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
   assert.equal(updateVerdict(check({ latest: null })).tone, "neutral");
@@ -103,6 +103,7 @@ test("the tab's title is the page's then the instance's, tagged for a dev instan
 
 test("where Debussy runs from, in a word, and the Product's page", () => {
   assert.equal(instanceEngine(about()), "installé");
+  assert.equal(instanceEngine(about({ pinned: "0.2.0-nightly.3" })), "installé, épinglé sur v0.2.0-nightly.3");
   assert.equal(instanceEngine(about({ checkout: "/src/debussy" })), "checkout");
   assert.equal(instanceEngine(about({ checkout: "/src/debussy", dev: "/src/debussy" })), "instance de dev");
   assert.equal(instanceProductUrl("acme/demo"), "https://github.com/acme/demo");

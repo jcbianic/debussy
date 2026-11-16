@@ -29,6 +29,17 @@ test("the trace is read again when a run starts or ends, not on every tick of an
   await unmount();
 });
 
+test("a run that starts and ends between two reads has its trace read again, from no run to one that ended", async () => {
+  gateway.on("GET /api/sessions/s1", detail("stopped", []));   // stopped before its first run: no run, nothing goes
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { unmount } = await open();
+  const first = gateway.to("GET /api/sessions/s1/trace").length;
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));   // woken: its run went and ended between two reads
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first + 1);
+  await unmount();
+});
+
 test("a session that goes is live, and its trace is polled", async () => {
   gateway.on("GET /api/sessions/s1", detail("running", [run(1, "running")]));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });

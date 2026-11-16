@@ -2,6 +2,7 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Composer from "./Composer.vue";
+import { MENTIONS, type MentionSource } from "../../utils/mentions.ts";
 
 const photo = new File(["x"], "photo.png", { type: "image/png" });
 const props = (files?: File[]) => ({ modelValue: "", files });
@@ -134,4 +135,58 @@ test("the hint describes the area, and a key held down sends once", async () => 
   assert.equal(area.getAttribute("aria-describedby"), id);
   assert.equal(press(area, { repeat: true }).defaultPrevented, true);
   assert.equal(emitted.submit, undefined);
+});
+
+// Mentions: `@` and `#` open the shell's suggestions; choosing writes the id, not the sign.
+const flush = () => new Promise((r) => setTimeout(r));
+const source: MentionSource = async (trigger, query) =>
+  trigger === "@" ? [{ id: "card-5", label: "Recrues · card-5", insert: "card-5" }, { id: "hr", label: "hr", insert: "hr" }].filter((m) => m.id.includes(query))
+    : [{ id: "7", label: "Surface · carte 7", insert: "carte 7" }];
+const typing = async (value: string, provided: MentionSource | null = source) => {
+  const m = await mount(Composer, { modelValue: value }, undefined, provided ? [[MENTIONS, provided]] : []);
+  const area = m.find("textarea") as HTMLTextAreaElement;
+  area.value = value; area.setSelectionRange(value.length, value.length);
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await flush();
+  return { ...m, area };
+};
+
+test("an @ lists the agents as « Name · id », filtered by what follows", async () => {
+  const { findAll } = await typing("dis à @ca");
+  assert.deepEqual(findAll("[data-test=mention]").map((n) => n.textContent), ["Recrues · card-5"]);
+});
+
+test("choosing a suggestion writes the id in place of the sign, without the sign", async () => {
+  const { find, emitted } = await typing("dis à @ca");
+  find("[data-test=mention]")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  await flush();
+  assert.deepEqual(emitted["update:modelValue"]?.[0], ["dis à card-5 "]);
+  assert.equal(find("[data-test=mentions]"), null);
+});
+
+test("a # offers cards, and gives « carte n »", async () => {
+  const { find, emitted } = await typing("vois #");
+  assert.match(find("[data-test=mention]")?.textContent ?? "", /Surface · carte 7/);
+  (find("textarea") as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+  await flush();
+  assert.deepEqual(emitted["update:modelValue"]?.[0], ["vois carte 7 "]);
+});
+
+test("arrows move in the list, Enter chooses instead of sending, Escape closes", async () => {
+  const { find, emitted, area } = await typing("@");
+  const key = (k: string) => area.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+  key("ArrowDown"); await flush();
+  assert.equal((find("[data-active]") as HTMLElement).textContent, "hr");
+  key("Enter"); await flush();
+  assert.deepEqual(emitted["update:modelValue"]?.[0], ["hr "]);
+  assert.equal(emitted.submit, undefined, "Enter chose, it did not send");
+  const again = await typing("@");
+  again.area.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await flush();
+  assert.equal(again.find("[data-test=mentions]"), null);
+});
+
+test("no source, or a sign inside a word, suggests nothing", async () => {
+  assert.equal((await typing("@re", null)).find("[data-test=mentions]"), null);
+  assert.equal((await typing("jc@re")).find("[data-test=mentions]"), null);
 });

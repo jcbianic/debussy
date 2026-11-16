@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keepSame, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
+import { changed, keepSame, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
 
 function fake() {
   const started: number[] = [];
@@ -136,4 +136,13 @@ test("an answer that says the same as the data already there gives that data bac
   const first = { cards: [] };
   assert.equal(keepSame(undefined, first), first);
   assert.equal(keepSame(null, null), null);
+});
+
+test("a read changed when it says something else than the read before; the first read is no change, an empty one is a read", () => {
+  assert.equal(changed(null, ""), false);   // nothing read yet, then a first read
+  assert.equal(changed(undefined, "r1:done"), false);
+  assert.equal(changed("", "r1:done"), true);   // read with no run, then with one: it started (and here already ended)
+  assert.equal(changed("r1:running", "r1:done"), true);
+  assert.equal(changed("r1:done", "r1:done"), false);
+  assert.equal(changed("r1:done", null), false);   // nothing to read any more: nothing to read again
 });

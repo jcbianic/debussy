@@ -9,13 +9,12 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, metaKey } from "./env.mjs";
+import { cleanEnv, e2ePorts, metaKey } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
 const core = join(consoleDir, "..");
-const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
-const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
+const { gateway: GATEWAY, console: CONSOLE } = await e2ePorts("E2E");
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 // The version of Debussy that runs, its packages' as its tag says it (ADR 0015 D4, C2: 0.2.0.dev3 is 0.2.0-nightly.3): not hard-coded.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1].replace(/\.dev(\d+)$/, "-nightly.$1");
@@ -3448,6 +3447,25 @@ test("on an 800 px window the composer's area grows with the lines typed", async
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
+
+test("a # in a composer opens the cards as a dropdown under the word, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
+  assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: "self" }) })).status, 201);
+  await page.goto(`${BASE}/instance`);
+  await hydrated();
+  const area = page.locator("textarea").first();
+  await area.click();
+  await page.keyboard.type("une première ligne", { delay: 10 });
+  await page.keyboard.press("Shift+Enter");   // Enter alone would send it
+  await page.keyboard.type("voir #", { delay: 20 });
+  const list = page.locator("[data-test=mentions]");
+  await list.waitFor();
+  const [box, drop] = [await area.boundingBox(), await list.boundingBox()];
+  assert.ok(drop.y > box.y + 20, "under the line of the word, not under the field's top");
+  assert.ok(drop.x >= box.x + 4 && drop.x < box.x + box.width / 2, "at the word, at the start of its line");
+  await page.keyboard.press("Enter");
+  assert.match(await area.inputValue(), /^une première ligne\nvoir carte .+ \(id: \d+\) $/);
+  await list.waitFor({ state: "detached" });
+});
 
 test("an extension's console layer is in the build, attaches to the text fields by delegation, writes in them, and adds its command to the keyboard", async () => {
   const probe = page.locator("[data-test=probe-button]");

@@ -15,9 +15,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const core = join(here, "..", "..", "..", "core");
 const consoleDir = join(core, "console");
 const { chromium } = createRequire(join(consoleDir, "package.json"))("playwright");
-const { cleanEnv, metaKey } = await import(join(consoleDir, "e2e", "env.mjs"));
-const GATEWAY = Number(process.env.E2E_VOICE_GATEWAY_PORT ?? 3171);
-const CONSOLE = Number(process.env.E2E_VOICE_CONSOLE_PORT ?? 3170);
+const { cleanEnv, e2ePorts, metaKey } = await import(join(consoleDir, "e2e", "env.mjs"));
+const { gateway: GATEWAY, console: CONSOLE } = await e2ePorts("E2E_VOICE");
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
 let tmp, instance, env, browser, context, page, key, log, posts;

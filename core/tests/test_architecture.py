@@ -85,7 +85,7 @@ ADAPTERS = {
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon"},  # icon: by pathlib
-    "runtime": {"service", "store", "cycle", "update", "pin", "backup"},
+    "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
     "git": {"github", "branch", "repository", "pin"},
@@ -435,7 +435,7 @@ INTERFACE = {
     "queue": (16, 10),
     "account": (12, 10),
     "instance": (12, 13),
-    "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin and publishes it (card 12, ADR 0064 D4)
+    "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 7),
     "journal": (3, 5),
     "git": (16, 0),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4)

@@ -13,26 +13,25 @@ from debussy_cli import stack, wiring
 NEXT = "0.9.0"  # the version the update reaches
 
 
-class Pin:
-    def __init__(self, log):
-        self.log = log
-
-    def undo(self):
-        self.log.append("undo")
-
-
 class Runtime:
-    """What `Runtime` does for the update, played: it says what was asked of it, and what the cycle said when it was."""
+    """What `Runtime` does for the update, played: it says what was asked of it, and what the cycle said when it was. Its `repin` runs the
+    `sync` it is given and, as the real one does, runs it again if it fails."""
 
     def __init__(self, tmp_path):
-        self.log, self.pinned, self.refuse_pin, self.refuse_publish, self.stage = [], [], None, None, None
+        self.log, self.refuse_pin, self.refuse_publish, self.stage = [], None, None, None
         self.cycle = Cycle(tmp_path / "state")
 
-    def repin(self, version):
+    def repin(self, sync, version=None):
         if self.refuse_pin:
             raise self.refuse_pin
         self.log.append(f"repin {version}")
-        return Pin(self.log)
+        try:
+            sync()
+        except stack.StartError:
+            self.log.append("undo")
+            sync()
+            raise
+        return SimpleNamespace(before=debussy_version(), after=version)
 
     def publish(self, version):
         self.stage = self.cycle.phase().stage  # where the cycle says it is while the pin goes
@@ -126,7 +125,7 @@ def test_a_step_that_fails_puts_the_pin_back_and_debussy_keeps_running(wheel, ru
     failing(fake, at="sync")
     r = installed_verb(fake, "start")
     assert r.exit_code == 0, r.output
-    assert "UPDATE: sync failed (exit 1); Debussy keeps running as it was" in r.output
+    assert "UPDATE: sync failed (exit 1); the pin and the packages are back where they were and Debussy keeps running" in r.output
     assert runtime.log == [f"repin {NEXT}", "undo"]  # the pin is as it was, and the packages are synced back to it
     assert [c[1] for c in fake.calls if c[0] == "run, to the terminal"] == [["sync"], ["sync"]]
     assert r.output.count("debussy is up") == 1  # never stopped
@@ -146,17 +145,17 @@ def test_a_console_that_does_not_build_is_a_step_that_failed_and_its_former_sour
 
     fake.waits[0] = new_sources
     r = installed_verb(fake, "start")
-    assert "UPDATE: build failed" in r.output and runtime.log == [f"repin {NEXT}", "undo"]
+    assert "UPDATE: build failed" in r.output and runtime.log == [f"repin {NEXT}", f"repin {debussy_version()}"]  # the pin moved back
     c = tmp_path / "state" / "console"
     assert (c / stack.STAGED).read_text() == debussy_version()  # the sources of the version that still runs
     assert Cycle(tmp_path / "state").phase().state == "failed"
 
 
 def test_a_pin_that_cannot_be_moved_leaves_everything_as_it_was(wheel, runtime, tmp_path, installed_verb, FakeStack):
-    runtime.refuse_pin = refused("NOT_PINNED", "pyproject.toml n'épingle pas debussy-cli par un tag")
+    runtime.refuse_pin = refused("NO_PIN", "pyproject.toml n'épingle pas debussy-cli par un tag")
     fake = FakeStack(waits=[asked(tmp_path), lambda until: None])
     r = installed_verb(fake, "start")
-    assert "UPDATE: NOT_PINNED: pyproject.toml n'épingle" in r.output and runtime.log == []
+    assert "UPDATE: NO_PIN: pyproject.toml n'épingle" in r.output and runtime.log == []
     assert [c for c in fake.calls if c[0] == "run, to the terminal"] == []  # nothing synced, nothing to put back
     assert Cycle(tmp_path / "state").phase().state == "failed"
 
@@ -215,7 +214,22 @@ def test_update_apply_while_an_installed_debussy_runs_asks_a_version(world, monk
     assert r.exit_code == 2 and "BAD_VERSION" in r.output
 
 
-def test_update_apply_of_an_installed_debussy_that_does_not_run_says_to_start_it(installed_verb, FakeStack):
+def test_update_apply_of_an_installed_debussy_that_does_not_run_moves_the_pin_to_the_version_chosen_and_publishes_it(
+    world, monkeypatch, tmp_path, installed_verb, FakeStack
+):
+    world.published = ["0.1.0", "0.2.0"]
+    (tmp_path / "acme").mkdir(exist_ok=True)
+    pin = tmp_path / "acme" / "pyproject.toml"
+    pin.write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
     fake = FakeStack()
-    r = installed_verb(fake, "update", "apply")
-    assert r.exit_code == 1 and "installed" in r.output and "debussy start" in r.output and fake.calls == []
+    r = installed_verb(fake, "update", "apply", "--version", "0.1.0")
+    assert r.exit_code == 0, r.output
+    assert 'tag = "v0.1.0"' in pin.read_text() and fake.calls == [("run, to the terminal", ["sync"])]
+    assert "pin of debussy 0.1.0: none" in r.output  # the folder is in no repository: nothing to push
+
+
+def test_update_apply_of_a_checkout_names_no_version(verb, FakeStack):
+    fake = FakeStack()
+    r = verb(fake, "update", "apply", "--version", "0.2.0")
+    assert r.exit_code == 2 and "BY_COMMITS" in r.output and fake.calls == []

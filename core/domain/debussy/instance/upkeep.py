@@ -23,8 +23,9 @@ Three acts, one read:
                                 come back with the former one)
     upkeep.update(caller, version)
                                 ask the `debussy start` that runs to update Debussy, then restart on the new code, through the
-                                runtime: a checkout by its commits, an installed Debussy to `version` (default: the last its channel
-                                offers). The Director's act alone (ADR 0015 D7): refused to every session, the instance's too
+                                runtime: a checkout by its commits, an installed Debussy to `version` (default: the newest its channel
+                                offers; refused with no pin, or up to date). The Director's act alone (ADR 0015 D7): refused to every
+                                session, the instance's too
 
 How the cycle goes, and the files it is made of, is the runtime's.
 

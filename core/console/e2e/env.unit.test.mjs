@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, metaKey } from "./env.mjs";
+import { createServer } from "node:net";
+import { cleanEnv, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
 
 test("the environment of a session is removed, the rest of the shell is kept", () => {
   const shell = {
@@ -24,4 +25,22 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
 test("the meta key of the shortcuts is ⌘ on macOS and Ctrl elsewhere", () => {
   assert.equal(metaKey("darwin"), "Meta");
   assert.equal(metaKey("linux"), "Control");
+});
+
+test("the ports of an e2e are free ones when the environment names none", async () => {
+  const ports = await e2ePorts("E2E", {});
+  assert.notEqual(ports.gateway, ports.console);
+  assert.ok(await isFree(ports.gateway) && await isFree(ports.console));
+});
+
+test("a port the environment names is kept when it is free, and refused when another run holds it", async () => {
+  const port = await freePort();
+  assert.deepEqual(await e2ePorts("E2E", { E2E_GATEWAY_PORT: String(port) }).then((p) => p.gateway), port);
+  const server = createServer();
+  await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
+  try {
+    await assert.rejects(e2ePorts("E2E", { E2E_CONSOLE_PORT: String(port) }), /E2E_CONSOLE_PORT\) is already in use/);
+  } finally {
+    server.close();
+  }
 });

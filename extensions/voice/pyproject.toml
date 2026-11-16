@@ -1,6 +1,6 @@
 [project]
 name = "debussy-voice"
-version = "0.2.0.dev2"
+version = "0.2.0.dev4"
 description = "Debussy's voice extension: dictation, a local whisper (faster-whisper) behind a route of the gateway."
 requires-python = ">=3.14"
 dependencies = ["debussy", "faster-whisper>=1.2,<2"]

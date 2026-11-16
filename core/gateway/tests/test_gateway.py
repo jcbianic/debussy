@@ -346,7 +346,7 @@ def test_an_installed_debussy_with_no_pin_to_move_or_up_to_date_is_refused(insta
     installed = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=read_instance(demo_folder))))
     world.published = ["0.1.0"]
     r = installed.post("/instance/update")
-    assert r.status_code == 409 and r.json()["code"] == "NOT_PINNED"
+    assert r.status_code == 409 and r.json()["code"] == "NO_PIN"  # its instance pins no tag: nothing to move
     (demo_folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
     world.published = []
     r = installed.post("/instance/update")

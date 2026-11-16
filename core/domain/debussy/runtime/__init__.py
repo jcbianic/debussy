@@ -11,16 +11,16 @@ instance's module):
     runtime.last()                          # the last check that answered, or None
     runtime.phase(); runtime.restart(); runtime.update(version)
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
-    runtime.repin(version); runtime.publish(version)
-                                            # an installed Debussy's update: its pin moved (the ledger kept first), then committed
-                                            # and pushed once up on the new version
+    runtime.repin(sync, version=None)       # an installed Debussy's update: the ledger copied, the instance's pin moved to `version` (default:
+                                            # the newest its channel offers), `sync` run; all undone if `sync` fails
+    runtime.publish(version)                # once up on the new version: its pin committed and pushed (the module Git), never merged
     Cycle(folder)                           # the cycle's files, the half `debussy start` runs: take, fail, settle, phase
     runs_from(settings)                     # the checkout the instance runs from here, read from the ledger's file without migrating
                                             # it (any Debussy reads it): what `debussy` hands a dev instance's commands over to
     upstream(settings)                      # Debussy's repository, where its versions are published, and that a new instance pins
 
-Behind it: update.py (the versions: tags of Debussy's repository, or commits of its checkout), cycle.py (the restart and update
-cycle: its files and their order), pin.py (the tag of `debussy-cli` in the instance's `pyproject.toml`: read, moved, put back),
+Behind it: update.py (the versions: tags of Debussy's repository, or commits of its checkout), pin.py (the version the instance's
+pyproject.toml pins, read and moved: pure), cycle.py (the restart and update cycle: its files and their order, and an update's stages),
 backup.py (the ledger kept before an update), store.py (the mode on this machine, in the ledger), service.py (`Runtime`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
@@ -66,18 +66,10 @@ def wire(
         "tag": Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock),
         "commit": Updates(commits(settings.home, channel=channel, git=git), clock=clock),
     }
-    folder = settings.instance.folder if settings.instance else None
+    pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
     cycle = Cycle(settings.runtime, clock=clock)
     return Runtime(
-        ledger,
-        settings.home,
-        updates,
-        cycle,
-        bare=settings.instance is None,
-        git=git,
-        folder=folder,
-        backups=settings.runtime / "backups",
-        publish=publish,
+        ledger, settings.home, updates, cycle, pyproject=pyproject, git=git, backups=settings.runtime / "backups", publish=publish
     )
 
 

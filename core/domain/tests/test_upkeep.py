@@ -178,17 +178,21 @@ def test_an_update_is_asked_by_the_director_alone(world, kept, tmp_path):
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
-def test_an_installed_debussy_is_updated_to_a_version_of_its_channel_and_a_bare_one_has_nothing_to_update(world, tmp_path):
+def test_an_installed_debussy_is_updated_by_its_pin_to_a_version_of_its_channel_and_a_bare_one_has_nothing_to_update(world, tmp_path):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
-    (folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
     world.published = ["0.1.0", "0.2.0"]
     s = Settings(home=None, runtime=tmp_path / "state", instance=read(folder))
     installed = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s))
+    (folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
     assert installed.about().updatable
     installed.update(version="0.1.0")
     assert installed.state().phase.target == "0.1.0"
+    (folder / "pyproject.toml").write_text("[project]\n")  # its instance pins no tag any more: nothing to move
+    with pytest.raises(DomainError) as e:
+        installed.update()
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NO_PIN")
     with pytest.raises(DomainError) as e:
         world.instance.update()
     assert e.value.code == "NO_INSTANCE"

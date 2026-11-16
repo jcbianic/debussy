@@ -53,20 +53,24 @@ rien n'a bougé ne réveille personne.
 
 ## Amendement du 2026-11-15 — la mise à jour d'un Debussy installé, depuis la console (carte 12)
 
-Le Directeur a dit Go : D4 et la première moitié de D6 sont réalisés ; le reste (D5, la restauration de D6) reste à faire.
+Le Directeur a dit Go : D4 et la première moitié de D6 sont réalisés ; le reste (D5, la restauration de D6) reste à faire. Elle se
+pose sur `Runtime.repin(sync)` de la tranche 2 (#626), dont elle garde les noms et les refus (`NO_PIN`, `UP_TO_DATE`).
 
 **D4 bis. Une mise à jour se fait en deux temps, et se suit par étapes.** *Préparer*, Debussy servant : copier le registre (D6), réécrire
-l'épingle (le tag `vX.Y.Z` de `debussy-cli` dans le `pyproject.toml` de l'instance), `uv sync`, poser les sources de la console suivante
+l'épingle (le tag `vX.Y.Z` de `debussy-cli` dans le `pyproject.toml` de l'instance) et synchroniser (`uv sync`), ce que fait
+`Runtime.repin(sync, version)`, puis poser les sources de la console suivante
 à côté de celle qui sert et la construire à côté. Puis *basculer* : arrêt d'une seconde, ré-exécution sur le nouveau code, migrations,
 puis *épingler* : commit et push de l'épingle par le module Git seul (ADR 0063), les fichiers `pyproject.toml` et `uv.lock` et aucun
 autre. Le cycle (`runtime/cycle.py`) dit l'étape (`preparing`, `ready`, `switching`, `pinning`), que la console suit ; la version visée
 voyage sur la requête `UPDATE` (2ᵉ ligne) et dans l'enregistrement `RESTARTED`, dont le format reste lisible par l'ancien code (champs
 nouveaux, avec défaut). La version se choisit parmi celles que le canal offre au-dessus de celle qui tourne, la dernière par défaut ;
-un `pyproject.toml` qui n'épingle pas par un tag est refusé d'emblée (`NOT_PINNED`).
+un `pyproject.toml` qui n'épingle pas par un tag est refusé d'emblée (`NO_PIN`), une version que le canal n'offre pas aussi
+(`BAD_VERSION`), un checkout qui en demande une également (`BY_COMMITS` : il a des commits, pas de versions).
 
-**D4 ter. Un pas qui échoue défait ce qu'il a fait ; un push refusé se dit sans défaire la mise à jour.** Avant la bascule, l'échec d'un
-pas remet l'épingle et le verrou, resynchronise les paquets et repose les sources de la console de la version qui tourne : Debussy
-continue comme avant et dit pourquoi. Après la bascule, la mise à jour a eu lieu : un push que le distant refuse n'est pas défait ni
+**D4 ter. Un pas qui échoue défait ce qu'il a fait ; un push refusé se dit sans défaire la mise à jour.** Avant la bascule, l'échec de la
+synchronisation remet l'épingle et resynchronise (`repin`) ; l'échec d'un pas qui la suit (la console à côté) re-épingle la version
+qui tournait (`repin(sync, avant)`, un retour en arrière est une mise à jour vers un tag plus ancien, D6) et repose les sources de sa
+console : Debussy continue comme avant et dit pourquoi. Après la bascule, la mise à jour a eu lieu : un push que le distant refuse n'est pas défait ni
 fusionné, le cycle reste réussi et porte `pin`, la raison, que la console montre en avertissement.
 
 **D6 bis. La sauvegarde est faite, la restauration pas encore.** `<runtime>/backups/debussy-<version qui tournait>.sqlite`, une copie

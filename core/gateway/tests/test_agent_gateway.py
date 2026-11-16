@@ -152,6 +152,9 @@ def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(wor
     assert (r.status_code, r.json()["name"]) == (201, "talk-air")
     assert client.post("/agents/air/conversations", json={"text": "bis", "new": True}).json()["name"] == "talk-air.2"
     assert client.post("/agents/air/conversations", json={"text": "re", "conversation": "talk-air"}).json()["name"] == "talk-air"
+    assert (
+        client.post("/agents/air/conversations", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).status_code == 201
+    )  # a file alone
     assert [c["name"] for c in client.get("/agents/air").json()["conversations"]] == ["talk-air.2", "talk-air"]
     assert client.post("/agents/air/conversations", json={"text": "x", "conversation": "zz"}).status_code == 404
     assert client.post("/agents/ghost/conversations", json={"text": "x"}).status_code == 404

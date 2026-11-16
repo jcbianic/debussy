@@ -13,14 +13,14 @@ export function useCardTalk(id: () => string, open: () => boolean) {
     watch: [shown], when: () => !!shown.value && live.value,
   });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
-  const runs = computed(() => detail.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
-  watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
+  const runs = computed(() => (detail.data.value ? detail.data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : null));   // null: not read yet
+  watch(runs, (now, before) => { if (changed(before, now)) void traced.refresh(); });
 
   // Its family, for the tree view: read again while a session of it runs.
   const family = usePolledRead(() => `card-talk-tree-${shown.value}`, () => (shown.value ? api.orchestratorTree(shown.value) : Promise.resolve(null)), {
     watch: [shown], when: (t) => !!t && t.sessions.some((s) => isRunning(s.status)),
   });
-  watch(runs, (now, before) => { if (before && now !== before) void family.refresh(); });
+  watch(runs, (now, before) => { if (changed(before, now)) void family.refresh(); });
 
   const { persona } = usePersona(() => (shown.value ? detail.data.value?.session.owner ?? "" : ""));
   const who = useChatWho(() => (shown.value ? detail.data.value?.messages : undefined));

@@ -59,13 +59,15 @@ class About(View):
     claude_dir: Path | None = None  # Claude Code's folder for this instance: its login (one account per instance) and its transcripts
     dev: Path | None = None  # the instance runs on this machine as a dev instance, from this checkout of Debussy (its mode, in the
     # ledger, not in its definition); None: in production
+    pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag), which an update moves; None: no tag
     extensions: tuple[Extension, ...] = ()  # the extensions the instance declares, and how each loaded (loaded, off, absent, failed: why)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def updatable(self) -> bool:
-        """The console may update this Debussy (`Keeper.update`): it runs for an instance, installed or from a checkout."""
-        return self.instance is not None
+        """The console may update this Debussy (`Keeper.update`): it runs for an instance, from a checkout (pulled) or pinned on a tag
+        (its pin moved, ADR 0064 D4)."""
+        return self.instance is not None and (self.checkout is not None or self.pinned is not None)
 
 
 def chosen_shortcuts(instance: Instance | None) -> Shortcuts:
@@ -95,6 +97,7 @@ class Keeper:
             checkout=runs.checkout,
             commit=runs.commit,
             dev=runs.dev,
+            pinned=runs.pinned,
             instance=self.definition,
             runtime=self._folder,
             claude_dir=self._claude_dir,

@@ -78,7 +78,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <BaseEmpty v-else>Aucune instruction : Claude Code tel qu'il est.</BaseEmpty>
     </template>
     <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" /></template>
-    <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" :title="`Conversation · ${data.agent.name || data.agent.id}`" :conversations="data.conversations" :session="talk.session.value"
+    <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="`Conversation · ${data.agent.name || data.agent.id}`" :conversations="data.conversations" :session="talk.session.value"
                  :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
                        @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />
   </AppPage>
