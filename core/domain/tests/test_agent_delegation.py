@@ -92,3 +92,14 @@ def test_an_agents_page_says_the_delegations_its_assignments_gave_and_those_it_r
     assert ([r.name for r in satie.received], satie.given) == (["relecture"], [])
     playing(line, "satie", owner="ticket:8")  # an assignment that is no delegation: not received
     assert [r.name for r in line.assignments.agent("satie").received] == ["relecture"]
+
+
+def test_retiring_an_owner_archives_its_assignments_sessions_and_those_of_the_delegations_below_them(line):
+    ravel = playing(line, "ravel")
+    line.assignments.delegate(Delegation(to="satie", brief="Relis.", text="Dis-moi."), ravel)
+    playing(line, "faure", owner="ticket:8")
+    by_hand = line.sessions.tell(Tell(name="by-hand", text="x", start=Start(cwd="/w", model="sonnet", owner="ticket:7")))
+    assert line.assignments.retire(["ticket:7"], reason="son carton est supprimé") == 3  # ravel, satie below it, and the one by hand
+    assert len(line.sessions.list(archived=True).sessions) == 3
+    assert [v.name for v in line.sessions.list().sessions] == ["faure-7"]  # the other owner's is left alone
+    assert line.assignments.retire(["ticket:7"]) == 0

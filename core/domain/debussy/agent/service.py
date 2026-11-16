@@ -100,6 +100,9 @@ from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
 
 
+RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
+
+
 class Assignments:
     def __init__(
         self,
@@ -208,6 +211,20 @@ class Assignments:
                 continue
             told += 1
         return told
+
+    def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
+        """The sessions of these owners (`<kind>:<ref>`), of the assignments they hold and of the delegations below those, down the
+        line, stopped if they run and archived, for a brick above whose owner goes (a deleted card): how many sessions. The agents stay,
+        archived with their sessions; nothing is destroyed."""
+        keys = list(dict.fromkeys(owners))
+        level = keys
+        for _ in range(RETIRE_DEPTH):
+            owned = self.owned_by(level)
+            level = [a.key for o in level for a in owned[o].assignments if a.key not in keys]
+            if not level:
+                break
+            keys += level
+        return self._sessions.retire(keys, caller, reason)
 
     def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
         """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the
