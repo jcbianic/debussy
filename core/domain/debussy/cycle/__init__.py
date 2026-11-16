@@ -6,8 +6,11 @@ the same grammar, and the same rules (ADR 0024). The grammar that reads a board'
 
 Its interface is this package:
 
-    from debussy.cycle import Cycle, CycleRules, Facts
-    rules = CycleRules(cycle, activity, watch)     # a cycle's judgement read once, in views: its board's `[activity]` and `[watch]` weigh it
+    from debussy.cycle import Cycle, CycleRules, Cycles, Facts
+    cycles = Cycles.of(cards, lanes, columns, activity, watch)    # what a board's file gives: its two cycles, its columns; a card reads
+                                                   # its board's through `cycle_for(board)`, which the composition root hands it
+    cycles.columns; Cycles.none()                  # its cards' states grouped for the console; the cycles of a card on no board
+    rules = cycles.cards                           # (`CycleRules`) a cycle's judgement read once, in views; `cycles.lanes` the same
     rules.start; rules.states; rules.types         # where a card is born, its states (`StateView`, `end`), its types (`CardTypeView`)
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
     rules.moves(facts); rules.awaited(facts)       # each other state and why it may not enter it now; the decisions it awaits
@@ -27,7 +30,7 @@ Its interface is this package:
     Cycle, State, CardType, Column, Post, Activity, Watch, the conditions    what a board's grammar builds a cycle of
 
 Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), views.py (what crosses the
-interface), rules.py (`CycleRules`). Refusals are `kernel.errors.DomainError`s."""
+interface), rules.py (`CycleRules`, `Cycles`). Refusals are `kernel.errors.DomainError`s."""
 
 from debussy.cycle.judge import Cycle
 from debussy.cycle.model import (
@@ -61,7 +64,7 @@ from debussy.cycle.model import (
     fold,
     weighted,
 )
-from debussy.cycle.rules import CycleRules
+from debussy.cycle.rules import Cycles
 from debussy.cycle.views import (
     ArtifactTypeView,
     CardTypeView,
@@ -95,7 +98,7 @@ __all__ = [
     "ColumnView",
     "Condition",
     "Cycle",
-    "CycleRules",
+    "Cycles",
     "Decided",
     "Decision",
     "DecisionView",

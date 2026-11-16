@@ -5,7 +5,7 @@ import pytest
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.lane import NewLane
+from debussy.lane import Lanes, NewLane
 from debussy.session import Start, Tell
 
 
@@ -458,22 +458,21 @@ def test_the_state_is_shown_by_its_id_while_its_board_no_longer_reads(world, cyc
     assert world.lanes.archive("1.8.0", DIRECTOR, "board perdu").state_label == "building"
 
 
-def test_the_lists_read_the_rules_of_each_board_once_whatever_the_lanes(world, cycle, monkeypatch):
+def test_the_lists_read_the_cycles_of_each_board_once_whatever_the_lanes(world, cycle):
     world.define("autre", CYCLE.replace('name = "flux"', 'name = "autre"'))
     for id, board in [("1.7.0", "flux"), ("1.8.0", "flux"), ("2.0.0", "autre"), ("2.1.0", "autre"), ("2.2.0", "autre")]:
         opened(world, id, board=board)
     asked: list[str] = []
-    rules = world.boards.rules
 
     def counting(board):
         asked.append(board)
-        return rules(board)
+        return world.boards.cycles(board)
 
-    monkeypatch.setattr(world.boards, "rules", counting)
-    assert len(world.lanes.list().lanes) == 5
+    lanes = Lanes(world.store._ledger, world.sessions, world.boards, world.cards, world.assignments, cycle_for=counting)
+    assert len(lanes.list().lanes) == 5
     assert sorted(asked) == ["autre", "flux"]
     asked.clear()
-    assert len(world.lanes.list(board="autre").lanes) == 3
+    assert len(lanes.list(board="autre").lanes) == 3
     assert asked == ["autre"]
 
 

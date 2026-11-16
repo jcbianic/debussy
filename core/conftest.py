@@ -322,6 +322,7 @@ class World:
             self.sessions,
             self.assignments,
             self.boards,
+            cycle_for=self.boards.cycles,
             media=self.media,
             clock=clock,
             paused=lambda: self.paused,
@@ -330,7 +331,16 @@ class World:
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
         )
-        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, self.assignments, paused=lambda: self.paused, clock=clock)
+        self.lanes = Lanes(
+            ledger,
+            self.sessions,
+            self.boards,
+            self.cards,
+            self.assignments,
+            cycle_for=self.boards.cycles,
+            paused=lambda: self.paused,
+            clock=clock,
+        )
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`

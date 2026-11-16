@@ -179,6 +179,6 @@ def test_an_invalid_interactive_is_refused_by_the_grammar(world, line):
 
 def test_the_grammar_says_what_each_type_does(world):
     world.define("self", BOARD)
-    cards = world.boards.rules("self").cards
+    cards = world.boards.cycles("self").cards
     shown = {a: cards.artifact(Facts(type="work"), a).interactive for a in ("framing", "questions", "maquette", "notes")}
     assert shown == {"framing": "never", "questions": "always", "maquette": "optional", "notes": "never"}

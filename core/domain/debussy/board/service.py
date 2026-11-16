@@ -33,8 +33,9 @@ and, for the Card brick, which asks its card's board before it writes a state, a
 
   posts()                   every post the boards give and each agent that holds it, its weight and its share (ADR 0042): what the
                             Organisation and an agent's page show
-  rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
-                            card on what it gathered from its journal (`cycle.Facts`), as often as it needs (`rules.Rules`)
+  rules(board)              what is its own, its active definition read once from the ledger alone (no file, no session): its name,
+                            its routines, what its posts give (`rules.Rules`)
+  cycles(board)             its cycles, read the same way: the module Cycle's judgement, what Card and Lane read as `cycle_for`
   repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
                             orchestrators)
   workdir(board)            where its cards' orchestrators work: its clone's folder once there, else the instance's repository
@@ -71,7 +72,7 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.records import BoardEntry, LineKind
-from debussy.board.rules import Rules, agents_read, declared
+from debussy.board.rules import Rules, agents_read, cycles, declared
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -105,7 +106,7 @@ from debussy.board.views import (
     Workflow,
     WorkflowText,
 )
-from debussy.cycle import Draw, weighted
+from debussy.cycle import Cycles, Draw, weighted
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
@@ -783,6 +784,11 @@ class Boards:
         no longer reads."""
         id, x = self._active(board)
         return Rules.of(id, x, self._chance, self._archive())
+
+    def cycles(self, board: str) -> Cycles:
+        """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
+        and Lane as `cycle_for` (ADR 0065, D10), so that they judge a card or a lane without naming Board."""
+        return cycles(self._active(board)[1])
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger

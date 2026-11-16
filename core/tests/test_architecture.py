@@ -426,7 +426,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (36, 24),  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5)
-    "board": (80, 34),  # - DIRECTOR_ONLY (ADR 0065, D6); - AUTHOR_ROLE (ADR 0065, D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues; + IssueSource, issue_group (ADR 0065, D8)
+    "board": (80, 35),  # + cycles, what build.py hands Card and Lane as `cycle_for` (ADR 0065, D10); - DIRECTOR_ONLY (ADR 0065, D6); - AUTHOR_ROLE (ADR 0065, D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues; + IssueSource, issue_group (ADR 0065, D8)
     "card": (58, 45),  # + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
     "lane": (13, 11),
     "host": (8, 3),

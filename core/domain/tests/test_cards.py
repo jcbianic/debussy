@@ -330,11 +330,13 @@ class Unread(BoardFiles):
 def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
     world.add_board("self", "todo", "done")
     c = card(world, board="self")
+    boards = Boards(world.store._ledger, world.assignments, Unread(world.folder))
     cards = Cards(
         world.store._ledger,
         world.sessions,
         world.assignments,
-        Boards(world.store._ledger, world.assignments, Unread(world.folder)),
+        boards,
+        cycle_for=boards.cycles,
         media=world.media,
         clock=world.clock,
     )
@@ -345,15 +347,15 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
 
 
 class Asked(Boards):
-    """The Board brick, counting the times a card asks for a board's rules: each reads the board's active definition."""
+    """The Board brick, counting the times a card asks for a board's cycles: each reads the board's active definition."""
 
     def __init__(self, world):
         super().__init__(world.store._ledger, world.assignments, None)
         self.asked = 0
 
-    def rules(self, board):
+    def cycles(self, board):
         self.asked += 1
-        return super().rules(board)
+        return super().cycles(board)
 
 
 def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_number(world):
@@ -361,7 +363,9 @@ def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_nu
     for title in ("A", "B", "C"):
         card(world, title, board="self")
     boards = Asked(world)
-    cards = Cards(world.store._ledger, world.sessions, world.assignments, boards, media=world.media, clock=world.clock)
+    cards = Cards(
+        world.store._ledger, world.sessions, world.assignments, boards, cycle_for=boards.cycles, media=world.media, clock=world.clock
+    )
     on = cards.on_board("self")
     assert (on.total, on.columns[0].count, boards.asked) == (3, 3, 1)  # each card placed and given its moves: one read
 

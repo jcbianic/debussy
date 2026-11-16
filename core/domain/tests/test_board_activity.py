@@ -5,8 +5,7 @@ inputs are made by hand."""
 
 import pytest
 
-from debussy.board import Rules
-from debussy.cycle import DecisionView, Doing, Facts, Line, Works
+from debussy.cycle import Cycles, DecisionView, Doing, Facts, Line, Works
 from debussy.cycle import model as c
 
 DOING = """
@@ -56,23 +55,23 @@ ASKING = Facts(state="building", type="idea", lines=(Line(3, "question"),))  # a
 CALM = Facts(state="building", type="idea")
 
 
-def _rules(world, text: str) -> Rules:
+def _rules(world, text: str) -> Cycles:
     world.define("other", text)
-    rules: Rules = world.boards.rules("other")
+    rules: Cycles = world.boards.cycles("other")
     return rules
 
 
 @pytest.fixture
-def rules(world) -> Rules:
+def rules(world) -> Cycles:
     world.define("doing", DOING)
-    rules: Rules = world.boards.rules("doing")
+    rules: Cycles = world.boards.cycles("doing")
     return rules
 
 
 RESTING = Works(orchestrated=True, orchestrator_status="idle", started_at=RAN[0])  # an orchestrator at rest, the card's own to say
 
 
-def doing(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
+def doing(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
     cards = rules.cards
     return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now)
 
@@ -118,8 +117,8 @@ def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors
     failed = Works(orchestrated=True, orchestrator_status="failed", started_at=RAN[0], ended_at=RAN[1])
     assert doing(rules, AWAITING, failed).word == "awaits"  # `first = "awaits"`, the default
     world.define("failing", DOING + '\n[activity]\nfirst = "failed"\n')
-    assert doing(world.boards.rules("failing"), AWAITING, failed).word == "failed"
-    assert doing(world.boards.rules("failing"), AWAITING).word == "awaits"  # its orchestrator did not fail
+    assert doing(world.boards.cycles("failing"), AWAITING, failed).word == "failed"
+    assert doing(world.boards.cycles("failing"), AWAITING).word == "awaits"  # its orchestrator did not fail
 
 
 def test_a_card_never_awaits_both_asks_comes_before_awaits(rules):
@@ -135,7 +134,7 @@ def test_the_board_s_order_puts_a_failed_orchestrator_against_asks_as_against_aw
     assert doing(_rules(world, DOING + '\n[activity]\nfirst = "failed"\n'), ASKING, failed).word == "failed"
 
 
-def asking(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
+def asking(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
     cards = rules.cards
     return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now, opened=opened)
 
@@ -165,7 +164,7 @@ def test_a_card_that_asks_is_dated_by_its_earliest_open_question_and_is_late_as_
     assert asking(rules, opened=(8, 3)) == Doing("asks", AT[3], False)
     assert asking(rules, opened=(99,)).since == ENTERED  # a line `at` does not hold dates nothing
     world.define("late", DOING + "\n[activity]\nlate = 1\n")
-    assert asking(world.boards.rules("late"), now="2027-01-01T00:00:00Z").late is True
+    assert asking(world.boards.cycles("late"), now="2027-01-01T00:00:00Z").late is True
 
 
 # ---- since when
@@ -208,7 +207,7 @@ def test_the_other_words_say_since_when_by_the_run_of_the_orchestrator_or_the_ca
 
 def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(world):
     world.define("late", DOING + "\n[activity]\nlate = 30\n")
-    late = world.boards.rules("late")
+    late = world.boards.cycles("late")
     assert not doing(late, AWAITING, now="2026-11-09T10:34:59Z").late  # 29 minutes and 59 seconds
     assert doing(late, AWAITING, now="2026-11-09T10:35:00Z").late and doing(late, AWAITING).late  # 30 minutes
     assert doing(late, ASKING, now="2026-11-09T10:33:00Z").late  # one threshold weighs both words: a waiting line is dated like a decision
@@ -223,7 +222,7 @@ def test_a_card_is_never_late_when_its_board_sets_no_threshold(rules):
 
 
 def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
-    none = Rules.none()
+    none = Cycles.none()
     assert none.cards.states == []
     cards = none.cards
     assert cards.doing(CALM, [], [], Works(), at={}, entered=ENTERED, now=NOW) == Doing("manual", ENTERED, False)
