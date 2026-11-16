@@ -6,7 +6,8 @@
 // to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its master (a post's board has none) has its
 // pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
 // its master first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
-// definition is and who holds a post of it, and its cards' journal (their lines, all of them or those written at one of its states). A board whose definition no longer reads is still opened: why, in place of its cards,
+// definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states), and last « Supprimer » (a board of
+// its own, never a post's), which asks for the board's name before it deletes it with its cards and lanes. A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
 import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
@@ -22,6 +23,7 @@ const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), 
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, looking, look, describing, editLook, turns, awaiting, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking, note, noting } = b;
+const removal = useBoardRemoval(id);   // « Supprimer », in the rail: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;
 const { dense, folded, fold, foldAll } = useBoardFolds();
@@ -110,6 +112,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
+      </BaseFold>
+      <BaseFold v-if="!boardIsPost(data.board)" title="Supprimer" icon="i-lucide-trash-2">
+        <BoardRemove v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
       </BaseFold>
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"

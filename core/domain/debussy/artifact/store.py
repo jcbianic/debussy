@@ -77,9 +77,7 @@ class ArtifactStore:
 
     def purge(self, owners: Iterable[str]) -> int:
         """Every row of these owners removed (how many)."""
-        return sum(
-            self._db.execute("DELETE FROM artifacts WHERE owner_kind = ? AND owner_ref = ?", owner_of(o)).rowcount for o in owners
-        )
+        return sum(self._db.execute("DELETE FROM artifacts WHERE owner_kind = ? AND owner_ref = ?", owner_of(o)).rowcount for o in owners)
 
     def of(self, owner: str) -> dict[int, Artifact]:
         rows = self._db.execute("SELECT * FROM artifacts WHERE owner_kind = ? AND owner_ref = ? ORDER BY place", owner_of(owner)).fetchall()

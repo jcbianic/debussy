@@ -523,7 +523,9 @@ def delete(
     key = _needed(id)
     if not yes:
         x = debussy.boards.removal(key)
-        raise invalid("YES", f"supprimer le board {x.board} emporte {x.cards} carte(s) et {x.lanes} lane(s), sans retour : relancez avec --yes")
+        raise invalid(
+            "YES", f"supprimer le board {x.board} emporte {x.cards} carte(s) et {x.lanes} lane(s), sans retour : relancez avec --yes"
+        )
     output(debussy.boards.delete(key, caller_of(debussy)), as_json, removal_text)
 
 

@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardRecruit, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -13,6 +13,10 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   detail: (id: string) => gateway<BoardDetail>(at(id)),
   /** Its file beside its active definition: a read of the folder, done when it is shown, not on every tick. */
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
+  /** What goes with the board if it is deleted (its cards and lanes, archived ones too): read when the confirmation opens. */
+  removal: (id: string) => gateway<BoardRemoval>(`${at(id)}/removal`),
+  /** The board deleted, with its cards, lanes, file and rows; answers what went. Not undone. */
+  remove: (id: string) => gateway<BoardRemoval>(at(id), { method: "DELETE" }),
   /** A board asked for: its author session starts in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
   /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */

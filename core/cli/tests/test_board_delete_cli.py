@@ -23,7 +23,12 @@ def test_with_yes_the_board_goes_with_its_cards_and_it_is_said_in_words_or_json(
     world.cards.create(NewCard(title="Une autre", board="alpha"), DIRECTOR)
     assert cli("board", "delete", "--id", "alpha", "--yes").output.strip() == "deleted board alpha: 2 card(s), 0 lane(s)"
     assert world.cards.held("alpha") == 0 and cli("board", "show", "--id", "alpha").exit_code == 1
-    assert json.loads(cli("board", "delete", "--id", "beta", "--yes", "--json").output) == {"board": "beta", "name": "beta", "cards": 0, "lanes": 0}
+    assert json.loads(cli("board", "delete", "--id", "beta", "--yes", "--json").output) == {
+        "board": "beta",
+        "name": "beta",
+        "cards": 0,
+        "lanes": 0,
+    }
 
 
 def test_refusals_have_their_exit_codes(world, cli):

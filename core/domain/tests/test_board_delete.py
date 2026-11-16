@@ -86,7 +86,7 @@ def test_a_run_that_cannot_be_stopped_refuses_before_its_cards_go_and_asking_aga
         raise OSError("ne s'arrête pas")
 
     world.agent.kill = stuck
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="ne s'arrête pas"):
         world.boards.delete("flux", DIRECTOR)
     assert world.boards.get("flux").board.id == "flux" and (world.folder / "flux.toml").exists()  # the board, its file and its cards stay
     assert world.cards.held("flux") == 2 and not any(v.archived for v in world.sessions.list(archived=None).sessions)
@@ -109,9 +109,11 @@ def test_a_board_that_does_not_exist_is_not_found(world):
 def test_a_posts_board_is_refused_the_instance_masters_and_a_board_masters_of_a_board_that_is_there(world):
     world.define("brd", '[board]\nname = "Brd"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
     world.boards.sync()
-    assert poste.master_of("brd") in [b.id for b in world.boards.list().boards] and poste.INSTANCE in [b.id for b in world.boards.list().boards]
+    assert poste.master_of("brd") in [b.id for b in world.boards.list().boards] and poste.INSTANCE in [
+        b.id for b in world.boards.list().boards
+    ]
     for post in (poste.INSTANCE, poste.master_of("brd")):
-        assert refusal(lambda: world.boards.delete(post, DIRECTOR)) == (Kind.REFUSED, "POSTE")
+        assert refusal(lambda post=post: world.boards.delete(post, DIRECTOR)) == (Kind.REFUSED, "POSTE")
         assert (world.folder / f"{post}.toml").exists()
     world.boards.delete("brd", DIRECTOR)
     world.boards.delete(poste.master_of("brd"), DIRECTOR)  # its board gone, its Board Master's requests may go too

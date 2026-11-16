@@ -1463,6 +1463,41 @@ test("an unknown board says so, on its cards and on its configuration", async ()
   await page.getByText("Board introuvable : absent").waitFor();
 });
 
+test("a board is deleted from its rail, with its cards, once its name is typed exactly", async () => {
+  const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
+  const file = join(instance, "boards", "ephemere.toml");
+  writeFileSync(file, '[board]\nname = "Éphémère"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "ephemere" }).waitFor();
+  await shot("liste-avant");
+  const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui part", board: "ephemere" }) }).then((r) => r.json());
+  await page.goto(`${BASE}/boards/ephemere`);
+  await hydrated();
+  const rail = page.locator("[data-test=page-rail]");
+  await openFold("Supprimer");
+  await rail.locator("[data-test=board-remove-open]").waitFor();
+  await shot("rail-bouton");
+  await rail.locator("[data-test=board-remove-open]").click();
+  const says = page.locator("[data-test=board-remove-says]");
+  await says.getByText("1 carte").waitFor();   // read from the gateway when the dialog opens
+  const confirm = page.locator("[data-test=board-remove-confirm]");
+  assert.equal(await confirm.isDisabled(), true);
+  await shot("modale-bouton-inactif");
+  const name = page.locator("[data-test=board-remove-name]");
+  for (const wrong of ["éphémère", "Éphémère ", "Éphémèr"]) { await name.fill(wrong); assert.equal(await confirm.isDisabled(), true, wrong); }
+  await name.fill("Éphémère");
+  assert.equal(await confirm.isDisabled(), false);
+  await shot("modale-nom-saisi");
+  await confirm.click();
+  await page.waitForURL(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "ephemere" }).waitFor({ state: "detached" });
+  await shot("liste-apres");
+  assert.equal(existsSync(file), false);   // its file went: the pass would register it again
+  assert.equal((await gateway("/boards/ephemere")).status, 404);
+  assert.equal((await gateway(`/cards/${card.id}`)).status, 404);
+  assert.equal(await page.locator("[data-test=nav-board-ephemere]").count(), 0);
+});
+
 test("an unknown card says so", async () => {
   const before = errors.length;
   await page.goto(`${BASE}/cards/99`);

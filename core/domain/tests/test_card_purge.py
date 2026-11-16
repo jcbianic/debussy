@@ -33,7 +33,7 @@ ORCHESTRATOR = Caller("session", "id-0001")
 def two(world, tmp_path):
     for id in ("doomed", "kept"):
         world.define(id, BOARD.format(name=id))
-    ids = {}
+    ids: dict[str, list[int]] = {}
     for board in ("doomed", "doomed", "kept"):
         c = world.cards.create(NewCard(title="Une carte", board=board)).id
         ids.setdefault(board, []).append(c)
@@ -93,7 +93,7 @@ def test_a_run_that_cannot_be_stopped_refuses_and_leaves_every_card_as_it_was(tw
         raise OSError("ne s'arrête pas")
 
     w.agent.kill = stuck
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="ne s'arrête pas"):
         w.cards.purge("doomed")
     assert w.cards.held("doomed") == 2 and count(w, "journal", "owner_kind = 'card'") > 0 and (w.media / str(ids["doomed"][0])).is_dir()
 

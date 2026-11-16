@@ -98,8 +98,8 @@ from debussy.board.views import (
     Pending,
     QueueShareView,
     Recruit,
-    RepositoryClone,
     Removal,
+    RepositoryClone,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -480,7 +480,7 @@ class Boards:
         files = self._folder()
         with self._lock:
             b = self._need(key)
-            if poste.INSTANCE == b.id or ((to := poste.addressee(b.id)) is not None and self._store.board(to[1]) is not None):
+            if b.id == poste.INSTANCE or ((to := poste.addressee(b.id)) is not None and self._store.board(to[1]) is not None):
                 raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
         gone = self.removal(b.id)
         self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")

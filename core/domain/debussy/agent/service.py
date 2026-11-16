@@ -99,7 +99,6 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
 
-
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
 

@@ -57,7 +57,9 @@ def test_a_line_is_never_rewritten_nor_removed(ledger):
 
 
 def test_the_journal_of_an_owner_that_goes_goes_whole_and_no_other(ledger):
-    written(ledger, Entry("ticket:12", AT, DIRECTOR, "opened"), Entry("ticket:13", AT, DIRECTOR, "opened"), Entry("ticket:12", AT, BOT, "x"))
+    written(
+        ledger, Entry("ticket:12", AT, DIRECTOR, "opened"), Entry("ticket:13", AT, DIRECTOR, "opened"), Entry("ticket:12", AT, BOT, "x")
+    )
     with ledger.lock, ledger.transaction():
         assert Journal(ledger).purge(["ticket:12"]) == 2
     assert Journal(ledger).of("ticket:12") == [] and [e.kind for e in Journal(ledger).of("ticket:13")] == ["opened"]
