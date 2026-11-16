@@ -102,7 +102,7 @@ def test_wire_reads_github_with_the_gh_debussy_gh_names(armed, tmp_path):
     gh.write_text('#!/bin/sh\necho \'[{"number": 1, "title": "Un"}]\'\n')
     gh.chmod(0o755)
     settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
-    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards)
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles)
     assert [x.issue.ref for x in cards.armable("p").issues] == ["acme/produit#1"]
 
 
