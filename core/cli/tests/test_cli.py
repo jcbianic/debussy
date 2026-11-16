@@ -888,6 +888,7 @@ def test_update_apply_on_an_installed_debussy_moves_its_pin_then_syncs(world, mo
     r = installed_verb(fake, "update", "apply")
     assert r.exit_code == 0, r.output
     assert "the instance's pin moved from 0.0.0 to 0.1.0" in r.output and pin.read_text() == PINNED.format(tag="0.1.0")
+    assert "pin of debussy 0.1.0: none" in r.output  # published too: the folder is in no repository, nothing to push
     assert fake.calls == [("run, to the terminal", ["sync"])]  # no checkout to pull; the new code builds its own console at start
 
 
@@ -916,9 +917,8 @@ def test_an_installed_debussy_that_runs_moves_its_pin_syncs_and_runs_the_new_cod
     fake = FakeStack(waits=[installed_update(tmp_path)])
     r = installed_verb(fake, "start")
     assert isinstance(r.exception, Reexec), r.output
-    assert [c for c in fake.calls if c[0] == "run, to the terminal"] == [
-        ("run, to the terminal", ["sync"])
-    ]  # the new code builds its console
+    # the packages synced, then the next console built beside the one that serves, while Debussy runs
+    assert [c[1] for c in fake.calls if c[0] == "run, to the terminal"] == [["sync"], ["install", "build"]]
     assert fake.calls[-1] == ("down",) and pin.read_text() == PINNED.format(tag="0.1.0")
     assert "update ready: from 0.0.0 to 0.1.0" in r.output
 

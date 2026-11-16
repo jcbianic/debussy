@@ -22,8 +22,9 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
-    update(caller)      ask the runtime to update Debussy's checkout (pull, sync) and restart on the new code; the Director's alone;
-                        refused to an installed Debussy, which an update moves to another published version"""
+    update(caller, version)
+                        ask the runtime to update Debussy and restart on the new code: a checkout pulled and synced, an installed
+                        Debussy moved to `version` of its channel (default: the last); the Director's alone"""
 
 from __future__ import annotations
 
@@ -175,5 +176,5 @@ class Keeper:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         return self.definition
 
-    def update(self, caller: Caller = DIRECTOR) -> Restart:
-        return self._upkeep.update(caller)
+    def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
+        return self._upkeep.update(caller, version)

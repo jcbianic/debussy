@@ -139,9 +139,10 @@ def start_cmd(verb) -> Callable[..., Result]:
 
 @pytest.fixture
 def installed_verb(monkeypatch, tmp_path) -> Callable[..., Result]:
-    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/acme`, its state in `tmp_path/state`."""
+    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/acme`, its state in `tmp_path/state`, `up` the pid
+    of a running `debussy start` (None: nothing up)."""
 
-    def invoke(fake: FakeStack, *args: str) -> Result:
+    def invoke(fake: FakeStack, *args: str, up: int | None = None) -> Result:
         folder = tmp_path / "acme"
         folder.mkdir(exist_ok=True)
         (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
@@ -150,7 +151,7 @@ def installed_verb(monkeypatch, tmp_path) -> Callable[..., Result]:
         logged_in(tmp_path / "state")
         monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
         monkeypatch.setattr(wiring, "stack", lambda s: fake)
-        monkeypatch.setattr(stack, "running", lambda s: None)
+        monkeypatch.setattr(stack, "running", lambda s: up)
         return run.invoke(debussy.app, list(args))
 
     return invoke

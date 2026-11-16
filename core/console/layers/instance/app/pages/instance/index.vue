@@ -65,7 +65,7 @@ async function act(a: AttentionAct) {
                                   @send="avatar.send" @remove="avatar.remove" />
           <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :now="now"
                                 :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" :apply-error="applyFailure"
-                                @check="check" @apply="apply" />
+                                :versions="instanceVersions(about, update)" @check="check" @apply="apply" />
           <InstanceSessions v-if="about.instance" v-model="draft" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             @start="upkept.start" />
           <InstanceBoards v-if="about.instance" />

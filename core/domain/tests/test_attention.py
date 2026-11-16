@@ -144,12 +144,19 @@ def test_a_port_the_file_now_says_otherwise_is_a_change_a_restart_applies(world,
     assert changed.act == "restart" and changed.detail == "ports : gateway 3151 · console 3150 → gateway 3251 · console 3250"
 
 
-def test_an_installed_debussy_behind_is_said_without_an_act(world, demo, tmp_path):
+def test_an_installed_debussy_behind_is_said_without_an_act_unless_its_instance_pins_a_tag(world, demo, tmp_path):
     k, here = kept_and_runtime(world, demo, tmp_path)  # no checkout: installed
     world.published = ["0.1.0", "0.2.0"]
     here.updates(fresh=True)
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
-    assert behind.act == "" and behind.detail.startswith("2 versions au-dessus de 0.0.0 ; un Debussy installé")
+    assert behind.act == "" and behind.detail.startswith("2 versions au-dessus de 0.0.0 ; un Debussy installé sans épingle de tag")
+    (demo / "pyproject.toml").write_text(
+        'debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n'
+    )  # it pins a tag: its update moves it
+    k, here = kept_and_runtime(world, demo, tmp_path)
+    here.updates(fresh=True)
+    [behind] = [a for a in k.state().attention if a.kind == "behind"]
+    assert behind.act == "update" and behind.detail == "2 versions au-dessus de 0.0.0"
 
 
 def test_a_dev_instance_is_behind_by_commits():
@@ -255,7 +262,9 @@ def test_bare_there_is_no_icon(world):
 def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path):
     assert keeper(world, demo, tmp_path, home=tmp_path / "src").about().updatable is True
     a = keeper(world, demo, tmp_path).about()
-    assert a.updatable is False and a.runtime == tmp_path / "state"  # installed
+    assert a.updatable is False and a.runtime == tmp_path / "state"  # installed, its instance pins no tag
+    (demo / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
+    assert keeper(world, demo, tmp_path).about().updatable is True  # installed and pinned: it moves its pin
     assert world.instance.about().updatable is False  # bare
 
 

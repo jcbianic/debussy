@@ -1,24 +1,26 @@
 <script setup lang="ts">
-// A restart or an update, followed from the page: its steps (asked, going on while the gateway and the console do not answer, back),
-// then, back, how it went; it is then closed.
+// A restart or an update, followed from the page: its steps (a restart's: asked, going on while the gateway and the console do not
+// answer, back; an update's: the stages its cycle says, preparation while Debussy serves, ready, switch, pin), then, back, how it
+// went and why when it failed; it is then closed.
 import type { Phase, Transition } from "../../utils/instance";
 
 const props = defineProps<{ transition: Transition; phase: Phase | null; now: number }>();
 defineEmits<{ dismiss: [] }>();
 const outcome = computed(() => (props.transition.phase === "back" ? instanceLastRestart(props.phase, (iso) => ago(iso, props.now)) : null));
+const steps = computed(() => instanceTransitionSteps(props.transition, props.phase));
 </script>
 
 <template>
-  <section class="instance-transition" :data-phase="transition.phase" data-test="transition" aria-live="polite">
+  <section class="instance-transition" :data-phase="transition.phase" :data-tone="outcome?.tone" data-test="transition" aria-live="polite">
     <header class="instance-transition__head">
-      <UIcon :name="transition.phase === 'back' ? 'i-lucide-circle-check' : 'i-lucide-loader'" class="icon-m" :data-spin="transition.phase !== 'back' || undefined" />
-      <b>{{ instanceTransitionTitle(transition) }}</b>
+      <UIcon :name="transition.phase !== 'back' ? 'i-lucide-loader' : phase?.state === 'failed' ? 'i-lucide-circle-alert' : 'i-lucide-circle-check'" class="icon-m" :data-spin="transition.phase !== 'back' || undefined" />
+      <b>{{ instanceTransitionTitle(transition, phase) }}</b>
       <button v-if="transition.phase === 'back'" type="button" class="instance-transition__close" aria-label="Fermer" data-test="transition-close" @click="$emit('dismiss')">
         <UIcon name="i-lucide-x" class="icon-s" />
       </button>
     </header>
     <ol class="instance-steps">
-      <li v-for="s in instanceTransitionSteps(transition)" :key="s.label" :data-state="s.state">
+      <li v-for="s in steps" :key="s.label" :data-state="s.state">
         <UIcon v-if="s.state === 'done'" name="i-lucide-check" class="icon-s" />{{ s.label }}
       </li>
     </ol>

@@ -61,3 +61,15 @@ test("an installed Debussy is checked from here, not updated", async () => {
   assert.equal(find("[data-test=apply]"), null);
   assert.match(text(find("[data-test=update-pop]")), /le dépôt ne répond pas/);
 });
+
+test("an installed Debussy's pill offers the versions of its channel, and the one chosen goes up", async () => {
+  const installed: About = { ...dev, checkout: null, commit: null, dev: null };
+  const tags: UpdateCheck = { ...behind, by: "tag", running: "0.1.0", latest: "0.3.0", behind: ["0.2.0", "0.3.0"], source: "https://x/d.git" };
+  const { find, emitted } = await mount(UpdatePill, props({ about: installed, update: tags }));
+  (find("[data-test=apply]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  const pick = find("[data-test=apply-version]") as HTMLSelectElement;
+  assert.equal(pick.value, "0.3.0");
+  (find("[data-test=apply-confirm]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.apply, [["0.3.0"]]);
+});

@@ -24,7 +24,8 @@ export type AttentionAct = NonNullable<Attention["act"]>;
 /** A field of `debussy.toml` that differs between what runs and the file. */
 export type Change = Schemas["Change"];
 /** Where the restart and update cycle is (nothing, asked, going, done, failed), with its kind and times: the domain says it, the page
- * draws it. */
+ * draws it. An update says its `target` (the version an installed Debussy goes to) and its `stage` (preparing, ready, switching,
+ * pinning) while it goes, and `pin` when it went through but its pin could not be pushed. */
 export type Phase = Required<Schemas["Phase"]>;
 /** A session of the instance. */
 export type InstanceSession = Schemas["SessionView"];
@@ -153,14 +154,28 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
   ];
 }
 
+/** How an update is at, in a word, by the stage its cycle says. */
+const STAGE_WORDS: Record<string, string> = { preparing: "préparation", ready: "prête", switching: "bascule", pinning: "épingle" };
+
 /** How the cycle goes, in a line; null: nothing yet. `ago` says since when (utils/format.ts, at the page's time). */
 export function instanceLastRestart(p: Phase | null | undefined, ago: (iso: string) => string): { tone: Tone; text: string } | null {
   if (!p || p.state === "nothing" || !p.kind) return null;
   const [what, e] = p.kind === "update" ? ["Mise à jour", "e"] : ["Redémarrage", ""];
-  if (p.state === "asked" || p.state === "going" || !p.done_at) return { tone: "active", text: `${what} en cours, demandé${e} ${ago(p.asked_at)}` };
+  if (p.state === "asked" || p.state === "going" || !p.done_at) {
+    const to = p.kind === "update" && p.target ? ` vers ${p.target}` : "";
+    const at = p.stage ? ` (${STAGE_WORDS[p.stage]})` : "";
+    return { tone: "active", text: `${what}${to} en cours${at}, demandé${e} ${ago(p.asked_at)}` };
+  }
   if (p.state === "failed") return { tone: "bad", text: `${what} échoué${e} ${ago(p.done_at)}${p.why ? ` : ${p.why}` : ""}` };
-  return { tone: "ok", text: p.kind === "update" ? `Mis à jour ${ago(p.done_at)}, Debussy ${p.debussy}` : `Redémarré ${ago(p.done_at)}` };
+  if (p.kind !== "update") return { tone: "ok", text: `Redémarré ${ago(p.done_at)}` };
+  const done = `Mis à jour ${ago(p.done_at)}, Debussy ${p.debussy}`;
+  return p.pin ? { tone: "warn", text: `${done} ; l'épingle n'est pas poussée : ${p.pin}` } : { tone: "ok", text: done };
 }
+
+/** The versions an installed Debussy may be updated to, the last the default: those its channel offers above the running one. A checkout
+ * and a dev instance update by their commits, which is no choice. */
+export const instanceVersions = (a: About | null | undefined, u: UpdateCheck | null | undefined): string[] =>
+  a?.updatable && !a.checkout && u?.by === "tag" ? [...u.behind] : [];
 
 /** A restart (or an update) is asked or going on: its button waits. */
 export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kind"]): boolean =>
@@ -170,7 +185,7 @@ export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kin
 export function instanceActButton(act: AttentionAct): { label: string; icon: string; confirm?: string } | null {
   switch (act) {
     case "restart": return { label: "Redémarrer pour l'appliquer", icon: "i-lucide-rotate-cw", confirm: "Confirmer le redémarrage" };
-    case "update": return { label: "Mettre à jour Debussy", icon: "i-lucide-download", confirm: "Confirmer : tirer le dépôt et redémarrer" };
+    case "update": return { label: "Mettre à jour Debussy", icon: "i-lucide-download", confirm: "Confirmer la mise à jour et le redémarrage" };
     case "start": return { label: "Nouvelle session", icon: "i-lucide-message-square-plus" };
     case "open": return { label: "Voir la session", icon: "i-lucide-arrow-right" };
     default: return null;
@@ -181,21 +196,34 @@ export function instanceActButton(act: AttentionAct): { label: string; icon: str
  * sees that), back (the phase is done or failed). */
 export interface Transition { kind: "restart" | "update"; phase: "asked" | "going" | "down" | "back" }
 
-/** A transition's steps, each done, going on, or to come. */
-export function instanceTransitionSteps(t: Transition): { label: string; state: "done" | "now" | "todo" }[] {
-  const labels = t.kind === "update"
-    ? ["git pull, uv sync, console construite à côté", "Bascule sur le nouveau code", "Revenue"]
-    : ["Demandé", "Arrêt et relance de la passerelle et de la console", "Revenu"];
-  // an update's first step is what `going` is (it pulls and builds while Debussy runs); a restart's second is stopping
-  const at = (t.kind === "update" ? { asked: 0, going: 0, down: 1, back: 3 } : { asked: 0, going: 1, down: 1, back: 3 })[t.phase];
+/** An update's stages, in the order its cycle goes through them (`Phase.stage`): the index of the step each is at. */
+const STAGE_AT: Record<string, number> = { preparing: 0, ready: 1, switching: 2, pinning: 3 };
+
+/** A transition's steps, each done, going on, to come or (an update that failed, in its preparation) failed. An update's steps are those of
+ * its cycle: preparation, ready, switch, and for an installed Debussy (it has a `target`) the pin pushed once up; `phase` says which one it is
+ * at. Down (the gateway no longer answers) is at the switch at least, whatever the last stage read. */
+export function instanceTransitionSteps(t: Transition, phase?: Phase | null): { label: string; state: "done" | "now" | "todo" | "bad" }[] {
+  if (t.kind === "restart") {
+    const at = { asked: 0, going: 1, down: 1, back: 3 }[t.phase];
+    return ["Demandé", "Arrêt et relance de la passerelle et de la console", "Revenu"].map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
+  }
+  const installed = !!phase?.target;
+  const labels = [
+    installed ? "Préparation : épingle, paquets, console à côté" : "Préparation : git pull, uv sync, console à côté",
+    "Prête", "Bascule sur le nouveau code", ...(installed ? ["Épingle poussée"] : []), "Réussie",
+  ];
+  if (t.phase === "back" && phase?.state === "failed") return labels.map((label, i) => ({ label, state: i === 0 ? "bad" : "todo" }));
+  const stage = phase?.kind === "update" ? (STAGE_AT[phase.stage] ?? 0) : 0;
+  const at = t.phase === "back" ? labels.length : t.phase === "down" ? Math.max(stage, 2) : stage;
   return labels.map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
 }
 
 /** A transition's title. */
-export const instanceTransitionTitle = (t: Transition): string =>
-  t.phase === "back"
-    ? (t.kind === "update" ? "Debussy est revenu après sa mise à jour" : "Debussy est revenu")
-    : (t.kind === "update" ? "Mise à jour de Debussy" : "Redémarrage de Debussy");
+export function instanceTransitionTitle(t: Transition, phase?: Phase | null): string {
+  if (t.kind === "restart") return t.phase === "back" ? "Debussy est revenu" : "Redémarrage de Debussy";
+  if (t.phase === "back") return phase?.state === "failed" ? "La mise à jour a échoué : Debussy tourne comme avant" : "Debussy est revenu après sa mise à jour";
+  return phase?.kind === "update" && phase.target ? `Mise à jour de Debussy vers ${phase.target}` : "Mise à jour de Debussy";
+}
 
 /** The transition followed after a read of the upkeep: `prev` the former one, `u` what the gateway says (null: it does not answer).
  * Nothing under way and no answer: nothing; the phase asked, then going; no answer in between: down; an answer whose phase is no longer

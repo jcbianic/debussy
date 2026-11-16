@@ -8,11 +8,12 @@ const props = defineProps<{
   about: About | null; update: UpdateCheck | null; now: number;
   checking: boolean; checkError: string; applying: boolean; applyError: string;
 }>();
-const emit = defineEmits<{ check: []; apply: [] }>();
+const emit = defineEmits<{ check: []; apply: [version?: string] }>();
 const open = ref(false);
 const verdict = computed(() => (props.update ? updateVerdict(props.update) : null));
 const lag = computed(() => updatePill(props.update));
-function apply() { open.value = false; emit("apply"); }
+const versions = computed(() => instanceVersions(props.about, props.update));
+function apply(...version: [string?]) { open.value = false; emit("apply", ...version); }
 </script>
 
 <template>
@@ -37,7 +38,7 @@ function apply() { open.value = false; emit("apply"); }
         <p v-if="update" class="instance-pop__hint" :title="update.source">Vérifié {{ ago(update.checked_at, now) }}</p>
         <BaseNotice v-if="checkError" tone="bad" icon="i-lucide-unplug">{{ checkError }}</BaseNotice>
         <BaseNotice v-if="applyError" tone="bad" icon="i-lucide-circle-alert">{{ applyError }}</BaseNotice>
-        <InstanceUpdateActs :checking="checking" :updatable="about.updatable" :applying="applying" :updating="false" @check="$emit('check')" @apply="apply" />
+        <InstanceUpdateActs :checking="checking" :updatable="about.updatable" :applying="applying" :updating="false" :versions="versions" @check="$emit('check')" @apply="apply" />
         <NuxtLink to="/instance" class="instance-pop__link" data-test="update-pop-link" @click="open = false">La page Instance <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
       </div>
     </template>
