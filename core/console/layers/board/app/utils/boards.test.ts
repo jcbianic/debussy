@@ -352,13 +352,16 @@ test("a post's board is the core's model: the sidebar and the instance's own boa
 });
 
 test("the board's page declares [ and ] for the master's conversations, and gives them acts only while there is a conversation to go to", () => {
-  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.talk.previous", ["["]], ["board.talk.next", ["]"]]]);
+  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.delete", undefined]]);   // deleting has no default key
   const seen: number[] = [];
-  const acts = boardActs((by) => seen.push(by));
+  let asked = 0;
+  const acts = boardActs((by) => seen.push(by), () => { asked += 1; });
+  acts["board.delete"]!();
+  assert.equal(asked, 1);
   acts["board.talk.next"]!();
   acts["board.talk.previous"]!();
   assert.deepEqual(seen, [1, -1]);
-  assert.deepEqual(boardActs(undefined), { "board.talk.previous": undefined, "board.talk.next": undefined });
+  assert.deepEqual(boardActs(undefined), { "board.talk.previous": undefined, "board.talk.next": undefined, "board.delete": undefined });
 });
 
 test("a board's look form starts from its words, needs a name, and is sent trimmed", () => {

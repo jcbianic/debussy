@@ -6,10 +6,9 @@ import Remove from "./Remove.vue";
 
 const props = { board: { id: "flux", name: "Flux" }, removal: { board: "flux", name: "Flux", cards: 3, lanes: 1 }, busy: false, error: "", open: true, typed: "" };
 
-test("the rail's button opens the confirmation", async () => {
-  const { find, emitted } = await mount(Remove, { ...props, open: false });
-  (find("[data-test=board-remove-open]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted["update:open"], [[true]]);
+test("the component is the confirmation alone: the page's buttons open it, it draws none of its own", async () => {
+  const { find } = await mount(Remove, { ...props, open: false });
+  assert.equal(find("[data-test=board-remove-open]"), null);
 });
 
 test("the confirmation says what goes and stays disabled until the name is typed exactly", async () => {

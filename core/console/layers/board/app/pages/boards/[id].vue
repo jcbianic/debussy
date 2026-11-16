@@ -6,8 +6,8 @@
 // to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its master (a post's board has none) has its
 // pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
 // its master first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
-// definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states), and last « Supprimer » (a board of
-// its own, never a post's), which asks for the board's name before it deletes it with its cards and lanes. A board whose definition no longer reads is still opened: why, in place of its cards,
+// definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states). « Supprimer » (a board of its own, never a post's), in its
+// actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards and lanes. A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
 import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
@@ -48,7 +48,7 @@ const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefi
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 const talkTo = (agent: string) => { if (agent === head.value) talk.open.value = true; else recruited.show(agent); };
 // Its commands' acts (ADR 0031; its meta declares them): the previous and the next conversation, while the panel is open with two or more.
-useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
+useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined));
 await Promise.all([b.ready, journal.ready, recruited.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -69,8 +69,10 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
+      <UButton v-if="!boardIsPost(data.board)" icon="i-lucide-trash-2" label="Supprimer" color="error" variant="outline" data-test="board-remove-open" @click="removal.open.value = true" />
       <UButton v-if="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" icon="i-lucide-settings-2" color="neutral" variant="outline" label="Configurer" data-test="board-configure" />
     </template>
+    <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
     <BoardJournal v-if="tab === 'journal'" v-model:note="note" :journal="data.journal" :busy="noting.busy.value" :failure="noting.failure.value" @note="b.addNote" />
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
@@ -112,9 +114,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
-      </BaseFold>
-      <BaseFold v-if="!boardIsPost(data.board)" title="Supprimer" icon="i-lucide-trash-2">
-        <BoardRemove v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
       </BaseFold>
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"

@@ -49,3 +49,17 @@ test("a refusal stays on the dialog and the page does not leave", async () => {
   assert.deepEqual(nuxt.navigations, []);
   await unmount();
 });
+
+test("from a list, the board is the one asked for: its removal is read, and it is the one deleted", async () => {
+  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
+  gateway.on("GET /api/boards/autre/removal", { board: "autre", name: "Autre", cards: 0, lanes: 2 });
+  gateway.on("DELETE /api/boards/autre", { board: "autre", name: "Autre", cards: 0, lanes: 2 });
+  const { result, unmount } = await mountComposable(() => useBoardRemoval(shallowRef("")));
+  result.ask("autre");
+  await settle();
+  assert.equal(result.open.value, true);
+  assert.deepEqual(result.removal.value, { board: "autre", name: "Autre", cards: 0, lanes: 2 });
+  assert.equal(await result.remove(), true);
+  assert.equal(gateway.to("DELETE /api/boards/autre").length, 1);
+  await unmount();
+});
