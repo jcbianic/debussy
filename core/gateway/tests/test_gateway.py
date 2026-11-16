@@ -313,18 +313,44 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
     assert "the update check failed" in caplog.text and last is not None and last.latest == "0.3.0"  # the last check stays
 
 
-def test_the_console_asks_an_update_of_a_checkout_and_an_installed_debussy_without_a_pin_is_refused(
-    instance_of, demo_folder, gateway, world, tmp_path
-):
+def test_the_console_asks_an_update_of_a_checkout_by_its_commits(instance_of, demo_folder, gateway, world, tmp_path):
     instance_of()
     defined = read_instance(demo_folder)
     checkout = gateway(world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=defined)))
     r = checkout.post("/instance/update")
     assert r.status_code == 202 and r.json()["asked_at"]
     assert checkout.get("/instance/upkeep").json()["phase"]["kind"] == "update"
-    installed = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=defined)))
+    r = checkout.post("/instance/update", json={"version": "0.2.0"})
+    assert r.status_code == 422 and r.json()["code"] == "BY_COMMITS"  # a checkout has commits, not versions
+
+
+def test_the_console_asks_an_installed_debussy_to_reach_a_version_its_channel_offers(instance_of, demo_folder, gateway, world, tmp_path):
+    instance_of()
+    (demo_folder / "pyproject.toml").write_text('[tool.uv.sources]\ndebussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
+    world.published = ["0.1.0", "0.2.0"]
+    installed = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=read_instance(demo_folder))))
+    assert installed.get("/instance").json()["updatable"] is True
+    r = installed.post("/instance/update", json={"version": "0.9.0"})
+    assert r.status_code == 422 and r.json()["code"] == "BAD_VERSION"
+    assert installed.get("/instance/upkeep").json()["phase"]["state"] == "nothing"
+    r = installed.post("/instance/update", json={"version": "0.1.0"})
+    assert r.status_code == 202
+    phase = installed.get("/instance/upkeep").json()["phase"]
+    assert (phase["state"], phase["kind"], phase["target"], phase["stage"]) == ("asked", "update", "0.1.0", "")
+    assert installed.post("/instance/update").status_code == 202  # no body: the last the channel offers
+    assert installed.get("/instance/upkeep").json()["phase"]["target"] == "0.2.0"
+
+
+def test_an_installed_debussy_with_no_pin_to_move_or_up_to_date_is_refused(instance_of, demo_folder, gateway, world, tmp_path):
+    instance_of()
+    installed = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=read_instance(demo_folder))))
+    world.published = ["0.1.0"]
     r = installed.post("/instance/update")
     assert r.status_code == 409 and r.json()["code"] == "NO_PIN"  # its instance pins no tag: nothing to move
+    (demo_folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
+    world.published = []
+    r = installed.post("/instance/update")
+    assert r.status_code == 409 and r.json()["code"] == "UP_TO_DATE"
 
 
 def test_a_message_carries_files_and_each_is_served_by_its_name(client, world):

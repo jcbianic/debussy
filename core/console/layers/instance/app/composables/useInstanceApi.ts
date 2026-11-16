@@ -32,7 +32,7 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   setAvatar: (image: Blob) =>
     gateway<DirectorPersona>("/api/director/avatar", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
   clearAvatar: () => gateway<DirectorPersona>("/api/director/avatar", { method: "DELETE" }),
-  /** Update Debussy (the Director alone): the `debussy start` that runs pulls its checkout, syncs again, and runs again on the new
-   * code. */
-  apply: () => gateway<{ asked_at: string }>("/api/instance/update", { method: "POST" }),
+  /** Update Debussy (the Director alone): the `debussy start` that runs prepares the new code while it serves (a checkout pulled; an
+   * installed Debussy's pin moved to `version`, the last of its channel by default) and runs again on it. */
+  apply: (version?: string) => gateway<{ asked_at: string }>("/api/instance/update", { method: "POST", body: version ? { version } : undefined }),
 });

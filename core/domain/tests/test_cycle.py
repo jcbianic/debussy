@@ -113,3 +113,66 @@ def test_settle_says_which_cycle_went_through(cycle):
     cycle.take()
     cycle.fail("BAD_INSTANCE")
     assert cycle.settle("0.2.0") is None  # a step failed: it did not go through
+
+
+# ---- an update's target and its stages (card 12): what the console follows
+
+
+def test_an_update_asked_with_a_version_keeps_it_through_the_record(cycle, tmp_path):
+    cycle.ask("update", "0.4.0")
+    assert cycle.phase() == Phase(state="asked", kind="update", asked_at="t1", target="0.4.0")
+    assert (tmp_path / "state" / "UPDATE").read_text().splitlines() == ["t1", "0.4.0"]  # the time first: the former code reads it
+    assert cycle.take() == "update"
+    assert cycle.phase() == Phase(state="going", kind="update", asked_at="t1", target="0.4.0", stage="preparing")
+
+
+def test_an_update_goes_through_its_stages_then_settles_with_none(cycle):
+    cycle.ask("update", "0.4.0")
+    cycle.take()
+    for stage in ("ready", "switching", "pinning"):
+        cycle.advance(stage)
+        assert (cycle.phase().state, cycle.phase().stage) == ("going", stage)
+    cycle.settle("0.4.0")
+    assert cycle.phase() == Phase(state="done", kind="update", asked_at="t1", done_at="t2", debussy="0.4.0", target="0.4.0")
+
+
+def test_a_restart_has_no_stage_and_a_stage_asked_of_no_cycle_changes_nothing(cycle):
+    cycle.advance("ready")
+    assert cycle.phase() == Phase()
+    cycle.ask("restart")
+    cycle.take()
+    assert cycle.phase().stage == ""
+
+
+def test_a_failed_step_ends_the_stages_and_a_settled_cycle_keeps_its_last(cycle):
+    cycle.ask("update", "0.4.0")
+    cycle.take()
+    cycle.fail("uv sync: no such tag")
+    assert cycle.phase().stage == ""
+    cycle.advance("ready")  # a failed cycle goes no further
+    assert cycle.phase().stage == ""
+    cycle.settle("0.3.0")
+    cycle.advance("switching")  # nor one that is settled
+    assert (cycle.phase().state, cycle.phase().stage) == ("failed", "")
+
+
+def test_a_pin_that_could_not_be_pushed_is_said_on_a_cycle_that_went_through(cycle):
+    cycle.ask("update", "0.4.0")
+    cycle.take()
+    cycle.pin_failed("le distant a avancé")
+    cycle.settle("0.4.0")
+    p = cycle.phase()
+    assert (p.state, p.pin, p.why) == ("done", "le distant a avancé", "")
+    cycle.pin_failed("too late")  # once settled, nothing changes it
+    assert cycle.phase() == p
+
+
+def test_the_record_of_the_former_code_has_no_target_stage_nor_pin(cycle, tmp_path):
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "RESTARTED").write_text('{"kind":"update","asked_at":"a","done_at":null,"ok":null,"why":"","debussy":""}')
+    assert cycle.phase() == Phase(state="going", kind="update", asked_at="a")
+    (tmp_path / "state" / "UPDATE").write_text("t0")  # a request of the former code: the time alone
+    assert cycle.phase() == Phase(state="asked", kind="update", asked_at="t0")
+    # and the former code reads what this one writes: the fields it does not know are ignored
+    cycle.take()
+    assert '"stage"' in (tmp_path / "state" / "RESTARTED").read_text()

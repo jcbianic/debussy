@@ -12,19 +12,23 @@ terminal only, and never in Debussy's checkout; in a folder that holds files, th
 Debussy runs, for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
 instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
 does not read keeps the former one; its state stays where it is), applies the migrations, and starts them again. An update asked
-(`debussy update apply` while it runs, the console's « Mettre à jour ») pulls Debussy's checkout, syncs its packages and builds the
-next console beside the one that serves, all while they run (`_update`); then it stops them, switches to the new console and runs
-this command again on the new code: down a second or so. Installed, the update moves the instance's pin to the newest version its
-channel offers and syncs its packages instead (`_repinned`, ADR 0064 D4). A step that fails stops nothing. An installed Debussy builds
-its console in the instance's state (`stack.stage_console`). A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
+(`debussy update apply` while it runs, the console's « Mettre à jour ») prepares the new code while they run (`_update`): a checkout is
+pulled and its packages synced; an installed Debussy has the ledger copied, its instance's pin moved to the version asked (ADR 0064 D4,
+D6) and its packages synced (`Runtime.repin`); both build the next console beside the one that serves. Then it stops them, switches to
+the new console and runs this command again on the new code: down a second or so, the migrations applied as any start does. Once up on
+the version asked, an installed Debussy publishes the pin (commit and push, `_pin`: a push refused is said, nothing is merged). The cycle
+says each stage (`Cycle.advance`) for the console. A step that fails stops nothing: the pin is put back and Debussy keeps running as it
+was. An installed Debussy builds its console in the instance's state (`stack.stage_console`). A second `start` on the same runtime is
+refused. What runs is said by `stack.py`."""
 
 from __future__ import annotations
 
 import signal
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from types import FrameType
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -83,7 +87,8 @@ def start(
         st = wiring.stack(s)
         # until neither a restart nor an update is asked; the Director's key is made, or read, before each start of the gateway
         while why := _serve(s, st, settings, dev=dev, rebuild=rebuild, console=not no_console):
-            if why == "update":  # pulled, synced, the next console built aside: switch to it, and run the new code in this process
+            if why == "update":  # prepared, the next console built aside: switch to it, and run the new code in this process
+                Cycle(s.runtime).advance("switching")
                 stack.switch_console(s)
                 wiring.reexec()
             settings = _again(settings, s, verbose)
@@ -110,13 +115,13 @@ def _ports_line(s: stack.Site) -> str:
     return f"ports: gateway :{s.gateway_port} ({s.gateway_from}), console :{s.console_port} ({s.console_from})"
 
 
-def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, *, console: bool) -> bool:
-    """An update taken (`debussy update apply`, the console), done as far as it can be while Debussy runs: its checkout pulled (installed:
-    its pin moved, `_repinned`), its packages synced, and, if the console's sources changed, the next console built beside the one that serves (blue-green). True:
-    ready to stop, switch and run the new code (`wiring.reexec`), so the gateway and the console are down a second or so. A step that
-    fails stops nothing: Debussy keeps running as it was, and says why."""
+def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, settings: Settings, *, console: bool) -> bool:
+    """An update taken (`debussy update apply`, the console), done as far as it can be while Debussy runs: its checkout pulled, or the
+    pin of its instance moved, its packages synced and, if the console's sources changed, the next console built beside the one that
+    serves (blue-green). True: ready to stop, switch and run the new code (`wiring.reexec`), so the gateway and the console are down a
+    second or so. A step that fails stops nothing: Debussy keeps running as it was, and says why."""
     if s.home is None:
-        return _repinned(s, st, cycle)
+        return _update_installed(s, st, cycle, settings, cycle.phase().target, console=console)
     typer.echo("updating: Debussy's checkout pulled and synced, the console built aside while Debussy runs")
     try:
         st.run(checkout.pull_steps(s), logged=False)
@@ -125,25 +130,46 @@ def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, *, console: bool) -> b
     except stack.StartError as e:
         typer.echo(f"UPDATE: {e}; Debussy keeps running as it was", err=True)
         return _failed(cycle, str(e))
-    typer.echo("update ready: Debussy stops a moment and runs again on the new code")
-    return True
+    return _ready(cycle)
 
 
-def _repinned(s: stack.Site, st: stack.Stack, cycle: Cycle) -> bool:
-    """An installed Debussy's update (ADR 0064 D4): the instance's pin moved to the newest version its channel offers, its packages
-    synced (`Runtime.repin`, which puts both back if the sync fails); the new code stages and builds its own console once it runs. A
-    failure stops nothing."""
-    typer.echo("updating: the instance's pin moved to the newest version its channel offers, its packages synced")
+def _update_installed(s: stack.Site, st: stack.Stack, cycle: Cycle, settings: Settings, target: str, *, console: bool) -> bool:
+    """An installed Debussy's update, while it runs: the ledger copied, the pin of the instance moved to `target` and the packages synced
+    (`Runtime.repin`, which puts both back if the sync fails), the next console's sources laid out and built beside the one that serves.
+    A later step that fails moves the pin back and lays the console's former sources out again."""
+    runtime = wiring.debussy(settings).runtime
+    typer.echo(
+        f"updating to debussy {target}: the ledger copied, the pin moved, the packages synced, the console built aside while Debussy runs"
+    )
+
+    def sync() -> None:
+        st.run([checkout.sync_step(s)], logged=False)
+
+    moved = None
     try:
-        moved = wiring.debussy().runtime.repin(lambda: st.run([checkout.sync_step(s)], logged=False))
-    except DomainError as e:
-        typer.echo(f"UPDATE: {e}; Debussy keeps running as it was", err=True)
-        return _failed(cycle, e.why)
-    except stack.StartError as e:
-        typer.echo(f"UPDATE: {e}; the pin and the packages are back where they were and Debussy keeps running as it was", err=True)
-        return _failed(cycle, str(e))
-    typer.echo(f"update ready: from {moved.before} to {moved.after}, Debussy stops a moment and runs again on the new code")
-    return True
+        moved = runtime.repin(sync, target or None)
+        if console:
+            stack.stage_console(s, version=moved.after, keep=(stack.SERVED,))
+            st.run(stack.next_console_steps(s), logged=False)
+    except (stack.StartError, DomainError) as e:
+        why = e.why if isinstance(e, DomainError) else str(e)
+        if moved is not None:  # the packages are the new version's: back to the one that runs
+            _put_back(s, runtime, sync, moved.before, console=console)
+        back = "the pin and the packages are back where they were and " if isinstance(e, stack.StartError) else ""
+        typer.echo(f"UPDATE: {e}; {back}Debussy keeps running as it was", err=True)
+        return _failed(cycle, why)
+    return _ready(cycle, f"from {moved.before} to {moved.after}, ")
+
+
+def _put_back(s: stack.Site, runtime: Any, sync: Callable[[], None], before: str, *, console: bool) -> None:
+    """After a step failed that came after the pin was moved: the pin and the packages back to `before`, the console's former sources laid
+    out again. What cannot be put back is said, and left to a person: Debussy runs as it did."""
+    try:
+        runtime.repin(sync, before)
+        if console:
+            stack.stage_console(s, version=before, keep=(stack.SERVED,))
+    except (stack.StartError, DomainError) as e:
+        typer.echo(f"UPDATE: the former version could not be put back: {e}", err=True)
 
 
 def _failed(cycle: Cycle, why: str) -> bool:
@@ -151,6 +177,28 @@ def _failed(cycle: Cycle, why: str) -> bool:
     cycle.fail(why)
     cycle.settle(debussy_version())
     return False
+
+
+def _ready(cycle: Cycle, moved: str = "") -> bool:
+    typer.echo(f"update ready: {moved}Debussy stops a moment and runs again on the new code")
+    cycle.advance("ready")
+    return True
+
+
+def _pin(s: stack.Site, settings: Settings, cycle: Cycle) -> None:
+    """Up on the version an installed Debussy was asked to reach: its instance's pin committed and pushed (the module Git, through the
+    runtime). A push refused is said, on the cycle too, and nothing is merged; it never stops Debussy."""
+    update = cycle.phase()
+    if s.home is not None or update.kind != "update" or update.state != "going" or update.why or update.target != debussy_version():
+        return
+    cycle.advance("pinning")
+    try:
+        said = wiring.debussy(settings).runtime.publish(update.target)
+    except DomainError as e:
+        typer.echo(f"PIN: {e}", err=True)
+        cycle.pin_failed(e.why)
+    else:
+        typer.echo(f"pin of debussy {update.target}: {said}")
 
 
 def _ledger_line(ledger: LedgerState, verbose: bool) -> str:
@@ -219,6 +267,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         raise typer.Exit(1) from None
     stack.mark_up(s)
     cycle = Cycle(s.runtime)
+    _pin(s, settings, cycle)
     went = cycle.settle(debussy_version())  # what was taken is done once everything is up again; how it went is kept, for the console
     typer.echo(preflight.door(settings, s, console=console))
     if went == "update":
@@ -228,7 +277,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
             died = st.wait(until=lambda: cycle.phase().state == "asked")
             if died != stack.RESTART or cycle.take() != "update":
                 break
-            if _update(s, st, cycle, console=console and not dev):  # nuxt dev serves the sources: nothing to build aside
+            if _update(s, st, cycle, settings, console=console and not dev):  # nuxt dev serves the sources: nothing to build aside
                 return "update"  # the finally below stops everything first
     finally:
         st.down()
