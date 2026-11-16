@@ -97,6 +97,12 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-panel__head h2 { margin: 0; font-size: 17px; }
 .card-panel__description { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .card-panel__head > button { margin-left: auto; }
+/* The talk's header keeps the Conversation/Arbre switch in reach: it sticks under the course (and the tabs, once they are a row), on one
+   line (its title and sentence go: the open tab says them), with the docked ground so what scrolls under it is hidden. In a window tall enough the panel
+   scrolls by itself, so it sticks at the panel's top. */
+.card-split[data-talk] .card-panel__head { position: sticky; top: calc(var(--sk-card-stick) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h)); z-index: 7; align-items: center; padding-block: 4px; background: var(--sk-docked); }
+.card-split[data-talk] .card-panel__head :is(h2, small) { display: none; }
+@media (min-height: 700px) { .card-split[data-talk] .card-panel__head { top: 0; } }
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
 .card-focus button { display: grid; place-items: center; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; }

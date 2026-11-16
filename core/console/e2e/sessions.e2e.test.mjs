@@ -3016,6 +3016,18 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   const reached = await page.evaluate(() => document.querySelector("[data-test=card-tell]").getBoundingClientRect().bottom <= innerHeight);
   assert.ok(reached, "the composer cannot be reached on a window 480 px tall");
+  {   // the Conversation/Arbre switch stays in reach there, on one thin line, and answers: no climbing back up to the top
+    const view = page.locator("[data-test=card-talk-view]");
+    const box = await view.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 480, `the switch is in the window at the page's foot (${box.y})`);
+    const head = await page.locator(".card-panel__head").boundingBox();
+    assert.ok(head.height <= 48, `the talk's header takes ${head.height} px, not more`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-switch-short.png") });   // for a demo, not a check
+    await view.getByRole("button", { name: /Arbre/ }).click();
+    await page.locator("[data-test=card-talk-view]").getByRole("button", { name: "Conversation" }).waitFor();
+    await view.getByRole("button", { name: "Conversation" }).click();
+    await page.locator("[data-test=thread]").waitFor();
+  }
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
