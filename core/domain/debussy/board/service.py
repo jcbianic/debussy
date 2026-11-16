@@ -473,7 +473,7 @@ class Boards:
         """The board deleted, with its cards and its lanes, their journals, deposits and files, its file and its own rows: the Director's
         act, and not undone. The sessions of its master, its authors and its cards are stopped if they run and archived, never destroyed;
         one that cannot be stopped refuses before its own cards go (the lanes, purged first, may already be gone: asking again completes). A post's board (the Instance Master's, a Board Master's of a board
-        that is there) is the core's, refused. The file goes after the work and before the board's rows, so that a failure at any step
+        that is there) is the core's, refused; the requests of the board's own Board Master go with it. The file goes after the work and before the board's rows, so that a failure at any step
         is repaired by asking again, and the pass never registers a board that is going."""
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur supprime un board")
@@ -488,6 +488,15 @@ class Boards:
         files.delete(b.id)
         with self._lock, self._store.transaction():
             self._store.purge(b.id)
+        requests = poste.master_of(b.id)  # its Board Master's requests have no board to be made of: they go with it
+        with self._lock:
+            there = self._store.board(requests) is not None
+        if there:
+            self._agents.retire([f"board:{requests}"], caller, f"le board {b.id} est supprimé")
+            self._purge(requests)
+            files.delete(requests)
+            with self._lock, self._store.transaction():
+                self._store.purge(requests)
         return gone
 
     def queue_share(self, key: str) -> int:
