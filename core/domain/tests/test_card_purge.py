@@ -1,0 +1,105 @@
+"""The cards of a board that is deleted go with it: each card, its journal, its deposits' rows and files, what Card kept of it (put aside,
+watched, in line, told), the routines switched off for the board; its sessions are archived, never destroyed. The cards of another board
+stay whole. Through `Cards`, on an in-memory ledger."""
+
+import pytest
+
+from debussy.artifact import Artifacts
+from debussy.card import NewCard
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError
+from debussy.session import Start, Tell
+
+BOARD = """
+[board]
+name = "{name}"
+
+[[types]]
+id = "work"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+"""
+
+ORCHESTRATOR = Caller("session", "id-0001")
+
+
+@pytest.fixture
+def two(world, tmp_path):
+    for id in ("doomed", "kept"):
+        world.define(id, BOARD.format(name=id))
+    ids = {}
+    for board in ("doomed", "doomed", "kept"):
+        c = world.cards.create(NewCard(title="Une carte", board=board)).id
+        ids.setdefault(board, []).append(c)
+        (tmp_path / f"a{c}.md").write_text("x")
+        world.cards.deposit(str(c), "framing", tmp_path / f"a{c}.md", ORCHESTRATOR)
+        world.cards.progress(str(c), "en cours", Caller("director"))
+    return world, ids
+
+
+def count(w, table, where="1"):
+    return w.ledger.db.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}").fetchone()[0]
+
+
+def test_a_board_says_how_many_cards_it_holds_archived_ones_too(two):
+    w, ids = two
+    w.cards.archive(str(ids["doomed"][0]))
+    assert (w.cards.held("doomed"), w.cards.held("kept"), w.cards.held("nope")) == (2, 1, 0)
+
+
+def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(two):
+    w, ids = two
+    gone, kept = ids["doomed"], ids["kept"][0]
+    w.cards.pause(str(gone[0]), reason="un temps")
+    db = w.ledger.db
+    db.execute("INSERT INTO card_in_line (card_id, state, state_at) VALUES (?, 'framing', '')", (gone[1],))
+    db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (?, 'gardien')", (gone[1],))
+    db.execute("INSERT INTO card_routine_off (board, routine, since) VALUES ('doomed', 'nuit', ''), ('kept', 'nuit', '')")
+    assert w.cards.purge("doomed") == 2
+    assert w.cards.held("doomed") == 0 and [c.id for c in w.cards.list(board="doomed", archived=None).cards] == []
+    marks = f"({gone[0]}, {gone[1]})"
+    for table, column in (("journal", "owner_ref"), ("artifacts", "owner_ref")):
+        assert count(w, table, f"owner_kind = 'card' AND CAST({column} AS INTEGER) IN {marks}") == 0
+    for table in ("card_pause", "card_in_line", "card_watch"):
+        assert count(w, table, f"card_id IN {marks}") == 0
+    assert count(w, "card_routine_off", "board = 'doomed'") == 0 and count(w, "card_routine_off", "board = 'kept'") == 1
+    assert [e.kind for e in w.cards.get(str(kept)).journal if e.kind in ("artifact", "progress")] == ["artifact", "progress"]
+    assert list(Artifacts(w.ledger, media=w.media).of(f"card:{kept}")) and (w.media / str(kept)).is_dir()
+    assert not any((w.media / str(c)).exists() for c in gone)  # their files went too
+    assert w.cards.purge("doomed") == 0
+
+
+def test_the_sessions_of_the_cards_that_go_are_archived_and_what_runs_is_stopped_first(two):
+    w, ids = two
+    running = w.sessions.tell(Tell(name="chef", text="x", start=Start(cwd="/w", model="sonnet", owner=f"card:{ids['doomed'][0]}")))
+    w.sessions.tell(Tell(name="autre", text="x", start=Start(cwd="/w", model="sonnet", owner=f"card:{ids['kept'][0]}")))
+    w.cards.purge("doomed")
+    by = {v.name: v for v in w.sessions.list(archived=None).sessions}
+    assert (by["chef"].archived, by["chef"].status, by["autre"].archived) == (True, "stopped", False)
+    assert [r.run for r in w.agent.stopped] == [running.run]
+
+
+def test_a_run_that_cannot_be_stopped_refuses_and_leaves_every_card_as_it_was(two):
+    w, ids = two
+    w.sessions.tell(Tell(name="chef", text="x", start=Start(cwd="/w", model="sonnet", owner=f"card:{ids['doomed'][0]}")))
+
+    def stuck(ref):
+        raise OSError("ne s'arrête pas")
+
+    w.agent.kill = stuck
+    with pytest.raises(OSError):
+        w.cards.purge("doomed")
+    assert w.cards.held("doomed") == 2 and count(w, "journal", "owner_kind = 'card'") > 0 and (w.media / str(ids["doomed"][0])).is_dir()
+
+
+def test_no_board_named_is_no_card_removed(two):
+    w, _ = two
+    with pytest.raises(DomainError):
+        w.cards.purge("")
+    assert w.cards.held("doomed") + w.cards.held("kept") == 3

@@ -326,6 +326,30 @@ class Cards:
                 self._journals.write(Entry(d.owner(c.id), at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
 
+    def held(self, board: str) -> int:
+        """How many cards the board has, archived ones too: what goes with it when it is deleted."""
+        with self._lock:
+            return self._store.counted(board=board, archived=None)
+
+    def purge(self, board: str) -> int:
+        """Every card of a board that is deleted removed, archived ones too, with its journal, its deposits' rows and files, and what
+        Card kept of it; its sessions (and its assignments' and delegations') stopped if they run and archived first, never destroyed:
+        one that cannot be stopped refuses and nothing is removed. How many cards went. The board's own act, handed down by the
+        composition root; a card of another board is not touched, and what the pass would have told is not told."""
+        if not board:
+            raise invalid("BOARD", "pas de board nommé : aucune carte n'est supprimée")
+        with self._lock:
+            ids = [c.id for c in self._store.listed(board=board, archived=None)]
+        owners = [d.owner(i) for i in ids]
+        self._agents.retire(owners, DIRECTOR, f"son board {board} est supprimé")  # the process is a thing to stop, before any row goes
+        with self._lock, self._store.transaction():
+            self._journals.purge(owners)
+            self._artifacts.purge(owners)
+            self._store.purge(board)
+        for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone
+            self._media.clear(i)
+        return len(ids)
+
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its orchestrator
         nothing until `resume` (what it is told is kept and told then, in one message); a run under way finishes, nothing is killed, and
