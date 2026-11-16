@@ -56,7 +56,7 @@ another brick, an extension):
                                                  # from the active definition alone, what an orchestrator is sent to read, not told
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
-    boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
+    boards.issue_group("livraison", "backlog")  # (`IssueSource`) one of its issue groups and the repository it reads: what Card reads GitHub by
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
     rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
@@ -67,17 +67,12 @@ another brick, an extension):
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
-    Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
-    boards.is_pull(url)                 whether a link is a pull request of GitHub
-    boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session
     SCHEMA_V1…SCHEMA_V14                its tables, entries of the one ledger's migrations (`debussy.schema`)
-
-    DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
 Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
@@ -105,7 +100,6 @@ from debussy.board.model import (
     ActivityWord,
     Doing,
     Facts,
-    IssueGroup,
     Line,
     Post,
     Works,
@@ -116,7 +110,7 @@ from debussy.board.model import (
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.poste import INSTANCE as POSTE_INSTANCE
 from debussy.board.rules import Rules
-from debussy.board.service import Boards, issues_by
+from debussy.board.service import Boards
 from debussy.board.store import (
     SCHEMA_V1,
     SCHEMA_V2,
@@ -156,7 +150,7 @@ from debussy.board.views import (
     GroupIssues,
     IssueGroups,
     IssueGroupView,
-    IssueView,
+    IssueSource,
     JournalKindView,
     MoveView,
     NewBoard,
@@ -178,7 +172,6 @@ from debussy.board.views import (
     WaitingView,
     WorkflowText,
 )
-from debussy.git import GH, Gh, Issue, Pull
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
@@ -196,13 +189,12 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
 
 
 def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments) -> Boards:
-    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too, its
-    issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
+    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
+    Without an instance, there is no folder: boards are read from the ledger, none is created or
     edited."""
-    gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, assignments, None, github=issues_by(gh), pulls=gh.pull)
+        return Boards(ledger, sessions, assignments, None)
     return Boards(
         ledger,
         sessions,
@@ -214,8 +206,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
-        github=issues_by(gh),
-        pulls=gh.pull,
     )
 
 
@@ -270,11 +260,9 @@ __all__ = [
     "Facts",
     "FileView",
     "GroupIssues",
-    "Issue",
-    "IssueGroup",
     "IssueGroupView",
     "IssueGroups",
-    "IssueView",
+    "IssueSource",
     "JournalKindView",
     "Line",
     "MoveView",
@@ -284,7 +272,6 @@ __all__ = [
     "PauseView",
     "Post",
     "PresetView",
-    "Pull",
     "QueueShareView",
     "Recruit",
     "RetypeView",

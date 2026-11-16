@@ -17,9 +17,10 @@ import pytest
 
 from debussy import account, instance, runtime
 from debussy.agent import Assignments
-from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
+from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, waking
 from debussy.card import Cards
+from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
 from debussy.kernel.extension import Extensions
@@ -291,7 +292,7 @@ class World:
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
-        self.github_asked: list[tuple[str, IssueGroup]] = []
+        self.github_asked: list[tuple[str, IssueGroupView]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
         self.groups: tuple[
             tuple[str, tuple[str, ...]], ...
@@ -311,8 +312,6 @@ class World:
             product="acme/produit",
             archive=lambda: self.archive,
             clones_at=self.folder.parent / "runtime" / "clones",
-            github=outside(ledger, "GitHub", self._github),
-            pulls=outside(ledger, "GitHub's pull requests", self._pull),
             chance=lambda ids, weights: self.chance(ids, weights),
             groups=lambda: self.groups,
             clock=clock,
@@ -329,6 +328,8 @@ class World:
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
+            github=outside(ledger, "GitHub", self._github),
+            pulls=outside(ledger, "GitHub's pull requests", self._pull),
         )
         self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, self.assignments, paused=lambda: self.paused, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read

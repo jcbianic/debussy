@@ -1,9 +1,8 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from conftest import card_branch
-from debussy.board import Issue, Pull
 from debussy.card import NewCard, Write
-from debussy.git import IssueProject
+from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
 

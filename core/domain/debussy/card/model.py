@@ -24,6 +24,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, get_args
 
+from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
@@ -130,6 +131,16 @@ def own_card(home: int, card: int) -> None:
             f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
             "(le Directeur, ou le master du board, peut le faire)",
         )
+
+
+def issue_ref(repository: str, number: int) -> str:
+    """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
+    return f"{repository}#{number}"
+
+
+def statuses(issues: Iterable[Issue]) -> list[str]:
+    """The statuses the issues have on their projects, each once, in the order they are met: what the arming dialog may filter on."""
+    return list(dict.fromkeys(p.status for i in issues for p in i.projects if p.status))
 
 
 def issue_url(ref: str) -> str:

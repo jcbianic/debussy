@@ -49,6 +49,9 @@ another brick, an extension):
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
     SCHEMA_V1…SCHEMA_V14               its tables, entries of the one ledger's migrations (`debussy.schema`)
 
+    DEBUSSY_GH                          the `gh` executable that reads a board's issues and a link's pull request on GitHub, through the
+                                        module Git, logged in on this machine (default: gh)
+
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
 card keeps of itself, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
@@ -61,7 +64,7 @@ from collections.abc import Callable
 from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS
-from debussy.card.service import Cards
+from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
     SCHEMA_V1,
     SCHEMA_V2,
@@ -120,6 +123,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
+from debussy.git import GH, Gh
 from debussy.kernel.caller import Caller
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -140,9 +144,19 @@ def wire(
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
     at worst a level, what a board's routines ask (the composition root hands `Accounts.within`: Card names no Account). Debussy's pause
     is the settings'. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
-    none). It reads no variable of its own yet."""
+    none). The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
+    gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     return Cards(
-        ledger, sessions, assignments, boards, media=settings.runtime / "media" / "cards", paused=settings.paused, quota=quota, wake=wake
+        ledger,
+        sessions,
+        assignments,
+        boards,
+        media=settings.runtime / "media" / "cards",
+        paused=settings.paused,
+        quota=quota,
+        wake=wake,
+        github=issues_by(gh),
+        pulls=gh.pull,
     )
 
 

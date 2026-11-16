@@ -319,7 +319,7 @@ def test_an_issue_group_is_checked_and_trimmed_with_its_defaults():
     ]
     assert m.checked_group("b", status=" Todo ").status == "Todo"
     assert m.criteria(m.IssueGroup("x", "x", "open", "", "", "Todo")) == "ouvertes · statut « Todo »"
-    assert m.criteria(m.IssueGroup("x", "x", "closed")) == "fermées" and m.issue_ref("acme/app", 12) == "acme/app#12"
+    assert m.criteria(m.IssueGroup("x", "x", "closed")) == "fermées"
 
 
 @pytest.mark.parametrize(

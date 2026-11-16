@@ -91,6 +91,8 @@ from debussy.board import (
     CardTypeView,
     DecisionView,
     Facts,
+    IssueGroupView,
+    IssueSource,
     Orchestration,
     RoutineView,
     Rules,
@@ -139,6 +141,7 @@ from debussy.card.views import (
     Decide,
     Decided,
     DepositCount,
+    IssueView,
     JournalLine,
     JournalPage,
     LinkState,
@@ -161,7 +164,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.git import FilePatch, branch_diff, head, locate, parse_diff
+from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now, seconds, shifted
@@ -205,12 +208,18 @@ class Cards:
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
         wake: Awake = lambda board, state: None,
+        github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
+        pulls: Callable[[str], Pull | None] | None = None,
     ):
         """`media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
-        composition root's: Card names no post)."""
+        composition root's: Card names no post); `github`: the issues of a board's group in a repository, read on GitHub by its filters
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
         self._wake = wake
+        gh = Gh()
+        self._github = github or issues_by(gh)
+        self._pulls = pulls or gh.pull
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -231,20 +240,21 @@ class Cards:
         )
 
     def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
-        """A card armed from an issue of one of its board's groups, read on GitHub now with the lock released (`Boards.issues`): the
+        """A card armed from an issue of one of its board's groups, read on GitHub now with the lock released (`_issues`): the
         issue must be in the group now and arm no other card not archived. Its title (one line, clipped) and its text become the card's,
         which keeps the issue it comes from; the card is then born as any card of its board, its orchestrator started."""
         board = checked_id(req.board)
-        listing = self._boards.issues(board, req.group)
-        found = next((i for i in listing.issues if i.number == req.issue), None)
+        source, issues = self._issues(board, req.group)
+        found = next((i for i in issues if i.number == req.issue), None)
         if found is None:
-            g = listing.group
+            g = source.group
             raise refused(
                 "NOT_IN_GROUP",
-                f"l'issue #{req.issue} de {listing.repository} n'est pas dans le groupe « {g.label} » ({g.criteria}) : fermée, réassignée ?",
+                f"l'issue #{req.issue} de {source.repository} n'est pas dans le groupe « {g.label} » ({g.criteria}) : fermée, réassignée ?",
             )
-        title = clipped_title(found.title) or found.ref
-        return self._add(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=found.ref), req.type, caller)
+        ref = d.issue_ref(source.repository, found.number)
+        title = clipped_title(found.title) or ref
+        return self._add(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref), req.type, caller)
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
         self._own(key, caller)
@@ -622,7 +632,7 @@ class Cards:
 
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
-        GitHub says now of it, read on demand with the lock released (`Boards.pull`): a link it cannot say anything of (not a pull
+        GitHub says now of it, read on demand with the lock released (`pulls`): a link it cannot say anything of (not a pull
         request, no `gh`) comes with no state. The state is not kept: it would go stale."""
         with self._lock:
             c = self._need(key)
@@ -631,8 +641,8 @@ class Cards:
         last = {x.type: n for n, x in deposits}
         links = []
         for n, x in deposits:
-            p = self._boards.pull(x.url) if last[x.type] == n else None
-            links.append(LinkState(id=n, pull=self._boards.is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
+            p = self._pull(x.url) if last[x.type] == n else None
+            links.append(LinkState(id=n, pull=is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
@@ -951,17 +961,18 @@ class Cards:
             return CardListing(cards=[CardView.of(c, names) for c in found], total=total)
 
     def armable(self, board: str, group: str = "") -> ArmableIssues:
-        """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`Boards.issues`: a read
+        """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
         of its own, never polled), each with the card not archived armed from it."""
-        listing = self._boards.issues(board, group)
+        source, issues = self._issues(board, group)
+        found = [IssueView.of(source.repository, i) for i in issues]
         with self._lock:
-            armed = self._store.armed(i.ref for i in listing.issues)
+            armed = self._store.armed(i.ref for i in found)
         return ArmableIssues(
-            board=listing.board,
-            group=listing.group,
-            repository=listing.repository,
-            statuses=listing.statuses,
-            issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in listing.issues],
+            board=source.board,
+            group=source.group,
+            repository=source.repository,
+            statuses=d.statuses(issues),
+            issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in found],
         )
 
     def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None) -> CardsOnBoard:
@@ -1891,6 +1902,20 @@ class Cards:
             raise refused("ARCHIVED", f"carte {c.id} archivée : plus rien ne s'y dépose ni ne s'y décide")
         return c
 
+    def _issues(self, board: str, group: str) -> tuple[IssueSource, tuple[Issue, ...]]:
+        """One of the board's issue groups and the repository it reads (`Boards.issue_group`), and its issues read on GitHub now through
+        the module Git, by the group's filters (`github`), with the lock released: refused when GitHub does not answer."""
+        source = self._boards.issue_group(board, group)
+        return source, self._github(source.repository, source.group)
+
+    def _pull(self, url: str) -> Pull | None:
+        """The state of the pull request at `url`, read on GitHub now (`pulls`): None when it cannot be said, because `url` is not one
+        of GitHub's, `gh` is not there or not logged in, or the pull request is not visible to it. A link is shown without a state then."""
+        try:
+            return self._pulls(url)
+        except DomainError:
+            return None
+
     def _need(self, key: str) -> CardEntry:
         c = self._store.card(d.key(key))
         if c is None:
@@ -1939,3 +1964,8 @@ def _party(text: str) -> Caller:
     if k == "engine" or k.startswith("engine:"):
         return Caller("engine", k.removeprefix("engine").removeprefix(":"))
     return Caller("session", k)
+
+
+def issues_by(gh: Gh) -> Callable[[str, IssueGroupView], tuple[Issue, ...]]:
+    """The issues of a board's issue group in a repository, as `gh` reads them by the group's filters."""
+    return lambda repository, g: gh.issues(repository, g.state, g.assignee, g.milestone)

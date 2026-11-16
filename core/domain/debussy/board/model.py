@@ -1,8 +1,8 @@
 """model: the words and the pure rules of the Board brick. Nothing here touches a file, a process or the ledger.
 
 The parts a board's file declares (`State`, `CardType` and what a type carries, `Column`, `Activity`), the fold of a journal into a
-card's facts (`fold`), what a card waits for and what it is doing (`Waiting`, `Doing`), the activity rule (`activity`), its issues on
-GitHub, and the checks of what a request names (`checked_id`, `checked_state`…). The definition they make up, and its cycles, are
+card's facts (`fold`), what a card waits for and what it is doing (`Waiting`, `Doing`), the activity rule (`activity`), its issue groups
+(their filters), and the checks of what a request names (`checked_id`, `checked_state`…). The definition they make up, and its cycles, are
 `definition`'s; the file's grammar and its reader, `grammar`'s; what the board tells its agents, `prompts`'s."""
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from debussy.artifact import ArtifactType
-from debussy.git import Issue
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found
 
@@ -630,11 +629,6 @@ def checked_group(
     return IssueGroup(id, label, state, assignee, milestone, status, repository)
 
 
-def statuses(issues: tuple[Issue, ...]) -> list[str]:
-    """The statuses the issues have on their projects, each once, in the order they are met: what the arming dialog may filter on."""
-    return list(dict.fromkeys(p.status for i in issues for p in i.projects if p.status))
-
-
 def criteria(g: IssueGroup) -> str:
     """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
     who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")
@@ -648,11 +642,6 @@ def criteria(g: IssueGroup) -> str:
         )
         if x
     )
-
-
-def issue_ref(repository: str, number: int) -> str:
-    """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
-    return f"{repository}#{number}"
 
 
 def green(x: Decision, f: Facts) -> bool:

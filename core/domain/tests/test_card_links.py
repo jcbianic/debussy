@@ -3,8 +3,8 @@ GitHub says of it read on demand and never kept, and a board's guard that a link
 
 import pytest
 
-from debussy.board import Pull
 from debussy.card import NewCard
+from debussy.git import Pull
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 

@@ -20,11 +20,9 @@ from debussy.board import (
     Boards,
     Facts,
     GroupIssues,
-    Issue,
     MoveView,
     NewBoard,
     NewType,
-    Pull,
     RetypeView,
     SetCapacity,
     SetPause,
@@ -33,7 +31,7 @@ from debussy.board import (
 )
 from debussy.board.grammar import starter
 from debussy.board.store import BoardStore
-from debussy.git import IssueProject
+from debussy.git import Issue
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -815,7 +813,7 @@ def test_the_ledger_is_read_and_written_by_the_boards_with_its_lock_held(world):
     boards.workdir("a")
     boards.set_capacity("a", SetCapacity(value=2))
     boards.group("a", GroupIssues(id="backlog"))
-    boards.issues("a", "backlog")
+    boards.issue_group("a", "backlog")
     boards.ungroup("a", "backlog")
     boards.designate("a", "/srv/a")
     boards.edit("a", TWO + "# édité\n")
@@ -1080,10 +1078,10 @@ def test_a_group_of_a_connected_repository_reads_the_issues_of_that_repository(w
     world.boards.group("b", GroupIssues(id="front", assignee=""))
     shown = world.boards.group("b", GroupIssues(id="back", assignee="", repository="api"))
     assert [(g.id, g.repository, g.connected) for g in shown.groups] == [("front", "app", False), ("back", "api", True)]
-    listing = world.boards.issues("b", "back")
-    assert (listing.repository, listing.group.repository, [i.ref for i in listing.issues]) == ("acme/api", "api", ["acme/api#3"])
-    assert world.github_asked[-1][0] == "acme/api" and world.boards.issues("b", "front").repository == "acme/app"
-    assert world.boards.issues("b").group.id == "front"  # a group with no repository: the first, on the default one
+    listing = world.cards.armable("b", "back")
+    assert (listing.repository, listing.group.repository, [i.issue.ref for i in listing.issues]) == ("acme/api", "api", ["acme/api#3"])
+    assert world.github_asked[-1][0] == "acme/api" and world.boards.issue_group("b", "front").repository == "acme/app"
+    assert world.boards.issue_group("b").group.id == "front"  # a group with no repository: the first, on the default one
 
 
 def test_a_group_names_the_default_repository_as_a_role_not_as_an_id(world):
@@ -1092,7 +1090,7 @@ def test_a_group_names_the_default_repository_as_a_role_not_as_an_id(world):
     assert BoardStore(world.store._ledger).groups("b")[0].repository == ""
     renamed = APP_API.replace('id = "app"', 'id = "site"').replace('"acme/app"', '"acme/other"')
     world.define("b", renamed)  # the default one renamed and changed: the group follows it
-    listing = world.boards.issues("b", "g")
+    listing = world.boards.issue_group("b", "g")
     assert (listing.repository, listing.group.repository) == ("acme/other", "site")
 
 
@@ -1109,7 +1107,7 @@ def test_a_group_whose_repository_left_the_file_is_refused_not_read_elsewhere(wo
     world.define("b", TWO + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
     world.github_asked.clear()
     with pytest.raises(DomainError) as e:
-        world.boards.issues("b", "back")
+        world.cards.armable("b", "back")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "REPOSITORY") and "le dépôt api n'est plus dans le board" in e.value.why
     assert world.github_asked == []
     assert world.boards.get("b").board.issues[0].repository == "api"  # the console still shows it, to be set again or removed
@@ -1242,94 +1240,28 @@ def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_g
     assert kind_of(lambda: world.boards.group("zz", BACKLOG)) == (Kind.NOT_FOUND, "UNKNOWN")
     assert [g.id for g in world.boards.ungroup("b", "backlog").groups] == ["closed"]
     assert kind_of(lambda: world.boards.ungroup("b", "backlog")) == (Kind.NOT_FOUND, "GROUP")
-    assert world.boards.issues("b").group.id == "closed"  # the first left is the default
+    assert world.boards.issue_group("b").group.id == "closed"  # the first left is the default
     world.boards.edit("b", TWO.replace("Deux", "Deux bis"))
     assert [g.id for g in world.boards.get("b").board.issues] == ["closed"]  # an edited definition leaves its groups
 
 
-def test_a_groups_issues_are_read_on_github_in_the_boards_repository(world):
-    grouped(world)
-    world.on_github["acme/produit"] = [
-        Issue(
-            12,
-            "Le tableau",
-            "https://github.com/acme/produit/issues/12",
-            "Une page.",
-            "open",
-            ("octocat",),
-            "v5",
-            ("ui",),
-            "2026-11-01T10:00:00Z",
-            (IssueProject("Roadmap", "In progress"),),
-        ),
-        Issue(7, "Une autre", projects=(IssueProject("Roadmap", "Todo"), IssueProject("Autre", "Todo"), IssueProject("Hors"))),
-    ]
-    found = world.boards.issues("b")  # its first group, by default
-    assert (found.board, found.repository, found.group.id) == ("b", "acme/produit", "backlog")
-    assert world.github_asked[-1][1].milestone == "v5" and world.lock_free()
-    first, second = found.issues
-    assert found.statuses == ["In progress", "Todo"]  # each once, in the order met
-    assert [(p.project, p.status) for p in first.projects] == [("Roadmap", "In progress")]
-    assert (first.ref, first.number, first.title, first.body, first.assignees, first.milestone, first.labels) == (
-        "acme/produit#12",
-        12,
-        "Le tableau",
-        "Une page.",
-        ["octocat"],
-        "v5",
-        ["ui"],
-    )
-    assert (second.ref, second.url, second.state) == ("acme/produit#7", "", "open")
-    assert world.boards.issues("b", "closed").group.state == "closed"
-    grouped(world, "own", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/autre"'))
-    assert world.boards.issues("own").repository == "acme/autre" and world.github_asked[-1][0] == "acme/autre"
-
-
-def test_issues_are_refused_for_a_group_the_board_lacks_without_a_repository_or_when_github_refuses(world):
+def test_an_issue_group_is_refused_when_the_board_lacks_it_or_has_no_repository(world):
     grouped(world)
     world.define("none", TWO)
-    assert kind_of(lambda: world.boards.issues("b", "nope")) == (Kind.INVALID, "GROUP")
+    assert kind_of(lambda: world.boards.issue_group("b", "nope")) == (Kind.INVALID, "GROUP")
     with pytest.raises(DomainError) as e:
-        world.boards.issues("none")
+        world.boards.issue_group("none")
     assert e.value.code == "GROUP" and "il n'en a aucun : réglez-les dans sa configuration" in e.value.why
-    assert kind_of(lambda: world.boards.issues("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
-    bare = Boards(world.store._ledger, world.sessions, world.assignments, None, github=world._github)
-    assert kind_of(lambda: bare.issues("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
-    world.github_down = "gh auth login"
-    assert kind_of(lambda: world.boards.issues("b")) == (Kind.REFUSED, "GITHUB")
+    assert kind_of(lambda: world.boards.issue_group("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)
+    assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
 
 
-def test_a_pull_request_of_github_is_told_from_any_other_address(world):
-    assert world.boards.is_pull("https://github.com/acme/app/pull/12/files")
-    assert not any(
-        world.boards.is_pull(u)
-        for u in ("https://github.com/acme/app/issues/12", "https://gitlab.com/a/b/pull/1", "http://github.com/a/b/pull/1")
-    )
-
-
-def test_a_state_github_cannot_give_is_no_error_for_the_board(world):
-    url = "https://github.com/acme/app/pull/12"
-    world.on_pulls[url] = Pull("open", "t")
-    assert world.boards.pull(url) == Pull("open", "t")
-    world.github_down = "gh auth login"
-    assert world.boards.pull(url) is None  # a state GitHub cannot give is no error: a link without a state
-
-
-def fake_gh(tmp_path, said="[]"):
-    """A `gh` that says `said`."""
-    (tmp_path / "said").write_text(said)
-    gh = tmp_path / "gh"
-    gh.write_text(f'#!/bin/sh\ncat "{tmp_path}/said"\n')
-    gh.chmod(0o755)
-    return str(gh)
-
-
-def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
+def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
-    gh = fake_gh(tmp_path, '[{"number": 1, "title": "Un"}]')
     boards = wire(
         open_ledger(":memory:"),
-        Settings(home=None, runtime=tmp_path / "r", instance=inst, env={"DEBUSSY_GH": gh}),
+        Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.sessions,
         world.assignments,
     )
@@ -1337,14 +1269,9 @@ def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
     (tmp_path / "boards" / "b.toml").write_text(TWO)
     boards.sync()
     boards.group("b", BACKLOG)
-    assert [i.ref for i in boards.issues("b").issues] == ["acme/inst#1"]
-    bare = wire(
-        open_ledger(":memory:"),
-        Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": gh}),
-        world.sessions,
-        world.assignments,
-    )
-    assert kind_of(lambda: bare.issues("b")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert boards.issue_group("b").repository == "acme/inst"
+    bare = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r"), world.sessions, world.assignments)
+    assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_the_master_is_told_the_boards_issue_groups_and_not_how_to_arm_a_card(world):
@@ -1474,26 +1401,12 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
         ("a", "/srv/a"),
         ("later", "/srv/later"),
     ]  # left as it was
-    asked = []
-
-    def github(repo, group):
-        asked.append((repo, group.id))
-        return ()
-
-    boards = Boards(
-        ledger,
-        world.sessions,
-        world.assignments,
-        None,
-        product="acme/produit",
-        clones_at=tmp_path / "runtime" / "clones",
-        github=github,
-    )
+    boards = Boards(ledger, world.sessions, world.assignments, None, product="acme/produit", clones_at=tmp_path / "runtime" / "clones")
     a, b = boards.get("a"), boards.get("b")
     assert (a.clones[0].path, a.clones[0].designated) == ("/srv/a", True)
     assert (b.clones[0].path, b.clones[0].designated) == (str(tmp_path / "runtime" / "clones" / "b"), False)
     assert [g.id for g in a.board.issues] == ["ouvertes"]
-    assert boards.issues("a").repository == "acme/produit" and asked == [("acme/produit", "ouvertes")]
+    assert (boards.issue_group("a").repository, boards.issue_group("a").group.id) == ("acme/produit", "ouvertes")
     assert boards.designate("b", "").designated is False
     assert BoardStore(ledger).clone("later") == "/srv/later"  # designated before its board existed: still there for it
 
@@ -1561,14 +1474,8 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
         ("a", "ouvertes", ""),
         ("b", "ouvertes", ""),
     ]
-    asked = []
-
-    def github(repo, group):
-        asked.append((repo, group))
-        return ()
-
-    boards = Boards(ledger, world.sessions, world.assignments, None, product="acme/produit", github=github)
-    full = boards.issues("a", "tout")
+    boards = Boards(ledger, world.sessions, world.assignments, None, product="acme/produit")
+    full = boards.issue_group("a", "tout")
     assert (full.repository, full.group.state, full.group.assignee, full.group.milestone, full.group.status) == (
         "acme/produit",
         "closed",
@@ -1576,8 +1483,9 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
         "v5",
         "In progress",
     )
-    assert asked[0][0] == "acme/produit" and asked[0][1].milestone == "v5"
-    assert boards.issues("b").repository == "acme/produit" and boards.issues("a").group.id == "tout"  # the first is the default group
+    assert (
+        boards.issue_group("b").repository == "acme/produit" and boards.issue_group("a").group.id == "tout"
+    )  # the first is the default group
 
 
 def test_opening_the_ledger_whose_groups_were_migrated_again_changes_nothing(tmp_path):
