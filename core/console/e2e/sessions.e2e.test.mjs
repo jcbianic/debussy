@@ -1532,6 +1532,20 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
   assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
+  // The verdict banner is in front and opaque, whatever the style: what is under its centre and its corners is the banner itself.
+  for (const style of ["orbite", "clavier", "estampe", "partition", "contraste", "strip"]) {
+    await page.evaluate((id) => { document.documentElement.dataset.style = id; }, style);
+    const ask = page.locator("[data-test=card-decisions]");
+    await ask.scrollIntoViewIfNeeded();
+    const box = await ask.boundingBox();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-verdict-banner-${style}.png`) });   // for a demo, not a check
+    for (const [x, y] of [[0.5, 0.5], [0.05, 0.1], [0.95, 0.9]]) {
+      const inFront = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("[data-test=card-decisions]") !== null, [box.x + box.width * x, box.y + box.height * y]);
+      assert.ok(inFront, `${style}: the verdict banner is in front at ${x},${y}`);
+    }
+    assert.equal(await ask.evaluate((el) => /^rgb\(/.test(getComputedStyle(el).backgroundColor) || /, 1\)$/.test(getComputedStyle(el).backgroundColor)), true, `${style}: its ground is opaque`);
+  }
+  await page.evaluate(() => { delete document.documentElement.dataset.style; });
   // Its Diff tab: the diff is its branch's alone, and this card has none (its orchestrator's edits are no diff): nothing to review.
   await page.click("[data-test=card-tab-diff]");
   await page.locator("[data-test=card-changes]").getByText("Pas de branche : rien à relire.").waitFor();
@@ -3495,15 +3509,6 @@ test("an extension's console layer is in the build, attaches to the text fields 
   await page.keyboard.press("Escape");
 });
 
-test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
-  const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
-  assert.equal(stop.status, 0, stop.stderr);
-  assert.match(stop.stdout, /stopped \(pid \d+\)/);
-  await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
-  assert.equal(procs[0].exitCode, 0);
-  for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
-});
-
 test("a video deposited on a card is played in the console, in its versions and on its own page", async () => {
   writeFileSync(join(instance, "boards", "video.toml"),
     '[board]\nname = "Vidéo"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\n');
@@ -3545,4 +3550,13 @@ test("a video deposited on a card is played in the console, in its versions and 
   await full.waitFor();
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
   await shot("apres-page");
+});
+
+test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
+  const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.match(stop.stdout, /stopped \(pid \d+\)/);
+  await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
+  assert.equal(procs[0].exitCode, 0);
+  for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
 });

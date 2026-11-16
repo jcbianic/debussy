@@ -186,6 +186,20 @@ test("every palette's docked colour is opaque, in both modes: what is docked at 
   }
 });
 
+test("the verdict banner is opaque and in front of what sticks on a card's page, whatever the skin", () => {
+  const card = css("components/card.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (selector: string) => card.match(new RegExp(`^${selector.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+  const z = (selector: string) => Number(/z-index:\s*(\d+)/.exec(rule(selector))?.[1]);
+  for (const behind of [".card-course", ".card-tabs"]) assert.ok(z(".card-foot") > z(behind), `.card-foot is in front of ${behind}`);
+  assert.ok(z(".card-foot") > Number(/z-index:\s*(\d+)/.exec(css("components/page.css").match(/^\.page \.page-head\s*\{([^}]*)\}/m)?.[1] ?? "")?.[1]), ".card-foot is in front of the page's header");
+  assert.ok(z(".card-foot") < 20, ".card-foot stays under the top bar");
+  for (const selector of [".card-ask", ".card-ticket"]) {
+    const body = rule(selector);
+    assert.match(body, /background-color:\s*var\(--sk-docked\)/, `${selector}: an opaque ground under its tint`);
+    assert.doesNotMatch(body, /backdrop-filter|opacity/, `${selector}: no glass, no opacity`);
+  }
+});
+
 /** What the console draws on what: its text, and its marks (a role's colour, what is drawn on a tint, a border). */
 const TEXT = [
   ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
