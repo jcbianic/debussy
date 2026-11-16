@@ -44,9 +44,9 @@ another brick, an extension):
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issue_group("livraison", "backlog")  # (`IssueSource`) one of its issue groups and the repository it reads: what Card reads GitHub by
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
-    rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
-    rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
-    rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
+    cycles.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
+    cycles.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
+    cycles.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length

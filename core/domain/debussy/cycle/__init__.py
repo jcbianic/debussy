@@ -6,7 +6,7 @@ the same grammar, and the same rules (ADR 0024). The grammar that reads a board'
 
 Its interface is this package:
 
-    from debussy.cycle import Cycle, CycleRules, Cycles, Facts
+    from debussy.cycle import Cycle, Cycles, Facts
     cycles = Cycles.of(cards, lanes, columns, activity, watch)    # what a board's file gives: its two cycles, its columns; a card reads
                                                    # its board's through `cycle_for(board)`, which the composition root hands it
     cycles.columns; Cycles.none()                  # its cards' states grouped for the console; the cycles of a card on no board

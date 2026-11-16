@@ -481,7 +481,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
     "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
-    # GitHub played; the grammar, the rules, the prompts and the store reached past the package
+    # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
     "board": {"definition", "grammar", "model", "poste", "prompts", "rules", "store"},
     "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
