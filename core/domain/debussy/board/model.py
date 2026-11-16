@@ -37,7 +37,6 @@ LANE_BRANCH = "lane"  # the prefix of a lane's branch when its type names none: 
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
 MASTER_ROLE = "board-master"
-AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
 BOARD_MASTER, LANE_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (

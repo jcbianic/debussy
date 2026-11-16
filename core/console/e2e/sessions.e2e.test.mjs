@@ -1169,7 +1169,7 @@ test("a board's configuration draws its workflow above its definition: a state s
   await page.goto(`${BASE}/instance/boards`);
 });
 
-test("asking for a board starts its author session in the instance's repository, and the board is pending", async () => {
+test("asking for a board starts its Board Master in the instance's repository, and the board is pending", async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
   await page.fill("[data-test=new-board-id]", "flux");
@@ -1178,15 +1178,15 @@ test("asking for a board starts its author session in the instance's repository,
   await page.getByText("Dépôt et clone").click();
   await page.fill("[data-test=new-board-repository]", "acme/flux");
   await page.click("button:has-text('Demander')");
-  await atSession("author-flux");
+  await atSession("master-flux");
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
-  await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: the author writes it
+  await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: its master writes it
   await page.goto(`${BASE}/instance/boards`);
-  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— la session\s+author-flux\s+écrit son fichier/);
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— son master\s+master-flux\s+écrit son fichier/);
 });
 
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
-  // What the author session does (the fake `claude` writes nothing): the file, in the instance's repository.
+  // What its master does (the fake `claude` writes nothing): the file, in the instance's repository.
   writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
     + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n'
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
@@ -1310,11 +1310,11 @@ test("a move the board refuses is not taken when the card is dragged there, and 
   assert.equal(await page.locator("[data-test=board-state-doing] [data-test=board-card]").count(), 1);
 });
 
-test("the board's master is started by a first message, told in its panel opened from the rail of its configuration", async () => {
+test("the board's master, born with the board, is told in its panel opened from the rail of its configuration", async () => {
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/flux");   // the cards' rail leads to the master too: wait for the configuration's
   await page.locator("[data-test=board-editor]").waitFor();
-  await page.click("[data-test=board-conversation-new]");
+  await page.click("[data-test=board-conversation]:has-text('master-flux')");   // the conversation that wrote its file
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
   await panel.locator("button:has-text('Dire au master')").click();
@@ -2039,13 +2039,13 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.locator("[data-test=org-preview]").waitFor();
   await page.keyboard.press("c");
   await page.waitForURL(/view=constellation/);
-  assert.equal(await page.locator("[data-test=org-star]").count(), 5);   // the core declares no agent: only the files and the agents played ; no lane has been opened yet, `lane-orchestrator` is not played
+  assert.equal(await page.locator("[data-test=org-star]").count(), 4);   // the core declares no agent: only the files and the agents played ; no lane has been opened yet, `lane-orchestrator` is not played
   await page.keyboard.press("l");
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
-  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master"]);
+  assert.deepEqual(ids, ["board-master", "card-orchestrator", "instance", "instance-master"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-master')");

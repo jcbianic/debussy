@@ -45,14 +45,14 @@ states = ["todo", "doing"]
 """
 
 
-def test_create_starts_the_author_session_and_check_reads_a_file(world, tmp_path, cli):
+def test_create_starts_the_board_master_and_check_reads_a_file(world, tmp_path, cli):
     r = cli("board", "create", "--id", "flux", "--name", "Le flux", "--brief", "Deux états.")
-    assert r.exit_code == 0 and r.output.strip() == "creating flux: started author-flux run 1"
-    assert "Deux états." in world.sessions.get("author-flux").messages[0].body
+    assert r.exit_code == 0 and r.output.strip() == "creating flux: started master-flux run 1"
+    assert "Deux états." in world.sessions.get("master-flux").messages[0].body
     f = tmp_path / "brief.md"
     f.write_text("depuis un fichier")
     assert cli("board", "create", "--id", "autre", "--brief-file", str(f)).exit_code == 0
-    assert "depuis un fichier" in world.sessions.get("author-autre").messages[0].body
+    assert "depuis un fichier" in world.sessions.get("master-autre").messages[0].body
     assert cli("board", "create", "--id", "flux").exit_code == 3  # being created
     d = tmp_path / "flux.toml"
     d.write_text(FLOW)
@@ -210,8 +210,8 @@ def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_ref
 
 def test_a_boards_repository_and_its_clone(world, tmp_path, cli):
     r = cli("board", "create", "--id", "site", "--repository", "acme/site", "--clone", str(tmp_path / "site"))
-    assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
-    assert "[[repositories]]" in world.sessions.get("author-site").messages[0].body
+    assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("master-site").messages[0].body
+    assert "[[repositories]]" in world.sessions.get("master-site").messages[0].body
     assert cli("board", "create", "--id", "x", "--repository", "acme").exit_code == 2
     world.define("b", LIVRAISON)
     shown = cli("board", "show", "--id", "b").output
@@ -246,7 +246,7 @@ def test_board_show_lists_the_repositories(world, cli):
 
 def test_board_create_repository_asks_for_a_default_repository(world, cli):
     cli("board", "create", "--id", "site", "--repository", "acme/site")
-    assert "`default = true`" in world.sessions.get("author-site").messages[0].body
+    assert "`default = true`" in world.sessions.get("master-site").messages[0].body
 
 
 def test_board_show_and_check_of_an_empty_former_repository_key(world, tmp_path, cli):

@@ -469,7 +469,7 @@ class World:
         return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
-        """The board `id` defined by `text`, as its author session would: its file written in the instance's folder, then the pass."""
+        """The board `id` defined by `text`, as its Board Master would: its file written in the instance's folder, then the pass."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
         self.boards.sync()

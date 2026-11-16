@@ -1,9 +1,9 @@
 """service: `Boards`, the deep module of the Board brick. Its files, its tables, its journal and its master sit behind its verbs:
 
-  create(req, caller)       a new board asked for: an agent (`board:<id>` owns it, role `board-author`) starts in the instance's
-                            repository, writes `boards/<id>.toml` from the Director's brief, checks it and commits it; the pass
-                            registers the board once its file is there. In an instance only.
-  check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
+  create(req, caller)       a board initiated: its Board Master (`board:<id>` owns it, conversation `master-<id>`) is born in the
+                            instance's repository, told the Director's brief, and writes `boards/<id>.toml`; the pass registers
+                            the board once its file is there. In an instance only.
+  check(text)               a definition read as a board, or its first mistake refused (what its Board Master runs on its file)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
   describe(key, req, caller)  its name, description, icon or colour changed alone, in the `[board]` table of its file; then as `edit`
   get(key)                  a board: its active definition, its clone, its assignments' sessions and its master's among them, its journal;
@@ -175,8 +175,9 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> Told:
-        """A board asked for: its author, an agent the board owns, starts in the instance's repository, told what to write. The board exists once its
-        file is there and valid (the pass registers it); until then the list shows it as pending."""
+        """A board initiated (ADR 0065, D9): its Board Master, the agent the board owns, is born in the instance's repository, its first
+        conversation told the board to write and the Director's brief. The board exists once its file is there and valid (the pass
+        registers it); until then the list shows it as pending."""
         id, files = d.checked_id(req.id), self._folder()
         if id.startswith(poste.PREFIX):
             raise refused("RESERVED", f"le préfixe {poste.PREFIX} est réservé au core : ses boards sont ceux des postes, pas le vôtre")
@@ -185,17 +186,11 @@ class Boards:
         with self._lock:
             if self._store.board(id) is not None or on_file:
                 raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
-            if authors := self._authors(id):
-                raise refused("CREATING", f"le board {id} est déjà en création : agent {authors[0].name}")
-        prompt = prompts.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
-        author = Birth(
-            role=d.AUTHOR_ROLE,
-            owner=f"board:{id}",
-            title=clipped_title(f"Création du board {name}"),
-            cwd=self._cwd,
-            brief=prompt,
-        )
-        told = self._agents.tell(AssignmentTell(name=f"author-{id}", birth=author), caller)
+            if founding := self._founding(id):
+                raise refused("CREATING", f"le board {id} est déjà en création : agent {founding[0].name}")
+        brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
+        birth = self._master_birth(id, None, brief, clipped_title(f"Master du board {name}"))
+        told = self._agents.tell(AssignmentTell(name=f"master-{id}", birth=birth), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return told
@@ -294,7 +289,7 @@ class Boards:
                 return self._relieve(
                     b.id,
                     held,
-                    self._master_birth(b, x, brief, (held.current.title if held.current else "") or held.title),
+                    self._master_birth(b.id, x, brief, (held.current.title if held.current else "") or held.title),
                     why + text,
                     caller,
                     files,
@@ -304,17 +299,17 @@ class Boards:
             )  # its role, whatever the board names now
         free = (f"master-{b.id}", *(f"master-{b.id}.{n}" for n in range(2, len(talks) + 3)))
         born = next(n for n in free if all(a.name != n or a.archived for a in talks))
-        birth = self._master_birth(b, x, brief, clipped_title(f"Master du board {name}"))
+        birth = self._master_birth(b.id, x, brief, clipped_title(f"Master du board {name}"))
         return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
 
-    def _master_birth(self, b: BoardEntry, x: definition.Definition | None, brief: str, title: str) -> Birth:
+    def _master_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
         """A conversation of the board's master, a relief of its Board Master's post (ADR 0039, 0042): its agent drawn by the post
-        (the core's, to repair a file that does not read), its post's threshold."""
+        (the core's, to write a file not there yet or repair one that does not read), its post's threshold."""
         post = x.master if x else None
         role = post.draw(self._chance) if post else d.MASTER_ROLE
         return Birth(
             role=role,
-            owner=f"board:{b.id}",
+            owner=f"board:{board}",
             title=title,
             cwd=self._cwd,
             brief=brief,
@@ -357,7 +352,7 @@ class Boards:
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
         """The birth of the relief of `a`, by the post its name says: a conversation of the master, or a state's stage master; None
-        for another (an author: no post) or a post the board no longer gives."""
+        for another or a post the board no longer gives."""
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         if a.name == f"master-{b.id}" or a.name.startswith(f"master-{b.id}."):
@@ -366,7 +361,7 @@ class Boards:
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
             brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
-            return self._master_birth(b, x, brief, a.title)
+            return self._master_birth(b.id, x, brief, a.title)
         state = a.name.removeprefix(f"stage-{b.id}-")
         o = self.rules(b.id).cards.stage(state) if x is not None and state != a.name else None
         if o is None:
@@ -735,8 +730,8 @@ class Boards:
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
         """The boards, in the order of the instance's groups (by id without any), narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
-        `offset` skipped; `total` says how many match. `pending`: the boards being created (their author session, until the pass
-        registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
+        `offset` skipped; `total` says how many match. `pending`: the boards being created (their Board Master writing their file,
+        until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
         with self._lock:
@@ -750,8 +745,8 @@ class Boards:
                     session_name=a.current.name if a.current else a.name,
                     status=a.current.status if a.current else "held",
                 )
-                for a in self._agents.list(role=d.AUTHOR_ROLE).assignments
-                if (board := a.owner.removeprefix("board:")) not in known
+                for a in self._agents.list(role=d.MASTER_ROLE).assignments
+                if a.owner.startswith("board:") and (board := a.owner.removeprefix("board:")) not in known
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
             capacities = {b.id: self._store.capacity(b.id) for b in found}
@@ -775,7 +770,7 @@ class Boards:
 
     def rules(self, board: str) -> Rules:
         """The board's rules, its active definition read once from the ledger alone (no file, nothing started): `cards` judges a card
-        on its facts. A board still being written by its author session is not there yet, and says so; refused when its definition
+        on its facts. A board whose file its Board Master still writes is not there yet, and says so; refused when its definition
         no longer reads."""
         id, x = self._active(board)
         return Rules.of(id, x, self._chance, self._archive())
@@ -788,8 +783,8 @@ class Boards:
     def _active(self, board: str) -> tuple[str, definition.Definition]:
         """The board's id and its active definition, read from the ledger alone; refused as `rules` is."""
         with self._lock:
-            if self._store.board(d.key(board)) is None and (authors := self._authors(board)):
-                raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {authors[0].name}) : pas encore de carte")
+            if self._store.board(d.key(board)) is None and (founding := self._founding(board)):
+                raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {founding[0].name}) : pas encore de carte")
             b = self._need(board)
         return b.id, _read(b)
 
@@ -963,9 +958,9 @@ class Boards:
             )
         return self._files
 
-    def _authors(self, id: str) -> builtins.list[AssignmentView]:
-        """The assignments writing the board `id`, not archived."""
-        return self._agents.list(owner=f"board:{id}", role=d.AUTHOR_ROLE).assignments
+    def _founding(self, id: str) -> builtins.list[AssignmentView]:
+        """The conversations of the Board Master of `id`, not archived: of a board not registered, those writing its file."""
+        return _conversations(self._agents.list(owner=f"board:{id}").assignments, id)
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""

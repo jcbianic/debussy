@@ -7,10 +7,10 @@ FLOW = (
 )
 
 
-def test_a_board_asked_for_starts_its_author_session_and_is_listed_as_pending(client, world):
+def test_a_board_asked_for_starts_its_board_master_and_is_listed_as_pending(client, world):
     r = client.post("/boards", json={"id": "livraison", "name": "Livraison", "brief": "Trois états."})
-    assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "author-livraison")
-    assert world.sessions.get("author-livraison").messages[0].sender == "director"
+    assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "master-livraison")
+    assert world.sessions.get("master-livraison").messages[0].sender == "director"
     assert [p["id"] for p in client.get("/boards").json()["pending"]] == ["livraison"]
 
 

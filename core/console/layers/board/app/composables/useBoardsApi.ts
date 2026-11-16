@@ -13,7 +13,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   detail: (id: string) => gateway<BoardDetail>(at(id)),
   /** Its file beside its active definition: a read of the folder, done when it is shown, not on every tick. */
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
-  /** A board asked for: its author session starts in the instance's repository and writes its file. */
+  /** A board initiated: its Board Master is born in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
   /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */
   check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),

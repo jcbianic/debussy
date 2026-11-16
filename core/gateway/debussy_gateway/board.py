@@ -2,7 +2,7 @@
 
 GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
                                      files that are no board
-POST   /boards                       {id, name?, brief?, repository?, clone?}  a board asked for (201): its author session starts in
+POST   /boards                       {id, name?, brief?, repository?, clone?}  a board initiated (201): its Board Master is born in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
 GET    /boards/{id}                  one board: its active definition (its `repositories`, one by default; `migration`, what to write
                                      when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its

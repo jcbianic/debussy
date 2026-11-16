@@ -316,7 +316,6 @@ FOR_TESTS = {
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
-        "AUTHOR_ROLE",
         "MASTER_ROLE",
         "ORCHESTRATOR_ROLE",
         "ICONS",
@@ -425,7 +424,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     "agent": (36, 24),  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5)
-    "board": (82, 34),  # - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues; + IssueSource, issue_group (ADR 0065, D8)
+    "board": (81, 34),  # - AUTHOR_ROLE (ADR 0065, D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues; + IssueSource, issue_group (ADR 0065, D8)
     "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
     "lane": (13, 11),
     "host": (8, 3),

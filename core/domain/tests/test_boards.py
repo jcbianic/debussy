@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from debussy import board as board_brick
 from debussy.agent import Agent
 from debussy.board import (
-    AUTHOR_ROLE,
     CAPACITY_MAX,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
@@ -51,40 +50,42 @@ def kind_of(fn):
     return e.value.kind, e.value.code
 
 
-# ---- create: an author session writes the file
+# ---- create: the Board Master writes the file (ADR 0065, D9)
 
 
-def test_a_board_asked_for_makes_its_author_born_an_agent_of_the_board_working_in_the_instances_repository(world):
+def test_a_board_initiated_makes_its_board_master_born_an_agent_of_the_board_working_in_the_instances_repository(world):
     told = world.boards.create(NewBoard(id="livraison", name="Livraison", brief="Trois états, la revue exige un diff."))
-    assert (told.outcome, told.name) == ("started", "author-livraison")
-    s = world.sessions.get("author-livraison").session
-    author = world.assignments.get(s.owner).assignment
-    assert (author.name, author.owner, author.role) == ("author-livraison", "board:livraison", AUTHOR_ROLE)
-    assert (s.role, s.cwd, s.title) == (AUTHOR_ROLE, str(world.folder.parent), "Création du board Livraison")
-    prompt = world.sessions.get("author-livraison").messages[0].body
-    assert prompt.startswith("Tu crées le board `livraison` (« Livraison ») de l'instance Test : son fichier `boards/livraison.toml`")
-    assert "Trois états, la revue exige un diff." in prompt and "debussy board check --file boards/livraison.toml" in prompt
-    assert "Commite `boards/" in prompt and "[[states]]" in prompt
-    assert "Les icônes : kanban, rocket, " in prompt and "Les couleurs : red, orange, " in prompt  # its look, to tell it apart
-    assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until the session writes it
+    assert (told.outcome, told.name) == ("started", "master-livraison")
+    s = world.sessions.get("master-livraison").session
+    master = world.assignments.get(s.owner).assignment
+    assert (master.name, master.owner, master.role) == ("master-livraison", "board:livraison", MASTER_ROLE)
+    assert (s.role, s.cwd, s.title) == (MASTER_ROLE, str(world.folder.parent), "Master du board Livraison")
+    prompt = world.sessions.get("master-livraison").messages[0].body
+    assert prompt.startswith("Le board `livraison` (« Livraison ») de l'instance Test est à écrire : son fichier `boards/livraison.toml`")
+    assert "Trois états, la revue exige un diff." in prompt and "[[states]]" in prompt
+    assert "debussy board check" not in prompt and "Commite" not in prompt  # how to write it is its agent's (ADR 0017, A12)
+    assert "Les icônes : kanban, rocket, " in prompt and "Les couleurs : red, orange, " in prompt  # the looks to choose from
+    assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until its master writes it
 
 
-def test_the_author_s_title_is_one_line_cut_to_the_title_s_limit_whatever_the_name(world):
+def test_the_master_s_title_is_one_line_cut_to_the_title_s_limit_whatever_the_name(world):
     world.boards.create(NewBoard(id="long", name="Un nom\nsur deux lignes " + "x" * 200))
-    title = world.sessions.get("author-long").session.title
-    assert title.startswith("Création du board Un nom sur deux lignes x") and title.endswith("x…") and len(title) == TITLE_MAX
+    title = world.sessions.get("master-long").session.title
+    assert title.startswith("Master du board Un nom sur deux lignes x") and title.endswith("x…") and len(title) == TITLE_MAX
 
 
-def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(world):
+def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_its_master_stays_its_master(world):
     told = world.boards.create(NewBoard(id="flux"))
     pending = [(p.id, p.session, p.session_name, p.status) for p in world.boards.list().pending]
-    assert pending == [("flux", told.session, "author-flux", "starting")]  # its session by its id, what a link follows, and its name
-    world.define("flux", TWO)  # what the author session does
+    assert pending == [("flux", told.session, "master-flux", "starting")]  # its session by its id, what a link follows, and its name
+    assert kind_of(lambda: world.boards.rules("flux")) == (Kind.NOT_FOUND, "UNKNOWN")  # no card before its file
+    world.define("flux", TWO)  # what its master does
     listed = world.boards.list()
     assert [b.id for b in listed.boards if not b.model] == ["flux"] and listed.pending == []
     d = world.boards.get("flux")
     assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
-    assert [x.name for x in d.sessions] == ["author-flux"] and d.master is None
+    assert [x.name for x in d.sessions] == ["master-flux"] and d.master is not None and d.master.name == "master-flux"
+    assert world.boards.tell("flux", "Et maintenant ?").name == "master-flux"  # the conversation that wrote the file goes on
 
 
 def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):
@@ -95,7 +96,7 @@ def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(wor
     assert kind_of(lambda: world.boards.create(NewBoard(id="c"))) == (Kind.REFUSED, "EXISTS")
     world.boards.create(NewBoard(id="d"))
     assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.REFUSED, "CREATING")
-    world.sessions.archive("author-d")  # given up: it may be asked again
+    world.sessions.archive("master-d")  # given up: it may be asked again
     assert world.boards.create(NewBoard(id="d")).outcome == "started"
 
 
@@ -371,7 +372,7 @@ def test_a_board_still_being_created_says_so_to_a_card(world):
     world.boards.create(NewBoard(id="flux"))
     with pytest.raises(DomainError) as e:
         world.boards.rules("flux")
-    assert e.value.kind == Kind.NOT_FOUND and "encore en création (agent author-flux)" in e.value.why
+    assert e.value.kind == Kind.NOT_FOUND and "encore en création (agent master-flux)" in e.value.why
     world.define("flux", TWO)  # its author session wrote it
     assert world.boards.rules("flux").cards.start == "todo"
 
@@ -987,13 +988,13 @@ def test_a_legacy_board_is_told_the_text_to_write(world):
 
 def test_a_board_asked_for_with_its_repository_and_its_clone(world, tmp_path):
     world.boards.create(NewBoard(id="site", repository="acme/site", clone=str(tmp_path / "site")))
-    assert "écris un `[[repositories]]` à `default = true`" in world.sessions.get("author-site").messages[0].body
-    assert 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
+    assert "un `[[repositories]]` à `default = true`" in world.sessions.get("master-site").messages[0].body
+    assert 'repository = "acme/site"' in world.sessions.get("master-site").messages[0].body
     world.define("site", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
     c = world.boards.get("site").clones[0]
     assert (c.path, c.designated, c.present) == (str(tmp_path / "site"), True, False)  # designated before the board existed
     world.boards.create(NewBoard(id="flux", repository="acme/produit"))  # the Product: nothing to write
-    assert "Son dépôt est le Product de l'instance" in world.sessions.get("author-flux").messages[0].body
+    assert "Son dépôt : le Product de l'instance" in world.sessions.get("master-flux").messages[0].body
 
 
 def test_a_board_asked_for_with_a_bad_repository_or_a_relative_clone_is_refused(world):
