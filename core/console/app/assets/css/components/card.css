@@ -176,11 +176,12 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 
 /* CardDecisions: the decisions a card awaits, docked at the foot of its page: at the bottom of the screen whatever the content's height
    (the page is at least a screen tall, the foot goes to its bottom), and held there while a long page scrolls. Its ground is opaque
-   (--sk-docked): a style's glass would show what scrolls under it. */
+   (--sk-docked): a style's glass would show what scrolls under it, so it sits over the course, the tabs and the page's header (z-index 8 to 10),
+   under the top bar (20). */
 .page:has(.card-foot) { min-height: calc(100dvh - 52px); padding-bottom: 12px; }
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
-.card-ask { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)) var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-ask { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-ask__head { display: flex; flex-direction: column; gap: 8px; }
 .card-ask__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .card-ask__pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); font-size: 12.5px; }
@@ -196,9 +197,9 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 @media (max-width: 700px) { .card-decision__act { grid-template-columns: minmax(0, 1fr); } }
 
 /* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
-.card-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; margin-top: auto; max-height: 60vh; overflow-y: auto; }
+.card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; max-height: 60vh; overflow-y: auto; }
 .card-tickets { display: flex; flex-direction: column; gap: 10px; }
-.card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)) var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-ticket:not([data-answerable]) { border-color: var(--sk-line2); background: var(--sk-docked); box-shadow: none; }
 .card-ticket__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
 .card-ticket__title small { color: var(--sk-ink2); font-size: 12.5px; }
