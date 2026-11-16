@@ -725,8 +725,9 @@ _Avoid_: Demand, ticket, task
 
 **Arm**:
 Creating a card from an issue of GitHub, through what any card's creation goes through: its board does not know where a card
-comes from, from GitHub or from the console. Its **issue groups** (the issues it offers, named in advance by their filters) are not
-the board's words; arming is meant to be an extension's (ADR 0063, D4; ADR 0065, D8). French: *armer*.
+comes from, from GitHub or from the console. Its **issue groups** (the issues it offers, named in advance by their filters) are
+settings of the machine its board keeps until arming is an extension's (ADR 0063, D4; ADR 0065, D8): GitHub is read through the
+module Git, never by the board. French: *armer*.
 _Avoid_: Import, sync, Go, launch
 
 **Clone**:
