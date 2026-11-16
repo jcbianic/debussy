@@ -214,7 +214,7 @@ class Assignments:
 
     def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
         """The sessions of these owners (`<kind>:<ref>`), of the assignments they hold and of the delegations below those, down the
-        line, stopped if they run and archived, for a brick above whose owner goes (a deleted card): how many sessions. The agents stay,
+        line, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
         archived with their sessions; nothing is destroyed."""
         keys = list(dict.fromkeys(owners))
         level = keys

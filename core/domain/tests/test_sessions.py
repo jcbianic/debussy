@@ -287,11 +287,11 @@ def test_retire_stops_what_runs_and_archives_every_session_of_these_owners_and_n
     resting = tell(world, "resting", "x", mine)
     settle(world, resting)
     other = tell(world, "other", "x", Start(cwd="/w", model="sonnet", owner="ticket:13"))
-    assert world.sessions.retire(["ticket:12", "ticket:99"], reason="son board est supprimé") == 2
+    assert world.sessions.retire(["ticket:12", "ticket:99"], reason="son carton est supprimé") == 2
     assert [r.run for r in world.agent.stopped] == [running.run]
     both = {v.name: v for v in world.sessions.list(archived=None).sessions}
     assert (both["running"].archived, both["running"].status, both["resting"].archived) == (True, "stopped", True)
-    assert both["running"].archived_reason == "son board est supprimé" and not both["other"].archived
+    assert both["running"].archived_reason == "son carton est supprimé" and not both["other"].archived
     assert world.sessions.retire(["ticket:12"]) == 0  # idempotent: nothing left to retire
     assert world.sessions.retire([]) == 0 and not both["other"].archived  # none named is none, not all
     assert other.run not in [r.run for r in world.agent.stopped]

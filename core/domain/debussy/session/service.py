@@ -193,7 +193,7 @@ class Sessions:
 
     def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
         """Every session not archived of these owners (`<kind>:<ref>`) stopped if it runs, then archived, for a brick above whose owner
-        goes (a deleted board, with its cards): how many. Every run is stopped before any session is archived, so that a run that cannot
+        goes (it is deleted, with what it held): how many. Every run is stopped before any session is archived, so that a run that cannot
         be stopped refuses and leaves them all archivable by a second ask."""
         found = self.find(owners=owners, archived=False) if owners else []  # none named is none, not all
         for s in found:

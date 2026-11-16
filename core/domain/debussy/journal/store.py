@@ -35,7 +35,7 @@ SCHEMA_V1 = """
       BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
 """
 
-# A journal goes with the owner that held it, when the owner itself is deleted (a board and its cards): the only removal, announced
+# A journal goes with the owner that held it, when the owner itself is deleted: the only removal, announced
 # beforehand by a row of `journal_purged` that the same transaction takes back, so that the table is empty outside a purge. The trigger
 # refuses every other deletion as before.
 SCHEMA_V2 = """

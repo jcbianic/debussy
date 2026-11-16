@@ -426,18 +426,18 @@ def test_the_interface_guard_bites():
 # names its package exports (`__all__`) and the public verbs of its service, and pinned here. A count that moves fails: lower the pin
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
-    "session": (38, 21),
-    "agent": (33, 22),
-    "board": (84, 36),
-    "card": (57, 45),  # + converse: the Director talks to an agent about a card (card 4)
-    "lane": (13, 11),
+    "session": (38, 22),  # + retire: the sessions of an owner that goes, stopped and archived (card 15)
+    "agent": (33, 23),  # + retire: the same down the line of an owner's assignments and delegations (card 15)
+    "board": (85, 38),  # + removal, delete, and the view Removal: a board deleted with its cards and lanes (card 15)
+    "card": (57, 47),  # + converse: the Director talks to an agent about a card (card 4); + held, purge: a board deleted (card 15)
+    "lane": (13, 13),  # + held, purge: a board deleted (card 15)
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
     "instance": (12, 13),
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
-    "artifact": (19, 7),
-    "journal": (3, 5),
+    "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
+    "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
     "git": (16, 0),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4)
 }
 
