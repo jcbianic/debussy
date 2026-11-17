@@ -1,0 +1,44 @@
+<script setup lang="ts">
+// A board's rare actions behind one « ⋯ » button, in a menu: Modifier (emits, the page opens the dialog) and Configurer (a link, none for a
+// post's board). Enter, Space or ↓ opens it on its first item, ↑ on its last; ↑ ↓ Home End walk it, Escape closes it and gives the focus back,
+// and so does leaving it (Tab, a click elsewhere). Presenter.
+defineProps<{ configurable: boolean; to: string }>();
+const emit = defineEmits<{ edit: [] }>();
+const open = ref(false);
+const root = ref<HTMLElement>();
+const items = () => [...(root.value?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+const trigger = () => root.value?.querySelector<HTMLElement>("[data-test=board-more]");
+const show = async (last = false) => { open.value = true; await nextTick(); (last ? items().at(-1) : items()[0])?.focus(); };
+const hide = (back = false) => { open.value = false; if (back) trigger()?.focus(); };
+const toggle = () => (open.value ? hide() : void show());
+const onTrigger = (e: KeyboardEvent) => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  void show(e.key === "ArrowUp");
+};
+const onMenu = (e: KeyboardEvent) => {
+  const all = items();
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  const go = (i: number) => { e.preventDefault(); all[(i + all.length) % all.length]?.focus(); };
+  if (e.key === "ArrowDown") go(at + 1);
+  else if (e.key === "ArrowUp") go(at - 1);
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(-1);
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hide(true); }
+};
+const leave = (e: FocusEvent) => { if (open.value && !root.value?.contains(e.relatedTarget as Node | null)) hide(); };
+const away = (e: PointerEvent) => { if (open.value && !root.value?.contains(e.target as Node)) hide(); };
+onMounted(() => document.addEventListener("pointerdown", away));
+onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
+const edit = () => { hide(true); emit("edit"); };
+</script>
+
+<template>
+  <span ref="root" class="board-more" @focusout="leave">
+    <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="Plus d'actions du board" title="Plus d'actions" aria-haspopup="menu" :aria-expanded="open" data-test="board-more" @click="toggle" @keydown="onTrigger" />
+    <div v-if="open" class="board-more__menu" role="menu" aria-label="Actions du board" data-test="board-more-menu" @keydown="onMenu">
+      <button type="button" role="menuitem" tabindex="-1" data-test="board-edit-open" @click="edit"><UIcon name="i-lucide-pencil" class="icon-m" />Modifier</button>
+      <NuxtLink v-if="configurable" :to="to" role="menuitem" tabindex="-1" data-test="board-configure" @click="hide()"><UIcon name="i-lucide-settings-2" class="icon-m" />Configurer</NuxtLink>
+    </div>
+  </span>
+</template>
