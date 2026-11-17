@@ -76,3 +76,20 @@ def test_without_a_session_the_extension_route_answers_401(served, tmp_path, mon
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", path
     assert client.post("/director", json={"key": "la-cle"}).status_code == 204
     assert client.get("/echo/hello").status_code == 200
+
+
+def test_the_extensions_the_instance_declares_are_served_with_their_state_and_a_session_opens_on_one(served):
+    client = served("[extensions.echo]\n[extensions.quiet]\nenabled = false\n[extensions.lost]\n")
+    states = {e["name"]: (e["state"], e["why"]) for e in client.get("/instance/extensions").json()}
+    assert states["echo"] == ("loaded", "") and states["quiet"] == ("off", "")
+    assert states["lost"][0] == "absent" and "lost" in states["lost"][1]
+    told = client.post("/instance/extensions/sessions", json={"text": "Éteins-la", "extension": "lost"})
+    assert told.status_code == 200 and told.json()["outcome"] == "started"
+    assert client.get("/instance/upkeep").json()["sessions"][0]["title"] == "Éteins-la"
+    assert client.post("/instance/extensions/sessions", json={"text": "x", "extension": "nope"}).status_code == 404
+    assert client.post("/instance/extensions/sessions", json={}).status_code == 200  # in general: no text, no extension
+
+
+def test_bare_there_are_no_extensions_to_talk_about(client):
+    assert client.get("/instance/extensions").json() == []
+    assert client.post("/instance/extensions/sessions", json={"text": "x"}).status_code == 404

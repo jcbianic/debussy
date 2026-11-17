@@ -2,8 +2,8 @@
 the ledger, nor names a brick.
 
 The parts of a cycle (`State`, `Column`, `CardType` and what a type carries: its types of artifact, its decisions, the kinds of line of
-its journal, the `Post` of its orchestrators), the conditions of a state (`Deposited`, `Decided`, `AllCards`, `AllLanes`, `Demanded`)
-and their judgement (`holds`), the facts a cycle judges a card or a lane on (`Facts`, folded from its journal by `fold`), what it waits
+its journal, the `Post` of its orchestrators), the conditions of a state (`Deposited`, `Decided`, `Demanded`)
+and their judgement (`holds`), the facts a cycle judges a card on (`Facts`, folded from its journal by `fold`), what it waits
 for and what it is doing (`Waiting`, `Doing`), and how a board weighs its activity (`Activity`, `activity`, `Watch`). The cycle they make
 up, and its judgement, are `judge`'s."""
 
@@ -50,28 +50,12 @@ class Decided:
 
 
 @dataclass(frozen=True)
-class AllCards:
-    """`{ cards = "<state>" }`, or a list: every card of the lane (not archived) is at one of these states of the board's cards. A
-    lane's condition only, true when it has no card."""
-
-    states: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class AllLanes:
-    """`{ lanes = "<state>" }`, or a list: every lane (not archived) that lands in this one is at one of these states of lanes. A
-    lane's condition only, true when none lands in it."""
-
-    states: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class Demanded:
     """`{ demanded = true }`: every artifact the Director demanded for the entry into this state, as required, was deposited after the
     demand. A card's condition only; it holds when nothing was demanded for the state. It adds to the board's other conditions."""
 
 
-type Condition = Deposited | Decided | AllCards | AllLanes | Demanded
+type Condition = Deposited | Decided | Demanded
 
 
 @dataclass(frozen=True)
@@ -113,7 +97,7 @@ class Line:
 
 @dataclass(frozen=True)
 class Facts:
-    """What a board reads of a card or a lane, gathered by its brick from its journal: where it is, its type, the place in the journal of the last deposit
+    """What a board reads of a card, gathered by its brick from its journal: where it is, its type, the place in the journal of the last deposit
     of each type of artifact, the last decision taken of each (its option, its place), and the lines it was given, in order (the whole
     journal when a card is read, the kinds a board reads on its page: `weighed`). The journal's order, not the clock's."""
 
@@ -121,10 +105,8 @@ class Facts:
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
     demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
-    type: str = ""  # its card type (a lane's, for a lane); empty: the board's first
+    type: str = ""  # its card type; empty: the board's first
     lines: tuple[Line, ...] = ()
-    cards: tuple[str, ...] = ()  # a lane's: the state of each of its cards, not archived; empty for a card
-    lanes: tuple[str, ...] = ()  # a lane's: the state of each lane, not archived, that lands in it; empty for a card
     interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
 
@@ -261,25 +243,22 @@ class JournalKind:
     id: str
     label: str
     by: str = ""  # DIRECTOR_ONLY, SESSION_ONLY, or "": either
-    answers: str = ""  # the kind of its type it answers (ADR 0024, D13): its lines name the line they answer; empty: it answers none
+    answers: str = ""  # the kind of its type it answers: its lines name the line they answer; empty: it answers none
 
 
 @dataclass(frozen=True)
 class CardType:
     """What a card of this type carries (its types of artifact, its decisions, the kinds of line of its journal, its orchestrator) and
-    where it goes: its path among the board's states, in their order, and the `from` it gives some of them in place of the board's.
-    A lane type has the same shape (ADR 0024, D3), with the two keys that are a lane's only: `branch` and `wake`."""
+    where it goes: its path among the board's states, in their order, and the `from` it gives some of them in place of the board's."""
 
     id: str
     label: str
     artifacts: tuple[ArtifactType, ...] = ()
     decisions: tuple[Decision, ...] = ()
     journal: tuple[JournalKind, ...] = ()
-    orchestrator: Post | None = None  # the post of its cards' orchestrators (a lane type's: its Lane Master's); None: none
+    orchestrator: Post | None = None  # the post of its cards' orchestrators; None: none
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
-    branch: str = ""  # a lane type's: the prefix of its lanes' branch (`<branch>/<id>`); empty for a card type
-    wake: tuple[str, ...] = ()  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
     def artifact(self, id: str) -> ArtifactType | None:
         return next((a for a in self.artifacts if a.id == id), None)
@@ -304,7 +283,7 @@ OFF = CardType("", "hors type")  # the type of a card whose board no longer decl
 
 @dataclass(frozen=True)
 class Waiting:
-    """A line of a card's journal that waits for its answer (ADR 0024, D13): the line, its kind, and the kinds that answer it."""
+    """A line of a card's journal that waits for its answer: the line, its kind, and the kinds that answer it."""
 
     line: Line
     kind: JournalKind
@@ -355,7 +334,7 @@ class Doing:
 class Activity:
     """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
     failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never). `doing` weighs a
-    card by them: the weighing is the board's, not its cycle's (ADR 0024, D14)."""
+    card by them: the weighing is the board's, not its cycle's."""
 
     first: str = AWAITS
     late: int = 0
@@ -419,7 +398,7 @@ def activity(
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `paused` when the Director
     put it aside (ADR 0059), whatever it awaits; then `asks` (a waiting line the
-    Director may answer: ADR 0024, D13), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
+    Director may answer), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
     card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
     (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below
     its own has a message waiting (`sub_waiting`); `unstarted` when its type gives it an orchestrator it does not have; `idle` when its
@@ -492,10 +471,6 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
         case Decided(decision=x):
             dx = t.decision(x)
             return dx is None or green(dx, f)
-        case AllCards(states=ss):
-            return all(c in ss for c in f.cards)
-        case AllLanes(states=ss):
-            return all(c in ss for c in f.lanes)
         case Demanded():
             return not lacking(t, f, to)
 

@@ -1,12 +1,11 @@
-# Un board de livraison à releases (ADR 0024) : des cartes « à la self » (cadrage, construction, démo, validation, PR), groupées en
-# lanes, une release ou une feature qui atterrit dans une release, chacune menée par son orchestrateur. Le Directeur garde le
-# périmètre, les verdicts et la fusion sur le tronc. La clé `answers` (une question qui attend sa réponse) vaut pour les cartes et
-# pour les lanes (ADR 0024, D13). Un test lit le fichier tout entier ; la brique Lane, elle, arrive avec les tickets suivants.
+# Un board de livraison (ADR 0021) : des cartes « à la self » (cadrage, construction, démo, validation, PR), chacune menée par son
+# orchestrateur. Le Directeur garde le périmètre, les verdicts et la fusion sur le tronc. La clé `answers` (une question qui attend sa
+# réponse) vaut pour les types de carte. Un test lit le fichier tout entier.
 [board]
 name = "Livraison"
-description = "Des cartes qui deviennent des PR, groupées en releases qui atterrissent d'un bloc sur le tronc."
+description = "Des cartes qui deviennent des PR, fusionnées sur le tronc par le Directeur."
 
-# Les états d'une carte. « Intégrée » : fusionnée dans la branche de sa lane ; « Livrée » : sur le tronc.
+# Les états d'une carte. « Livrée » : sur le tronc.
 [[states]]
 id = "framing"
 label = "Cadrage"
@@ -30,19 +29,14 @@ from = ["validation"]
 when = { decision = "validation" }
 
 [[states]]
-id = "integrated"
-label = "Intégrée"
-from = ["landing"]
-
-[[states]]
 id = "delivered"
 label = "Livrée"
-from = ["landing", "integrated"]
+from = ["landing"]
 
 [[states]]
 id = "closed"
 label = "Fermée"
-from = ["framing", "build", "validation", "landing", "integrated"]
+from = ["framing", "build", "validation", "landing"]
 
 [[columns]]
 id = "frame"
@@ -57,7 +51,7 @@ states = ["build", "validation"]
 [[columns]]
 id = "ship"
 label = "Livraison"
-states = ["landing", "integrated", "delivered", "closed"]
+states = ["landing", "delivered", "closed"]
 
 # Une idée : cadrée et validée par le Directeur.
 [[types]]
@@ -111,190 +105,11 @@ Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionné
 1. Cadrage. Écris le cadrage dans un fichier (le problème, le changement proposé, ce qui montrera qu'il est fait) et dépose-le
    (artefact `framing`) : le Directeur prend le « Verdict de cadrage ». Sur « Go », passe la carte en `build` ; sur « Réviser le
    cadrage », lis sa note et redépose ; sur « Abandonner », passe-la en `closed`.
-2. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Si ta carte est dans une lane (on te le dit
-   quand elle y entre ; `debussy lane list --card <n>`), ta branche part de celle de la lane. Délègue ce qui peut l'être à des
-   sessions : tu es réveillé quand l'une d'elles finit un run. Termine ton propre run en attendant.
+2. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des sessions :
+   tu es réveillé quand l'une d'elles finit un run. Termine ton propre run en attendant.
 3. Démo. Dépose un GIF ou des captures (artefact `demo`) et passe la carte en `validation` : le Directeur prend la « Validation ».
    Sur « Corriger », ramène-la en `build`, corrige, redépose une démo et repasse en `validation`.
    Une question au Directeur s'écrit au journal de la carte (`debussy card write --kind question`) ; sa réponse te réveille.
-4. Validée, passe-la en `landing` et ouvre la PR. Hors lane, elle vise la branche par défaut du dépôt et le Directeur la fusionne à
-   la main : fusionnée, passe la carte en `delivered`. Dans une lane, elle vise la branche de la lane et c'est l'orchestrateur de la
-   lane qui la fusionne : quand il te le dit, passe la carte en `integrated` ; quand il te dit que la lane a atterri, en `delivered`.
-5. Si ta carte quitte sa lane, ta PR vise de nouveau la branche par défaut du dépôt.
-"""
-
-# Un lot de release : né du scope d'une lane, que le Directeur a validé ; pas de cadrage à part.
-[[types]]
-id = "lot"
-orchestrator = "orchestrateur-lot"
-label = "Lot de release"
-
-[[types.artifacts]]
-id = "demo"
-label = "La démo (GIF, captures)"
-
-[[types.decisions]]
-id = "validation"
-label = "Validation"
-on = ["demo"]
-options = [
-  { id = "ok", label = "Validé", green = true },
-  { id = "fix", label = "Corriger", note = true },
-]
-
-[[types.journal]]
-id = "question"
-label = "Question au Directeur"
-by = "session"
-
-[[types.journal]]
-id = "answer"
-label = "Réponse du Directeur"
-by = "director"
-answers = "question"
-
-[agents.orchestrateur-lot]
-function = "orchestrator"
-instructions = """
-Tu es l'orchestrateur de cette carte, née du scope d'une lane que le Directeur a validé : elle n'a pas de cadrage à part.
-
-1. Passe-la en `build` dès ton premier run. Ta branche part de celle de sa lane (`debussy lane list --card <n>`), nommée d'après la
-   carte. Délègue ce qui peut l'être à des sessions : tu es réveillé quand l'une d'elles finit un run.
-2. Démo. Dépose un GIF ou des captures (artefact `demo`) et passe la carte en `validation` : le Directeur prend la « Validation ».
-   Sur « Corriger », ramène-la en `build`, corrige, redépose une démo et repasse en `validation`.
-3. Validée, passe-la en `landing` et ouvre la PR vers la branche de sa lane : l'orchestrateur de la lane la fusionne ; quand il te
-   le dit, passe la carte en `integrated` ; quand il te dit que la lane a atterri, en `delivered`.
-4. Si ta carte quitte sa lane, ta PR vise la branche par défaut du dépôt, et le Directeur la fusionne à la main.
-"""
-
-# Les lanes du board : une release vise le tronc, une feature vise une release.
-[[lanes.states]]
-id = "scope"
-label = "Scope"
-
-[[lanes.states]]
-id = "building"
-label = "En construction"
-from = ["scope"]
-when = { decision = "scope" }
-
-[[lanes.states]]
-id = "ready"
-label = "Prête"
-from = ["building"]
-when = [{ cards = ["integrated", "closed"] }, { lanes = "landed" }]
-
-[[lanes.states]]
-id = "landed"
-label = "Atterrie"
-from = ["ready"]
-when = [{ decision = "landing" }, { decision = "merge" }]
-
-[[lanes.types]]
-id = "release"
-label = "Release"
-branch = "release"
-wake = ["landing", "closed"]
-orchestrator = "orchestrateur-release"
-
-[[lanes.types.artifacts]]
-id = "scope"
-label = "Le scope (directions et cartes)"
-
-[[lanes.types.artifacts]]
-id = "pr"
-label = "La PR vers le tronc, ses notes et sa CI"
-
-[[lanes.types.decisions]]
-id = "scope"
-label = "Validation du scope"
-on = ["scope"]
-options = [
-  { id = "go", label = "Go", green = true },
-  { id = "revise", label = "Réviser", note = true },
-]
-
-[[lanes.types.decisions]]
-id = "landing"
-label = "Atterrissage sur le tronc"
-on = ["pr"]
-options = [
-  { id = "merged", label = "Fusionnée", green = true },
-  { id = "fix", label = "Corriger", note = true },
-]
-
-[[lanes.types.journal]]
-id = "question"
-label = "Question au Directeur"
-by = "session"
-
-[[lanes.types.journal]]
-id = "answer"
-label = "Réponse du Directeur"
-by = "director"
-answers = "question"
-
-[[lanes.types.journal]]
-id = "merge"
-label = "Fusion dans la branche"
-by = "session"
-
-
-[[lanes.types]]
-id = "feature"
-label = "Feature"
-wake = ["landing", "closed"]
-orchestrator = "orchestrateur-feature"
-
-[[lanes.types.artifacts]]
-id = "demo"
-label = "La feature assemblée (démo)"
-
-[[lanes.types.decisions]]
-id = "merge"
-label = "Intégrer dans la release"
-on = ["demo"]
-options = [
-  { id = "go", label = "Intégrer", green = true },
-  { id = "fix", label = "Corriger", note = true },
-]
-
-[[lanes.types.journal]]
-id = "merge"
-label = "Fusion dans la branche"
-by = "session"
-
-[agents.orchestrateur-release]
-function = "lane-master"
-instructions = """
-Tu fais avancer cette release jusqu'au tronc, sans jamais décider à la place du Directeur.
-
-1. Dès ton premier run, coupe sa branche depuis sa destination (le tronc) et pousse-la.
-2. Scope. Propose ses cartes (`debussy lane propose` : une carte du board, ou une carte à créer, de type `lot`) et dépose le scope
-   (artefact `scope` : les directions et les cartes). La « Validation du scope » est au Directeur ; sur « Réviser », lis sa note,
-   propose ce qui manque et redépose le scope.
-3. Sur « Go », passe la lane en `building`. Chaque carte avance par son orchestrateur ; tu es réveillé quand l'une est validée (elle
-   passe en `landing`, sa PR vise la branche de la lane) : fusionne-la, écris la fusion au journal (genre `merge` : la carte et le
-   commit), dis-le à son orchestrateur (`debussy card tell`). Un conflit : une session le résout, tu relis avant de fusionner.
-4. Une question au Directeur s'écrit au journal de la lane (genre `question`) ; sa réponse te réveille.
-5. Une carte qui quitte la lane après y avoir été fusionnée : retire son travail de la branche (un revert) et écris-le au journal.
-6. Quand toutes les cartes sont intégrées ou fermées et que les features qui visent la release ont atterri, passe la lane en `ready`,
-   ouvre la PR de sa branche vers le tronc et dépose-la (artefact `pr` : le lien, les notes de la release, la CI de la branche).
-   Le Directeur la relit et la fusionne à la main, puis décide « Fusionnée ». Passe alors la lane en `landed`, dis aux orchestrateurs
-   de ses cartes et de celles des features atterries de les passer en `delivered`, range tes branches et tes sessions, et dis au
-   Directeur que la lane peut être archivée.
-"""
-
-[agents.orchestrateur-feature]
-function = "lane-master"
-instructions = """
-Tu fais avancer cette feature jusqu'à la branche de sa destination, une release, sans jamais décider à la place du Directeur.
-
-1. Dès ton premier run, coupe sa branche depuis celle de sa destination et pousse-la.
-2. Propose ses cartes (`debussy lane propose`), puis passe la lane en `building`.
-3. Fusionne dans ta branche chaque carte validée, écris la fusion au journal (genre `merge`) et dis-le à son orchestrateur.
-4. Quand toutes sont intégrées ou fermées, passe la lane en `ready` et dépose la démo de la feature assemblée (artefact `demo`) :
-   « Intégrer dans la release » est au Directeur. Sur « Corriger », lis sa note, corrige, redépose.
-5. Sur « Intégrer », fusionne ta branche dans celle de ta destination, passe la lane en `landed` et dis-le à l'orchestrateur de la
-   release (`debussy lane tell --id <destination>`).
+4. Validée, passe-la en `landing` et ouvre la PR. Elle vise la branche par défaut du dépôt et le Directeur la fusionne à la main :
+   fusionnée, passe la carte en `delivered`.
 """

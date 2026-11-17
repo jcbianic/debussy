@@ -29,7 +29,7 @@ test("the button asks for the state chosen, and only for a chosen one; the menu 
 });
 
 test("the attributes go to the menu, so that a page can name it", async () => {
-  const { find } = await mount(Moves, { moves, busy: false, "data-test": "lane-move" });
-  assert.equal(find("select")!.getAttribute("data-test"), "lane-move");
+  const { find } = await mount(Moves, { moves, busy: false, "data-test": "card-move" });
+  assert.equal(find("select")!.getAttribute("data-test"), "card-move");
   assert.equal(find("form")!.getAttribute("data-test"), null);
 });

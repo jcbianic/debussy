@@ -23,7 +23,7 @@ sous-session qui réveille son owner la font encore tourner ; la carte reste « 
 garantit : *Card* ne démarre ni ne réveille rien. Un test nomme cette limite pour qu'elle ne passe pas pour un oubli.
 
 **D4. Ce qui s'écrit pendant la pause est gardé, puis dit une fois.** Un verbe d'écriture (décision, réponse, commentaire, revue,
-ligne de journal, demande, renommage, message du Directeur, message d'une lane) est écrit au journal comme d'habitude, mais n'est
+ligne de journal, demande, renommage, message du Directeur) est écrit au journal comme d'habitude, mais n'est
 pas dit : son texte est gardé dans la ligne de la carte. À la reprise, l'orchestrateur reçoit **un seul message** qui les regroupe,
 dans l'ordre ; une seconde reprise ne redit rien. Un message du Directeur à une carte en pause répond `held`. Il est refusé
 (`PAUSED`) s'il porte des fichiers, ou si l'orchestrateur de la carte n'est pas encore né : il n'y a rien pour le garder.

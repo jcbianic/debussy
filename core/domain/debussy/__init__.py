@@ -11,7 +11,6 @@
     cycle/     the module Cycle, beside Agent (ADR 0065; a module, not a brick: it names none): a board's rules, in its file's words
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
-    lane/      the Lane brick, above Card: a body of work on a board that lands as one, its type, its destination, its branch (ADR 0024); `Lanes`
     instance/  what Debussy does for the instance (ADR 0015; a module, not a brick: no table): its files, sessions; `Keeper`
     runtime/   the Debussy that runs for the instance on this host (ADR 0064; a module: it names none): its versions, its cycle; `Runtime`
     account/   the Account brick, beside Board: the Claude Code account the sessions run under, its quota (ADR 0020); `Accounts`

@@ -1,4 +1,4 @@
-"""definition: what a board's file declares, read whole (`Definition`), pure: the cycle of its cards and the cycle of its lanes (the module
+"""definition: what a board's file declares, read whole (`Definition`), pure: the cycle of its cards (the module
 Cycle's `Cycle`), its columns, how it weighs its cards' activity, the agents it declares, its routines (`Routine`, ADR 0041), its presets,
 its test steps and its repositories. `changed` says what a new definition did to a board's states. The file is read into it by
 `grammar.parse`."""
@@ -82,8 +82,7 @@ class Repository:
 class Definition:
     """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
     states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
-    gives none), how it weighs its cards' `activity` (the board's, not a cycle's: ADR 0024, D14) and the cycle of its `lanes` (empty when
-    the file has no `lanes`: the board opens none)."""
+    gives none), how it weighs its cards' `activity` (the board's, not a cycle's)."""
 
     name: str
     cards: Cycle
@@ -97,7 +96,6 @@ class Definition:
     activity: Activity = field(default_factory=Activity)
     agents: tuple[tuple[str, dict[str, Any]], ...] = ()  # the agents it declares for its assignments, as their tables say them: read as
     # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
-    lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
     presets: tuple[Preset, ...] = ()  # the named sets of settings of its pace the Director applies (ADR 0054)
     watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
@@ -128,7 +126,6 @@ class Definition:
         found = [("Board Master", self.master)] if self.master else []
         found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
         found += [(self.cards.post(t), t.orchestrator) for t in self.cards.types if t.orchestrator]
-        found += [(self.lanes.post(t), t.orchestrator) for t in self.lanes.types if t.orchestrator]
         found += [("Task Master", self.watch.master)] if self.watch else []
         return found
 

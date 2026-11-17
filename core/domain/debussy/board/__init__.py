@@ -1,6 +1,6 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
-kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0056), its look (an icon and a colour,
+kinds, an orchestrator), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0056), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for the **clone** of each of its repositories, its folder
@@ -34,10 +34,10 @@ another brick, an extension):
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
     rules = boards.rules("livraison")            # what is its own, its active definition read once (`Rules`): its name, its icon, its routines
     rules.cards.orchestration("idea"); rules.cards.stage("review"); rules.cards.watch()    # (`Posts`) what its posts give: an orchestrator,
-                                                 # a stage master, a task master, each an agent drawn and its brief; `rules.lanes` for its lanes
+                                                 # a stage master, a task master, each an agent drawn and its brief
     rules.routines                               # (`RoutineView`) the routines it declares: every, type, title, brief, when quota and places
     cycles = boards.cycles("livraison")          # (`debussy.cycle.Cycles`) its cycles, read the same way: the module Cycle's judgement of its
-                                                 # cards and its lanes, what `build.py` hands Card and Lane as `cycle_for` (ADR 0065, D10)
+                                                 # cards, what `build.py` hands Card as `cycle_for` (ADR 0065, D10)
     boards.workflow("livraison")                 # (`WorkflowText`) its states, whence each is entered, what it takes, its card types, in words
     boards.card_type("livraison", "idea")        # (`CardTypeText`) one card type in words ("" the first): artifacts, decisions, journal; both
                                                  # from the active definition alone, what an orchestrator is sent to read, not told
@@ -53,7 +53,7 @@ another brick, an extension):
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
-    FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator, lane-master), the words of
+    FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Agent: it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
@@ -160,12 +160,12 @@ def wire(
     settings: Settings,
     assignments: Assignments,
     *,
-    held: Callable[[str], tuple[int, int]] = lambda id: (0, 0),
-    purge: Callable[[str], None] = lambda id: None,
+    held: Callable[[str], int] = lambda id: 0,
+    purge: Callable[[str], int] = lambda id: 0,
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited. `held` and `purge`: what goes with a board that is deleted, its cards and its lanes, which Board names neither of: how many
+    edited. `held` and `purge`: what goes with a board that is deleted, its cards, which Board does not name: how many
     there are, and how they go (the composition root's)."""
     inst = settings.instance
     if inst is None:

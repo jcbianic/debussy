@@ -29,7 +29,7 @@ Seule (`card demand`, `POST /cards/{id}/demand`), elle sert aussi à demander ap
 **D4. Le board gagne une forme de condition : `{ demanded = true }`.** Elle tient quand chaque type **obligatoire** demandé
 **pour l'état qu'on entre** a un dépôt **postérieur à la demande** (un vieux dépôt ne répond pas à une nouvelle demande), et quand
 rien n'a été demandé pour cet état. Le **facultatif ne bloque jamais**. La condition vaut pour l'état qu'on entre : `holds` reçoit
-l'état visé. Forme de carte seulement (refusée dans un état de lane). Une demande ne vise qu'un état qui porte cette condition : sinon elle ne
+l'état visé. Forme de carte seulement. Une demande ne vise qu'un état qui porte cette condition : sinon elle ne
 serait jamais appliquée, et elle est refusée (`invalid`).
 
 **D5. Elle s'ajoute, elle ne remplace pas.** Toutes les conditions d'un état tiennent. La règle statique du board (« le cadrage est
@@ -59,8 +59,7 @@ console (tranche suivante) offre le sélecteur à la création, dans le formulai
 
 ## Amendement (2026-11-11, carte 17) : ce qu'un état laisse demander
 
-**D4 amendée.** Un état déclare les types d'artefact qu'on peut y demander : `demandable = ["demo", …]` (`[[states]]`, une carte seulement, jamais
-une lane). Sans `demandable`, on n'y demande **rien** : plus de repli sur « tous les types du type de carte ». Déclarer `demandable`
+**D4 amendée.** Un état déclare les types d'artefact qu'on peut y demander : `demandable = ["demo", …]` (`[[states]]`, une carte seulement). Sans `demandable`, on n'y demande **rien** : plus de repli sur « tous les types du type de carte ». Déclarer `demandable`
 fait appliquer les demandes : la grammaire ajoute `{ demanded = true }` aux `when` de l'état s'il n'y est pas (écrit à la main, il reste
 accepté, sans doublon). Chaque id est un type d'artefact que le board déclare, une fois. `Cycle.demand` refuse (`invalid`, `DEMAND`) un type
 hors `demandable` de l'étape visée, et `ask_steps` ne garde que les étapes qui en déclarent. Les vues le disent (`StateView.demandable`,

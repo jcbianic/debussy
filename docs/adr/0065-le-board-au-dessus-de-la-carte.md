@@ -5,8 +5,7 @@ profond : son cœur, le règlement, est profond, mais il est entouré d'une cour
 GitHub pour le compte de Card, une question d'activité à neuf paramètres). Suit l'extraction du journal (ADR 0062) et celle de git
 (ADR 0063), qui la préparent. Renverse l'ordre de Card et de Board (ADR 0016) ; amende les ADR 0017, 0021, 0022, 0023, 0029, 0030,
 0034, 0036, 0040, 0046, 0056, 0059, 0062 (D7) et 0063 (D3) ; reprend une option qu'il écartait d'abord, l'objet de transition, comme
-étape (D10). Les lanes (ADR 0024) restent hors de
-cette décision : le concept sera retravaillé à part.
+étape (D10).
 
 ## Le contexte
 
@@ -53,8 +52,7 @@ ne la prend jamais ; le `by` d'une décision disparaît (dans les fichiers du d�
 un commentaire) ; il n'écrit pas de note au journal d'un board. Le geste « déplacer une carte » quitte la console.
 
 **D7. Le journal du board rejoint le module Journal.** Le module existe (ADR 0062) et tient déjà celui des cartes ; son D7 attendait
-un besoin pour le board : le voici, le board ne gère pas son journal, il en a un (`board:<id>`, état vide). La lane suivra à la refonte
-de son concept, l'instance quand elle aura des lignes à elle.
+un besoin pour le board : le voici, le board ne gère pas son journal, il en a un (`board:<id>`, état vide). L'instance suivra quand elle aura des lignes à elle.
 
 **D8. Board ne nomme plus le module Git.** Le diff est déjà au module Git (ADR 0063). Ce que Board y lisait encore le quitte : l'état
 d'une pull request est celui d'un lien de carte, que Card lit au module Git ; l'armement depuis une issue (ADR 0029) crée une carte
@@ -69,7 +67,7 @@ board ; son Board Master écrit son fichier, le tient, et agit sur le board dans
 **D10. Le règlement est un module, Cycle, sous Card.** Les états d'un cycle, leur ordre, leurs colonnes, les états de fin et leur
 issue, les chemins des types, les conditions et leur jugement, la pondération de l'activité : un module pur du domaine
 (`debussy.cycle`), comme Artefact et Journal, qui ne nomme aucune brique ; ses mots sont ceux du fichier d'un board. Board le lit dans
-son fichier (la grammaire reste à Board), et la lane, dont le cycle a la même grammaire, le partage. Il sert la transition : tant que
+son fichier (la grammaire reste à Board). Il sert la transition : tant que
 Card juge encore, elle lit le cycle de son board par une fonction que `build.py` lui passe (`cycle_for(board)`, comme `terms_for`
 pour la Queue), sans nommer Board ; c'est ce qui permet de renverser l'ordre (D1) avant que la carte soit libre (D2). Nommé Cycle et
 non State : un **état** est le mot où se trouve une carte ; le module tient l'ensemble des états et ce qu'il faut pour aller de l'un
@@ -83,7 +81,7 @@ Chaque tranche est une pull request à part, sous les 800 lignes, contre `next`.
 2. **D8, et Session (D5)** : Board ne nomme plus ni le module Git ni Session.
 3. **D9** : un seul agent par board ; l'Instance Master initie un board.
 4. **D6** : le Directeur décide (le `by` d'une décision retiré, la restriction injectée au rôle, le geste « déplacer » retiré).
-5. **D10** : le module Cycle extrait de Board ; Card et Lane le lisent par `build.py`.
+5. **D10** : le module Cycle extrait de Board ; Card le lit par `build.py`.
 6. **D1** : le renversement, Card ne nomme plus Board ; les contrats d'import suivent.
 7. **D5** : la passe de Card passe à Board, le contrôle aérien.
 8. **D2, D3, D4** : la carte libre, jugée après coup ; l'égarée et son agent.
@@ -92,8 +90,6 @@ Les tranches 1 à 5 sont indépendantes ; 6 suit 5, 7 suit 6, 8 suit 7.
 
 ## Ce qui reste ouvert
 
-- **Les lanes.** Lane est au-dessus de Card et demande aujourd'hui ses règles à Board ; elle le reste le temps de la refonte de son
-  concept.
 - **La forme d'un dépôt.** Card vérifie aujourd'hui un dépôt selon la forme que le type de carte déclare (un questionnaire, des
   captures, un prototype : ADR 0060). Une carte qui ne lit pas son board ne la connaît plus : qui dépose la dit, et le board juge
   après coup un dépôt d'un type qu'il ne déclare pas, ou pas sous cette forme ?

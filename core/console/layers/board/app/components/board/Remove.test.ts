@@ -4,7 +4,7 @@ import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import Remove from "./Remove.vue";
 
-const props = { board: { id: "flux", name: "Flux" }, removal: { board: "flux", name: "Flux", cards: 3, lanes: 1 }, busy: false, error: "", open: true, typed: "" };
+const props = { board: { id: "flux", name: "Flux" }, removal: { board: "flux", name: "Flux", cards: 3 }, busy: false, error: "", open: true, typed: "" };
 
 test("the component is the confirmation alone: the page's buttons open it, it draws none of its own", async () => {
   const { find } = await mount(Remove, { ...props, open: false });
@@ -13,7 +13,7 @@ test("the component is the confirmation alone: the page's buttons open it, it dr
 
 test("the confirmation says what goes and stays disabled until the name is typed exactly", async () => {
   const { find, set, emitted } = await mount(Remove, props);
-  assert.match(find("[data-test=board-remove-says]")!.textContent!, /3 cartes et 1 lane/);
+  assert.match(find("[data-test=board-remove-says]")!.textContent!, /3 cartes/);
   const confirm = find("[data-test=board-remove-confirm]") as HTMLButtonElement;
   assert.equal(confirm.disabled, true);
   for (const typed of ["flux", "Flux ", "Flu"]) { await set({ typed }); assert.equal(confirm.disabled, true, typed); }
