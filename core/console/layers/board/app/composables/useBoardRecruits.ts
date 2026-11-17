@@ -1,4 +1,4 @@
-// The recruits of a board, and the panel that converses with one: the agents that hold its posts (read once: their files are read, and
+// The recruits of a board, how one more is recruited (a list of the agents it could recruit, a second step to choose the post), and the panel that converses with one: the agents that hold its posts (read once: their files are read, and
 // again only when its definition changes), and, for the one whose panel is open, its conversations as the Agent brick says them (ADR 0050),
 // each an assignment: the one shown, a new one begun, the read and the trace of the one shown through the Session brick's routes, the chat
 // built from both by the Session layer's own rule (`buildChat`). Read while the panel is open only. The same panel as the agent's page
@@ -10,6 +10,27 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
     default: () => [], watch: [() => toValue(changed)],
   });
   const recruits = recruited.data;
+
+  // Recruiting (card 3): the list of the agents the board could recruit, read each time it is opened, and for one that fits several posts,
+  // the second step that asks which. A recruitment edits the board's file, then the recruits are read again and the new one is marked.
+  const adding = ref(false);
+  const options = ref<BoardRecruitable[]>([]);
+  const step = ref<BoardRecruitable | null>(null);   // the agent whose post is being chosen
+  const added = ref("");   // the agent recruited last
+  const recruiting = useAct();
+  const toggle = async () => {
+    adding.value = !adding.value; step.value = null;
+    if (adding.value) await recruiting.run(async () => { options.value = await api.recruitable(toValue(board)); });
+  };
+  const recruit = async (who: BoardRecruitable, post: string): Promise<boolean> => {
+    if (!(await recruiting.run(() => api.recruitInto(toValue(board), who.agent, post)))) return false;
+    adding.value = false; step.value = null; added.value = who.agent;
+    await recruited.refresh();
+    return true;
+  };
+  /** Choose an agent: it enters its only post at once, or the second step asks which of its posts. */
+  const choose = async (who: BoardRecruitable) => { if (who.posts.length > 1) step.value = who; else await recruit(who, who.posts[0] ?? ""); };
+  const back = () => { step.value = null; };
 
   const agent = ref("");   // the recruit whose panel is open; "": none
   const open = computed({ get: () => !!agent.value, set: (v: boolean) => { if (!v) agent.value = ""; } });
@@ -50,5 +71,5 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
     await read.refresh();
     return true;
   };
-  return { recruits, ready: recruited.then(() => undefined), open, agent, title, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
+  return { recruits, adding, options, step, added, recruiting, toggle, choose, recruit, back, ready: recruited.then(() => undefined), open, agent, title, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
 }

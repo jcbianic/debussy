@@ -83,3 +83,44 @@ test("a run that ended before the conversation was first read still has its trac
   assert.ok(gateway.to("GET /api/sessions/s1/trace").length >= 2, "the trace was read before the run's end only, and never again");
   await unmount();
 });
+
+const option = (agent: string, posts: string[]) => ({ agent, agent_name: agent.toUpperCase(), function: "stage-master", function_name: "Stage Master", posts, has_face: false });
+
+test("the + reads the agents the board could recruit; one that fits a single post is recruited at once and the recruits are read again", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
+  gateway.on("GET /api/boards/flux/recruitable", [option("farrenc", ["Stage Master"])]);
+  gateway.on("POST /api/boards/flux/recruits", { id: "flux" });
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  await result.ready;
+  await result.toggle();
+  assert.equal(result.adding.value, true);
+  assert.deepEqual(result.options.value.map((o) => o.agent), ["farrenc"]);
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), recruit("farrenc")]);
+  await result.choose(result.options.value[0]!);
+  assert.deepEqual(gateway.to("POST /api/boards/flux/recruits")[0]!.body, { agent: "farrenc", post: "Stage Master" });
+  assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel", "farrenc"]);
+  assert.equal(result.adding.value, false);
+  assert.equal(result.added.value, "farrenc");
+  await unmount();
+});
+
+test("an agent that fits several posts waits for the choice of one; a refusal is kept and nothing changes", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
+  gateway.on("GET /api/boards/flux/recruitable", [option("chopin", ["A", "B"])]);
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  await result.ready;
+  await result.toggle();
+  await result.choose(result.options.value[0]!);
+  assert.equal(result.step.value?.agent, "chopin");
+  assert.equal(gateway.to("POST /api/boards/flux/recruits").length, 0);
+  result.back();
+  assert.equal(result.step.value, null);
+  await result.choose(result.options.value[0]!);
+  gateway.on("POST /api/boards/flux/recruits", () => { throw gateway.failure(409, "déjà recruté"); });
+  assert.equal(await result.recruit(result.step.value!, "B"), false);
+  assert.ok(result.recruiting.failure.value);
+  assert.equal(result.adding.value, true);
+  await result.toggle();   // the + again closes it
+  assert.equal(result.adding.value, false);
+  await unmount();
+});

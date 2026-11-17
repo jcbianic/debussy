@@ -3226,6 +3226,35 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   await page.keyboard.press("Escape");
 });
 
+test("the + of a board's recruits lists the agents it could recruit; one that fits two posts is asked which, then enters the file and the rail", async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  for (const [id, name] of [["dukas", "DUKAS"], ["vivaldi", "VIVALDI"]]) {
+    writeFileSync(join(instance, "agents", `${id}.toml`), `function = "stage-master"\n[persona]\nname = "${name}"\n`);
+  }
+  const file = join(instance, "boards", "renfort.toml");
+  writeFileSync(file, '[board]\nname = "Renfort"\nmaster = false\n[[states]]\nid = "todo"\nmaster = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nmaster = "dukas"\n[[types]]\nid = "carte"\n');
+  for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/renfort`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
+  await page.goto(`${BASE}/boards/renfort`);
+  await hydrated();
+  const rows = page.locator("[data-test=board-recruit]");
+  await rows.first().waitFor();
+  const before = await rows.count();
+  await page.locator("[data-test=board-recruit-add]").click();
+  const options = page.locator("[data-test=board-recruit-option]");
+  await options.first().waitFor();
+  assert.ok(!(await options.allInnerTexts()).some((t) => t.includes("DUKAS")));   // dukas holds a post already
+  await options.filter({ hasText: "VIVALDI" }).click();
+  const posts = page.locator("[data-test=board-recruit-post]");
+  assert.equal(await posts.count(), 2);   // two stage masters' posts: the second step asks which
+  await posts.nth(1).click();
+  await page.locator("[data-test=board-recruit]", { hasText: "VIVALDI" }).waitFor();
+  assert.equal(await rows.count(), before + 1);
+  assert.equal(await page.locator("[data-test=board-recruit-pick]").count(), 0);
+  const text = readFileSync(file, "utf8");
+  assert.match(text, /master = "dukas" {2}# le premier/);   // the other post and its comment are as they were
+  assert.match(text, /master = \["dukas", "vivaldi"\]/);
+});
+
 test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
   const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
   try {
