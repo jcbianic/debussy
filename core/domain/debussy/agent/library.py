@@ -7,7 +7,8 @@ the Director's act) and no other: its session runs with an assembled plugin of t
     .add(ref, caller)               a library plugged in: the Director's; its skills read; refused when it holds none, or is plugged already
     .remove(ref, caller)            a library unplugged
     .update(ref, caller)            the Git libraries brought up to date (one, or each when `ref` is empty)
-    .catalogue()                    each skill the libraries hold, by name, the first source to hold it winning (`LibrarySkill`)
+    .catalogue(id)                  each skill the libraries hold, by name, the first source to hold it winning (`LibrarySkill`), those of
+                                    the agent `id` marked installed
     .show(name)                     a skill to read: its `SKILL.md`, its files (`SkillDetail`)
     .installed(id)                  the skills an agent's file installs
     .install(id, names, caller)     skills installed on an agent, written in its file (the Director's); refused, saying so, for a name
@@ -139,9 +140,16 @@ class Library:
 
     # ------------------------------------------------------------------------------------------------------------------ catalogue
 
-    def catalogue(self) -> builtins.list[LibrarySkill]:
+    def catalogue(self, id: str = "") -> builtins.list[LibrarySkill]:
+        """The catalogue; with the id of an agent, which of its skills that agent has installed."""
+        have = self.installed(id) if id else []
         return [
-            LibrarySkill(name=n, description=front_matter((f / SKILL).read_text(errors="replace")).get("description", ""), source=s)
+            LibrarySkill(
+                name=n,
+                description=front_matter((f / SKILL).read_text(errors="replace")).get("description", ""),
+                source=s,
+                installed=n in have,
+            )
             for n, (s, f) in sorted(self._skills().items())
         ]
 
