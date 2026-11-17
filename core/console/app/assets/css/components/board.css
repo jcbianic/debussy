@@ -12,7 +12,7 @@
 .board-description[data-line] { display: flex; align-items: baseline; gap: 10px; max-width: none; margin: 0; }
 .board-description[data-line] .board-description__text { flex: 1 1 auto; min-width: 0; -webkit-line-clamp: 1; }
 .board-description[data-line] .board-description__text[data-open] { -webkit-line-clamp: unset; }
-.board-description__toggle { padding: 0; border: 0; background: none; color: var(--sk-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.board-description__toggle { flex: none; padding: 0; white-space: nowrap; border: 0; background: none; color: var(--sk-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .board-description__toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-open { margin-left: 10px; vertical-align: middle; font-size: 13px; }
 
