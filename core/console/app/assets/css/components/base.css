@@ -107,6 +107,7 @@
 .bubble[data-side="other"] { align-self: flex-start; max-width: min(80ch, 100%); background: color-mix(in oklab, var(--sk-warn) 16%, var(--sk-raised)); border: var(--sk-stroke) solid color-mix(in oklab, var(--sk-warn) 45%, var(--sk-line)); border-left: 5px solid var(--sk-warn); border-top-left-radius: 4px; }
 .bubble[data-wait] { background: none; color: var(--sk-ink); border: 1.5px dashed var(--sk-accent); }
 .bubble[data-tone="bad"] { border-color: color-mix(in oklab, var(--sk-bad) 60%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 5%, var(--sk-raised)); }
+.bubble:has(> .bubble__copy) { padding-right: 34px; }
 .bubble__copy { position: absolute; top: 4px; right: 4px; padding: 3px; border: 0; border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink3); cursor: pointer; opacity: 0; }
 .bubble:hover > .bubble__copy, .bubble__copy:focus-visible { opacity: 1; }
 .bubble__copy:hover { color: var(--sk-ink); }
