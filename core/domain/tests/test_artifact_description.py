@@ -128,3 +128,13 @@ def test_card_show_carries_the_description_on_the_shelf_and_in_the_demands(world
     shelves = {t.type: t.description for g in d.groups for t in g.types}
     assert shelves.get("framing") == FRAMING and shelves.get("plain") == ""
     assert {x.type: x.description for x in d.demands} == {"framing": FRAMING, "plain": ""}
+
+
+def test_a_skill_is_the_recipe_of_a_type_read_from_its_file_and_told_under_its_artifact():
+    assert parse('skill = "demo"\n').artifacts[0].skill == "demo"
+    assert parse("").artifacts[0].skill == ""
+    assert "skill" in refused("skill = 3\n") or "mot" in refused("skill = 3\n")
+    board = BOARD.replace('description = "Une page."', 'description = "Une page."\nskill = "page"')
+    text = prompts.card_type(grammar.parse(board).cards.types[0])
+    assert "Une page.\n  Recette : charge le skill `page` avant de le produire et de le déposer" in text
+    assert "`plain` Sans mot\n- `proto`" in text  # a type with no skill says nothing of one
