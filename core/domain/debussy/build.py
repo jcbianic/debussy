@@ -171,7 +171,7 @@ def build(settings: Settings | None = None) -> Debussy:
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
     keeper = instance.wire(
-        s, sessions, assignments, here, queue_held=lambda: line.held(), extensions=lambda: extensions.report
+        s, sessions, assignments, here, boards=boards, queue_held=lambda: line.held(), extensions=lambda: extensions.report
     )  # the line is wired below
     cards = card.wire(
         ledger,

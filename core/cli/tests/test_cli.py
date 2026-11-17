@@ -5,6 +5,7 @@ import sys
 
 import pytest
 
+from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_version, read
@@ -13,6 +14,7 @@ from debussy.runtime import Cycle, UpdateCheck
 from debussy.session import Start, Tell
 from debussy_cli import common, stack, wiring
 from debussy_cli.checkout import said
+from debussy_cli.instance import reloaded
 
 # ---- tell
 
@@ -518,6 +520,22 @@ def test_instance_rename_writes_the_name_and_keeps_the_id(world, monkeypatch, tm
     assert 'name = "Conservatoire"' in (tmp_path / "demo" / "debussy.toml").read_text()
     same = verb(FakeStack(), "instance", "rename", "Démo")  # `verb` writes the definition afresh each time: its name is Démo
     assert same.exit_code == 3 and "SAME_NAME" in same.output
+
+
+def test_instance_reload_says_what_needs_no_restart_and_what_does(world, monkeypatch, tmp_path, verb, FakeStack):
+    env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))
+    r = verb(FakeStack(), "instance", "reload")
+    assert r.exit_code == 0 and "boards: registered" in r.output and "restart: not needed" in r.output
+    assert '"restart"' in verb(FakeStack(), "instance", "reload", "--json").output
+    waits = Reloaded.model_validate(
+        {
+            "restart": [{"field": "name", "running": "Démo", "defined": "Conservatoire"}],
+            "agents": [{"id": "a", "state": "invalid", "why": "x"}],
+        }
+    )
+    assert "agent a: invalid (x)" in reloaded(waits) and "restart needed for debussy.toml: name Démo -> Conservatoire" in reloaded(waits)
+    assert "does not read (BAD)" in reloaded(Reloaded(problem="BAD"))
 
 
 def test_a_second_start_is_refused_and_touches_nothing(tmp_path, start_cmd, FakeStack):
