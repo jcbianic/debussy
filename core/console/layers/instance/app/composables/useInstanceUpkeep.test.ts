@@ -33,7 +33,7 @@ test("a restart asked is followed: asked, going, down while the gateway is silen
   gateway.on("GET /api/instance/upkeep", upkeep("idle"));
   await tick(2000);
   assert.deepEqual(result.transition.value, { kind: "restart", phase: "back" });
-  assert.deepEqual(nuxt.refreshed, [["instance", "instance-update"]], "what runs is read again, once");
+  assert.deepEqual(nuxt.refreshed, [["instance", "instance-update", "instance-extensions"]], "what runs, and how the extensions loaded, is read again, once");
   await tick(2000);
   assert.equal(nuxt.refreshed.length, 1);
 

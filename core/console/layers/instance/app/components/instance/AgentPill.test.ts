@@ -1,0 +1,18 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import AgentPill from "./AgentPill.vue";
+
+const debussy = { id: "debussy", name: "Debussy", function: "Master de l'instance", has_face: false };
+
+test("the agent that manages the extensions is shown by its name and its post once it is known", async () => {
+  const { find } = await mount(AgentPill, { persona: debussy, post: "instance-master" });
+  assert.equal(find("[data-test=agent-name]")!.textContent, "Debussy");
+  assert.equal(find("[data-test=agent-post]")!.textContent, "instance-master");
+});
+
+test("before a first subject, only its post is known: its name is the post's", async () => {
+  const { find } = await mount(AgentPill, { persona: null, post: "instance-master" });
+  assert.equal(find("[data-test=agent-name]")!.textContent, "instance-master");
+  assert.equal(find("[data-test=agent-post]"), null);
+});

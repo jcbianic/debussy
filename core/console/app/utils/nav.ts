@@ -25,7 +25,7 @@ export interface Brand { name: string; logo: string | null; by: string }
  * value. */
 export type CrumbSpec = { label: string; to?: string } | { param: string; to?: string };
 /** A crumb as shown. */
-export interface Crumb { label: string; to?: string }
+export interface Crumb { label: string; to?: string; home?: true }
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -36,6 +36,14 @@ export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: P
     const label = "label" in s ? s.label : (names[value(s.param)] ?? value(s.param));
     return s.to ? { label, to: s.to.replace(/\[(\w+)\]/g, (_, name: string) => encodeURIComponent(value(name))) } : { label };
   });
+}
+
+/** The trail as the header shows it: each step starts with a capital (a board's id, `debussy`, reads `Debussy`; the rest of the word is left as it is),
+ * and every page but the home itself starts from the home (`home`: drawn as an icon, its label said to screen readers). */
+export function shapeCrumbs(crumbs: readonly Crumb[]): Crumb[] {
+  const cap = (c: Crumb): Crumb => ({ ...c, label: c.label.charAt(0).toLocaleUpperCase() + c.label.slice(1) });
+  if (!crumbs.length || (crumbs.length === 1 && !crumbs[0]!.to && crumbs[0]!.label === "Accueil")) return crumbs.map(cap);
+  return [{ label: "Accueil", to: "/", home: true }, ...crumbs.map(cap)];
 }
 
 /** The entry is the current page on its path and below it (at a segment's boundary), not on a mere prefix. */

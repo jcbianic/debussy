@@ -32,8 +32,13 @@ if TYPE_CHECKING:
     from debussy.runtime import Phase, UpdateCheck
     from debussy.session import SessionView
 
-# the fields of the definition a restart applies: `[instance]`'s, and `ports`, which `[ports]` writes; `folder` is where it was found
-FIELDS = ("id", "name", "version", "icon", "product", "ports", "master")
+# the fields of the definition a restart applies: `[instance]`'s, `ports`, which `[ports]` writes, and `extensions` (ADR 0057: loaded at start);
+# `folder` is where it was found
+FIELDS = ("id", "name", "version", "icon", "product", "ports", "master", "extensions")
+
+# those a reload applies at once: the code reads them from the one `Instance` the bricks hold, at each ask. The others are captured when
+# a brick is wired (`product`, `channel`, `ports`, the Instance Master's post) or name the instance's state (`id`): a restart applies them
+HOT = ("name", "version", "icon")
 
 Act = Literal["", "restart", "update", "start", "open"]
 
@@ -75,12 +80,26 @@ def _value(v: object) -> str | None:
     return str(v).lower() if isinstance(v, bool) else str(v)
 
 
+def _declared(table: object) -> str | None:
+    """The extensions a definition declares, by name (an extension's configuration may hold a secret: it is never shown)."""
+    if not isinstance(table, dict):
+        return _value(table) if table else None
+    names = [f"{n} (éteinte)" if isinstance(t, dict) and t.get("enabled") is False else str(n) for n, t in table.items()]
+    return ", ".join(names) or None
+
+
 def changes(running: Instance, defined: Instance) -> list[Change]:
-    return [
-        Change(field=f, running=_value(getattr(running, f)), defined=_value(getattr(defined, f)))
-        for f in FIELDS
-        if getattr(running, f) != getattr(defined, f)
-    ]
+    found = []
+    for f in FIELDS:
+        a, b = getattr(running, f), getattr(defined, f)
+        if a == b:
+            continue
+        if f == "extensions":
+            was, now = _declared(a), _declared(b)
+            found.append(Change(field=f, running=was, defined=f"{now} (configuration modifiée)" if was == now and now else now))
+        else:
+            found.append(Change(field=f, running=_value(a), defined=_value(b)))
+    return found
 
 
 def _shown(cs: list[Change]) -> str:
