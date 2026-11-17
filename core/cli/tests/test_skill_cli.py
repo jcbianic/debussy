@@ -5,6 +5,8 @@ import json
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth
+
 
 @pytest.fixture
 def library(tmp_path):
@@ -61,3 +63,15 @@ def test_a_session_may_not_plug_a_library_nor_install_a_skill(cli, library, lead
     sid = spawn("alpha").session
     assert cli("skills", "source", "remove", "--source", library, env={"DEBUSSY_SESSION_ID": sid}).exit_code == 3
     assert cli("agent", "skill", "add", "--id", "lead", "--skill", "tdd", env={"DEBUSSY_SESSION_ID": sid}).exit_code == 3
+
+
+def test_the_usage_of_an_agents_skills_is_read_with_never_used_said(cli, world, library, lead):
+    (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd", "pr"]\n')
+    cli("skills", "source", "add", "--source", library)
+    told = world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
+    world.agent.call(told.run, "Skill", "debussy:tdd", skill="debussy:tdd")
+    lines = cli("agent", "skill", "usage", "--id", "lead").output.splitlines()
+    assert lines[0].startswith("tdd") and "1 call(s)" in lines[0] and lines[1].split() == ["pr", "never", "used"]
+    assert [u["name"] for u in json.loads(cli("agent", "skill", "usage", "--id", "lead", "--json").output)] == ["tdd", "pr"]
+    shown = cli("agent", "show", "--name", "lead").output
+    assert "skill tdd" in shown and "skill pr" in shown and "never used" in shown

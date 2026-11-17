@@ -27,6 +27,8 @@
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
                              every file, for who reports to it, and of the bricks above's: the same)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
+  skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads every stream:
+                             never polled)
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -55,6 +57,7 @@ from typing import cast
 
 from debussy.agent import identity, learning
 from debussy.agent import model as d
+from debussy.agent import skills as words
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
@@ -90,6 +93,7 @@ from debussy.agent.views import (
     PostWork,
     RunsToSolve,
     SessionCosts,
+    SkillUsage,
     Unfilled,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, key
@@ -517,6 +521,23 @@ class Assignments:
             delegations=[DelegatedCosts.of(x, known.names) for x in given_trees],
             runs=RunsToSolve.of(d.runs_to_solve([(ended.get(key(a.entry.owner), ""), runs[_own(a)]) for a in held if _own(a) in runs])),
         )
+
+    def skill_usage(self, id: str) -> list[SkillUsage]:
+        """The skills installed on the agent `id`, and those it called without, each with its calls over all its sessions, archived ones
+        too, and the start of the run of its last call (ADR 0066). Reads every session's stream, with the lock released."""
+        d.checked_agent(id)
+        with self._lock:
+            held = self._sessions.find(role=id, archived=None)
+        calls: list[tuple[str, int, str]] = []
+        for s in held:
+            started = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
+            calls += [(k.name, k.count, max((started.get(n, "") for n in k.runs), default="")) for k in self._sessions.trace(s.id).skills]
+        installed = self.skills.installed(id) if self._file(id) else []
+        known = {x.name for x in self.skills.catalogue()}
+        return [
+            SkillUsage(name=n, installed=n in installed, in_catalogue=n in known, calls=c, last_used=at, never_used=c == 0)
+            for n, c, at in words.tally(installed, calls)
+        ]
 
     def compared(self, id: str) -> AgentComparisons:
         """The agents of each post `id` holds compared on the post's assignments (ADR 0042, D9), the posts' work as the bricks above

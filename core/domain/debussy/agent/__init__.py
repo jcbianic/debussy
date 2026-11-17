@@ -39,6 +39,8 @@ Its interface is this package, and nothing else may be imported from outside the
                                   `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`, `.show(name)`, `.installed(id)`,
                                   `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
 
+    assignments.skill_usage("lead")   what it did with its skills over all its sessions: calls, last use, never used (`SkillUsage`; reads their streams)
+
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
 
     assignments.functions()           each agent the instance declares, with its function: what a post is checked against
@@ -94,6 +96,7 @@ from debussy.agent.views import (
     OwnerWork,
     PostHolder,
     PostWork,
+    SkillUsage,
     Tallied,
     Unfilled,
 )
@@ -167,6 +170,7 @@ __all__ = [
     "PostHolder",
     "PostWork",
     "SessionView",
+    "SkillUsage",
     "Tallied",
     "Told",
     "Unfilled",

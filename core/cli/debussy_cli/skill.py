@@ -2,6 +2,7 @@
 
     debussy agent skill list [--id AGENT] [--json]       the skills the instance's libraries hold, those installed on the agent marked
     debussy agent skill show --skill NAME [--json]       a skill to read before installing it: its SKILL.md and its files
+    debussy agent skill usage --id AGENT [--json]        what it did with them over all its sessions: calls, last use, never used
     debussy agent skill add --id AGENT --skill NAME…     skills installed on an agent, written in its file (not committed); a name
                                                          the catalogue does not hold is refused (1), nothing is written
     debussy agent skill remove --id AGENT --skill NAME…  skills uninstalled
@@ -17,6 +18,7 @@ from typing import Annotated
 
 import typer
 
+from debussy.agent import SkillUsage
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -53,6 +55,22 @@ def show(skill: Annotated[str, typer.Option("--skill", help="A skill's name.")],
         as_json,
         lambda s: f"{s.name}  [{s.source}]\n{s.description}\n\n{s.text}" + ("\nfiles: " + ", ".join(s.files) if s.files else ""),
     )
+
+
+@agent_skill.command()
+@guarded
+def usage(id: Id, as_json: Json = False) -> None:
+    """What an agent did with its skills over all its sessions: calls, last use, or never used (reads their streams)."""
+    found = wiring.debussy().assignments.skill_usage(id)
+    if as_json:
+        typer.echo("[" + ",".join(u.model_dump_json() for u in found) + "]")
+    else:
+        typer.echo("\n".join(usage_line(u) for u in found) or f"{id}: no skill installed, none called")
+
+
+def usage_line(u: SkillUsage) -> str:
+    use = "never used" if u.never_used else f"{u.calls} call(s), last {u.last_used or '-'}"
+    return f"{u.name:<24} {use}" + ("" if u.installed else "  (not installed)") + ("" if u.in_catalogue else "  (in no library)")
 
 
 @agent_skill.command()
