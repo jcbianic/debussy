@@ -304,6 +304,11 @@ one to another, and learns only when the Director asks it to read its assignment
 French: *agent*.
 _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
+**Skill library**:
+A source of skills the instance plugs in: a Git repository (`owner/repo`) or a folder, written in `skills.toml`; every `SKILL.md` it holds is
+a skill of the catalogue. An agent has no access to the skills of the repository it works in: it has those **installed** on it (`skills` in
+its file), taken from the catalogue (ADR 0066). French: *bibliothèque de skills*.
+
 **Agent template**:
 An agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the role
 the core used to declare (`hr`, `instance-master`, `instance`, `board-master`, `card-orchestrator`, `lane-orchestrator`,
