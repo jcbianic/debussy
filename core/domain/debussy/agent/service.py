@@ -104,6 +104,13 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
 
+TALK_TITLE_BRIEF = (
+    "Cette conversation porte le titre par défaut « {title} », qui n'aide pas le Directeur à s'y retrouver. Après ta première "
+    "réponse, donne-lui un titre qui dit son sujet, en quelques mots sur une ligne (pour savoir comment : "
+    "`debussy session annotate --help`). Ne le fais qu'une fois, et seulement si le titre est encore celui-ci : "
+    "n'y reviens pas quand le sujet dérive, et ne remplace jamais un titre que le Directeur a changé."
+)
+
 
 class Assignments:
     def __init__(
@@ -314,6 +321,7 @@ class Assignments:
             owner="director",
             title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
             cwd=str(self._agents.parent) if self._agents is not None else "",
+            brief=TALK_TITLE_BRIEF.format(title=clipped_title(f"Conversation avec {agent.persona.name or id}")),
         )
         return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 
