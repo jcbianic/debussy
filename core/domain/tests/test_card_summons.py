@@ -3,8 +3,11 @@ they are given: no ledger, no agent. The contract of the telling, once per entry
 proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a master)."""
 
 from debussy.board import Orchestration, SetCapacity
-from debussy.card import NewCard
+from debussy.card import SCHEMA_V15, NewCard
 from debussy.card import model as d
+from debussy.card.store import CardStore
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 
 LANDING = """
 [board]
@@ -115,3 +118,97 @@ def test_a_summons_is_proved_only_once_told_and_the_next_pass_tells_what_the_pau
     assert len(ranks()) == 1 and "n° 1" in ranks()[0]
     world.cards.sweep()
     assert len(ranks()) == 1  # proved: not told again
+
+
+# ------------------------------------------------------------------------------------------------ wakes and watches, as data
+
+
+def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_the_order_they_entered():
+    a, b = card(2, at="2026-11-10T09:00:00Z"), card(1, at="2026-11-10T10:00:00Z")
+    asked: list[str] = []
+
+    def wake(state):
+        asked.append(state)
+        return (lambda text, caller: True) if state == "staging" else None
+
+    out = d.woken("b", [b, a, card(3, "build")], {}, wake)
+    assert [s.card.id for s in out] == [2, 1] and out[0].proof == d.Proof("wake", ("staging", a.state_at))
+    assert "La requête 2" in out[0].text and out[0].wake is not None and out[0].master is None
+    assert sorted(asked) == ["build", "staging"]  # each state asked once
+    assert d.woken("b", [a], {2: ("staging", a.state_at)}, wake) == []
+
+
+def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_master_with_a_place_else_a_new_one():
+    o = Orchestration(role="watcher", brief="", pool=2)
+    cards = [(card(i), f"2026-11-10T09:0{i}:00Z") for i in (1, 2, 3, 4, 5)]
+    kept = {4: "task-b-1", 5: "task-b-2"}
+    out = d.watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
+    assert [(s.card.id, s.master.name) for s in out if s.master] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
+    assert [s.card.id for s in out] == [1, 2, 4, 5]  # 3 was told this stop
+    assert out[0].proof == d.Proof("watch", ("2026-11-10T09:01:00Z",), "task-b-1") and "il y a 59 min" in out[0].text
+    assert out[0].master is not None and out[0].master.title == "Task master 1 du board b"
+
+
+# ----------------------------------------------------------------------------------------------------------------- one table
+
+
+TEMPO = """
+[board]
+name = "Tempo"
+
+[[types]]
+id = "work"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "staging"
+master = "promoter"
+
+[agents.promoter]
+function = "stage-master"
+instructions = "Prépare la PR de promotion vers main."
+"""
+
+
+def test_a_state_that_names_a_stage_master_and_wakes_a_post_tells_both(world):
+    world.define("tempo", TEMPO)
+    woken: list[str] = []
+
+    def tell(text, caller):
+        woken.append(text)
+        return True
+
+    world.cards._pass._wake = lambda board, state: tell if state == "staging" else None
+    n = world.cards.create(NewCard(title="Une carte", board="tempo")).id
+    world.cards.set_state(str(n), "staging")
+    world.cards.sweep()
+    world.cards.sweep()
+    promoter = [a for a in world.assignments.list(owner="board:tempo").assignments if a.role == "promoter"]
+    said = [m.body for m in world.sessions.get(promoter[0].current.id).messages if f"carte {n}" in m.body]
+    assert len(said) == 1 and len(woken) == 1  # each told once: neither hid the other, neither repeats
+
+
+def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_too(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V15)])
+    for i in (1, 2, 3):
+        old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES (?, 't', 't', 'director')", (f"C{i}",))
+    old.db.execute("INSERT INTO card_in_line (card_id, state, state_at) VALUES (1, 'landing', 'a')")
+    old.db.execute("INSERT INTO card_stage_told (card_id, state, state_at) VALUES (2, 'staging', 'b')")
+    old.db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (3, 'task-x-1')")
+    old.db.execute("INSERT INTO card_watch_told (card_id, since) VALUES (3, 'c')")
+    del old
+    store = CardStore(open_ledger(path))
+    assert store.told("line", [1, 2, 3]) == {1: ("landing", "a")}
+    assert store.told("stage", [1, 2, 3]) == {2: ("staging", "b")}
+    assert store.told("wake", [1, 2, 3]) == {2: ("staging", "b")}
+    assert store.told("watch", [1, 2, 3]) == {3: ("c",)}
+    assert store.watched("") == {3: "task-x-1"}  # its keeper is not what was told: kept as it was
+
+
+def test_a_stalled_card_with_every_pool_full_gets_a_new_task_master():
+    o = Orchestration(role="watcher", brief="", pool=1)
+    out = d.watched("b", [(card(1), "2026-11-10T09:01:00Z"), (card(2), "2026-11-10T09:02:00Z")], {}, {}, o, "2026-11-10T10:00:00Z")
+    assert [s.master.name for s in out if s.master] == ["task-b-1", "task-b-2"]
