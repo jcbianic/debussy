@@ -24,10 +24,10 @@ test("the draft is saved once edited", async () => {
   assert.deepEqual(emitted.save, [[]]);
 });
 
-// A board's grammar is the Board brick's: the module docstring of core/domain/debussy/board/model.py, an indented example after "is this
+// A board's grammar is the Board brick's: the module docstring of core/domain/debussy/board/grammar.py, an indented example after "is this
 // module's:". The hint sums it up in French, a table per entry (its line and the indented lines under it); the tests below hold it to that
 // reference, table by table, key by key.
-const doc = readFileSync(new URL("../../../../../../domain/debussy/board/model.py", import.meta.url), "utf8").split('"""')[1]!;
+const doc = readFileSync(new URL("../../../../../../domain/debussy/board/grammar.py", import.meta.url), "utf8").split('"""')[1]!;
 const grammar = new Map<string, Set<string>>();
 let table = "";
 for (const line of doc.split("is this module's:")[1]!.split(/\n(?=\S)/)[0]!.split("\n")) {
@@ -51,7 +51,7 @@ async function hint() {
 
 test("the reference is read: its tables, their keys, the forms of a condition", () => {
   assert.ok(grammar.size >= 9, [...grammar.keys()].join(" "));
-  assert.deepEqual([...grammar.get("[[states]]")!], ["id", "label", "from", "when", "end", "fold", "master"]);
+  assert.deepEqual([...grammar.get("[[states]]")!], ["id", "label", "from", "when", "demandable", "end", "fold", "master", "master_after"]);
   assert.deepEqual(conditions, ["artifact", "decision"]);
 });
 
