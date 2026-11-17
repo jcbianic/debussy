@@ -17,6 +17,9 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.shortcuts(); keeper.set_shortcuts(chosen); keeper.start_shortcuts(text, commands, caller)
                                               # the console's shortcuts the instance chooses (`[shortcuts]` in debussy.toml, read at
                                               # each ask: no restart), written by the Director, or edited by a session of the instance
+    keeper.start_extensions(text, extension, caller)
+                                              # a session of the instance on the extensions (`about().extensions` says how they loaded) (or on one), which edits
+                                              # debussy.toml: the console never does
     chosen_shortcuts(definition)              # what `keeper.shortcuts()` says, without a ledger
     create(folder, name, product, settings, dev=False)
                                               # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy (with `dev`,
@@ -25,7 +28,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
 Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
-(the console's shortcuts the instance chooses: their grammar, their tables), upkeep.py (the instance's sessions, who may restart and
+(the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`)."""
 
 from __future__ import annotations
