@@ -22,6 +22,13 @@ debussy instance rename NAME
     The console reads it again at `debussy instance restart`
 debussy instance agents list|pull|diff|check
     the agent templates Debussy carries and the instance pulls into its agents/ (instance_agents.py)
+debussy instance reload [--json]
+    what needs no restart, done now and said: the boards' folder synced (registered, adopted, as `debussy board sync` and the engine's
+    pass every few seconds do), the agents' files read again (each valid, invalid with why, new or changed against the version
+    Debussy has: the next assignment takes the file as it is), the boards that do not read (their file invalid: the board stays on
+    its active definition, an invalid definition never replaces it), and, last, what `debussy.toml` says that only `debussy
+    instance restart` applies (the fields, running and defined; the definition itself unreadable is said). Breaks nothing, asks
+    nothing of a running Debussy; 0 even when something is invalid, which it reports
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
@@ -34,7 +41,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.instance import About, Created, Shortcuts, chosen_shortcuts
+from debussy.instance import About, Created, Reloaded, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import instance_agents, preflight, stack, wiring
@@ -142,6 +149,30 @@ def rename(name: Annotated[str, typer.Argument(help="Its new name, as the consol
     """Give the instance a new name (its `id`, which names its state, stays); `debussy instance restart` for the console to show it."""
     i = wiring.debussy().instance.set_name(name)
     typer.echo(f"instance {i.id} is now named « {i.name} »: `debussy instance restart` for the console to show it")
+
+
+@app.command()
+@guarded
+def reload(as_json: Json = False) -> None:
+    """Take up what needs no restart (the boards, the agents' files), and say what still does."""
+    output(wiring.debussy().instance.reload(), as_json, reloaded)
+
+
+def reloaded(r: Reloaded) -> str:
+    """What a reload did and found, one line each, ending on what still waits for a restart."""
+    s = r.synced
+    lines = [f"boards: registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}"]
+    lines += [f"  {b.id}: {b.state} ({b.why})" for b in r.boards]
+    lines += [f"agent {a.id}: {a.state}" + (f" ({a.why})" if a.why else "") for a in r.agents] or ["agents: none declared"]
+    if r.problem:
+        lines.append(f"restart: debussy.toml does not read ({r.problem}); fix it first, the running definition stays")
+    elif r.restart:
+        lines.append(
+            "restart needed for debussy.toml: " + "; ".join(f"{c.field} {c.running or '-'} -> {c.defined or '-'}" for c in r.restart)
+        )
+    else:
+        lines.append("restart: not needed, debussy.toml is the running definition")
+    return "\n".join(lines)
 
 
 @app.command()
