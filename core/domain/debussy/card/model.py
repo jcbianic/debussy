@@ -20,14 +20,16 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, get_args
 
+from debussy.board import Orchestration
 from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.clock import shifted
+from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 
@@ -402,3 +404,159 @@ def workers(served: Iterable[Served]) -> list[Worker]:
     for s in sorted(served, key=lambda s: (s.started_at, s.session)):
         by.setdefault(s.agent, []).append(s)
     return [Worker(agent, mine[-1].session, mine[-1].status, len(mine)) for agent, mine in by.items()]
+
+
+@dataclass(frozen=True)
+class Master:
+    """A board's agent a card is told to (a stage master, the archivist, a task master): its name, its title, and the post's `o`."""
+
+    board: str
+    name: str
+    title: str
+    o: Orchestration
+
+
+@dataclass(frozen=True)
+class Proof:
+    """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake` or `watch`. `keeper`: the task
+    master that keeps the card, for a `watch`."""
+
+    kind: Literal["line", "stage", "wake", "watch"]
+    key: tuple[str, ...] | None
+    keeper: str = ""
+
+
+Wake = Callable[[str, Caller], bool]  # text, caller -> told: whom a card entering a state is told to (a post: the composition root's)
+
+
+@dataclass(frozen=True)
+class Summons:
+    """What the pass tells about a card, once per entry: `text`, to its orchestrator, to `master` or by `wake`, and the `proof` kept
+    when it was told. `archiving`: it counts on the archivist's budget of the pass."""
+
+    card: CardEntry
+    text: str
+    proof: Proof
+    master: Master | None = None
+    archiving: bool = False
+    wake: Wake | None = None
+
+
+def announced(
+    by_id: Mapping[int, CardEntry],
+    lines: Mapping[str, StateLine],
+    told: Mapping[int, tuple[str, ...]],
+    aside: Iterable[int],
+) -> list[Summons]:
+    """What each card in line at a state is told once, its rank and who holds the place, and what a card that waited and has a place
+    now is told (its turn): `told`, where each was last told it waits; `aside`, the cards put aside, told nothing."""
+    away = set(aside)
+    out: list[Summons] = []
+    for state, line in lines.items():
+        for id in line.queue:
+            c = by_id[id]
+            if id in away or told.get(id) == (state, c.state_at):
+                continue
+            holders = ", ".join(map(str, line.placed))
+            why = "l'état est en pause" if line.paused else f"la carte {holders} y a sa place"
+            text = (
+                f"Ta carte {id} « {c.title} » est en file à l'état {state} : {why}, tu es n° {line.rank(id)}. "
+                "Ne rebase rien, ne lance rien de long : tu seras prévenue quand ce sera ton tour."
+            )
+            out.append(Summons(c, text, Proof("line", (state, c.state_at))))
+        for id in line.placed:
+            if id in told and id not in away and told[id] == (state, by_id[id].state_at):
+                c = by_id[id]
+                text = f"À toi : la place de ta carte {id} « {c.title} » à l'état {state} est libre. L'état a avancé pendant que tu attendais : mets ta branche à jour avant de continuer."
+                out.append(Summons(c, text, Proof("line", None)))
+    return out
+
+
+def staged(
+    board: str,
+    live: Sequence[CardEntry],
+    told: Mapping[int, tuple[str, ...]],
+    stage: Callable[[str], Orchestration | None],
+    now: str,
+    outcome: Callable[[str], str],
+    entered: Callable[[int], Sequence[str]],
+) -> list[Summons]:
+    """What each card that entered a state naming a stage master is told, in the order they entered, once per entry: to the master
+    (when its state says `master_after`, once the card has stayed that long); a final state that names the archivist tells it the
+    card's data. `entered`: the states a card went through, the last one this."""
+    out: list[Summons] = []
+    for c in sorted(live, key=lambda c: (c.state_at, c.id)):
+        o = stage(c.state)
+        if o is None or told.get(c.id) == (c.state, c.state_at) or (o.after and shifted(c.state_at, o.after * 60) > now):
+            continue
+        if o.archiving:
+            text = archiving(c, outcome(c.state), o.pruning)
+        else:
+            came = entered(c.id)
+            there = [x.id for x in live if x.state == c.state and x.id != c.id]
+            where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
+            sojourn = f"est dans l'état `{c.state}` depuis {c.state_at}" if o.after else f"est entrée dans l'état `{c.state}`"
+            text = f"La carte {c.id} « {c.title} » {sojourn} ({where}). " + (
+                f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
+            )
+            text += f"\nRelis-la : `debussy card show --id {c.id}`."
+        title = f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}"
+        master = Master(board, f"stage-{board}-{c.state}", title, o)
+        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), master, o.archiving))
+    return out
+
+
+def woken(
+    board: str,
+    live: Sequence[CardEntry],
+    told: Mapping[int, tuple[str, ...]],
+    wake: Callable[[str], Wake | None],
+) -> list[Summons]:
+    """What each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is
+    told to them once per entry, in the order they entered, with how to read it."""
+    out: list[Summons] = []
+    tellers: dict[str, Wake | None] = {}
+    for c in sorted(live, key=lambda c: (c.state_at, c.id)):
+        if told.get(c.id) == (c.state, c.state_at):
+            continue
+        if c.state not in tellers:
+            tellers[c.state] = wake(c.state)
+        if (tell := tellers[c.state]) is not None:
+            text = f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`."
+            out.append(Summons(c, text, Proof("wake", (c.state, c.state_at)), wake=tell))
+    return out
+
+
+def watched(
+    board: str,
+    stalled: Sequence[tuple[CardEntry, str]],
+    told: Mapping[int, tuple[str, ...]],
+    kept: Mapping[int, str],
+    o: Orchestration,
+    now: str,
+) -> list[Summons]:
+    """What each card stalled (`stalled`: each with the stamp since it stands still) is told to a task master of the board, once per
+    stop: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its
+    first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass."""
+    keepers = Counter(kept.values())
+    out: list[Summons] = []
+    for c, since in sorted(stalled, key=lambda x: x[0].id):
+        if told.get(c.id) == (since,):
+            continue
+        name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
+        ago = round(seconds(since, now) / 60)
+        text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
+        master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)
+        out.append(Summons(c, text, Proof("watch", (since,), name), master))
+        keepers[name] += c.id not in kept
+    return out
+
+
+def archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
+    """What the archivist is told of a card that stayed at a final state: the data (the card, its state and since when, delivered or
+    closed, whether the instance asks to prune) and where to read it; what to do is its agent's instructions (ADR 0055, D6)."""
+    how = "livrée" if outcome == "success" else "fermée sans être livrée"
+    head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}."
+    ask = " L'instance demande l'élagage de ses artefacts (`[archive] prune`)." if pruning else ""
+    return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
