@@ -67,6 +67,7 @@ Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from debussy.agent import Assignments
@@ -130,6 +131,7 @@ from debussy.board.views import (
     QueueShareView,
     Recruit,
     Recruitable,
+    Removal,
     RoutineView,
     SetCapacity,
     SetPause,
@@ -153,13 +155,21 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
         return ()
 
 
-def wire(ledger: Ledger, settings: Settings, assignments: Assignments) -> Boards:
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    assignments: Assignments,
+    *,
+    held: Callable[[str], tuple[int, int]] = lambda id: (0, 0),
+    purge: Callable[[str], None] = lambda id: None,
+) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited."""
+    edited. `held` and `purge`: what goes with a board that is deleted, its cards and its lanes, which Board names neither of: how many
+    there are, and how they go (the composition root's)."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, assignments, None)
+        return Boards(ledger, assignments, None, held=held, purge=purge)
     return Boards(
         ledger,
         assignments,
@@ -170,6 +180,8 @@ def wire(ledger: Ledger, settings: Settings, assignments: Assignments) -> Boards
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
+        held=held,
+        purge=purge,
     )
 
 
@@ -225,6 +237,7 @@ __all__ = [
     "QueueShareView",
     "Recruit",
     "Recruitable",
+    "Removal",
     "RoutineView",
     "Rules",
     "SetCapacity",

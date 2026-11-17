@@ -257,6 +257,22 @@ class BoardStore:
         """The board's group `id` removed; False when there was none."""
         return self._db.execute("DELETE FROM board_issue_groups WHERE board=? AND id=?", (board, id)).rowcount > 0
 
+    def purge(self, id: str) -> None:
+        """The board's own rows removed, its settings with them: what is left of a board that is deleted. Its journal is the module
+        Journal's, purged by the caller in the same transaction."""
+        for table in (
+            "board_repository_clones",
+            "board_capacity",
+            "board_state_capacity",
+            "board_state_pause",
+            "board_queue_share",
+            "board_pause",
+            "board_preset",
+            "board_issue_groups",
+        ):
+            self._db.execute(f"DELETE FROM {table} WHERE board=?", (id,))
+        self._db.execute("DELETE FROM boards WHERE id=?", (id,))
+
     def ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT id FROM boards")}
 

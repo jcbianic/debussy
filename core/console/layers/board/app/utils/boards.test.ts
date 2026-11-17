@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -352,13 +352,16 @@ test("a post's board is the core's model: the sidebar and the instance's own boa
 });
 
 test("the board's page declares [ and ] for the master's conversations, and gives them acts only while there is a conversation to go to", () => {
-  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.talk.previous", ["["]], ["board.talk.next", ["]"]]]);
+  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.delete", undefined]]);   // deleting has no default key
   const seen: number[] = [];
-  const acts = boardActs((by) => seen.push(by));
+  let asked = 0;
+  const acts = boardActs((by) => seen.push(by), () => { asked += 1; });
+  acts["board.delete"]!();
+  assert.equal(asked, 1);
   acts["board.talk.next"]!();
   acts["board.talk.previous"]!();
   assert.deepEqual(seen, [1, -1]);
-  assert.deepEqual(boardActs(undefined), { "board.talk.previous": undefined, "board.talk.next": undefined });
+  assert.deepEqual(boardActs(undefined), { "board.talk.previous": undefined, "board.talk.next": undefined, "board.delete": undefined });
 });
 
 test("a board's look form starts from its words, needs a name, and is sent trimmed", () => {
@@ -406,4 +409,18 @@ test("the head of a board is the first holder of its master's post, none without
   assert.equal(boardHeadOf({ ...BOARD, master: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel")), "Converser avec RAVEL");
   assert.equal(boardRecruitText(recruit("ravel", false)), "Voir RAVEL : sa page");
+});
+
+test("a board is deleted only once its name is typed exactly", () => {
+  assert.equal(canRemoveBoard("Flux", { name: "Flux" }), true);
+  for (const typed of ["", "flux", "Flux ", " Flux", "Flu"]) assert.equal(canRemoveBoard(typed, { name: "Flux" }), false, typed);
+  assert.equal(canRemoveBoard("", { name: "" }), false);   // a board always has a name: an empty one arms nothing
+});
+
+test("what a deletion takes is said in words, in the plural when there are several", () => {
+  assert.equal(boardRemovalText({ cards: 3, lanes: 1 }), "3 cartes et 1 lane");
+  assert.equal(boardRemovalText({ cards: 1, lanes: 2 }), "1 carte et 2 lanes");
+  assert.equal(boardRemovalText({ cards: 4, lanes: 0 }), "4 cartes");
+  assert.equal(boardRemovalText({ cards: 0, lanes: 0 }), "aucune carte ni lane");
+  assert.equal(BOARD_LIST_PATH, "/instance/boards");
 });

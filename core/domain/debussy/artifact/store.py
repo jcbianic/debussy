@@ -75,6 +75,10 @@ class ArtifactStore:
             "UPDATE artifacts SET pruned = ? WHERE owner_kind = ? AND owner_ref = ? AND place = ?", [(at, kind, ref, n) for n in places]
         )
 
+    def purge(self, owners: Iterable[str]) -> int:
+        """Every row of these owners removed (how many)."""
+        return sum(self._db.execute("DELETE FROM artifacts WHERE owner_kind = ? AND owner_ref = ?", owner_of(o)).rowcount for o in owners)
+
     def of(self, owner: str) -> dict[int, Artifact]:
         rows = self._db.execute("SELECT * FROM artifacts WHERE owner_kind = ? AND owner_ref = ? ORDER BY place", owner_of(owner)).fetchall()
         return {r["place"]: _artifact(r) for r in rows}

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // The boards as a table: id, name with its look (its icon, on a tile of its colour), its states in order (or that its definition
 // no longer reads), the last definition adopted; the instance's own board (`is_self`) wears the « self » capsule beside its name. The whole row leads to the board's configuration: a click emits `select` (the
-// page navigates), and the id stays a link.
+// page navigates), and the id stays a link; each row's trash emits `remove` (the page opens the confirmation).
 import type { BoardView } from "../../utils/boards";
 
 defineProps<{ boards: BoardView[] }>();
-const emit = defineEmits<{ select: [id: string] }>();
+const emit = defineEmits<{ select: [id: string]; remove: [id: string] }>();
 const COLUMNS: TableColumn[] = [
-  { id: "id", label: "Board" }, { id: "name", label: "Nom" }, { id: "states", label: "États" }, { id: "updated", label: "Définition", class: "num" },
+  { id: "id", label: "Board" }, { id: "name", label: "Nom" }, { id: "states", label: "États" }, { id: "updated", label: "Définition", class: "num" }, { id: "actions", label: "Actions" },
 ];
 const rowAttrs = () => ({ "data-test": "board-row" });
 </script>
@@ -21,5 +21,6 @@ const rowAttrs = () => ({ "data-test": "board-row" });
       <span v-else class="board-states">{{ row.states.map((s) => s.label).join(" → ") }}</span>
     </template>
     <template #cell-updated="{ row }">{{ shortTime(row.updated_at) }}</template>
+    <template #cell-actions="{ row }"><UButton icon="i-lucide-trash-2" color="error" variant="ghost" size="xs" :aria-label="`Supprimer le board ${row.name}`" :title="`Supprimer le board ${row.name}`" data-test="board-remove-open" @click.stop="emit('remove', row.id)" /></template>
   </BaseTable>
 </template>

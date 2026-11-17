@@ -82,3 +82,29 @@ test("a press elsewhere closes it", async () => {
   await nextTick();
   assert.equal(find("[data-test=board-more-menu]"), null);
 });
+
+test("a board of its own can be deleted from the menu, a post's cannot: Supprimer comes last, set apart as a danger, and asks the page", async () => {
+  const { find, emitted, set } = await mount(More, props({ removable: true }));
+  trigger(find).click();
+  await nextTick();
+  const items = [...find("[data-test=board-more-menu]")!.querySelectorAll("[role=menuitem]")];
+  assert.deepEqual(items.map((i) => i.textContent!.trim()), ["Modifier", "Configurer", "Supprimer"]);
+  const remove = find("[data-test=board-remove-open]") as HTMLButtonElement;
+  assert.equal(remove.getAttribute("data-danger"), "");
+  remove.click();
+  await nextTick();
+  assert.deepEqual(emitted.remove, [[]]);
+  assert.equal(find("[data-test=board-more-menu]"), null);   // the menu closes: the confirmation is the page's
+  await set({ removable: false });
+  trigger(find).click();
+  await nextTick();
+  assert.equal(find("[data-test=board-remove-open]"), null);
+});
+
+test("the arrows reach Supprimer, the last item", async () => {
+  const { find } = await mount(More, props({ removable: true }));
+  trigger(find).focus();
+  await key(trigger(find), "ArrowUp");
+  await nextTick();
+  assert.equal(focused(), "board-remove-open");
+});

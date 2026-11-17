@@ -11,7 +11,7 @@ defineEmits<{ start: []; close: [] }>();
 <template>
   <div class="instance-pop instance-master__pop" data-test="master-pop">
     <p v-if="!sessions.length" class="instance-pop__text" data-test="master-none">
-      L'Instance Master naît avec le premier sujet : ouvrez-en un, il tient le poste ensuite.
+      L'agent de l'instance naît avec le premier sujet : ouvrez-en un.
     </p>
     <ul v-else class="instance-master__list">
       <li v-for="s in sessions" :key="s.id" data-test="master-subject">

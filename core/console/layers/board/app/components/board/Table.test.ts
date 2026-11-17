@@ -40,3 +40,13 @@ test("only the instance's own board wears the « self » capsule, beside its nam
   assert.equal(a!.querySelector("[data-test=board-self]"), null);
   assert.equal(self!.querySelector("[data-test=board-self]")!.textContent, "self");
 });
+
+test("each row has a delete action that asks for that board's deletion and does not select the row", async () => {
+  const { findAll, emitted } = await mount(Table, { boards: [board("a", "A"), board("b", "B")] });
+  const [, second] = findAll("[data-test=board-row]");
+  const button = second!.querySelector("[data-test=board-remove-open]") as HTMLButtonElement;
+  assert.equal(button.getAttribute("aria-label"), "Supprimer le board B");
+  button.click();
+  assert.deepEqual(emitted.remove, [["b"]]);
+  assert.equal(emitted.select, undefined);
+});

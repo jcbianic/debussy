@@ -27,7 +27,7 @@ def test_a_first_message_opens_a_conversation_owned_by_the_director_in_the_insta
     [talk] = world.assignments.agent("air").conversations
     assert (talk.name, talk.role, talk.owner, talk.cwd) == ("talk-air", "air", "director", str(world.folder.parent))
     assert talk.current is not None
-    assert world.sessions.get(talk.current.id).messages[0].body == "Crée un agent"
+    assert world.sessions.get(talk.current.id).messages[0].body.endswith("Crée un agent")
 
 
 def test_the_next_message_goes_to_the_newest_conversation_not_archived(world):
@@ -36,7 +36,7 @@ def test_the_next_message_goes_to_the_newest_conversation_not_archived(world):
     world.assignments.converse("air", "deux", DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
     assert talk.current is not None
-    assert [m.body for m in world.sessions.get(talk.current.id).messages] == ["un", "deux"]
+    assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(talk.current.id).messages] == ["un", "deux"]
     assert world.assignments.agent("air").conversation == talk
 
 
@@ -55,7 +55,7 @@ def test_a_conversation_is_named_to_speak_to_it_and_an_unknown_one_is_not_found(
     world.assignments.converse("air", "trois", DIRECTOR, conversation="talk-air")
     first = next(c for c in world.assignments.agent("air").conversations if c.name == "talk-air")
     assert first.current is not None
-    assert [m.body for m in world.sessions.get(first.current.id).messages] == ["un", "trois"]
+    assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(first.current.id).messages] == ["un", "trois"]
     assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR, conversation="talk-air.9")) == ("not_found", "CONVERSATION")
 
 
@@ -126,3 +126,14 @@ def test_a_conversation_takes_files_and_a_message_may_be_only_files(world):
     assert again.session == told.session
     assert [f.name.endswith("m.txt") for f in world.sessions.get(told.session).messages[-1].files] == [True]
     assert refusal(lambda: world.assignments.converse("air", " ", DIRECTOR))[0].value == "invalid"
+
+
+def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(world):
+    declare(world)
+    world.assignments.converse("air", "Crée un agent", DIRECTOR)
+    [talk] = world.assignments.agent("air").conversations
+    assert talk.title == "Conversation avec air"
+    assert talk.current is not None
+    first = world.sessions.get(talk.current.id).messages[0].body
+    assert first.endswith("Crée un agent")
+    assert "session annotate --help" in first and "qu'une fois" in first and "dérive" in first

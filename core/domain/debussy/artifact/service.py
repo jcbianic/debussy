@@ -118,6 +118,14 @@ class Artifacts:
                 raise RuntimeError("an artifact's row is written in its owner's transaction, with its line")
             self._store.prune(owner, places, at)
 
+    def purge(self, owners: Iterable[str]) -> int:
+        """Every row of these owners removed, in the transaction their deletion holds open (how many): an owner that is itself gone keeps
+        no deposit. Its files are the owner's to clear from its media, after."""
+        with self._lock:
+            if not self._ledger.db.in_transaction:
+                raise RuntimeError("an artifact's row is removed in its owner's transaction, with its line")
+            return self._store.purge(owners)
+
     def drop(self, owner: str, places: Sequence[int]) -> None:
         """The files of the artifacts at `places` that `owner` holds removed from its media (a link has none), the lock released: once
         the transaction that pruned them is over."""

@@ -6,15 +6,19 @@
 import type { TextField } from "~/utils/fields";
 import type { Schemas } from "~/utils/gateway.gen";
 import type { VoiceCapture, VoiceRecording } from "../utils/voiceCapture";
-import { voiceFailure, voiceSpaced, type VoiceReadiness, type VoiceState, VOICE_STARTABLE } from "../utils/voiceState";
+import { voiceFailure, voiceSpaced, voiceSpeechFailure, type VoiceEngine, type VoiceReadiness, type VoiceState, VOICE_STARTABLE } from "../utils/voiceState";
+import { voiceLocale, type VoiceListening, type VoiceSpeech } from "../utils/voiceSpeech";
 import { VOICE_RATE, voiceWav } from "../utils/voiceWav";
 
-const AT_REST: readonly VoiceState[] = ["unknown", "ready", "no-engine", "no-model", "downloading"];   // no dictation under way: the status may say more
-const MISSING: readonly VoiceState[] = ["unknown", "no-engine", "no-model", "downloading"];   // read again when a field takes the focus
+const AT_REST: readonly VoiceState[] = ["unknown", "ready", "no-engine", "no-model", "downloading", "unsupported"];   // no dictation under way: the status may say more
+const MISSING: readonly VoiceState[] = ["unknown", "no-engine", "no-model", "downloading", "unsupported"];   // read again when a field takes the focus
 
-export function useDictation(field: Readonly<Ref<TextField | null>>, capture: VoiceCapture) {
+export function useDictation(field: Readonly<Ref<TextField | null>>, capture: VoiceCapture, speech?: VoiceSpeech) {
   const gateway = useGateway();
-  const state = shallowRef<VoiceState>(capture.supported() ? "unknown" : "off");
+  const state = shallowRef<VoiceState>(capture.supported() || speech?.supported() ? "unknown" : "off");
+  let engine: VoiceEngine = "local";   // the instance's choice, read with the status
+  let language = "fr";
+  let listening: VoiceListening | undefined;   // the browser engine's, as `recording` is the local one's
   const message = shallowRef("");
   const place = shallowRef<{ top: string; left: string } | undefined>();
   let run = 0;   // one per dictation; what a dropped one finds changed when its microphone or its answer comes back
@@ -28,7 +32,10 @@ export function useDictation(field: Readonly<Ref<TextField | null>>, capture: Vo
     if (state.value === "off" || reading) return;
     reading = true;
     try {
-      const status = await gateway<{ state: VoiceReadiness }>("/api/voice/status");
+      const status = await gateway<{ state: VoiceReadiness; engine?: VoiceEngine; language?: string }>("/api/voice/status");
+      engine = status.engine ?? "local"; language = status.language ?? "fr";
+      if (engine === "browser" && !speech?.supported()) { if (AT_REST.includes(state.value)) state.value = "unsupported"; return; }
+      if (engine === "local" && !capture.supported()) { state.value = "off"; return; }
       const seconds = (await gateway<Schemas["Limits"]>("/api/limits")).extensions.voice?.audio_seconds;
       if (seconds) longest = seconds;
       if (AT_REST.includes(state.value)) state.value = status.state === "no-model" && state.value === "downloading" ? "downloading" : status.state;
@@ -41,7 +48,7 @@ export function useDictation(field: Readonly<Ref<TextField | null>>, capture: Vo
   /** Drops what is being recorded: the microphone is closed, nothing is sent. A transcription already asked for goes on. */
   function cancel() {
     if (state.value !== "opening" && state.value !== "listening") return;
-    run++; clearTimeout(timer); recording?.cancel(); recording = undefined;
+    run++; clearTimeout(timer); recording?.cancel(); recording = undefined; listening?.cancel(); listening = undefined;
     state.value = "ready"; message.value = "";
   }
 
@@ -49,6 +56,7 @@ export function useDictation(field: Readonly<Ref<TextField | null>>, capture: Vo
     if (!field.value) return;
     const mine = ++run;
     target = field.value; message.value = ""; state.value = "opening";
+    if (engine === "browser") { listenWith(mine, target); return; }
     let started: VoiceRecording;
     try { started = await capture.start(); } catch (error) {
       if (mine !== run) return;
@@ -62,7 +70,32 @@ export function useDictation(field: Readonly<Ref<TextField | null>>, capture: Vo
     timer = setTimeout(() => void finish(), longest * 1000);
   }
 
+  /** Written where the text was dictated, if the field is still there, as typed; the same for both engines. */
+  function deliver(into: TextField | undefined, said: string) {
+    if (!into?.isConnected || into.disabled || into.readOnly) return;
+    const before = into.value.slice(0, into.selectionStart ?? into.value.length);
+    writeField(into, voiceSpaced(before, said.trim()));
+  }
+
+  /** The browser engine: it listens and gives phrases as it is sure of them; each is written at the caret, nothing goes to the server. */
+  function listenWith(mine: number, into: TextField) {
+    let heard = false;
+    const ended = () => {
+      clearTimeout(timer); listening = undefined;
+      if (state.value !== "listening" && state.value !== "opening") return;   // an error already said what happened
+      state.value = heard ? "ready" : "failed";
+      if (!heard) message.value = "Aucune parole reconnue.";
+    };
+    listening = speech!.start(voiceLocale(language, navigator.language), {
+      started: () => { if (mine !== run) return; state.value = "listening"; timer = setTimeout(() => listening?.stop(), longest * 1000); },
+      text: (said) => { if (mine !== run || !said.trim()) return; heard = true; deliver(into, said); },
+      error: (name) => { if (mine === run) ({ state: state.value, message: message.value } = voiceSpeechFailure(name)); },
+      end: () => { if (mine === run) ended(); },
+    });
+  }
+
   async function finish() {
+    if (engine === "browser") { listening?.stop(); return; }
     const mine = run, said = recording, into = target;
     if (!said || state.value !== "listening") return;
     clearTimeout(timer); recording = undefined; state.value = "transcribing";
@@ -73,10 +106,7 @@ export function useDictation(field: Readonly<Ref<TextField | null>>, capture: Vo
       if (mine !== run) return;
       state.value = "ready";
       if (!answer.text.trim()) { state.value = "failed"; message.value = "Aucune parole reconnue."; return; }
-      if (into?.isConnected && !into.disabled && !into.readOnly) {   // where it was dictated, if it is still there, as typed
-        const before = into.value.slice(0, into.selectionStart ?? into.value.length);
-        writeField(into, voiceSpaced(before, answer.text.trim()));
-      }
+      deliver(into, answer.text);
     } catch (error) {
       if (mine !== run) return;
       ({ state: state.value, message: message.value } = voiceFailure(error));

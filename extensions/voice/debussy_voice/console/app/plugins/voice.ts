@@ -3,12 +3,13 @@
 import DictationOverlay from "../components/DictationOverlay.vue";
 import { useDictation } from "../composables/useDictation";
 import { voiceBrowser } from "../utils/voiceCapture";
+import { voiceSpeech } from "../utils/voiceSpeech";
 import { VOICE_STARTABLE } from "../utils/voiceState";
 
 export default defineNuxtPlugin(() => {
-  if (import.meta.server || !voiceBrowser.supported()) return;
+  if (import.meta.server || !(voiceBrowser.supported() || voiceSpeech.supported())) return;
   const field = useActiveField();
-  const dictation = useDictation(field, voiceBrowser);
+  const dictation = useDictation(field, voiceBrowser, voiceSpeech);
   provideOverlay(defineComponent({ setup: () => () => h(DictationOverlay, { dictation }) }));
   const { state } = dictation;
   const ready = () => !!field.value && (state.value === "listening" || VOICE_STARTABLE.includes(state.value));

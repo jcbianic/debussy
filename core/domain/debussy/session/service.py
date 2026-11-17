@@ -191,6 +191,18 @@ class Sessions:
                 self._act("archive", caller, s.id, detail=reason, at=at)
             return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
 
+    def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
+        """Every session not archived of these owners (`<kind>:<ref>`) stopped if it runs, then archived, for a brick above whose owner
+        goes (it is deleted, with what it held): how many. Every run is stopped before any session is archived, so that a run that cannot
+        be stopped refuses and leaves them all archivable by a second ask."""
+        found = self.find(owners=owners, archived=False) if owners else []  # none named is none, not all
+        for s in found:
+            if s.live:
+                self.stop(s.id, caller, reason)
+        for s in found:
+            self.archive(s.id, caller, reason)
+        return len(found)
+
     def hand_over(self, key: str, req: Tell, reason: str, caller: Caller = DIRECTOR) -> Told:
         """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
         session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
