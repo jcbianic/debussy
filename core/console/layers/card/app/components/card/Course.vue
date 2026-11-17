@@ -10,7 +10,7 @@ const emit = defineEmits<{ focus: [state: string | null] }>();
 </script>
 
 <template>
-  <nav class="card-course" aria-label="Parcours de la carte" data-test="card-course">
+  <nav class="card-course page-dock" aria-label="Parcours de la carte" data-test="card-course">
     <section v-for="g in course" :key="g.stage" class="card-course__stage" :data-status="g.status" :style="{ flexGrow: g.steps.length }" :data-test="`card-stage-${g.stage || 'off'}`">
       <header><b>{{ g.label }}</b><span class="num">{{ cardStageText(g) }}</span></header>
       <ul>

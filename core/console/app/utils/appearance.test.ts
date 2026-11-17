@@ -190,7 +190,8 @@ test("the verdict banner is opaque and in front of what sticks on a card's page,
   const card = css("components/card.css").replace(/\/\*[\s\S]*?\*\//g, "");
   const rule = (selector: string) => card.match(new RegExp(`^${selector.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
   const z = (selector: string) => Number(/z-index:\s*(\d+)/.exec(rule(selector))?.[1]);
-  for (const behind of [".card-course", ".card-tabs"]) assert.ok(z(".card-foot") > z(behind), `.card-foot is in front of ${behind}`);
+  assert.ok(z(".card-foot") > z(".card-tabs"), ".card-foot is in front of .card-tabs");
+  assert.ok(z(".card-foot") > Number(/z-index:\s*(\d+)/.exec(css("components/page.css").match(/^\.page-dock\s*\{([^}]*)\}/m)?.[1] ?? "")?.[1]), ".card-foot is in front of .page-dock (the course)");
   assert.ok(z(".card-foot") > Number(/z-index:\s*(\d+)/.exec(css("components/page.css").match(/^\.page \.page-head\s*\{([^}]*)\}/m)?.[1] ?? "")?.[1]), ".card-foot is in front of the page's header");
   assert.ok(z(".card-foot") < 20, ".card-foot stays under the top bar");
   for (const selector of [".card-ask", ".card-ticket"]) {

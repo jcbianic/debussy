@@ -51,7 +51,7 @@ before(async () => {
   mkdirSync(instance);
   // It chooses one shortcut of the console (ADR 0031): « g d » goes to its page, in place of « g i ».
   writeFileSync(join(instance, "debussy.toml"),
-    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[extensions.probe]\n\n[shortcuts]\ngo.instance = "g d"\n');
+    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[extensions.probe]\n\n[extensions.ghost]\n\n[shortcuts]\ngo.instance = "g d"\n');
   // It turns on an extension, « probe » (e2e/probe: a fake one that brings a console layer): its package is « installed » by the PYTHONPATH below.
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
@@ -200,9 +200,9 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
   assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Gérer les boards", "Organisation", "Observabilité", "Instance Master"]);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
-  // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
+  // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », then Extensions, before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
-  assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
+  assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "nav-extensions", "account-link"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo");   // the brand is the instance's
   assert.equal(await page.title(), "Sessions · Observabilité · Démo");
@@ -2033,6 +2033,57 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await said("g p pour le board produit").first().waitFor();
 });
 
+test("the Extensions page lists what the instance declares and how each loaded, talks to the agent about one or all, and announces the restart a change needs", async () => {
+  await page.goto(`${BASE}/instance`);
+  await page.locator("#rail [data-test=nav-extensions]").click();   // beside the Instance, at the sidebar's foot
+  await page.waitForURL(/\/extensions$/);
+  await hydrated();
+  assert.match(await page.locator("[data-test=extension-probe-state]").innerText(), /chargée/);
+  assert.match(await page.locator("[data-test=extension-ghost-state]").innerText(), /absente/);
+  assert.match(await page.locator("[data-test=extension-ghost-why]").innerText(), /aucun paquet installé n'expose le point d'entrée 'ghost'/);
+  assert.equal(await page.locator("[data-test=extension-probe-why]").count(), 0);
+  assert.equal(await page.locator("[data-test=extensions-restart-needed]").count(), 0);   // the file says what runs
+  assert.equal(await (await gateway("/instance/extensions")).json().then((es) => es.map((e) => `${e.name}:${e.state}`).join()), "probe:loaded,ghost:absent");
+  // the agent that manages them is on the page: the instance master, by its post until a subject has made its persona known
+  assert.match(await page.locator("[data-test=extensions-meta] [data-test=agent-pill]").innerText(), /instance-master|Debussy/);
+  // « Discuter » of one extension: its composer, a suggestion that fills it, and a session of the instance told that extension's state
+  await page.locator("[data-test=extension-ghost-talk]").click();
+  await page.locator("[data-test=extension-ghost] [data-test=extension-suggestion]", { hasText: "Pourquoi" }).click();
+  assert.equal(await page.locator("[data-test=extension-ask]").inputValue(), "Pourquoi est-elle dans cet état ?");
+  await page.locator("[data-test=extension-ask]").press("Enter");
+  await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await said("La conversation porte sur l'extension `ghost` : absente").first().waitFor({ timeout: 20000 });
+  await said("- `probe` : chargée").first().waitFor();
+  await said("La console n'écrit jamais `debussy.toml`").first().waitFor();
+  await said("Pourquoi est-elle dans cet état ?").first().waitFor();
+  assert.match(await page.locator("[data-test=master-name]").textContent(), /\S/);   // the pill of the agent, in the header of the conversation too
+  // the general entry: no extension named
+  await page.goto(`${BASE}/extensions`);
+  await hydrated();
+  await page.locator("[data-test=extensions-general-talk]").click();
+  await page.locator("[data-test=extensions-general] [data-test=extension-ask]").fill("Installer une extension");
+  await page.locator("[data-test=extensions-general] [data-test=extension-ask]").press("Enter");
+  await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await said("L'état des extensions de l'instance maintenant").first().waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("[data-test=chat]").getByText("La conversation porte sur l'extension").count(), 0);
+  // The agent edits debussy.toml (the console never does; the fake `claude` writes nothing: here, the file, as it would): the page says a restart is required
+  const toml = join(aside, "demo", "debussy.toml");
+  const before = readFileSync(toml, "utf8");
+  writeFileSync(toml, before.replace("[extensions.probe]\n", '[extensions.probe]\nlanguage = "fr"\n'));
+  await page.goto(`${BASE}/extensions`);
+  const need = page.locator("[data-test=extensions-restart-needed]");
+  await need.waitFor();
+  assert.match(await need.innerText(), /Redémarrage requis[\s\S]*extensions : probe, ghost → probe, ghost \(configuration modifiée\)/);
+  // The restart asks its confirmation, and is followed; the page comes back with nothing to restart for
+  await page.click("[data-test=instance-restart]");
+  assert.equal(await page.locator("[data-test=transition]").count(), 0);   // nothing yet: a second click confirms
+  await page.click("[data-test=instance-restart-confirm]");
+  await page.locator("[data-test=transition]").waitFor();
+  await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor({ timeout: 90_000 });
+  await need.waitFor({ state: "detached" });
+  assert.match(await page.locator("[data-test=extension-probe-state]").innerText(), /chargée/);
+});
+
 test("the header's card opens the machine's measures, and leads to its page", async () => {
   await page.click("[data-test=host-card]");
   await page.locator("[data-test=host-pop-cpu] .host-pop__bar").waitFor();
@@ -3002,8 +3053,8 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const far = await flips();
   assert.equal(far.n, 1);
   assert.ok(far.compact);
-  assert.equal(far.top, 68);   // docked where the rail docks
-  assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
+  assert.equal(far.top, 52);   // docked to the shell's bar, no gap
+  assert.equal(far.head, 56, `the compact header is ${far.head} px tall: --sk-head-h (topbar.css) says 56`);
   // Stopped just past the threshold (3 px past the scroll at which the sentinel leaves), on that long page, for as long as a reader may stop: the
   // browser's scroll anchoring must not bring the sentinel back as the header shortens (a drift of a few px is allowed, a flip is not).
   await atTop();
@@ -3039,11 +3090,64 @@ test("on a card's page the course and the tabs stay under its compact header, in
       const top = (q) => document.querySelector(q).getBoundingClientRect().top;
       return { head: top(".page-head"), course: top(".card-course"), courseH: document.querySelector(".card-course").offsetHeight, tabs: top(".card-tabs") };
     });
-    assert.equal(at.head, 68, `${width}: the header is not docked under the bar`);
-    assert.equal(at.course, 68 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
+    assert.equal(at.head, 52, `${width}: the header is not docked to the bar`);
+    assert.equal(at.course, 52 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
     assert.equal(at.courseH, 40, `${width}: the course is ${at.courseH} px tall`);
-    assert.equal(at.tabs, 68 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
+    assert.equal(at.tabs, 52 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-${width}.png`) });   // for a demo, not a check
   }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("a compact header docks to the bar across the whole column, square, and the course sticks to it with no gap; a page with a rail keeps its gutter", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un en-tête sans interstice", board: "livraison" }) });
+  const wedge = (where = ".page__main") => page.addStyleTag({ content: `${where}::after { content: ''; display: block; height: 2000px; }` });
+  const geometry = () => page.evaluate(() => {
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const head = box(".page-head"), main = box(".page__main"), course = box(".card-course"), rail = box(".page__rail");
+    return { head, main, course, rail, radius: getComputedStyle(document.querySelector(".page-head")).borderTopLeftRadius, shadow: getComputedStyle(document.querySelector(".page-head")).boxShadow };
+  });
+  const compact = async () => {
+    await page.waitForFunction(() => { scrollTo(0, document.documentElement.scrollHeight); return document.querySelector(".page").hasAttribute("data-compact"); });
+    await page.waitForTimeout(400);   // the header's margin and padding are transitioned (.18s)
+  };
+  // A card (a page with a rail): square, at the bar, over the column's left padding, the course glued under it.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await page.locator(".page-head").waitFor();
+  await page.click("[data-test=card-tab-demo]");   // the talk tab does not scroll the page
+  await page.locator("[data-test=card-panel]").waitFor();
+  await wedge(".card-panel");
+  await compact();
+  const card = await geometry();
+  assert.equal(card.head.top, 52);
+  assert.equal(card.course.top, card.head.bottom, "a gap between the compact header and the course");
+  assert.equal(card.radius, "0px");
+  assert.equal(card.shadow, "none");
+  assert.equal(card.head.left, card.main.left - 28, "the header does not bleed over the page's left padding");
+  assert.ok(card.head.right <= card.rail.left, "the compact header runs into the rail");
+  // The board's page has a rail too: docked, square, and short of the rail.
+  await page.goto(`${BASE}/boards/livraison`);
+  await page.locator(".page-head").waitFor();
+  await wedge();
+  await compact();
+  const board = await geometry();
+  assert.equal(board.head.top, 52);
+  assert.equal(board.head.left, board.main.left - 28);
+  assert.ok(!board.rail || board.head.right <= board.rail.left, "the compact header runs into the rail");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board.png") });   // for a demo, not a check
+  // The home page, with no rail, inherits it with no line of its own: across the column, both sides.
+  await page.goto(`${BASE}/`);
+  await page.locator(".page-head").waitFor();
+  await wedge();
+  await compact();
+  const home = await page.evaluate(() => ({ head: document.querySelector(".page-head").getBoundingClientRect(), page: document.querySelector(".page").getBoundingClientRect() }));
+  assert.equal(home.head.top, 52);
+  assert.equal(home.head.left, home.page.left);
+  assert.equal(home.head.right, home.page.right, "the header does not reach the column's right edge");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "home.png") });   // for a demo, not a check
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 

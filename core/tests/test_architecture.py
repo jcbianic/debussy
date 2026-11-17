@@ -454,8 +454,8 @@ INTERFACE = {
     "account": (12, 10),
     "instance": (
         13,
-        15,
-    ),  # + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        16,
+    ),  # + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
@@ -1230,6 +1230,7 @@ PERMISSIONS = {
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
     "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
+    "instance/extensions.py": {"debussy instance show"},
     "instance/shortcuts.py": {"debussy instance show"},
     "instance/upkeep.py": {  # the instance master's brief and the verification after an update
         "debussy board list",

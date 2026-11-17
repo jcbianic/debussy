@@ -144,6 +144,23 @@ def test_a_port_the_file_now_says_otherwise_is_a_change_a_restart_applies(world,
     assert changed.act == "restart" and changed.detail == "ports : gateway 3151 · console 3150 → gateway 3251 · console 3250"
 
 
+def test_an_extension_turned_on_or_off_in_the_file_is_a_change_a_restart_applies_and_its_configuration_is_never_shown(
+    world, demo, tmp_path
+):
+    (demo / FILE).write_text(TOML + '[extensions.alpha]\nkey = "secret"\n')
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    assert k.state().changes == []
+    (demo / FILE).write_text(TOML + '[extensions.alpha]\nkey = "secret"\nenabled = false\n[extensions.beta]\n')
+    [change] = k.state().changes
+    assert (change.field, change.running, change.defined) == ("extensions", "alpha", "alpha (éteinte), beta")
+    [changed] = [a for a in k.state().attention if a.kind == "changed"]
+    assert changed.act == "restart" and "secret" not in changed.detail
+    (demo / FILE).write_text(TOML + '[extensions.alpha]\nkey = "other"\n')
+    [change] = k.state().changes
+    assert (change.running, change.defined) == ("alpha", "alpha (configuration modifiée)")
+
+
 def test_an_installed_debussy_behind_is_said_without_an_act_unless_its_instance_pins_a_tag(world, demo, tmp_path):
     k, here = kept_and_runtime(world, demo, tmp_path)  # no checkout: installed
     world.published = ["0.1.0", "0.2.0"]
