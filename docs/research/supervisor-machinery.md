@@ -1,13 +1,12 @@
 # Supervisor machinery: what a third supervisor kind costs
 
-Research for jcbianic/guildery#97 (map: #95, the planned Lane master between Taskmaster `tm-*` and `boardmaster`). Facts only, no design.
+Research for jcbianic/guildery#97 (map: #95, a third supervisor kind between Taskmaster `tm-*` and `boardmaster`). Facts only, no design.
 Source tree: `origin/main` at `ed515734` (the `core/` layout). Paths are relative to the repo root; `domain/` and `service/` stand for
 `core/src/guildery/domain/` and `core/src/guildery/service/`. Line numbers are those of that commit. The local `main` of the home checkout
 (`e6d23d5`) still carries the pre-reorganisation layout and was not used.
 
 Vocabulary in the code: a supervisor's **kind** is `tm` or `boardmaster` (`domain/supervise_caps.py:74`, `TM, BM = "tm", "boardmaster"`).
 `dispatch-<board>` is a third *role prefix* but not a kind: it is only a member of a cost family (see 3.2) and an `is_supervisor` prefix.
-"Lane" in `domain/card_dag.py:31` (`LANES = ("director", "orchestrator", "po", ...)`) is the card DAG's agent roles, unrelated.
 
 ## 1. The shape of the existing two kinds
 
@@ -36,7 +35,7 @@ Hard-coded to task-masters:
 - `number(instance_id)` parses `tm-<board>-<n>` (`:91-94`); `_newest` and `_spawn` build and compare `tm-{board}-` prefixes (`:105-117`).
 - Directory `TM_DIR = "runtime/supervision/tm"` (`service/custody.py:41`); memo path `memory/log/supervision/{}.md` (`:43`); lock `runtime/supervision/registry.lock` (`:42`).
 - The whole model is "card -> instance": `Slot.card`, `Instance.capacity` (default `CAPACITY = 5`, `domain/custody.py:34`), `plan()` assigns *cards* oldest first to the newest instance of the card's board (`:120-165`), retires full/superseded instances (`:159-164`), `reassign()` moves a *card* between instances of the same board (`:172-200`, board check `:191-192`).
-- `Card.board` is the card journal's `context`, `''` => `self`; `facts()` skips non-`orchestrated` journals and any context not matching `[a-z0-9]+` (`:70-75`, `:242-252`). The only grouping key custody knows is a card's board; there is no field for a release, a group of subjects or a lane.
+- `Card.board` is the card journal's `context`, `''` => `self`; `facts()` skips non-`orchestrated` journals and any context not matching `[a-z0-9]+` (`:70-75`, `:242-252`). The only grouping key custody knows is a card's board; there is no field for a release or a group of subjects.
 - `custody.faults`, `holder`, `wake_ended`, `ended_as`, `FAIL_STATUSES` (`:37`) are generic enough to reuse by name but live in the tm module; `boardmaster` imports them as `custody.ended_as` / `custody.FAIL_STATUSES` (`service/_tick_boardmaster.py:174,183`), so the failure/backoff accounting is already shared across the two kinds.
 - `of_doc` / `to_doc` keep unknown keys in `extra` (`:39` `_KNOWN`, `:288`), which is where the tick stores `wake` sub-documents (`service/custody.py:8-10`, `c.mark`).
 - Events: `custody.spawn|assign|release|retire|reassign|failure|refused` (`service/custody.py` docstring); incident.board cause `custody-orphan` (`domain/incidents.py:38`).
@@ -52,7 +51,7 @@ Who calls it by card: `Custody.holder(card)` is read by `supervise_verbs.call` (
 - `Rule.by_kind` overrides caps per kind (`:95,101-105`); only `aside` uses it (`:109`).
 - `_WHO = {TM: "a task-master", BM: "the Board Master"}` (`:78`) words the refusal for a wrong caller (`:227`): the caller's kind goes through `_WHO.get(kind, repr(kind))`, but the kinds listed in `rule.who` are indexed `_WHO[k]`, so a third kind named in any `Rule.who` needs an entry or that line raises `KeyError`.
 - `kind_of(role)` returns `boardmaster` for the exact string `boardmaster`, `tm` for any `tm-` role with >= 2 dashes, `""` otherwise (`:146-152`). `board_of` returns `"self"` for the Board Master and parses `tm-<board>-<n>` (`:155-159`). `family_of` maps `tm-<board>-<n>` and `dispatch-<board>` to `tm-<board>`, `boardmaster` to itself (`:162-170`).
-- Card-class lists (`NUDGE`, `REBASE`, `:75-76`) and the classes in the table are the card ladder of `domain/supervision.py:48` (`CLASSES`), which has no lane-level classes.
+- Card-class lists (`NUDGE`, `REBASE`, `:75-76`) and the classes in the table are the card ladder of `domain/supervision.py:48` (`CLASSES`).
 - `refusal()` (`:220-`) order: unknown verb, kind not in `who` (`:226-227`), rebase/reland on a non-self card (`:228-229`), `escalate` by a tm whose board is not in `BM_BOARDS` (`:230-231`), `Rule.of(kind)`, class check, then ledger caps (episode, card/day, card/life, caller/day, wake) counted per `by` and per `card`/`episode`.
 - `BM_BOARDS = ("self",)` (`:79`): "the boards that have a Board Master". Two readers: `refusal` for `escalate` (`:230`) and `SupervisorVerbs._message` (`service/supervise_verbs.py:539-540`). Consequence today: a `tm-<board>-<n>` of a product board (e.g. `inklyne`) cannot `escalate` and cannot be `message`d by the Board Master.
 - `acts_refusal(verb, kind, flag)` returns `""` for any kind other than BM (`:136-137`); `ACTS` (`:132`) is `off`/`talk`/`on` lists of verbs, BM-only.
@@ -74,7 +73,7 @@ Who calls it by card: `Custody.holder(card)` is read by `supervise_verbs.call` (
 - Proposals made by the Board Master enter the self board by `ProposalFlow ... mode="orchestrated", source="boardmaster"` (`:174`); `SOURCES = ("boardmaster", "retro", "production", "ux")` is the closed set of who may have proposed a card (`domain/card_log.py:66`, validated `:208-209`; `service/proposal_flow.py:645` maps the `boardmaster` source to origin `auto`).
 - The CLI help text enumerates the verbs and which kind owns each (`api/cli/_supervise.py:1-24,38-65`).
 
-### 3.3 Verbs a lane-level kind would find missing
+### 3.3 Verbs a third kind would find missing
 
 No verb exists today that addresses anything but a single card, a kind-wide thing (`escalate`, `memo`, `report`, `tell-director`, `postmortem`) or a task-master instance (`message --to`, `reassign --to`). The rule argument vocabulary is `("card", "text", "topic", "run", "to")` (`service/supervise_verbs.py:624-625` `_faults`'s `given`, `Rule.needs` doc `domain/supervise_caps.py:84-86`); `docs/operating/session-module.md:~795` plans `session` as a fifth argument for the planned `close`/`cool` verbs, which are not in `RULES` yet.
 
@@ -100,7 +99,7 @@ No verb exists today that addresses anything but a single card, a kind-wide thin
 - The tick's "nothing to do" test also names the BM inbox literally: `_names(p.home / INBOX.format("boardmaster"))` (`:80`).
 - Step-line tail is assembled by hand: `f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), {tail}" + bm + pm` (`:117-118`).
 - Wake modes are per kind: `SUP_WAKE` for tm (and dispatchers' use), `SUP_BM` for the BM, `SUP_PM_TM` / `SUP_PM_BM` for post-mortems (`_tick_postmortem.py:35-60`). `guildery.conf:646-722` lists every `SUP_*` key; `instance/guildery/instance.conf:24-28` overrides `SUP_WAKE`, `SUP_BM`, `SUP_BM_ACTS` per instance.
-- Brief sources are all card-centred: signals per card (`domain/supervision.Signals`), classes per card, journal tails. There is no lane/group-level signal in `Scan` (`service/supervision.py:~150`, fields `card_class, signals, at, board`).
+- Brief sources are all card-centred: signals per card (`domain/supervision.Signals`), classes per card, journal tails. There is no group-level signal in `Scan` (`service/supervision.py:~150`, fields `card_class, signals, at, board`).
 
 ## 5. Escalation routing
 
@@ -138,11 +137,11 @@ App (Vue/TS):
 
 Single points of gating, all keyed on the role string:
 - `limits.is_supervisor(role)` = `role.startswith(("tm-", "boardmaster", "dispatch-"))` (`domain/limits.py:53,192-194`). A new role id not starting with one of these prefixes is not a supervisor for: `supervisor_caller` (`service/switches.py:54-62`, uses `limits.is_supervisor`, also what makes a supervisor unable to speak as the Director: `service/sessions.py:474-476`, `service/identities.py:142-144`, `service/card_journal.py:256-258`, and to flip a switch: `Switches.turn` raises `Forbidden`, `switches.py:21,206`), the quota pre-emption `_supervisor(snap)` (paused first under NO_IMPROVE, PAUSE with no allow-list, hardstop, any non-ok reading: `domain/limits.py:305-325`), the upkeep classification (`:242`), `hung` (`_tick_supervise.py:264`), and `_stop_residents` role matching.
-- A new id with prefix `tm-` would be parsed as a task-master by `kind_of`/`board_of`/`family_of`/`ID` (so `tm-lane-1` would collide with a board named `lane`); a prefix outside the three is not a supervisor anywhere.
+- A new id with prefix `tm-` would be parsed as a task-master by `kind_of`/`board_of`/`family_of`/`ID`; a prefix outside the three is not a supervisor anywhere.
 - `Supervision.wake` holds on `NO_IMPROVE` then `PAUSE` (`service/supervision.py:240-242`); `_feed_message` (a message fed to a resident) holds on the same two (`:418`); `_tick_supervise.supervise` skips the whole step under either flag and stops all residents first (`:72-76`); `SupervisorVerbs.call` refuses every verb under NO_IMPROVE only (`service/supervise_verbs.py:202-203`); other NO_IMPROVE checks on supervision paths: `service/card_help.py:68`, `service/card_journal.py:259` (orchestrator/taskmaster lines), `service/_tick_cards.py:108`, `service/_tick_land.py:83`; the gateway refuses messages under NO_IMPROVE (409) and shows `paused` (`gateway/supervision.py:110`; `app/utils/supervision.ts:53-55`).
 - Escalation route flips to the governor under PAUSE (`domain/escalation.py` route table; `paused` parameter), not under NO_IMPROVE (the supervise step is then skipped, so nothing consumes the BM inbox; `sweep` forwards after `SUP_BM_ESCALATE_MIN`).
 - AGENTS.md (2026-10-08) states that NO_IMPROVE stops self-improvement of the Guildery; `docs/operating/session-module.md:733,811-812,10.6` says supervisors are "suspended under PAUSE and NO_IMPROVE and capped by their daily budget", and that the mechanical floor (`tend`, hosts) keeps running.
-- Day caps: `SUP_TM_DAY_USD` (5) and `SUP_BM_DAY_USD` (6) (`guildery.conf:660-661`); `SUP_WAKE_USD` (1) per wake (`:662`); `SUP_CONCURRENT` (2) across all kinds (`:663`); `SUP_WAKE_MAX_MIN` (15) hung limit (`:664`); `SUP_FAIL_BACKOFF_MIN` (60) (`:683`). No `SUP_LANE_*` key exists.
+- Day caps: `SUP_TM_DAY_USD` (5) and `SUP_BM_DAY_USD` (6) (`guildery.conf:660-661`); `SUP_WAKE_USD` (1) per wake (`:662`); `SUP_CONCURRENT` (2) across all kinds (`:663`); `SUP_WAKE_MAX_MIN` (15) hung limit (`:664`); `SUP_FAIL_BACKOFF_MIN` (60) (`:683`).
 
 ## 8. Resident sessions
 
@@ -150,7 +149,7 @@ Single points of gating, all keyed on the role string:
 - FIFO `runtime/supervision/resident/<instance>.fifo` (`RESIDENT`, `:83`); resident markers in the wake file `{"turn": n, "resident": True}` (`:292`); `SUP_RESIDENT_MAX` (1) counted across all residents (`:271`), residents are excluded from `SUP_CONCURRENT` (`:265-268`); `run_usd` counts a running resident at its stream cost (`:724-731`).
 - `_tick_supervise._stop_residents` (`:210-253`): stops a resident when `SUP_RESIDENT` or `SUP_WAKE` is not on (so even a BM-like kind running resident would depend on `SUP_WAKE`), the instance is retired (custody lookup), its family hit the cap (`_at_cap`, `:256-259`, `SUP_BM_DAY_USD if family == BM else SUP_TM_DAY_USD`), a Paris day changed, or older than `SUP_RESIDENT_MAX_H` (8).
 - `supervisor_caller` and `supervise_verbs.call` read the wake record so that a resident's "wake" is `<session>#<turn>` and per-wake caps count per turn (`service/supervise_verbs.py:190-193`).
-- Session-module rules table: `tm` is `fresh`, resident 15 min idle / 8 h max, no auto-close, `self_close: no`, tranche 3; `boardmaster` is `resume`, not resident, relève at 150k tokens / 24 h / 15 USD, permanent (`docs/operating/session-module.md:936-937`). The table has a row per role *key*; no `lane` row. Decision 11 (`:39`): tm parity then `resume` after a week of measure.
+- Session-module rules table: `tm` is `fresh`, resident 15 min idle / 8 h max, no auto-close, `self_close: no`, tranche 3; `boardmaster` is `resume`, not resident, relève at 150k tokens / 24 h / 15 USD, permanent (`docs/operating/session-module.md:936-937`). The table has a row per role *key*. Decision 11 (`:39`): tm parity then `resume` after a week of measure.
 
 ## 9. Session roles in `docs/operating/session-module.md`
 
@@ -214,6 +213,6 @@ Single points of gating, all keyed on the role string:
 
 ## 13. Not found / out of scope of this note
 
-- No code or prompt mentions a lane/release grouping of cards; the card journal has `context` (board), `mode` (`orchestrated`), `armed_at`, `verdict`, but no lane id (`domain/card_log.py`, `domain/custody.py:70-75,242-252`).
-- No config key, class, or incident cause yet names a lane-level event (`domain/supervision.py:48` `CLASSES`, `domain/incidents.py:37-38` `CAUSES`, `BOARD_CAUSES`).
+- No code or prompt mentions a release grouping of cards; the card journal has `context` (board), `mode` (`orchestrated`), `armed_at`, `verdict`, but no release id (`domain/card_log.py`, `domain/custody.py:70-75,242-252`).
+- No config key, class, or incident cause yet names a group-level event (`domain/supervision.py:48` `CLASSES`, `domain/incidents.py:37-38` `CAUSES`, `BOARD_CAUSES`).
 - Tests were not run; the pinned-count and `impact.json` effects (`core/tests/impact.json`, `core/tests/test_taskmaster_prompt.py`, `core/console2/gateway/tests/test_supervision_*.py`, `test_roles.py`) were only located, not analysed.

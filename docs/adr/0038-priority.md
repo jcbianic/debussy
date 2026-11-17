@@ -13,7 +13,7 @@ au-dessus (ADR 0016) : elle ne sait ni ce qu'est un board, ni une étape.
 ## Les décisions
 
 **D1. L'instance déclare l'ordre dans `debussy.toml`, `[priority]`.** Trois listes, chacune du plus urgent au moins urgent :
-`functions` (les fonctions des agents, ADR 0042 D4 : `instance-master`, `board-master`, `lane-master`, `stage-master`,
+`functions` (les fonctions des agents, ADR 0042 D4 : `instance-master`, `board-master`, `stage-master`,
 `orchestrator`), `boards`, `states`. Un mot que la liste ne nomme pas passe après ceux qu'elle nomme, et un agent sans fonction aussi ; une liste absente n'ordonne rien ; sans `[priority]` rien ne change. Une clé
 inconnue ou une liste mal formée est `BAD_INSTANCE` : l'instance refuse de démarrer, une passe ne tombe jamais sur un fichier faux. Le
 noyau la lit avec le reste de la définition (`kernel.instance.Priority`) : un changement vaut au redémarrage, comme le reste de la

@@ -46,8 +46,8 @@ carte hors de son type (son type n'est plus déclaré) se déplace selon le seul
 n'importe quel type. Sur le board, elles sont à part ; le master, à qui l'on dit les cartes de son board, les voit marquées et les
 replace.
 
-**D7. Le reste suivra sous la même forme.** Les rôles d'un type (ADR 0028), ses enfants, sa destination, un modèle de brief, et les
-types de ligne (ADR 0024) reprendront le chemin quand ils seront livrés.
+**D7. Le reste suivra sous la même forme.** Les rôles d'un type (ADR 0028), ses enfants, sa destination et un modèle de brief
+reprendront le chemin quand ils seront livrés.
 
 ## La grammaire
 
