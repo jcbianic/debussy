@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import card_branch, touching
+from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -241,6 +242,42 @@ def test_what_an_orchestrator_delegates_counts_for_its_card(act):
     act.sessions.sweep()
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active, a.cost_usd) == ("running", 1, 0.75)
+
+
+def test_a_sub_sub_session_at_work_keeps_its_card_running(act):
+    c = new(act)
+    end_run(act)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    act.agent.finish(helper.run)
+    act.sessions.sweep()
+    act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner="session:aide", cwd="/w")), Caller("session", helper.session))
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert a.word == "running"
+
+
+def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_running(act):
+    """A delegation is owned by an assignment, not by a session: it is in no session's tree, and works for the card all the same."""
+    c = new(act)
+    end_run(act, cost=0.25)  # the orchestrator rests
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.word, a.active) == ("running", 1)
+    act.agent.finish(act.sessions.get("relecture").runs[-1].id)
+    act.sessions.sweep()
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.word, a.active) == ("idle", 0)  # it rests again once the delegation does
+
+
+def test_a_relieved_orchestrator_s_sub_sessions_still_at_work_keep_the_card_running(act):
+    c = new(act)
+    end_run(act)
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-orchestrator", owner=f"card:{c}")), "seuil")
+    end_run(act, name=act.cards.get(c).orchestrator.name)
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.word, a.active) == ("running", 1)
 
 
 def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):

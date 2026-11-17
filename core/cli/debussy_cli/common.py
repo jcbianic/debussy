@@ -32,12 +32,13 @@ def declared(env: Mapping[str, str] | None = None) -> str:
 
 
 def caller_of(debussy: Debussy, env: Mapping[str, str] | None = None) -> Caller:
-    """The declared session when the ledger knows it (by its uuid), else the Director."""
+    """The declared session when the ledger knows it (by its uuid), else the Director; a declared session it does not know is said
+    on stderr, since what it creates (a sub-session) is then the Director's, outside its card's tree, instead of the session's."""
     if sid := declared(env):
         try:
             return Caller("session", debussy.sessions.get(sid).session.id)
         except DomainError:
-            pass
+            typer.echo(f"warning: DEBUSSY_SESSION_ID {sid} is not in the ledger: acting as the director", err=True)
     return DIRECTOR
 
 

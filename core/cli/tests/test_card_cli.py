@@ -3,6 +3,7 @@
 import json
 
 from conftest import card_branch
+from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
@@ -778,3 +779,23 @@ def test_talk_to_an_agent_about_a_card(world, cli):
     body = world.sessions.get(talk.current.id).messages[0].body
     assert "debussy card show --id 1" in body and body.endswith("Alors ?")
     assert cli("card", "talk", "--id", "1", "x").exit_code == 2  # no --with
+
+
+def test_a_card_shows_the_sessions_at_work_below_its_orchestrator_s_assignments(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    key = world.assignments.owned("card:1").assignments[0].key
+    world.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    shown = cli("card", "show", "--id", "1").output
+    assert "activity running since " in shown and "1 session(s) at work" in shown
+
+
+def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_director(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    r = cli("card", "tell", "--id", "1", "Encore.", env={"DEBUSSY_SESSION_ID": "inconnue"})
+    assert r.exit_code == 0 and "warning: DEBUSSY_SESSION_ID inconnue is not in the ledger: acting as the director" in r.output
+    assert world.sessions.get("card-1").messages[-1].sender == "director"
+    assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say

@@ -12,6 +12,7 @@ run = CliRunner()
 
 def agents(world, monkeypatch, *args):
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)  # run from a session, it would declare one the world does not know
     return run.invoke(debussy.app, ["instance", "agents", *args])
 
 
