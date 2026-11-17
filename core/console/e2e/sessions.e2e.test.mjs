@@ -3251,7 +3251,7 @@ test("the + of a board's recruits lists the agents it could recruit; one that fi
   assert.equal(await rows.count(), before + 1);
   assert.equal(await page.locator("[data-test=board-recruit-pick]").count(), 0);
   const text = readFileSync(file, "utf8");
-  assert.match(text, /master = "dukas"  # le premier/);   // the other post and its comment are as they were
+  assert.match(text, /master = "dukas" {2}# le premier/);   // the other post and its comment are as they were
   assert.match(text, /master = \["dukas", "vivaldi"\]/);
 });
 
