@@ -1,4 +1,4 @@
-"""`Cards` and the lines of a journal that wait for an answer (ADR 0024, D13): a kind its type declares may answer another
+"""`Cards` and the lines of a journal that wait for an answer: a kind its type declares may answer another
 (`answers`); a line of the answered kind waits until a line of an answering kind names it by its place in the journal (`to`). It counts
 among what awaits the Director when he may write the answer, and makes the card `awaits`; the answer is told to the orchestrator like
 any line. Distinct from a questionnaire's answers (`Cards.answer`, ADR 0025). Through the interface, on an in-memory ledger shared with
@@ -301,7 +301,7 @@ def test_two_answering_kinds_of_different_authors_offer_the_director_only_the_on
     assert kind_of(lambda: put(ask, c, "Et moi.", kind="answer", caller=DIRECTOR, to=q.id)) == (Kind.REFUSED, "ANSWERED")
 
 
-def test_an_answer_that_another_kind_answers_waits_itself_as_the_letter_of_adr_0024_d13_has_it(ask):
+def test_an_answer_that_another_kind_answers_waits_itself(ask):
     c = new(ask, "chain")
     q = put(ask, c).entry
     a = put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id).entry

@@ -2045,7 +2045,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.locator("[data-test=org-preview]").waitFor();
   await page.keyboard.press("c");
   await page.waitForURL(/view=constellation/);
-  assert.equal(await page.locator("[data-test=org-star]").count(), 4);   // the core declares no agent: only the files and the agents played ; no lane has been opened yet, `lane-orchestrator` is not played
+  assert.equal(await page.locator("[data-test=org-star]").count(), 4);   // the core declares no agent: only the files and the agents played
   await page.keyboard.press("l");
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
@@ -2659,140 +2659,6 @@ test("a board's routine opens its card by itself; the rail says where it is, run
   await shot("apres-routine-coupee");
   await routine.locator("[data-test=board-routine-switch]", { hasText: "Réactiver" }).click();
   await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor({ state: "detached" });
-});
-
-test("a lane is opened from a board's lanes: it is born in the first state of its path, its branch named, and its page tells its journal", async () => {
-  writeFileSync(join(instance, "boards", "chantier.toml"),
-    '[board]\nname = "Chantier"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n'
-    + '[[lanes.states]]\nid = "scope"\nlabel = "Scope"\n[[lanes.states]]\nid = "building"\nlabel = "En construction"\nfrom = ["scope"]\n'
-    + '[[lanes.types]]\nid = "release"\nlabel = "Release"\nbranch = "release"\n[[lanes.types]]\nid = "feature"\nlabel = "Feature"\n');
-  for (let i = 0; i < 100 && (await gateway("/boards/chantier")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
-  await page.goto(`${BASE}/boards/chantier/lanes`);
-  await page.locator("[data-test=lanes-none]").waitFor();
-  await page.click("[data-test=lane-new]");
-  await page.fill("[data-test=lane-new-id]", "1..8");
-  await page.fill("[data-test=lane-new-title]", "La 1.8.0");
-  await page.click("button:has-text('Ouvrir')");
-  await page.getByText("il nomme une branche").waitFor();   // an id that could not name a branch: the brick says why, in the form
-  await expected(422, "/api/lanes");
-  await page.fill("[data-test=lane-new-id]", "1.8.0");
-  await page.fill("[data-test=lane-new-brief]", "Les cartes de la release 1.8.0.");
-  await page.click("button:has-text('Ouvrir')");
-  await page.waitForURL("**/boards/chantier/lanes/1.8.0");
-  await page.locator("[data-test=lane-meta]", { hasText: "Release" }).waitFor();
-  const meta = await page.locator("[data-test=lane-meta]").innerText();
-  assert.match(meta, /Scope/);
-  assert.match(meta, /atterrit dans\s*le tronc/);
-  assert.match(meta, /branche\s*release\/1\.8\.0/);
-  await page.locator("[data-test=lane-brief]", { hasText: "Les cartes de la release 1.8.0." }).waitFor();
-  await page.locator("[data-test=lane-line]", { hasText: "a ouvert la lane « La 1.8.0 »" }).waitFor();
-  await page.goto(`${BASE}/boards/chantier/lanes`);
-  const lane = page.locator("[data-test=lane-row]", { hasText: "1.8.0" });
-  await lane.waitFor();
-  assert.match(await lane.innerText(), /La 1\.8\.0\s+release\s+Scope/);
-  await page.click("[data-test=lane-new]");   // the form offers the board's lane types and the lanes that can be a destination
-  assert.deepEqual(await page.locator("[data-test=lane-new-type] option").allInnerTexts(), ["Release", "Feature"]);
-  assert.deepEqual(await page.locator("[data-test=lane-new-destination] option").allInnerTexts(), ["le tronc", "la lane 1.8.0"]);
-  await page.fill("[data-test=lane-new-id]", "tableau");
-  await page.fill("[data-test=lane-new-title]", "Le tableau");
-  await page.selectOption("[data-test=lane-new-type]", "feature");
-  await page.selectOption("[data-test=lane-new-destination]", "1.8.0");
-  await page.click("button:has-text('Ouvrir')");
-  await page.waitForURL("**/boards/chantier/lanes/tableau");
-  await page.locator("[data-test=lane-meta]", { hasText: "Feature" }).waitFor();
-  assert.match(await page.locator("[data-test=lane-lands]").innerText(), /atterrit dans\s*la lane 1\.8\.0/);
-  assert.match(await page.locator("[data-test=lane-branch]").innerText(), /branche\s*lane\/tableau/);
-});
-
-test("a lane is moved from its rail to a state its board offers, a refused one greyed out with its reason; archived, it leaves the list and no longer moves", async () => {
-  writeFileSync(join(instance, "boards", "avance.toml"),   // a board of its own, and lanes of its own: nothing here is another test's
-    '[board]\nname = "Avance"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n'
-    + '[[lanes.states]]\nid = "scope"\nlabel = "Scope"\n[[lanes.states]]\nid = "building"\nlabel = "En construction"\nfrom = ["scope"]\n'
-    + '[[lanes.states]]\nid = "ready"\nlabel = "Prête"\nfrom = ["building"]\n'
-    + '[[lanes.types]]\nid = "release"\nlabel = "Release"\n[[lanes.types]]\nid = "feature"\nlabel = "Feature"\n');
-  for (let i = 0; i < 100 && (await gateway("/boards/avance")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
-  for (const lane of [{ id: "9.1.0", title: "La 9.1.0" }, { id: "vignette", title: "La vignette", type: "feature", destination: "9.1.0" }]) {
-    const r = await gateway("/lanes", { method: "POST", headers: json, body: JSON.stringify({ board: "avance", ...lane }) });
-    assert.equal(r.status, 201);
-  }
-  await page.goto(`${BASE}/boards/avance/lanes/9.1.0`);
-  await page.locator("[data-test=lane-move]").waitFor();
-  assert.equal((await page.locator("[data-test=lane-state]").innerText()).trim(), "Scope");   // as its board calls it
-  const refused = page.locator("[data-test=lane-move] option", { hasText: "Prête" });
-  assert.match(await refused.innerText(), /^Prête — on n'entre dans ready que depuis building, pas depuis scope$/);   // the board's reason, said by the brick
-  assert.equal(await refused.isDisabled(), true);
-  assert.equal(await page.locator("[data-test=lane-move] option", { hasText: "En construction" }).isDisabled(), false);
-  await page.selectOption("[data-test=lane-move]", "building");
-  await page.click("[data-test=moves-submit]");
-  await page.waitForFunction(() => document.querySelector("[data-test=lane-state]")?.textContent?.trim() === "En construction");
-  await page.locator("[data-test=lane-line]", { hasText: "a passé la lane à building" }).waitFor();   // the journal keeps the id
-  assert.deepEqual(await page.locator("[data-test=lane-move] option").allInnerTexts(), ["déplacer vers…", "Scope", "Prête"]);   // from there, the board admits both
-  await page.click("[data-test=archive]");
-  await page.fill("[data-test=archive-reason]", "abandonnée");
-  await page.click("[data-test=archive-confirm]");
-  await page.locator("[data-test=lane-archived]").waitFor();
-  await page.locator("[data-test=lane-line]", { hasText: "a archivé la lane : abandonnée" }).waitFor();
-  assert.match(await page.locator("[data-test=lane-frozen]").innerText(), /son état ne change plus/);
-  assert.equal(await page.locator("[data-test=lane-move]").count(), 0);
-  assert.equal(await page.locator("[data-test=archive]").count(), 0);
-  await page.goto(`${BASE}/boards/avance/lanes`);
-  await page.locator("[data-test=lane-row]", { hasText: "vignette" }).waitFor();
-  assert.equal(await page.locator("[data-test=lane-row]").count(), 1);   // the archived lane is left out of the list
-  await page.check("[data-test=lanes-archived]");
-  await page.waitForURL("**/boards/avance/lanes?archived=1");   // the address keeps the choice, as the cards' list does
-  await page.waitForFunction(() => document.querySelectorAll("[data-test=lane-row]").length === 2);
-  assert.match(await page.locator("[data-test=lane-row]", { has: page.locator("[data-test=lane-archived]") }).innerText(), /9\.1\.0\s+La 9\.1\.0\s+release\s+En construction\s+archivée/);
-  await page.click("[data-test=lane-new]");   // an archived lane is no longer offered as a destination
-  assert.deepEqual(await page.locator("[data-test=lane-new-destination] option").allInnerTexts(), ["le tronc"]);
-});
-
-test("cards join a lane from its page, in one gesture, and show in the columns of its board; one leaves from the rail", async () => {
-  writeFileSync(join(instance, "boards", "equipe.toml"),   // a board of its own, its cards without an orchestrator: the Director reads why nobody was told
-    '[board]\nname = "Équipe"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n'
-    + '[[lanes.states]]\nid = "scope"\nlabel = "Scope"\n[[lanes.types]]\nid = "release"\nlabel = "Release"\n');
-  for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
-  assert.equal((await gateway("/lanes", { method: "POST", headers: json, body: JSON.stringify({ board: "equipe", id: "3.0.0", title: "La 3.0.0" }) })).status, 201);
-  const numbers = [];
-  for (const title of ["Le tableau", "Les filtres"]) {
-    const r = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ board: "equipe", title }) });
-    assert.equal(r.status, 201);
-    numbers.push((await r.json()).id);
-  }
-  await page.goto(`${BASE}/boards/equipe/lanes/3.0.0`);
-  await page.locator("[data-test=lane-cards-empty]").waitFor();
-  await page.locator("[data-test=lane-roster-empty]").waitFor();
-  await page.click("[data-test=lane-add]");
-  await page.locator("[data-test=lane-add-card]").first().waitFor();
-  assert.equal(await page.locator("[data-test=lane-add-card]").count(), 2);
-  assert.equal(await page.locator("button[type=submit]").isDisabled(), true);   // nothing chosen
-  for (const box of await page.locator("[data-test=lane-add-card] input").all()) await box.check();
-  await page.click("button[type=submit]");
-  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);   // in the columns of its board
-  assert.equal(await page.locator("[data-test=lane-roster-card]").count(), 2);
-  await page.locator("[data-test=lane-not-told]").waitFor();   // the board gives its cards no orchestrator: said, and joined all the same
-  assert.match(await page.locator("[data-test=lane-not-told]").innerText(), /orchestrateur/);
-  await page.locator("[data-test=lane-line]", { hasText: `a fait entrer la carte ${numbers[0]}` }).waitFor();
-  await shot("lane-avec-cartes");
-  await page.locator("[data-test=lane-roster-card]", { hasText: "Les filtres" }).locator("[data-test=lane-leave]").click();
-  await page.waitForFunction(() => document.querySelectorAll("[data-test=lane-roster-card]").length === 1);
-  await page.locator("[data-test=lane-line]", { hasText: `a fait sortir la carte ${numbers[1]}` }).waitFor();
-  assert.equal(await page.locator("[data-test=board-card]").count(), 1);
-});
-
-test("a board that declares no lane type opens no lane, and the form says why", async () => {
-  await page.goto(`${BASE}/boards/self/lanes`);
-  await page.locator("[data-test=lanes-none]").waitFor();
-  await page.click("[data-test=lane-new]");
-  await page.fill("[data-test=lane-new-id]", "2.0.0");
-  await page.fill("[data-test=lane-new-title]", "La 2.0.0");
-  await page.click("button:has-text('Ouvrir')");
-  await page.getByText("n'a pas de type de lane").waitFor();   // the board's refusal, in the form
-  await expected(409, "/api/lanes");
-  const before = errors.length;
-  await page.goto(`${BASE}/boards/self/lanes/2.0.0`);   // nothing was opened
-  await page.getByText("Lane introuvable : 2.0.0").waitFor();
-  await page.goto("about:blank");   // its page reads it again every 2 s, a 404 the browser logs each time, until it is left
-  errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
 // A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which

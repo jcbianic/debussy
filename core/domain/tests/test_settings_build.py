@@ -83,13 +83,12 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
 
 def test_the_labels_of_the_functions_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
     d = _instance(tmp_path, "")
-    for role in ("board-master", "card-orchestrator", "lane-orchestrator"):
+    for role in ("board-master", "card-orchestrator"):
         d.assignments.templates.pull(role, DIRECTOR)  # the core declares no agent: the instance's files do
     shown = {a.function: a.function_name for a in d.assignments.agents().agents if a.function}
     assert shown == {
         "board-master": "Board Master",
         "orchestrator": "Orchestrateur",
-        "lane-master": "Lane Master",
     }  # the instance declares no agent: its master's function is a template's (instance-master)
     assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-master", "task-master"}  # the six words, each with its label
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())

@@ -12,8 +12,39 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, agent, artifact, board, card, host, journal, lane, queue, runtime, session
+from debussy import account, agent, artifact, board, card, host, journal, queue, runtime, session
 from debussy.kernel.sqlite import Ledger
+
+# The lanes were removed (the Director's decision, to start again from zero), and with them the four entries that made their tables.
+# Those entries are history: a file migrated past them never sees them again, so they stay here, word for word, in their place in
+# `MIGRATIONS`, and `LANES_DROPPED` is the entry that ends them.
+_LANES_V1 = """
+    CREATE TABLE lanes (
+      id TEXT PRIMARY KEY, board TEXT NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL, brief TEXT NOT NULL DEFAULT '',
+      destination TEXT NOT NULL DEFAULT '', branch TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE INDEX lanes_board ON lanes(board);
+    CREATE TABLE lane_journal (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, lane_id TEXT NOT NULL REFERENCES lanes(id) ON DELETE CASCADE, at TEXT NOT NULL,
+      actor_kind TEXT NOT NULL CHECK (actor_kind IN ('director', 'session', 'engine')), actor_ref TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL, text TEXT NOT NULL DEFAULT '');
+    CREATE INDEX lane_journal_lane ON lane_journal(lane_id, id);
+"""
+_LANES_V2 = "ALTER TABLE lanes ADD COLUMN archived_at TEXT;"
+_LANES_V3 = """
+    CREATE TABLE lane_cards (
+      lane_id TEXT NOT NULL REFERENCES lanes(id) ON DELETE CASCADE, card INTEGER NOT NULL, seen TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (lane_id, card));
+    CREATE INDEX lane_cards_card ON lane_cards(card);
+"""
+_LANES_V4 = """
+    ALTER TABLE lanes ADD COLUMN seen TEXT NOT NULL DEFAULT '';
+    UPDATE lanes SET seen = CASE WHEN archived_at IS NULL THEN state ELSE '@archived' END;
+"""
+LANES_DROPPED = """
+    DROP TABLE lane_cards;
+    DROP TABLE lane_journal;
+    DROP TABLE lanes;
+"""
 
 MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V1,  # 1. sessions, runs, messages, events
@@ -46,13 +77,13 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage master of the state it entered, once per entry
     board.SCHEMA_V8,  # 29. board_issue_groups.status: the status on a GitHub Project an arming dialog first shows
     card.SCHEMA_V10,  # 30. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
-    lane.SCHEMA_V1,  # 31. lanes, lane_journal
+    _LANES_V1,  # 31. lanes, lane_journal
     session.SCHEMA_V6,  # 32. messages.files: the files attached to a message, kept in the media
     agent.SCHEMA_V3,  # 33. agents become assignments: the table, and the kind `assignment` of the owner of their sessions
-    lane.SCHEMA_V2,  # 34. lanes.archived_at: when a lane was archived
+    _LANES_V2,  # 34. lanes.archived_at: when a lane was archived
     session.SCHEMA_V7,  # 35. sessions.context_used, context_window, context_model: how full its context was at its last run's end
     agent.SCHEMA_V4,  # 36. assignments.agent: the agent an assignment was born of, whole, from which its version is read
-    lane.SCHEMA_V3,  # 37. lane_cards: which cards a lane holds, an index of its journal
+    _LANES_V3,  # 37. lane_cards: which cards a lane holds, an index of its journal
     agent.SCHEMA_V5,  # 38. assignments.threshold: the threshold of the post an assignment was born at
     agent.SCHEMA_V6,  # 39. assignments.relief: its post relieves it at its threshold, rather than it starting a new session
     agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
@@ -61,7 +92,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
-    lane.SCHEMA_V4,  # 46. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
+    _LANES_V4,  # 46. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
     queue.SCHEMA_V1,  # 47. jobs: the long commands asked to run, in line (ADR 0052)
     queue.SCHEMA_V2,  # 48. queue_ceilings: the cap, the default timeout and the holding level, the Director's to set (ADR 0052)
     board.SCHEMA_V10,  # 49. board_queue_share: how many of a board's jobs the queue lets run at once, this machine's (ADR 0052)
@@ -80,6 +111,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V14,  # 62. the boards' journals handed to journal, owned by `board:<id>`, with no state; board_journal dropped (ADR 0065, D7)
     card.SCHEMA_V15,  # 63. card_told: what the pass told about a card, once per entry, in one table; card_in_line, card_stage_told, card_watch_told copied
     card.SCHEMA_V16,  # 64. card_in_line, card_stage_told, card_watch_told dropped: card_told holds what they held
+    LANES_DROPPED,  # 65. lanes, lane_journal, lane_cards dropped: the lanes are gone
 )
 
 

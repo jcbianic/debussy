@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The states a card, or a lane, may be moved to: a menu of the moves its board offers, one it refuses greyed out with its reason, and the
+// The states a card may be moved to: a menu of the moves its board offers, one it refuses greyed out with its reason, and the
 // button that asks for the one chosen. Presenter: it takes the moves (the brick computed them), it emits the state chosen. The
 // component's attributes go to the menu.
 import type { Move } from "../../utils/moves";

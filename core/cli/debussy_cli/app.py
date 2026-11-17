@@ -11,7 +11,6 @@
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
-    debussy lane …        the Lane brick: open, show, list (lane.py)
     debussy host …        the Host brick: the machine now, and its history (host.py)
     debussy run …         the Queue brick: the line of long commands (run.py)
     debussy account …     the Claude Code account the sessions run under: show, login, logout (account.py)
@@ -28,12 +27,12 @@ import sys
 import typer
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import account, agent, board, card, checkout, director, host, instance, lane, relay, run, session, skill, start, wiring
+from debussy_cli import account, agent, board, card, checkout, director, host, instance, relay, run, session, skill, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
     name="debussy",
-    help="debussy: start, stop, update, test; a noun per brick (session, board, card, lane, host, run); the instance; the account; the Director.",
+    help="debussy: start, stop, update, test; a noun per brick (session, board, card, host, run); the instance; the account; the Director.",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -49,7 +48,6 @@ app.add_typer(agent.agents, name="agent")
 app.add_typer(skill.skills, name="skills")
 app.add_typer(board.app, name="board")
 app.add_typer(card.app, name="card")
-app.add_typer(lane.app, name="lane")
 app.add_typer(host.app, name="host")
 app.add_typer(run.app, name="run")
 app.add_typer(instance.app, name="instance")

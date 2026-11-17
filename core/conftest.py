@@ -27,7 +27,6 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
-from debussy.lane import Lanes
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
@@ -215,36 +214,9 @@ def migrated_ledger() -> Ledger:
     return ledger
 
 
-LANE_BOARD = """
-[board]
-name = "{name}"
-[[types]]
-id = "carte"
-[[states]]
-id = "building"
-[[lanes.states]]
-id = "scope"
-label = "Scope"
-[[lanes.states]]
-id = "building"
-from = ["scope"]
-[[lanes.states]]
-id = "ready"
-label = "Prête"
-from = ["building"]
-[[lanes.types]]
-id = "release"
-label = "Release"
-branch = "release"
-[[lanes.types]]
-id = "feature"
-label = "Feature"
-"""
-
-
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
-    files in `world.folder`, the instance's `boards/`), `world.cards`, `world.lanes`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
+    files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository; the instance's Product is acme/produit, and `world.clone` plays the agent that clones a board's repository from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
     `world.claude(...)` sets; GitHub is played too: `world.on_github[repo]` the issues it gives for any group of `repo`, `world.github_asked`
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
@@ -331,16 +303,6 @@ class World:
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
         )
-        self.lanes = Lanes(
-            ledger,
-            self.sessions,
-            self.boards,
-            self.cards,
-            self.assignments,
-            cycle_for=self.boards.cycles,
-            paused=lambda: self.paused,
-            clock=clock,
-        )
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
@@ -367,7 +329,6 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
-            lanes=self.lanes,
             host=self.host,
             queue=self.queue,
             instance=self.instance,
@@ -435,7 +396,6 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
-            lanes=self.lanes,
             host=self.host,
             queue=self.queue,
             instance=self.keeper(settings, lambda: extensions.report),
@@ -496,11 +456,6 @@ class World:
         first is where its cards are born."""
         text = f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states)
         return self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
-
-    def add_lane_board(self, id):
-        """A board that opens lanes born at `scope`, then `building` (from `scope` only) and `ready` (from `building` only), of two types:
-        `release` (branch `release/<id>`) and `feature` (`lane/<id>`)."""
-        return self.define(id, LANE_BOARD.format(name=id))
 
     @property
     def store(self):

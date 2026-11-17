@@ -31,7 +31,7 @@ its verbs:
                                 journal, told to its orchestrator in one message; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
   write(key, req, caller)       a line of a kind its type declares written to its journal, told to its orchestrator; a line of a kind
-                                that answers another names the line it answers (`to`, ADR 0024 D13)
+                                that answers another names the line it answers (`to`)
   tell(key, text, caller)       a message to its orchestrator, started on it if it has none (and its type gives one)
   relaunch(key, caller)         its orchestrator asked, in the brick's words, where the card is; started if it has none
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity

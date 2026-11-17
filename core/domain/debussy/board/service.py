@@ -35,7 +35,7 @@ and, for the Card brick, which asks its card's board before it writes a state, a
                             Organisation and an agent's page show
   rules(board)              what is its own, its active definition read once from the ledger alone (no file, no session): its name,
                             its routines, what its posts give (`rules.Rules`)
-  cycles(board)             its cycles, read the same way: the module Cycle's judgement, what Card and Lane read as `cycle_for`
+  cycles(board)             its cycles, read the same way: the module Cycle's judgement, what Card reads as `cycle_for`
   repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
                             orchestrators)
   workdir(board)            where its cards' orchestrators work: its clone's folder once there, else the instance's repository
@@ -787,7 +787,7 @@ class Boards:
 
     def cycles(self, board: str) -> Cycles:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
-        and Lane as `cycle_for` (ADR 0065, D10), so that they judge a card or a lane without naming Board."""
+        as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
         return cycles(self._active(board)[1])
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:

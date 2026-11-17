@@ -2,7 +2,7 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, lanes=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its session, who may restart it (`debussy.instance`)
     debussy.runtime.updates()  # the Debussy that runs on this host: its versions, its restart and update cycle (`debussy.runtime`)
@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, lane, queue, runtime, session
+from debussy import account, agent, board, card, host, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.caller import Caller
@@ -36,8 +36,7 @@ from debussy.schema import open_ledger
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
-    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `lanes`
-    above the cards: a lane asks its board which state it may be born in; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
+    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), the instance they run for (`debussy.instance`: its definition, its subjects, who may restart it), and the Debussy that runs it on
     this host (`debussy.runtime`: its version, its versions to take, its restart and update cycle, ADR 0064).
     An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
@@ -46,7 +45,6 @@ class Debussy:
     assignments: agent.Assignments
     boards: board.Boards
     cards: card.Cards
-    lanes: lane.Lanes
     host: Host
     queue: Queue
     instance: instance.Keeper
@@ -91,7 +89,7 @@ class Debussy:
         """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
         return self.assignments.renewal(owner, role)
 
-    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled | Swept]:
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
         """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
         (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
@@ -102,7 +100,6 @@ class Debussy:
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
             "quota": self.account.sample(),
-            "lanes": self.lanes.sweep(),  # the last: it reads the cards the others moved
         }
 
 
@@ -173,7 +170,6 @@ def build(settings: Settings | None = None) -> Debussy:
         assignments=assignments,
         boards=boards,
         cards=cards,
-        lanes=lane.wire(ledger, s, sessions, boards, cards, assignments, cycle_for=lambda b: boards.cycles(b)),
         host=machine,
         queue=line,
         instance=keeper,

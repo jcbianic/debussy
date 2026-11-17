@@ -13,7 +13,6 @@ STAFFED = (
     .replace('id = "todo"\n', 'id = "todo"\nmaster = "satie"\n')
     .replace('id = "done"\n', 'id = "done"\nmaster = "satie"\n')
     + '[[types]]\nid = "carte"\norchestrator = "lucie"\n'
-    + '[[lanes.states]]\nid = "open"\n[[lanes.types]]\nid = "release"\nbranch = "release"\norchestrator = "debussy"\n'
     + '[watch]\nmaster = "faure"\nstalled = "30m"\n'
     + "".join(
         f'[agents.{id}]\nfunction = "{function}"\n'
@@ -21,7 +20,6 @@ STAFFED = (
             ("ravel", "board-master"),
             ("satie", "stage-master"),
             ("lucie", "orchestrator"),
-            ("debussy", "lane-master"),
             ("faure", "task-master"),
         ]
     )
@@ -39,10 +37,10 @@ def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_th
     agents(world, ravel='[persona]\nname = "Ravel"\n', satie='conversation = true\n[persona]\nname = "Satie"\n')
     world.define("b", STAFFED)
     recruits = world.boards.recruits("b")
-    assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "debussy", "faure"]  # the posts' order; the head first
+    assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure"]  # the posts' order; the head first
     assert [r.agent_name for r in recruits][:2] == ["Ravel", "Satie"]
     assert recruits[0].posts == ["Board Master"] and len(recruits[1].posts) == 2  # Satie: the stage master of two states
-    assert [len(r.posts) for r in recruits] == [1, 2, 1, 1, 1]  # lane masters and the task master are recruits too
+    assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]  # the task master is a recruit too
 
 
 def test_a_recruit_says_whether_its_agent_may_converse(world):
@@ -52,7 +50,6 @@ def test_a_recruit_says_whether_its_agent_may_converse(world):
         "ravel": True,
         "satie": False,
         "lucie": False,
-        "debussy": False,
         "faure": False,
     }
 

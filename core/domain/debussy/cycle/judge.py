@@ -1,5 +1,5 @@
-"""judge: a cycle and its judgement, pure (`Cycle`): the states of a board's cards, or of its lanes, in order, the one a card is born in,
-its end states, its types and their paths, its graph (`workflow`, its `Edge`s). It judges a card or a lane on its facts (`model.Facts`):
+"""judge: a cycle and its judgement, pure (`Cycle`): the states of a board's cards, in order, the one a card is born in,
+its end states, its types and their paths, its graph (`workflow`, its `Edge`s). It judges a card on its facts (`model.Facts`):
 which state it may enter and why not, which decisions it awaits and may be given, which line its journal takes and which lines wait for
 an answer, which demand it may be given, which type it may take."""
 
@@ -13,8 +13,6 @@ from debussy.cycle.model import (
     DIRECTOR_ONLY,
     OFF,
     OTHERS,
-    AllCards,
-    AllLanes,
     CardType,
     Condition,
     Decided,
@@ -48,8 +46,7 @@ class Edge:
 
 @dataclass(frozen=True)
 class Cycle:
-    """The life cycle of a board's cards (`Definition.cards`), or of its lanes (`Definition.lanes`, one step higher: the same rules,
-    `noun` saying which): its states, in order, the one a card is born in, those where it is done
+    """The life cycle of a board's cards (`Definition.cards`): its states, in order, the one a card is born in, those where it is done
     (its end states, `State.end`), and its card types (what a card of each carries, and its path; none: the board takes no card). Its
     rules judge a card on its facts: where a new card of a type is born (`birth`), which state it may enter (`admit`, `moves`; a stray,
     off its type's path, may enter any of it), which type it may take (`retype`, `retypes`), the decisions it awaits and may be given
@@ -60,7 +57,6 @@ class Cycle:
     states: tuple[State, ...]
     start: str
     types: tuple[CardType, ...] = ()
-    noun: str = "carte"  # what it is the cycle of, which its refusals say: "carte" or "lane"
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -76,8 +72,8 @@ class Cycle:
         return self.type(f.type) or OFF
 
     def post(self, t: CardType) -> str:
-        """What a person reads of the post of a type's orchestrator (ADR 0042, D3): a card type's Orchestrator, a lane type's Lane Master."""
-        return f"Orchestrateur des cartes « {t.label} »" if self.noun == "carte" else f"Lane Master des lanes « {t.label} »"
+        """What a person reads of the post of a type's orchestrator (ADR 0042, D3): a card type's Orchestrator."""
+        return f"Orchestrateur des cartes « {t.label} »"
 
     def birth(self, t: CardType) -> str:
         """Where a new card of type `t` is born: the board's first state if it is on its path, its path's first otherwise."""
@@ -127,10 +123,6 @@ class Cycle:
             case Decided(decision=x):
                 dx = next((y for t in self.types if (y := t.decision(x))), None)
                 return f"une décision verte « {dx.label if dx else x} »"
-            case AllCards(states=ss):
-                return f"toutes ses cartes à l'un de ces états : {', '.join(ss)}"
-            case AllLanes(states=ss):
-                return f"toutes les lanes qui y atterrissent à l'un de ces états : {', '.join(ss)}"
             case Demanded():
                 return "les artefacts que le Directeur en a demandés"
 
@@ -182,7 +174,7 @@ class Cycle:
             raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
         t = self.type_of(f)
         if not self.on_path(t, to):
-            raise refused("PATH", f"une {self.noun} « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
+            raise refused("PATH", f"une carte « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
         if why := self._whence(t, f.state, s):
             raise refused("FROM", why)
         if failed := [c for c in s.when if not holds(t, c, f, to)]:
@@ -204,13 +196,13 @@ class Cycle:
         t = self.type(to) if to else None
         if t is None:
             raise invalid(
-                "TYPE", f"le board « {self.name} » n'a pas de type de {self.noun} {to!r} : {', '.join(x.id for x in self.types) or 'aucun'}"
+                "TYPE", f"le board « {self.name} » n'a pas de type de carte {to!r} : {', '.join(x.id for x in self.types) or 'aucun'}"
             )
         if self.type_of(f) is not OFF and not (t.states == () or f.state in t.states):
             able = [x.id for x in self.types if (not x.states or f.state in x.states) and x.id != f.type]
             raise refused(
                 "PATH",
-                f"une {self.noun} « {t.label} » ne passe pas par {f.state} : depuis {f.state}, une {self.noun} peut devenir {', '.join(able) or 'aucun autre type'}",
+                f"une carte « {t.label} » ne passe pas par {f.state} : depuis {f.state}, une carte peut devenir {', '.join(able) or 'aucun autre type'}",
             )
         return t
 
@@ -308,7 +300,7 @@ class Cycle:
             raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
         path = [s.id for s in self.states if self.on_path(t, s.id)]
         if f.state not in path:
-            raise invalid("PATH", f"la {self.noun} est à {f.state or 'aucun état'}, hors du chemin de son type : pas d'étape à venir")
+            raise invalid("PATH", f"la carte est à {f.state or 'aucun état'}, hors du chemin de son type : pas d'étape à venir")
         ahead = path[path.index(f.state) + 1 :]
         if (to or (ahead[0] if ahead else "")) not in ahead:
             raise invalid("STEP", f"une demande vise une étape à venir : {', '.join(ahead) or 'aucune'}")
@@ -354,7 +346,7 @@ class Cycle:
         k = t.kind(kind)
         if k is None:
             known = ", ".join(x.id for x in t.journal) or "aucun"
-            raise invalid("KIND", f"le journal d'une {self.noun} « {t.label} » ne prend pas de ligne {kind!r} : {known}")
+            raise invalid("KIND", f"le journal d'une carte « {t.label} » ne prend pas de ligne {kind!r} : {known}")
         if not may_write(k, author):
             who = "le Directeur" if k.by == DIRECTOR_ONLY else "une session"
             raise refused("NOT_YOURS", f"une ligne « {k.label} » s'écrit par {who} seulement")
@@ -377,7 +369,7 @@ class Cycle:
         return k
 
     def waiting(self, f: Facts) -> tuple[Waiting, ...]:
-        """The lines of the card's journal that wait for an answer (ADR 0024, D13): those of a kind that another kind of its type answers,
+        """The lines of the card's journal that wait for an answer: those of a kind that another kind of its type answers,
         until a line of such a kind names them. In the journal's order. The core knows only this form, never what a line asks."""
         t = self.type_of(f)
         done = t.answered(f)
