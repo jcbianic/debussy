@@ -135,7 +135,7 @@ def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_
         world.ledger, world.sessions, agents=world.folder.parent / "agents", skills=library, clock=world.assignments._clock
     )
     assignments.birth("lead-1", Birth(role="lead", owner="ticket:1", cwd=str(repo)), DIRECTOR)
-    args = json.loads(assignments._store.assignment("lead-1").entry.args)
+    args = json.loads(assignments._store.assignment("lead-1").entry.args)  # type: ignore[union-attr]
     flag = {args[i]: args[i + 1] for i in range(len(args) - 1) if args[i].startswith("--")}
     assert flag["--setting-sources"] == "" and flag["--append-system-prompt"] == "Tu mènes."
     assert "--agents" not in args or "skills" not in json.loads(flag["--agents"])["lead"]
