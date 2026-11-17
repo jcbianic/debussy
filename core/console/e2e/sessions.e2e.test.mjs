@@ -2077,7 +2077,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await page.goto(`${BASE}/extensions`);
   const need = page.locator("[data-test=extensions-restart-needed]");
   await need.waitFor();
-  assert.match(await need.innerText(), /Redémarrage requis[\s\S]*extensions : ghost, probe → ghost, probe \(configuration modifiée\)/);
+  assert.match(await need.innerText(), /Redémarrage requis[\s\S]*extensions : probe, ghost → probe, ghost \(configuration modifiée\)/);
   // The restart asks its confirmation, and is followed; the page comes back with nothing to restart for
   await page.click("[data-test=instance-restart]");
   assert.equal(await page.locator("[data-test=transition]").count(), 0);   // nothing yet: a second click confirms
