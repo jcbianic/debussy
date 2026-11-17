@@ -28,8 +28,8 @@ debussy instance reload [--json]
     Debussy has: the next assignment takes the file as it is), the boards that do not read (their file invalid: the board stays on
     its active definition, an invalid definition never replaces it), the `[instance]` fields `name`, `version` and `icon` of
     `debussy.toml` applied at once (said, running and defined), and, last, what it says that only `debussy
-    instance restart` applies (`id`, `product`, `channel`, `[ports]`, `master`… (the fields, running and defined; the definition itself unreadable is said). Breaks nothing, asks
-    nothing of a running Debussy; 0 even when something is invalid, which it reports
+    instance restart` applies (`id`, `product`, `channel`, `[ports]`, `master`: the fields, running and defined; the definition
+    itself unreadable is said). Breaks nothing, asks nothing of a running Debussy; 0 even when something is invalid, which it reports
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
