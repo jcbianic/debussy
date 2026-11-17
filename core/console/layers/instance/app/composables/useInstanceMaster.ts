@@ -17,5 +17,5 @@ export function useInstanceMaster() {
   }, { watch: [speaker] });
   const ready = read.then(() => undefined);
   const persona = computed(() => read.data.value?.persona ?? null);
-  return { ready, sessions, born, persona, draft, start, starting, startFailure };
+  return { ready, upkeep, sessions, born, persona, draft, start, starting, startFailure };
 }

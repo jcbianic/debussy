@@ -23,3 +23,10 @@ test("a crumb that leads somewhere says its whole label when the header cuts it,
   assert.deepEqual(findAll("nav.crumbs a").map((a) => a.getAttribute("title")), ["Auto-amélioration", "Un titre très long de carte"]);
   assert.equal(find("nav.crumbs [aria-current=page]")?.textContent, "Diff");
 });
+
+test("the home step is an icon that says « Accueil » to a screen reader and leads to /", async () => {
+  const { find } = await mount(Header, props({ crumbs: [{ label: "Accueil", to: "/", home: true }, { label: "Sessions" }] }));
+  const home = find("nav.crumbs [data-test=crumb-home]");
+  assert.equal(home?.getAttribute("aria-label"), "Accueil");
+  assert.equal(home?.textContent?.trim(), "");
+});

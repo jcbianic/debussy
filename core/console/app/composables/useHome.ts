@@ -1,0 +1,38 @@
+// What the Home reads, none of it new, and none of it named here: the shell names no brick, so the layout (the composition root) reads what
+// the bricks keep (the cards that await the Director, the instance's upkeep, the capacity, the machine, the quota, the boards; the header
+// already reads them: one timer each) and provides it (`provideHome`); the Home takes it (`useHome`) and sets it out. A read that failed is
+// told apart from one that found nothing: `cards` and `attention` are `loading`, `failed` or `ok`, and nothing waits (`calm`) only when
+// both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
+import type { InjectionKey } from "vue";
+import { homeBoardOf, homeGroups, homeHealth, type HomeRead, type HomeReads } from "../utils/home";
+
+const HOME: InjectionKey<HomeReads> = Symbol("home");
+
+/** The layout's: what the Home reads, to the pages below it. */
+export function provideHome(reads: HomeReads): void {
+  provide(HOME, reads);
+}
+
+export function useHome(reads: HomeReads | undefined = inject(HOME)) {
+  if (!reads) throw new Error("useHome: the layout provides nothing (provideHome)");
+  const last = usePref<string>("last-board", "");   // the last board the Director opened (the route middleware remembers it)
+  const cards = computed<HomeRead>(() => (reads.cardsError.value ? "failed" : reads.cards.value ? "ok" : "loading"));
+  const attention = computed<HomeRead>(() => (reads.upkeep.value ? "ok" : reads.upkeep.value === null ? "failed" : "loading"));
+  const items = computed(() => reads.upkeep.value?.attention ?? []);
+  const groups = computed(() => homeGroups(reads.cards.value ?? [], reads.boards.value.map((b) => ({ id: b.id, name: b.name, color: b.color, icon: b.icon }))));
+  const total = computed(() => (reads.cards.value?.length ?? 0) + items.value.length);
+  const calm = computed(() => cards.value === "ok" && attention.value === "ok" && total.value === 0);
+  const health = computed(() => homeHealth({
+    capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
+    held: reads.upkeep.value ? items.value.some((a) => a.kind === "queue_held") : null,
+  }));
+  /** The board to go back to when nothing waits: the last one opened, else the first the list gives; none when there is no board. */
+  const resume = computed(() => reads.boards.value.find((b) => b.id === last.value) ?? reads.boards.value[0] ?? null);
+  return { cards, attention, items, groups, total, calm, health, resume };
+}
+
+/** The board a path opens, kept as the last one visited (the Home's « reprendre »): called by the route middleware. */
+export function rememberBoard(path: string): void {
+  const id = homeBoardOf(path);
+  if (id) usePref<string>("last-board", "").value = id;
+}
