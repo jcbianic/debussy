@@ -3043,11 +3043,64 @@ test("on a card's page the course and the tabs stay under its compact header, in
       const top = (q) => document.querySelector(q).getBoundingClientRect().top;
       return { head: top(".page-head"), course: top(".card-course"), courseH: document.querySelector(".card-course").offsetHeight, tabs: top(".card-tabs") };
     });
-    assert.equal(at.head, 68, `${width}: the header is not docked under the bar`);
-    assert.equal(at.course, 68 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
+    assert.equal(at.head, 52, `${width}: the header is not docked to the bar`);
+    assert.equal(at.course, 52 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
     assert.equal(at.courseH, 40, `${width}: the course is ${at.courseH} px tall`);
-    assert.equal(at.tabs, 68 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
+    assert.equal(at.tabs, 52 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-${width}.png`) });   // for a demo, not a check
   }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("a compact header docks to the bar across the whole column, square, and the course sticks to it with no gap; a page with a rail keeps its gutter", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un en-tête sans interstice", board: "livraison" }) });
+  const wedge = (where = ".page__main") => page.addStyleTag({ content: `${where}::after { content: ''; display: block; height: 2000px; }` });
+  const geometry = () => page.evaluate(() => {
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const head = box(".page-head"), main = box(".page__main"), course = box(".card-course"), rail = box(".page__rail");
+    return { head, main, course, rail, radius: getComputedStyle(document.querySelector(".page-head")).borderTopLeftRadius, shadow: getComputedStyle(document.querySelector(".page-head")).boxShadow };
+  });
+  const compact = async () => {
+    await page.waitForFunction(() => { scrollTo(0, document.documentElement.scrollHeight); return document.querySelector(".page").hasAttribute("data-compact"); });
+    await page.waitForTimeout(400);   // the header's margin and padding are transitioned (.18s)
+  };
+  // A card (a page with a rail): square, at the bar, over the column's left padding, the course glued under it.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await page.locator(".page-head").waitFor();
+  await page.click("[data-test=card-tab-demo]");   // the talk tab does not scroll the page
+  await page.locator("[data-test=card-panel]").waitFor();
+  await wedge(".card-panel");
+  await compact();
+  const card = await geometry();
+  assert.equal(card.head.top, 52);
+  assert.equal(card.course.top, card.head.bottom, "a gap between the compact header and the course");
+  assert.equal(card.radius, "0px");
+  assert.equal(card.shadow, "none");
+  assert.equal(card.head.left, card.main.left - 28, "the header does not bleed over the page's left padding");
+  assert.ok(card.head.right <= card.rail.left, "the compact header runs into the rail");
+  // The board's page has a rail too: docked, square, and short of the rail.
+  await page.goto(`${BASE}/boards/livraison`);
+  await page.locator(".page-head").waitFor();
+  await wedge();
+  await compact();
+  const board = await geometry();
+  assert.equal(board.head.top, 52);
+  assert.equal(board.head.left, board.main.left - 28);
+  assert.ok(!board.rail || board.head.right <= board.rail.left, "the compact header runs into the rail");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board.png") });   // for a demo, not a check
+  // The home page, with no rail, inherits it with no line of its own: across the column, both sides.
+  await page.goto(`${BASE}/`);
+  await page.locator(".page-head").waitFor();
+  await wedge();
+  await compact();
+  const home = await page.evaluate(() => ({ head: document.querySelector(".page-head").getBoundingClientRect(), page: document.querySelector(".page").getBoundingClientRect() }));
+  assert.equal(home.head.top, 52);
+  assert.equal(home.head.left, home.page.left);
+  assert.equal(home.head.right, home.page.right, "the header does not reach the column's right edge");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "home.png") });   // for a demo, not a check
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
