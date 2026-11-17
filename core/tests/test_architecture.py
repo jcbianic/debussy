@@ -1198,6 +1198,7 @@ IN_RUN = {
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a master reads its board
     "card/model.py": {"debussy card show"},
+    "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
     "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
     "lane/model.py": {"debussy lane show"},

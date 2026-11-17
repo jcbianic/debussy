@@ -83,9 +83,9 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from debussy.agent import Assignments, AssignmentTell, Birth, OwnerWork, PostHolder, PostWork
+from debussy.agent import Assignments, AssignmentTell, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
-from debussy.board import Boards, IssueGroupView, IssueSource, Orchestration, RoutineView, Rules, checked_id, checked_state
+from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import prune, recap
@@ -93,7 +93,7 @@ from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import CardEntry, Choice, Reply
-from debussy.card.pass_ import Pass
+from debussy.card.pass_ import ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
@@ -154,7 +154,7 @@ from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, 
 from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
-from debussy.kernel.clock import now, seconds, shifted
+from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -215,7 +215,18 @@ class Cards:
         self._artifacts = Artifacts(ledger, media=media)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `card:<n>` (ADR 0062)
         self._lock = ledger.lock
-        self._pass = Pass(self._store, self._lock, assignments, boards, open=self._open, clock=clock, paused=paused, quota=quota)
+        self._pass = Pass(
+            self._store,
+            self._lock,
+            assignments,
+            boards,
+            self._journals,
+            cycle_for=cycle_for,
+            open=self._open,
+            clock=clock,
+            paused=paused,
+            quota=quota,
+        )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
@@ -261,8 +272,8 @@ class Cards:
                 self._journals.write(Entry(d.owner(c.id), at, caller, "state", state, state=state))
             moved = self._need(key)
         if c.board and c.state != state:
-            self._announce(c.board, caller)
-            self._stage(c.board, caller)
+            self._pass.announce(c.board, caller)
+            self._pass.stage(c.board, caller, ARCHIVED_PER_PASS)
             self._wakes(c.board, caller)
         return self._view(moved)
 
@@ -283,7 +294,7 @@ class Cards:
             self._store.set_type(c.id, t.id, at)
             self._journals.write(Entry(d.owner(c.id), at, caller, "type", t.id, state=c.state))
             c = self._need(key)
-        self._tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
+        self._pass.tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
 
     def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
@@ -299,7 +310,7 @@ class Cards:
             self._store.set_title(c.id, title, at)
             self._journals.write(Entry(d.owner(c.id), at, caller, "renamed", title, data={"from": c.title}, state=c.state))
             old, c = c.title, self._need(key)
-        self._tell_orchestrator(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
+        self._pass.tell_orchestrator(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
         return self._view(c)
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
@@ -355,7 +366,7 @@ class Cards:
                 held = self._store.clear_pause(c.id)
                 self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "resumed", "", state=c.state))
         if text := d.resumed(c, held):
-            self._tell_orchestrator(c, text, caller)
+            self._pass.tell_orchestrator(c, text, caller)
         return self._view(c)
 
     def recap(self, key: str, text: str, caller: Caller = DIRECTOR) -> RecapView:
@@ -546,7 +557,7 @@ class Cards:
             for e in entries:
                 self._journals.write(e)
         body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
-        told, why = self._tell_orchestrator(c, body, caller)
+        told, why = self._pass.tell_orchestrator(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
     def source(self, key: str, n: str) -> ArtifactSource:
@@ -600,7 +611,7 @@ class Cards:
                 self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
         found.sort(key=lambda f: f[0])
         message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in found])
-        told, why = self._tell_orchestrator(c, message, caller)
+        told, why = self._pass.tell_orchestrator(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
     def _branch(self, c: CardEntry) -> tuple[str, list[FilePatch], str]:
@@ -656,7 +667,7 @@ class Cards:
         text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
         text += f"\nNote : {note}" if note else ""
         text += f"\nDemande du Directeur, {asked.text} : dépose-les avant d'entrer dans cette étape." if asked else ""
-        told, why = self._tell_orchestrator(c, text, caller)
+        told, why = self._pass.tell_orchestrator(c, text, caller)
         return Decided(taken=taken, told=told, why=why)
 
     def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
@@ -668,7 +679,7 @@ class Cards:
             c = self._live(key)
             e = self._ask(c, req, caller)
             words = self._words([c])
-        told, why = self._tell_orchestrator(c, f"Demande du Directeur sur ta carte {c.id} « {c.title} », {e.text}.", caller)
+        told, why = self._pass.tell_orchestrator(c, f"Demande du Directeur sur ta carte {c.id} « {c.title} », {e.text}.", caller)
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
     def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
@@ -701,7 +712,7 @@ class Cards:
             k = cycles.cards.allow_write(self._facts(c, *self._journal(c.id)), req.kind, caller.kind, req.to)
             e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
         to = f" (à la ligne {req.to})" if req.to else ""
-        told, why = self._tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
+        told, why = self._pass.tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
@@ -741,7 +752,7 @@ class Cards:
             body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
         if word:
             body += f"\nMessage du Directeur : {word}"
-        told, why = self._tell_orchestrator(c, body, caller)
+        told, why = self._pass.tell_orchestrator(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
 
     def _answered(self, c: CardEntry, req: Answer, chosen: dict[str, str], held: Mapping[int, Artifact]) -> tuple[str, str]:
@@ -781,8 +792,8 @@ class Cards:
             if files or orchestrator is None:  # nothing to keep a file for, and nobody born to keep the message for
                 what = "un message gardé ne porte pas de fichier" if files else "son orchestrateur n'est pas encore né"
                 raise refused("PAUSED", f"carte {c.id} en pause : {what}, reprends la carte d'abord")
-            self._hold(c, text)
-            return Told(outcome="held", session=orchestrator.current.id if orchestrator.current else "", name=orchestrator.name, why=_ASIDE)
+            self._pass.hold(c, text)
+            return Told(outcome="held", session=orchestrator.current.id if orchestrator.current else "", name=orchestrator.name, why=ASIDE)
         if (orchestrator := self._pass.orchestrator(c.id)) is not None:  # one it has, whatever its board says now
             return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text, files=files or []), caller)
         o = self._boards.rules(c.board).cards.orchestration(c.type) if c.board else None
@@ -1086,8 +1097,8 @@ class Cards:
                 if self._pass.start(cards[id], rules, engine("sweep")):
                     started.append(id)
             opened += self._pass.open_due(board, rules, cycles)
-            self._announce(board, engine("sweep"))
-            archivable -= self._stage(board, engine("sweep"), archivable)
+            self._pass.announce(board, engine("sweep"))
+            archivable -= self._pass.stage(board, engine("sweep"), archivable)
             self._wakes(board, engine("sweep"))
             self._watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
@@ -1457,85 +1468,6 @@ class Cards:
         home = self.home(caller.ref).card  # a chain broken above it fails (not found), never opens the guard
         d.own_card(home, d.key(key))
 
-    def _announce(self, board: str, caller: Caller) -> None:
-        """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one
-        that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it. A card whose
-        orchestrator could not be told (the pause) is told by a later pass."""
-        capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
-        with self._lock:
-            live = self._store.listed(board=board)
-            told = self._store.in_line(c.id for c in live)
-            aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
-        if not capacities and not pauses and not told:
-            return
-        by_id = {c.id: c for c in live}
-        left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
-        for state, line in self._pass.lines({**left, **capacities}, pauses, live).items():
-            for id in line.queue:
-                c = by_id[id]
-                if id in aside:
-                    continue
-                if told.get(id) != (state, c.state_at):
-                    holders = ", ".join(map(str, line.placed))
-                    why = "l'état est en pause" if line.paused else f"la carte {holders} y a sa place"
-                    text = (
-                        f"Ta carte {id} « {c.title} » est en file à l'état {state} : {why}, tu es n° {line.rank(id)}. "
-                        "Ne rebase rien, ne lance rien de long : tu seras prévenue quand ce sera ton tour."
-                    )
-                    if self._tell_orchestrator(c, text, caller)[0]:
-                        with self._lock:
-                            self._store.set_in_line(id, (state, c.state_at))
-            for id in line.placed:
-                if id in told and id not in aside and told[id] == (state, by_id[id].state_at):
-                    c = by_id[id]
-                    text = f"À toi : la place de ta carte {id} « {c.title} » à l'état {state} est libre. L'état a avancé pendant que tu attendais : mets ta branche à jour avant de continuer."
-                    if self._tell_orchestrator(c, text, caller)[0]:
-                        with self._lock:
-                            self._store.set_in_line(id, None)
-
-    def _stage(self, board: str, caller: Caller, archivable: int = ARCHIVED_PER_PASS) -> int:
-        """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
-        agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that
-        long). A final state that names none has the instance's archivist (ADR 0056), told at most `archivable` cards; how many it was told.
-        A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
-        try:
-            rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        except DomainError:
-            return 0
-        archived = 0
-        with self._lock:
-            live = self._store.listed(board=board)
-            told = self._store.stage_told(c.id for c in live)
-        for c in sorted(live, key=lambda c: (c.state_at, c.id)):
-            o = rules.cards.stage(c.state)
-            if o is None or told.get(c.id) == (c.state, c.state_at) or (o.after and shifted(c.state_at, o.after * 60) > self._clock()):
-                continue
-            if o.archiving and archived >= archivable:
-                continue
-            with self._lock:
-                came = [e.text for e in self._journals.of(d.owner(c.id)) if e.kind == "state"]
-                there = [x.id for x in live if x.state == c.state and x.id != c.id]
-            where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
-            sojourn = f"est dans l'état `{c.state}` depuis {c.state_at}" if o.after else f"est entrée dans l'état `{c.state}`"
-            text = f"La carte {c.id} « {c.title} » {sojourn} ({where}). " + (
-                f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
-            )
-            if not self._tell_agent(
-                board,
-                f"stage-{board}-{c.state}",
-                f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}",
-                _archiving(c, cycles.cards.outcome(c.state), o.pruning)
-                if o.archiving
-                else f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
-                o,
-                caller,
-            ):
-                continue
-            archived += o.archiving
-            with self._lock:
-                self._store.set_stage_told(c.id, (c.state, c.state_at))
-        return archived
-
     def _wakes(self, board: str, caller: Caller) -> None:
         """Each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is told
         to them once per entry, in the order they entered, with how to read it. A message, never a barrier; one that could not be told
@@ -1583,31 +1515,12 @@ class Cards:
             ago = round(seconds(since, self._clock()) / 60)
             name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
             text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
-            if not self._tell_agent(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", text, o, caller):
+            if not self._pass.tell_agent(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", text, o, caller):
                 continue
             with self._lock:
                 self._store.set_watch(c.id, name, since)
             keepers[name] += c.id not in kept
             kept[c.id] = name
-
-    def _tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:
-        """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
-        in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; False when it was refused (the pause)."""
-        birth = Birth(
-            role=o.role,
-            owner=f"board:{board}",
-            title=clipped_title(title),
-            cwd=self._boards.workdir(board),
-            brief=o.brief,
-            over=o.over,
-            threshold=o.threshold,
-            relief=True,
-        )
-        try:
-            self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
-        except DomainError:
-            return False
-        return True
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
@@ -1735,30 +1648,6 @@ class Cards:
             )
         return found
 
-    def _tell_orchestrator(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
-        """`text` told to the card's orchestrator, with how to read the card again, unless it is the caller or there is none: what the
-        telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
-        orchestrator = self._pass.orchestrator(c.id)
-        if orchestrator is None or (caller.kind == "session" and orchestrator.current and caller.ref == orchestrator.current.id):
-            return "", ""
-        if self._hold(c, text):
-            return "", _ASIDE
-        try:
-            told = self._agents.tell(
-                AssignmentTell(name=orchestrator.key, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller
-            )
-        except DomainError as err:
-            return "", err.why
-        return told.outcome, told.why
-
-    def _hold(self, c: CardEntry, text: str) -> bool:
-        """`text` kept for the orchestrator of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""
-        with self._lock:
-            if c.id not in self._store.paused([c.id]):
-                return False
-        with self._lock, self._store.transaction():
-            return self._store.hold(c.id, text) if text else True
-
     @staticmethod
     def _director(caller: Caller, act: str) -> None:
         """Putting a card aside, and taking it back, is the Director's: a session is refused, its own card's included. Declared, never
@@ -1793,17 +1682,7 @@ class Cards:
         return c
 
 
-_ASIDE = "carte en pause : ce message est gardé et sera dit à son orchestrateur à la reprise"
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
-
-
-def _archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
-    """What the archivist is told of a card that stayed at a final state: the data (the card, its state and since when, delivered or
-    closed, whether the instance asks to prune) and where to read it; what to do is its agent's instructions (ADR 0055, D6)."""
-    how = "livrée" if outcome == "success" else "fermée sans être livrée"
-    head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}."
-    ask = " L'instance demande l'élagage de ses artefacts (`[archive] prune`)." if pruning else ""
-    return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
