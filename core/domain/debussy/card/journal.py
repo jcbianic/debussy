@@ -247,7 +247,8 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
         waits = any(q.id not in chosen[n] for q in applicable(questions, chosen[n])) if questions else not any(r > n for r in replies)
         if waits:
             open_.append(type)
-    return max(flagged, default=0), tuple(open_)
+    # The answers invalidate the pieces deposited before them: a verdict is asked only on pieces deposited after the last answer.
+    return max([*flagged, *replies], default=0), tuple(open_)
 
 
 def artifacts(
@@ -372,7 +373,7 @@ def seals(lines: Iterable[Entry], words: Words) -> dict[int, tuple[str, ...]]:
 def declared_type(a: ArtifactTypeView) -> ArtifactType:
     """A type of artifact as its board declares it, in the module Artefact's words."""
     axes = tuple((n, tuple(v)) for n, v in a.axes.items())
-    return ArtifactType(a.id, a.label, a.group, a.form, a.optional, a.interactive, a.description, axes, tuple(a.default.items()))
+    return ArtifactType(a.id, a.label, a.group, a.form, a.optional, a.interactive, a.description, axes, tuple(a.default.items()), a.skill)
 
 
 def _versions(

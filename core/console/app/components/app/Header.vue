@@ -12,7 +12,8 @@ defineEmits<{ open: []; aside: []; palette: [] }>();
     <nav aria-label="Fil d'Ariane" class="crumbs">
       <template v-for="(c, i) in crumbs" :key="i">
         <UIcon v-if="i" name="i-lucide-chevron-right" class="icon-s crumbs__sep" />
-        <span v-if="i === crumbs.length - 1 || !c.to" :aria-current="i === crumbs.length - 1 ? 'page' : undefined" class="crumbs__cur">{{ c.label }}</span>
+        <NuxtLink v-if="c.home && c.to" :to="c.to" :title="c.label" :aria-label="c.label" class="crumbs__home" data-test="crumb-home"><UIcon name="i-lucide-house" class="icon-m" /></NuxtLink>
+        <span v-else-if="i === crumbs.length - 1 || !c.to" :aria-current="i === crumbs.length - 1 ? 'page' : undefined" class="crumbs__cur">{{ c.label }}</span>
         <NuxtLink v-else :to="c.to" :title="c.label">{{ c.label }}</NuxtLink>
       </template>
     </nav>

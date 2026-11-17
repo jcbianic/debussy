@@ -77,6 +77,8 @@ whose grammar is this module's:
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
+    skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
+                                        # produce and deposit this type; the orchestrator reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
                                         # optional, and only with form = "captures": the axes a capture's config gives a value on
                                         # (words, up to 4 axes of up to 12 unique values); a capture's config then names every axis, and
@@ -1073,7 +1075,7 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -1099,6 +1101,7 @@ class _Reader:
             description=description,
             axes=axes,
             default=default,
+            skill=self.word(a["skill"], f"{at}.skill") if "skill" in a else "",
         )
 
     def default(self, value: Any, axes: tuple[tuple[str, tuple[str, ...]], ...], at: str) -> tuple[tuple[str, str], ...]:
