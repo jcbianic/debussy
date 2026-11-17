@@ -51,7 +51,7 @@ before(async () => {
   mkdirSync(instance);
   // It chooses one shortcut of the console (ADR 0031): « g d » goes to its page, in place of « g i ».
   writeFileSync(join(instance, "debussy.toml"),
-    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[extensions.probe]\n\n[shortcuts]\ngo.instance = "g d"\n');
+    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[extensions.probe]\n\n[extensions.ghost]\n\n[shortcuts]\ngo.instance = "g d"\n');
   // It turns on an extension, « probe » (e2e/probe: a fake one that brings a console layer): its package is « installed » by the PYTHONPATH below.
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
@@ -200,9 +200,9 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
   assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Gérer les boards", "Organisation", "Observabilité", "Instance Master"]);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
-  // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
+  // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », then Extensions, before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
-  assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
+  assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "nav-extensions", "account-link"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo");   // the brand is the instance's
   assert.equal(await page.title(), "Sessions · Observabilité · Démo");
@@ -2035,6 +2035,57 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
   await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
   await said("g p pour le board produit").first().waitFor();
+});
+
+test("the Extensions page lists what the instance declares and how each loaded, talks to the agent about one or all, and announces the restart a change needs", async () => {
+  await page.goto(`${BASE}/instance`);
+  await page.locator("#rail [data-test=nav-extensions]").click();   // beside the Instance, at the sidebar's foot
+  await page.waitForURL(/\/extensions$/);
+  await hydrated();
+  assert.match(await page.locator("[data-test=extension-probe-state]").innerText(), /chargée/);
+  assert.match(await page.locator("[data-test=extension-ghost-state]").innerText(), /absente/);
+  assert.match(await page.locator("[data-test=extension-ghost-why]").innerText(), /aucun paquet installé n'expose le point d'entrée 'ghost'/);
+  assert.equal(await page.locator("[data-test=extension-probe-why]").count(), 0);
+  assert.equal(await page.locator("[data-test=extensions-restart-needed]").count(), 0);   // the file says what runs
+  assert.equal(await (await gateway("/instance/extensions")).json().then((es) => es.map((e) => `${e.name}:${e.state}`).join()), "probe:loaded,ghost:absent");
+  // the agent that manages them is on the page: the instance master, by its post until a subject has made its persona known
+  assert.match(await page.locator("[data-test=extensions-meta] [data-test=agent-pill]").innerText(), /instance-master|Debussy/);
+  // « Discuter » of one extension: its composer, a suggestion that fills it, and a session of the instance told that extension's state
+  await page.locator("[data-test=extension-ghost-talk]").click();
+  await page.locator("[data-test=extension-ghost] [data-test=extension-suggestion]", { hasText: "Pourquoi" }).click();
+  assert.equal(await page.locator("[data-test=extension-ask]").inputValue(), "Pourquoi est-elle dans cet état ?");
+  await page.locator("[data-test=extension-ask]").press("Enter");
+  await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await said("La conversation porte sur l'extension `ghost` : absente").first().waitFor({ timeout: 20000 });
+  await said("- `probe` : chargée").first().waitFor();
+  await said("La console n'écrit jamais `debussy.toml`").first().waitFor();
+  await said("Pourquoi est-elle dans cet état ?").first().waitFor();
+  assert.match(await page.locator("[data-test=master-name]").textContent(), /\S/);   // the pill of the agent, in the header of the conversation too
+  // the general entry: no extension named
+  await page.goto(`${BASE}/extensions`);
+  await hydrated();
+  await page.locator("[data-test=extensions-general-talk]").click();
+  await page.locator("[data-test=extensions-general] [data-test=extension-ask]").fill("Installer une extension");
+  await page.locator("[data-test=extensions-general] [data-test=extension-ask]").press("Enter");
+  await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await said("L'état des extensions de l'instance maintenant").first().waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("[data-test=chat]").getByText("La conversation porte sur l'extension").count(), 0);
+  // The agent edits debussy.toml (the console never does; the fake `claude` writes nothing: here, the file, as it would): the page says a restart is required
+  const toml = join(aside, "demo", "debussy.toml");
+  const before = readFileSync(toml, "utf8");
+  writeFileSync(toml, before.replace("[extensions.probe]\n", '[extensions.probe]\nlanguage = "fr"\n'));
+  await page.goto(`${BASE}/extensions`);
+  const need = page.locator("[data-test=extensions-restart-needed]");
+  await need.waitFor();
+  assert.match(await need.innerText(), /Redémarrage requis[\s\S]*extensions : probe, ghost → probe, ghost \(configuration modifiée\)/);
+  // The restart asks its confirmation, and is followed; the page comes back with nothing to restart for
+  await page.click("[data-test=instance-restart]");
+  assert.equal(await page.locator("[data-test=transition]").count(), 0);   // nothing yet: a second click confirms
+  await page.click("[data-test=instance-restart-confirm]");
+  await page.locator("[data-test=transition]").waitFor();
+  await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor({ timeout: 90_000 });
+  await need.waitFor({ state: "detached" });
+  assert.match(await page.locator("[data-test=extension-probe-state]").innerText(), /chargée/);
 });
 
 test("the header's card opens the machine's measures, and leads to its page", async () => {

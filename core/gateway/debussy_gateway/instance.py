@@ -26,6 +26,13 @@ PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those 
 POST /instance/shortcuts/sessions {text, commands: [{id, label, page, keys}]}  a new session of the instance on its shortcuts: the
                         brief, their grammar and the console's commands (which the console alone knows) with their keys, then the
                         text; 404 when Debussy runs bare
+GET  /instance/extensions
+                        [{name, state: loaded | off | absent | failed, why}]: the extensions the instance declares and how each loaded
+                        (as at its start: a change of `debussy.toml` shows after a restart); the core names none (ADR 0057)
+POST /instance/extensions/sessions {text, extension}
+                        a new session of the instance on its extensions, or on one (`extension`: its name; left out: in general), told
+                        how they are declared and their state now: it is the session that edits `debussy.toml`, never the console;
+                        404 for a name the instance does not declare, or when Debussy runs bare
 POST /instance/reload   what needs no restart, done now: the boards synced ({synced: {registered, adopted, relieved}}), the agents' files
                         read again ({agents: [{id, state: valid | invalid | new | changed, why}]}), the boards that do not read
                         ({boards: [{id, state: invalid | unreadable | unloaded, why}]}), and what still needs a restart (`restart`: the
@@ -49,6 +56,7 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.instance import About, ConsoleCommand, Reloaded, Shortcuts, UpkeepState
+from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
 from debussy.session import Told
@@ -71,6 +79,10 @@ class Chosen(BaseModel):
 
 class SayShortcuts(Say):
     commands: list[ConsoleCommand] = Field(default_factory=list)  # the console's commands and their own keys
+
+
+class SayExtensions(Say):
+    extension: str | None = None  # the extension the talk is about; None: the extensions in general
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -115,6 +127,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/shortcuts/sessions", response_model=Told)
     def start_shortcuts(body: SayShortcuts) -> Told:
         return bricks().instance.start_shortcuts(body.text, body.commands)
+
+    @r.get("/extensions", response_model=list[Extension])
+    def extensions() -> list[Extension]:
+        return list(bricks().instance.about().extensions)
+
+    @r.post("/extensions/sessions", response_model=Told)
+    def start_extensions(body: SayExtensions) -> Told:
+        return bricks().instance.start_extensions(body.text, body.extension)
 
     @r.post("/reload", response_model=Reloaded)
     def reload() -> Reloaded:

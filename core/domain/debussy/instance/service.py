@@ -21,6 +21,10 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
     start_shortcuts(text, commands, caller)
                         a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
+    start_extensions(text, extension, caller)
+                        a new session of the instance on its extensions, or on one of them (`extension`: its name): told how they are
+                        declared and their state now; the session edits `debussy.toml`, never the console. NOT_FOUND for a name the
+                        instance does not declare
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
@@ -37,6 +41,7 @@ from pathlib import Path
 from pydantic import computed_field
 
 from debussy.agent import AgentPost
+from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import rename
 from debussy.instance import shortcuts as keys
@@ -183,6 +188,16 @@ class Keeper:
     def start_shortcuts(self, text: str, commands: list[ConsoleCommand], caller: Caller = DIRECTOR) -> Told:
         subject = keys.brief(commands, keys.read(self._need().folder))
         return self._upkeep.start(text, caller, subject=subject, topic="Les raccourcis clavier")
+
+    def start_extensions(self, text: str, extension: str | None = None, caller: Caller = DIRECTOR) -> Told:
+        self._need()
+        every = self._extensions()
+        focus = None
+        if extension is not None:
+            focus = next((e for e in every if e.name == extension), None)
+            if focus is None:
+                raise not_found("NO_EXTENSION", f"l'instance ne déclare pas d'extension {extension!r}")
+        return self._upkeep.start(text, caller, subject=talk.brief(every, focus), topic=talk.title(focus))
 
     def reload(self) -> Reloaded:
         return self._upkeep.reload()
