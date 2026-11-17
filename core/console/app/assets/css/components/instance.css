@@ -135,3 +135,21 @@
 .instance-master__list { display: grid; max-height: 50vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); }
 .instance-master__list > li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
 .instance-master__list > li + li { border-top: 1px solid var(--sk-line); }
+
+/* The Extensions page: what the instance declares, one card each, and the agent that manages them. */
+.instance-agent { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font-size: 13px; }
+.instance-agent .instance-master__crown { margin-left: 8px; }
+.instance-agent__post { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
+.instance-extensions { display: grid; gap: 12px; }
+.instance-extensions__intro { max-width: 70ch; margin: 0 0 12px; color: var(--sk-ink2); }
+.instance-extensions__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.instance-extensions__need { flex: 1; }
+.instance-extension { display: grid; gap: 10px; padding: 14px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.instance-extension[data-current] { border-color: var(--sk-accent); }
+.instance-extension--general { background: none; border-style: dashed; }
+.instance-extension__row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.instance-extension__info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.instance-extension__why { flex-basis: 100%; margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; }
+.instance-extension[data-state="failed"] .instance-extension__why { color: var(--sk-bad); }
+.instance-extension__ask { display: grid; gap: 8px; }
+.instance-extension__sugg { display: flex; flex-wrap: wrap; gap: 6px; }
