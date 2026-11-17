@@ -33,6 +33,10 @@ POST /instance/extensions/sessions {text, extension}
                         a new session of the instance on its extensions, or on one (`extension`: its name; left out: in general), told
                         how they are declared and their state now: it is the session that edits `debussy.toml`, never the console;
                         404 for a name the instance does not declare, or when Debussy runs bare
+POST /instance/reload   what needs no restart, done now: the boards synced ({synced: {registered, adopted, relieved}}), the agents' files
+                        read again ({agents: [{id, state: valid | invalid | new | changed, why}]}), the boards that do not read
+                        ({boards: [{id, state: invalid | unreadable | unloaded, why}]}), and what still needs a restart (`restart`: the
+                        fields of `debussy.toml` that differ; `problem` when it does not read)
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
                         definition does not read, 404 when Debussy runs bare
 POST /instance/update {version}
@@ -51,7 +55,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, Shortcuts, UpkeepState
+from debussy.instance import About, ConsoleCommand, Reloaded, Shortcuts, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
@@ -131,6 +135,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/extensions/sessions", response_model=Told)
     def start_extensions(body: SayExtensions) -> Told:
         return bricks().instance.start_extensions(body.text, body.extension)
+
+    @r.post("/reload", response_model=Reloaded)
+    def reload() -> Reloaded:
+        return bricks().instance.reload()
 
     @r.post("/restart", response_model=Restart, status_code=202)
     def restart() -> Restart:

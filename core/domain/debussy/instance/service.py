@@ -26,6 +26,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         declared and their state now; the session edits `debussy.toml`, never the console. NOT_FOUND for a name the
                         instance does not declare
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
+    reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
+                        invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
     update(caller, version)
                         ask the runtime to update Debussy and restart on the new code: a checkout pulled and synced, an installed
@@ -45,7 +47,7 @@ from debussy.instance import rename
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
-from debussy.instance.upkeep import Upkeep, UpkeepState
+from debussy.instance.upkeep import Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
@@ -196,6 +198,9 @@ class Keeper:
             if focus is None:
                 raise not_found("NO_EXTENSION", f"l'instance ne déclare pas d'extension {extension!r}")
         return self._upkeep.start(text, caller, subject=talk.brief(every, focus), topic=talk.title(focus))
+
+    def reload(self) -> Reloaded:
+        return self._upkeep.reload()
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)
