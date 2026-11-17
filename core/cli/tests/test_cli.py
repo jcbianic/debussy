@@ -516,8 +516,8 @@ def test_instance_rename_writes_the_name_and_keeps_the_id(world, monkeypatch, tm
     r = verb(FakeStack(), "instance", "rename", "Conservatoire")
     assert r.exit_code == 0 and "instance demo is now named" in r.output and "Conservatoire" in r.output
     assert 'name = "Conservatoire"' in (tmp_path / "demo" / "debussy.toml").read_text()
-    again = verb(FakeStack(), "instance", "rename", "Conservatoire")
-    assert again.exit_code != 0 and "SAME_NAME" in again.output
+    same = verb(FakeStack(), "instance", "rename", "Démo")  # `verb` writes the definition afresh each time: its name is Démo
+    assert same.exit_code == 3 and "SAME_NAME" in same.output
 
 
 def test_a_second_start_is_refused_and_touches_nothing(tmp_path, start_cmd, FakeStack):

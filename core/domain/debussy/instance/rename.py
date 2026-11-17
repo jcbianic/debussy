@@ -24,4 +24,4 @@ def with_name(text: str, name: str) -> str:
         if m := NAME_KEY.fullmatch(lines[n]):
             lines[n] = f"{m[1]}{json.dumps(name, ensure_ascii=False)}{m[3]}"  # a TOML basic string
             return "".join(lines)
-    raise invalid("BAD_INSTANCE", "pas de ligne `name = \"…\"` dans la table [instance] : éditez le fichier à la main")
+    raise invalid("BAD_INSTANCE", 'pas de ligne `name = "…"` dans la table [instance] : éditez le fichier à la main')
