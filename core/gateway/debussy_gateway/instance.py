@@ -26,6 +26,10 @@ PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those 
 POST /instance/shortcuts/sessions {text, commands: [{id, label, page, keys}]}  a new session of the instance on its shortcuts: the
                         brief, their grammar and the console's commands (which the console alone knows) with their keys, then the
                         text; 404 when Debussy runs bare
+POST /instance/reload   what needs no restart, done now: the boards synced ({synced: {registered, adopted, relieved}}), the agents' files
+                        read again ({agents: [{id, state: valid | invalid | new | changed, why}]}), the boards that do not read
+                        ({boards: [{id, state: invalid | unreadable | unloaded, why}]}), and what still needs a restart (`restart`: the
+                        fields of `debussy.toml` that differ; `problem` when it does not read)
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
                         definition does not read, 404 when Debussy runs bare
 POST /instance/update {version}
@@ -44,7 +48,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, Shortcuts, UpkeepState
+from debussy.instance import About, ConsoleCommand, Reloaded, Shortcuts, UpkeepState
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
 from debussy.session import Told
@@ -111,6 +115,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/shortcuts/sessions", response_model=Told)
     def start_shortcuts(body: SayShortcuts) -> Told:
         return bricks().instance.start_shortcuts(body.text, body.commands)
+
+    @r.post("/reload", response_model=Reloaded)
+    def reload() -> Reloaded:
+        return bricks().instance.reload()
 
     @r.post("/restart", response_model=Restart, status_code=202)
     def restart() -> Restart:

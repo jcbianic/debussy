@@ -414,7 +414,13 @@ class World:
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
-            s, self.sessions, self.assignments, self.runtime_for(s), queue_held=lambda: self.queue.held(), extensions=extensions
+            s,
+            self.sessions,
+            self.assignments,
+            self.runtime_for(s),
+            boards=self.boards,
+            queue_held=lambda: self.queue.held(),
+            extensions=extensions,
         )
 
     def runtime_for(self, settings):
