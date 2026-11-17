@@ -1,0 +1,108 @@
+"""skills: the words and the rules of an agent's skills (pure; the library reads the files). An agent has no access to the skills of the
+repository it works in: it has its own, installed on it (`skills = [...]` in its file) from the libraries the instance plugs in.
+A library is a source: a Git repository (`owner/repo`, or an address) or a folder; every `SKILL.md` it holds is a skill.
+
+    Source(ref, kind, where)    a source as written: `kind` is `remote` (a repository, `where` its address) or `path` (a folder)
+    parse_source(text)          the source a text says; INVALID when it is neither a repository nor a folder
+    slug(source)                the name of the folder a Git source is kept in
+    front_matter(text)          the `name` and the `description` a `SKILL.md` says in its head
+    checked_skill(name)         a skill's name (a word in lowercase, digits, `.`, `_`, `-`); INVALID otherwise
+    read_sources(text); write_sources(refs)    the instance's `skills.toml`: the sources, in the order they were plugged"""
+
+from __future__ import annotations
+
+import json
+import re
+import tomllib
+from dataclasses import dataclass
+from typing import Literal
+
+from debussy.kernel.errors import invalid
+
+FILE = "skills.toml"  # in the instance's repository: `[[source]]` tables, each a `source = "<ref>"`
+SKILL = "SKILL.md"
+NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,59}")
+REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")  # owner/repo, GitHub's
+ADDRESS = re.compile(r"(https://|ssh://|git@)[^\s]+")
+
+
+@dataclass(frozen=True)
+class Source:
+    ref: str  # as written by the Director
+    kind: Literal["remote", "path"]
+    where: str  # a Git source's address, a folder's path
+
+
+def parse_source(text: str) -> Source:
+    ref = text.strip()
+    if not ref:
+        raise invalid("BAD_SOURCE", "une source est attendue : « owner/repo », l'adresse d'un dépôt Git ou un dossier")
+    if ref.startswith(("/", "./", "../", "~")):
+        return Source(ref, "path", ref)
+    if ADDRESS.fullmatch(ref):
+        return Source(ref, "remote", ref)
+    if REPOSITORY.fullmatch(ref):
+        return Source(ref, "remote", f"https://github.com/{ref}")
+    raise invalid("BAD_SOURCE", f"{ref!r} n'est ni « owner/repo », ni l'adresse d'un dépôt Git, ni un chemin (/…, ./…, ~/…)")
+
+
+def slug(source: Source) -> str:
+    """The folder name a Git source is kept under: its address without what a folder name refuses."""
+    return re.sub(r"[^A-Za-z0-9_-]+", "--", source.ref.removeprefix("https://")).strip("-")
+
+
+def checked_skill(name: str) -> str:
+    if not NAME.fullmatch(name):
+        raise invalid("BAD_SKILL", f"un skill est un mot en minuscules, chiffres, « . », « _ » ou « - » (tdd), pas {name!r}")
+    return name
+
+
+def front_matter(text: str) -> dict[str, str]:
+    """The `key: value` lines of the head of a `SKILL.md` (between two `---`), the values unquoted: its `name` and `description`."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    found: dict[str, str] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        key, colon, value = line.partition(":")
+        if colon and re.fullmatch(r"[a-z-]+", key.strip()):
+            found[key.strip()] = value.strip().strip("\"'")
+    return found
+
+
+def read_sources(text: str) -> list[str]:
+    try:
+        table = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise invalid("BAD_SKILLS", f"{FILE} : {e}") from None
+    refs = [t.get("source") if isinstance(t, dict) else None for t in table.get("source", [])]
+    if not all(isinstance(r, str) and r.strip() for r in refs):
+        raise invalid("BAD_SKILLS", f'{FILE} : chaque [[source]] a une clé source = "…"')
+    return [str(r).strip() for r in refs]
+
+
+def write_sources(refs: list[str]) -> str:
+    return "\n".join(f"[[source]]\nsource = {json.dumps(r)}\n" for r in refs)
+
+
+def set_skills(text: str, names: list[str]) -> str:
+    """The file `text` of an agent with its `skills` set to `names`: the line replaced where it is written, else written first (a
+    key before every table). INVALID when the result does not read as the same file with that one key changed."""
+    line = "skills = [" + ", ".join(json.dumps(n) for n in names) + "]"
+    found = re.search(r"^skills[ \t]*=[ \t]*\[[^\]]*\][ \t]*(#[^\n]*)?$", text, re.MULTILINE)
+    new = text[: found.start()] + line + text[found.end() :] if found else line + "\n" + text
+    try:
+        before, after = tomllib.loads(text), tomllib.loads(new)
+    except tomllib.TOMLDecodeError as e:
+        raise invalid("BAD_AGENT", f"le fichier de l'agent ne se lit pas : {e}") from None
+    if after != {**before, "skills": names}:
+        raise invalid("BAD_AGENT", "le fichier de l'agent ne s'écrit pas sans toucher à autre chose : éditez-le à la main")
+    return new
+
+
+def skills_of(text: str) -> list[str]:
+    """The skills an agent's file installs (empty when it writes none)."""
+    value = tomllib.loads(text).get("skills", [])
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
