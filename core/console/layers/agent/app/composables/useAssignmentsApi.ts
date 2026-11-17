@@ -1,5 +1,6 @@
 // The gateway's relay for the Agent brick: a function per route, no rule. The shapes are in utils/assignments.ts. Only the brick's other
 // composables call it; the pages go through them.
+import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { AgentCosts, AgentDetail, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -12,6 +13,19 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
   /** What a session of the agent costs over a window (`since`, `until`: days; none: its last 30 days): on demand, when its window changes. */
   costs: (id: string, query: Record<string, string> = {}) => gateway<AgentCosts>(`/api/agents/${encodeURIComponent(id)}/costs`, { query }),
+  /** What the agent did with its skills over all its sessions (reads their streams: on demand, while its tab is shown). */
+  skillUsage: (id: string) => gateway<SkillUsage[]>(`/api/agents/${encodeURIComponent(id)}/skills/usage`),
+  /** The skills the instance's libraries hold, those installed on `agent` marked; one skill to read (its SKILL.md and files). */
+  catalogue: (agent: string) => gateway<LibrarySkill[]>("/api/skills", { query: { agent } }),
+  skill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
+  /** Skills installed on an agent, or uninstalled (404: a name no library holds): its file is written, not committed. */
+  install: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills`, { method: "POST", body: { skills } }),
+  uninstall: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills/remove`, { method: "POST", body: { skills } }),
+  /** The libraries plugged in, one plugged in (422: it holds no skill), unplugged, and the Git ones brought up to date. */
+  sources: () => gateway<SkillSource[]>("/api/skills/sources"),
+  plug: (source: string) => gateway<SkillSource>("/api/skills/sources", { method: "POST", body: { source } }),
+  unplug: (source: string) => gateway<unknown>("/api/skills/sources/remove", { method: "POST", body: { source } }),
+  refreshSources: () => gateway<SkillSource[]>("/api/skills/sources/update", { method: "POST", body: { source: "" } }),
   /** The Director asks it to learn from the assignments `body` chooses: a learning born (409: nothing to read). */
   learn: (id: string, body: Learning) => gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
   /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */

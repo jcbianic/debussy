@@ -646,6 +646,7 @@ class LibrarySkill(View):
     name: str
     description: str
     source: str
+    installed: bool = False  # on the agent the catalogue was read for
 
 
 class SkillDetail(View):
@@ -656,3 +657,22 @@ class SkillDetail(View):
     source: str
     text: str
     files: list[str]
+
+
+class SkillUsage(View):
+    """What an agent did with a skill, over all its sessions: `calls` (0 and `never_used` for one installed and never called), the start of
+    the run of its last call, whether it is installed on the agent now, and whether a library still holds it."""
+
+    name: str
+    installed: bool
+    in_catalogue: bool
+    calls: int
+    last_used: str
+    never_used: bool
+
+
+class Installed(View):
+    """The skills installed on an agent after an install or an uninstall, in its file's order; they take effect for the sessions born after."""
+
+    agent: str
+    skills: list[str]

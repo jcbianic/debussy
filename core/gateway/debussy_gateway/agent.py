@@ -14,6 +14,14 @@ GET  /agents/{id}                                           one agent: its ident
 GET  /agents/{id}/costs?since=&until=&version=              what a session of it costs: mean, median, p90, histogram, the days' series,
                                                             over the last 30 days unless `since`/`until` (days) say otherwise (`since=`
                                                             empty: from the first session); the console reads it when its window changes
+GET  /agents/{id}/skills/usage                              what it did with its skills over all its sessions: calls, last use, never used
+                                                            (reads their streams: the console reads it when its tab is shown, never polled)
+POST /agents/{id}/skills                                    skills installed on it (the Director's: its file written, not committed), a name no library
+                                                            holds being 404; POST /agents/{id}/skills/remove uninstalls them (ADR 0066)
+GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 when
+                                                            it holds no skill), POST /skills/sources/remove unplugs it, POST /skills/sources/update
+                                                            brings the Git ones up to date
+GET  /skills?agent=                                         the catalogue, the skills of `agent` marked installed; GET /skills/{name} a skill to read
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
 POST /agents/{id}/conversations                             the Director says something to the agent, in one of its conversations
@@ -35,7 +43,21 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from debussy.agent import AgentCosts, AgentDetail, AgentListing, AgentPersona, AgentProposal, AssignmentDetail, AssignmentListing, Learning
+from debussy.agent import (
+    AgentCosts,
+    AgentDetail,
+    AgentListing,
+    AgentPersona,
+    AgentProposal,
+    AssignmentDetail,
+    AssignmentListing,
+    Installed,
+    Learning,
+    LibrarySkill,
+    SkillDetail,
+    SkillSource,
+    SkillUsage,
+)
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -48,6 +70,14 @@ class Talk(BaseModel):
     files: list[Upload] = []
     conversation: str = ""
     new: bool = False
+
+
+class Names(BaseModel):
+    skills: list[str]
+
+
+class SourceRef(BaseModel):
+    source: str = ""
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -83,6 +113,42 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/agents/{id}/costs", response_model=AgentCosts)
     def agent_costs(id: str, since: str | None = None, until: str | None = None, version: int | None = Query(None, ge=1)) -> AgentCosts:
         return bricks().assignments.costs(id, since, until, version)
+
+    @r.get("/agents/{id}/skills/usage", response_model=list[SkillUsage])
+    def agent_skill_usage(id: str) -> list[SkillUsage]:
+        return bricks().assignments.skill_usage(id)
+
+    @r.post("/agents/{id}/skills", response_model=Installed)
+    def install_skills(id: str, body: Names) -> Installed:
+        return Installed(agent=id, skills=bricks().assignments.skills.install(id, body.skills, DIRECTOR))
+
+    @r.post("/agents/{id}/skills/remove", response_model=Installed)
+    def uninstall_skills(id: str, body: Names) -> Installed:
+        return Installed(agent=id, skills=bricks().assignments.skills.uninstall(id, body.skills, DIRECTOR))
+
+    @r.get("/skills/sources", response_model=list[SkillSource])
+    def skill_sources() -> list[SkillSource]:
+        return bricks().assignments.skills.sources()
+
+    @r.post("/skills/sources", response_model=SkillSource, status_code=201)
+    def plug_skill_source(body: SourceRef) -> SkillSource:
+        return bricks().assignments.skills.add(body.source, DIRECTOR)
+
+    @r.post("/skills/sources/remove", status_code=204)
+    def unplug_skill_source(body: SourceRef) -> None:
+        bricks().assignments.skills.remove(body.source, DIRECTOR)
+
+    @r.post("/skills/sources/update", response_model=list[SkillSource])
+    def update_skill_sources(body: SourceRef) -> list[SkillSource]:
+        return bricks().assignments.skills.update(body.source, DIRECTOR)
+
+    @r.get("/skills", response_model=list[LibrarySkill])
+    def skill_catalogue(agent: str = "") -> list[LibrarySkill]:
+        return bricks().assignments.skills.catalogue(agent)
+
+    @r.get("/skills/{name}", response_model=SkillDetail)
+    def skill_detail(name: str) -> SkillDetail:
+        return bricks().assignments.skills.show(name)
 
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:
