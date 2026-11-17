@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
 import { usePolledRead } from "../../../../app/composables/usePolledRead.ts";
@@ -70,7 +70,7 @@ test("nothing is polled while the board is being deleted, whatever the outcome",
   gateway.on("GET /api/boards/flux/removal", REMOVAL);
   gateway.on("GET /api/probe", { ok: true });
   const { result, unmount } = await mountComposable(() => { const r = useBoardRemoval(shallowRef("flux")); usePolledRead("probe", () => $fetch("/api/probe"), { ms: 1000 }); return r; });
-  gateway.on("DELETE /api/boards/flux", async () => { await tick(3000); throw gateway.failure(409, "refusé"); });
+  gateway.on("DELETE /api/boards/flux", () => { mock.timers.tick(3000); throw gateway.failure(409, "refusé"); });   // three ticks while it goes
   const before = gateway.to("GET /api/probe").length;
   assert.equal(await result.remove(), false);
   assert.equal(gateway.to("GET /api/probe").length, before, "no tick read while the delete was going");
