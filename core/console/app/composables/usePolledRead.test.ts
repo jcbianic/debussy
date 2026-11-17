@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ref, watch } from "vue";
 import { gateway, mountComposable, start, stop, tick, startEach } from "../../test/composable.ts";
 import { usePolledRead } from "./usePolledRead.ts";
+import { pausePolling } from "./usePolling.ts";
 
 startEach(import.meta.url);
 
@@ -122,5 +123,17 @@ test("a composable left mounted fails its test and is unmounted: the timer it he
   const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
   await tick(1000);
   assert.equal(gateway.to("GET /api/a").length, 2);   // its first read, then its own timer's tick
+  await unmount();
+});
+
+test("polling paused reads nothing, and reads again once it is resumed", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
+  const resume = pausePolling();
+  await tick(3000);
+  assert.equal(gateway.to("GET /api/a").length, 1, "a page about to leave reads nothing: what it reads may be gone");
+  resume();
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/a").length, 2);
   await unmount();
 });

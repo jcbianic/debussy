@@ -8,6 +8,10 @@ GET    /boards/{id}                  one board: its active definition (its `repo
                                      when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its
                                      journal (no file: the console polls it); `problem` says why its active definition no longer
                                      reads
+GET    /boards/{id}/removal          what goes with it if it is deleted: its cards and its lanes, archived ones too (the console reads it when
+                                     its confirmation opens)
+DELETE /boards/{id}                  the board deleted with its cards, lanes, file and rows: the Director's, not undone; answers what went;
+                                     409 POSTE for a post's board
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick
 GET    /boards/{id}/workflow         its states, whence each is entered, what it takes, its card types, in words (`text`), from its active
@@ -65,6 +69,7 @@ from debussy.board import (
     QueueShareView,
     Recruit,
     Recruitable,
+    Removal,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -115,6 +120,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}", response_model=BoardDetail)
     def get_board(id: str) -> BoardDetail:
         return bricks().boards.get(id)
+
+    @r.get("/{id}/removal", response_model=Removal)
+    def board_removal(id: str) -> Removal:
+        return bricks().boards.removal(id)
+
+    @r.delete("/{id}", response_model=Removal)
+    def delete_board(id: str) -> Removal:
+        return bricks().boards.delete(id, DIRECTOR)
 
     @r.get("/{id}/recruits", response_model=list[Recruit])
     def get_recruits(id: str) -> list[Recruit]:
