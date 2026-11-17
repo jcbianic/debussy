@@ -149,5 +149,5 @@ def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_
 def test_without_a_library_a_session_is_launched_as_before(world):
     agent_file(world, 'skills = ["tdd"]\n')
     world.assignments.birth("lead-1", Birth(role="lead", owner="ticket:1"), DIRECTOR)
-    args = json.loads(world.assignments._store.assignment("lead-1").entry.args)  # type: ignore[union-attr]
+    args = json.loads(world.assignments._store.assignment("lead-1").entry.args)
     assert "--setting-sources" not in args and "--agents" in args
