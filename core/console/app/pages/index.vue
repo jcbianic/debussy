@@ -1,12 +1,21 @@
 <script setup lang="ts">
-// The home page, a placeholder until it has a design of its own: it reads nothing and leads nowhere; one comes by the brand, `/` and the login.
+// The Home, where `/`, the brand and the login lead. It answers the Director's one question on arrival: what is expected of me, and does it
+// run without me? « À traiter » is the page (the cards that wait, by board, and what the instance says waits), « Ça tourne ? » a band above it.
+// It takes what the layout reads (useHome: the shell names no brick) and computes no rule of the domain; the acts with a stake stay on their pages.
 definePageMeta({ crumbs: [{ label: "Accueil" }] });
 useHead({ title: "Accueil" });
+const home = useHome();
+const now = useNow();
 </script>
 
 <template>
   <AppPage>
     <template #title>Accueil</template>
-    <BaseEmpty>L'accueil viendra. En attendant, choisissez un board ou une section dans la barre.</BaseEmpty>
+    <template #meta><span v-if="home.total.value" class="num" data-test="home-total">{{ home.total.value }} à traiter</span></template>
+    <div class="home">
+      <HomeHealth :health="home.health.value" />
+      <HomeCalm v-if="home.calm.value" :resume="home.resume.value" />
+      <HomeAwaiting v-else :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :now="now" />
+    </div>
   </AppPage>
 </template>
