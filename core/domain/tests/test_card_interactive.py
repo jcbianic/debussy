@@ -153,6 +153,8 @@ def test_a_choice_on_a_questionnaire_is_a_prototype_s_answer_too(card, tmp_path)
     put(card, "framing", tmp_path, "cadrage.md")
     assert awaited(card) == []  # the prototype waits
     answer(card, q.id, "mobile")  # a choice, after the prototype
+    assert awaited(card) == []  # the choice makes the framing stale
+    put(card, "framing", tmp_path, "cadrage-v2.md")
     assert awaited(card) == ["framing"]
 
 
@@ -182,3 +184,24 @@ def test_the_grammar_says_what_each_type_does(world):
     cards = world.boards.cycles("self").cards
     shown = {a: cards.artifact(Facts(type="work"), a).interactive for a in ("framing", "questions", "maquette", "notes")}
     assert shown == {"framing": "never", "questions": "always", "maquette": "optional", "notes": "never"}
+
+
+def test_a_framing_deposited_after_the_questionnaire_is_not_awaited_once_it_is_answered(card, tmp_path):
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    put(card, "framing", tmp_path, "cadrage.md")
+    assert awaited(card) == []  # suspended: the questionnaire waits
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    assert awaited(card) == []  # the answers make the framing stale: no verdict until it is deposited again
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert awaited(card) == ["framing"]
+
+
+def test_a_framing_deposited_after_a_prototype_is_not_awaited_once_it_is_answered(card, tmp_path):
+    put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
+    put(card, "framing", tmp_path, "cadrage.md")
+    assert awaited(card) == []
+    card.cards.write("1", Write(kind="prototype-answer", text="Plutôt la variante B."), DIRECTOR)
+    assert awaited(card) == []
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert awaited(card) == ["framing"]

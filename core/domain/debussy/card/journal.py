@@ -247,7 +247,8 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
         waits = any(q.id not in chosen[n] for q in applicable(questions, chosen[n])) if questions else not any(r > n for r in replies)
         if waits:
             open_.append(type)
-    return max(flagged, default=0), tuple(open_)
+    # The answers invalidate the pieces deposited before them: a verdict is asked only on pieces deposited after the last answer.
+    return max([*flagged, *replies], default=0), tuple(open_)
 
 
 def artifacts(
