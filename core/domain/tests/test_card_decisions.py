@@ -166,6 +166,20 @@ def test_a_board_with_one_repository_gives_its_orchestrator_the_same_brief_as_be
     assert first.body == BRIEF_BEFORE_ADR_0056
 
 
+def test_the_orchestrator_is_told_its_agents_brief_then_its_posts_brief_then_the_data_of_its_birth(world):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "card-orchestrator.toml").write_text('brief = "Tu es un orchestrateur."\n')
+    world.define(
+        "auto",
+        AUTO.replace(
+            'orchestrator = "card-orchestrator"', 'orchestrator = { agents = "card-orchestrator", brief = "Ici : cadrage puis PR." }'
+        ),
+    )
+    c = new(world)
+    [first] = world.sessions.get(f"card-{c}").messages
+    assert first.body.index("Tu es un orchestrateur.") < first.body.index("Ici : cadrage puis PR.") < first.body.index("## Le board")
+
+
 def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
     world.remote("acme/api")
     world.define("auto", APP_API)
