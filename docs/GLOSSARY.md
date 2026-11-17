@@ -358,6 +358,14 @@ Its words, and what the console shows for each: `instance-master` (Instance Mast
 the Agent brick serves as `function_name` beside `function`.
 _Avoid_: Type (a card's, a lane's), kind, role
 
+**Owns** (a path an agent *keeps*):
+A document the instance gives to one agent, its **keeper**, in `owns` of its file (`repo:<path>`, the Product's repository, by default,
+or `instance:<path>`): the keeper alone writes it, and no other agent keeps that path or one inside or around it (refused). Its **mode**,
+per path, says how the others stand to it: `shared` (default: they read it, and ask the keeper for a change by a request to its post) or
+`strict` (they neither read nor write it, and ask by a request). Told in the first message of each session; not yet enforced by the tools
+(ADR 0067). French: *garder*, *gardien*.
+_Avoid_: Owner (an owner is what an assignment is held for), lock
+
 **Department**:
 A label an agent bears, which groups the organisation for the Director; the agents of a department report to its head, and the line
 of who **reports to** whom says to whom an agent may delegate. French: *département*.

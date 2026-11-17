@@ -151,9 +151,9 @@ class Assignments:
 
     def tell(self, req: AssignmentTell, caller: Caller = DIRECTOR) -> Told:
         role = self._declared(req.birth)
-        launch = self._launch(role, req.birth)
+        launch, kept = self._launch(role, req.birth), self._keeping(role)
         with self._lock, self._store.transaction():
-            a = self._resolve(req.name.strip(), req.birth, role, caller, launch)
+            a = self._resolve(req.name.strip(), req.birth, role, caller, launch, kept)
         return self._speak(a, req.text.strip(), caller, req.files)
 
     def relieve(self, key: str, req: AssignmentTell, why: str, caller: Caller = DIRECTOR) -> Told:
@@ -166,10 +166,10 @@ class Assignments:
         assert role is not None  # a birth was given
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
-        launch = self._launch(role, req.birth)
+        launch, kept = self._launch(role, req.birth), self._keeping(role)
         with self._lock, self._store.transaction():
             old = self._need(key)
-            new = self._born(req.name.strip() or old.entry.name, req.birth, role, caller, launch)
+            new = self._born(req.name.strip() or old.entry.name, req.birth, role, caller, launch, kept)
         current = self._sessions.held(_own(old), old.entry.role)
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
@@ -259,9 +259,9 @@ class Assignments:
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AssignmentView:
         role = self._declared(birth)
-        launch = self._launch(role, birth)
+        launch, kept = self._launch(role, birth), self._keeping(role)
         with self._lock, self._store.transaction():
-            a = self._resolve(name.strip(), birth, role, caller, launch)
+            a = self._resolve(name.strip(), birth, role, caller, launch, kept)
             return self._view(a)
 
     def learn(self, id: str, req: Learning, caller: Caller = DIRECTOR) -> Told:
@@ -787,7 +787,10 @@ class Assignments:
     def _declarations(self, id: str) -> tuple[Agent | None, str]:
         """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read."""
         try:
-            return _declared_by(self._agents, id, self._functions) if self._agents is not None else None, ""
+            mine = _declared_by(self._agents, id, self._functions) if self._agents is not None else None
+            if mine is not None and mine.owns and (clash := identity.conflict({**self._keepers(), id: mine}, of=id)):
+                return None, f"owns : {clash}"
+            return mine, ""
         except DomainError as e:
             return None, e.why
 
@@ -803,7 +806,37 @@ class Assignments:
         if birth is None:
             return None
         instance = _declared_by(self._agents, birth.role, self._functions) if self._agents is not None else None
+        if (
+            instance is not None
+            and instance.owns
+            and (clash := identity.conflict({**self._keepers(), birth.role: instance}, of=birth.role))
+        ):
+            raise invalid("BAD_AGENT", f"{self._agents}/{birth.role}.toml owns : {clash}")
         return Agent(birth.role).over(instance).over(birth.over)
+
+    def _keepers(self) -> dict[str, Agent]:
+        """The agents of the instance that keep documents (`owns`), each as its file declares it; a file that does not read keeps none
+        (it says why elsewhere). A read of files, before the lock."""
+        found = {}
+        for id in self._files():
+            try:
+                agent = _declared_by(self._agents, id, self._functions) if self._agents is not None else None
+            except DomainError:
+                continue
+            if agent is not None and agent.owns:
+                found[id] = agent
+        return found
+
+    def _keeping(self, role: Agent | None) -> str:
+        """What a session of `role` is told first of the documents kept (`identity.owning`), read before the lock; empty when none is."""
+        if role is None:
+            return ""
+        keepers = self._keepers()
+        if role.owns is not None:
+            keepers[role.id] = role
+        else:
+            keepers.pop(role.id, None)
+        return identity.owning(role.id, {role.id: role, **keepers}) if keepers else ""
 
     def _launch(self, role: Agent | None, birth: Birth | None) -> Sequence[str]:
         """Read before the lock (files): the launch arguments of the agent a birth gives, its own skills alone when the brick isolates its
@@ -815,7 +848,7 @@ class Assignments:
         cwd = birth.cwd or (str(self._agents.parent) if self._agents is not None else "")
         return [*replace(role, skills=None).args(self._denied), *self.skills.isolation(role, cwd)]
 
-    def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller, launch: Sequence[str]) -> Listed:
+    def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller, launch: Sequence[str], kept: str = "") -> Listed:
         """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""
         found = self._store.assignment(name) if name else None
         owner = self._owner(birth.owner) if birth is not None else None
@@ -823,9 +856,9 @@ class Assignments:
         if a is not None:
             return a
         assert birth is not None and role is not None
-        return self._born(name, birth, role, caller, launch)
+        return self._born(name, birth, role, caller, launch, kept)
 
-    def _born(self, name: str, birth: Birth, role: Agent, caller: Caller, launch: Sequence[str]) -> Listed:
+    def _born(self, name: str, birth: Birth, role: Agent, caller: Caller, launch: Sequence[str], kept: str = "") -> Listed:
         """Inside a transaction: an assignment born of `birth`, named `name` (none: by the brick), with its declared `role`."""
         owner = self._owner(birth.owner)
         entry = AssignmentEntry(
@@ -838,7 +871,7 @@ class Assignments:
             model=role.model or "",
             effort=role.effort or "",
             cwd=birth.cwd,
-            brief="\n\n".join(x for x in ((role.brief or "").strip(), birth.brief.strip()) if x),
+            brief="\n\n".join(x for x in ((role.brief or "").strip(), kept, birth.brief.strip()) if x),
             args=json.dumps(launch, ensure_ascii=False),
             agent=role.kept(),
             threshold=birth.threshold,

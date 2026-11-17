@@ -150,3 +150,26 @@ def test_a_template_is_an_id_and_a_version_and_a_brief_is_text():
     assert why({"template": "hr@x"}).startswith("agents/lead.toml.template")
     assert why({"template": "Hr@1"}).startswith("agents/lead.toml.template")
     assert why({"brief": " "}).startswith("agents/lead.toml.brief")
+
+
+def test_an_agent_keeps_paths_by_a_string_or_a_path_and_a_mode_the_repository_and_shared_unwritten():
+    a = parse_agent("architect", {"owns": ["docs/a/", "instance:notes", {"path": "repo:./b//c/", "mode": "strict"}]}, "x")
+    assert [(o.path, o.mode) for o in a.owns] == [("repo:docs/a", "shared"), ("instance:notes", "shared"), ("repo:b/c", "strict")]
+    assert [o.path for o in Agent("x").over(a).over(parse_agent("x", {"owns": ["z"]}, "x")).owns] == ["repo:z"]  # replaces whole
+
+
+def test_what_a_kept_path_cannot_be_is_refused_and_a_board_may_not_write_it():
+    for bad in (
+        "docs",
+        ["../x"],
+        ["/etc"],
+        ["wiki:x"],
+        [""],
+        ["repo:"],
+        [3],
+        [{"path": "x", "mode": "private"}],
+        [{"path": "x", "also": 1}],
+    ):
+        assert why({"owns": bad}).startswith("agents/lead.toml.owns")
+    with pytest.raises(DomainError):
+        parse_agent("lead", {"owns": ["x"]}, "x", line=False)

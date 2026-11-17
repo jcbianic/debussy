@@ -17,6 +17,7 @@ field, a field written replacing the one below whole. Every key is known; anothe
     reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
     function = "<word>"                      # optional: the post it may hold, one of the words the bricks above give (ADR 0042, D4)
     conversation = true                      # optional: the Director may converse with it from its page (ADR 0050); unwritten: no
+    owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0067)
 
     [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
@@ -30,13 +31,15 @@ field, a field written replacing the one below whole. Every key is known; anothe
     agent.over(other)          this agent completed by `other`
     agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
+    conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
+    owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, the others')
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options"""
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
@@ -49,8 +52,31 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department", "reports_to")  # where an agent sits in the organisation: the instance's file alone writes it
 NAME_MAX = 60
+SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
+MODES = ("shared", "strict")  # how the others stand to a kept path: read it (default), or neither read nor write it
 TEMPLATE = re.compile(r"[a-z][a-z0-9-]*@[1-9][0-9]*")  # a template's reference: its id, a version
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
+
+
+@dataclass(frozen=True)
+class Kept:
+    """A path an agent keeps (ADR 0067): its scope, a relative path of it without a trailing slash, and how the others stand to it."""
+
+    path: str  # `<scope>:<path>`, written whole: `repo:docs/architecture`
+    mode: str = "shared"
+
+    @property
+    def scope(self) -> str:
+        return self.path.split(":", 1)[0]
+
+    @property
+    def parts(self) -> tuple[str, ...]:
+        return tuple(self.path.split(":", 1)[1].split("/"))
+
+    def overlaps(self, other: Kept) -> bool:
+        """Whether the two paths are the same or one holds the other (same scope; folders by their names, not by their letters)."""
+        a, b = self.parts, other.parts
+        return self.scope == other.scope and a[: len(b)] == b[: len(a)]
 
 
 @dataclass(frozen=True)
@@ -76,6 +102,7 @@ class Agent:
     function: str | None = None  # the post it may hold (ADR 0042, D4): a word of the bricks above, never Claude Code's
     department: str | None = None
     reports_to: str | None = None  # the id of the agent it reports to
+    owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0067)
     conversation: bool | None = None  # whether the Director may converse with it from its page (ADR 0050)
     brief: str | None = None  # what its session is told first, before the data of its birth
     template: str | None = None  # `<id>@<n>`: the template the file was pulled from; informs, makes no version
@@ -163,7 +190,7 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "brief", "template", "model", "effort", "function", "conversation", "persona", *LISTS, *LINE}
+    known = {"instructions", "brief", "template", "model", "effort", "function", "conversation", "owns", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
     if not line and (written := [k for k in LINE if k in table]):
@@ -172,6 +199,9 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
             f"le département et la ligne d'un agent s'écrivent dans son fichier, {AGENTS}/{id}.toml de l'instance :"
             " un agent n'a qu'une ligne (ADR 0042, D7)",
         )
+
+    if not line and "owns" in table:
+        raise bad(".owns", f"les documents gardés par un agent s'écrivent dans son fichier, {AGENTS}/{id}.toml de l'instance (ADR 0067)")
 
     def text(key: str, value: Any, *, line: bool) -> str:
         if not isinstance(value, str) or not value.strip() or (line and "\n" in value.strip()):
@@ -183,6 +213,7 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
             raise bad(f".{key}", "une liste de noms est attendue")
         return tuple(x.strip() for x in value)
 
+    owns = _owns(table["owns"], bad) if "owns" in table else None
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
@@ -218,8 +249,76 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         department=department,
         reports_to=chief,
         conversation=conversation,
+        owns=owns,
         persona=_persona(table.get("persona", {}), bad),
     )
+
+
+def _owns(value: Any, bad: Callable[[str, str], DomainError]) -> tuple[Kept, ...]:
+    """The paths an agent keeps: each a string, or `{ path, mode }`; the scope unwritten is `repo:`, the mode `shared`."""
+    if not isinstance(value, list):
+        raise bad(".owns", 'une liste est attendue : « repo:docs/architecture/ » ou { path = "…", mode = "strict" }')
+    found: list[Kept] = []
+    for n, item in enumerate(value):
+        at = f".owns[{n}]"
+        if isinstance(item, dict):
+            if unknown := sorted(set(item) - {"path", "mode"}):
+                raise bad(f"{at}.{unknown[0]}", "clé inconnue ; un chemin gardé connaît path, mode")
+            path, mode = item.get("path"), item.get("mode", "shared")
+        else:
+            path, mode = item, "shared"
+        if mode not in MODES:
+            raise bad(f"{at}.mode", f"parmi {', '.join(MODES)}, pas {mode!r}")
+        if not isinstance(path, str) or not path.strip() or "\n" in path:
+            raise bad(f"{at}.path", "un chemin d'une ligne est attendu (repo:docs/architecture/)")
+        scope, sep, rest = path.strip().partition(":")
+        if not sep:
+            scope, rest = "repo", path.strip()
+        if scope not in SCOPES:
+            raise bad(f"{at}.path", f"la portée est {' ou '.join(f'{s}:' for s in SCOPES)}, pas {scope + ':'!r}")
+        parts = [x for x in rest.split("/") if x not in ("", ".")]
+        if not parts or rest.startswith("/") or ".." in parts:
+            raise bad(f"{at}.path", "un chemin relatif et non vide est attendu, sans « .. »")
+        found.append(Kept(f"{scope}:{'/'.join(parts)}", mode))
+    return tuple(found)
+
+
+def conflict(agents: Mapping[str, Agent], of: str = "") -> str | None:
+    """The first two agents (by id) that keep the same path or nested ones, in words naming both; None when none does. An agent's own
+    paths may nest. `of`: only the conflicts of that agent."""
+    ids = sorted(agents)
+    for n, a in enumerate(ids):
+        for b in ids[n + 1 :]:
+            if of and of not in (a, b):
+                continue
+            for x in agents[a].owns or ():
+                for y in agents[b].owns or ():
+                    if x.overlaps(y):
+                        same = "le même chemin" if x.path == y.path else "des chemins imbriqués"
+                        return f"{a} garde {x.path} et {b} garde {y.path} : {same} ; un chemin n'a qu'un gardien (ADR 0067)"
+    return None
+
+
+def owning(agent: str, agents: Mapping[str, Agent]) -> str:
+    """What the first message of the session of `agent` tells of the documents kept: its own, then those the others keep and how it
+    stands to each; empty when no one keeps any."""
+    mine = agents[agent].owns or ()
+    others = [(id, o) for id, a in sorted(agents.items()) if id != agent for o in a.owns or ()]
+    lines = []
+    if mine:
+        lines += ["Documents que tu gardes (toi seul les écris ; les autres te passent une requête, tu décides, tu écris, tu réponds) :"]
+        lines += [f"- {o.path} ({_MODE_OWN[o.mode]})" for o in mine]
+    if others:
+        lines += ["Documents gardés par d'autres agents (n'y écris jamais ; pour un changement, adresse une requête au poste du gardien) :"]
+        lines += [f"- {o.path}, gardé par {id} ({_MODE_OTHER[o.mode]})" for id, o in others]
+    return "\n".join(lines)
+
+
+_MODE_OWN = {"shared": "partagé : les autres le lisent", "strict": "strict : les autres ne le lisent pas, ils te posent leurs questions"}
+_MODE_OTHER = {
+    "shared": "partagé : tu peux le lire",
+    "strict": "strict : ne le lis pas, ni ne le cherche ; pose ta question au gardien par une requête",
+}
 
 
 def _persona(table: Any, bad: Callable[[str, str], DomainError]) -> Persona:
