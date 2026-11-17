@@ -26,7 +26,7 @@ const restart = computed(() => instanceExtensionsRestart(upkeep.value));
       </BaseMeta>
     </template>
     <BaseNotice v-if="!about?.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>
-    <template v-else>
+    <div v-else class="instance-page">
       <p class="instance-extensions__intro">
         Ce qui est branché sur l'instance, tel qu'au démarrage. On les gère en parlant à l'agent : choisissez une extension, ou ouvrez une
         discussion libre. C'est lui qui édite <code>debussy.toml</code> pour vous ; la console ne l'écrit jamais.
@@ -40,6 +40,6 @@ const restart = computed(() => instanceExtensionsRestart(upkeep.value));
       </div>
       <InstanceExtensions v-model="e.draft.value" :extensions="e.extensions.value ?? []" :talking="e.talking.value" :busy="e.asking.value"
                           :failure="e.askFailure.value" @open="e.open" @close="e.close" @ask="e.ask" />
-    </template>
+    </div>
   </AppPage>
 </template>

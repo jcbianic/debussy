@@ -141,7 +141,7 @@
 .instance-agent .instance-master__crown { margin-left: 8px; }
 .instance-agent__post { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
 .instance-extensions { display: grid; gap: 12px; }
-.instance-extensions__intro { max-width: 70ch; margin: 0 0 12px; color: var(--sk-ink2); }
+.instance-extensions__intro { max-width: 70ch; margin: 0; color: var(--sk-ink2); }
 .instance-extensions__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .instance-extensions__need { flex: 1; }
 .instance-extension { display: grid; gap: 10px; padding: 14px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
