@@ -45,6 +45,9 @@ class ArtifactType:
     default: tuple[
         tuple[str, str], ...
     ] = ()  # captures only: the value of each axis a capture takes when it names none; empty: the first of each axis
+    skill: str = (
+        ""  # the recipe (ADR 0067): the name of the skill that knows how to produce and deposit this type; told to whoever deposits it
+    )
 
     @property
     def reference(self) -> str:
