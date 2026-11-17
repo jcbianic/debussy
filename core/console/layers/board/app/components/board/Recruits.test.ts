@@ -40,15 +40,22 @@ test("a recruit that may converse asks for its panel; one that may not leads to 
   assert.equal(findAll("[data-test=board-recruit-page]")[0]!.getAttribute("href"), "/organisation/lucie");
 });
 
-test("the header draws the recruits that fit as pills, then +N with the others in its popover", async () => {
-  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie"), recruit("lucie", { conversation: false })], more: [recruit("faure"), recruit("debussy")] });
-  const pills = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
-  assert.deepEqual(pills.map((p) => p.textContent!.trim()), ["SATIE", "LUCIE"]);
-  (pills[0] as HTMLElement).click();
+test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover", async () => {
+  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { on_duty: true, posts: ["Stage Master todo"] }), recruit("lucie", { conversation: false })], more: [recruit("faure"), recruit("debussy")] });
+  const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+  assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
+  assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Converser avec SATIE", "Voir LUCIE : sa page"]);
+  assert.equal(faces[0]!.tagName, "BUTTON");   // a real button: focusable, Enter and click alike
+  assert.equal(faces[0]!.getAttribute("data-duty"), "true");
+  assert.equal(faces[0]!.querySelector("[data-test=board-recruit-tip]")!.textContent, "SATIEStage Master todo");   // the name and the posts, on hover and focus
+  (faces[0] as HTMLElement).click();
   assert.deepEqual(emitted.open, [["satie"]]);
-  assert.equal(pills[1]!.getAttribute("href"), "/organisation/lucie");   // it may not converse: its page
+  assert.equal(faces[1]!.getAttribute("href"), "/organisation/lucie");   // it may not converse: its page
   assert.equal(find("[data-test=board-recruit-more]")!.textContent, "+2");
-  assert.equal(findAll("[data-test=board-recruit-more-list] [data-test=board-recruit-pill]").length, 2);
+  const named = findAll("[data-test=board-recruit-more-list] [data-test=board-recruit-pill]");
+  assert.deepEqual(named.map((p) => p.textContent!.trim()), ["FAURE", "DEBUSSY"]);
+  (named[1] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["satie"], ["debussy"]]);
 });
 
 test("the header draws nothing for a master alone, and no +N when everything fits", async () => {

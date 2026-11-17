@@ -1137,6 +1137,7 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.locator("[data-test=page-rail] [data-test=board-definition-link]").waitFor();   // where its definition is, beside its cards
   await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its master leads the rail, spoken to in its panel
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-tell]").count(), 0);   // the composer is in the panel alone
+  await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/self");
   await page.goto(`${BASE}/instance/boards`);
@@ -1261,6 +1262,7 @@ test("a board's header docks at the height of its rail, in the same panel", asyn
 });
 
 test("a board's name and description are edited from its page, and the sidebar and the header show them", async () => {
+  await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-edit-open]");
   await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux revu");
   await page.fill("[data-test=board-edit-description] textarea, textarea[data-test=board-edit-description]", "Ce que le flux fait, en deux mots.");
@@ -1269,6 +1271,7 @@ test("a board's name and description are edited from its page, and the sidebar a
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux revu" }).waitFor();
   await page.locator("[data-test=board-description]", { hasText: "Ce que le flux fait" }).waitFor();
   await page.locator("h1", { hasText: "Le flux revu" }).waitFor();
+  await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-edit-open]");   // put back as it was: the next tests read the name
   await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux");
   await page.click("button[type=submit]:has-text('Enregistrer')");
@@ -1277,6 +1280,7 @@ test("a board's name and description are edited from its page, and the sidebar a
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
+  await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/flux");
   const editor = page.locator("[data-test=board-editor]");
@@ -1313,6 +1317,7 @@ test("a card dragged to another state is not moved: its orchestrator moves it; t
 });
 
 test("the board's master, born with the board, is told in its panel opened from the rail of its configuration", async () => {
+  await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/flux");   // the cards' rail leads to the master too: wait for the configuration's
   await page.locator("[data-test=board-editor]").waitFor();
@@ -3201,12 +3206,12 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   await hydrated();
   const pills = page.locator("[data-test=board-recruit-pills]");
   await pills.waitFor();
-  // four recruits: the master's pill (the first), then the pills of two others, then « +1 »
-  assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").allInnerTexts(), ["SATIE", "lucie"]);
+  // four recruits: the master's pill (the first), then the faces of two others, then « +1 »
+  assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Converser avec SATIE", "Voir lucie : sa page"]);
   assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
   assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
   await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie may not converse: her face leads to her page
-  await pills.locator("[data-test=board-recruit-pill]", { hasText: "SATIE" }).click();
+  await pills.locator("[data-test=board-recruit-pill][aria-label='Converser avec SATIE']").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
   await panel.locator("[data-test=talk]").fill("Où en sont tes états ?");
