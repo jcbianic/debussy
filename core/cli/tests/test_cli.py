@@ -534,6 +534,8 @@ def test_instance_reload_says_what_needs_no_restart_and_what_does(world, monkeyp
             "agents": [{"id": "a", "state": "invalid", "why": "x"}],
         }
     )
+    done = Reloaded.model_validate({"applied": [{"field": "icon", "running": None, "defined": "a.svg"}]})
+    assert "applied from debussy.toml: icon - -> a.svg" in reloaded(done)
     assert "agent a: invalid (x)" in reloaded(waits) and "restart needed for debussy.toml: name Démo -> Conservatoire" in reloaded(waits)
     assert "does not read (BAD)" in reloaded(Reloaded(problem="BAD"))
 

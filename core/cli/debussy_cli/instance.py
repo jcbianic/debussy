@@ -26,9 +26,10 @@ debussy instance reload [--json]
     what needs no restart, done now and said: the boards' folder synced (registered, adopted, as `debussy board sync` and the engine's
     pass every few seconds do), the agents' files read again (each valid, invalid with why, new or changed against the version
     Debussy has: the next assignment takes the file as it is), the boards that do not read (their file invalid: the board stays on
-    its active definition, an invalid definition never replaces it), and, last, what `debussy.toml` says that only `debussy
-    instance restart` applies (the fields, running and defined; the definition itself unreadable is said). Breaks nothing, asks
-    nothing of a running Debussy; 0 even when something is invalid, which it reports
+    its active definition, an invalid definition never replaces it), the `[instance]` fields `name`, `version` and `icon` of
+    `debussy.toml` applied at once (said, running and defined), and, last, what it says that only `debussy
+    instance restart` applies (`id`, `product`, `channel`, `[ports]`, `master`: the fields, running and defined; the definition
+    itself unreadable is said). Breaks nothing, asks nothing of a running Debussy; 0 even when something is invalid, which it reports
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
     runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
@@ -164,6 +165,9 @@ def reloaded(r: Reloaded) -> str:
     lines = [f"boards: registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}"]
     lines += [f"  {b.id}: {b.state} ({b.why})" for b in r.boards]
     lines += [f"agent {a.id}: {a.state}" + (f" ({a.why})" if a.why else "") for a in r.agents] or ["agents: none declared"]
+    shown = "; ".join
+    if r.applied:
+        lines.append("applied from debussy.toml: " + shown(f"{c.field} {c.running or '-'} -> {c.defined or '-'}" for c in r.applied))
     if r.problem:
         lines.append(f"restart: debussy.toml does not read ({r.problem}); fix it first, the running definition stays")
     elif r.restart:
