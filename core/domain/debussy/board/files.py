@@ -3,6 +3,7 @@
 
     files.read("self")          # its text, or None when there is no file (INVALID when it is no UTF-8 text)
     files.write("self", text)   # the folder made if needed
+    files.delete("self")        # the file gone
     files.ids()                 # the boards that have a file, by name"""
 
 from __future__ import annotations
@@ -33,6 +34,10 @@ class BoardFiles:
     def write(self, id: str, text: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.path(id).write_text(text, encoding="utf-8")
+
+    def delete(self, id: str) -> None:
+        """Its file gone (none there: nothing to do): else the pass registers the board again."""
+        self.path(id).unlink(missing_ok=True)
 
     def ids(self) -> list[str]:
         if not self.folder.is_dir():

@@ -227,6 +227,7 @@
 .board-more__menu > * { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 0; border-radius: calc(var(--sk-radius) - 4px); background: none; color: var(--sk-ink); font: inherit; font-size: 13.5px; text-align: left; text-decoration: none; cursor: pointer; }
 .board-more__menu > :hover, .board-more__menu > :focus-visible { background: var(--sk-sunk); }
 .board-more__menu > :focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sk-accent); }
+.board-more__menu > [data-danger] { margin-top: 4px; border-top: 1px solid var(--sk-line); border-top-left-radius: 0; border-top-right-radius: 0; color: var(--sk-bad); }
 
 /* BoardTools: the header's second level: the board's state on the left, the tools of its view on the right; each group wraps by itself. */
 .board-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }

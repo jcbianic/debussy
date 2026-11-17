@@ -149,6 +149,22 @@ export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 /** A board's configuration (its definition, the sessions that configure it): a page of the instance, under the list of its boards. */
 export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
 
+/** The boards of the instance, the list a deleted board leaves for. */
+export const BOARD_LIST_PATH = "/instance/boards";
+
+/** What goes with a board that is deleted: its cards and its lanes, archived ones too (GET /boards/{id}/removal). */
+export type BoardRemoval = Schemas["Removal"];
+
+/** Whether what was typed is the board's name, exactly (case, spaces and accents included): the one thing that arms its deletion. */
+export const canRemoveBoard = (typed: string, board: Pick<BoardView, "name">): boolean => typed !== "" && typed === board.name;
+
+/** What the deletion takes, in words: « 3 cartes et 1 lane », « aucune carte ni lane » for a board with neither. */
+export function boardRemovalText(r: Pick<BoardRemoval, "cards" | "lanes">): string {
+  const count = (n: number, one: string) => `${n} ${one}${n > 1 ? "s" : ""}`;
+  if (!r.cards && !r.lanes) return "aucune carte ni lane";
+  return [r.cards && count(r.cards, "carte"), r.lanes && count(r.lanes, "lane")].filter(Boolean).join(" et ");
+}
+
 /** A card's page on its board: a card is created and seen there. */
 export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
 
@@ -440,15 +456,16 @@ export const boardSearchQuery = (text: string): Record<string, string> => (text.
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>
   master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;
 
-/** The board page's commands (ADR 0031): the previous and the next conversation with its master, while its panel is open. */
+/** The board page's commands (ADR 0031): the previous and the next conversation with its master, while its panel is open, and its deletion. */
 export const BOARD_COMMANDS: PageCommands = { page: "Board", list: [
   { id: "board.talk.previous", label: "Conversation précédente avec le master", icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "board.talk.next", label: "Conversation suivante avec le master", icon: "i-lucide-chevron-down", keys: ["]"] },
+  { id: "board.delete", label: "Supprimer le board", icon: "i-lucide-trash-2" },   // no default key: it opens a confirmation, the instance may give it one
 ] };
 
-/** Their acts: a step through the conversations (`step`, given while there is one to go to). */
-export const boardActs = (step: ((by: number) => void) | undefined) => ({
-  "board.talk.previous": step && (() => step(-1)), "board.talk.next": step && (() => step(1)),
+/** Their acts: a step through the conversations (`step`, given while there is one to go to), and the confirmation of the board's deletion (`remove`, given on a board of its own). */
+export const boardActs = (step: ((by: number) => void) | undefined, remove?: () => void) => ({
+  "board.talk.previous": step && (() => step(-1)), "board.talk.next": step && (() => step(1)), "board.delete": remove,
 });
 
 /** A draft read as a board (POST /boards/check): its workflow, the graph the configuration page draws. */

@@ -23,6 +23,9 @@
   set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
+  removal(key)              what goes with it if it is deleted: its cards and its lanes (`held`, handed by the composition root)
+  delete(key, caller)       the board deleted whole, the Director's: its lanes and cards (`purge`, handed likewise), its sessions archived,
+                            its file, its rows; a post's board is refused
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
                             a folder Debussy made for another repository is refused
@@ -98,6 +101,7 @@ from debussy.board.views import (
     QueueShareView,
     Recruit,
     Recruitable,
+    Removal,
     RepositoryClone,
     SetCapacity,
     SetPause,
@@ -163,13 +167,18 @@ class Boards:
         chance: Draw = weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
+        held: Callable[[str], tuple[int, int]] = lambda id: (0, 0),
+        purge: Callable[[str], None] = lambda id: None,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
-        holds the stage master's post at the final states (default: none)."""
+        holds the stage master's post at the final states (default: none); `held`: how many cards and how many lanes a board has, archived
+        ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names neither
+        (default: it has none)."""
+        self._held, self._purge = held, purge
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
@@ -476,6 +485,45 @@ class Boards:
             b = self._need(key)
             self._store.set_queue_share(b.id, req.value)
         return QueueShareView(board=b.id, share=req.value)
+
+    def removal(self, key: str) -> Removal:
+        """What goes with the board if it is deleted: its cards and its lanes, archived ones too. Nothing is removed."""
+        with self._lock:
+            b = self._need(key)
+        cards, lanes = self._held(b.id)
+        return Removal(board=b.id, name=b.name, cards=cards, lanes=lanes)
+
+    def delete(self, key: str, caller: Caller = DIRECTOR) -> Removal:
+        """The board deleted, with its cards and its lanes, their journals, deposits and files, its file and its own rows: the Director's
+        act, and not undone. The sessions of its master, its authors and its cards are stopped if they run and archived, never destroyed;
+        one that cannot be stopped refuses before its own cards go (the lanes, purged first, may already be gone: asking again completes). A post's board (the Instance Master's, a Board Master's of a board
+        that is there) is the core's, refused; the requests of the board's own Board Master go with it. The file goes after the work and before the board's rows, so that a failure at any step
+        is repaired by asking again, and the pass never registers a board that is going."""
+        if caller.kind == "session":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur supprime un board")
+        files = self._folder()
+        with self._lock:
+            b = self._need(key)
+            if b.id == poste.INSTANCE or ((to := poste.addressee(b.id)) is not None and self._store.board(to[1]) is not None):
+                raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
+        gone = self.removal(b.id)
+        self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
+        self._purge(b.id)
+        files.delete(b.id)
+        with self._lock, self._store.transaction():
+            self._journals.purge([f"board:{b.id}"])
+            self._store.purge(b.id)
+        requests = poste.master_of(b.id)  # its Board Master's requests have no board to be made of: they go with it
+        with self._lock:
+            there = self._store.board(requests) is not None
+        if there:
+            self._agents.retire([f"board:{requests}"], caller, f"le board {b.id} est supprimé")
+            self._purge(requests)
+            files.delete(requests)
+            with self._lock, self._store.transaction():
+                self._journals.purge([f"board:{requests}"])
+                self._store.purge(requests)
+        return gone
 
     def queue_share(self, key: str) -> int:
         """How many of the board's jobs the queue lets run at once; 0: none. What `build.py` hands the queue."""

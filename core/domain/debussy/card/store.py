@@ -384,6 +384,17 @@ class CardStore:
         self._db.execute("DELETE FROM card_pause WHERE card_id = ?", (card,))
         return [str(x) for x in json.loads(row[0])] if row else []
 
+    def purge(self, board: str) -> list[int]:
+        """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside), and the routines
+        of the board switched off: the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
+        gone = [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE board=?", (board,))]
+        ids = json.dumps(gone)
+        for table in ("card_told", "card_watch", "card_pause"):
+            self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
+        self._db.execute("DELETE FROM cards WHERE board=?", (board,))
+        self._db.execute("DELETE FROM card_routine_off WHERE board=?", (board,))
+        return gone
+
     def cards(self, ids: Iterable[int]) -> dict[int, CardEntry]:
         """These cards, by number (those that do not exist are left out)."""
         rows = self._db.execute("SELECT * FROM cards WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))

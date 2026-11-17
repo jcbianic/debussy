@@ -105,6 +105,15 @@ class QueueShareView(View):
     share: int = 0  # 0: none, only the instance's cap holds its jobs
 
 
+class Removal(View):
+    """What goes, or went, with a board that is deleted: its cards and its lanes, archived ones too."""
+
+    board: str
+    name: str
+    cards: int
+    lanes: int
+
+
 class NewType(BaseModel):
     """A card type the Director asks of a board: its id (a word), its label, and in free text what it is for (its path, when to choose
     it). The board's master writes it in the board's file from that."""

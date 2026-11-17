@@ -1469,6 +1469,77 @@ test("an unknown board says so, on its cards and on its configuration", async ()
   await page.getByText("Board introuvable : absent").waitFor();
 });
 
+/** A shot for the demo, taken once what is drawn has stopped moving (a dialog fades in): every animation ended, then a beat. */
+const demoShot = async (name) => {
+  if (!process.env.DEBUSSY_DEMO_DIR) return;
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` });
+};
+/** The confirmation of a board's deletion, open: it says what goes, and its button waits for the board's exact name. */
+async function confirmDeletion(name, counts, demo = "") {
+  const says = page.locator("[data-test=board-remove-says]");
+  await says.getByText(counts).waitFor();   // read from the gateway when the dialog opens
+  const confirm = page.locator("[data-test=board-remove-confirm]");
+  assert.equal(await confirm.isDisabled(), true);
+  if (demo) await demoShot(`${demo}-modale-bouton-inactif`);
+  const field = page.locator("[data-test=board-remove-name]");
+  for (const wrong of [name.toLowerCase(), `${name} `, name.slice(0, -1)]) { await field.fill(wrong); assert.equal(await confirm.isDisabled(), true, wrong); }
+  await field.fill(name);
+  assert.equal(await confirm.isDisabled(), false);
+  if (demo) await demoShot(`${demo}-modale-nom-saisi`);
+  await confirm.click();
+  await page.waitForURL(`${BASE}/instance/boards`);
+}
+
+test("a board is deleted from its page's actions, with its cards, once its name is typed exactly", async () => {
+  const file = join(instance, "boards", "ephemere.toml");
+  writeFileSync(file, '[board]\nname = "Éphémère"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "ephemere" }).waitFor();
+  await demoShot("01-liste-avec-action");
+  const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui part", board: "ephemere" }) }).then((r) => r.json());
+  await page.goto(`${BASE}/boards/ephemere`);
+  await hydrated();
+  await page.locator("[data-test=board-more]").click();
+  const remove = page.locator("[data-test=board-more-menu] [data-test=board-remove-open]");
+  await remove.waitFor();
+  assert.equal(await page.locator("[data-test=page-rail] [data-test=board-remove-open]").count(), 0);   // one place: the header's menu, not the rail
+  await demoShot("02-page-du-board-menu");
+  await remove.click();
+  await confirmDeletion("Éphémère", "1 carte", "03");
+  await page.locator("[data-test=board-row]", { hasText: "ephemere" }).waitFor({ state: "detached" });
+  await demoShot("05-liste-apres");
+  assert.equal(existsSync(file), false);   // its file went: the pass would register it again
+  assert.equal((await gateway("/boards/ephemere")).status, 404);
+  assert.equal((await gateway(`/cards/${card.id}`)).status, 404);
+  assert.equal(await page.locator("[data-test=nav-board-ephemere]").count(), 0);
+});
+
+test("a board is deleted from « Gérer les boards » by its row's trash, and from the palette on its page", async () => {
+  const text = (name) => `[board]\nname = "${name}"\n[[states]]\nid = "todo"\nlabel = "À faire"\n`;
+  writeFileSync(join(instance, "boards", "rangee.toml"), text("Rangée"));
+  writeFileSync(join(instance, "boards", "palette.toml"), text("Palette"));
+  await page.goto(`${BASE}/instance/boards`);
+  const row = page.locator("[data-test=board-row]", { hasText: "rangee" });
+  await row.waitFor();
+  await page.locator("[data-test=board-row]", { hasText: "palette" }).waitFor();
+  await hydrated();
+  await row.locator("[data-test=board-remove-open]").click();
+  await confirmDeletion("Rangée", "aucune carte ni lane");
+  await row.waitFor({ state: "detached" });
+  assert.equal(existsSync(join(instance, "boards", "rangee.toml")), false);
+  await page.goto(`${BASE}/boards/palette`);
+  await hydrated();
+  await page.keyboard.press(`${metaKey()}+k`);
+  const palette = page.locator("[data-test=palette]");
+  await palette.waitFor();
+  await page.keyboard.type("Supprimer le board");
+  await page.keyboard.press("Enter");
+  await confirmDeletion("Palette", "aucune carte ni lane");
+  assert.equal((await gateway("/boards/palette")).status, 404);
+});
+
 test("an unknown card says so", async () => {
   const before = errors.length;
   await page.goto(`${BASE}/cards/99`);

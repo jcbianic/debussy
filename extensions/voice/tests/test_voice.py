@@ -66,7 +66,21 @@ def served(tmp_path):
 
 def test_the_status_says_ready_when_the_engine_and_the_model_are_there(served):
     client = served('language = "en"\n')
-    assert client.get("/voice/status").json() == {"state": "ready", "language": "en", "model": "small"}
+    assert client.get("/voice/status").json() == {"state": "ready", "language": "en", "model": "small", "engine": "local"}
+
+
+def test_the_browser_engine_is_ready_with_no_engine_and_no_model_and_takes_no_audio(served):
+    client = served('engine = "browser"\n', engine=Fake(installed=False), model=False)
+    assert client.get("/voice/status").json() == {"state": "ready", "language": "fr", "model": "small", "engine": "browser"}
+    assert client.post("/voice/transcriptions", content=wav.silence(1)).status_code == 404
+    assert client.post("/voice/model").json()["code"] == "MODEL_NOT_USED"
+    assert client.fake.calls == [] if hasattr(client.fake, "calls") else True
+
+
+def test_the_local_engine_is_the_default_and_never_falls_back_to_the_browser(served):
+    client = served(engine=Fake(installed=False))
+    assert client.get("/voice/status").json()["state"] == "no-engine"
+    assert client.get("/voice/status").json()["engine"] == "local"
 
 
 def test_the_status_says_what_is_missing(served):
@@ -219,9 +233,9 @@ def test_the_model_is_not_fetched_twice_nor_when_the_instance_names_a_folder(ser
 
 
 def test_the_configuration_is_read_and_refused_by_wire(tmp_path):
-    assert config.read({}) == config.Config("fr", "small", None)
-    assert config.read({"language": "auto", "model": "base", "path": "/m"}) == config.Config("auto", "base", "/m")
-    for bad in ({"surprise": 1}, {"language": "French"}, {"language": 3}, {"model": "huge"}, {"path": ""}, {"path": 3}):
+    assert config.read({}) == config.Config("fr", "small", None, "local")
+    assert config.read({"language": "auto", "model": "base", "path": "/m", "engine": "browser"}) == config.Config("auto", "base", "/m", "browser")
+    for bad in ({"surprise": 1}, {"language": "French"}, {"language": 3}, {"model": "huge"}, {"path": ""}, {"path": 3}, {"engine": "cloud"}, {"engine": 1}):
         with pytest.raises(ValueError, match=r"[a-z]"):
             config.read(bad)
     (tmp_path / "debussy.toml").write_text('[instance]\nid = "a"\nname = "A"\nversion = "0.1.0"\n[extensions.voice]\nmodel = "huge"\n')

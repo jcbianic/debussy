@@ -6,6 +6,7 @@ the Card brick's is `<runtime>/media/cards`), the key a number of its own (a car
     media.keep(12, Path("demo.gif"))   # the file copied; its name where it is kept
     media.write(12, "a.png", data)     # bytes received rather than a file; the same
     media.path(12, name)               # where it is
+    media.clear(12)                    # the whole folder of a key gone
     media.drop(12, name)               # gone: a deposit refused after its copy, or pruned (a name of its own, never a path)"""
 
 from __future__ import annotations
@@ -47,6 +48,10 @@ class Media:
 
     def path(self, key: int | str, name: str) -> Path:
         return self._root / str(key) / name
+
+    def clear(self, key: int | str) -> None:
+        """Every file of `key` gone, with its folder: what a deleted owner leaves nothing of."""
+        shutil.rmtree(self._root / str(key), ignore_errors=True)
 
     def drop(self, key: int | str, name: str) -> None:
         """The file `name` of `key` gone. A name is one `keep` or `write` made, a file of that folder: an empty one, `..`, or one with a
