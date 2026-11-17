@@ -201,6 +201,8 @@ def _typed(t: CardType) -> list[str]:
             lines.append(f"- `{a.id}` {a.label}" + shown.get(a.form, "") + suspends.get(a.interactive, ""))
             if a.description:
                 lines.append("  " + a.description.replace("\n", "\n  "))
+            if a.skill:
+                lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
         if any(a.form == "captures" for a in t.artifacts):

@@ -1,6 +1,6 @@
 """service: `Journal`, the module Journal's table read and written for owners it knows only as opaque `<kind>:<ref>` (ADR 0062). A
 line is written in the transaction its owner holds open, with whatever it decides on (`write` never opens one: `Ledger.transaction`
-does not nest), and comes back placed; it is never rewritten nor removed. The reads give an owner's lines in their order, each owner's
+does not nest), and comes back placed; it is never rewritten, and removed only with its whole owner (`purge`). The reads give an owner's lines in their order, each owner's
 of many at once, the last of some kinds, or a page of the lines at a scope."""
 
 from __future__ import annotations
@@ -24,6 +24,14 @@ class Journal:
             if not self._ledger.db.in_transaction:
                 raise RuntimeError("a line of a journal is written in its owner's transaction")
             return self._store.write(e)
+
+    def purge(self, owners: Iterable[str]) -> int:
+        """Every line of these owners removed, in the transaction their deletion holds open: the one removal the module allows, for an
+        owner that is itself gone (a line is never removed while its owner stays). How many lines went."""
+        with self._lock:
+            if not self._ledger.db.in_transaction:
+                raise RuntimeError("a journal is purged in its owner's transaction")
+            return self._store.purge(owners)
 
     def of(self, owner: str) -> list[Entry]:
         """`owner`'s journal, in its order."""

@@ -260,3 +260,14 @@ def test_media_drops_only_a_file_of_its_own_key_never_a_path_that_leaves_it(tmp_
     media.drop(1, kept)
     media.drop(1, kept)  # already gone: nothing to say
     assert not media.path(1, kept).exists()
+
+
+def test_a_keys_folder_is_cleared_whole_and_no_other(tmp_path):
+    source = tmp_path / "a.png"
+    source.write_text("png")
+    media = Media(tmp_path / "media")
+    media.keep(12, source)
+    kept = media.keep(13, source)
+    media.clear(12)
+    media.clear(99)  # nothing there: nothing to do
+    assert not (tmp_path / "media" / "12").exists() and media.path(13, kept).exists()

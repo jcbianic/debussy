@@ -1,6 +1,6 @@
 """store: the module Journal's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), lines in and out as
-`Entry`. It writes only its own table, `journal`, and only inserts into it: no line is updated or deleted, which two triggers hold in
-the ledger itself (ADR 0062). It opens no transaction: a line is written in its owner's.
+`Entry`. It writes only its own table, `journal` (and the marker `journal_purged`), and only inserts into it: no line is updated, and none
+is deleted but with its whole owner's (`purge`), which two triggers hold in the ledger itself (ADR 0062). It opens no transaction: a line is written in its owner's.
 
     store.write(entry)                          # placed: the entry with its place
     store.of_each(["ticket:12", …], kinds)      # each owner's lines, in order (of these kinds)
@@ -32,6 +32,17 @@ SCHEMA_V1 = """
     CREATE TRIGGER journal_never_rewritten BEFORE UPDATE ON journal
       BEGIN SELECT RAISE(ABORT, 'a line of a journal is never rewritten'); END;
     CREATE TRIGGER journal_never_removed BEFORE DELETE ON journal
+      BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
+"""
+
+# A journal goes with the owner that held it, when the owner itself is deleted: the only removal, announced
+# beforehand by a row of `journal_purged` that the same transaction takes back, so that the table is empty outside a purge. The trigger
+# refuses every other deletion as before.
+SCHEMA_V2 = """
+    CREATE TABLE journal_purged (owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, PRIMARY KEY (owner_kind, owner_ref));
+    DROP TRIGGER journal_never_removed;
+    CREATE TRIGGER journal_never_removed BEFORE DELETE ON journal
+      WHEN NOT EXISTS (SELECT 1 FROM journal_purged WHERE owner_kind = OLD.owner_kind AND owner_ref = OLD.owner_ref)
       BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
 """
 
@@ -67,6 +78,16 @@ class JournalStore:
             (*owner_of(e.owner), e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False), e.state),
         )
         return replace(e, id=int(cur.lastrowid or 0))
+
+    def purge(self, owners: Iterable[str]) -> int:
+        """Every line of these owners removed (how many): announced to the trigger by a row each, taken back at once."""
+        gone = 0
+        for o in owners:
+            kind, ref = owner_of(o)
+            self._db.execute("INSERT OR IGNORE INTO journal_purged (owner_kind, owner_ref) VALUES (?, ?)", (kind, ref))
+            gone += self._db.execute("DELETE FROM journal WHERE owner_kind = ? AND owner_ref = ?", (kind, ref)).rowcount
+            self._db.execute("DELETE FROM journal_purged WHERE owner_kind = ? AND owner_ref = ?", (kind, ref))
+        return gone
 
     def of_each(self, owners: Iterable[str], kinds: Iterable[str] | None = None) -> dict[str, list[Entry]]:
         owners = list(owners)

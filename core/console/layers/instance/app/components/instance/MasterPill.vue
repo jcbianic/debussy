@@ -15,10 +15,10 @@ function start() { open.value = false; emit("start"); }
 
 <template>
   <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="instance-master" data-test="master-pill" :aria-label="`Instance Master : ${text}`">
+    <button type="button" class="instance-master" data-test="master-pill" :aria-label="`Instance : ${text}`">
       <BasePersonaFace v-if="sessions.length" :persona="persona" small />
       <UIcon v-else name="i-lucide-crown" class="icon-s instance-master__crown" />
-      <span class="instance-master__label" data-test="master-name">{{ sessions.length ? personaName(persona ?? undefined) : "Instance Master" }}</span>
+      <span class="instance-master__label" data-test="master-name">{{ sessions.length ? personaName(persona ?? undefined) : "Instance" }}</span>
       <small class="instance-master__text" data-test="master-text">{{ text }}</small>
     </button>
     <template #content>

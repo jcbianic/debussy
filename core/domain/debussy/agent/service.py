@@ -104,6 +104,15 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
 
+RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
+
+TALK_TITLE_BRIEF = (
+    "Cette conversation porte le titre par défaut « {title} », qui n'aide pas le Directeur à s'y retrouver. Après ta première "
+    "réponse, donne-lui un titre qui dit son sujet, en quelques mots sur une ligne (pour savoir comment : "
+    "`debussy session annotate --help`). Ne le fais qu'une fois, et seulement si le titre est encore celui-ci : "
+    "n'y reviens pas quand le sujet dérive, et ne remplace jamais un titre que le Directeur a changé."
+)
+
 
 class Assignments:
     def __init__(
@@ -224,6 +233,20 @@ class Assignments:
             told += 1
         return told
 
+    def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
+        """The sessions of these owners (`<kind>:<ref>`), of the assignments they hold and of the delegations below those, down the
+        line, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
+        archived with their sessions; nothing is destroyed."""
+        keys = list(dict.fromkeys(owners))
+        level = keys
+        for _ in range(RETIRE_DEPTH):
+            owned = self.owned_by(level)
+            level = [a.key for o in level for a in owned[o].assignments if a.key not in keys]
+            if not level:
+                break
+            keys += level
+        return self._sessions.retire(keys, caller, reason)
+
     def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
         """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the
         delegation's agent; None when it is no delegation's session."""
@@ -314,6 +337,7 @@ class Assignments:
             owner="director",
             title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
             cwd=str(self._agents.parent) if self._agents is not None else "",
+            brief=TALK_TITLE_BRIEF.format(title=clipped_title(f"Conversation avec {agent.persona.name or id}")),
         )
         return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 

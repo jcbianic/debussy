@@ -306,3 +306,28 @@ def test_a_preset_of_the_board_is_applied_at_once(client, world):
     assert client.put("/boards/b/preset", json={"name": "nope"}).status_code == 404
     assert client.put("/boards/zz/preset", json={"name": "slow"}).status_code == 404
     assert client.put("/boards/b/preset", json={"name": ""}).status_code == 422
+
+
+def test_the_recruitable_are_listed_and_recruiting_edits_the_board_file(client, world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "chopin.toml").write_text('function = "board-master"\n[persona]\nname = "Chopin"\n')
+    world.define("livraison", FLOW)
+    r = client.get("/boards/livraison/recruitable")
+    assert r.status_code == 200 and r.json() == [
+        {
+            "agent": "chopin",
+            "agent_name": "Chopin",
+            "function": "board-master",
+            "function_name": r.json()[0]["function_name"],
+            "posts": ["Board Master"],
+            "has_face": False,
+        }
+    ]
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Master"}).status_code == 200
+    assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-master", "chopin"]
+    assert client.get("/boards/livraison/recruitable").json() == []
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin"}).status_code == 409  # already holds a post
+    assert client.post("/boards/livraison/recruits", json={"agent": "ghost"}).status_code == 404
+    assert client.post("/boards/livraison/recruits", json={"agent": ""}).status_code == 422
+    assert client.get("/boards/absent/recruitable").status_code == 404

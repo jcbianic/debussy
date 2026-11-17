@@ -10,12 +10,13 @@ places, the order its readers judge on.
     journal.last(["ticket:12", …], ("progress",))   # each owner's last line of these kinds
     journal.lines(owners=[…] | of_kind="ticket", state=, actor=, before=, limit=)   # a page of the last lines at a scope, and more?
 
-No line is rewritten nor removed: the module offers no verb for it, and the ledger refuses it (two triggers of its table).
+No line is rewritten, and none removed while its owner stays: the ledger refuses it (two triggers of its table). `purge` removes the
+journal of an owner that is itself deleted, in its transaction (SCHEMA_V2).
 
 Behind it: model.py (`Entry`, the owner's form, pure), store.py (its table), service.py (`Journal`)."""
 
 from debussy.journal.model import Entry
 from debussy.journal.service import Journal
-from debussy.journal.store import SCHEMA_V1
+from debussy.journal.store import SCHEMA_V1, SCHEMA_V2
 
-__all__ = ["SCHEMA_V1", "Entry", "Journal"]
+__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Entry", "Journal"]

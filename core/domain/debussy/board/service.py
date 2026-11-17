@@ -23,6 +23,9 @@
   set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
+  removal(key)              what goes with it if it is deleted: its cards (`held`, handed by the composition root)
+  delete(key, caller)       the board deleted whole, the Director's: its cards (`purge`, handed likewise), its sessions archived,
+                            its file, its rows; a post's board is refused
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
                             a folder Debussy made for another repository is refused
@@ -91,11 +94,14 @@ from debussy.board.views import (
     IssueGroupView,
     IssueSource,
     NewBoard,
+    NewRecruit,
     NewType,
     PauseView,
     Pending,
     QueueShareView,
     Recruit,
+    Recruitable,
+    Removal,
     RepositoryClone,
     SetCapacity,
     SetPause,
@@ -161,13 +167,18 @@ class Boards:
         chance: Draw = weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
+        held: Callable[[str], int] = lambda id: 0,
+        purge: Callable[[str], int] = lambda id: 0,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
-        holds the stage master's post at the final states (default: none)."""
+        holds the stage master's post at the final states (default: none); `held`: how many cards a board has, archived
+        ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
+        (default: it has none)."""
+        self._held, self._purge = held, purge
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
@@ -233,6 +244,31 @@ class Boards:
                 bool(self._store.board_paused(b.id)),
                 self._place(b.id),
             )
+
+    def recruit(self, key: str, req: NewRecruit, caller: Caller = DIRECTOR) -> BoardView:
+        """An agent added to a post of the board's file, as an edit is (checked whole, journalled; a refusal changes nothing): the one post
+        of its function, or the one `req.post` names when several fit. Refused when it already holds a post of the board."""
+        with self._lock:
+            b = self._need(key)
+        files = self._folder()
+        text = files.read(b.id)
+        text = b.definition if text is None else text
+        x = _parsed(text)
+        known = {a.id: a for a in self._agents.agents().agents}
+        if req.agent not in known or not known[req.agent].declared_by:
+            raise not_found("AGENT", f"agent {req.agent} : l'instance n'en déclare aucun de ce nom (agents/{req.agent}.toml)")
+        if any(req.agent == id for _, p in x.posts() for id, _ in p.agents):
+            raise refused("RECRUITED", f"l'agent {req.agent} tient déjà un poste du board {b.id}")
+        function = known[req.agent].function
+        fits = [(n, label) for n, (label, p) in enumerate(x.posts()) if function and p.function == function]
+        if not fits:
+            raise invalid("POST", f"l'agent {req.agent} (fonction : {function or 'aucune'}) n'a aucun poste du board {b.id} où entrer")
+        named = [n for n, label in fits if label == req.post]
+        if req.post and not named:
+            raise invalid("POST", f"le poste {req.post!r} n'est pas un de ceux de {req.agent} : {', '.join(label for _, label in fits)}")
+        if not req.post and len(fits) > 1:
+            raise invalid("POST", f"{req.agent} peut entrer dans plusieurs postes, dites lequel : {', '.join(label for _, label in fits)}")
+        return self.edit(b.id, grammar.recruit(text, x, (named or [fits[0][0]])[0], req.agent), caller)
 
     def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
         """Its name, description, icon or colour (what `req` gives) changed in the `[board]` table of its file, the rest of the file as
@@ -450,6 +486,44 @@ class Boards:
             self._store.set_queue_share(b.id, req.value)
         return QueueShareView(board=b.id, share=req.value)
 
+    def removal(self, key: str) -> Removal:
+        """What goes with the board if it is deleted: its cards, archived ones too. Nothing is removed."""
+        with self._lock:
+            b = self._need(key)
+        return Removal(board=b.id, name=b.name, cards=self._held(b.id))
+
+    def delete(self, key: str, caller: Caller = DIRECTOR) -> Removal:
+        """The board deleted, with its cards, their journals, deposits and files, its file and its own rows: the Director's
+        act, and not undone. The sessions of its master, its authors and its cards are stopped if they run and archived, never destroyed;
+        one that cannot be stopped refuses before its own cards go. A post's board (the Instance Master's, a Board Master's of a board
+        that is there) is the core's, refused; the requests of the board's own Board Master go with it. The file goes after the work and before the board's rows, so that a failure at any step
+        is repaired by asking again, and the pass never registers a board that is going."""
+        if caller.kind == "session":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur supprime un board")
+        files = self._folder()
+        with self._lock:
+            b = self._need(key)
+            if b.id == poste.INSTANCE or ((to := poste.addressee(b.id)) is not None and self._store.board(to[1]) is not None):
+                raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
+        gone = self.removal(b.id)
+        self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
+        self._purge(b.id)
+        files.delete(b.id)
+        with self._lock, self._store.transaction():
+            self._journals.purge([f"board:{b.id}"])
+            self._store.purge(b.id)
+        requests = poste.master_of(b.id)  # its Board Master's requests have no board to be made of: they go with it
+        with self._lock:
+            there = self._store.board(requests) is not None
+        if there:
+            self._agents.retire([f"board:{requests}"], caller, f"le board {b.id} est supprimé")
+            self._purge(requests)
+            files.delete(requests)
+            with self._lock, self._store.transaction():
+                self._journals.purge([f"board:{requests}"])
+                self._store.purge(requests)
+        return gone
+
     def queue_share(self, key: str) -> int:
         """How many of the board's jobs the queue lets run at once; 0: none. What `build.py` hands the queue."""
         with self._lock:
@@ -546,6 +620,30 @@ class Boards:
                 assignments=sum(1 for r in live if r.role == id),
             )
             for id, held in posts.items()
+        ]
+
+    def recruitable(self, key: str) -> builtins.list[Recruitable]:
+        """The agents the instance declares that hold no post of the board's file and have a post of their function in it, each with those
+        posts, by id: none when the definition no longer reads. The agents' files are read, the lock is not held for it."""
+        with self._lock:
+            b = self._need(key)
+        try:
+            x = _read(b)
+        except DomainError:
+            return []
+        posts = x.posts()
+        held = {id for _, p in posts for id, _ in p.agents}
+        return [
+            Recruitable(
+                agent=a.id,
+                agent_name=a.name or a.id,
+                function=a.function,
+                function_name=a.function_name,
+                posts=fits,
+                has_face=bool(a.face),
+            )
+            for a in self._agents.agents().agents
+            if a.declared_by and not a.error and a.id not in held and (fits := [n for n, p in posts if p.function == a.function])
         ]
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:

@@ -144,12 +144,14 @@ def build(settings: Settings | None = None) -> Debussy:
         works=lambda id: cards.works(id),
         denied=card.DENIED,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
-    boards = board.wire(ledger, s, assignments)
+    boards = board.wire(
+        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id)
+    )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
     keeper = instance.wire(
-        s, sessions, assignments, here, queue_held=lambda: line.held(), extensions=lambda: extensions.report
+        s, sessions, assignments, here, boards=boards, queue_held=lambda: line.held(), extensions=lambda: extensions.report
     )  # the line is wired below
     cards = card.wire(
         ledger,

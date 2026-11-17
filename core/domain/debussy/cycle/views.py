@@ -104,6 +104,7 @@ class ArtifactTypeView(View):
     description: str = ""  # what it must hold; empty: the board says nothing
     axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
     default: dict[str, str] = {}  # captures: the value a capture takes on an axis when it names none; an axis left out: its first value
+    skill: str = ""  # the recipe: the skill that knows how to produce and deposit this type (empty: none)
 
     @classmethod
     def of(cls, a: ArtifactType) -> ArtifactTypeView:
@@ -117,6 +118,7 @@ class ArtifactTypeView(View):
             description=a.description,
             axes={n: list(v) for n, v in a.axes},
             default=dict(a.default),
+            skill=a.skill,
         )
 
 

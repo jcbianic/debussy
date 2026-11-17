@@ -225,11 +225,11 @@ test("what is missing is said in French: no engine has no microphone; no model o
   await page.unroute("**/api/voice/model");
 });
 
-test("a browser without MediaRecorder offers no microphone and reads no status", async () => {
+test("a browser that can neither record nor recognise speech offers no microphone and reads no status", async () => {
   const bare = await context.newPage();
   const asked = [];
   bare.on("request", (r) => r.url().includes("/api/voice/") && asked.push(r.url()));
-  await bare.addInitScript(() => { delete window.MediaRecorder; });
+  await bare.addInitScript(() => { delete window.MediaRecorder; delete window.SpeechRecognition; delete window.webkitSpeechRecognition; });
   await bare.goto(`${BASE}/observability/sessions`);
   await bare.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await bare.click("[data-test=new-session]");

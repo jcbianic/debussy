@@ -11,12 +11,17 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # the instance's subjects (assignments of role `instance`, under its master); who may
                                               # ask the runtime to restart (the Director, a session of the instance) and to update (the
                                               # Director); the state also says what waits for the Director (`attention`)
+    keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
+                                              # what still waits for `restart` (upkeep.py)
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
     keeper.shortcuts(); keeper.set_shortcuts(chosen); keeper.start_shortcuts(text, commands, caller)
                                               # the console's shortcuts the instance chooses (`[shortcuts]` in debussy.toml, read at
                                               # each ask: no restart), written by the Director, or edited by a session of the instance
+    keeper.start_extensions(text, extension, caller)
+                                              # a session of the instance on the extensions (`about().extensions` says how they loaded) (or on one), which edits
+                                              # debussy.toml: the console never does
     chosen_shortcuts(definition)              # what `keeper.shortcuts()` says, without a ledger
     create(folder, name, product, settings, dev=False)
                                               # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy (with `dev`,
@@ -25,7 +30,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
 Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
-(the console's shortcuts the instance chooses: their grammar, their tables), upkeep.py (the instance's sessions, who may restart and
+(the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`)."""
 
 from __future__ import annotations
@@ -34,13 +39,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from debussy.agent import Assignments
+from debussy.board import Boards
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
 from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, chosen_shortcuts
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
-from debussy.instance.upkeep import FUNCTIONS, Upkeep, UpkeepState
+from debussy.instance.upkeep import FUNCTIONS, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -54,14 +60,17 @@ def wire(
     assignments: Assignments,
     runtime: Runtime,
     *,
+    boards: Boards | None = None,
     queue_held: Callable[[], str] = lambda: "",
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
-    here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it (the instance's page
+    here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `boards`: the boards, which `reload` syncs (the instance's page
     says it); `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired.
     It keeps nothing in the ledger (ADR 0064: its mode on this machine went to the runtime)."""
-    upkeep = Upkeep(sessions, assignments, settings.instance, runtime, settings.runtime, paused=settings.paused, queue_held=queue_held)
+    upkeep = Upkeep(
+        sessions, assignments, settings.instance, runtime, settings.runtime, boards=boards, paused=settings.paused, queue_held=queue_held
+    )
     return Keeper(settings.instance, runtime, upkeep, folder=settings.runtime, claude_dir=settings.claude_dir, extensions=extensions)
 
 
@@ -88,6 +97,7 @@ __all__ = [
     "ConsoleCommand",
     "Created",
     "Keeper",
+    "Reloaded",
     "Shortcuts",
     "UpkeepState",
     "chosen_shortcuts",

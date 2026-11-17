@@ -421,13 +421,18 @@ def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_an
     assert auto.cards.get("1").moves == placed_card(auto).moves  # it gates no move: only its activity says it waited
 
 
-def test_open_questions_come_before_the_verdict_and_the_verdict_is_awaited_after_the_last_answer(auto, tmp_path):
+def test_open_questions_come_before_the_verdict_and_the_verdict_is_awaited_once_the_pieces_are_deposited_after_the_last_answer(
+    auto, tmp_path
+):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     deposit(auto, "framing", tmp_path, "framing.md")
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # the answers come first, the verdict waits for the last
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    rest(auto)
+    assert placed_card(auto).activity.word == "idle"  # the answers make the framing stale: no verdict yet
+    deposit(auto, "framing", tmp_path, "framing-v2.md")
     rest(auto)
     assert placed_card(auto).activity.word == "awaits"
 

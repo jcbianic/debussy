@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// A board's rare actions behind one « ⋯ » button, in a menu: Modifier (emits, the page opens the dialog) and Configurer (a link, none for a
-// post's board). Enter, Space or ↓ opens it on its first item, ↑ on its last; ↑ ↓ Home End walk it, Escape closes it and gives the focus back,
+// A board's rare actions behind one « ⋯ » button, in a menu: Modifier (emits, the page opens the dialog), Configurer (a link, none for a
+// post's board) and, last and as a danger, Supprimer (emits, the page opens the confirmation; none for a post's board). Enter, Space or ↓ opens it on its first item, ↑ on its last; ↑ ↓ Home End walk it, Escape closes it and gives the focus back,
 // and so does leaving it (Tab, a click elsewhere). Presenter.
-defineProps<{ configurable: boolean; to: string }>();
-const emit = defineEmits<{ edit: [] }>();
+defineProps<{ configurable: boolean; removable?: boolean; to: string }>();
+const emit = defineEmits<{ edit: []; remove: [] }>();
 const open = ref(false);
 const root = ref<HTMLElement>();
 const items = () => [...(root.value?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
@@ -31,6 +31,7 @@ const away = (e: PointerEvent) => { if (open.value && !root.value?.contains(e.ta
 onMounted(() => document.addEventListener("pointerdown", away));
 onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
 const edit = () => { hide(true); emit("edit"); };
+const remove = () => { hide(true); emit("remove"); };
 </script>
 
 <template>
@@ -39,6 +40,7 @@ const edit = () => { hide(true); emit("edit"); };
     <div v-if="open" class="board-more__menu" role="menu" aria-label="Actions du board" data-test="board-more-menu" @keydown="onMenu">
       <button type="button" role="menuitem" tabindex="-1" data-test="board-edit-open" @click="edit"><UIcon name="i-lucide-pencil" class="icon-m" />Modifier</button>
       <NuxtLink v-if="configurable" :to="to" role="menuitem" tabindex="-1" data-test="board-configure" @click="hide()"><UIcon name="i-lucide-settings-2" class="icon-m" />Configurer</NuxtLink>
+      <button v-if="removable" type="button" role="menuitem" tabindex="-1" data-danger data-test="board-remove-open" @click="remove"><UIcon name="i-lucide-trash-2" class="icon-m" />Supprimer</button>
     </div>
   </span>
 </template>

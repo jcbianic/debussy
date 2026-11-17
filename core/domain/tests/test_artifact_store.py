@@ -66,3 +66,14 @@ def test_one_place_holds_one_artifact(ledger):
     written(ledger, "ticket:12", 1, Deposit("t", "f"))
     with pytest.raises(Exception, match="UNIQUE"):
         written(ledger, "ticket:12", 1, Deposit("t", "g"))
+
+
+def test_the_rows_of_an_owner_that_goes_go_with_it_and_no_other(ledger):
+    written(ledger, "ticket:12", 3, Deposit("a", "a.txt"))
+    written(ledger, "ticket:12", 5, Deposit("pr", "", url="https://example.org/pull/1"))
+    written(ledger, "ticket:13", 4, Deposit("other", "o.txt"))
+    with pytest.raises(RuntimeError, match="transaction"):
+        Artifacts(ledger, media=MEDIA).purge(["ticket:12"])
+    with ledger.lock, ledger.transaction():
+        assert Artifacts(ledger, media=MEDIA).purge(["ticket:12", "ticket:14"]) == 2
+    assert Artifacts(ledger, media=MEDIA).of("ticket:12") == {} and list(Artifacts(ledger, media=MEDIA).of("ticket:13")) == [4]
