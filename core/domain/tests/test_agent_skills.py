@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.agent import Assignments, Birth, Library
+from debussy.agent import Assignments, AssignmentTell, Birth, Library
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -151,3 +151,30 @@ def test_without_a_library_a_session_is_launched_as_before(world):
     world.assignments.birth("lead-1", Birth(role="lead", owner="ticket:1"), DIRECTOR)
     args = json.loads(world.assignments._store.assignment("lead-1").entry.args)
     assert "--setting-sources" not in args and "--agents" in args
+
+
+# ---- what an agent did with its skills
+
+
+def test_the_usage_of_an_agents_skills_adds_up_over_its_sessions_and_says_never_used_for_the_rest(world, library, local):
+    agent_file(world, 'skills = ["tdd", "pr"]\n')
+    library.add(str(local), DIRECTOR)
+    world.assignments.skills = library  # the world's agents read the library a test plugged
+    one = world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
+    world.agent.call(one.run, "Skill", "debussy:tdd", skill="debussy:tdd")
+    world.agent.call(one.run, "Skill", "debussy:tdd", skill="debussy:tdd")
+    world.agent.call(one.run, "Skill", "verify", skill="verify")
+    world.agent.finish(one.run, result="ok")
+    world.sessions.sweep()
+    two = world.assignments.tell(AssignmentTell(name="lead-2", text="go", birth=Birth(role="lead", owner="ticket:2")))
+    world.agent.call(two.run, "Skill", "tdd", skill="tdd")  # called as the catalogue says it: the same skill
+    usage = {u.name: u for u in world.assignments.skill_usage("lead")}
+    assert list(usage) == ["tdd", "pr", "verify"]  # installed first, in the file's order, then what was called without
+    assert (usage["tdd"].calls, usage["tdd"].installed, usage["tdd"].in_catalogue, usage["tdd"].never_used) == (3, True, True, False)
+    assert usage["tdd"].last_used.startswith("2026-")
+    assert (usage["pr"].calls, usage["pr"].last_used, usage["pr"].never_used) == (0, "", True)
+    assert (usage["verify"].calls, usage["verify"].installed, usage["verify"].in_catalogue) == (1, False, False)
+
+
+def test_an_agent_with_no_file_and_no_session_has_no_usage(world):
+    assert world.assignments.skill_usage("ravel") == []

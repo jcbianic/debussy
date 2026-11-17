@@ -180,6 +180,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
+        lines += [f"skill {skill.usage_line(u)}" for u in wiring.debussy().assignments.skill_usage(a.id) if u.installed or u.calls]
         lines += [line(x, f"v{x.version}") for x in d.assignments]
         lines += [f"delegated to {x.role}  " + line(x) for x in d.given]
         lines += [f"delegated by {x.owner_name}  " + line(x) for x in d.received]

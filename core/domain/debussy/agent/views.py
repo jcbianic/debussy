@@ -657,3 +657,15 @@ class SkillDetail(View):
     source: str
     text: str
     files: list[str]
+
+
+class SkillUsage(View):
+    """What an agent did with a skill, over all its sessions: `calls` (0 and `never_used` for one installed and never called), the start of
+    the run of its last call, whether it is installed on the agent now, and whether a library still holds it."""
+
+    name: str
+    installed: bool
+    in_catalogue: bool
+    calls: int
+    last_used: str
+    never_used: bool
