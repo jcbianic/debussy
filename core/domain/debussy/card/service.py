@@ -82,9 +82,8 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Literal
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
+from debussy.agent import Assignments, AssignmentTell, Birth, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
 from debussy.board import Boards, IssueGroupView, IssueSource, Orchestration, RoutineView, Rules, checked_id, checked_state
 from debussy.card import journal as j
@@ -94,6 +93,7 @@ from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import CardEntry, Choice, Reply
+from debussy.card.pass_ import Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
@@ -215,6 +215,7 @@ class Cards:
         self._artifacts = Artifacts(ledger, media=media)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `card:<n>` (ADR 0062)
         self._lock = ledger.lock
+        self._pass = Pass(self._store, self._lock, assignments, boards, open=self._open, clock=clock, paused=paused, quota=quota)
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
@@ -776,16 +777,16 @@ class Cards:
             c = self._need(key)
             aside = c.id in self._store.paused([c.id])
         if aside:
-            orchestrator = self._orchestrator(c.id)
+            orchestrator = self._pass.orchestrator(c.id)
             if files or orchestrator is None:  # nothing to keep a file for, and nobody born to keep the message for
                 what = "un message gardé ne porte pas de fichier" if files else "son orchestrateur n'est pas encore né"
                 raise refused("PAUSED", f"carte {c.id} en pause : {what}, reprends la carte d'abord")
             self._hold(c, text)
             return Told(outcome="held", session=orchestrator.current.id if orchestrator.current else "", name=orchestrator.name, why=_ASIDE)
-        if (orchestrator := self._orchestrator(c.id)) is not None:  # one it has, whatever its board says now
+        if (orchestrator := self._pass.orchestrator(c.id)) is not None:  # one it has, whatever its board says now
             return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text, files=files or []), caller)
         o = self._boards.rules(c.board).cards.orchestration(c.type) if c.board else None
-        if c.board and (rank := self._line(c.board, self._cycle_for(c.board))[0].rank(c.id)):
+        if c.board and (rank := self._pass.line(c.board, self._cycle_for(c.board))[0].rank(c.id)):
             raise refused(
                 "QUEUED", f"carte {c.id} : elle attend son tour (n° {rank}), son orchestrateur part dès qu'une place se libère sur le board"
             )
@@ -793,7 +794,9 @@ class Cards:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
         return self._agents.tell(
-            self._address(c, o, self._boards.workdir(c.board), text, self._repositories_brief(c)).model_copy(update={"files": files or []}),
+            self._pass.address(c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c)).model_copy(
+                update={"files": files or []}
+            ),
             caller,
         )
 
@@ -803,7 +806,7 @@ class Cards:
         self._own(key, caller)
         with self._lock:
             c = self._need(key)
-        o = self._orchestrator(c.id)
+        o = self._pass.orchestrator(c.id)
         return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
 
     def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> JournalLine:
@@ -838,12 +841,14 @@ class Cards:
         said = [e for e in journal if e.kind == "progress"]
         kinds = ("progress", *(cycles.cards.kinds(facts) if cycles else ()))
         spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0046)
-        turn = self._line(c.board, cycles)[0].rank(c.id) if cycles and orchestrator is None else 0  # waits its board's capacity
+        turn = self._pass.line(c.board, cycles)[0].rank(c.id) if cycles and orchestrator is None else 0  # waits its board's capacity
         paused = False
         if cycles and not turn and c.archived_at is None and pause is None:  # or its state's
             with self._lock:
                 at = self._store.listed(board=c.board, state=c.state)
-            line = self._lines(self._boards.state_capacity(c.board), self._boards.state_pause(c.board), at).get(c.state, d.StateLine(0))
+            line = self._pass.lines(self._boards.state_capacity(c.board), self._boards.state_pause(c.board), at).get(
+                c.state, d.StateLine(0)
+            )
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         doing = self._activity(
@@ -992,8 +997,8 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
-        turns = self._turns(capacity, halted, cycles, found, assignments, aside)
-        lines = self._lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
+        turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside)
+        lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"]) for c in found}
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: cycles.cards.waiting(facts[c.id]) for c in found}
@@ -1076,11 +1081,11 @@ class Cards:
                 rules, cycles = self._boards.rules(board), self._cycle_for(board)
             except DomainError:  # a board gone or unreadable: its cards wait for it
                 continue
-            turns, cards = self._line(board, cycles)
+            turns, cards = self._pass.line(board, cycles)
             for id in turns.starts:
-                if self._start(cards[id], rules, engine("sweep")):
+                if self._pass.start(cards[id], rules, engine("sweep")):
                     started.append(id)
-            opened += self._open_due(board, rules, cycles)
+            opened += self._pass.open_due(board, rules, cycles)
             self._announce(board, engine("sweep"))
             archivable -= self._stage(board, engine("sweep"), archivable)
             self._wakes(board, engine("sweep"))
@@ -1092,7 +1097,7 @@ class Cards:
         of its own, not the console's poll of the cards."""
         board = checked_id(board)
         rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        return Routines(board=board, routines=[self._routine(board, r, cycles) for r in rules.routines])
+        return Routines(board=board, routines=[self._pass.routine(board, r, cycles) for r in rules.routines])
 
     def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
         """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its
@@ -1108,7 +1113,7 @@ class Cards:
         r = self._declared(self._boards.rules(board), id)
         with self._lock:
             self._store.set_routine_off(board, r.id, None if on else self._clock())
-        return self._routine(board, r, self._cycle_for(board))
+        return self._pass.routine(board, r, self._cycle_for(board))
 
     def counts(self) -> CardCounts:
         """How many cards not archived each board has, by state, and how many of them await the Director: cheap, from the ledger alone
@@ -1431,118 +1436,13 @@ class Cards:
         """A routine's card, born as any card of its board, of the routine's type, title and brief."""
         return self._add(CardEntry(r.title, "", brief=r.brief, board=board, requester=caller, routine=r.id), r.type, caller)
 
-    def _open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
-        """The cards the routines of the board that are due open, one at a time, each judged on the board as the one before left it
-        (two routines that ask the last place do not both open). Nothing while Debussy is paused. A routine that fails to open its
-        card (its board edited meanwhile) is left for the next pass, the others go on."""
-        opened: list[int] = []
-        for r in rules.routines:
-            if self._paused() or self._routine(board, r, cycles).held:
-                continue
-            try:
-                opened.append(self._open(board, r, engine("routine")).id)
-            except DomainError:
-                continue
-        return opened
-
-    def _routine(self, board: str, r: RoutineView, cycles: Cycles) -> RoutineState:
-        """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
-        would ask: the switch, the pause, its card in flight, its interval, the quota, the places. The quota, which is read outside the
-        ledger, is asked last, and only if nothing else holds the routine."""
-        with self._lock:
-            off = r.id in self._store.routines_off(board)
-            last = self._store.last_routines(board).get(r.id)
-        turns, live = self._line(board, cycles)
-        due = d.due_at(last.created_at, r.every) if last else ""
-        held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
-        why = ""
-        if off:
-            held, why = "off", "coupée sur cette machine"
-        elif self._paused():
-            held, why = "paused", "Debussy est en pause"
-        elif turns.paused:
-            held, why = "paused", "le board est en pause"
-        elif last is not None and last.id in live:
-            held, why = "running", f"la carte {last.id} de cette routine travaille encore"
-        elif due > self._clock():
-            held, why = "waiting", f"prochaine à {due}"
-        elif r.quota and not self._quota(r.quota):
-            held, why = "quota", f"le quota dépasse « {r.quota} »"
-        elif r.places and (spare := turns.spare) is not None and spare < r.places:
-            held, why = "places", f"il faut {r.places} {'place libre' if r.places == 1 else 'places libres'}, il en reste {spare}"
-        return RoutineState(
-            routine=r, on=not off, card=last.id if last else 0, last_at=last.created_at if last else "", next_at=due, held=held, why=why
-        )
-
     def _orchestrate(self, c: CardEntry, rules: Rules, cycles: Cycles, caller: Caller) -> None:
         """The orchestrator of a new card born, an agent the card owns, if its board's rules give one, and its first session started on
         its brief; with the lock released, once the card is written. A refusal (the pause) leaves it without a session: the first
         message told to it starts it (`tell`)."""
-        turns, _ = self._line(c.board, cycles)
+        turns, _ = self._pass.line(c.board, cycles)
         if c.id in turns.starts:
-            self._start(c, rules, caller)
-
-    def _start(self, c: CardEntry, rules: Rules, caller: Caller) -> bool:
-        """The card's orchestrator started on its brief, in the board's workdir; whether it was (a refusal, the pause, is not)."""
-        orchestrator = self._orchestrator(c.id)  # born by a start the pause refused: no session yet
-        if (o := rules.cards.orchestration(c.type)) is None or (orchestrator is not None and orchestrator.current is not None):
-            return False
-        try:
-            tell = (
-                AssignmentTell(name=orchestrator.key)
-                if orchestrator
-                else self._address(c, o, self._boards.workdir(c.board), "", self._repositories_brief(c))
-            )
-            self._agents.tell(tell, caller)
-        except DomainError:
-            return False
-        return True
-
-    def _line(self, board: str, cycles: Cycles) -> tuple[d.Turns, dict[int, CardEntry]]:
-        """The board's capacity held against all its cards that are not at an end state nor archived: who works, who waits, and those
-        cards by number. A read of the ledger: the pass and a birth ask it."""
-        ends = [s.id for s in cycles.cards.states if s.end]
-        with self._lock:
-            live = self._store.listed(board=board, outside=ends)
-            aside = self._store.paused(c.id for c in live)
-        assignments = self._agents.owned_by([f"card:{c.id}" for c in live])
-        turns = self._turns(self._boards.capacity(board), self._boards.paused(board), cycles, live, assignments, aside)
-        return turns, {c.id: c for c in live}
-
-    @staticmethod
-    def _turns(
-        capacity: int, paused: bool, cycles: Cycles, cards: Sequence[CardEntry], assignments: Mapping[str, Any], aside: Iterable[int] = ()
-    ) -> d.Turns:
-        """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
-        end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
-        a message waiting); the others wait, the oldest first."""
-        ends = {s.id for s in cycles.cards.states if s.end}
-        gives: dict[str, bool] = {}
-        away = set(aside)
-        active: list[int] = []
-        waiting: list[int] = []
-        for c in sorted(cards, key=lambda c: c.id):
-            if (
-                c.state in ends
-                or c.id in away
-                or not gives.setdefault(c.type, cycles.cards.type_of(Facts(type=c.type)).orchestrator is not None)
-            ):
-                continue
-            if (current := assignments[f"card:{c.id}"].current()) is None:
-                waiting.append(c.id)
-            elif current.status in ("held", "starting", "running") or current.tree_active or current.tree_pending or current.pending:
-                # a run, a gate, a sub-session at work or waiting, a message to be read; otherwise it rests, consumes nothing
-                active.append(c.id)
-        return d.Turns(capacity, tuple(active), tuple(waiting), paused)
-
-    @staticmethod
-    def _lines(capacities: Mapping[str, int], pauses: Mapping[str, str], cards: Sequence[CardEntry]) -> dict[str, d.StateLine]:
-        """The board's capacities and pauses for its states held against `cards` (those not archived): who has a place at each state
-        that has a limit or is paused, who is in line."""
-        return {
-            s: d.lined(capacities.get(s, 0), [(c.id, c.state_at) for c in cards if c.state == s], pauses.get(s, ""))
-            for s in {*capacities, *pauses}
-        }
+            self._pass.start(c, rules, caller)
 
     def _own(self, key: str, caller: Caller) -> None:
         """A session whose home is a card writes on that card alone (`model.own_card`): read before the lock, the home reads the sessions."""
@@ -1570,7 +1470,7 @@ class Cards:
             return
         by_id = {c.id: c for c in live}
         left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
-        for state, line in self._lines({**left, **capacities}, pauses, live).items():
+        for state, line in self._pass.lines({**left, **capacities}, pauses, live).items():
             for id in line.queue:
                 c = by_id[id]
                 if id in aside:
@@ -1709,29 +1609,6 @@ class Cards:
             return False
         return True
 
-    def _repositories_brief(self, c: CardEntry) -> str:
-        """What the card's orchestrator is told of its board's repositories (nothing for a board with one), read with the lock released."""
-        return d.repositories_brief(c, self._boards.repositories(c.board) if c.board else [])
-
-    @staticmethod
-    def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "", repositories: str = "") -> AssignmentTell:
-        """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
-        (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
-        birth = Birth(
-            role=o.role,
-            owner=f"card:{c.id}",
-            title=f"Orchestrateur de la carte {c.id}",
-            cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories),
-            over=o.over,
-            threshold=o.threshold,
-        )
-        return AssignmentTell(name=d.orchestrator(c.id), text=text, birth=birth)
-
-    def _orchestrator(self, card: int) -> AssignmentView | None:
-        """The card's orchestrator: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
-        return self._agents.owned(f"card:{card}").assignment()
-
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
         return self._sessions.names(p.ref for p in parties if p.kind == "session")
@@ -1861,7 +1738,7 @@ class Cards:
     def _tell_orchestrator(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's orchestrator, with how to read the card again, unless it is the caller or there is none: what the
         telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
-        orchestrator = self._orchestrator(c.id)
+        orchestrator = self._pass.orchestrator(c.id)
         if orchestrator is None or (caller.kind == "session" and orchestrator.current and caller.ref == orchestrator.current.id):
             return "", ""
         if self._hold(c, text):
