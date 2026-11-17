@@ -10,6 +10,7 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
                                              and where a line of a file is: what a comment on the diff is made on
     tags(url); run(checkout, *args); PULL     Debussy's own versions: the tags its repository publishes, a git command in its
                                              checkout, the command that pulls it
+    clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills)
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), branch.py (a branch's diff),
@@ -22,7 +23,7 @@ from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.git.patch import FilePatch, locate
 from debussy.git.patch import parse as parse_diff
 from debussy.git.pin import publish_pin
-from debussy.git.repository import PULL, root, run, tags
+from debussy.git.repository import PULL, clone, root, run, tags, update
 
 __all__ = [
     "GH",
@@ -33,6 +34,7 @@ __all__ = [
     "IssueProject",
     "Pull",
     "branch_diff",
+    "clone",
     "head",
     "is_pull",
     "locate",
@@ -41,4 +43,5 @@ __all__ = [
     "root",
     "run",
     "tags",
+    "update",
 ]

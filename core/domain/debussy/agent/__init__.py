@@ -35,6 +35,10 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<id>.toml`: the Director's, refused where a file is), .diff(id), .cited()
+    assignments.skills                the libraries of skills the instance plugs in, and what an agent has installed (ADR 0066): `.sources()`,
+                                  `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`, `.show(name)`, `.installed(id)`,
+                                  `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
+
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
 
     assignments.functions()           each agent the instance declares, with its function: what a post is checked against
@@ -68,6 +72,7 @@ from collections.abc import Callable, Mapping, Sequence
 
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
+from debussy.agent.library import Library
 from debussy.agent.service import Assignments
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.agent.views import (
@@ -114,8 +119,18 @@ def wire(
     them down."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
+    library = Library(folder, settings.runtime) if settings.instance else None
     return Assignments(
-        ledger, sessions, agents=folder, functions=functions, labels=labels, posts=posts, works=works, relief=relief, denied=denied
+        ledger,
+        sessions,
+        agents=folder,
+        functions=functions,
+        labels=labels,
+        posts=posts,
+        works=works,
+        relief=relief,
+        denied=denied,
+        skills=library,
     )
 
 
@@ -146,6 +161,7 @@ __all__ = [
     "Citation",
     "Delegation",
     "Learning",
+    "Library",
     "OwnerWork",
     "Persona",
     "PostHolder",

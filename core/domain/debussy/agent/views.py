@@ -629,3 +629,30 @@ class Unfilled(View):
     agent: str
     template: str
     posts: list[str]
+
+
+class SkillSource(View):
+    """A library of skills the instance plugs in (`skills.toml`): where it is read from and how many skills it holds."""
+
+    source: str
+    kind: Literal["remote", "path"]
+    skills: int
+    path: str
+
+
+class LibrarySkill(View):
+    """A skill of the instance's catalogue: its name, what it is for (the head of its `SKILL.md`) and the source it comes from."""
+
+    name: str
+    description: str
+    source: str
+
+
+class SkillDetail(View):
+    """A skill to read before it is installed: its `SKILL.md` and the other files of its folder (relative paths)."""
+
+    name: str
+    description: str
+    source: str
+    text: str
+    files: list[str]
