@@ -12,7 +12,6 @@ from pathlib import Path
 from conftest import touching
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
-from debussy.lane import NewLane
 from debussy.session import Start, Tell
 
 CONSOLE = Path(__file__).resolve().parents[1] / "console"
@@ -90,10 +89,8 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
     world.add_board("b", "todo", "doing")
     card = world.cards.create(NewCard(title="Un tableau", board="b"))
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
-    world.add_lane_board("l")
-    lane = world.lanes.open(NewLane(id="1.8.0", board="l", title="La 1.8.0"))
     job = world.queue.submit(["make"], "/w", DIRECTOR)
-    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "lanes": lane.id, "jobs": str(job.id)}
+    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "jobs": str(job.id)}
     polled = polled_routes()
     assert len(polled) >= 15 and set(TOUCHING) <= polled, sorted(set(TOUCHING) - polled)
     touched = {}

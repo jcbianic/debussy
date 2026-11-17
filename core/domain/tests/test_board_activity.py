@@ -1,4 +1,4 @@
-"""What a card is doing now, as its board says it (ADR 0023; shared with the lane, ADR 0024, D14): the word, since when and whether it is
+"""What a card is doing now, as its board says it (ADR 0023): the word, since when and whether it is
 late, from what the owner tells of itself (`Works`: its orchestrator, its sessions' runs, its place in line), what it awaits from the
 Director and the board's end states and `[activity]` (`first`, `late`). Through `Boards.rules`, on an in-memory ledger; the card's own
 inputs are made by hand."""

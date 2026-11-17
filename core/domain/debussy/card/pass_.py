@@ -21,8 +21,10 @@ from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.text import clipped_title
+from debussy.session import SessionView
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
+MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 ASIDE = "carte en pause : ce message est gardé et sera dit à son orchestrateur à la reprise"
 
 
@@ -117,16 +119,41 @@ class Pass:
             live = self._store.listed(board=board, outside=ends)
             aside = self._store.paused(c.id for c in live)
         assignments = self._agents.owned_by([f"card:{c.id}" for c in live])
-        turns = self.turns(self._boards.capacity(board), self._boards.paused(board), cycles, live, assignments, aside)
+        below = {o: [s for _, _, sessions in x for s in sessions] for o, x in self.delegations(assignments).items()}
+        turns = self.turns(self._boards.capacity(board), self._boards.paused(board), cycles, live, assignments, aside, below)
         return turns, {c.id: c for c in live}
+
+    def delegations(self, owned: Mapping[str, Any]) -> dict[str, builtins.list[tuple[int, AssignmentView, builtins.list[SessionView]]]]:
+        """For each owner of `owned` (what it has through its assignments, as read), the delegations below those assignments, at any
+        depth (`MAX_DELEGATION_DEPTH`): each with its depth (1 for those its assignments gave) and its sessions. One read per level for
+        all the owners: an owner's sessions at depth 0 are `owned`'s, and a delegation is owned by an assignment, in no session's tree."""
+        found: dict[str, builtins.list[tuple[int, AssignmentView, builtins.list[SessionView]]]] = {o: [] for o in owned}
+        level = {o: [a.key for a in x.assignments] for o, x in owned.items()}
+        for depth in range(1, MAX_DELEGATION_DEPTH):
+            if not (keys := [k for ks in level.values() for k in ks]):
+                break
+            at = self._agents.owned_by(keys)
+            for o, ks in level.items():
+                below = [a for k in ks for a in at[k].assignments]
+                mine = [s for k in ks for s in at[k].sessions]
+                found[o] += [(depth, a, [s for s in mine if s.owner == a.key]) for a in below]
+                level[o] = [a.key for a in below]
+        return found
 
     @staticmethod
     def turns(
-        capacity: int, paused: bool, cycles: Cycles, cards: Sequence[CardEntry], assignments: Mapping[str, Any], aside: Iterable[int] = ()
+        capacity: int,
+        paused: bool,
+        cycles: Cycles,
+        cards: Sequence[CardEntry],
+        assignments: Mapping[str, Any],
+        aside: Iterable[int] = (),
+        below: Mapping[str, Sequence[SessionView]] = {},
     ) -> d.Turns:
         """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
         end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
-        a message waiting); the others wait, the oldest first."""
+        a message waiting) or has a delegation at work (`below`: the sessions of the delegations under each card, owned by assignments, in no
+        session's tree); the others wait, the oldest first."""
         ends = {s.id for s in cycles.cards.states if s.end}
         gives: dict[str, bool] = {}
         away = set(aside)
@@ -141,8 +168,16 @@ class Pass:
                 continue
             if (current := assignments[f"card:{c.id}"].current()) is None:
                 waiting.append(c.id)
-            elif current.status in ("held", "starting", "running") or current.tree_active or current.tree_pending or current.pending:
-                # a run, a gate, a sub-session at work or waiting, a message to be read; otherwise it rests, consumes nothing
+            elif (
+                current.status in ("held", "starting", "running")
+                or current.tree_active
+                or current.tree_pending
+                or current.pending
+                or any(
+                    s.status in ("held", "starting", "running") or s.tree_active or s.tree_pending for s in below.get(f"card:{c.id}", ())
+                )
+            ):
+                # a run, a gate, a sub-session or a delegation at work or waiting, a message to be read; otherwise it rests, consumes nothing
                 active.append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting), paused)
 

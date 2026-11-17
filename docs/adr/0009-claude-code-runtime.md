@@ -52,7 +52,7 @@ finds work, which keeps 96 ticks/day affordable.
 
 ### D26 — Session control plane: registry + CLI
 `runtime/sessions/<id>.json` records every live or finished session: id, pid,
-role, lane/worktree, posture, status, cost, and the Claude session id for
+role, worktree, posture, status, cost, and the Claude session id for
 `--resume`. A thin `guildery` CLI exposes `ps | spawn | stop | send | logs`.
 Every session is started through it so the registry stays true. Cost comes from
 `--output-format json` (per run) and, later, OTel.
@@ -81,10 +81,10 @@ works headless from systemd; that is to be validated in the dry-run.
 
 ### D30 — Debussy is a candidate, not a dependency
 `jcbianic/debussy` (Claude Code plugin + Nuxt UI) already covers much of what we
-need: strategy/product/engineering strates, releases/lanes, review inbox,
+need: strategy/product/engineering strates, releases, review inbox,
 usage, and SSE watch. It has not been exercised since 2026-04. Before anything
 depends on it, we run a timeboxed spike on inklyne to inventory what works and
-what breaks. Outcome: reuse, harvest views (roadmap, inbox, lanes, alignment),
+what breaks. Outcome: reuse, harvest views (roadmap, inbox, alignment),
 or skip. The Guildery must stay operable with no UI at all.
 
 ## Consequences
@@ -93,7 +93,7 @@ or skip. The Guildery must stay operable with no UI at all.
 - Safety posture (D20) carries over. Permission mode is `auto`, falling back to
   `bypassPermissions` if the classifier blocks unattended runs too often. It is
   kept safe by structure: `main` protected, protected-path gate, `PAUSE`, a
-  worktree per lane.
+  worktree each.
 - Next steps:
   1. `runtime/` skeleton + `tick.sh` + `guildery` CLI (ps/spawn/stop).
   2. Discord webhook ping.

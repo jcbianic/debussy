@@ -1,6 +1,6 @@
 """views: what the module Cycle answers, pure: a cycle's states, its columns, its types and what each carries (`StateView`, `ColumnView`,
-`CardTypeView`, `ArtifactTypeView`, `DecisionView`, `JournalKindView`, `PostView`), and its judgement of a card or a lane (`MoveView`,
-`RetypeView`, `StepView`, `WaitingView`, `Allowed`, `Asked`, `DemandedView`). A card and a lane carry them in their own views."""
+`CardTypeView`, `ArtifactTypeView`, `DecisionView`, `JournalKindView`, `PostView`), and its judgement of a card (`MoveView`,
+`RetypeView`, `StepView`, `WaitingView`, `Allowed`, `Asked`, `DemandedView`). A card carries them in its own views."""
 
 from __future__ import annotations
 
@@ -59,8 +59,8 @@ class StateView(View):
 
 
 class MoveView(View):
-    """A state a card, or a lane, may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted).
-    The board judges it once (`model.admit`); the card or the lane carries it, the console draws a refused move disabled with its reason."""
+    """A state a card may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted).
+    The board judges it once (`model.admit`); the card carries it, the console draws a refused move disabled with its reason."""
 
     state: str
     label: str
@@ -149,7 +149,7 @@ class DecisionView(View):
 
 class JournalKindView(View):
     """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
-    the kind it answers (`answers`; empty: none): a line of it names the line it answers (ADR 0024, D13)."""
+    the kind it answers (`answers`; empty: none): a line of it names the line it answers."""
 
     id: str
     label: str
@@ -162,7 +162,7 @@ class JournalKindView(View):
 
 
 class WaitingView(View):
-    """A line of a card's journal that waits for its answer (ADR 0024, D13), as its board's rules read it: its place (`id`), its kind
+    """A line of a card's journal that waits for its answer, as its board's rules read it: its place (`id`), its kind
     and the kind's label, who may write the answer (`by`: `director`, `session`, empty: either), and the kinds the Director may write
     to answer it (`answerable`; empty: he cannot, and the line does not wait for him)."""
 
@@ -191,8 +191,6 @@ class CardTypeView(View):
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     orchestrator: PostView | None = None
-    branch: str = ""  # a lane type's: the prefix of its lanes' branch; empty for a card type
-    wake: list[str] = []  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
@@ -207,8 +205,6 @@ class CardTypeView(View):
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             orchestrator=PostView.of(o) if o else None,
-            branch=t.branch,
-            wake=list(t.wake),
         )
 
 

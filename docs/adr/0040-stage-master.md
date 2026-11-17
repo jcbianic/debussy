@@ -9,8 +9,7 @@ la carte non concerné).
 ## Les décisions
 
 **D1. Un état peut nommer un rôle : `[[states]] master = "<rôle>"`.** Le rôle se déclare comme les autres (ADR 0032 : le board,
-l'instance ou le core ; un rôle inconnu refuse le fichier, `states[i].master`). Seuls les états des cartes en ont un, pas ceux des
-lanes. Le core ne fournit aucun rôle par défaut : sans `master`, l'état ne prévient personne.
+l'instance ou le core ; un rôle inconnu refuse le fichier, `states[i].master`). Le core ne fournit aucun rôle par défaut : sans `master`, l'état ne prévient personne.
 
 **D2. L'agent est un par état, possédé par le board.** Né à la première carte qui entre, owner `board:<id>`, nommé `stage-<board>-<état>`,
 dans le `workdir` du board ; son brief est le board et l'état qu'il veille. Le même rôle peut servir deux états (deux agents). Un
@@ -22,8 +21,7 @@ l'entrée suivante : une carte qui revient est redite). La passe (`Cards.sweep`)
 une barrière : aucun déplacement n'attend l'agent ni n'est refusé à cause de lui, et l'agent n'a pas d'autre droit que n'importe quelle
 session (l'identité est déclarée, pas prouvée, ADR 0018). L'orchestrateur de la carte garde ses propres messages.
 
-**D4. Ce que ce n'est pas : une lane.** Une lane (ADR 0024) est un corps de travail que le Directeur compose, dont l'orchestrateur est
-réveillé par les cartes qui en font partie. Le stage master n'a pas d'appartenance : il est la station d'un état, il voit toutes les
+**D4. Ce que ce n'est pas.** Le stage master n'a pas d'appartenance : il est la station d'un état, il voit toutes les
 cartes qui y passent. Ce n'est pas non plus le `delivery master` écarté à l'ADR 0036 : le core n'en fournit pas, c'est l'instance qui
 choisit d'en déclarer un.
 

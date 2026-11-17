@@ -66,21 +66,20 @@ Pile : `card-57-task-master` (tranche 1, 3 commits) ← `card-57-task-master-cal
 
 ## Ce qui reste
 - Fusionner la pile avec le dernier `v5` (renuméroter la migration), relancer `uv run debussy test` en entier, puis PR par tranche (non fait : demandé).
-- L'escalade, les lanes, plusieurs rôles : non décidés (ADR 0045).
+- L'escalade, plusieurs rôles : non décidés (ADR 0045).
 
 
 ## Après la revue (review-57.md) : correctifs, fusion avec v5
 Chaque correctif dans la tranche où le défaut est né, puis la pile remontée par des fusions (aucun force push) :
 - **T1** (`card-57-task-master`) : ADR (N1 : la carte `unstarted` sous la pause du Directeur est dessinée arrêtée, choix assumé ; N2 : une ligne
-  avant l'arrêt n'explique rien, choix assumé ; N7 : une carte tenue par une lane est gardée comme les autres) ; faute « ADR 0044 » corrigée.
+  avant l'arrêt n'explique rien, choix assumé) ; faute « ADR 0044 » corrigée.
   **N1** : Card ne lit pas la pause dans une lecture sondée par la console (le fichier `PAUSE` n'est pas du grand livre : `test_polled`), donc
   pas de suppression du signal, l'infobulle ne promet plus rien et l'ADR le dit.
 - **T2** (`-calcul`) : **N3** `CycleRules.kinds(facts)` : les genres du type de la carte ; la page du board regroupe ses cartes par genres
   (`Cards._spoke`). Test : `test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type`.
 - **T3** (`-garde`) : **N4** `CardStore.watch_ended` : la fin d'une carte gardée est lue au grand livre (archivée ou à un état de fin), plus
   par `on_board` plafonné à 500 (test : 500 cartes plus récentes, `pool = 1`, la première garde sa place ; il échoue avec l'ancien code,
-  vérifié) ; **N9** le message dit « (il y a N min) » ; **N7** test `test_a_card_a_lane_holds_is_watched…` dans `test_lane_cards.py` (la garde
-  `test_the_card_names_no_lane` interdit le mot « lane » aux tests de Card).
+  vérifié) ; **N9** le message dit « (il y a N min) ».
 - **T4** (`-console`) : **N6** « 1 carte chacun » ; bande « À l'arrêt · sans un mot » ; infobulle « Son orchestrateur s'est arrêté sans un mot
   depuis plus longtemps que la garde du board ne l'admet. » ; tuile repliée : même signal dans `cardtile__signals` ; pastille en contour
   `--sk-warn` (paire `warn` sur `surface`, déjà prouvée par `skins.test.ts`).

@@ -418,9 +418,8 @@ test("a board is deleted only once its name is typed exactly", () => {
 });
 
 test("what a deletion takes is said in words, in the plural when there are several", () => {
-  assert.equal(boardRemovalText({ cards: 3, lanes: 1 }), "3 cartes et 1 lane");
-  assert.equal(boardRemovalText({ cards: 1, lanes: 2 }), "1 carte et 2 lanes");
-  assert.equal(boardRemovalText({ cards: 4, lanes: 0 }), "4 cartes");
-  assert.equal(boardRemovalText({ cards: 0, lanes: 0 }), "aucune carte ni lane");
+  assert.equal(boardRemovalText({ cards: 3 }), "3 cartes");
+  assert.equal(boardRemovalText({ cards: 1 }), "1 carte");
+  assert.equal(boardRemovalText({ cards: 0 }), "aucune carte");
   assert.equal(BOARD_LIST_PATH, "/instance/boards");
 });

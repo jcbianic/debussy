@@ -13,9 +13,9 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   detail: (id: string) => gateway<BoardDetail>(at(id)),
   /** Its file beside its active definition: a read of the folder, done when it is shown, not on every tick. */
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
-  /** What goes with the board if it is deleted (its cards and lanes, archived ones too): read when the confirmation opens. */
+  /** What goes with the board if it is deleted (its cards, archived ones too): read when the confirmation opens. */
   removal: (id: string) => gateway<BoardRemoval>(`${at(id)}/removal`),
-  /** The board deleted, with its cards, lanes, file and rows; answers what went. Not undone. */
+  /** The board deleted, with its cards, file and rows; answers what went. Not undone. */
   remove: (id: string) => gateway<BoardRemoval>(at(id), { method: "DELETE" }),
   /** A board initiated: its Board Master is born in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
