@@ -167,7 +167,7 @@ class JournalLine(View):
     card it is about (its number, title and board) and the state the card was at once it was written (`state`, the one a `state` line
     enters; `state_label`, as its board names it now). An artifact's line has its type and the type's label on the board (its `id`
     fetches its file); a decision's has its id, its option, whether that option was green, and its note; an answer's, its option and
-    note; a line of a kind its card's type declares (ADR 0022), the kind's label, and, when its kind answers another (ADR 0024, D13),
+    note; a line of a kind its card's type declares (ADR 0022), the kind's label, and, when its kind answers another,
     the place of the line it answers (`to`)."""
 
     id: int
@@ -200,7 +200,7 @@ class JournalPage(View):
 
 class Write(BaseModel):
     """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
-    answers, when its kind answers another (ADR 0024, D13), and for no other kind."""
+    answers, when its kind answers another, and for no other kind."""
 
     kind: str = Field(min_length=1)
     text: str = Field(min_length=1)
@@ -361,7 +361,7 @@ class AwaitedView(DecisionView):
 
 
 class WaitingLine(WaitingView):
-    """A line of the card's journal that waits for its answer (ADR 0024, D13): what its board's rules say of it (`WaitingView`: its
+    """A line of the card's journal that waits for its answer: what its board's rules say of it (`WaitingView`: its
     place, its kind, who may answer, the kinds the Director may answer with) and the line itself: what it says, when and by whom. Not
     a questionnaire's question (`QuestionView`), which an answer of the core's kind `reply` settles."""
 
@@ -488,7 +488,7 @@ class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
     state of it with why the board refuses it now (empty on no board: any word is a state), the decisions it awaits (since when, on
-    which deposits) and the lines of its journal that wait for an answer (`waiting`, ADR 0024, D13). What its page draws: its course
+    which deposits) and the lines of its journal that wait for an answer (`waiting`). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 

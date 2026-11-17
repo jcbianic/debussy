@@ -28,22 +28,19 @@ SHELL_OPERATORS = frozenset(
 CAPACITY_MAX = 99  # the most a board's capacity may be (`SetCapacity`), so the most places a routine may ask
 ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
-LANE_BRANCH = "lane"  # the prefix of a lane's branch when its type names none: `lane/<id>`
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
 MASTER_ROLE = "board-master"
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-BOARD_MASTER, LANE_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
+BOARD_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
     "board-master",
-    "lane-master",
     "stage-master",
     "task-master",
     "orchestrator",
 )
 FUNCTIONS = {
     BOARD_MASTER: "Board Master",
-    LANE_MASTER: "Lane Master",
     STAGE_MASTER: "Stage Master",
     TASK_MASTER: "Task Master",
     ORCHESTRATOR: "Orchestrateur",

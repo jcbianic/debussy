@@ -2,7 +2,7 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, lanes=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its session, who may restart it (`debussy.instance`)
     debussy.runtime.updates()  # the Debussy that runs on this host: its versions, its restart and update cycle (`debussy.runtime`)
@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, lane, queue, runtime, session
+from debussy import account, agent, board, card, host, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.caller import Caller
@@ -36,8 +36,7 @@ from debussy.schema import open_ledger
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
-    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `lanes`
-    above the cards: a lane asks its board which state it may be born in; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
+    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), the instance they run for (`debussy.instance`: its definition, its subjects, who may restart it), and the Debussy that runs it on
     this host (`debussy.runtime`: its version, its versions to take, its restart and update cycle, ADR 0064).
     An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
@@ -46,7 +45,6 @@ class Debussy:
     assignments: agent.Assignments
     boards: board.Boards
     cards: card.Cards
-    lanes: lane.Lanes
     host: Host
     queue: Queue
     instance: instance.Keeper
@@ -91,7 +89,7 @@ class Debussy:
         """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
         return self.assignments.renewal(owner, role)
 
-    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled | Swept]:
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
         """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
         (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
@@ -102,7 +100,6 @@ class Debussy:
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
             "quota": self.account.sample(),
-            "lanes": self.lanes.sweep(),  # the last: it reads the cards the others moved
         }
 
 
@@ -133,23 +130,6 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
-def held_by(cards: card.Cards, lanes: lane.Lanes) -> Callable[[str], tuple[int, int]]:
-    """What goes with a board that is deleted, for Board (which names neither): how many cards and how many lanes it has, archived
-    ones too."""
-    return lambda board: (cards.held(board), lanes.held(board))
-
-
-def purge_by(cards: card.Cards, lanes: lane.Lanes) -> Callable[[str], None]:
-    """How a board that is deleted loses its work, for Board (which names neither): its lanes, which hold cards, then its cards, each
-    brick removing its own tables and archiving its own sessions."""
-
-    def purge(board: str) -> None:
-        lanes.purge(board)
-        cards.purge(board)
-
-    return purge
-
-
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
@@ -165,8 +145,8 @@ def build(settings: Settings | None = None) -> Debussy:
         denied=card.DENIED,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
-        ledger, s, assignments, held=lambda id: held_by(cards, lanes)(id), purge=lambda id: purge_by(cards, lanes)(id)
-    )  # a board deleted loses its cards and its lanes, which are wired below
+        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id)
+    )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
@@ -187,13 +167,11 @@ def build(settings: Settings | None = None) -> Debussy:
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
     )  # the root reads the machine and the boards for it
-    lanes = lane.wire(ledger, s, sessions, boards, cards, assignments, cycle_for=lambda b: boards.cycles(b))
     debussy = Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
         cards=cards,
-        lanes=lanes,
         host=machine,
         queue=line,
         instance=keeper,

@@ -1,7 +1,7 @@
-"""rules: a cycle's judgement read once, in the views that cross the module's interface (`CycleRules`): it judges a card or a lane on
+"""rules: a cycle's judgement read once, in the views that cross the module's interface (`CycleRules`): it judges a card on
 its facts (`model.Facts`) by its cycle (`judge.Cycle`: its states, its end states among them, its types) and weighs its activity by its
-board's `[activity]` and `[watch]` (the board's, not the cycle's: ADR 0024, D14). `Cycles` is what a board's file gives: the cycle of its
-cards, the cycle of its lanes and the columns of its cards' states. A card or a lane asks for them once, then judges as often as it
+board's `[activity]` and `[watch]` (the board's, not the cycle's). `Cycles` is what a board's file gives: the cycle of its
+cards and the columns of its cards' states. A card asks for them once, then judges as often as it
 needs on what was read."""
 
 from __future__ import annotations
@@ -31,12 +31,12 @@ from debussy.kernel.errors import invalid, refused
 
 
 class CycleRules:
-    """The rules of a board's cycle of cards, or of lanes, judging a card (a lane) on its facts (`judge.Cycle`), in the interface's
+    """The rules of a board's cycle of cards, judging a card on its facts (`judge.Cycle`), in the interface's
     views. Its states and its types are drawn once, however many it judges."""
 
     def __init__(self, cycle: judge.Cycle, activity: d.Activity | None = None, watch: d.Watch | None = None):
-        """`cycle`: the cycle judged; `activity`: how its board weighs a card's activity (`[activity]`, the board's, not the cycle's:
-        ADR 0024, D14; None: the default weighing); `watch`: its board's watch (ADR 0046; None: none)."""
+        """`cycle`: the cycle judged; `activity`: how its board weighs a card's activity (`[activity]`, the board's, not the cycle's;
+        None: the default weighing); `watch`: its board's watch (ADR 0046; None: none)."""
         self._cycle, self._activity, self._watch = cycle, activity or d.Activity(), watch
 
     @property
@@ -102,7 +102,7 @@ class CycleRules:
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
         the decisions only he takes among those it `awaited` (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
         its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
-        is the board's (`[activity]`), not the cycle's (ADR 0024, D14). `spoke`: when the card last said where it is, or wrote a line of a
+        is the board's (`[activity]`), not the cycle's. `spoke`: when the card last said where it is, or wrote a line of a
         kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
         the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
         awaited, no verdict), unless something that comes first holds."""
@@ -169,19 +169,16 @@ class CycleRules:
 
     def type(self, type: str = "") -> CardTypeView:
         """A card type of the board ("" its first, the default), or refused: what a new card of it is, what it carries, where it is born
-        (`birth`). A board that declares none takes no card (a lane, for the cycle of lanes: none declared, none opens)."""
-        noun = self._cycle.noun
+        (`birth`). A board that declares none takes no card (none declared, none opens)."""
         if not self._cycle.types:
             raise refused(
                 "NO_TYPE",
-                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite"
-                if noun == "carte"
-                else f"le board « {self._cycle.name} » n'a pas de type de lane ([[lanes.types]]) : aucune lane ne s'y ouvre",
+                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite",
             )
         t = self._cycle.type(type)
         if t is None:
             known = ", ".join(y.id for y in self._cycle.types)
-            raise invalid("TYPE", f"le board « {self._cycle.name} » n'a pas de type de {noun} {type!r} : {known}")
+            raise invalid("TYPE", f"le board « {self._cycle.name} » n'a pas de type de carte {type!r} : {known}")
         return self._types[t.id]
 
     @property
@@ -227,31 +224,27 @@ class CycleRules:
 @dataclass(frozen=True)
 class Cycles:
     """What a board's file gives of its cycles, read once: `cards` judges a card on its facts, and weighs its activity by the board's
-    `[activity]` (`cards.doing`); `lanes` judges a lane on its facts by the cycle of its lanes (no state when the board declares none);
-    `columns` groups its cards' states for the console."""
+    `[activity]` (`cards.doing`); `columns` groups its cards' states for the console."""
 
     columns: list[ColumnView]
     cards: CycleRules
-    lanes: CycleRules
 
     @classmethod
     def of(
         cls,
         cards: judge.Cycle,
-        lanes: judge.Cycle,
         columns: Sequence[d.Column] = (),
         activity: d.Activity | None = None,
         watch: d.Watch | None = None,
     ) -> Cycles:
-        """The cycles of a board, its `activity` and its `watch` weighing both."""
+        """The cycle of a board's cards, its `activity` and its `watch` weighing them."""
         return cls(
             columns=[ColumnView.of(c) for c in columns],
             cards=CycleRules(cards, activity, watch),
-            lanes=CycleRules(lanes, activity, watch),
         )
 
     @classmethod
     def none(cls) -> Cycles:
         """The cycles of a card on no board: no state, so no end state, and the default weighing of activity (`awaits` first, never
         late)."""
-        return cls.of(judge.Cycle("", (), ""), judge.Cycle("", (), "", noun="lane"))
+        return cls.of(judge.Cycle("", (), ""))

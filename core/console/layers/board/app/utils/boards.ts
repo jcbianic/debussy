@@ -152,17 +152,15 @@ export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComp
 /** The boards of the instance, the list a deleted board leaves for. */
 export const BOARD_LIST_PATH = "/instance/boards";
 
-/** What goes with a board that is deleted: its cards and its lanes, archived ones too (GET /boards/{id}/removal). */
+/** What goes with a board that is deleted: its cards, archived ones too (GET /boards/{id}/removal). */
 export type BoardRemoval = Schemas["Removal"];
 
 /** Whether what was typed is the board's name, exactly (case, spaces and accents included): the one thing that arms its deletion. */
 export const canRemoveBoard = (typed: string, board: Pick<BoardView, "name">): boolean => typed !== "" && typed === board.name;
 
-/** What the deletion takes, in words: « 3 cartes et 1 lane », « aucune carte ni lane » for a board with neither. */
-export function boardRemovalText(r: Pick<BoardRemoval, "cards" | "lanes">): string {
-  const count = (n: number, one: string) => `${n} ${one}${n > 1 ? "s" : ""}`;
-  if (!r.cards && !r.lanes) return "aucune carte ni lane";
-  return [r.cards && count(r.cards, "carte"), r.lanes && count(r.lanes, "lane")].filter(Boolean).join(" et ");
+/** What the deletion takes, in words: « 3 cartes », « aucune carte » for a board with none. */
+export function boardRemovalText(r: Pick<BoardRemoval, "cards">): string {
+  return r.cards ? `${r.cards} carte${r.cards > 1 ? "s" : ""}` : "aucune carte";
 }
 
 /** A card's page on its board: a card is created and seen there. */
