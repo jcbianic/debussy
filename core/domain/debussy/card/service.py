@@ -93,7 +93,7 @@ from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import CardEntry, Choice, Reply
-from debussy.card.pass_ import ASIDE, Pass
+from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
@@ -153,7 +153,7 @@ from debussy.card.views import (
 from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
 from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
@@ -162,7 +162,6 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
-ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 
@@ -1099,29 +1098,8 @@ class Cards:
             return {d.number(e): e.at for kinds, ids in by_kinds.items() for e in self._journals.last(map(d.owner, ids), kinds).values()}
 
     def sweep(self) -> Released:
-        """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its
-        board's rules give it (a refusal, the pause, leaves the card in line for the next pass); then each of its routines that is due
-        opens its card (ADR 0041). A board that has cards or declares routines is passed over. Idempotent."""
-        started: list[int] = []
-        opened: list[int] = []
-        archivable = ARCHIVED_PER_PASS  # what is left of this pass for the archivist, across the boards
-        with self._lock:
-            boards = self._store.boards()
-        for board in sorted({*boards, *self._boards.routined()}):
-            try:
-                rules, cycles = self._boards.rules(board), self._cycle_for(board)
-            except DomainError:  # a board gone or unreadable: its cards wait for it
-                continue
-            turns, cards = self._pass.line(board, cycles)
-            for id in turns.starts:
-                if self._pass.start(cards[id], rules, engine("sweep")):
-                    started.append(id)
-            opened += self._pass.open_due(board, rules, cycles)
-            self._pass.announce(board, engine("sweep"))
-            archivable -= self._pass.stage(board, engine("sweep"), archivable)
-            self._pass.wakes(board, engine("sweep"))
-            self._pass.watch(board, engine("sweep"))
-        return Released(started=started, opened=opened)
+        """The engine's pass (`Pass.run`): what waits is started, what is due is opened and told, board by board. Idempotent."""
+        return self._pass.run(ARCHIVED_PER_PASS)
 
     def routines(self, board: str) -> Routines:
         """The routines a board declares, each where it is (`RoutineState`), in the board's order: the quota is read, so this is a read

@@ -3,7 +3,7 @@ they are given: no ledger, no agent. The contract of the telling, once per entry
 proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a master)."""
 
 from debussy.board import Orchestration, SetCapacity
-from debussy.card import SCHEMA_V15, NewCard
+from debussy.card import SCHEMA_V15, SCHEMA_V16, NewCard
 from debussy.card import model as d
 from debussy.card.store import CardStore
 from debussy.kernel.sqlite import Ledger
@@ -212,3 +212,15 @@ def test_a_stalled_card_with_every_pool_full_gets_a_new_task_master():
     o = Orchestration(role="watcher", brief="", pool=1)
     out = d.watched("b", [(card(1), "2026-11-10T09:01:00Z"), (card(2), "2026-11-10T09:02:00Z")], {}, {}, o, "2026-11-10T10:00:00Z")
     assert [s.master.name for s in out if s.master] == ["task-b-1", "task-b-2"]
+
+
+def test_the_tables_card_told_replaces_are_dropped_and_what_it_holds_stays(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V16)])
+    old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('C', 't', 't', 'director')")
+    old.db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (1, 'line', '[\"landing\", \"a\"]')")
+    del old
+    ledger = open_ledger(path)
+    tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert {"card_in_line", "card_stage_told", "card_watch_told"}.isdisjoint(tables) and "card_told" in tables
+    assert CardStore(ledger).told("line", [1]) == {1: ("landing", "a")}
