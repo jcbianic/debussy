@@ -259,6 +259,8 @@ NAMED_ABOVE = {
     ("domain/debussy/git/github.py", "--assignee"),
     ("domain/debussy/git/github.py", "--milestone"),
     ("domain/debussy/git/github.py", "--state"),
+    # Claude Code's own flag, `--agent <id>`, which the Agent brick passes to `claude`: the word is the same as `debussy board recruit`'s.
+    ("domain/debussy/agent/identity.py", "--agent"),
 }
 
 
@@ -428,7 +430,7 @@ INTERFACE = {
     "agent": (36, 24),  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5)
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
-    "board": (61, 35),
+    "board": (63, 37),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3)
     "card": (58, 45),  # + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
     "lane": (13, 11),
     "host": (8, 3),
