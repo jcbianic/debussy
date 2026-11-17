@@ -646,6 +646,7 @@ class LibrarySkill(View):
     name: str
     description: str
     source: str
+    installed: bool = False  # on the agent the catalogue was read for
 
 
 class SkillDetail(View):
