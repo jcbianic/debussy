@@ -429,7 +429,10 @@ INTERFACE = {
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (61, 35),
-    "card": (58, 45),  # + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
+    "card": (
+        59,
+        45,
+    ),  # + SCHEMA_V15: the table card_told, which a migration has to export (card 4, tranche 3); + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),

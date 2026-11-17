@@ -154,7 +154,7 @@ from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, 
 from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
-from debussy.kernel.clock import now, seconds
+from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -222,6 +222,8 @@ class Cards:
             boards,
             self._journals,
             cycle_for=cycle_for,
+            wake=wake,
+            stalled=self._stalled,
             open=self._open,
             clock=clock,
             paused=paused,
@@ -274,7 +276,7 @@ class Cards:
         if c.board and c.state != state:
             self._pass.announce(c.board, caller)
             self._pass.stage(c.board, caller, ARCHIVED_PER_PASS)
-            self._wakes(c.board, caller)
+            self._pass.wakes(c.board, caller)
         return self._view(moved)
 
     def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
@@ -995,6 +997,37 @@ class Cards:
             total = self._store.counted(board=board, query=query, ids=only)
             ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
+        placed, facts, turns, lines = self._placed(board, cycles, found, capacity, halted)
+        at: dict[str, list[PlacedCard]] = {}
+        for c in found:
+            if cycles.cards.on_path(facts[c.id]):
+                at.setdefault(c.state, []).append(placed[c.id])
+        states = {s.id: s for s in cycles.cards.states}
+        columns = [
+            CardColumn(
+                id=col.id,
+                label=col.label,
+                states=[
+                    CardsAtState(state=s, label=states[s].label, start=states[s].start, fold=states[s].fold, cards=at.get(s, []))
+                    for s in col.states
+                ],
+                count=sum(len(at.get(s, [])) for s in col.states),
+            )
+            for col in cycles.columns
+        ]
+        strays = [placed[c.id] for c in found if not cycles.cards.on_path(facts[c.id])]
+        shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue), paused=halted)
+        in_line = {
+            s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
+        }
+        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
+
+    def _placed(
+        self, board: str, cycles: Cycles, found: Sequence[CardEntry], capacity: int, halted: bool
+    ) -> tuple[dict[int, PlacedCard], dict[int, Facts], d.Turns, dict[str, d.StateLine]]:
+        """`found`, cards of the board, each placed with what it is doing now: its activity, what it awaits and where it may go, read
+        from the ledger alone; with their facts, the board's turns and the lines of its states."""
+        with self._lock:
             owners = [d.owner(c.id) for c in found]
             weighed = self._journals.of_each(owners, (*j.WEIGHED, *cycles.cards.weighed))
             held = self._artifacts.of_each(owners)
@@ -1046,29 +1079,16 @@ class Cards:
             )
             for c in found
         }
-        at: dict[str, list[PlacedCard]] = {}
-        for c in found:
-            if cycles.cards.on_path(facts[c.id]):
-                at.setdefault(c.state, []).append(placed[c.id])
-        states = {s.id: s for s in cycles.cards.states}
-        columns = [
-            CardColumn(
-                id=col.id,
-                label=col.label,
-                states=[
-                    CardsAtState(state=s, label=states[s].label, start=states[s].start, fold=states[s].fold, cards=at.get(s, []))
-                    for s in col.states
-                ],
-                count=sum(len(at.get(s, [])) for s in col.states),
-            )
-            for col in cycles.columns
-        ]
-        strays = [placed[c.id] for c in found if not cycles.cards.on_path(facts[c.id])]
-        shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue), paused=halted)
-        in_line = {
-            s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
-        }
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
+        return placed, facts, turns, lines
+
+    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str]]:
+        """The cards of the board stalled (ADR 0046), each with the stamp since it stands still: the live ones, read for their activity
+        alone, whatever the page of the board shows."""
+        ends = [s.id for s in cycles.cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+        placed = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))[0]
+        return [(c, placed[c.id].activity.since) for c in live if placed[c.id].activity.stalled]
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
@@ -1099,8 +1119,8 @@ class Cards:
             opened += self._pass.open_due(board, rules, cycles)
             self._pass.announce(board, engine("sweep"))
             archivable -= self._pass.stage(board, engine("sweep"), archivable)
-            self._wakes(board, engine("sweep"))
-            self._watch(board, engine("sweep"))
+            self._pass.wakes(board, engine("sweep"))
+            self._pass.watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
     def routines(self, board: str) -> Routines:
@@ -1467,60 +1487,6 @@ class Cards:
             return  # the caller's own session is unknown to the ledger: it belongs to no card, so it is held to none
         home = self.home(caller.ref).card  # a chain broken above it fails (not found), never opens the guard
         d.own_card(home, d.key(key))
-
-    def _wakes(self, board: str, caller: Caller) -> None:
-        """Each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is told
-        to them once per entry, in the order they entered, with how to read it. A message, never a barrier; one that could not be told
-        (the pause) is told by a later pass."""
-        with self._lock:
-            live = self._store.listed(board=board)
-            told = self._store.stage_told(c.id for c in live)
-        tellers: dict[str, Callable[[str, Caller], bool] | None] = {}
-        for c in sorted(live, key=lambda c: (c.state_at, c.id)):
-            if told.get(c.id) == (c.state, c.state_at):
-                continue
-            if c.state not in tellers:
-                tellers[c.state] = self._wake(board, c.state)
-            tell = tellers[c.state]
-            if tell is None or not tell(
-                f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`.", caller
-            ):
-                continue
-            with self._lock:
-                self._store.set_stage_told(c.id, (c.state, c.state_at))
-
-    def _watch(self, board: str, caller: Caller) -> None:
-        """Each card stalled (ADR 0046) is told to a task master of the board, once per stop: the agent that already keeps it, or the
-        first with a place in its pool (`pool` cards, those kept until they end), or a new one, born at its first card. A card finished
-        or archived frees its place. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
-        try:
-            rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        except DomainError:
-            return
-        o = rules.cards.watch()
-        if o is None:
-            return
-        on = self.on_board(board)
-        live = [p for col in on.columns for s in col.states for p in s.cards] + on.strays
-        with self._lock:
-            kept = self._store.watched(board)
-            ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
-            self._store.clear_watch(ending)
-            told = self._store.watch_told(p.card.id for p in live)
-        keepers = Counter(w for id, w in kept.items() if id not in ending)
-        for p in sorted((p for p in live if p.activity.stalled), key=lambda p: p.card.id):
-            c, since = p.card, p.activity.since
-            if told.get(c.id) == since:
-                continue
-            ago = round(seconds(since, self._clock()) / 60)
-            name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
-            text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
-            if not self._pass.tell_agent(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", text, o, caller):
-                continue
-            with self._lock:
-                self._store.set_watch(c.id, name, since)
-            keepers[name] += c.id not in kept
-            kept[c.id] = name
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
