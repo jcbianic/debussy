@@ -13,11 +13,11 @@ const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim(
 
 test("before any subject: « à démarrer », no face, no name", async () => {
   const { find } = await mount(MasterPill, props({ persona }));
-  assert.equal(text(find("[data-test=master-name]")), "Instance Master");
+  assert.equal(text(find("[data-test=master-name]")), "Instance");
   assert.equal(text(find("[data-test=master-text]")), "à démarrer");
   assert.equal(find(".persona__face"), null);
   assert.notEqual(find(".instance-master__crown"), null);
-  assert.equal(find("[data-test=master-pill]")!.getAttribute("aria-label"), "Instance Master : à démarrer");
+  assert.equal(find("[data-test=master-pill]")!.getAttribute("aria-label"), "Instance : à démarrer");
 });
 
 test("once born: the persona on duty, its face, and what is at work", async () => {

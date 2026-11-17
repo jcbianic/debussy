@@ -106,7 +106,7 @@ def test_the_context_names_no_order(card, world):
     declare(world, "reviewer", 'instructions = "Tu relis."\nconversation = true\n')
     world.cards.converse(card, "reviewer", "Salut")
     [talk] = world.assignments.agent("reviewer").conversations
-    first = world.sessions.get(talk.current.id).messages[0].body.split("\n")[0]
+    first = world.sessions.get(talk.current.id).messages[0].body.split("---\n\n")[-1].split("\n")[0]
     assert "debussy card show" in first and "debussy card progress" not in first
 
 

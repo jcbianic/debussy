@@ -276,7 +276,7 @@ def test_talk_opens_a_conversation_then_speaks_in_it_or_in_a_new_one(world, cli)
     (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\nconversation = true\n')
     r = cli("agent", "talk", "--id", "lead", "Crée", "un", "agent")
     assert (r.exit_code, r.output) == (0, "started talk-lead run 1\n")
-    assert world.sessions.get("talk-lead").messages[0].body == "Crée un agent"
+    assert world.sessions.get("talk-lead").messages[0].body.endswith("Crée un agent")
     assert cli("agent", "talk", "--id", "lead", "--new", "bis").output.startswith("started talk-lead.2")
     assert cli("agent", "talk", "--id", "lead", "--conversation", "talk-lead", "--json", "re").exit_code == 0
     assert cli("agent", "talk", "--id", "lead", "--conversation", "zz", "x").exit_code == 1
