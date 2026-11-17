@@ -370,6 +370,86 @@ def describe(text: str, changes: Mapping[str, str]) -> str:
     return "".join(out)
 
 
+def _places(x: Definition) -> list[tuple[str, int, str]]:
+    """Where the file says each post of `x.posts()`, in that order: its table's header, which one of that header (from 0) and its key."""
+    found = [("[board]", 0, "master")] if x.master else []
+    found += [("[[states]]", i, "master") for i, s in enumerate(x.cards.states) if s.master]
+    found += [("[[types]]", i, "orchestrator") for i, t in enumerate(x.cards.types) if t.orchestrator]
+    found += [("[[lanes.types]]", i, "orchestrator") for i, t in enumerate(x.lanes.types) if t.orchestrator]
+    return [*found, ("[watch]", 0, "master")] if x.watch else found
+
+
+def _value(chunk: str, key: str) -> Any:
+    """What a key's lines say, None when they are not a whole value yet."""
+    try:
+        return tomllib.loads(chunk).get(key)
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _added(value: Any, agent: str) -> Any:
+    """A post's value with `agent` among its agents: one agent becomes a list (equal weights), a list grows, weights give it 1."""
+    if isinstance(value, str):
+        return [value, agent]
+    if isinstance(value, list):
+        return [*value, agent]
+    if "agents" in value:
+        return {**value, "agents": _added(value["agents"], agent)}
+    return {**value, agent: 1}
+
+
+def _toml(value: Any) -> str:
+    """A post's value in the form of the file: a word or a list as JSON says them, a table of weights or its long form inline."""
+    if isinstance(value, dict):
+        return (
+            "{ " + ", ".join(f"{k} = {_toml(v) if k == 'agents' else json.dumps(v, ensure_ascii=False)}" for k, v in value.items()) + " }"
+        )
+    return json.dumps(value, ensure_ascii=False)
+
+
+def recruit(text: str, x: Definition, n: int, agent: str) -> str:
+    """The file `text`, which says `x`, with `agent` added to its `n`th post (`x.posts()`), the rest of the file as it was: a post held by one
+    agent becomes a list, equal weights; a list grows; a table of weights gives the agent 1. A comment after the post's value is kept."""
+    header, index, key = _places(x)[n]
+    lines = text.splitlines(keepends=True)
+    start, tables, quote = None, 0, None
+    body: list[int] = []  # the lines of the table, from after its header
+    for i, line in enumerate(lines):
+        head = line.strip()
+        if quote is None and head.startswith("["):
+            if start is not None:
+                break
+            if head.split("#")[0].replace(" ", "") == header:
+                if tables == index:
+                    start = i + 1
+                tables += 1
+            continue
+        if start is not None:
+            body.append(i)
+        for mark in ('"""', "'''"):
+            if line.count(mark) % 2:
+                quote = None if quote == mark else quote or mark
+    if start is None:
+        raise invalid("DEFINITION", f"le fichier n'a pas le tableau {header} d'où vient ce poste")
+    first = next((i for i in body if re.match(rf"\s*{key}\s*=", lines[i])), None)
+    if first is None:  # the default Board Master's post, which the file does not say: its agents, then the new one
+        post = x.master
+        held = [a for a, _ in post.agents] if post else []
+        end = max((i for i in body if lines[i].strip() and not lines[i].lstrip().startswith("#")), default=start - 1) + 1
+        return "".join([*lines[:end], f"{key} = {_toml(_added(held[0] if len(held) == 1 else held, agent))}\n", *lines[end:]])
+    last = first
+    while (value := _value("".join(lines[first : last + 1]), key)) is None:
+        last += 1
+        if last >= len(lines):
+            raise invalid("DEFINITION", f"le poste {key} du fichier ne se lit pas")
+    comment = next(
+        (lines[first][i:].rstrip() for i, c in enumerate(lines[first]) if c == "#" and _value(lines[first][:i], key) is not None), ""
+    )
+    indent = lines[first][: len(lines[first]) - len(lines[first].lstrip())]
+    said = f"{indent}{key} = {_toml(_added(value, agent))}" + (f"  {comment}" if comment else "") + "\n"
+    return "".join([*lines[:first], said, *lines[last + 1 :]])
+
+
 def starter(name: str) -> str:
     """The definition a new board starts from when none is given: three states, a card going forward or back one step, the last a
     success, a column each, and one card type through them all. Meant to be edited."""
