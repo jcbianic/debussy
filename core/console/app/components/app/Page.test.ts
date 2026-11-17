@@ -116,7 +116,7 @@ test("a page with no title has no header to keep, so no sentinel nor observer", 
 
 // What CSS decides, read from the sheets: a component test cannot lay a page out, but it can hold that the compact header docks to the bar by variables alone.
 const sheet = (name: string) => readFileSync(new URL(`../../assets/css/components/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const rule = (css: string, selector: string) => css.match(new RegExp(`^${selector.replace(/[.\[\]]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+const rule = (css: string, selector: string) => css.match(new RegExp(`^${selector.replace(/[.[\]]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
 test("the compact header docks to the bar, square and full width, and what sticks under it reads one variable", () => {
   const page = sheet("page.css");
