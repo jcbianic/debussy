@@ -572,3 +572,19 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     assert "group Famille" in cli("board", "show", "--id", "a").output
     shown = cli("board", "show", "--id", "b").output
     assert "the instance's own board (self)" in shown and "group" not in shown
+
+
+def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(world, cli):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    for id, fn in [("debussy", "board-master"), ("chopin", "task-master"), ("satie", "stage-master")]:
+        (world.folder.parent / "agents" / f"{id}.toml").write_text(f'function = "{fn}"\n')
+    world.define("livraison", LIVRAISON + '[[types]]\nid = "carte"\n')
+    assert cli("board", "recruit", "--id", "livraison").output.strip() == "debussy  board-master  Board Master"
+    r = cli("board", "recruit", "--id", "livraison", "--agent", "debussy")
+    assert r.exit_code == 0 and r.output.strip() == "recruited debussy into livraison"
+    assert 'master = ["board-master", "debussy"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison").output.strip() == ""  # nobody left to recruit
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # already holds a post
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "satie").exit_code == 2  # no post of its function
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
+    assert json.loads(cli("board", "recruit", "--id", "livraison", "--json").output) == []
