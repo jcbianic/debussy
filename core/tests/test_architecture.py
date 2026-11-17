@@ -80,7 +80,7 @@ ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "library", "context"},
     "board": {"service", "store", "files"},
-    "card": {"service", "store"},
+    "card": {"service", "store", "pass_"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
@@ -432,7 +432,10 @@ INTERFACE = {
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (61, 35),
-    "card": (58, 45),  # + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
+    "card": (
+        60,
+        45,
+    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),
@@ -1198,6 +1201,7 @@ IN_RUN = {
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a master reads its board
     "card/model.py": {"debussy card show"},
+    "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
     "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
     "lane/model.py": {"debussy lane show"},
