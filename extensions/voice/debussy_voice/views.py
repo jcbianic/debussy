@@ -9,11 +9,13 @@ from debussy.kernel.views import View
 
 class Status(View):
     """Whether dictation can run: `ready`, `no-engine` (faster-whisper is not installed) or `no-model` (the model is not fetched), with
-    the language and the model the instance configured."""
+    the language and the model the instance configured, and the engine it chose. With `browser` the server has nothing to run: the state
+    is `ready` and the page does the listening."""
 
     state: Literal["ready", "no-engine", "no-model"]
     language: str
     model: str
+    engine: Literal["local", "browser"]
 
 
 class Transcription(View):

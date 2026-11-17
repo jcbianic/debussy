@@ -1202,6 +1202,7 @@ COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|card|lane|run
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
+    "agent/service.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
