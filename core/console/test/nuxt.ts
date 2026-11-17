@@ -84,3 +84,8 @@ export function useAsyncData<T, D = undefined>(
   watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
   return { data, error, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
 }
+
+/** Nuxt's `useCookie`: a value kept for the test, under the cookie's name. */
+export function useCookie<T>(name: string, o: { default?: () => T } = {}): Ref<T> {
+  return useState(`cookie:${name}`, () => o.default?.() as T);
+}

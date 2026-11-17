@@ -178,16 +178,16 @@ test("the old address of the sessions redirects, its query with it, and so does 
   errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
-test("the home page is a placeholder: it reads nothing, redirects nowhere, and the brand leads back to it", async () => {
+test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", async () => {
   await page.goto(BASE);
-  await page.getByText("L'accueil viendra.").waitFor();
+  await page.locator("[data-test=home-health]").waitFor();
   assert.equal(new URL(page.url()).pathname, "/");   // no redirection to the Sessions any more
   assert.equal(await page.locator("#rail nav a[aria-current=page]").count(), 0);   // no entry of the sidebar is its own
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.locator("#rail [data-test=brand]").click();
   await page.waitForURL(`${BASE}/`);
-  await page.getByText("L'accueil viendra.").waitFor();
+  await page.locator("[data-test=home-health]").waitFor();
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
