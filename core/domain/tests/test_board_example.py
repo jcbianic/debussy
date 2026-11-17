@@ -61,10 +61,9 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
 
 
 def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by_naming_it(world):
-    """The release board reads whole, its `lanes` too (ADR 0024, D3); its cards' questions wait for their answer (`answers`, D13)."""
+    """The release board reads whole; its cards' questions wait for their answer (`answers`)."""
     cards = (EXAMPLES / "release.toml").read_text()
-    assert "[[lanes.states]]" in cards and "answers" in cards
-    assert [k.answers for t in grammar.parse(cards).cards.types for k in t.journal] == ["", "question", "", "question"]
+    assert [k.answers for t in grammar.parse(cards).cards.types for k in t.journal] == ["", "question"]
     world.define("release", cards)
     c = str(world.cards.create(NewCard(title="Une idée", board="release")).id)
     asked = world.cards.write(c, Write(kind="question", text="Une page ou deux ?"), ORCHESTRATOR).entry

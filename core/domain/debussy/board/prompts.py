@@ -2,7 +2,7 @@
 the masters that write a board's file; never what to do, which is their agent's instructions, written in the instance's agent from a
 template: ADR 0017, A12), pure: the master of a board (`brief`; when its board is initiated, `founding`; when its file no longer reads,
 `unreadable` and `repair`; when it is asked a card type, `type_prompt`), the orchestrator of a card (`orchestration`, which sends it to
-`workflow` and `card_type`, the board's two reads) and of a lane (`lane_orchestration`), the stage master of a state (`stage`) and a task
+`workflow` and `card_type`, the board's two reads), the stage master of a state (`stage`) and a task
 master (`task_master`). In French, as the Director reads them. The board is described in a few lines from its definition
 (`definition.Definition`); the grammar given to a master is `grammar`'s docstring."""
 
@@ -19,7 +19,7 @@ from debussy.board.model import (
     IssueGroup,
     criteria,
 )
-from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType, Cycle
+from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType
 
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
@@ -124,42 +124,6 @@ def handover(name: str, said: str) -> str:
     )
 
 
-def lane_orchestration(id: str, d: Definition, t: CardType) -> str:
-    """What the orchestrator of a lane of type `t` is told first, before its lane, its role saying what it is: the board in a few
-    lines (its cards' states, which its lane's cards go through), the cycle of its lanes, and its type: where its branch is named, what
-    wakes it, what its lane carries and what its journal takes."""
-    wakes = ", ".join(t.wake) or "tous"
-    return "\n".join(
-        [
-            *_described(id, d),
-            "",
-            *_cycled(d.lanes),
-            "",
-            *_typed(t, "lane"),
-            "",
-            f"Sa branche est `{t.branch}/<id de la lane>` ; tu es réveillé par les cartes qui entrent dans l'un de ces états : {wakes}.",
-        ]
-    )
-
-
-def _cycled(c: Cycle) -> list[str]:
-    """The cycle of the lanes for a session: its states (whence, what it takes to enter), and its types of lane."""
-    lines = ["Les états d'une lane, dans l'ordre :"]
-    for s in c.states:
-        line = f"- `{s.id}` {s.label}" + (" (une lane y naît)" if s.id == c.start else "")
-        line += {"success": " (une lane y a fini, réussie)", "failure": " (une lane y a fini, échouée)"}.get(s.end, "")
-        if s.sources is not None:
-            line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
-        if s.when:
-            line += f" ; il faut {' et '.join(c.describe(x) for x in s.when)}"
-        lines.append(line)
-    lines += ["", "Ses types de lane :"]
-    for x in c.types:
-        own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
-        lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
-    return lines
-
-
 def _described(id: str, d: Definition) -> list[str]:
     """The board for a session: its cards' states (whence, what it takes to enter), and its card types."""
     lines = [f"## Le board « {d.name} » (`{id}`)"]
@@ -217,12 +181,12 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
 _FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)"}
 
 
-def _typed(t: CardType, noun: str = "carte") -> list[str]:
-    """A card type (a lane type, `noun` "lane") for a session: its artifacts (a questionnaire said so, with its grammar), its decisions
+def _typed(t: CardType) -> list[str]:
+    """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions
     and their options, its journal's kinds and who writes them."""
-    lines = [f"## Le type de {noun} « {t.label} » (`{t.id}`)"]
+    lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
-        lines += ["", f"Ses artefacts (des fichiers, ou des liens, déposés sur une {noun}) :"]
+        lines += ["", "Ses artefacts (des fichiers, ou des liens, déposés sur une carte) :"]
         shown = {
             "questionnaire": " (un questionnaire)",
             "link": " (un lien)",

@@ -14,7 +14,7 @@ fichier ni écrire une ligne `defined` au journal. Elle garde lisibles les carte
 renomme sans migration.
 
 **D2. Ce que le fichier garde, ce qui est du modèle.** Le fichier garde son allure : `name` (obligatoire), `description`, `icon`, `color`.
-Tout le reste est le modèle (`repository`, `master`, `[[states]]`, `[[types]]`, `[[columns]]`, `[activity]`, `[agents.*]`, `[lanes]`,
+Tout le reste est le modèle (`repository`, `master`, `[[states]]`, `[[types]]`, `[[columns]]`, `[activity]`, `[agents.*]`,
 `[[routines]]`, `[watch]`) : un fichier qui le dit est invalide, et dit quelle clé (« ce board prend le modèle poste : … est celle du
 modèle »). Un `model` inconnu est refusé avec les modèles connus ; `poste` est le seul. Les réglages de la machine (pause, capacité) ne sont
 pas la définition : ils restent permis.

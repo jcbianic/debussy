@@ -30,10 +30,6 @@ def test_the_board_master_template_carries_the_board_the_cards_and_the_title_of_
     }
 
 
-def test_the_lane_orchestrator_template_carries_how_to_read_and_move_a_lane():
-    assert commands("lane-orchestrator") >= {"lane show", "lane state", "card show"}
-
-
 def test_the_task_master_template_carries_how_to_relaunch_a_stalled_card():
     assert commands("task-master") >= {"card show", "card relaunch"}
 
@@ -44,7 +40,7 @@ def test_the_archivist_template_carries_how_to_file_a_finished_card():
 
 def test_an_agent_with_no_file_is_known_by_its_template_and_a_file_is_known_by_itself(world):
     """What a post may name: with no file, the package's template (the core declares no agent: ADR 0042, D1 bis)."""
-    assert {"card-orchestrator", "board-master", "lane-orchestrator", "task-master"} <= set(world.assignments.declared())
+    assert {"card-orchestrator", "board-master", "task-master"} <= set(world.assignments.declared())
     (world.folder.parent / "agents").mkdir(parents=True, exist_ok=True)
     (world.folder.parent / "agents" / "poulenc.toml").write_text("")
     assert "poulenc" in world.assignments.declared()

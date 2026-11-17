@@ -6,7 +6,7 @@ import { useBoardRemoval } from "./useBoardRemoval.ts";
 
 startEach(import.meta.url);
 
-const REMOVAL = { board: "flux", name: "Flux", cards: 3, lanes: 1 };
+const REMOVAL = { board: "flux", name: "Flux", cards: 3 };
 
 test("what the deletion takes is read when the confirmation opens, and the typed name starts empty", async () => {
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
@@ -53,13 +53,13 @@ test("a refusal stays on the dialog and the page does not leave", async () => {
 
 test("from a list, the board is the one asked for: its removal is read, and it is the one deleted", async () => {
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
-  gateway.on("GET /api/boards/autre/removal", { board: "autre", name: "Autre", cards: 0, lanes: 2 });
-  gateway.on("DELETE /api/boards/autre", { board: "autre", name: "Autre", cards: 0, lanes: 2 });
+  gateway.on("GET /api/boards/autre/removal", { board: "autre", name: "Autre", cards: 0 });
+  gateway.on("DELETE /api/boards/autre", { board: "autre", name: "Autre", cards: 0 });
   const { result, unmount } = await mountComposable(() => useBoardRemoval(shallowRef("")));
   result.ask("autre");
   await settle();
   assert.equal(result.open.value, true);
-  assert.deepEqual(result.removal.value, { board: "autre", name: "Autre", cards: 0, lanes: 2 });
+  assert.deepEqual(result.removal.value, { board: "autre", name: "Autre", cards: 0 });
   assert.equal(await result.remove(), true);
   assert.equal(gateway.to("DELETE /api/boards/autre").length, 1);
   await unmount();

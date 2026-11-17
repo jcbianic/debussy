@@ -4,6 +4,7 @@ Through the interface, on an in-memory ledger shared with `Sessions`, `Assignmen
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity, SetPause
 from debussy.card import NewCard
 from debussy.card import model as d
@@ -249,6 +250,18 @@ def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):
         cap.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     cap.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:card-{first}", cwd="/w")), Caller("session", f"card-{first}"))
     assert turns(cap) == (1, [first], [second])  # its sub-session waits: the card is not at rest, and keeps its place
+    assert cap.cards.sweep().started == []
+
+
+def test_a_card_whose_delegation_is_at_work_holds_a_place(cap):
+    capacity(cap, 1)
+    first, second = new(cap), new(cap)
+    rest(cap, first)
+    key = cap.assignments.owned(f"card:{first}").assignments[0].key
+    cap.assignments.tell(
+        AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key))
+    )  # owned by an assignment, in no session's tree
+    assert turns(cap) == (1, [first], [second])  # its delegation works: the card is not at rest, and keeps its place
     assert cap.cards.sweep().started == []
 
 

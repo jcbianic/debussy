@@ -7,9 +7,8 @@ permissions, des instructions, et puis un type d'affectation » ; « ce qu'on a 
 de l'agent » ; « la notion de poste […] si un agent est sur un poste seul, il prend toutes ses affectations ; s'il partage le poste,
 les affectations tournent » ; « une rotation […] pour éviter d'avoir un contexte trop rempli » ; « le poste d'orchestrateur de carte
 doit être assigné à un agent de type orchestrateur » ; « un poste par type de carte » ; « le Directeur seul, depuis la fiche de
-l'agent » ; « l'agent vit dans les fichiers de l'instance »). Amende l'ADR 0028 (son agent devient l'affectation), l'ADR 0032 (son rôle
-et son persona deviennent l'agent ; un board met des agents à ses postes au lieu de nommer des rôles) et l'ADR 0024 (l'orchestrateur
-d'une lane devient son Lane Master). Lit les conversations du master (ADR 0039) comme ses relèves, et le stage master (ADR 0040) comme
+l'agent » ; « l'agent vit dans les fichiers de l'instance »). Amende l'ADR 0028 (son agent devient l'affectation) et l'ADR 0032 (son rôle
+et son persona deviennent l'agent ; un board met des agents à ses postes au lieu de nommer des rôles). Lit les conversations du master (ADR 0039) comme ses relèves, et le stage master (ADR 0040) comme
 un poste.
 
 ## Le contexte
@@ -73,21 +72,20 @@ définition dont le poste prend un agent d'une autre fonction ne se lit pas, et 
 |---|---|---|
 | Instance Master | l'instance | une relève (D5) |
 | Board Master | un board | une relève |
-| Lane Master | un type de lane d'un board | une relève, sur une lane |
 | Stage Master | un état d'un board (ADR 0040) | une relève |
 | Orchestrateur | un type de carte d'un board | une carte, de sa naissance à son état de fin |
 
 Le poste d'orchestrateur est **un par type de carte**, pas un par board : ses agents font le même travail, et s'y comparent (D8). Un type
 sans poste donne des cartes à la main, comme un type sans orchestrateur aujourd'hui.
 
-**D4. La fonction d'un agent est le poste qu'il peut tenir.** Une au plus : Instance Master, Board Master, Lane Master, Stage Master ou
+**D4. La fonction d'un agent est le poste qu'il peut tenir.** Une au plus : Instance Master, Board Master, Stage Master ou
 Orchestrateur. Un poste ne prend que des agents de sa fonction : un board qui met Satie, un orchestrateur, au poste de Board Master ne
 se lit pas, et dit pourquoi. Un agent sans fonction ne tient aucun poste et ne reçoit que des délégations. Le mot est **fonction**, pas
-« type » : la carte et la lane en ont déjà un.
+« type » : la carte en a déjà un.
 
 **D5. Un master se relaie ; un orchestrateur change de session.** L'affectation d'un poste de master est une **relève** : quand le
 contexte de sa session atteint le **seuil**, le poste passe la main. La relève qui part écrit sa **passation** dans le journal de son
-owner (le board, la lane), qui fait la mémoire d'une relève à l'autre (ADR 0028 D1), puis s'archive ; une autre naît, son agent tiré à
+owner (le board), qui fait la mémoire d'une relève à l'autre (ADR 0028 D1), puis s'archive ; une autre naît, son agent tiré à
 nouveau (le même s'il est seul). Les conversations du master (ADR 0039) sont les affectations de son poste : le Directeur en ouvre une à
 sa demande, le seuil en ouvre une à la place de celle qui se remplit (l'archivage que l'ADR 0039 laissait ouvert). Un orchestrateur ne
 se relaie pas : à son seuil, le même agent démarre une nouvelle session de la même affectation, et la carte reste celle d'un agent.
@@ -138,7 +136,7 @@ a dessinées sur des données fictives, dans l'histoire de la branche de cet ADR
 - **Un poste d'orchestrateur par board** : ses agents travailleraient sur des types de carte différents, et ne se compareraient plus.
 - **La relève d'un orchestrateur par un autre agent** : la carte ne serait plus celle d'un agent.
 - **L'agent dans le registre**, éditable sans commit : il vit avec l'instance, versionné et relu comme ses boards.
-- **« Type »** pour la fonction : le mot de la carte et de la lane.
+- **« Type »** pour la fonction : le mot de la carte.
 
 ## Ce qui n'est pas décidé
 

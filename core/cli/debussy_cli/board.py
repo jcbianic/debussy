@@ -32,7 +32,7 @@
         the path of the clone of the board's repository (--repository: its id in the board; default: the default one) on this machine,
         absolute; without --path, none: Debussy's, in the instance's runtime
     debussy board delete --id ID [--yes] [--json]
-        the board deleted whole: its cards and lanes (journals, deposits and files with them), its file, its settings; its sessions are
+        the board deleted whole: its cards (journals, deposits and files with them), its file, its settings; its sessions are
         archived, never destroyed. Not undone, so without --yes it only says what would go (exit 2); the Director's; refused for a post's
         board
     debussy board queue-share --id ID [--value N] [--json]      how many of the board's jobs the queue lets run at once (0: none); the Director's
@@ -541,7 +541,7 @@ def queue_share(
 
 
 def removal_text(x: Removal) -> str:
-    return f"deleted board {x.board}: {x.cards} card(s), {x.lanes} lane(s)"
+    return f"deleted board {x.board}: {x.cards} card(s)"
 
 
 @app.command("delete")
@@ -551,15 +551,13 @@ def delete(
     yes: Annotated[bool, typer.Option("--yes", help="Delete it for good: without it, only say what would go.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Delete a board, its cards and its lanes with it (their journals, deposits and files too), and its file; its sessions are archived.
+    """Delete a board, its cards with it (their journals, deposits and files too), and its file; its sessions are archived.
     Not undone: without --yes it says what would go and stops. The Director's: a session is refused."""
     debussy = wiring.debussy()
     key = _needed(id)
     if not yes:
         x = debussy.boards.removal(key)
-        raise invalid(
-            "YES", f"supprimer le board {x.board} emporte {x.cards} carte(s) et {x.lanes} lane(s), sans retour : relancez avec --yes"
-        )
+        raise invalid("YES", f"supprimer le board {x.board} emporte {x.cards} carte(s), sans retour : relancez avec --yes")
     output(debussy.boards.delete(key, caller_of(debussy)), as_json, removal_text)
 
 

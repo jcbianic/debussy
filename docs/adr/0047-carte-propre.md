@@ -35,11 +35,9 @@ autre ; à resserrer plus tard si le Directeur le veut) ; les écritures que fai
 change d'état (la file d'attente, l'étage). `card tell` vers une autre carte est refusé : la coordination passe par le Directeur ou par
 le master. Un refus n'écrit rien au journal de la carte visée : l'`exit 3` de l'appelant suffit.
 
-**D5. Hors de la règle.** `session create --owner`, `board`, `lane`, `instance` (leurs motifs d'outils, dans le fichier de l'agent, hors
-du core) ; les masters (board, lane, instance, stage master) et un agent sous une lane, dont `home` n'est pas une carte. La portée
-d'un agent de merge (« les cartes de ma lane ») est une règle de Lane, au-dessus de Card, qui ne nomme jamais la lane
-(`test_the_card_names_no_lane`) : elle viendra avec lui, sur la même forme.
+**D5. Hors de la règle.** `session create --owner`, `board`, `instance` (leurs motifs d'outils, dans le fichier de l'agent, hors
+du core) ; les masters (board, instance, stage master), dont `home` n'est pas une carte.
 
 **D6. `home` ne plante plus sur un owner qu'il ne lit pas.** Sa remontée s'arrêtait sur une liste de genres connus ; une session posée
-directement sous `lane:<id>` ou `instance:<id>` faisait `not_found` et aurait bloqué un master. Elle ne remonte plus que d'une session à
+directement sous `instance:<id>` faisait `not_found` et aurait bloqué un master. Elle ne remonte plus que d'une session à
 l'autre (un owner de session n'a pas de `:`) et s'arrête sur tout le reste, sans nommer aucune brique.

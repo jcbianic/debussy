@@ -1154,7 +1154,7 @@ def test_a_prototype_is_a_form_the_session_is_told_and_another_word_is_refused_w
         grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "maquette"\nform = "proto"\n'))
 
 
-# ---- the fold of a journal into what a board reads (ADR 0024, D10)
+# ---- the fold of a journal into what a board reads
 
 
 @dataclass(frozen=True)
@@ -1284,11 +1284,6 @@ def test_demandable_is_a_list_of_artifact_types_the_board_declares_once_each(val
     assert where in refused(board)
 
 
-def test_a_lane_state_has_no_demandable():
-    lanes = '[lanes]\n[[lanes.states]]\nid = "open"\ndemandable = ["x"]\n[[lanes.types]]\nid = "release"\n'
-    assert "lanes.states[0]" in refused(minimal(TYPE, states='[[states]]\nid = "a"\n') + lanes)
-
-
 @pytest.mark.parametrize(
     ("when", "where"),
     [
@@ -1354,17 +1349,15 @@ def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_app
     assert c.ask_steps(Facts("gone", type="t")) == ()  # a stray has no step to come
 
 
-def test_a_board_lists_its_posts_its_master_its_stage_masters_its_orchestrators_and_its_lane_masters():
+def test_a_board_lists_its_posts_its_master_its_stage_masters_and_its_orchestrators():
     text = minimal(
-        TYPE + 'label = "Idée"\norchestrator = ["satie", "poulenc"]\n'
-        '[lanes]\n[[lanes.states]]\nid = "open"\n[[lanes.types]]\nid = "release"\nlabel = "Release"\norchestrator = "chef"\n',
+        TYPE + 'label = "Idée"\norchestrator = ["satie", "poulenc"]\n',
         states='[[states]]\nid = "todo"\nlabel = "À faire"\nmaster = "veilleur"\n',
     )
     assert [(label, p.function, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()] == [
         ("Board Master", "board-master", [m.MASTER_ROLE]),
         ("Stage Master de l'état « À faire »", "stage-master", ["veilleur"]),
         ("Orchestrateur des cartes « Idée »", "orchestrator", ["satie", "poulenc"]),
-        ("Lane Master des lanes « Release »", "lane-master", ["chef"]),
     ]
 
 

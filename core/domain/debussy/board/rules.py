@@ -1,17 +1,16 @@
 """rules: what `Boards.rules` returns, what is a board's own on its active definition read once, in the views that cross the brick's
 interface: its name and icon, its routines, and what its posts give (`Posts`: an orchestrator, a stage master, a task master, an agent
 drawn and its brief). The judgement of its cycles is the module Cycle's, which `cycles` reads from its definition (`Boards.cycles`, what
-a card and a lane read through `cycle_for`, ADR 0065 D10). This module builds the brick's views, which name its prompts, so it stays
+a card reads through `cycle_for`, ADR 0065 D10). This module builds the brick's views, which name its prompts, so it stays
 outside the pure rules' import contract."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from debussy.board import definition, prompts
 from debussy.board.views import Orchestration, RoutineView
-from debussy.cycle import CardType, Cycle, Cycles, Draw, Facts, Post, weighted
+from debussy.cycle import Cycle, Cycles, Draw, Facts, Post, weighted
 from debussy.kernel.instance import Archive
 
 
@@ -21,7 +20,7 @@ def _told(post: Post, data: str) -> str:
 
 
 class Posts:
-    """What a board's posts give to the cards (the lanes) of each type of one of its cycles and to each of its states: an agent drawn
+    """What a board's posts give to the cards of each type of its cycle and to each of its states: an agent drawn
     by its post, and its brief. The cycle's judgement is the module Cycle's (`Boards.cycles`)."""
 
     def __init__(
@@ -29,14 +28,12 @@ class Posts:
         board: str,
         x: definition.Definition,
         cycle: Cycle,
-        briefed: Callable[[str, definition.Definition, CardType], str] = prompts.orchestration,
         chance: Draw = weighted,
         archive: Archive | None = None,
     ):
-        """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle whose posts these are; `briefed`:
-        what the orchestrator of a type of this cycle is told first; `chance`: how a post draws the agent of an assignment; `archive`:
+        """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle whose posts these are; `chance`: how a post draws the agent of an assignment; `archive`:
         the instance's `[archive]`, whose archivist holds the stage master's post at the final states that name none (ADR 0055)."""
-        self._board, self._x, self._cycle, self._briefed, self._chance = board, x, cycle, briefed, chance
+        self._board, self._x, self._cycle, self._chance = board, x, cycle, chance
         self._archive = archive
 
     def orchestration(self, type: str = "") -> Orchestration | None:
@@ -46,7 +43,7 @@ class Posts:
         if t.orchestrator is None:
             return None
         role = t.orchestrator.draw(self._chance)
-        brief = _told(t.orchestrator, self._briefed(self._board, self._x, t))
+        brief = _told(t.orchestrator, prompts.orchestration(self._board, self._x, t))
         return Orchestration(role=role, brief=brief, threshold=t.orchestrator.threshold)
 
     def stage(self, state: str) -> Orchestration | None:
@@ -93,12 +90,11 @@ class Posts:
 @dataclass(frozen=True)
 class Rules:
     """What is a board's own, its active definition read once (`Boards.rules`): its `name` and `icon`, what the posts of the cycle of its
-    cards give (`cards`) and of its lanes (`lanes`), and its `routines`, the cards it opens by itself (ADR 0041)."""
+    cards give (`cards`), and its `routines`, the cards it opens by itself (ADR 0041)."""
 
     name: str
     icon: str
     cards: Posts
-    lanes: Posts
     routines: list[RoutineView] = field(default_factory=list)
 
     @classmethod
@@ -108,12 +104,11 @@ class Rules:
             name=x.name,
             icon=x.icon,
             cards=Posts(board, x, x.cards, chance=chance, archive=archive),
-            lanes=Posts(board, x, x.lanes, prompts.lane_orchestration, chance),
             routines=[RoutineView.of(y) for y in x.routines],
         )
 
 
 def cycles(x: definition.Definition) -> Cycles:
-    """What a board's definition gives of its cycles (`Boards.cycles`): the cycle of its cards and of its lanes, the columns of its
+    """What a board's definition gives of its cycles (`Boards.cycles`): the cycle of its cards, the columns of its
     cards' states, weighed by its `[activity]` and its `[watch]`."""
-    return Cycles.of(x.cards, x.lanes, x.columns, x.activity, x.watch)
+    return Cycles.of(x.cards, x.columns, x.activity, x.watch)

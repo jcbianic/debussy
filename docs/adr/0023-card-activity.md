@@ -25,7 +25,7 @@ carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit
 | Activité | Quand |
 |---|---|
 | `done` | la carte est à un état de fin de son board (D2) |
-| `asks` | une ligne de son journal attend une réponse que le Directeur peut écrire (ADR 0024, D13) |
+| `asks` | une ligne de son journal attend une réponse que le Directeur peut écrire |
 | `awaits` | elle attend une décision que le Directeur seul prend (`by = "director"`) : son verdict |
 | `failed` | son orchestrateur est en échec ou perdu (`failed`, `lost`) |
 | `running` | une de ses sessions, ou une session de leurs arbres, démarre ou tourne |
@@ -98,8 +98,7 @@ encore « Trancher » à la tuile d'un `awaits`).
 
 **D16 (amendement, carte 21). Deux attentes : `asks` passe avant `awaits`, et prime sur D15.** Le Directeur (2026-11-11) : « la
 carte 21 supersede la carte 10 : tu gardes de 10 ce qui ne contredit pas 21, mais 21 est le comportement cible ». `asks` est ce que le
-Directeur doit répondre : les questions ouvertes d'un questionnaire (D15) et les lignes du journal qui attendent une réponse (ADR 0024,
-D13). C'est une attente, non une courtoisie : elle passe avant `awaits` (le verdict n'est attendu qu'une fois la dernière réponse
+Directeur doit répondre : les questions ouvertes d'un questionnaire (D15) et les lignes du journal qui attendent une réponse. C'est une attente, non une courtoisie : elle passe avant `awaits` (le verdict n'est attendu qu'une fois la dernière réponse
 donnée : une carte n'attend jamais les deux), avant `running` et `queued` ; `[activity] first` ordonne « à toi » (`asks` ou `awaits`)
 et `failed`. Elle compte pour `late` (un seul seuil), figure dans la file du Directeur (`Cards.awaiting`, les `asks` d'abord, chacun
 par ancienneté : c'est l'ordre de la navigation automatique) ; `since` est la plus ancienne réponse attendue. Ce que D15 garde : le
@@ -134,6 +133,6 @@ Une heure, jamais une durée : la console calcule « 12 min » à l'affichage.
 ## Ce qui suit
 
 Une question de l'orchestrateur au Directeur, genre qu'un type peut déclarer (ADR 0022), ne rend pas encore la carte `awaits` : à
-son premier besoin, le type dira quels genres attendent une réponse (livré : ADR 0024, D13, `answers`). Puis l'artefact-lien
+son premier besoin, le type dira quels genres attendent une réponse (livré : `answers`). Puis l'artefact-lien
 (la PR), un retard pour d'autres activités ou par décision, à leur premier besoin ; dans la console, la tuile `BoardCard` qui dessine
 tout cela, et les états de fin repliés aux plus récentes.

@@ -68,12 +68,6 @@ defineEmits<{ save: []; reset: [] }>();
 [presets.states]              build = 1, …   (la capacité d'un état ; 0 la lève ; les autres états restent comme ils sont)
 [presets.paused]              states = ["…"]   (les états en pause ; les autres reprennent)
 [[test]]                      id, run, cwd, heavy = true   (les étapes de `debussy test`, dans l'ordre ; run sans shell ; heavy : par la file)
-[[lanes.states]]              id, label, start, from, end   (le cycle de ses lanes, lu comme celui des cartes, sans fold ; sans : aucune lane)
-                              when = { cards = ["…"] } ou { lanes = "…" }   (ceux d'une lane seule : toutes ses cartes à l'un de ces états ;
-                              toutes les lanes qui y atterrissent à l'un de ces états)
-[[lanes.types]]               id, label, states, from, orchestrator   (au moins un : comme un type de carte ; orchestrator : le poste de Lane Master)
-                              branch = "release"   (le préfixe de la branche de ses lanes, release/&lt;id&gt; ; sans : lane/&lt;id&gt;)
-                              wake = ["…"]   (les états de cartes qui réveillent l'orchestrateur de ses lanes ; sans : tous)
 
 Un poste prend un agent ("ravel"), une liste (["ravel", "satie"] : à parts égales) ou des poids ({ ravel = 2, satie = 1 }),
 tous de sa fonction ; chaque affectation qu'il donne tire son agent au hasard, selon les poids.

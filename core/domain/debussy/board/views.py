@@ -106,12 +106,11 @@ class QueueShareView(View):
 
 
 class Removal(View):
-    """What goes, or went, with a board that is deleted: its cards and its lanes, archived ones too."""
+    """What goes, or went, with a board that is deleted: its cards, archived ones too."""
 
     board: str
     name: str
     cards: int
-    lanes: int
 
 
 class NewType(BaseModel):

@@ -31,7 +31,7 @@ its verbs:
                                 journal, told to its orchestrator in one message; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
   write(key, req, caller)       a line of a kind its type declares written to its journal, told to its orchestrator; a line of a kind
-                                that answers another names the line it answers (`to`, ADR 0024 D13)
+                                that answers another names the line it answers (`to`)
   tell(key, text, caller)       a message to its orchestrator, started on it if it has none (and its type gives one)
   relaunch(key, caller)         its orchestrator asked, in the brick's words, where the card is; started if it has none
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
@@ -163,7 +163,6 @@ from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
-MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 
 
 @dataclass(frozen=True)
@@ -864,6 +863,7 @@ class Cards:
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
             pause = self._store.paused([c.id]).get(c.id)
         owned = self._agents.owned(f"card:{c.id}")
+        below = [s for _, _, mine in self._pass.delegations({f"card:{c.id}": owned})[f"card:{c.id}"] for s in mine]  # in no session's tree
         sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
         orchestrator = owned.current()  # the agent it owns, of the role its type named at its birth
         facts, cycles = self._facts(c, journal, held), self._cycle_for(c.board) if c.board else None  # read once
@@ -904,6 +904,7 @@ class Cards:
             paused,
             spoke,
             pause,
+            below,
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -1060,11 +1061,14 @@ class Cards:
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
         assignments = self._agents.owned_by(owners)
         now = self._clock()
+        delegated = {
+            o: [s for _, _, mine in x for s in mine] for o, x in self._pass.delegations(assignments).items()
+        }  # in no session's tree
         owned = {
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
-        turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside)
+        turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
         lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"]) for c in found}
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
@@ -1094,6 +1098,7 @@ class Cards:
                     and bool(lines[c.state].rank(c.id)),
                     spoke.get(c.id, ""),
                     aside.get(c.id),
+                    delegated[f"card:{c.id}"],
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1365,18 +1370,16 @@ class Cards:
         owner = f"card:{card}"
         with self._lock:
             direct = self._sessions.find(owner=owner, archived=None)
+        first = self._agents.owned(owner)
         spends = [d.Spend(None, "", s.tree_cost_usd) for s in direct]
-        sessions, owners, level = [*direct], [owner], [owner]
-        for depth in range(MAX_DELEGATION_DEPTH):
-            owned = self._agents.owned_by(level)
-            found = [a for o in level for a in owned[o].assignments]
-            if not found:
-                break
-            mine = [s for o in level for s in owned[o].sessions]
-            spends += [d.Spend(depth, a.role, sum(s.tree_cost_usd for s in mine if s.owner == a.key)) for a in found]
+        sessions, owners = [*direct], [owner]
+        spends += [d.Spend(0, a.role, sum(s.tree_cost_usd for s in first.sessions if s.owner == a.key)) for a in first.assignments]
+        sessions += first.sessions
+        owners += [a.key for a in first.assignments]
+        for depth, a, mine in self._pass.delegations({owner: first})[owner]:
+            spends.append(d.Spend(depth, a.role, sum(s.tree_cost_usd for s in mine)))
             sessions += mine
-            level = [a.key for a in found]
-            owners += level
+            owners.append(a.key)
         return _Reach(spends, sessions, owners)
 
     def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
@@ -1514,14 +1517,17 @@ class Cards:
         paused: bool = False,
         spoke: str = "",
         pause: tuple[str, str] | None = None,
+        below: Sequence[SessionView] = (),
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
-        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board)."""
-        active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
-        sub_waiting = sum(s.tree_pending for s in owned)  # sub-sessions with a message waiting
+        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `below`: the sessions of the delegations under its assignments, owned by
+        assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share)."""
+        at_work = [*owned, *below]
+        active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
+        sub_waiting = sum(s.tree_pending for s in at_work)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0

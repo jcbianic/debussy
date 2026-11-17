@@ -23,8 +23,8 @@
   set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
-  removal(key)              what goes with it if it is deleted: its cards and its lanes (`held`, handed by the composition root)
-  delete(key, caller)       the board deleted whole, the Director's: its lanes and cards (`purge`, handed likewise), its sessions archived,
+  removal(key)              what goes with it if it is deleted: its cards (`held`, handed by the composition root)
+  delete(key, caller)       the board deleted whole, the Director's: its cards (`purge`, handed likewise), its sessions archived,
                             its file, its rows; a post's board is refused
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
@@ -38,7 +38,7 @@ and, for the Card brick, which asks its card's board before it writes a state, a
                             Organisation and an agent's page show
   rules(board)              what is its own, its active definition read once from the ledger alone (no file, no session): its name,
                             its routines, what its posts give (`rules.Rules`)
-  cycles(board)             its cycles, read the same way: the module Cycle's judgement, what Card and Lane read as `cycle_for`
+  cycles(board)             its cycles, read the same way: the module Cycle's judgement, what Card reads as `cycle_for`
   repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
                             orchestrators)
   workdir(board)            where its cards' orchestrators work: its clone's folder once there, else the instance's repository
@@ -167,16 +167,16 @@ class Boards:
         chance: Draw = weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
-        held: Callable[[str], tuple[int, int]] = lambda id: (0, 0),
-        purge: Callable[[str], None] = lambda id: None,
+        held: Callable[[str], int] = lambda id: 0,
+        purge: Callable[[str], int] = lambda id: 0,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
-        holds the stage master's post at the final states (default: none); `held`: how many cards and how many lanes a board has, archived
-        ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names neither
+        holds the stage master's post at the final states (default: none); `held`: how many cards a board has, archived
+        ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
         (default: it has none)."""
         self._held, self._purge = held, purge
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
@@ -484,16 +484,15 @@ class Boards:
         return QueueShareView(board=b.id, share=req.value)
 
     def removal(self, key: str) -> Removal:
-        """What goes with the board if it is deleted: its cards and its lanes, archived ones too. Nothing is removed."""
+        """What goes with the board if it is deleted: its cards, archived ones too. Nothing is removed."""
         with self._lock:
             b = self._need(key)
-        cards, lanes = self._held(b.id)
-        return Removal(board=b.id, name=b.name, cards=cards, lanes=lanes)
+        return Removal(board=b.id, name=b.name, cards=self._held(b.id))
 
     def delete(self, key: str, caller: Caller = DIRECTOR) -> Removal:
-        """The board deleted, with its cards and its lanes, their journals, deposits and files, its file and its own rows: the Director's
+        """The board deleted, with its cards, their journals, deposits and files, its file and its own rows: the Director's
         act, and not undone. The sessions of its master, its authors and its cards are stopped if they run and archived, never destroyed;
-        one that cannot be stopped refuses before its own cards go (the lanes, purged first, may already be gone: asking again completes). A post's board (the Instance Master's, a Board Master's of a board
+        one that cannot be stopped refuses before its own cards go. A post's board (the Instance Master's, a Board Master's of a board
         that is there) is the core's, refused; the requests of the board's own Board Master go with it. The file goes after the work and before the board's rows, so that a failure at any step
         is repaired by asking again, and the pass never registers a board that is going."""
         if caller.kind == "session":
@@ -881,7 +880,7 @@ class Boards:
 
     def cycles(self, board: str) -> Cycles:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
-        and Lane as `cycle_for` (ADR 0065, D10), so that they judge a card or a lane without naming Board."""
+        as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
         return cycles(self._active(board)[1])
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:

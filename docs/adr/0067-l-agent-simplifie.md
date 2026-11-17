@@ -24,7 +24,7 @@ et `template`, que les fichiers d'avant écrivaient, sont refusées en disant ce
 l'empreinte de ses instructions et de ses permissions.
 
 **D2. Le type d'un poste se lit à la clé qui le déclare.** `master` (Board Master), un état `master` (Stage Master), `[watch] master`
-(Task Master), un type `orchestrator` (Orchestrateur, ou Lane Master dans `[lanes]`), `[instance] master` (Instance Master) : la clé dit
+(Task Master), un type `orchestrator` (Orchestrateur), `[instance] master` (Instance Master) : la clé dit
 le type, l'agent n'en dit aucun. Le champ `function` de l'agent disparaît, avec le contrôle de concordance (ADR 0042, D4) : un poste
 prend tout agent que l'instance déclare (un fichier, ou le template d'un agent sans fichier, servi alors par l'agent générique). Le
 garde-fou perdu (ne pas mettre un « développeur » à un poste de master) est faible, et le board et la relecture le couvrent. Ce qui
