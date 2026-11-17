@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCurrent, navItems, parentPath, resolveCrumbs, type NavSection } from "./nav.ts";
+import { isCurrent, navItems, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
 
 test("crumbs keep their fixed labels and take a param's value from the route", () => {
   const specs = [{ label: "Sessions", to: "/sessions" }, { param: "name" }];
@@ -45,4 +45,14 @@ test("the sections' entries make one flat list, in the order of the sidebar: wha
   const sections: NavSection[] = [{ id: "boards", label: "Boards", items: [item("a"), item("b")] }, { id: "operation", label: "Opération", items: [item("c")] }];
   assert.deepEqual(navItems(sections).map((i) => i.id), ["a", "b", "c"]);
   assert.deepEqual(navItems([]), []);
+});
+
+test("the header's trail starts from the home, and each step starts with a capital", () => {
+  assert.deepEqual(shapeCrumbs([{ label: "debussy", to: "/boards/debussy" }, { label: "19" }]), [{ label: "Accueil", to: "/", home: true }, { label: "Debussy", to: "/boards/debussy" }, { label: "19" }]);
+  assert.deepEqual(shapeCrumbs([{ label: "Accueil" }]), [{ label: "Accueil" }]);
+  assert.deepEqual(shapeCrumbs([]), []);
+});
+
+test("up from a first-level page leads to the home", () => {
+  assert.equal(parentPath(shapeCrumbs([{ label: "Observabilité" }])), "/");
 });
