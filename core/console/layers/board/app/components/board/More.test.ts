@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import { nextTick } from "vue";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import More from "./More.vue";
+
+const props = (more = {}) => ({ configurable: true, to: "/instance/boards/debussy", ...more });
+const key = (el: Element, k: string) => { el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); return nextTick(); };
+const trigger = (find: (s: string) => Element | null) => find("[data-test=board-more]") as HTMLButtonElement;
+const focused = () => (document.activeElement as HTMLElement | null)?.dataset?.test;
+
+test("the menu is closed until its button is pressed, and says so", async () => {
+  const { find } = await mount(More, props());
+  assert.equal(find("[data-test=board-more-menu]"), null);
+  assert.equal(trigger(find).getAttribute("aria-expanded"), "false");
+  trigger(find).click();
+  await nextTick();
+  assert.equal(trigger(find).getAttribute("aria-expanded"), "true");
+  assert.equal(find("[data-test=board-more-menu]")!.getAttribute("role"), "menu");
+  assert.deepEqual([...find("[data-test=board-more-menu]")!.querySelectorAll("[role=menuitem]")].map((i) => i.textContent!.trim()), ["Modifier", "Configurer"]);
+});
+
+test("Configurer leads to the board's configuration, and a post's board has none", async () => {
+  const { find, set } = await mount(More, props());
+  trigger(find).click();
+  await nextTick();
+  assert.equal(find("[data-test=board-configure]")!.getAttribute("href"), "/instance/boards/debussy");
+  await set({ configurable: false });
+  assert.equal(find("[data-test=board-configure]"), null);
+  assert.ok(find("[data-test=board-edit-open]"));
+});
+
+test("the arrows open it on its first or last item, walk it round, Home and End jump", async () => {
+  const { find } = await mount(More, props());
+  trigger(find).focus();
+  await key(trigger(find), "ArrowDown");
+  await nextTick();
+  assert.equal(focused(), "board-edit-open");
+  await key(document.activeElement!, "ArrowDown");
+  assert.equal(focused(), "board-configure");
+  await key(document.activeElement!, "ArrowDown");
+  assert.equal(focused(), "board-edit-open");   // round
+  await key(document.activeElement!, "ArrowUp");
+  assert.equal(focused(), "board-configure");
+  await key(document.activeElement!, "Home");
+  assert.equal(focused(), "board-edit-open");
+  await key(document.activeElement!, "End");
+  assert.equal(focused(), "board-configure");
+  await key(document.activeElement!, "Escape");
+  trigger(find).focus();
+  await key(trigger(find), "ArrowUp");
+  await nextTick();
+  assert.equal(focused(), "board-configure");
+});
+
+test("Escape closes the menu and gives the focus back to its button", async () => {
+  const { find } = await mount(More, props());
+  trigger(find).click();
+  await nextTick();
+  await nextTick();
+  assert.equal(focused(), "board-edit-open");
+  await key(document.activeElement!, "Escape");
+  assert.equal(find("[data-test=board-more-menu]"), null);
+  assert.equal(focused(), "board-more");
+});
+
+test("Modifier asks the page to edit, and closes the menu", async () => {
+  const { find, emitted } = await mount(More, props());
+  trigger(find).click();
+  await nextTick();
+  (find("[data-test=board-edit-open]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.deepEqual(emitted.edit, [[]]);
+  assert.equal(find("[data-test=board-more-menu]"), null);
+});
+
+test("a press elsewhere closes it", async () => {
+  const { find } = await mount(More, props());
+  trigger(find).click();
+  await nextTick();
+  document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  await nextTick();
+  assert.equal(find("[data-test=board-more-menu]"), null);
+});

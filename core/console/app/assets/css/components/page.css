@@ -24,6 +24,18 @@ html { scroll-padding-top: calc(var(--sk-dock) + 56px + 8px); }
 .page[data-compact] .page-head__main > :not(.page-title, :focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page[data-compact] .page-title { overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .page[data-compact] .page-head__lead { display: inline-block; margin-right: 8px; vertical-align: -2px; color: var(--sk-ink2); }
+/* A header with tools (`tools` slot) has two levels: the title and the actions, then, in `.page-head__below` and full width, the description and the
+   tools. Compact, it keeps its first level only (the page puts what must stay there, `.page-head__compact`, which shows only then); its actions do not
+   scroll sideways, a menu opens out of them. */
+.page-head[data-tools] { row-gap: 10px; }
+.page-head[data-tools] .page-head__actions { gap: 8px; }
+.page-head__below { display: flex; flex: 1 1 100%; flex-direction: column; gap: 10px; min-width: 0; }
+.page-head__tools { padding-top: 10px; border-top: 1px solid var(--sk-line); }
+.page-head .page-head__compact { display: none; }
+.page[data-compact] .page-head[data-tools] .page-head__below { display: none; }
+.page[data-compact] .page-head[data-tools] .page-head__actions { max-width: none; overflow: visible; }
+.page[data-compact] .page-head .page-head__compact { display: inline-flex; }
+.page[data-compact] .page-head[data-tools] .recruit-pills { display: none; }
 @media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }
 .page-title { margin: 0; font: var(--sk-title-weight) var(--sk-title-size)/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); text-transform: var(--sk-title-case); overflow-wrap: anywhere; }
 
