@@ -426,8 +426,9 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (38, 21),
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
-    # + Library, SkillUsage, skill_usage: the libraries of skills an agent installs from and what it did with them (ADR 0066)
-    "agent": (38, 25),
+    # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
+    # their catalogue, and what it did with them, which the gateway answers (ADR 0066)
+    "agent": (42, 25),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (61, 35),

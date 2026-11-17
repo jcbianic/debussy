@@ -669,3 +669,10 @@ class SkillUsage(View):
     calls: int
     last_used: str
     never_used: bool
+
+
+class Installed(View):
+    """The skills installed on an agent after an install or an uninstall, in its file's order; they take effect for the sessions born after."""
+
+    agent: str
+    skills: list[str]
