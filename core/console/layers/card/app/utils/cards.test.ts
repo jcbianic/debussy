@@ -101,6 +101,9 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("demo", [7]))), "demo");   // deposited last
   assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]))), "framing");
   assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("questions", [5], { form: "questionnaire", open: 2 }))), "questions");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("prototype", [4], { form: "prototype" }), shelf("demo", [7], { awaited: true }))), "demo");   // a verdict on the demo, not the framing or the prototype
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("prototype", [4], { form: "prototype" }), shelf("demo", [7]))), "demo");   // a prototype is not asked for once something came after it
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("prototype", [4], { form: "prototype" }))), "prototype");
   assert.equal(cardDefaultTab(groups(shelf("framing", [], { awaited: true }))), "journal");   // nothing deposited yet
   assert.equal(cardDefaultTab([]), "journal");
   assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7]))), "framing");
