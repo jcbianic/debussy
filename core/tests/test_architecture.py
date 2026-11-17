@@ -78,7 +78,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates"},
+    "agent": {"service", "store", "templates", "library", "context"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "lane": {"service", "store"},
@@ -314,7 +314,7 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
 # tests use is listed below, with why: the lists only shrink.
 FOR_TESTS = {
     "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
-    "agent": {"Persona"},  # a role's persona a test declares
+    "agent": {"Persona", "Library"},  # a role's persona a test declares; a library of skills a test plugs a played source into
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
@@ -425,7 +425,10 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (38, 21),
-    "agent": (36, 24),  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5)
+    "agent": (
+        37,
+        24,
+    ),  # + Library: the libraries of skills an agent installs from (ADR 0066), plugged by the CLI and the gateway in the next slices  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5)
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (61, 35),
@@ -441,7 +444,10 @@ INTERFACE = {
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 7),
     "journal": (3, 5),
-    "git": (16, 0),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4)
+    "git": (
+        18,
+        0,
+    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066)
     "cycle": (43, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10)
 }
 

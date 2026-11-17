@@ -8,7 +8,7 @@ field, a field written replacing the one below whole. Every key is known; anothe
     instructions = \"\"\"…\"\"\"                  # what the agent is: added to Claude Code's system prompt
     brief = \"\"\"…\"\"\"                         # what its session is told first, before the data its birth brings (ADR 0032, D7 bis)
     template = "hr@2"                        # the template this file was pulled from, and its version: a note, it makes no version
-    skills = ["tdd", "pr"]                   # the skills loaded when its session starts
+    skills = ["tdd", "pr"]                   # the skills installed on it, from the instance's libraries: its session has these and no other (ADR 0066)
     allowed_tools = ["Bash(debussy *)", "Read"]   # the only tools it has (unwritten: all)
     disallowed_tools = ["WebFetch"]          # the tools it never has
     model = "opus"
