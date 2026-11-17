@@ -3006,8 +3006,8 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const far = await flips();
   assert.equal(far.n, 1);
   assert.ok(far.compact);
-  assert.equal(far.top, 68);   // docked where the rail docks
-  assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
+  assert.equal(far.top, 52);   // docked to the shell's bar, no gap
+  assert.equal(far.head, 56, `the compact header is ${far.head} px tall: --sk-head-h (topbar.css) says 56`);
   // Stopped just past the threshold (3 px past the scroll at which the sentinel leaves), on that long page, for as long as a reader may stop: the
   // browser's scroll anchoring must not bring the sentinel back as the header shortens (a drift of a few px is allowed, a flip is not).
   await atTop();

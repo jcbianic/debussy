@@ -13,12 +13,21 @@
 .page__sentinel { height: 1px; margin-bottom: -1px; pointer-events: none; }
 /* The header keeps under the shell's bar, on an opaque ground (`--sk-docked`: a skin of glass would let what scrolls show through). Past
    the sentinel (AppPage: `data-compact`) it is compact: the title on one line with its lead, the meta out of sight but still read by a
-   screen reader, the actions kept on that line. A focus or a scroll to an element clears the bar and the compact header (`scroll-padding-top`,
-   56 px being its height, about). The rail sits in the next column, so it does not depend on the header's height. */
-html { scroll-padding-top: calc(var(--sk-dock) + 56px + 8px); }
+   screen reader, the actions kept on that line. A focus or a scroll to an element clears the bar and the compact header (`scroll-padding-top`:
+   `--sk-dock-compact`, topbar.css). The rail sits in the next column, so it does not depend on the header's height.
+   Compact, the header docks to the bar with no gap: at `--sk-bar-h`, across the whole column (it bleeds over the page's side padding, `--sk-bleed-l`
+   and `--sk-bleed-r`; not over the rail's side, where the gutter between them stays), square, a rule under it instead of a shadow, `--sk-head-h` tall.
+   A second header of any page sticks under it by wearing `.page-dock` (below): it needs nothing else. */
+html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
+.page { --sk-bleed-l: 28px; --sk-bleed-r: 28px; }
+.page[data-rail] { --sk-bleed-r: 0px; }
 .page .page-head { position: sticky; top: var(--sk-dock); z-index: 10; margin: 0 0 20px; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); transition: padding .18s cubic-bezier(.2, .8, .2, 1), margin .18s cubic-bezier(.2, .8, .2, 1); }
 .page-head__lead { display: none; }
-.page[data-compact] .page-head { flex-wrap: nowrap; align-items: center; padding-block: 6px; margin-bottom: 12px; }
+.page[data-compact] .page-head { top: var(--sk-bar-h); flex-wrap: nowrap; align-items: center; box-sizing: border-box; min-height: var(--sk-head-h); margin: 0 calc(-1 * var(--sk-bleed-r)) 12px calc(-1 * var(--sk-bleed-l)); padding: 6px max(var(--sk-bleed-r), 16px) 6px var(--sk-bleed-l); border-width: 0 0 var(--sk-stroke); border-radius: 0; box-shadow: none; }
+/* A second header that sticks under the compact one, on any page: `class="page-dock"` on an element of the page's content. It docks at `--sk-dock-compact`,
+   on the opaque ground, and, the page compact, bleeds over the page's side padding like the header (what it stacks under it uses `--sk-dock-compact` plus its own height). */
+.page-dock { position: sticky; top: var(--sk-dock-compact); z-index: 9; background: var(--sk-docked); }
+.page[data-compact] .page-dock { margin-inline: calc(-1 * var(--sk-bleed-l)) calc(-1 * var(--sk-bleed-r)); padding-inline: var(--sk-bleed-l) var(--sk-bleed-r); }
 .page[data-compact] .page-head__main { flex-basis: 0; }
 .page[data-compact] .page-head__actions { flex-wrap: nowrap; max-width: 70%; overflow-x: auto; scrollbar-width: none; }
 .page[data-compact] .page-head__main > :not(.page-title, :focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
