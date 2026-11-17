@@ -272,7 +272,7 @@ class World:
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         files = BoardFiles(self.folder)
-        for verb in ("read", "write", "ids"):
+        for verb in ("read", "write", "ids", "delete"):
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
         self.boards = Boards(
             ledger,
@@ -285,6 +285,8 @@ class World:
             clones_at=self.folder.parent / "runtime" / "clones",
             chance=lambda ids, weights: self.chance(ids, weights),
             groups=lambda: self.groups,
+            held=lambda id: self.cards.held(id),
+            purge=lambda id: self.cards.purge(id),
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -373,7 +375,13 @@ class World:
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
-            s, self.sessions, self.assignments, self.runtime_for(s), queue_held=lambda: self.queue.held(), extensions=extensions
+            s,
+            self.sessions,
+            self.assignments,
+            self.runtime_for(s),
+            boards=self.boards,
+            queue_held=lambda: self.queue.held(),
+            extensions=extensions,
         )
 
     def runtime_for(self, settings):

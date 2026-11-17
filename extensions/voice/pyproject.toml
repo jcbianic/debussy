@@ -1,9 +1,13 @@
 [project]
 name = "debussy-voice"
-version = "0.2.0.dev4"
-description = "Debussy's voice extension: dictation, a local whisper (faster-whisper) behind a route of the gateway."
+version = "0.2.0.dev5"
+description = "Debussy's voice extension: dictation, a local whisper (faster-whisper, the `local` extra) or the browser's own recognition."
 requires-python = ">=3.14"
-dependencies = ["debussy", "faster-whisper>=1.2,<2"]
+dependencies = ["debussy"]
+
+[project.optional-dependencies]
+# The local engine: debussy-voice[local]. Without it the extension still runs; its `local` engine says "no-engine", the browser one works.
+local = ["faster-whisper>=1.2,<2"]
 
 [project.entry-points."debussy.extensions"]
 voice = "debussy_voice:wire"

@@ -70,3 +70,41 @@ test("the head always asks for the master's panel, even when its agent's file do
   assert.deepEqual(emitted.open, [["board-master"]]);
   assert.equal(findAll("[data-test=board-recruit-page]").length, 1);
 });
+
+const option = (agent: string, posts: string[] = ["Board Master"]) => ({ agent, agent_name: agent.toUpperCase(), function: "stage-master", function_name: "Stage Master", posts, has_face: false });
+
+test("the + beside the title asks to open the list, which shows each agent's name and function, and says so when none is left", async () => {
+  const { find, findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: false });
+  assert.equal(find("[data-test=board-recruit-pick]"), null);
+  (find("[data-test=board-recruit-add]") as HTMLElement).click();
+  assert.equal(emitted.toggle?.length, 1);
+  const open = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [option("farrenc"), option("chopin", ["A", "B"])] });
+  const rows = open.findAll("[data-test=board-recruit-option]");
+  assert.match(rows[0]!.textContent!, /FARRENC\s*Stage Master$/);
+  assert.match(rows[1]!.textContent!, /CHOPIN\s*Stage Master · 2 postes/);
+  assert.equal(findAll("[data-test=board-recruit-none]").length, 0);
+  const none = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [] });
+  assert.ok(none.find("[data-test=board-recruit-none]"));
+});
+
+test("choosing an agent emits it; for several posts a second step lists them, asks which, and goes back", async () => {
+  const many = option("chopin", ["Stage Master A", "Stage Master B"]);
+  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [many] });
+  (findAll("[data-test=board-recruit-option]")[0] as HTMLElement).click();
+  assert.deepEqual(emitted.choose, [[many]]);
+  const second = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [many], step: many });
+  assert.equal(second.findAll("[data-test=board-recruit-option]").length, 0);
+  const posts = second.findAll("[data-test=board-recruit-post]");
+  assert.deepEqual(posts.map((p) => p.textContent!.trim()), ["Stage Master A", "Stage Master B"]);
+  (posts[1] as HTMLElement).click();
+  assert.deepEqual(second.emitted.recruit, [[many, "Stage Master B"]]);
+  (second.find("[data-test=board-recruit-back]") as HTMLElement).click();
+  assert.equal(second.emitted.back?.length, 1);
+});
+
+test("a refusal is shown in the list, and the recruit just added is marked", async () => {
+  const { find } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [option("a")], failure: "déjà recruté" });
+  assert.equal(find("[data-test=board-recruit-failure]")!.textContent!.trim(), "déjà recruté");
+  const marked = await mount(Recruits, { recruits: [recruit("ravel"), recruit("satie")], head: "ravel", added: "satie" });
+  assert.equal(marked.findAll("[data-test=board-recruit]")[1]!.getAttribute("data-new"), "true");
+});

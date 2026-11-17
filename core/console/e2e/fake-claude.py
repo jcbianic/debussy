@@ -67,5 +67,5 @@ time.sleep(6 if "[lent]" in prompt else 1.5)
 emit({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.42,
       "resetsAt": time.time() + 3 * 86400, "unifiedWindows": {"five_hour": {"utilization": 0.12, "resetsAt": time.time() + 3600, "status": "allowed"},
       "seven_day": {"utilization": 0.42, "resetsAt": time.time() + 3 * 86400, "status": "allowed"}}}})
-emit({"type": "result", "total_cost_usd": 0.03, "num_turns": 1, "is_error": False, "result": "Réponse à : " + prompt[:60],
+emit({"type": "result", "total_cost_usd": 0.03, "num_turns": 1, "is_error": False, "result": "Réponse à : " + prompt.split("---\n\n")[-1][:60],
       "modelUsage": {"claude-opus-5-5": {"contextWindow": 200000}}})

@@ -27,6 +27,13 @@ Three acts, one read:
                                 offers; refused with no pin, or up to date). The Director's act alone (ADR 0015 D7): refused to every
                                 session, the instance's too
 
+    upkeep.reload()             what Debussy can take up without a restart, done now and said: the boards' folder read into the ledger
+                                (`Boards.sync`, which the engine's pass does every few seconds), the agents' files read again (each
+                                one's state against what Debussy has: valid, invalid with why, new, changed), the boards whose file or
+                                active definition does not read (reported, nothing broken: an invalid definition never replaces the
+                                active one), the `[instance]` fields that apply at once (`HOT`: name, version, icon) applied, and what still needs a
+                                restart (`debussy.toml`: `changes`)
+
 How the cycle goes, and the files it is made of, is the runtime's.
 
 The instance's sessions are the sessions not archived whose role is `instance`, its subjects': the right to restart goes with the role. They may edit
@@ -37,13 +44,14 @@ from __future__ import annotations
 import random
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfilled
-from debussy.board import POSTE_INSTANCE, read_post
+from debussy.board import POSTE_INSTANCE, Boards, Synced, read_post
 from debussy.cycle import Post
-from debussy.instance.attention import Attention, Change, changes
+from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
@@ -73,6 +81,34 @@ class UpkeepState(View):
         ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
     )
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
+
+
+class ReloadedAgent(View):
+    """An agent's file read again: `valid` (the version Debussy has), `invalid` (`why`: the agent is then bare), `new` (declared, no
+    assignment was born of it yet), `changed` (its file is no longer the version of its latest assignment: the next assignment is born
+    of the new one)."""
+
+    id: str
+    state: Literal["valid", "invalid", "new", "changed"]
+    why: str = ""
+
+
+class ReloadedBoard(View):
+    """A board that did not come up clean: its `file` does not read (`invalid`: it stays on its active definition), its active definition
+    no longer reads (`unreadable`), or a file of the folder is no board yet (`unloaded`)."""
+
+    id: str
+    state: Literal["invalid", "unreadable", "unloaded"]
+    why: str
+
+
+class Reloaded(View):
+    synced: Synced = Field(default_factory=Synced)  # the boards registered, adopted, and the reliefs made, by this reload
+    boards: list[ReloadedBoard] = Field(default_factory=list)
+    agents: list[ReloadedAgent] = Field(default_factory=list)
+    problem: str = ""  # why `debussy.toml` does not read: the running definition stays
+    applied: list[Change] = Field(default_factory=list)  # what `debussy.toml` said that this reload applied at once (`HOT`)
+    restart: list[Change] = Field(default_factory=list)  # what `debussy.toml` says that only a restart applies
 
 
 def title(i: Instance, text: str, topic: str = "") -> str:
@@ -123,6 +159,7 @@ class Upkeep:
         runtime: Runtime,
         folder: Path,
         *,
+        boards: Boards | None = None,
         paused: Callable[[], bool] = lambda: False,
         queue_held: Callable[[], str] = lambda: "",
         chance: Callable[[Sequence[str], Sequence[int]], str] = lambda ids, weights: random.choices(ids, weights)[0],
@@ -130,7 +167,7 @@ class Upkeep:
         """`runtime`: the Debussy that runs here, asked to restart and to update; `folder`: its folder, where the instance's state is
         kept; `chance`: how the Instance Master's post draws the agent of an assignment (default: at weighted random)."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
-        self._folder, self._chance, self._queue_held = folder, chance, queue_held
+        self._folder, self._chance, self._queue_held, self._boards = folder, chance, queue_held, boards
 
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
@@ -152,6 +189,20 @@ class Upkeep:
         except DomainError as e:
             return st.model_copy(update={"problem": str(e)})
         return st.model_copy(update={"defined": defined, "changed": defined != self._instance, "changes": changes(self._instance, defined)})
+
+    def reload(self) -> Reloaded:
+        """What a restart is not needed for, done and said (see the module's docstring). Nothing is written but what the engine's pass would
+        write: the boards' sync; an agent's file is only read."""
+        done = Reloaded()
+        if self._boards is not None:
+            done = done.model_copy(update={"synced": self._boards.sync(), "boards": self._unclean()})
+        state = self.state()
+        applied = [c for c in state.changes if c.field in HOT]
+        if applied and state.defined is not None and self._instance is not None:
+            for c in applied:  # the one `Instance` the bricks hold: a file that does not read never gets here, and replaces nothing
+                setattr(self._instance, c.field, getattr(state.defined, c.field))
+        restart = [c for c in state.changes if c.field not in HOT]
+        return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "applied": applied, "restart": restart})
 
     def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "") -> Told:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
@@ -222,6 +273,31 @@ class Upkeep:
         ]
 
     # ------------------------------------------------------------------------------------------------------------------ internals
+
+    def _unclean(self) -> list[ReloadedBoard]:
+        """The boards whose file does not read, or whose active definition no longer does, and the files that are no board yet."""
+        assert self._boards is not None
+        listing = self._boards.list()
+        found = [ReloadedBoard(id=u.id, state="unloaded", why=u.problem) for u in listing.unloaded]
+        for b in listing.boards:
+            if b.problem:
+                found.append(ReloadedBoard(id=b.id, state="unreadable", why=b.problem))
+            elif (f := self._boards.file(b.id)).status == "invalid":
+                found.append(ReloadedBoard(id=b.id, state="invalid", why=f.problem))
+        return found
+
+    def _reread(self) -> list[ReloadedAgent]:
+        """Each agent the instance's files declare, read again: a file that does not read, one nothing was born of, one that is no longer
+        the version of the latest assignment."""
+        found: list[ReloadedAgent] = []
+        for a in self._agents.agents().agents:
+            if a.error:
+                found.append(ReloadedAgent(id=a.id, state="invalid", why=a.error))
+            elif "instance" in a.declared_by:
+                versions = self._agents.agent(a.id).versions
+                state: Literal["valid", "new", "changed"] = "new" if not versions else "valid" if versions[0].declared else "changed"
+                found.append(ReloadedAgent(id=a.id, state=state))
+        return found
 
     def _defined(self, folder: Path) -> Instance:
         """The definition as its file says it now, its Instance Master's post and its archivist read and checked; INVALID when one does not."""

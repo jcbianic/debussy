@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardRecruit, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitable, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -13,6 +13,10 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   detail: (id: string) => gateway<BoardDetail>(at(id)),
   /** Its file beside its active definition: a read of the folder, done when it is shown, not on every tick. */
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
+  /** What goes with the board if it is deleted (its cards, archived ones too): read when the confirmation opens. */
+  removal: (id: string) => gateway<BoardRemoval>(`${at(id)}/removal`),
+  /** The board deleted, with its cards, file and rows; answers what went. Not undone. */
+  remove: (id: string) => gateway<BoardRemoval>(at(id), { method: "DELETE" }),
   /** A board initiated: its Board Master is born in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
   /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */
@@ -33,6 +37,10 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   masterTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
   /** The agents that hold a post of the board, its head first: their files are read, so it is read once, never polled. */
   recruits: (id: string) => gateway<BoardRecruit[]>(`${at(id)}/recruits`),
+  /** The agents the board could recruit, each with the posts of its function: read when the Director opens the list. */
+  recruitable: (id: string) => gateway<BoardRecruitable[]>(`${at(id)}/recruitable`),
+  /** An agent added to a post of the board's file (`post` may be empty when only one fits): the board's file is edited. */
+  recruitInto: (id: string, agent: string, post: string) => gateway<BoardView>(`${at(id)}/recruits`, { method: "POST", body: { agent, post } }),
   /** A recruit as the Agent brick reads it, with its conversations: read when its panel is opened. */
   recruit: (agent: string) => gateway<BoardRecruitAgent>(`/api/agents/${encodeURIComponent(agent)}`),
   /** A message from the Director to a recruit, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */

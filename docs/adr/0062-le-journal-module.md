@@ -102,6 +102,12 @@ places, ajoutées après les dernières, dans l'ordre de son journal (propriéta
 une place de `board_journal` par son numéro (il n'a pas de colonne `data`, donc ni `to` ni `artifact` ; Board ne replie que les journaux
 des cartes).
 
+**Amendement (2026-11-16, carte 15, suppression d'un board).** « Jamais retirée » vaut tant que le propriétaire existe. Quand un
+propriétaire est supprimé (les cartes d'un board qu'on supprime), son journal part avec lui : `Journal.purge(owners)`, dans la transaction
+de la suppression, et rien d'autre. Le déclencheur `journal_never_removed` reste, mais ne refuse plus la suppression d'un propriétaire que
+`journal_purged` annonce (`journal.SCHEMA_V2`) : une rangée posée et reprise dans la même transaction, la table est vide hors d'une purge.
+Un propriétaire garde ses lignes et ne peut en retirer une seule ; seul son départ les emporte, toutes.
+
 ## Ce que deviennent les ADR touchés
 
 - **ADR 0060, option écartée « un journal générique avec une table de propriétaires »** : c'est cette carte. Elle ne renumérote pas le

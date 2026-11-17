@@ -4,8 +4,9 @@ through a file of its state that `debussy start` watches."""
 import pytest
 
 from debussy import instance, runtime
+from debussy.agent import AssignmentTell, Birth
 from debussy.instance.upkeep import MASTER, ROLE, VERIFY, VERIFY_TOPIC, Upkeep, brief
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
@@ -30,7 +31,7 @@ def upkept(world, folder, tmp_path, clock=None, **kw):
     `tmp_path/state`."""
     s = Settings(home=tmp_path / "debussy", runtime=tmp_path / "state", instance=read(folder))
     here = runtime.wire(world.ledger, s, **({"clock": clock} if clock else {}))
-    return Upkeep(world.sessions, world.assignments, s.instance, here, s.runtime, **kw)
+    return Upkeep(world.sessions, world.assignments, s.instance, here, s.runtime, boards=world.boards, **kw)
 
 
 def prompts(world):
@@ -309,3 +310,49 @@ def test_an_archivist_must_be_of_the_function_stage_master_as_the_post_it_holds_
     assert "archive.agent : l'agent 'nadia' n'est pas de la fonction stage-master (la sienne : aucune)" in kept.state().problem
     (world.folder.parent / "agents" / "nadia.toml").write_text('function = "stage-master"\n')
     assert kept.state().problem == ""
+
+
+TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
+
+
+def test_a_reload_syncs_the_boards_says_which_do_not_read_and_never_replaces_the_active_definition(world, kept):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO)
+    (world.folder / "casse.toml").write_text("[board]\n")
+    first = kept.reload()
+    assert "deux" in first.synced.registered and [(b.id, b.state) for b in first.boards] == [("casse", "unloaded")]
+    (world.folder / "deux.toml").write_text("[board]\nname = 'cassé'\n")
+    again = kept.reload()
+    assert again.synced.adopted == [] and world.boards.get("deux").board.name == "Deux"  # the active definition stays
+    assert {(b.id, b.state) for b in again.boards} == {("casse", "unloaded"), ("deux", "invalid")}
+    (world.folder / "deux.toml").write_text(TWO.replace("Deux", "Deux bis"))
+    assert kept.reload().synced.adopted == ["deux"] and world.boards.get("deux").board.name == "Deux bis"
+
+
+def test_a_reload_reads_the_agents_files_again_and_says_new_changed_valid_or_invalid(world, kept):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "lead.toml").write_text('instructions = "one"\n')
+    (agents / "broken.toml").write_text("instructions = [\n")
+    states = {a.id: a for a in kept.reload().agents}
+    assert (states["lead"].state, states["broken"].state) == ("new", "invalid") and states["broken"].why
+    world.assignments.tell(AssignmentTell(name="a-1", text="x", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
+    assert {a.id: a.state for a in kept.reload().agents}["lead"] == "valid"
+    (agents / "lead.toml").write_text('instructions = "two"\n')
+    assert {a.id: a.state for a in kept.reload().agents}["lead"] == "changed"
+
+
+def test_a_reload_says_what_only_a_restart_applies_and_when_the_definition_does_not_read(kept, tmp_path):
+    assert kept.reload().restart == [] and kept.reload().problem == ""
+    (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II"))
+    r = kept.reload()
+    assert [(c.field, c.defined) for c in r.applied] == [("name", "Démo II")] and r.restart == []
+    assert kept.state().changed is False and kept.reload().applied == []  # the running definition now says it
+    (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II").replace('"0.1.0"', '"0.2.0"'))
+    assert [c.field for c in kept.reload().applied] == ["version"]
+    (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II").replace('"0.1.0"', '"0.2.0"').replace("acme/app", "acme/autre"))
+    r = kept.reload()  # `product` is captured by the boards when wired: only a restart applies it
+    assert r.applied == [] and [c.field for c in r.restart] == ["product"]
+    (tmp_path / "demo" / FILE).write_text(TOML.replace('"0.1.0"', '"un"'))
+    r = kept.reload()
+    assert "BAD_INSTANCE" in r.problem and r.restart == []

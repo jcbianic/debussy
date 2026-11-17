@@ -175,3 +175,74 @@ test("a missing engine is told and offers nothing to start", async () => {
   assert.deepEqual([d.state.value, mic.opened], ["no-engine", 0]);
   await unmount();
 });
+
+/** The browser's recognition: counts its starts and stops, and lets a test say what it heard or how it failed. */
+function recognition(o: { supported?: boolean } = {}) {
+  const r = {
+    locales: [] as string[], stopped: 0, cancelled: 0, on: undefined as undefined | Parameters<import("../utils/voiceSpeech.ts").VoiceSpeech["start"]>[1],
+    supported: () => o.supported ?? true,
+    start(locale: string, on: NonNullable<typeof r.on>) {
+      r.locales.push(locale); r.on = on; queueMicrotask(() => on.started());
+      return { stop: () => { r.stopped++; on.end(); }, cancel: () => { r.cancelled++; } };
+    },
+  };
+  return r;
+}
+
+async function browsing(o: { value?: string; speech?: ReturnType<typeof recognition>; engine?: string; language?: string; mic?: ReturnType<typeof microphone> } = {}) {
+  gateway.on("GET /api/voice/status", { state: "ready", language: o.language ?? "fr", model: "small", engine: o.engine ?? "browser" });
+  gateway.on("GET /api/limits", { session: {}, board: {}, extensions: { voice: { audio_seconds: 120, audio_bytes: 3844096 } } });
+  const field = shallowRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const mic = o.mic ?? microphone(), speech = o.speech ?? recognition();
+  const host = await mountComposable(() => useDictation(field, mic, speech));
+  const el = input(o.value);
+  return { ...host, field, mic, speech, el, d: host.result, focus: async () => { field.value = el; await settle(); } };
+}
+
+test("the browser engine listens in the field's language, writes each phrase at the caret, and sends nothing to the server", async () => {
+  const { d, speech, mic, el, focus, unmount } = await browsing({ value: "Salut" });
+  await focus(); d.toggle(); await settle();
+  assert.equal(d.state.value, "listening");
+  assert.deepEqual(speech.locales, ["fr-FR"]);
+  speech.on!.text("bonjour"); speech.on!.text("à tous");
+  assert.equal(el.value, "Salut bonjour à tous");
+  d.toggle(); await settle();
+  assert.deepEqual([d.state.value, speech.stopped, mic.opened], ["ready", 1, 0]);
+  assert.deepEqual(gateway.to("POST /api/voice/transcriptions"), []);
+  await unmount();
+});
+
+test("the browser engine's silence and its refusals are said, and a refused microphone is tried again", async () => {
+  const { d, speech, focus, unmount } = await browsing();
+  await focus(); d.toggle(); await settle();
+  speech.on!.error("no-speech"); speech.on!.end();
+  assert.deepEqual([d.state.value, d.message.value], ["failed", "Aucune parole reconnue."]);
+  d.toggle(); await settle();
+  speech.on!.error("not-allowed"); speech.on!.end();
+  assert.equal(d.state.value, "denied");
+  d.toggle(); await settle();
+  assert.equal(d.state.value, "listening");
+  await unmount();
+});
+
+test("the field losing the focus drops the browser's listening", async () => {
+  const { d, speech, field, focus, unmount } = await browsing();
+  await focus(); d.toggle(); await settle();
+  field.value = null; await settle();
+  assert.deepEqual([d.state.value, speech.cancelled], ["ready", 1]);
+  await unmount();
+});
+
+test("the browser engine on a browser that cannot recognise speech says so and offers no microphone", async () => {
+  const { d, unmount } = await browsing({ speech: recognition({ supported: false }) });
+  await settle();
+  assert.equal(d.state.value, "unsupported");
+  await unmount();
+});
+
+test("the local engine stays the one used when the status says so, even where the browser could recognise speech", async () => {
+  const { d, speech, mic, focus, unmount } = await browsing({ engine: "local" });
+  await focus(); d.toggle(); await settle();
+  assert.deepEqual([mic.opened, speech.locales], [1, []]);
+  await unmount();
+});

@@ -38,6 +38,9 @@ export type InstanceShortcuts = Schemas["Shortcuts"];
 /** A command of the console as a session of the instance is told it, to edit the shortcuts. */
 export type InstanceConsoleCommand = Schemas["ConsoleCommand"];
 
+/** An extension the instance declares, and how it loaded at start (ADR 0057): `loaded`, `off`, `absent` or `failed`, and why. */
+export type InstanceExtension = Schemas["Extension"];
+
 /** How the Director is shown in a conversation: their name, and whether they have an image (GET /api/director/avatar). */
 export type DirectorPersona = Schemas["Persona"];
 
@@ -294,4 +297,44 @@ export function masterText(sessions: readonly InstanceSession[]): string {
   const { running, pending } = masterWork(sessions);
   const parts = [running ? `${running} en cours` : "", pending ? `${pending} en attente` : ""].filter(Boolean);
   return parts.length ? parts.join(" · ") : "au repos";
+}
+
+/** The Extensions page, at the sidebar's foot beside the Instance: the extensions the instance declares, and the conversation with its agent. */
+export const EXTENSIONS_NAV: NavItem = { id: "extensions", to: "/extensions", match: "/extensions", label: "Extensions", icon: "i-lucide-puzzle", keys: ["g x"] };
+
+const EXTENSION_STATES: Record<InstanceExtension["state"], { label: string; tone: Tone }> = {
+  loaded: { label: "chargée", tone: "ok" },
+  off: { label: "éteinte", tone: "neutral" },
+  absent: { label: "absente", tone: "warn" },
+  failed: { label: "en faute", tone: "bad" },
+};
+
+/** How an extension's state is said, and its tone. */
+export const extensionState = (e: Pick<InstanceExtension, "state">) => EXTENSION_STATES[e.state];
+
+/** What an extension's card says it is: where it stands, and, when it is not loaded as declared, why. */
+export function extensionWhy(e: InstanceExtension): string {
+  if (e.why) return e.why;
+  return e.state === "off" ? "Éteinte dans debussy.toml (enabled = false)." : "";
+}
+
+/** The suggestions of a conversation, by the state of the extension it is about (a question the Director may put as it is). */
+export function extensionSuggestions(e: InstanceExtension | null): string[] {
+  if (!e) return ["Quelles extensions existent ?", "Installer une extension"];
+  if (e.state === "loaded") return ["Éteins-la", "Que fait-elle ?"];
+  if (e.state === "off") return ["Active-la", "Que fait-elle ?"];
+  return ["Pourquoi est-elle dans cet état ?", "Répare-la"];
+}
+
+/** What the extensions are, in a line: how many, and how many are loaded. */
+export function instanceExtensionsSaid(es: readonly InstanceExtension[]): string {
+  if (!es.length) return "aucune déclarée";
+  const loaded = es.filter((e) => e.state === "loaded").length;
+  return `${es.length} déclarée${es.length > 1 ? "s" : ""} · ${loaded} chargée${loaded > 1 ? "s" : ""}`;
+}
+
+/** What a restart would apply, said for the Extensions page's banner (what the domain counts as changed since the start); "" when nothing waits for it. */
+export function instanceExtensionsRestart(u: Pick<Upkeep, "changed" | "changes"> | null | undefined): string {
+  if (!u?.changed) return "";
+  return u.changes.map((c) => `${c.field} : ${c.running ?? "—"} → ${c.defined ?? "—"}`).join(" · ") || "les changements de debussy.toml";
 }

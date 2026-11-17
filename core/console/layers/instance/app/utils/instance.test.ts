@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
+  EXTENSIONS_NAV, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
   INSTANCE_MASTER_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -294,4 +295,30 @@ test("the Instance Master's entry goes to the instance's sessions, names its com
     assert.equal(isCurrent(INSTANCE_MASTER_NAV, path), false, path);   // a path never has a fragment
     assert.equal(isCurrent({ match: "/instance" }, path), true, path);
   }
+});
+
+test("an extension's state is said, with a tone, and its cause when it is not loaded as declared", () => {
+  assert.deepEqual(extensionState({ state: "loaded" }), { label: "chargée", tone: "ok" });
+  assert.deepEqual(["off", "absent", "failed"].map((state) => extensionState({ state: state as "off" }).label), ["éteinte", "absente", "en faute"]);
+  assert.equal(extensionWhy({ name: "a", state: "failed", why: "ne se charge pas : boom" }), "ne se charge pas : boom");
+  assert.match(extensionWhy({ name: "a", state: "off", why: "" }), /enabled = false/);
+  assert.equal(extensionWhy({ name: "a", state: "loaded", why: "" }), "");
+  assert.deepEqual(extensionSuggestions({ name: "a", state: "loaded", why: "" }), ["Éteins-la", "Que fait-elle ?"]);
+  assert.equal(extensionSuggestions({ name: "a", state: "off", why: "" })[0], "Active-la");
+  assert.equal(extensionSuggestions({ name: "a", state: "absent", why: "x" })[0], "Pourquoi est-elle dans cet état ?");
+  assert.equal(extensionSuggestions(null)[1], "Installer une extension");
+});
+
+test("the extensions are counted in a line, and a restart is announced only when the file differs from what runs", () => {
+  assert.equal(instanceExtensionsSaid([]), "aucune déclarée");
+  assert.equal(instanceExtensionsSaid([{ name: "a", state: "loaded", why: "" }, { name: "b", state: "off", why: "" }]), "2 déclarées · 1 chargée");
+  assert.equal(instanceExtensionsRestart(null), "");
+  assert.equal(instanceExtensionsRestart({ changed: false, changes: [] }), "");
+  assert.equal(instanceExtensionsRestart({ changed: true, changes: [{ field: "extensions", running: "a", defined: "a (éteinte)" }] }), "extensions : a → a (éteinte)");
+  assert.equal(instanceExtensionsRestart({ changed: true, changes: [] }), "les changements de debussy.toml");
+});
+
+test("the Extensions entry is the current page on its path, not the Instance's", () => {
+  assert.equal(isCurrent(EXTENSIONS_NAV, "/extensions"), true);
+  assert.equal(isCurrent(EXTENSIONS_NAV, "/instance"), false);
 });

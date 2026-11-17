@@ -16,7 +16,7 @@ export function useInstanceUpkeep() {
     const back = next?.phase === "back" && transition.value?.phase !== "back";
     transition.value = next;
     if (u) upkeep.value = keepSame(upkeep.value, u);   // the same answer draws nothing again
-    if (back) await refreshNuxtData(["instance", "instance-update"]);
+    if (back) await refreshNuxtData(["instance", "instance-update", "instance-extensions"]);
   }
   usePolling(poll, { key: "instance-upkeep" });   // the header's master reads it too: one timer for both
 

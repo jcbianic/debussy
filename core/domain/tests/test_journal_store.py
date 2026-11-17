@@ -50,11 +50,33 @@ def test_a_line_is_written_only_in_its_owners_transaction(ledger):
 
 def test_a_line_is_never_rewritten_nor_removed(ledger):
     [e] = written(ledger, Entry("ticket:12", AT, DIRECTOR, "opened", "Le tri"))
-    assert {v for v in vars(Journal) if not v.startswith("_")} == {"write", "of", "of_each", "last", "lines"}  # no verb for it
-    for sql in ("UPDATE journal SET text = 'autre' WHERE id = ?", "DELETE FROM journal WHERE id = ?"):  # and the ledger refuses it
+    for sql in ("UPDATE journal SET text = 'autre' WHERE id = ?", "DELETE FROM journal WHERE id = ?"):  # the ledger refuses it
         with pytest.raises(sqlite3.IntegrityError, match="never"), ledger.lock, ledger.transaction():
             ledger.db.execute(sql, (e.id,))
     assert Journal(ledger).of("ticket:12") == [e]
+
+
+def test_the_journal_of_an_owner_that_goes_goes_whole_and_no_other(ledger):
+    written(
+        ledger, Entry("ticket:12", AT, DIRECTOR, "opened"), Entry("ticket:13", AT, DIRECTOR, "opened"), Entry("ticket:12", AT, BOT, "x")
+    )
+    with ledger.lock, ledger.transaction():
+        assert Journal(ledger).purge(["ticket:12"]) == 2
+    assert Journal(ledger).of("ticket:12") == [] and [e.kind for e in Journal(ledger).of("ticket:13")] == ["opened"]
+    [again] = written(ledger, Entry("ticket:13", AT, DIRECTOR, "y"))
+    assert again.id is not None and again.id > 3  # a place is never given twice, a purged one included
+    with pytest.raises(sqlite3.IntegrityError, match="never"), ledger.lock, ledger.transaction():  # nothing else may remove a line
+        ledger.db.execute("DELETE FROM journal WHERE id = ?", (again.id,))
+
+
+def test_a_journal_is_purged_in_its_owners_transaction_alone(ledger):
+    written(ledger, Entry("ticket:12", AT, DIRECTOR, "opened"))
+    with pytest.raises(RuntimeError, match="transaction"):
+        Journal(ledger).purge(["ticket:12"])
+    with pytest.raises(ZeroDivisionError), ledger.lock, ledger.transaction():
+        Journal(ledger).purge(["ticket:12"])
+        _ = 1 / 0
+    assert len(Journal(ledger).of("ticket:12")) == 1  # rolled back with the rest
 
 
 def test_each_owners_lines_are_read_at_once_of_some_kinds_and_the_last_of_them(ledger):

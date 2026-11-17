@@ -54,6 +54,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
                               description = "…"   (ce qu'il doit contenir, 600 caractères au plus)
                               interactive = "optional"   (never, optional ou always : son dépôt suspend le verdict jusqu'à la réponse)
+                              skill = "demo"   (la recette : le skill de l'agent qui sait produire et déposer cet artefact)
                               axes = { device = ["…"] }, default = { device = "…" }   (avec form = "captures" : les axes d'une capture, et la config de référence)
                               optional = true   (facultatif : la carte ne le montre qu'après son premier dépôt ; rien ne peut l'exiger)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]

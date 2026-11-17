@@ -31,6 +31,10 @@
     debussy board designate --id ID [--path PATH] [--repository RID] [--json]
         the path of the clone of the board's repository (--repository: its id in the board; default: the default one) on this machine,
         absolute; without --path, none: Debussy's, in the instance's runtime
+    debussy board delete --id ID [--yes] [--json]
+        the board deleted whole: its cards (journals, deposits and files with them), its file, its settings; its sessions are
+        archived, never destroyed. Not undone, so without --yes it only says what would go (exit 2); the Director's; refused for a post's
+        board
     debussy board queue-share --id ID [--value N] [--json]      how many of the board's jobs the queue lets run at once (0: none); the Director's
     debussy board capacity --id ID [--state S] [--value N] [--pause | --resume] [--json]
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
@@ -63,6 +67,7 @@ move or refuses it (exit 3; exit 2 for a state it does not declare)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -81,9 +86,11 @@ from debussy.board import (
     IssueGroups,
     IssueGroupView,
     NewBoard,
+    NewRecruit,
     NewType,
     PresetView,
     QueueShareView,
+    Removal,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -346,6 +353,31 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
     output(debussy.boards.edit(_needed(id), read_text(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
 
 
+@app.command()
+@guarded
+def recruit(
+    id: Id = "",
+    agent: Annotated[
+        str, typer.Option(help="An agent the instance declares that holds no post of the board (without: list those it could.)")
+    ] = "",
+    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when several posts take its function.")] = "",
+    as_json: Json = False,
+) -> None:
+    """List the agents a board could recruit, or with `--agent` add one to a post of its file (checked whole: a refusal changes nothing)."""
+    debussy = wiring.debussy()
+    key = _needed(id)
+    if not agent:
+        found = debussy.boards.recruitable(key)
+        text = "\n".join(f"{r.agent}  {r.function}  {', '.join(r.posts)}" for r in found)
+        typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
+        return
+    output(
+        debussy.boards.recruit(key, NewRecruit(agent=agent, post=post), caller_of(debussy)),
+        as_json,
+        lambda b: f"recruited {agent} into {b.id}",
+    )
+
+
 @app.command("set")
 @guarded
 def set_(
@@ -506,6 +538,27 @@ def queue_share(
     else:
         view = QueueShareView(board=key, share=debussy.boards.queue_share(key))
     output(view, as_json, share_text)
+
+
+def removal_text(x: Removal) -> str:
+    return f"deleted board {x.board}: {x.cards} card(s)"
+
+
+@app.command("delete")
+@guarded
+def delete(
+    id: Id = "",
+    yes: Annotated[bool, typer.Option("--yes", help="Delete it for good: without it, only say what would go.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Delete a board, its cards with it (their journals, deposits and files too), and its file; its sessions are archived.
+    Not undone: without --yes it says what would go and stops. The Director's: a session is refused."""
+    debussy = wiring.debussy()
+    key = _needed(id)
+    if not yes:
+        x = debussy.boards.removal(key)
+        raise invalid("YES", f"supprimer le board {x.board} emporte {x.cards} carte(s), sans retour : relancez avec --yes")
+    output(debussy.boards.delete(key, caller_of(debussy)), as_json, removal_text)
 
 
 def state_line_text(id: str, state: str, x: StateLineView) -> str:

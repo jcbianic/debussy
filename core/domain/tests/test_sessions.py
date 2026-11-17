@@ -281,6 +281,36 @@ def test_archive_takes_it_out_of_the_lists_and_frees_its_name(world):
     assert new.outcome == "started" and new.session != t.session
 
 
+def test_retire_stops_what_runs_and_archives_every_session_of_these_owners_and_no_other(world):
+    mine = Start(cwd="/w", model="sonnet", owner="ticket:12")
+    running = tell(world, "running", "x", mine)
+    resting = tell(world, "resting", "x", mine)
+    settle(world, resting)
+    other = tell(world, "other", "x", Start(cwd="/w", model="sonnet", owner="ticket:13"))
+    assert world.sessions.retire(["ticket:12", "ticket:99"], reason="son carton est supprimé") == 2
+    assert [r.run for r in world.agent.stopped] == [running.run]
+    both = {v.name: v for v in world.sessions.list(archived=None).sessions}
+    assert (both["running"].archived, both["running"].status, both["resting"].archived) == (True, "stopped", True)
+    assert both["running"].archived_reason == "son carton est supprimé" and not both["other"].archived
+    assert world.sessions.retire(["ticket:12"]) == 0  # idempotent: nothing left to retire
+    assert world.sessions.retire([]) == 0 and not both["other"].archived  # none named is none, not all
+    assert other.run not in [r.run for r in world.agent.stopped]
+
+
+def test_retire_refuses_before_archiving_anything_when_a_run_cannot_be_stopped(world):
+    mine = Start(cwd="/w", model="sonnet", owner="ticket:12")
+    tell(world, "a", "x", mine)
+    tell(world, "b", "x", mine)
+
+    def stuck(ref):
+        raise DomainError(Kind.REFUSED, "STUCK", "ne s'arrête pas")
+
+    world.agent.kill = stuck
+    with pytest.raises(DomainError):
+        world.sessions.retire(["ticket:12"])
+    assert not any(v.archived for v in world.sessions.list(archived=None).sessions)
+
+
 def test_names_reads_sessions_by_their_ids_for_a_brick_that_shows_them(world):
     a, b = tell(world, "alpha", "x", START), tell(world, "beta", "x", START)
     world.sessions.archive("alpha")  # archived, it is still read by its name

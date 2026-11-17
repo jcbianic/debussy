@@ -105,6 +105,14 @@ class QueueShareView(View):
     share: int = 0  # 0: none, only the instance's cap holds its jobs
 
 
+class Removal(View):
+    """What goes, or went, with a board that is deleted: its cards, archived ones too."""
+
+    board: str
+    name: str
+    cards: int
+
+
 class NewType(BaseModel):
     """A card type the Director asks of a board: its id (a word), its label, and in free text what it is for (its path, when to choose
     it). The board's master writes it in the board's file from that."""
@@ -479,6 +487,25 @@ class Recruit(View):
     conversation: bool
     has_face: bool  # its file gives it an image to fetch
     assignments: int  # its assignments of this board not archived: the reliefs it holds
+
+
+class Recruitable(View):
+    """An agent the instance declares that holds no post of a board, and could hold one: `posts`, the posts of the board of its function,
+    in the order of the file (never none: an agent of no fitting post is not recruitable)."""
+
+    agent: str
+    agent_name: str
+    function: str
+    function_name: str
+    posts: list[str]
+    has_face: bool  # its file gives it an image to fetch
+
+
+class NewRecruit(BaseModel):
+    """An agent to recruit into a board: `post` is one of its `Recruitable.posts`, which it may leave empty when there is only one."""
+
+    agent: str = Field(min_length=1)
+    post: str = ""
 
 
 class BoardDetail(View):

@@ -5,7 +5,7 @@ one, so it never holds its lock while it transcribes); the gateway module calls 
     Voice(...).transcribe(body)                        a `Transcription`: the audio's check, one at a time, a private file, the engine
     Voice(...).download()                              the model's fetch as a job of the queue, asked by `engine:voice`
 
-Refusals are `DomainError`s: NOT_FOUND ENGINE / MODEL (what it needs is not there), INVALID FORMAT / TOO_LONG (the audio), REFUSED BUSY
+Refusals are `DomainError`s: NOT_FOUND ENGINE / MODEL (what it needs is not there; ENGINE also when the instance chose the browser), INVALID FORMAT / TOO_LONG (the audio), REFUSED BUSY
 (a transcription runs), TIMEOUT, ENGINE_FAILED, MODEL_PRESENT, DOWNLOADING. Neither the audio nor its text is logged or kept: the file
 is written 0600 in `<runtime>/extensions/voice/tmp` and removed whatever happens."""
 
@@ -50,14 +50,18 @@ class Voice:
     def status(self) -> Status:
         config = self._config()
         state: Literal["ready", "no-engine", "no-model"] = "ready"
-        if not self._engines(self._model(config)).installed():
+        if config.engine == "browser":
+            pass  # the browser listens: no engine, no model here
+        elif not self._engines(self._model(config)).installed():
             state = "no-engine"
         elif not (self._model(config) / "model.bin").is_file():
             state = "no-model"
-        return Status(state=state, language=config.language, model=config.model)
+        return Status(state=state, language=config.language, model=config.model, engine=config.engine)
 
     def transcribe(self, body: bytes) -> Transcription:
         config = self._config()
+        if config.engine != "local":
+            raise not_found("ENGINE", _MISSING["browser"])
         if (status := self.status().state) != "ready":
             raise not_found("ENGINE" if status == "no-engine" else "MODEL", _MISSING[status])
         seconds = wav.check(body)
@@ -81,6 +85,8 @@ class Voice:
     def download(self) -> Download:
         """Fetch the configured model as a job of the queue; never at start, only when asked."""
         config = self._config()
+        if config.engine != "local":
+            raise refused("MODEL_NOT_USED", "le moteur est le navigateur : aucun modèle à télécharger")
         if config.path:
             raise refused("MODEL_PATH", "le modèle vient d'un dossier de l'instance (path) : rien à télécharger")
         if (self._model(config) / "model.bin").is_file():
@@ -96,6 +102,7 @@ class Voice:
 
 
 _MISSING = {
+    "browser": "le moteur est le navigateur (engine = \"browser\") : l'audio n'est pas envoyé au serveur",
     "no-engine": "le moteur de reconnaissance n'est pas installé (faster-whisper) : installez l'extension avec ses dépendances",
     "no-model": "le modèle de reconnaissance n'est pas installé : demandez son téléchargement",
 }

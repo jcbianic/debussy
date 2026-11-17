@@ -1,5 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { h } from "vue";
 import { mount } from "../../../test/mount.ts";
 import Page from "./Page.vue";
@@ -111,4 +112,25 @@ test("a page with no title has no header to keep, so no sentinel nor observer", 
   const { find } = await mount(Page, {}, { default: () => h("p", "Le contenu") });
   assert.equal(find(".page__sentinel"), null);
   assert.equal(observers.length, 0);
+});
+
+// What CSS decides, read from the sheets: a component test cannot lay a page out, but it can hold that the compact header docks to the bar by variables alone.
+const sheet = (name: string) => readFileSync(new URL(`../../assets/css/components/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const rule = (css: string, selector: string) => css.match(new RegExp(`^${selector.replace(/[.[\]]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+
+test("the compact header docks to the bar, square and full width, and what sticks under it reads one variable", () => {
+  const page = sheet("page.css");
+  const head = rule(page, ".page[data-compact] .page-head");
+  assert.match(head, /top:\s*var\(--sk-bar-h\)/, "docked to the bar, not to the dock under it");
+  assert.match(head, /border-radius:\s*0/);
+  assert.match(head, /box-shadow:\s*none/);
+  assert.match(head, /min-height:\s*var\(--sk-head-h\)/);
+  assert.match(head, /margin:\s*0 calc\(-1 \* var\(--sk-bleed-r\)\) 12px calc\(-1 \* var\(--sk-bleed-l\)\)/, "it bleeds over the page's side padding");
+  assert.match(rule(page, ".page-dock"), /top:\s*var\(--sk-dock-compact\)/);
+  assert.match(rule(sheet("topbar.css"), ":root"), /--sk-dock-compact:\s*calc\(var\(--sk-bar-h\) \+ var\(--sk-head-h\)\)/);
+  for (const name of ["page.css", "card.css"]) assert.doesNotMatch(sheet(name), /--sk-dock\) \+ 56px|--sk-card-stick/, `${name} repeats the dock and the header's height`);
+});
+
+test("a page with a rail does not bleed on the rail's side", () => {
+  assert.match(rule(sheet("page.css"), ".page[data-rail]"), /--sk-bleed-r:\s*0px/);
 });

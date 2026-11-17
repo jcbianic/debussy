@@ -12,6 +12,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
                         it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
+    set_name(name)      the instance's new name, written in `debussy.toml` (its `id` stays): what the console shows after a restart
     start(text, caller) a new session of the instance, its first message the brief and the text
     posts()             the Instance Master's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show
@@ -20,7 +21,13 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
     start_shortcuts(text, commands, caller)
                         a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
+    start_extensions(text, extension, caller)
+                        a new session of the instance on its extensions, or on one of them (`extension`: its name): told how they are
+                        declared and their state now; the session edits `debussy.toml`, never the console. NOT_FOUND for a name the
+                        instance does not declare
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
+    reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
+                        invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
     update(caller, version)
                         ask the runtime to update Debussy and restart on the new code: a checkout pulled and synced, an installed
@@ -34,13 +41,15 @@ from pathlib import Path
 from pydantic import computed_field
 
 from debussy.agent import AgentPost
+from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
+from debussy.instance import rename
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
-from debussy.instance.upkeep import Upkeep, UpkeepState
+from debussy.instance.upkeep import Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import not_found, refused
+from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.views import View
@@ -149,6 +158,18 @@ class Keeper:
         (folder / FILE).write_text(text)
         return read(folder)
 
+    def set_name(self, name: str) -> Instance:
+        """The definition as its file says it once the name is written; INVALID for an empty name or while the file does not read, REFUSED
+        for the name it already has."""
+        folder = self._need().folder
+        name = name.strip()
+        if not name or "\n" in name:
+            raise invalid("BAD_NAME", "un nom, sur une ligne, d'au moins un caractère")
+        if read(folder).name == name:
+            raise refused("SAME_NAME", f"l'instance s'appelle déjà « {name} »")
+        (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
+        return read(folder)
+
     def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
         return self._upkeep.start(text, caller)
 
@@ -167,6 +188,19 @@ class Keeper:
     def start_shortcuts(self, text: str, commands: list[ConsoleCommand], caller: Caller = DIRECTOR) -> Told:
         subject = keys.brief(commands, keys.read(self._need().folder))
         return self._upkeep.start(text, caller, subject=subject, topic="Les raccourcis clavier")
+
+    def start_extensions(self, text: str, extension: str | None = None, caller: Caller = DIRECTOR) -> Told:
+        self._need()
+        every = self._extensions()
+        focus = None
+        if extension is not None:
+            focus = next((e for e in every if e.name == extension), None)
+            if focus is None:
+                raise not_found("NO_EXTENSION", f"l'instance ne déclare pas d'extension {extension!r}")
+        return self._upkeep.start(text, caller, subject=talk.brief(every, focus), topic=talk.title(focus))
+
+    def reload(self) -> Reloaded:
+        return self._upkeep.reload()
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)
