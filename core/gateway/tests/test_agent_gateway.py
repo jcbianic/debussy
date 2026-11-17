@@ -184,3 +184,38 @@ def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map
     assert client.get("/agents/personne/costs").status_code == 404
     assert client.get("/agents/lead/costs", params={"version": 9}).status_code == 404
     assert client.get("/agents/lead/costs", params={"since": "2026-11-12", "until": "2026-11-01"}).status_code == 422
+
+
+def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, client, tmp_path):
+    lib = tmp_path / "lib" / "tdd"
+    lib.mkdir(parents=True)
+    (lib / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "x"\n')
+    assert client.post("/skills/sources", json={"source": str(tmp_path / "nowhere")}).status_code == 404
+    assert client.post("/skills/sources", json={"source": "nope"}).status_code == 422
+    plugged = client.post("/skills/sources", json={"source": str(tmp_path / "lib")})
+    assert plugged.status_code == 201 and plugged.json()["skills"] == 1
+    assert client.post("/skills/sources", json={"source": str(tmp_path / "lib")}).status_code == 409
+    assert [s["source"] for s in client.get("/skills/sources").json()] == [str(tmp_path / "lib")]
+    assert client.post("/skills/sources/update", json={"source": ""}).json()[0]["skills"] == 1
+    assert client.get("/skills/tdd").json()["text"].endswith("Body\n") and client.get("/skills/ghost").status_code == 404
+    assert client.post("/agents/lead/skills", json={"skills": ["ghost"]}).status_code == 404
+    assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {"agent": "lead", "skills": ["tdd"]}
+    assert client.get("/skills", params={"agent": "lead"}).json() == [
+        {"name": "tdd", "description": "Test first", "source": str(tmp_path / "lib"), "installed": True}
+    ]
+    told = world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
+    world.agent.call(told.run, "Skill", "debussy:tdd", skill="debussy:tdd")
+    assert client.get("/agents/lead/skills/usage").json()[0] | {"last_used": ""} == {
+        "name": "tdd",
+        "installed": True,
+        "in_catalogue": True,
+        "calls": 1,
+        "last_used": "",
+        "never_used": False,
+    }
+    assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).json()["skills"] == []
+    assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).status_code == 404
+    assert client.post("/skills/sources/remove", json={"source": str(tmp_path / "lib")}).status_code == 204
+    assert client.get("/skills/sources").json() == []
