@@ -24,9 +24,12 @@ export function useBoardRemoval(own: Ref<string>) {
   const ask = (board: string) => { asked.value = board; open.value = true; };
   /** The board deleted: the dialog closes, the page goes to the boards' list. */
   const remove = () => removing.run(async () => {
-    await api.remove(id.value);
-    open.value = false;
-    await navigateTo(BOARD_LIST_PATH);
+    const resume = pausePolling();   // the page reads the board: once it is gone, no tick may read it again before the page has left
+    try {
+      await api.remove(id.value);
+      open.value = false;
+      await navigateTo(BOARD_LIST_PATH);
+    } finally { resume(); }
     await boards.refresh();
   });
   return { id, ask, open, typed, removal, reading, removing, remove };

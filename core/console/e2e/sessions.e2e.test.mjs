@@ -87,7 +87,7 @@ before(async () => {
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
-  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
+  page.on("console", (m) => m.type() === "error" && errors.push(`${m.location().url ? `${m.text()} (${m.location().url})` : m.text()} [on ${page.url()}]`));   // the page it happened on, to trace it
 });
 
 after(async () => {
