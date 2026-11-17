@@ -19,9 +19,6 @@ BOARD = (
 [[lanes.types]]
 id = "vrac"
 label = "Vrac"
-[agents.chef]
-function = "lane-master"
-instructions = "Tu fais avancer ta lane."
 """
 )
 

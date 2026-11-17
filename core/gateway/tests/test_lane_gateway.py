@@ -106,7 +106,7 @@ def test_a_lane_is_told_and_says_where_it_is_and_its_page_shows_its_orchestrator
     from conftest import LANE_BOARD
 
     board = LANE_BOARD.format(name="flux").replace('id = "release"\n', 'id = "release"\norchestrator = "chef"\n', 1)
-    world.define("flux", board + '[agents.chef]\nfunction = "lane-master"\ninstructions = "Tu fais avancer ta lane."\n')
+    world.define("flux", board + "")
     client.post("/lanes", json={"id": "1.8.0", "board": "flux", "title": "La 1.8.0"})
     assert client.get("/lanes/1.8.0").json()["orchestrator"] is None
     told = client.post("/lanes/1.8.0/tell", json={"text": "Prépare le scope"})

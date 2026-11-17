@@ -471,14 +471,13 @@ class CardActivity(View):
 
 class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
-    it has a face to fetch (`Assignments.face`), its function in words a person reads ("" when it has none), its newest session on the
+    it has a face to fetch (`Assignments.face`), its newest session on the
     card and that session's status, and its interventions: how many of its sessions worked there (orchestrator, delegations, and any
     agent whose session wrote on the card, a master or an archivist among them)."""
 
     id: str
     name: str
     has_face: bool
-    function_name: str
     session: str
     status: str
     interventions: int

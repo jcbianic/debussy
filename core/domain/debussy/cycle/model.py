@@ -175,12 +175,13 @@ def weighted(ids: Sequence[str], weights: Sequence[int]) -> str:
 
 @dataclass(frozen=True)
 class Post:
-    """A post the board gives (ADR 0042, D3): its function, and the agents who hold it, each with its weight. Each assignment it gives
+    """A post the board gives (ADR 0042, D3): its kind (read from the key that declares it), its brief, and the agents who hold it, each with its weight. Each assignment it gives
     draws its agent at weighted random; an agent alone takes them all."""
 
     function: str
     agents: tuple[tuple[str, int], ...]
     threshold: int = 0  # its own threshold, in percent of its sessions' window (ADR 0042, D6); 0: none, its model's or the instance's
+    brief: str = ""  # the work to do at this post, told first to each agent an assignment of it gives (ADR 0067); empty: none
 
     def draw(self, chance: Draw) -> str:
         """The agent an assignment of this post is given, drawn by `chance` among its agents by their weights."""

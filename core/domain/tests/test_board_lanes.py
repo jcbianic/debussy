@@ -90,9 +90,6 @@ answers = "question"
 id = "feature"
 states = ["scope", "building", "ready", "landed"]
 
-[agents.chef-release]
-function = "lane-master"
-instructions = "Tu fais avancer une release."
 """
 
 
@@ -207,17 +204,9 @@ def test_cards_and_lanes_conditions_belong_to_a_lane_and_are_refused_on_a_card_s
 
 
 def test_the_lanes_follow_the_cards_in_the_agents_they_put_at_their_posts():
-    assert "lanes.types[0].orchestrator" in refusal(
-        BOARD.replace("[agents.chef-release]", "[agents.autre]"),
-        agents={"board-master": "board-master", "card-orchestrator": "orchestrator"},
-    )
-    other = BOARD.replace("[agents.chef-release]", "[agents.autre]")
-    grammar.parse(
-        other, agents={"board-master": "board-master", "card-orchestrator": "orchestrator", "chef-release": "lane-master"}
-    )  # the instance declares it, a Lane Master
-    assert "n'est pas de la fonction lane-master" in refusal(
-        other, agents={"board-master": "board-master", "card-orchestrator": "orchestrator", "chef-release": "orchestrator"}
-    )
+    known = ["board-master", "card-orchestrator"]
+    assert "lanes.types[0].orchestrator : l'agent 'chef-release' n'est déclaré" in refusal(BOARD, agents=known)
+    grammar.parse(BOARD, agents=[*known, "chef-release"])  # the instance declares it
 
 
 def test_the_example_release_board_reads_whole(world):
@@ -313,7 +302,7 @@ def test_a_decision_is_taken_on_a_lane_as_on_a_card(rules):
 
 def test_the_orchestrator_of_a_lane_is_its_types_role_briefed_with_the_lane_cycle(world, rules):
     o = world.boards.rules("livraison").lanes.orchestration("release")
-    assert o is not None and o.role == "chef-release" and o.over is not None
+    assert o is not None and o.role == "chef-release"
     for said in (
         "Livraison",
         "`scope`",
@@ -329,10 +318,8 @@ def test_the_orchestrator_of_a_lane_is_its_types_role_briefed_with_the_lane_cycl
     )  # a type without an orchestrator gives none: its lanes move by hand
 
 
-def test_a_lane_orchestrator_the_board_does_not_declare_is_the_instances_the_core_declares_none(world):
-    text = BOARD.replace('orchestrator = "chef-release"', 'orchestrator = "lane-orchestrator"').replace(
-        "[agents.chef-release]", "[agents.x]"
-    )
+def test_the_brief_of_a_lane_post_comes_before_the_data_of_its_birth(world):
+    text = BOARD.replace('orchestrator = "chef-release"', 'orchestrator = { agents = "chef-release", brief = "Coupe la branche." }')
     world.define("livraison", text)
     o = world.boards.rules("livraison").lanes.orchestration("release")
-    assert o is not None and o.role == "lane-orchestrator" and o.over is None
+    assert o is not None and o.role == "chef-release" and o.brief.startswith("Coupe la branche.\n\n") and "Livraison" in o.brief

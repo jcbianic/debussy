@@ -51,12 +51,12 @@ test("a run ended without an answer says its status", async () => {
   assert.equal(find(".chat__none")?.textContent, "lost");
 });
 
-const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const ravel = { id: "lead", name: "Ravel", has_face: true };
 
 test("the agent is its persona: its face, its name and function, the time its run ended and its work, above its bubble", async () => {
   const { find } = await mount(Run, { session: "s", run: run(), persona: ravel, now });
   assert.equal(find(".chat__agent img.persona__face")?.getAttribute("src"), "/api/agents/lead/face");
-  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator.*14:31.*Travail/);
+  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel.*14:31.*Travail/);
   assert.equal(find(".persona__body [data-side=in] .md strong")?.textContent, "fait");
 });
 
@@ -69,7 +69,7 @@ test("a run still going has no time yet; with no persona the agent stays generic
 });
 
 test("what was asked is drawn by its sender: the Director to the right by their name and image, an agent to the left in a third bubble", async () => {
-  const lead = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+  const lead = { id: "lead", name: "Ravel", has_face: true };
   const said = { ...asked, id: 2, sender: "s9", sender_name: "alpha", body: "Passe-moi le brief." };
   const who = { director: { name: "jc", has_avatar: true }, agents: { s9: lead } };
   const { find, findAll } = await mount(Run, { session: "s", run: run({ asked: [asked, said] }), now, who });
@@ -79,7 +79,7 @@ test("what was asked is drawn by its sender: the Director to the right by their 
   assert.equal(mine?.querySelector("img")?.getAttribute("src"), "/api/director/avatar");
   assert.equal(mine?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "out");
   assert.equal(theirs?.getAttribute("data-side"), "left");
-  assert.match(theirs?.querySelector(".persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator/);
+  assert.match(theirs?.querySelector(".persona__head")?.textContent ?? "", /Ravel/);
   assert.equal(theirs?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "other");
   assert.match(theirs?.querySelector(".chat__seen")?.textContent ?? "", /alpha · .* · lu par ce run/);
   assert.equal(find("[data-side=in]")?.getAttribute("data-side"), "in");   // the answer keeps its own

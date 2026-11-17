@@ -169,7 +169,6 @@ class Pass:
             title=f"Orchestrateur de la carte {c.id}",
             cwd=cwd,
             brief=d.briefed(c, o.brief, repositories),
-            over=o.over,
             threshold=o.threshold,
         )
         return AssignmentTell(name=d.orchestrator(c.id), text=text, birth=birth)
@@ -297,7 +296,6 @@ class Pass:
             title=clipped_title(title),
             cwd=self._boards.workdir(board),
             brief=o.brief,
-            over=o.over,
             threshold=o.threshold,
             relief=True,
         )

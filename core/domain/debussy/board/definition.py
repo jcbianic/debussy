@@ -1,5 +1,5 @@
 """definition: what a board's file declares, read whole (`Definition`), pure: the cycle of its cards and the cycle of its lanes (the module
-Cycle's `Cycle`), its columns, how it weighs its cards' activity, the agents it declares, its routines (`Routine`, ADR 0041), its presets,
+Cycle's `Cycle`), its columns, how it weighs its cards' activity, its routines (`Routine`, ADR 0041), its presets,
 its test steps and its repositories. `changed` says what a new definition did to a board's states. The file is read into it by
 `grammar.parse`."""
 
@@ -8,7 +8,6 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
-from typing import Any
 
 from debussy.board.model import DEFAULT_ICON, MASTER_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Watch
@@ -95,8 +94,6 @@ class Definition:
     color: str = ""  # empty: none
     is_self: bool = False  # the board of the instance itself (`self = true`): one at most in an instance, which the Board service holds
     activity: Activity = field(default_factory=Activity)
-    agents: tuple[tuple[str, dict[str, Any]], ...] = ()  # the agents it declares for its assignments, as their tables say them: read as
-    # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
     presets: tuple[Preset, ...] = ()  # the named sets of settings of its pace the Director applies (ADR 0054)
@@ -118,10 +115,6 @@ class Definition:
             return ""
         r = self.repositories[0]
         return f'[[repositories]]\nid = "{r.id}"\nrepository = "{r.repository}"\ndefault = true\n'
-
-    def agent(self, id: str) -> dict[str, Any] | None:
-        """The table in which the board declares the agent `id`, None when it declares nothing of it."""
-        return next((r for i, r in self.agents if i == id), None)
 
     def posts(self) -> list[tuple[str, Post]]:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""

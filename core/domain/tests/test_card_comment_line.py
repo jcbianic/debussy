@@ -49,8 +49,6 @@ label = "Cadrage"
 id = "done"
 end = "success"
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 """
 
 TEXT = "premier\nsecond\n\ntroisième\n"

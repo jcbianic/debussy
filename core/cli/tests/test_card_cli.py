@@ -141,8 +141,6 @@ id = "review"
 id = "delivered"
 when = [{ decision = "validation" }, { demanded = true }]
 demandable = ["demo", "pr"]
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"
@@ -209,7 +207,7 @@ def test_progress_and_relaunch(world, cli):
 
 
 def test_a_card_stalled_says_so(world, cli):
-    watch = '[agents.gardien]\nfunction = "task-master"\ninstructions = "go"\n[watch]\nmaster = "gardien"\nstalled = "10m"\n'
+    watch = '[watch]\nmaster = "gardien"\nstalled = "10m"\n'
     world.define("auto", AUTO + watch)
     cli("card", "create", "--title", "T", "--board", "auto")
     world.at = "2026-11-08T10:00:00Z"
@@ -303,8 +301,6 @@ id = "answer"
 label = "Réponse du Directeur"
 by = "director"
 answers = "question"
-[agents.card-orchestrator]
-instructions = "Pose tes questions."
 """
 
 
@@ -410,8 +406,6 @@ orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "questions"
 form = "questionnaire"
-[agents.card-orchestrator]
-instructions = "Pose tes questions."
 """
 
 

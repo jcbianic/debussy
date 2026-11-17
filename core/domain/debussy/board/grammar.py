@@ -7,7 +7,7 @@ enter each and what must hold for it to enter, how the console groups them in co
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **orchestrator** it is given,
 the agent that makes it move forward), the **repositories** its cards move forward (one by default: the instance's Product unless it names others), its look
 (an icon and a colour, to tell it apart at a glance), the post of its **master**, the agent it owns that watches over it as a whole, the
-**agents** it declares or completes for its assignments (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
+which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
 the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0041), the cards it opens
 by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
@@ -21,8 +21,10 @@ whose grammar is this module's:
                                         # one board at most in an instance
     master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the instance's); a post is an agent
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
-                                        # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
-                                        # percent of its sessions' context window, over its model's and the instance's ([relief])
+                                        # its long form says its threshold too: { agents = <any of the three>, threshold = 60, brief = "…" }:
+                                        # the threshold in percent of its sessions' context window, over its model's and the instance's
+                                        # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
+                                        # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
                                         # `master = false` says it has none: `board tell` is refused, nobody is woken for it
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
                                         # type `requete`, no master. The file then says only name, description, icon and color; any other
@@ -111,20 +113,13 @@ whose grammar is this module's:
                                         # Director when he may write the answer (`by`), until a line of this kind names it by its place
                                         # in the journal (its author says which line it answers). Never itself, nor a core kind.
 
-    [agents.chef]                       # optional: an agent for its assignments, declared, or completing the instance's (agents/<id>.toml) or the
-    model = "sonnet"                    # core's of the same id, field by field: the grammar of an agent is the Agent brick's (ADR 0032)
-    instructions = "…"
-    function = "board-master"           # the post it may hold: board-master, stage-master, task-master, orchestrator or lane-master (ADR 0042)
-    [agents.chef.persona]
-    name = "Ravel"
-
     [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
     first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
                                         # and its orchestrator failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
     [watch]                             # optional: the task masters, who are told of a card that stopped without a word (ADR 0046)
-    master = "gardien"                  # required: their post, an agent the board owns, of the function task-master (like a state's `master`)
+    master = "gardien"                  # required: their post (like a state's `master`)
     stalled = "30m"                     # required: how long a card must have stood still, unexplained, to be told (1m to 7d)
     pool = 5                            # optional: the cards each task master keeps at most (1 to 20; default 5)
 
@@ -188,9 +183,10 @@ board does not declare (a **stray**, after the board was edited or its type chan
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
-An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `orchestrator`) is declared by the board or the instance,
-and its function is the post's: a Board Master, a Stage Master, a Task Master, an Orchestrator, a Lane Master; checked when the file is checked, edited
-or adopted, given what the instance declares (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
+An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `orchestrator`) is declared by the instance
+(`agents/<id>.toml`; the board declares none, ADR 0067), and the kind of the post is the key that declares it: a Board Master, a Stage Master, a
+Task Master, an Orchestrator, a Lane Master; checked when the file is checked, edited or adopted, given what the instance declares
+(`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
 A condition (`when`) is one of three forms, the first two naming what at least one card type (a lane type, for a lane) declares, and
@@ -212,7 +208,7 @@ import posixpath
 import re
 import shlex
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -287,46 +283,40 @@ def derived_id(repository: str) -> str:
     return word or "depot"
 
 
-def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
-    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `agents`: the agents
-    the instance declares, each with its function; the agents its posts take checked declared by the board or the instance, and
-    of the post's function (ADR 0042, D4); None: not checked (an adopted definition)."""
+def parse(text: str, agents: Collection[str] | None = None) -> Definition:
+    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `agents`: the ids of the agents
+    the instance declares; the agents its posts take checked declared by it; None: not checked (an adopted definition)."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
     x = _Reader().board(data)
     if agents is not None:
-        known = {**agents, **{id: t.get("function", agents.get(id, "")) for id, t in x.agents}}
         posts = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
         posts += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
         posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
         posts += [("watch.master", x.watch.master)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
-            _held(at, post, known, "ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml)")
+            _held(at, post, agents)
     return x
 
 
-def post(value: Any, at: str, function: str, agents: Mapping[str, str] | None = None) -> Post:
+def post(value: Any, at: str, function: str, agents: Collection[str] | None = None) -> Post:
     """A post declared outside a board's file (the instance's Instance Master, ADR 0042), in the grammar of a board's: an agent, a list
-    of agents or their weights, refused with its place `at`; `agents`: the agents the instance declares, each with its
-    function, those it takes checked declared and of `function`; None: not checked."""
+    of agents or their weights, refused with its place `at`; `agents`: the ids of the agents the instance
+    declares, those it takes checked declared; None: not checked."""
     p = _Reader().post(value, at, function)
     if agents is not None:
-        _held(at, p, agents, "ni par l'instance (agents/{id}.toml)")
+        _held(at, p, agents)
     return p
 
 
-def _held(at: str, post: Post, known: Mapping[str, str], nowhere: str) -> None:
-    """Each agent `post` takes is declared (`known`, with its function) and of the post's function; else refused, saying why."""
+def _held(at: str, post: Post, known: Collection[str]) -> None:
+    """Each agent `post` takes is declared by the instance (`known`); else refused, saying where to declare it."""
     for id, _ in post.agents:
         if id not in known:
-            raise invalid("DEFINITION", f"{at} : l'agent {id!r} n'est déclaré " + nowhere.format(id=id))
-        if known[id] != post.function:
             raise invalid(
-                "DEFINITION",
-                f"{at} : l'agent {id!r} n'est pas de la fonction {post.function} (la sienne : {known[id] or 'aucune'}) ; un poste ne"
-                f' prend que des agents de sa fonction : function = "{post.function}", dans sa déclaration',
+                "DEFINITION", f"{at} : l'agent {id!r} n'est déclaré ni par l'instance (agents/{id}.toml) ni par un template du core"
             )
 
 
@@ -507,14 +497,6 @@ label = "Carte"
 # doing = 0
 # [presets.paused]
 # states = []
-
-# Le master du board : un agent que le board possède, qui veille sur lui tout entier. Son agent, board-master, est celui du core ;
-# le board le complète ici (ses instructions, son modèle, son persona…), champ à champ.
-[agents.board-master]
-instructions = \"\"\"
-Tu es le master de ce board. Tu regardes ses cartes, où elles en sont et ce qui bloque,
-et tu en rends compte au Directeur en quelques lignes.
-\"\"\"
 """
 
 
@@ -541,14 +523,18 @@ class _Reader:
                     if moved != "orchestrator"
                     else 'se déclare dans un type de carte : [[types]] puis orchestrator = "<agent>"',
                 )
-        if "roles" in data:  # the agents' former name, before ADR 0042
-            raise self.bad("roles", "se déclare [agents.<id>] ; « roles » ne se lit plus")
+        if "roles" in data or "agents" in data:  # the agents' former forms, before ADR 0042 and before ADR 0067
+            raise self.bad(
+                "agents" if "agents" in data else "roles",
+                "ne se lit plus : un agent s'écrit dans agents/<id>.toml de l'instance ; le texte propre au board est le brief du poste"
+                ' (orchestrator = { agents = "<id>", brief = "…" })',
+            )
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
         self.keys(
             data,
             "",
-            {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "presets", "watch", "test", "repositories"},
+            {"board", "states", "columns", "types", "activity", "lanes", "routines", "presets", "watch", "test", "repositories"},
         )
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
@@ -568,7 +554,6 @@ class _Reader:
         columns = self.columns(data.get("columns"), cards.states)
         master = None if head.get("master") is False else self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
         activity = self.activity(data.get("activity", {}))
-        agents = self.agents(data.get("agents", {}))
         lanes = (
             self.cycle(name, self.table(data["lanes"], "lanes"), "lanes.", lane=True)
             if "lanes" in data
@@ -589,7 +574,6 @@ class _Reader:
             color,
             is_self,
             activity,
-            agents,
             lanes,
             routines,
             presets,
@@ -890,17 +874,23 @@ class _Reader:
 
     def post(self, value: Any, at: str, function: str) -> Post:
         """A post of this function (ADR 0042, D3): an agent, a list of agents (equal weights), or a table of agents and their weights;
-        or, to say its threshold (D6), its long form, a table of its `agents` (any of the three) and its `threshold`."""
-        if isinstance(value, dict) and ("agents" in value or "threshold" in value):
+        or, to say its threshold (D6) or its brief (ADR 0067), its long form, a table of its `agents` (any of the three), its `threshold`
+        and its `brief`."""
+        if isinstance(value, dict) and ("agents" in value or "threshold" in value or "brief" in value):
             if not isinstance(value.get("agents"), (str, list, dict)):
-                raise self.bad(at, "la forme longue d'un poste nomme ses agents : { agents = <un poste>, threshold = <en %> }")
-            self.keys(value, at, {"agents", "threshold"})
+                raise self.bad(
+                    at, "la forme longue d'un poste nomme ses agents : { agents = <un poste>, threshold = <en %>, brief = <texte> }"
+                )
+            self.keys(value, at, {"agents", "threshold", "brief"})
+            brief = value.get("brief", "")
+            if "brief" in value and (not isinstance(brief, str) or not brief.strip()):
+                raise self.bad(f"{at}.brief", "un texte non vide est attendu : le travail à faire à ce poste")
             threshold = value.get("threshold", 0)
             if "threshold" in value and (not isinstance(threshold, int) or isinstance(threshold, bool) or not 1 <= threshold <= 100):
                 raise self.bad(
                     f"{at}.threshold", f"une part de la fenêtre de contexte, en pour cent, un entier de 1 à 100, pas {threshold!r}"
                 )
-            return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold)
+            return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold, brief=brief.strip())
         if isinstance(value, str):
             return Post(function, ((self.agent_named(value, at), 1),))
         if isinstance(value, list) and value:
@@ -920,14 +910,6 @@ class _Reader:
         if not isinstance(value, str) or not ROLE.fullmatch(value):
             raise self.bad(at, f"le nom d'un agent, un mot en minuscules, pas {value!r}")
         return value
-
-    def agents(self, value: Any) -> tuple[tuple[str, dict[str, Any]], ...]:
-        """The agents' tables, each under an agent's name: what they say is the Agent brick's grammar (`rules.declared`)."""
-        table = self.table(value, "agents")
-        for id, r in table.items():
-            self.agent_named(id, f"agents.{id}")
-            self.table(r, f"agents.{id}")
-        return tuple(table.items())
 
     def activity(self, value: Any) -> Activity:
         a = self.table(value, "activity")

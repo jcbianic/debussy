@@ -155,7 +155,7 @@ def test_tell_starts_the_orchestrator_and_open_takes_a_first_message(world, cli,
     from conftest import LANE_BOARD
 
     board = LANE_BOARD.format(name="flux").replace('id = "release"\n', 'id = "release"\norchestrator = "chef"\n', 1)
-    world.define("flux", board + '[agents.chef]\nfunction = "lane-master"\ninstructions = "Tu fais avancer ta lane."\n')
+    world.define("flux", board + "")
     r = cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T", "--message", "Prépare le scope")
     assert r.exit_code == 0 and world.sessions.get("lane-1.8.0").messages[-1].body.endswith("Prépare le scope")
     told = cli("lane", "tell", "Et", "ensuite", "?", "--id", "1.8.0")

@@ -4,12 +4,18 @@ a FakeAgent; the owners are made up (`ticket:7`): Agent names no brick above it.
 
 import pytest
 
-from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Relief
 from debussy.session import Renewal
 
-LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.", over=Agent("lead", model="opus"))
+LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.")
+
+
+@pytest.fixture(autouse=True)
+def lead(world):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('model = "opus"\n')
 
 
 def tell(assignments, text, birth=LEAD):
@@ -44,7 +50,9 @@ def test_below_its_threshold_the_session_is_resumed(world):
 
 
 def test_a_model_s_threshold_comes_over_the_instance_s_and_a_post_s_over_both(world):
-    strict = Assignments(world.ledger, world.sessions, relief=Relief(threshold=90, models={"opus": 60}))
+    strict = Assignments(
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", relief=Relief(threshold=90, models={"opus": 60})
+    )
     first = tell(strict, "Commence.")
     ends(world, first, 130_000)  # 65 %: past opus's 60, under the instance's 90
     assert tell(strict, "Continue.").session != first.session

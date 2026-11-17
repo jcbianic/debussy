@@ -1580,8 +1580,6 @@ when = { decision = "validation" }
 id = "answer"
 label = "Réponse"
 by = "director"
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 `;
 // A PNG of one pixel: an artifact the card's page draws.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -1836,8 +1834,6 @@ axes = { device = ["mobile", "desktop"] }
 [[states]]
 id = "review"
 label = "En revue"
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 `;
 /** A plain PNG of the size and colour given (a stripe across it, so that a zoom is seen). */
 function solid(w, h, [r, g, b]) {
@@ -3142,18 +3138,15 @@ orchestrator = "card-orchestrator"
 [[states]]
 id = "build"
 label = "En cours"
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-[agents.watcher]
-function = "task-master"
-instructions = "Relance les cartes arrêtées."
 [watch]
-master = "watcher"
+master = { agents = "watcher", brief = "Relance les cartes arrêtées." }
 stalled = "1m"
 pool = 2
 `;
 
 test("a card whose orchestrator rested without a word is stalled after the board's threshold, told to its task master, and a progress line lifts it", async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  writeFileSync(join(instance, "agents", "watcher.toml"), "");
   writeFileSync(join(instance, "boards", "veille.toml"), VEILLE);
   for (let i = 0; i < 100 && (await gateway(`/boards/veille`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui se tait", board: "veille" }) });
@@ -3266,12 +3259,12 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   const agent = (name) => `conversation = true\n[persona]\nname = "${name}"\n`;
   writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
   writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
+  for (const id of ["lucie", "faure"]) writeFileSync(join(instance, "agents", `${id}.toml`), "");
   writeFileSync(join(instance, "boards", "equipe.toml"), [
     '[board]\nname = "Équipe"\nmaster = "ravel"',
     '[[states]]\nid = "todo"\nmaster = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]',
     '[[types]]\nid = "carte"\norchestrator = "lucie"',
     '[watch]\nmaster = "faure"\nstalled = "30m"',
-    ...[["ravel", "board-master"], ["satie", "stage-master"], ["lucie", "orchestrator"], ["faure", "task-master"]].map(([id, f]) => `[agents.${id}]\nfunction = "${f}"`),
   ].join("\n") + "\n");
   await page.goto(`${BASE}/boards/equipe`);
   await hydrated();
@@ -3300,7 +3293,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
 test("the + of a board's recruits lists the agents it could recruit; one that fits two posts is asked which, then enters the file and the rail", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   for (const [id, name] of [["dukas", "DUKAS"], ["vivaldi", "VIVALDI"]]) {
-    writeFileSync(join(instance, "agents", `${id}.toml`), `function = "stage-master"\n[persona]\nname = "${name}"\n`);
+    writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${name}"\n`);
   }
   const file = join(instance, "boards", "renfort.toml");
   writeFileSync(file, '[board]\nname = "Renfort"\nmaster = false\n[[states]]\nid = "todo"\nmaster = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nmaster = "dukas"\n[[types]]\nid = "carte"\n');

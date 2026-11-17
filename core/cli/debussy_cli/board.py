@@ -360,7 +360,7 @@ def recruit(
     agent: Annotated[
         str, typer.Option(help="An agent the instance declares that holds no post of the board (without: list those it could.)")
     ] = "",
-    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when several posts take its function.")] = "",
+    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when the board has several posts.")] = "",
     as_json: Json = False,
 ) -> None:
     """List the agents a board could recruit, or with `--agent` add one to a post of its file (checked whole: a refusal changes nothing)."""
@@ -368,7 +368,7 @@ def recruit(
     key = _needed(id)
     if not agent:
         found = debussy.boards.recruitable(key)
-        text = "\n".join(f"{r.agent}  {r.function}  {', '.join(r.posts)}" for r in found)
+        text = "\n".join(f"{r.agent}  {', '.join(r.posts)}" for r in found)
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(
