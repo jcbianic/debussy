@@ -430,6 +430,17 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 /* The page of a version of an artifact: its file, with what says it is old, decided or pruned above it. */
 .card-artifact { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
 .card-artifact > .card-doc, .card-artifact > .viewer, .card-artifact > .card-file { align-self: stretch; }
+/* The page of a version fills the window (its height less the bar): what it shows (an image, a video, a prototype, a text) takes the height
+   the header leaves instead of sitting at the top under a 70vh cap; a text alone scrolls. */
+.page:has(.card-artifact) { box-sizing: border-box; min-height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); }
+.page:has(.card-artifact) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+.page:has(.card-artifact) .page-head { flex: none; }
+.page__main > .card-artifact { flex: 1; min-height: 0; }
+.card-artifact > .viewer, .card-artifact > .card-file, .card-artifact > .card-doc, .card-artifact > .card-prototype { flex: 1; min-height: 0; }
+.card-artifact > .viewer > .card-file { flex: 1; min-height: 0; }
+.card-artifact .viewer__stage { flex: 1; max-height: none; min-height: 0; }
+.card-artifact .card-file video { flex: 1; min-height: 0; max-height: none; object-fit: contain; }
+.card-artifact > .card-prototype { height: auto; min-height: 480px; }
 
 /* The author of a version, in the rail of its page, and the panel that talks to it. */
 .card-author { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }

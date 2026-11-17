@@ -178,16 +178,16 @@ test("the old address of the sessions redirects, its query with it, and so does 
   errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
-test("the home page is a placeholder: it reads nothing, redirects nowhere, and the brand leads back to it", async () => {
+test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", async () => {
   await page.goto(BASE);
-  await page.getByText("L'accueil viendra.").waitFor();
+  await page.locator("[data-test=home-health]").waitFor();
   assert.equal(new URL(page.url()).pathname, "/");   // no redirection to the Sessions any more
   assert.equal(await page.locator("#rail nav a[aria-current=page]").count(), 0);   // no entry of the sidebar is its own
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.locator("#rail [data-test=brand]").click();
   await page.waitForURL(`${BASE}/`);
-  await page.getByText("L'accueil viendra.").waitFor();
+  await page.locator("[data-test=home-health]").waitFor();
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
@@ -223,7 +223,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.click("button[type=submit]:has-text('Démarrer')");
   await atSession("demo");
   await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("nav.crumbs").innerText(), /Observabilité[\s\S]*Sessions[\s\S]*demo/);   // reached by its id, shown by its name
+  assert.match(await page.locator("nav.crumbs").innerText(), /Observabilité[\s\S]*Sessions[\s\S]*Demo/);   // reached by its id, shown by its name
   assert.equal(await page.title(), "demo · Démo");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
@@ -234,7 +234,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Agent/);
   // what the Director said is theirs, at the right
   assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
-  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+demo/);
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
 });
 
 test("a session's page has two tabs in its header: the conversation, and the tree, flat and saying so while there is no sub-session", async () => {
@@ -705,7 +705,7 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.click("button[type=submit]:has-text('Démarrer')");
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);   // its page, by its id
   await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("nav.crumbs").innerText(), /session-[0-9a-f]+/);   // and the name the brick gave it
+  assert.match(await page.locator("nav.crumbs").innerText(), /Session-[0-9a-f]+/);   // and the name the brick gave it
   assert.match(await page.locator("[data-test=env]").innerText(), /Opus 5\.5 · high/);   // asked opus: the model served and the effort are in the rail
 });
 
@@ -988,7 +988,7 @@ test("the sessions a card owns are in its rail", async () => {
   await crumbs().locator("[aria-current=page]", { hasText: "orch-1" }).waitFor();
   // the page's own crumbs (Sessions › orch-1) stand until the card's trail is read, in the browser: wait for it, not for its name
   await crumbs().locator("a", { hasText: "Le tableau des cartes" }).waitFor();
-  assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+orch-1/);
+  assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Orch-1/);
   await crumbs().locator("a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
 });
@@ -1197,7 +1197,7 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.waitForURL("**/instance/boards/flux");
   await page.locator("[data-test=board-editor]").waitFor();
   await crumbs().locator("[aria-current=page]", { hasText: "flux" }).waitFor();
-  assert.match(await crumbs().innerText(), /Instance\s+Boards\s+flux/);
+  assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Flux/);
   await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its master leads the rail
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
   await page.waitForURL(/\/boards\/flux$/);
@@ -2134,7 +2134,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.getByText("Aucune instruction : Claude Code tel qu'il est.").waitFor();   // no file: a generic agent, until the instance pulls its template
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
-  assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
+  assert.match(await crumbs().innerText(), /Organisation\s+Board-master/);
   await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no orchestrator post
   await page.waitForURL(/view=comparison/);
   await page.getByText("Rien à comparer").waitFor();

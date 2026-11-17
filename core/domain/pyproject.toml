@@ -1,6 +1,6 @@
 [project]
 name = "debussy"
-version = "0.2.0.dev4"
+version = "0.2.0.dev5"
 description = "Debussy's bricks: the rules, the ledgers and the modules callers talk to. No CLI, no HTTP."
 requires-python = ">=3.14"
 dependencies = ["pydantic>=2.9"]

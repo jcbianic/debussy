@@ -20,7 +20,7 @@ const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
 const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), for its own path only
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
-const crumbs = computed(() => (trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
+const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
 
 const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
@@ -28,8 +28,8 @@ const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
 provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
-const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
-const { capacity } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
+const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
+const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
 const { quota, reload: reloadQuota } = useAccountQuota({ look: true });
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens
@@ -39,6 +39,9 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const master = useInstanceMaster();   // the header's master pill: the subjects (the page Instance's read, shared) and the persona on duty
+const awaiting = useCardsAwaiting();   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
+const { boards } = useBoardList();
+provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, boards, upkeep: computed(() => master.upkeep.value ?? null), capacity, capacityError, host, hostError, quota });   // `master.ready` is awaited below: no upkeep after it is a read that failed
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
