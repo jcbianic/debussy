@@ -3068,6 +3068,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
     '[watch]\nmaster = "faure"\nstalled = "30m"',
     ...[["ravel", "board-master"], ["satie", "stage-master"], ["lucie", "orchestrator"], ["faure", "task-master"]].map(([id, f]) => `[agents.${id}]\nfunction = "${f}"`),
   ].join("\n") + "\n");
+  for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again
   await page.goto(`${BASE}/boards/equipe`);
   await hydrated();
   const pills = page.locator("[data-test=board-recruit-pills]");
