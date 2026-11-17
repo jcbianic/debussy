@@ -80,7 +80,7 @@ ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "library", "context"},
     "board": {"service", "store", "files"},
-    "card": {"service", "store"},
+    "card": {"service", "store", "pass_"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
