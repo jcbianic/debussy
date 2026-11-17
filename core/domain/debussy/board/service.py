@@ -94,11 +94,13 @@ from debussy.board.views import (
     IssueGroupView,
     IssueSource,
     NewBoard,
+    NewRecruit,
     NewType,
     PauseView,
     Pending,
     QueueShareView,
     Recruit,
+    Recruitable,
     Removal,
     RepositoryClone,
     SetCapacity,
@@ -242,6 +244,31 @@ class Boards:
                 bool(self._store.board_paused(b.id)),
                 self._place(b.id),
             )
+
+    def recruit(self, key: str, req: NewRecruit, caller: Caller = DIRECTOR) -> BoardView:
+        """An agent added to a post of the board's file, as an edit is (checked whole, journalled; a refusal changes nothing): the one post
+        of its function, or the one `req.post` names when several fit. Refused when it already holds a post of the board."""
+        with self._lock:
+            b = self._need(key)
+        files = self._folder()
+        text = files.read(b.id)
+        text = b.definition if text is None else text
+        x = _parsed(text)
+        known = {a.id: a for a in self._agents.agents().agents}
+        if req.agent not in known or not known[req.agent].declared_by:
+            raise not_found("AGENT", f"agent {req.agent} : l'instance n'en déclare aucun de ce nom (agents/{req.agent}.toml)")
+        if any(req.agent == id for _, p in x.posts() for id, _ in p.agents):
+            raise refused("RECRUITED", f"l'agent {req.agent} tient déjà un poste du board {b.id}")
+        function = known[req.agent].function
+        fits = [(n, label) for n, (label, p) in enumerate(x.posts()) if function and p.function == function]
+        if not fits:
+            raise invalid("POST", f"l'agent {req.agent} (fonction : {function or 'aucune'}) n'a aucun poste du board {b.id} où entrer")
+        named = [n for n, label in fits if label == req.post]
+        if req.post and not named:
+            raise invalid("POST", f"le poste {req.post!r} n'est pas un de ceux de {req.agent} : {', '.join(label for _, label in fits)}")
+        if not req.post and len(fits) > 1:
+            raise invalid("POST", f"{req.agent} peut entrer dans plusieurs postes, dites lequel : {', '.join(label for _, label in fits)}")
+        return self.edit(b.id, grammar.recruit(text, x, (named or [fits[0][0]])[0], req.agent), caller)
 
     def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
         """Its name, description, icon or colour (what `req` gives) changed in the `[board]` table of its file, the rest of the file as
@@ -594,6 +621,30 @@ class Boards:
                 assignments=sum(1 for r in live if r.role == id),
             )
             for id, held in posts.items()
+        ]
+
+    def recruitable(self, key: str) -> builtins.list[Recruitable]:
+        """The agents the instance declares that hold no post of the board's file and have a post of their function in it, each with those
+        posts, by id: none when the definition no longer reads. The agents' files are read, the lock is not held for it."""
+        with self._lock:
+            b = self._need(key)
+        try:
+            x = _read(b)
+        except DomainError:
+            return []
+        posts = x.posts()
+        held = {id for _, p in posts for id, _ in p.agents}
+        return [
+            Recruitable(
+                agent=a.id,
+                agent_name=a.name or a.id,
+                function=a.function,
+                function_name=a.function_name,
+                posts=fits,
+                has_face=bool(a.face),
+            )
+            for a in self._agents.agents().agents
+            if a.declared_by and not a.error and a.id not in held and (fits := [n for n, p in posts if p.function == a.function])
         ]
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:

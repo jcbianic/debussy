@@ -63,10 +63,12 @@ from debussy.board import (
     GroupIssues,
     IssueGroups,
     NewBoard,
+    NewRecruit,
     NewType,
     PauseView,
     QueueShareView,
     Recruit,
+    Recruitable,
     Removal,
     SetCapacity,
     SetPause,
@@ -130,6 +132,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/recruits", response_model=list[Recruit])
     def get_recruits(id: str) -> list[Recruit]:
         return bricks().boards.recruits(id)
+
+    @r.get("/{id}/recruitable", response_model=list[Recruitable])
+    def get_recruitable(id: str) -> list[Recruitable]:
+        return bricks().boards.recruitable(id)
+
+    @r.post("/{id}/recruits", response_model=BoardView)
+    def recruit(id: str, body: NewRecruit) -> BoardView:
+        return bricks().boards.recruit(id, body, DIRECTOR)
 
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:

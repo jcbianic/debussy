@@ -17,6 +17,9 @@ debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
     machine, as `instance dev` does). It writes files only: making D a git repository is yours. What is missing is asked on a
     terminal; without one it is invalid (2). Never in
     Debussy's checkout (2). `debussy start` offers it where it finds no instance.
+debussy instance rename NAME
+    the instance's new name, the label the console shows, written in `debussy.toml` (comments kept); its `id`, which names its state, stays.
+    The console reads it again at `debussy instance restart`
 debussy instance agents list|pull|diff|check
     the agent templates Debussy carries and the instance pulls into its agents/ (instance_agents.py)
 debussy instance restart
@@ -131,6 +134,14 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
 def said(made: Created) -> None:
     i = made.instance
     typer.echo(f"instance {i.id} ({i.name}) created in {i.folder}: {', '.join(made.files)}; product {i.product}")
+
+
+@app.command()
+@guarded
+def rename(name: Annotated[str, typer.Argument(help="Its new name, as the console shows it.")]) -> None:
+    """Give the instance a new name (its `id`, which names its state, stays); `debussy instance restart` for the console to show it."""
+    i = wiring.debussy().instance.set_name(name)
+    typer.echo(f"instance {i.id} is now named « {i.name} »: `debussy instance restart` for the console to show it")
 
 
 @app.command()

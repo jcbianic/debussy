@@ -58,7 +58,7 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     gone, kept = ids["doomed"], ids["kept"][0]
     w.cards.pause(str(gone[0]), reason="un temps")
     db = w.ledger.db
-    db.execute("INSERT INTO card_in_line (card_id, state, state_at) VALUES (?, 'framing', '')", (gone[1],))
+    db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (?, 'line', '[\"framing\", \"\"]')", (gone[1],))
     db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (?, 'gardien')", (gone[1],))
     db.execute("INSERT INTO card_routine_off (board, routine, since) VALUES ('doomed', 'nuit', ''), ('kept', 'nuit', '')")
     assert w.cards.purge("doomed") == 2
@@ -66,7 +66,7 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     marks = f"({gone[0]}, {gone[1]})"
     for table, column in (("journal", "owner_ref"), ("artifacts", "owner_ref")):
         assert count(w, table, f"owner_kind = 'card' AND CAST({column} AS INTEGER) IN {marks}") == 0
-    for table in ("card_pause", "card_in_line", "card_watch"):
+    for table in ("card_pause", "card_told", "card_watch"):
         assert count(w, table, f"card_id IN {marks}") == 0
     assert count(w, "card_routine_off", "board = 'doomed'") == 0 and count(w, "card_routine_off", "board = 'kept'") == 1
     assert [e.kind for e in w.cards.get(str(kept)).journal if e.kind in ("artifact", "progress")] == ["artifact", "progress"]

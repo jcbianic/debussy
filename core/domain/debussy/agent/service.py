@@ -27,6 +27,8 @@
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
                              every file, for who reports to it, and of the bricks above's: the same)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
+  skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads every stream:
+                             never polled)
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -49,13 +51,15 @@ from __future__ import annotations
 import json
 import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import cast
 
 from debussy.agent import identity, learning
 from debussy.agent import model as d
+from debussy.agent import skills as words
 from debussy.agent.identity import AGENTS, FORMER, Agent
+from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
@@ -89,6 +93,7 @@ from debussy.agent.views import (
     PostWork,
     RunsToSolve,
     SessionCosts,
+    SkillUsage,
     Unfilled,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, key
@@ -115,6 +120,7 @@ class Assignments:
         works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
         denied: Sequence[str] = (),
+        skills: Library | None = None,
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
@@ -125,6 +131,12 @@ class Assignments:
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._functions, self._posts, self._relief = tuple(functions), posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
+        self._isolated = (
+            skills is not None
+        )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
+        self.skills = skills or Library(
+            agents, agents.parent / "runtime" if agents is not None else Path("runtime")
+        )  # the libraries, the catalogue, what is installed
         self.templates = Templates(agents)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
@@ -132,8 +144,9 @@ class Assignments:
 
     def tell(self, req: AssignmentTell, caller: Caller = DIRECTOR) -> Told:
         role = self._declared(req.birth)
+        launch = self._launch(role, req.birth)
         with self._lock, self._store.transaction():
-            a = self._resolve(req.name.strip(), req.birth, role, caller)
+            a = self._resolve(req.name.strip(), req.birth, role, caller, launch)
         return self._speak(a, req.text.strip(), caller, req.files)
 
     def relieve(self, key: str, req: AssignmentTell, why: str, caller: Caller = DIRECTOR) -> Told:
@@ -146,9 +159,10 @@ class Assignments:
         assert role is not None  # a birth was given
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
+        launch = self._launch(role, req.birth)
         with self._lock, self._store.transaction():
             old = self._need(key)
-            new = self._born(req.name.strip() or old.entry.name, req.birth, role, caller)
+            new = self._born(req.name.strip() or old.entry.name, req.birth, role, caller, launch)
         current = self._sessions.held(_own(old), old.entry.role)
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
@@ -238,8 +252,9 @@ class Assignments:
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AssignmentView:
         role = self._declared(birth)
+        launch = self._launch(role, birth)
         with self._lock, self._store.transaction():
-            a = self._resolve(name.strip(), birth, role, caller)
+            a = self._resolve(name.strip(), birth, role, caller, launch)
             return self._view(a)
 
     def learn(self, id: str, req: Learning, caller: Caller = DIRECTOR) -> Told:
@@ -523,6 +538,23 @@ class Assignments:
             runs=RunsToSolve.of(d.runs_to_solve([(ended.get(key(a.entry.owner), ""), runs[_own(a)]) for a in held if _own(a) in runs])),
         )
 
+    def skill_usage(self, id: str) -> list[SkillUsage]:
+        """The skills installed on the agent `id`, and those it called without, each with its calls over all its sessions, archived ones
+        too, and the start of the run of its last call (ADR 0066). Reads every session's stream, with the lock released."""
+        d.checked_agent(id)
+        with self._lock:
+            held = self._sessions.find(role=id, archived=None)
+        calls: list[tuple[str, int, str]] = []
+        for s in held:
+            started = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
+            calls += [(k.name, k.count, max((started.get(n, "") for n in k.runs), default="")) for k in self._sessions.trace(s.id).skills]
+        installed = self.skills.installed(id) if self._file(id) else []
+        known = {x.name for x in self.skills.catalogue()}
+        return [
+            SkillUsage(name=n, installed=n in installed, in_catalogue=n in known, calls=c, last_used=at, never_used=c == 0)
+            for n, c, at in words.tally(installed, calls)
+        ]
+
     def compared(self, id: str) -> AgentComparisons:
         """The agents of each post `id` holds compared on the post's assignments (ADR 0042, D9), the posts' work as the bricks above
         that give them say it (`works`): what each assignment's tree cost and how long a run of it went, read here; how its owner's work
@@ -765,7 +797,17 @@ class Assignments:
         instance = _declared_by(self._agents, birth.role, self._functions) if self._agents is not None else None
         return Agent(birth.role).over(instance).over(birth.over)
 
-    def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller) -> Listed:
+    def _launch(self, role: Agent | None, birth: Birth | None) -> Sequence[str]:
+        """Read before the lock (files): the launch arguments of the agent a birth gives, its own skills alone when the brick isolates its
+        sessions (ADR 0066: its `skills` are then a plugin, not a Claude Code agent's list), the arguments of its definition otherwise."""
+        if role is None or birth is None:
+            return []
+        if not self._isolated:
+            return role.args(self._denied)
+        cwd = birth.cwd or (str(self._agents.parent) if self._agents is not None else "")
+        return [*replace(role, skills=None).args(self._denied), *self.skills.isolation(role, cwd)]
+
+    def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller, launch: Sequence[str]) -> Listed:
         """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""
         found = self._store.assignment(name) if name else None
         owner = self._owner(birth.owner) if birth is not None else None
@@ -773,9 +815,9 @@ class Assignments:
         if a is not None:
             return a
         assert birth is not None and role is not None
-        return self._born(name, birth, role, caller)
+        return self._born(name, birth, role, caller, launch)
 
-    def _born(self, name: str, birth: Birth, role: Agent, caller: Caller) -> Listed:
+    def _born(self, name: str, birth: Birth, role: Agent, caller: Caller, launch: Sequence[str]) -> Listed:
         """Inside a transaction: an assignment born of `birth`, named `name` (none: by the brick), with its declared `role`."""
         owner = self._owner(birth.owner)
         entry = AssignmentEntry(
@@ -789,7 +831,7 @@ class Assignments:
             effort=role.effort or "",
             cwd=birth.cwd,
             brief="\n\n".join(x for x in ((role.brief or "").strip(), birth.brief.strip()) if x),
-            args=json.dumps(role.args(self._denied), ensure_ascii=False),
+            args=json.dumps(launch, ensure_ascii=False),
             agent=role.kept(),
             threshold=birth.threshold,
             relief=birth.relief,

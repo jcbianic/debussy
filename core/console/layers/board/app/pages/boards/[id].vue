@@ -58,19 +58,18 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="`${openCards} carte(s) ouverte(s)`">{{ openCards }}</BasePill></template>
     <template #meta>
       <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>définition illisible</span></BaseMeta>
-      <BoardCapacity v-if="!data.board.problem" :turns="turns" :awaiting="awaiting" :busy="capacitating.busy.value" @set="setCapacity" @pause="setBoardPause" />
-      <BoardPresets v-if="!data.board.problem" :presets="data.board.presets" :current="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value" @apply="applyPreset" />
     </template>
-    <template #description><BoardDescription :text="data.board.description" /></template>
+    <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
-      <UButton icon="i-lucide-pencil" label="Modifier" color="neutral" variant="outline" data-test="board-edit-open" @click="editLook" />
       <BoardMasterPill v-if="data.board.master" :board="data.board" :master="data.master ?? null" :persona="talk.masterPersona.value" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <BoardRecruitPills :shown="pills.shown" :more="pills.more" @open="recruited.show" />
-      <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
-      <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
-      <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
-      <UButton v-if="!boardIsPost(data.board)" icon="i-lucide-trash-2" label="Supprimer" color="error" variant="outline" data-test="board-remove-open" @click="removal.open.value = true" />
-      <UButton v-if="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" icon="i-lucide-settings-2" color="neutral" variant="outline" label="Configurer" data-test="board-configure" />
+      <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" aria-label="Chercher une carte du board" title="Chercher une carte" data-test="board-search-jump" @click="focusSearch" />
+      <BaseSegmented class="page-head__compact" :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab-compact" @update:model-value="showTab" />
+      <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @remove="removal.open.value = true" />
+    </template>
+    <template #tools>
+      <BoardTools v-model:search="search" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
+                  :tab="tab" :dense="dense" :problem="!!data.board.problem" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" />
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
@@ -98,7 +97,8 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #rail>
       <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRecruits :recruits="recruited.recruits.value" :head="head" @open="talkTo" />
+      <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
+                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" />
       <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>

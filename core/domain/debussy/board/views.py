@@ -490,6 +490,25 @@ class Recruit(View):
     assignments: int  # its assignments of this board not archived: the reliefs it holds
 
 
+class Recruitable(View):
+    """An agent the instance declares that holds no post of a board, and could hold one: `posts`, the posts of the board of its function,
+    in the order of the file (never none: an agent of no fitting post is not recruitable)."""
+
+    agent: str
+    agent_name: str
+    function: str
+    function_name: str
+    posts: list[str]
+    has_face: bool  # its file gives it an image to fetch
+
+
+class NewRecruit(BaseModel):
+    """An agent to recruit into a board: `post` is one of its `Recruitable.posts`, which it may leave empty when there is only one."""
+
+    agent: str = Field(min_length=1)
+    post: str = ""
+
+
 class BoardDetail(View):
     """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too), its
     master's current session among them, and its journal, oldest first. Its file is no part of it

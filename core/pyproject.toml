@@ -133,17 +133,17 @@ type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
     "debussy.session.views", "debussy.card.stats", "debussy.lane.model", "debussy.board.poste", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.model",
-    "debussy.agent.learning", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.git.model", "debussy.git.patch"]
+    "debussy.agent.learning", "debussy.agent.skills", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.git.model", "debussy.git.patch"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings",
-    "debussy.card.store", "debussy.card.service", "debussy.kernel.media",
+    "debussy.card.store", "debussy.card.service", "debussy.card.pass_", "debussy.kernel.media",
     "debussy.lane.store", "debussy.lane.service",
     "debussy.board.store", "debussy.board.files", "debussy.board.service",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.library", "debussy.agent.context",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
 ]
 
@@ -157,17 +157,17 @@ allow_indirect_imports = true
 source_modules = ["debussy.board.prompts", "debussy.agent.identity", "debussy.agent.views", "debussy.board.model", "debussy.board.definition",
     "debussy.board.grammar", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
     "debussy.card.recap", "debussy.card.prune", "debussy.card.views", "debussy.card.model", "debussy.card.timeline", "debussy.lane.views",
-    "debussy.instance.attention", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.views", "debussy.cycle.rules"]
+    "debussy.instance.attention", "debussy.instance.rename", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.views", "debussy.cycle.rules"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings",
-    "debussy.card.store", "debussy.card.service", "debussy.kernel.media",
+    "debussy.card.store", "debussy.card.service", "debussy.card.pass_", "debussy.kernel.media",
     "debussy.lane.store", "debussy.lane.service",
     "debussy.board.store", "debussy.board.files", "debussy.board.service",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.library", "debussy.agent.context",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
 ]
 

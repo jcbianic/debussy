@@ -3,8 +3,8 @@ owns it, and its definition is a versioned file of its repository, not a table o
 
     # <the instance's repository>/debussy.toml
     [instance]
-    id = "acme"                 # [a-z0-9][a-z0-9-]*, stable: it names the instance's state folder
-    name = "Acme"               # what the console shows
+    id = "acme"                 # [a-z0-9][a-z0-9-]*, stable (never changed): it names the instance's state folder
+    name = "Acme"               # what the console shows; free, `debussy instance rename` changes it
     version = "0.1.0"           # the instance's own version, X.Y.Z, tagged vX.Y.Z in its repository
     channel = "nightly"         # optional: the tags of Debussy it takes, "stable" (default: its published versions) or "nightly"
                                 # (its nightlies too); what `update check` counts (ADR 0015, C1)

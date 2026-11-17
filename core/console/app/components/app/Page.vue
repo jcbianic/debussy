@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The frame of every page, the grammar the bricks share: the page fills slots, the shell does the rest. `title`, `meta`, `description` and `actions` make
-// the header (the description is out of sight in the compact one, like the meta); the default slot, the content, across the column's whole width. `rail`, when given: a rail on the right that starts at the
+// the header (the description is out of sight in the compact one, like the meta; `tools`, optional, is a second level under the first, which the compact one drops too); the default slot, the content, across the column's whole width. `rail`, when given: a rail on the right that starts at the
 // very top; its button folds it into a gutter that keeps that button and an icon per section, and unfolds it (the fold holds for every
 // page, the shell remembers it); under 1100 px a panel that slides in from the right, opened by the header's button and closed by its
 // cross, the scrim, Escape or a navigation. `railLabel` names the rail and titles it. The page has nothing to wire: the frame declares its
@@ -41,6 +41,7 @@ onBeforeUnmount(() => watcher?.disconnect());
           <template #meta><slot name="meta" /></template>
           <template #description><slot name="description" /></template>
           <template #actions><slot name="actions" /></template>
+          <template v-if="$slots.tools" #tools><slot name="tools" /></template>
         </BasePageHeader>
       </template>
       <slot />

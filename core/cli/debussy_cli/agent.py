@@ -53,10 +53,11 @@ from debussy.agent import (
     Tallied,
 )
 from debussy.kernel.errors import invalid
-from debussy_cli import wiring
+from debussy_cli import skill, wiring
 from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
+agents.add_typer(skill.agent_skill, name="skill")
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
 
 Name = Annotated[str, typer.Option("--name", "--id", help="An assignment: its name, or its key (assignment:3).")]
@@ -179,6 +180,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
+        lines += [f"skill {skill.usage_line(u)}" for u in wiring.debussy().assignments.skill_usage(a.id) if u.installed or u.calls]
         lines += [line(x, f"v{x.version}") for x in d.assignments]
         lines += [f"delegated to {x.role}  " + line(x) for x in d.given]
         lines += [f"delegated by {x.owner_name}  " + line(x) for x in d.received]

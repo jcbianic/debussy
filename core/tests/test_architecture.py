@@ -78,9 +78,9 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates"},
+    "agent": {"service", "store", "templates", "library", "context"},
     "board": {"service", "store", "files"},
-    "card": {"service", "store"},
+    "card": {"service", "store", "pass_"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
@@ -259,6 +259,8 @@ NAMED_ABOVE = {
     ("domain/debussy/git/github.py", "--assignee"),
     ("domain/debussy/git/github.py", "--milestone"),
     ("domain/debussy/git/github.py", "--state"),
+    # Claude Code's own flag, `--agent <id>`, which the Agent brick passes to `claude`: the word is the same as `debussy board recruit`'s.
+    ("domain/debussy/agent/identity.py", "--agent"),
 }
 
 
@@ -314,7 +316,7 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
 # tests use is listed below, with why: the lists only shrink.
 FOR_TESTS = {
     "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
-    "agent": {"Persona"},  # a role's persona a test declares
+    "agent": {"Persona", "Library"},  # a role's persona a test declares; a library of skills a test plugs a played source into
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
@@ -425,26 +427,33 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (38, 22),  # + retire: the sessions of an owner that goes, stopped and archived (card 15)
-    "agent": (
-        36,
-        25,
-    ),  # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5); + retire: the same down the line of an owner's assignments and delegations (card 15)
+    # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
+    # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
+    # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
+    # assignments and delegations (card 15)
+    "agent": (42, 26),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
-    "board": (62, 37),  # + removal, delete, and the view Removal: a board deleted with its cards and lanes (card 15)
+    "board": (
+        64,
+        39,
+    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards and lanes (card 15)
     "card": (
-        58,
+        60,
         47,
-    ),  # + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4); + held, purge: a board deleted (card 15)
+    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
     "lane": (13, 13),  # + held, purge: a board deleted (card 15)
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
-    "instance": (12, 13),
+    "instance": (12, 14),  # + set_name: `debussy instance rename`, the name written in debussy.toml (card 11)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
-    "git": (16, 0),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4)
+    "git": (
+        18,
+        0,
+    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066)
     "cycle": (43, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10)
 }
 
@@ -493,7 +502,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
-    "instance": {"attention", "icon", "scaffold", "shortcuts", "upkeep"},
+    "instance": {"attention", "icon", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
@@ -1198,6 +1207,7 @@ IN_RUN = {
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a master reads its board
     "card/model.py": {"debussy card show"},
+    "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
     "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
     "lane/model.py": {"debussy lane show"},

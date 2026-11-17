@@ -147,6 +147,29 @@ SCHEMA_V14 = """
     DROP TABLE card_journal;
 """
 
+# What the pass told about a card, once per entry, in one table whatever it told (ADR 0065, tranche 3): `kind` says what (`line`: it waits
+# in line at a state; `stage`: its entry told to the state's stage master; `wake`: told to whom its state wakes; `watch`: the stop told to
+# a task master), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
+# a state that names a stage master and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are
+# copied (a stage row stands for a wake too: it could have been either, and neither is told again for an entry already told), and those
+# tables are left as they are, no longer read; a later migration drops them.
+SCHEMA_V15 = """
+    CREATE TABLE card_told (
+      card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE, kind TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (card_id, kind));
+    INSERT INTO card_told (card_id, kind, key) SELECT card_id, 'line', json_array(state, state_at) FROM card_in_line;
+    INSERT INTO card_told (card_id, kind, key) SELECT card_id, 'stage', json_array(state, state_at) FROM card_stage_told;
+    INSERT INTO card_told (card_id, kind, key) SELECT card_id, 'wake', json_array(state, state_at) FROM card_stage_told;
+    INSERT INTO card_told (card_id, kind, key) SELECT card_id, 'watch', json_array(since) FROM card_watch_told;
+"""
+
+# The tables SCHEMA_V15 copied into `card_told`, dropped: nothing reads or writes them any more.
+SCHEMA_V16 = """
+    DROP TABLE card_in_line;
+    DROP TABLE card_stage_told;
+    DROP TABLE card_watch_told;
+"""
+
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -295,38 +318,20 @@ class CardStore:
         else:
             self._db.execute("INSERT OR IGNORE INTO card_routine_off (board, routine, since) VALUES (?, ?, ?)", (board, routine, since))
 
-    def in_line(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
-        """Of `cards`, those told they wait in line: the state and the entry (`state_at`) they were told at."""
-        ids = list(cards)
-        marks = ",".join("?" * len(ids))
-        sql = f"SELECT card_id, state, state_at FROM card_in_line WHERE card_id IN ({marks})"
-        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, ids)}
+    def told(self, kind: str, cards: Iterable[int]) -> dict[int, tuple[str, ...]]:
+        """Of `cards`, those told what `kind` says: the entry (its key's parts) they were told it at."""
+        sql = "SELECT card_id, key FROM card_told WHERE kind = ? AND card_id IN (SELECT value FROM json_each(?))"
+        return {int(r[0]): tuple(json.loads(r[1])) for r in self._db.execute(sql, (kind, json.dumps(list(cards))))}
 
-    def set_in_line(self, card: int, line: tuple[str, str] | None) -> None:
-        """The card marked told it waits in line at `(state, state_at)`, or, None, told its turn."""
-        if line is None:
-            self._db.execute("DELETE FROM card_in_line WHERE card_id=?", (card,))
+    def set_told(self, card: int, kind: str, key: tuple[str, ...] | None) -> None:
+        """The card marked told what `kind` says at `key`, or, None, no more (a card told its turn is no more told it waits)."""
+        if key is None:
+            self._db.execute("DELETE FROM card_told WHERE card_id=? AND kind=?", (card, kind))
         else:
             self._db.execute(
-                "INSERT INTO card_in_line (card_id, state, state_at) VALUES (?, ?, ?)"
-                " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
-                (card, *line),
+                "INSERT INTO card_told (card_id, kind, key) VALUES (?, ?, ?) ON CONFLICT(card_id, kind) DO UPDATE SET key=excluded.key",
+                (card, kind, json.dumps(list(key))),
             )
-
-    def stage_told(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
-        """Of `cards`, those told to the stage master of their state: the state and the entry (`state_at`) they were told at."""
-        ids = list(cards)
-        marks = ",".join("?" * len(ids))
-        sql = f"SELECT card_id, state, state_at FROM card_stage_told WHERE card_id IN ({marks})"
-        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, ids)}
-
-    def set_stage_told(self, card: int, told: tuple[str, str]) -> None:
-        """The card marked told to its state's stage master, at `(state, state_at)`."""
-        self._db.execute(
-            "INSERT INTO card_stage_told (card_id, state, state_at) VALUES (?, ?, ?)"
-            " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
-            (card, *told),
-        )
 
     def watched(self, board: str) -> dict[int, str]:
         """The cards of the board kept by a task master, each with its name (archived cards too: freeing them is the pass's)."""
@@ -342,28 +347,18 @@ class CardStore:
         )
         return [int(r[0]) for r in self._db.execute(sql, (board, json.dumps(ends)))]
 
-    def watch_told(self, cards: Iterable[int]) -> dict[int, str]:
-        """Of `cards`, those told to their task master: the stop (its `since`) they were last told of."""
-        ids = list(cards)
-        sql = "SELECT card_id, since FROM card_watch_told WHERE card_id IN (SELECT value FROM json_each(?))"
-        return {int(r[0]): r[1] for r in self._db.execute(sql, (json.dumps(ids),))}
-
-    def set_watch(self, card: int, watcher: str, since: str) -> None:
-        """The card kept by `watcher`, told of its stop `since`."""
+    def set_watch(self, card: int, watcher: str) -> None:
+        """The card kept by `watcher`."""
         self._db.execute(
             "INSERT INTO card_watch (card_id, watcher) VALUES (?, ?) ON CONFLICT(card_id) DO UPDATE SET watcher=excluded.watcher",
             (card, watcher),
-        )
-        self._db.execute(
-            "INSERT INTO card_watch_told (card_id, since) VALUES (?, ?) ON CONFLICT(card_id) DO UPDATE SET since=excluded.since",
-            (card, since),
         )
 
     def clear_watch(self, cards: Iterable[int]) -> None:
         """These cards no longer kept: their places in the pool are free."""
         ids = json.dumps(list(cards))
         self._db.execute("DELETE FROM card_watch WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
-        self._db.execute("DELETE FROM card_watch_told WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
+        self._db.execute("DELETE FROM card_told WHERE kind = 'watch' AND card_id IN (SELECT value FROM json_each(?))", (ids,))
 
     def paused(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
         """Of `cards`, those put aside by the Director: since when, and why."""
@@ -394,7 +389,7 @@ class CardStore:
         of the board switched off: the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
         gone = [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE board=?", (board,))]
         ids = json.dumps(gone)
-        for table in ("card_in_line", "card_stage_told", "card_watch", "card_watch_told", "card_pause"):
+        for table in ("card_told", "card_watch", "card_pause"):
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))
         self._db.execute("DELETE FROM card_routine_off WHERE board=?", (board,))

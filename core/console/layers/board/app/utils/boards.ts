@@ -72,6 +72,9 @@ export function boardAgents(board: BoardView): { agent: string; functions: strin
  * lets the Director converse with it. The Board Master's holder is the first, the head. */
 export type BoardRecruit = Schemas["Recruit"];
 
+/** An agent the board could recruit (`GET /boards/{id}/recruitable`, card 3): none of its posts held, `posts` those of its function. */
+export type BoardRecruitable = Schemas["Recruitable"];
+
 /** A recruit read as an agent (`GET /agents/{id}`): its conversations, and the one a message reaches by default. */
 export type BoardRecruitAgent = Schemas["AgentDetail"];
 /** Who a message to a recruit is for (POST /agents/{id}/conversations): a conversation by its name, or a new one; none: the default. */

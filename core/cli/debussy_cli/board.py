@@ -67,6 +67,7 @@ move or refuses it (exit 3; exit 2 for a state it does not declare)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -85,6 +86,7 @@ from debussy.board import (
     IssueGroups,
     IssueGroupView,
     NewBoard,
+    NewRecruit,
     NewType,
     PresetView,
     QueueShareView,
@@ -349,6 +351,31 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
         raise invalid("FILE", "give --file")
     debussy = wiring.debussy()
     output(debussy.boards.edit(_needed(id), read_text(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
+
+
+@app.command()
+@guarded
+def recruit(
+    id: Id = "",
+    agent: Annotated[
+        str, typer.Option(help="An agent the instance declares that holds no post of the board (without: list those it could.)")
+    ] = "",
+    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when several posts take its function.")] = "",
+    as_json: Json = False,
+) -> None:
+    """List the agents a board could recruit, or with `--agent` add one to a post of its file (checked whole: a refusal changes nothing)."""
+    debussy = wiring.debussy()
+    key = _needed(id)
+    if not agent:
+        found = debussy.boards.recruitable(key)
+        text = "\n".join(f"{r.agent}  {r.function}  {', '.join(r.posts)}" for r in found)
+        typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
+        return
+    output(
+        debussy.boards.recruit(key, NewRecruit(agent=agent, post=post), caller_of(debussy)),
+        as_json,
+        lambda b: f"recruited {agent} into {b.id}",
+    )
 
 
 @app.command("set")
