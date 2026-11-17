@@ -2,7 +2,7 @@
 
 Research for jcbianic/guildery#132 (map: #131). Facts only, no design. Each finding is tagged **contradiction** (the source says the opposite or something incompatible), **missing** (the source is silent where the model needs a fact) or **compatible** (the source already holds or does not prevent it).
 
-Target model (#131 Notes): every session has exactly one owner. The owner is the card for the orchestrator, the board (or lane) for supervisors, the Director for his own console sessions. A board owns cards, which own sessions; sessions interact with the card that owns them.
+Target model (#131 Notes): every session has exactly one owner. The owner is the card for the orchestrator, the board for supervisors, the Director for his own console sessions. A board owns cards, which own sessions; sessions interact with the card that owns them.
 
 ## Sources and how they were read
 
@@ -26,7 +26,7 @@ Not run: no test, no import of the code. Statements are from reading.
 | 1.1 | No field, column, index or filter is called `owner` anywhere in the ledger, the store, the service, the CLI or the three ADRs. The word is not used for a session in ADR 0011-0013. | missing | `dom/session_ledger.py:75-110` (`SessionEntry`), `repository/session_store.py:25-35` (`sessions` table), `:64-65` (`FILTERS`) |
 | 1.2 | The nearest field is the **requester**: who asked for the session, stored as `requester_kind`, `requester_session`, `requester_role`, `requester_entry`. It records the caller that created the session, not the party the session works for. ADR 0012 D2 calls it "the caller's session (its parent: the sessions form a tree)". | missing (as owner); the requester is a separate fact | `dom/session_ledger.py:85`, `session_store.py:28-29`, `docs/adr/0012-session-ledger.md:35-36` |
 | 1.3 | The requester is mandatory and single (one row field set), and an index exists on `requester_session`; `list` can filter on it. A session therefore has exactly one recorded requester, which is the same cardinality as the model's "exactly one owner", but its values are `session`, `engine` or `unknown`. | compatible (cardinality) | `dom/session_ledger.py:25` (`CALLER_KINDS`), `session_store.py:38`, `:64`; `svc/sessions.py:22` |
-| 1.4 | A card is not a value the requester can take: `Caller.kind` is `session`, `engine` or `unknown`, with a session id, a role and an entry name. The Director is not a value either (see 3.1). A board or lane is not a value (see 4.1). | contradiction | `dom/session_ledger.py:25`, `:28-38` |
+| 1.4 | A card is not a value the requester can take: `Caller.kind` is `session`, `engine` or `unknown`, with a session id, a role and an entry name. The Director is not a value either (see 3.1). A board is not a value (see 4.1). | contradiction | `dom/session_ledger.py:25`, `:28-38` |
 | 1.5 | The requester is written at creation and not changed afterwards in the record shape (frozen dataclass, no setter); only closure fields are rewritten (`close`). Nothing in the shape allows or forbids reassigning an owner. | missing | `dom/session_ledger.py:75`, `:165-169` |
 | 1.6 | ADR 0012 D5 says the requester is "declared, never proven": the spawner writes `GUILDERY_SESSION_ID` into the child's environment and nobody checks the value. An owner derived from the same declaration inherits that property; the ADR states it is for traceability, not access. | compatible (stated limit) | `docs/adr/0012-session-ledger.md:55-70` (D5, D6) |
 
@@ -54,13 +54,13 @@ Not run: no test, no import of the code. Statements are from reading.
 | 3.4 | The Director can intervene in any session in the older design: `send` (Écrire), `send(urgency="now")` (Arrêter et dire), `interrupt`, `close`. ADR 0013 keeps `tell` and `stop` for callers including the console (`engine:console`). | compatible | `docs/operating/session-module.md:195`, `:877-885`; `docs/adr/0013-session-module.md:23`, `:58` |
 | 3.5 | Guard: a supervisor's session never speaks as the Director (`SessionError 3`, cause `supervisor`). This is the only rule on the branch that is conditioned on the kind of the caller against the Director. | compatible | `svc/sessions.py:16-17` (docstring), `docs/adr/0013-session-module.md:58-59` (D9); `session-module.md:301` |
 
-## 4. Supervisors: board and lane as owner
+## 4. Supervisors: the board as owner
 
 | # | Finding | Tag | Where |
 |---|---|---|---|
-| 4.1 | Supervisor kinds in code: `tm-<board>-<n>` (many instances), `boardmaster` (one), `dispatch-*` (role prefix, `is_supervisor`). All three collapse to `kind = "supervisor"` in the ledger. No Lane master exists in the ledger's kinds or in `is_supervisor`. | missing (lane) | `dom/session_ledger.py:24`, `:156-157`; `docs/research/supervisor-machinery.md` (main, "Vocabulary" and section 1) |
+| 4.1 | Supervisor kinds in code: `tm-<board>-<n>` (many instances), `boardmaster` (one), `dispatch-*` (role prefix, `is_supervisor`). All three collapse to `kind = "supervisor"` in the ledger. | missing | `dom/session_ledger.py:24`, `:156-157`; `docs/research/supervisor-machinery.md` (main, "Vocabulary" and section 1) |
 | 4.2 | The supervisor's board is not a field either. `board`/`context` columns exist, but the role name carries the board (`tm-<board>-<n>`). A task-master's scope is defined by **custody** (a registry of cards per instance, `Custody.holder`), not by the session ledger. | missing | `svc/custody.py:47`; `dom/custody.py:168-180`; `svc/supervise_verbs.py:14` (guard 6), `:209-211` |
-| 4.3 | So the ownership that exists for supervision is the opposite arrow of the model: a card has a **holder** (a task-master instance) in the custody registry, while the model says the card owns sessions and the board/lane owns the supervisors. The registry is a file store outside the session ledger. | contradiction (relation direction and store) | `svc/supervise_verbs.py:209-211`; `dom/custody.py:172-180`; `docs/operating/session-module.md:784` |
+| 4.3 | So the ownership that exists for supervision is the opposite arrow of the model: a card has a **holder** (a task-master instance) in the custody registry, while the model says the card owns sessions and the board owns the supervisors. The registry is a file store outside the session ledger. | contradiction (relation direction and store) | `svc/supervise_verbs.py:209-211`; `dom/custody.py:172-180`; `docs/operating/session-module.md:784` |
 | 4.4 | A task-master's reach over sessions: it can `close` and `cool` the sessions of the cards in its custody (`card-<id>`, `card-rebase-<id>`), and the Board Master can close `tm-*` sessions of retired instances and any non-permanent session outside cards. This is a rights relation based on custody and role, not on a recorded owner. | compatible (a precedent for owner-based rights); missing (as a field) | `docs/operating/session-module.md:784-785`, `:798-805` |
 | 4.5 | Supervisor guard in the CLI: `session start|resume|stop|reconcile`, `mail send` and `switch improve-where` are refused (exit 3) for a `tm-*`, `boardmaster` or `dispatch-*` caller. Supervisors act through `debussy supervise`. | compatible | `cli/_session_cmd.py:25-40`; `cli/debussy.py:28-29` |
 | 4.6 | The caller's role is read from run files by `supervisor_caller`, with an ancestor-process walk, and its own docstring says it is not a security boundary. ADR 0012 D6 repeats it for the whole identity. | compatible (stated limit) | `svc/switches.py:54-65`; `docs/adr/0012-session-ledger.md:68-70` |
@@ -71,7 +71,7 @@ Not run: no test, no import of the code. Statements are from reading.
 | # | Finding | Tag | Where |
 |---|---|---|---|
 | 5.1 | `KINDS = (orchestrator, supervisor, worker, builder, other)`, written once at creation by `kind_of(role, worker)` from the role string: `card-*` gives orchestrator, `build*` builder, `is_supervisor` supervisor, else worker if the role is a department worker, else other. The Director's conversations and release stage roles fall in `worker` or `other`. | compatible with "orchestrator" and "supervisor"; missing for a Director kind | `dom/session_ledger.py:24`, `:154-162` |
-| 5.2 | The kind is not a stored relation to an owner type. "Orchestrator" maps to the card and "supervisor" to board/lane only by the reader's knowledge of the naming. | missing | `dom/session_ledger.py:154-162` |
+| 5.2 | The kind is not a stored relation to an owner type. "Orchestrator" maps to the card and "supervisor" to board only by the reader's knowledge of the naming. | missing | `dom/session_ledger.py:154-162` |
 | 5.3 | Name: unique among sessions not closed, a partial unique index; `tell`, `get`, `stop` take a name, a uuid, a prefix of 4+ characters or a run id. A name is called "the seed of the later persistent agent module". | compatible | `docs/adr/0013-session-module.md:33-36`; `repository/session_store.py:41` |
 | 5.4 | One-shot rule (closed at run end): every role except `card-*`, `build-*`, `role@thread` and the supervisors. So the sessions that persist are exactly the ones the model gives an owner (card, board, Director), plus builders. | compatible | `docs/adr/0013-session-module.md:89-91` |
 | 5.5 | The persistent "agent" (relève, closure by name) is deferred to a later ADR in both 0012 and 0013; the ledger leaves it room. | compatible | `docs/adr/0012-session-ledger.md:27-30`; `docs/adr/0013-session-module.md:83-84` |
@@ -102,10 +102,8 @@ Not run: no test, no import of the code. Statements are from reading.
 | # | Finding | Tag | Where |
 |---|---|---|---|
 | 8.1 | `card` assumes: one orchestrated card is run by one session `card-<id>`; its journal line signer comes from the calling session's run file (`runtime/sessions/<id>.json`); a supervisor session writes no Director line. | compatible with "the card owns its session"; contradicts ADR 0013 D11 (deletes `runtime/sessions/`) | `svc/card_journal.py:3`, `:50`, `:65-66`, `:101`; `docs/adr/0013-session-module.md:71-72` |
-| 8.2 | `supervise` assumes: the caller is `GUILDERY_SESSION_ID`'s session, with role `tm-*` or `boardmaster`; the card is live; the card is in the caller's custody (task-master) or on the `self` board (Board Master); the caps are read from a ledger of acts. The "supervisor of a card" is a custody row, not a session field. | missing (board/lane to session link); compatible (supervisor identified by session) | `svc/supervise_verbs.py:8-19`, `:188`, `:209-211` |
-| 8.3 | Lane master sits "between the Taskmaster (cards) and the Board Master (board)" in the glossary and is "nothing built"; the code has no Lane master role, kind or custody level. | missing | `docs/GLOSSARY.md` (main) `:62-63`; `docs/research/supervisor-machinery.md` |
+| 8.2 | `supervise` assumes: the caller is `GUILDERY_SESSION_ID`'s session, with role `tm-*` or `boardmaster`; the card is live; the card is in the caller's custody (task-master) or on the `self` board (Board Master); the caps are read from a ledger of acts. The "supervisor of a card" is a custody row, not a session field. | missing (board to session link); compatible (supervisor identified by session) | `svc/supervise_verbs.py:8-19`, `:188`, `:209-211` |
 | 8.4 | ADR 0013 keeps `card`, `supervise`, `incidents`, `postmortems` outside the session module (mounted as is), so no ownership of cards or supervisors is touched by PR 130. | compatible | `docs/adr/0013-session-module.md:87-88`; `cli/debussy.py:10-12`, `:50-58` |
-| 8.5 | The plan's card brick says a card has "a board, at most one swim lane, a Taskmaster and possibly a parent card" and does not list sessions as part of a card. | missing (session in the card) | artifact "Plan des trois briques", brick 2 header |
 
 ## 9. Cascade, closure and who may do what
 
@@ -120,9 +118,9 @@ Not run: no test, no import of the code. Statements are from reading.
 
 | # | Finding | Tag | Where |
 |---|---|---|---|
-| 10.1 | The glossary has no entry for Session, Card, Board, Taskmaster or Board Master. Its intro says "framing, verdict, session, quota... come in later levels". The words are used inside other entries (Lane master mentions Taskmaster and Board Master; Core and Data mention sessions). | missing | `docs/GLOSSARY.md` (main) `:3`, `:10`, `:22`, `:62-63` |
+| 10.1 | The glossary has no entry for Session, Card, Board, Taskmaster or Board Master. Its intro says "framing, verdict, session, quota... come in later levels". The words are used inside other entries (Core and Data mention sessions). | missing | `docs/GLOSSARY.md` (main) `:3`, `:10`, `:22`, `:62-63` |
 | 10.2 | The Director is defined as "the human who directs an instance. He owns intent (constitution, L0-L2)": ownership appears there, of intent, not of sessions. | compatible | `docs/GLOSSARY.md` (main) `:48-49` |
-| 10.3 | Context is a level in the order "board > swimlane > task master > card", and the entry says the journal's `context` field names a board. The PR's use of `context` as a card (2.4) contradicts it. | contradiction (see 2.4) | `docs/GLOSSARY.md` (main) `:74-76` |
+| 10.3 | Context is a level in the order "board > […] > task master > card", and the entry says the journal's `context` field names a board. The PR's use of `context` as a card (2.4) contradicts it. | contradiction (see 2.4) | `docs/GLOSSARY.md` (main) `:74-76` |
 | 10.4 | PR 130 does not edit the glossary; its vocabulary (session, run, message, kind, requester, name) is defined in ADR 0012 D1 and ADR 0013 only. | missing | `docs/adr/0012-session-ledger.md:25-30`; diff of `docs/GLOSSARY.md` between main and the branch |
 
 ## 11. What remains valid under the owner model

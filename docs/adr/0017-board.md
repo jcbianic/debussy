@@ -76,7 +76,7 @@ définition, son master dans le rail) ; les déplacements d'une carte jugés par
 Suit : les artefacts, les verdicts et le graphe de cartes (les conditions `artifact`, `verdict`, `children` sont lues et vérifiées
 dès maintenant, mais tant que la carte n'a ni artefact, ni verdict, ni enfant, elles ne tiennent pas, ou pour `children`, toujours) ;
 les genres de ligne du journal que le board déclare (#165) ; les autres rôles d'un board (orchestrateur, superviseurs, `deliverer`,
-#76) et la lane (#144) ; le réveil du master par la passe (aujourd'hui, seul un message le réveille) ; qui a le droit d'éditer un
+#76) ; le réveil du master par la passe (aujourd'hui, seul un message le réveille) ; qui a le droit d'éditer un
 board (le Scope d'un rôle, #76).
 
 ## Amendement (2026-11-08, revue « Board et Carte doivent mieux fonctionner ensemble »)

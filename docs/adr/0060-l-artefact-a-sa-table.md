@@ -1,13 +1,12 @@
 # ADR 0060 — L'artefact a sa table : le journal garde l'événement, la table la chose
 
 *Amendé par l'ADR 0062* (son option écartée « un journal générique avec une table de propriétaires ») : c'est la carte de l'ADR 0062 ;
-elle garde les places du journal des cartes et renvoie celui des lanes et des boards à leur besoin. D3 tient : la place d'un artefact
+elle garde les places du journal des cartes et renvoie celui des boards à son besoin. D3 tient : la place d'un artefact
 est celle de sa ligne, désormais dans la table `journal`.
 
 **Statut** : proposé (2026-11-13), cadrage de la carte 50 validé par le Directeur (« Go : on essaie avec une base de données. Ne t'en fais
 pas pour les données en cours »). Le numéro : proposé d'abord en 0058, puis en 0059, il est passé à 0060 quand la carte 51 a pris 0057 et
-0058 (les extensions, la voix) et la carte 88 0059 (la pause d'une carte) sur `v5`. **Amende** l'ADR 0021 (D3 et « Ce que la carte garde, et où »), l'ADR 0024 (D10,
-sa dernière phrase) et l'ADR 0014 (D3, une phrase) ; **confirme** l'ADR 0021 D5 et l'ADR 0045 D8.
+0058 (les extensions, la voix) et la carte 88 0059 (la pause d'une carte) sur `v5`. **Amende** l'ADR 0021 (D3 et « Ce que la carte garde, et où ») et l'ADR 0014 (D3, une phrase) ; **confirme** l'ADR 0021 D5 et l'ADR 0045 D8.
 
 ## Le contexte
 
@@ -64,8 +63,8 @@ elle (pas d'`AUTOINCREMENT`). Toutes les références qui existent restent des p
 Les autres façons écartées, avec le code :
 
 - **(b) Une colonne `artifact_id` sur le journal, clé étrangère vers la table** (l'idée du Directeur, un « lien ») : elle donne deux
-  numéros à une même chose, il faudrait traduire toutes les références ci-dessus, et chaque journal qui reçoit des artefacts (celui de la
-  lane, demain) prendrait une colonne. Le sens serait permis (Card est au-dessus d'Artefact), mais rien ne le demande.
+  numéros à une même chose, il faudrait traduire toutes les références ci-dessus, et chaque journal qui reçoit des artefacts
+  prendrait une colonne. Le sens serait permis (Card est au-dessus d'Artefact), mais rien ne le demande.
 - **(c) Une séquence commune au journal et à la table** : SQLite n'en a pas ; il faudrait changer la numérotation des journaux.
 - **(d) Board jugeant sur l'ordre de la table** : décisions et demandes restent au journal ; deux compteurs sans rapport ne se comparent
   pas, il ne resterait que l'horloge, que l'ADR 0021 D5 refuse.
@@ -99,7 +98,7 @@ Rangé là, **Board l'importe** : le vocabulaire d'une déclaration d'artefact (
 déclaré) passe de `board/model.py` à Artefact, et Board n'en garde que la grammaire de son fichier. Card l'importe pour déposer et lire.
 
 **D7. Artefact ne connaît qu'Artefact.** Il importe le noyau seul (`Caller`, `DomainError`, `Media`, `Ledger`, `View`). Il ne nomme ni
-carte, ni board, ni lane, ni session, ni agent, ni décision, ni demande, ni git : on lui passe un propriétaire opaque, un type déclaré,
+carte, ni board, ni session, ni agent, ni décision, ni demande, ni git : on lui passe un propriétaire opaque, un type déclaré,
 des fichiers ou une adresse, un commit lu par d'autres, et les places qui ferment une version. Il ne rend que ses rangées et ses vues ;
 il n'appelle personne (ADR 0016). Un test le tient (aucun de ces mots dans ses fichiers), avec le contrat `layers`.
 
@@ -129,11 +128,6 @@ n'aurait pas de rangée n'est pas un cas prévu : le test de la migration le tie
   où »** : « Pas de table de plus » devient « Une table, `artifacts`, au module Artefact (ADR 0060) ; le journal garde l'ordre ». L'option
   écartée « des tables `card_artifacts` et `card_decisions` » reste écartée telle qu'elle était posée : une table qui remplace le journal
   et son ordre. **D5 est confirmée** : l'ordre est celui du journal.
-- **ADR 0024, D10** : sa première phrase tient (chaque table reste à son propriétaire ; pas de journal générique au noyau ; `artifacts`
-  n'est pas un journal, c'est la table d'un module, qui n'apprend ni `decision` ni `demand`). Sa dernière phrase change sur un point :
-  les vues d'un artefact (`ArtifactView` et ce qu'elle contient) sont celles du module Artefact, que la carte et la lane reprennent ; la
-  lane, le jour où elle reçoit des artefacts, écrit une ligne mince à son journal et dépose avec le propriétaire `lane:<id>`, sans
-  colonne `data` à ajouter.
 - **ADR 0014, D3** : « chaque table appartient à une brique » devient « à une brique ou à un module du domaine » (l'instance l'était
   déjà) ; le reste (un registre, une liste de migrations, une transaction quand un acte touche deux propriétaires) tient.
 - **ADR 0045, D8** : confirmée, la forme ne se stocke pas.
@@ -156,8 +150,8 @@ n'aurait pas de rangée n'est pas un cas prévu : le test de la migration le tie
   contournerait la garde de la carte propre (ADR 0047).
 - **Un fichier `card/artifacts.py`** : Board, au-dessous de Card, ne pourrait pas lire le vocabulaire ; et la table serait celle de Card,
   pas d'Artefact.
-- **Un journal générique avec une table de propriétaires** (l'idée du « contenant ») : il renumérote les trois journaux et rouvre
-  l'ADR 0024 D10 ; Artefact n'en a pas besoin. Une carte à part, s'il revient.
+- **Un journal générique avec une table de propriétaires** (l'idée du « contenant ») : il renumérote les journaux ;
+  Artefact n'en a pas besoin. Une carte à part, s'il revient.
 - **Stocker la forme ou le numéro de version** : la forme se lit au board d'aujourd'hui (ADR 0045 D8) ; la version se calcule (D5), et
   la stocker demanderait à la carte de dire, à chaque dépôt, si la dernière version est close.
 - **Lire les anciens dépôts dans le journal, à côté de la table** : un second chemin de lecture pour toujours ; la reprise (D9) coûte une

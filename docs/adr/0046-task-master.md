@@ -10,7 +10,7 @@ calcule l'arrêt, la garde commence au premier signalement, un seul poste, le bo
 **D1. Le poste et `[watch]`.** Une fonction de plus, `task-master` (ADR 0042, D4), et une section facultative du board :
 `[watch]` avec `master` (le poste, déclaré comme celui d'un état : ADR 0032, un agent inconnu ou d'une autre fonction refuse le fichier,
 `watch.master`), `stalled` (obligatoire : de 1m à 7d, la grammaire de `every`; le board dit son seuil, comme `late` ne fixe rien de
-lui-même) et `pool` (de 1 à 20, 5 par défaut). Sans `[watch]`, aucun task master : le core n'en fournit pas. Les lanes n'en ont pas.
+lui-même) et `pool` (de 1 à 20, 5 par défaut). Sans `[watch]`, aucun task master : le core n'en fournit pas.
 
 **D2. « Arrêtée » est un mot que Card calcule, une fois (`stalled`).** Dans la vue d'une carte, avec l'horloge de Card, comme `late`
 (ADR 0023, D3) : jamais gardé, aucun nom d'état. Une carte est arrêtée quand son activité est `idle`, `failed` ou `unstarted`, depuis
@@ -39,7 +39,5 @@ relancer ; la passe (`Cards.sweep`) dit ce que la pause avait refusé. Le task m
 
 ## Ce qui n'est pas décidé
 
-L'escalade (au master du board ou au Directeur, si l'orchestrateur ne répond pas après deux contacts) ; les lanes elles-mêmes, jamais
-signalées ; une carte *tenue par* une lane est une carte du board, que Card ne distingue pas (il ne nomme aucune lane) : elle est gardée comme
-les autres ; plusieurs
+L'escalade (au master du board ou au Directeur, si l'orchestrateur ne répond pas après deux contacts) ; plusieurs
 rôles de task master par board ; un plafond du nombre de task masters.

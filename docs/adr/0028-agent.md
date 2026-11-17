@@ -78,7 +78,6 @@ n'ont pas encore d'usage ; le niveau de l'agent, si. (Précisé par l'ADR 0032 :
 
 Les vues de la carte, du board et de l'instance gardent leur forme : les `sessions` d'une carte sont celles de ses agents (et celles
 qu'on lui aurait données à la main), son `orchestrator` la session courante de son orchestrateur ; de même pour le `master` d'un board.
-L'orchestrateur d'une lane (ADR 0024) sera un agent de la même façon.
 
 **D7. Les bords.** `debussy agent list | show`, `GET /agents` et `GET /agents/{key}`, et un onglet Agents dans Observabilité : leur
 nom, leur rôle, leur owner, leur session courante (`<SessionLink>`) et son état, leur coût. On parle à un agent par la brique de son owner (`card tell`,

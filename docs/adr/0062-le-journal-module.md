@@ -1,7 +1,7 @@
 # ADR 0062 — Le journal est un module : une table pour les lignes de tout propriétaire, une seule suite de places
 
 **Statut** : proposé (2026-11-14), à confirmer par le Directeur. Suite de l'extraction du module Artefact (ADR 0060) : la carte « un
-journal générique », que l'ADR 0060 renvoyait à plus tard. **Amende** l'ADR 0024 (D10, sa première phrase) et l'option écartée de
+journal générique », que l'ADR 0060 renvoyait à plus tard. **Amende** l'option écartée de
 l'ADR 0060 « un journal générique avec une table de propriétaires » ; **confirme** l'ADR 0021 D5 et l'ADR 0060 D3.
 
 ## Le contexte
@@ -14,22 +14,21 @@ leur ordre, à une portée) n'a rien de la carte. Ce qu'un audit du code a trouv
   son index en V6), les méthodes du store `write`, `journal`, `journals`, `progress`, `spoken`, `weighed` et `lines` (la lecture par
   page, à une portée : une carte, les cartes de son board par une jointure sur `cards`, un état, un auteur, `before` et `limit`), et la
   ligne `Entry` (`card/model.py`). Rien d'autre que le store de Card n'écrit cette table.
-- **Deux frères de même forme** : `lane_journal` (`lane/store.py`) et `board_journal` (`board/store.py`), sans `data` ni `state`. Board lit
+- **Un frère de même forme** : `board_journal` (`board/store.py`), sans `data` ni `state`. Board lit
   déjà n'importe quel journal par le `Protocol` `Journaled` et `fold` (`board/model.py`) : une place, un genre, des données.
 - **Les places** (`card_journal.id`, un `AUTOINCREMENT` global) sont ce sur quoi Board juge (ADR 0021 D5 : la fraîcheur d'une décision,
-  le remplissage d'une demande) et ce que les références nomment : `artifacts.place` (ADR 0060 D3), les données `to` (ADR 0024 D13),
+  le remplissage d'une demande) et ce que les références nomment : `artifacts.place` (ADR 0060 D3), les données `to`,
   `artifact` (une réponse, un retour) et `lines` (un élagage), les places de `Facts`. Elles ne doivent pas bouger.
 - **« Une ligne du journal n'est jamais réécrite »** n'était tenu que par la revue.
 
-L'ADR 0024 (D10) avait refusé « un outil journal au noyau, qui apprendrait `artifact` et `decision`, des mots du board ». L'ADR 0060
-avait écarté « un journal générique avec une table de propriétaires … il renumérote les trois journaux et rouvre l'ADR 0024 D10 ;
-Artefact n'en a pas besoin. Une carte à part, s'il revient ». Il revient : c'est cette carte. Elle tient les deux refus par ce qu'ils
-craignaient — un journal qui apprend les mots des briques, et la renumérotation — et non par leur lettre.
+L'ADR 0060 avait écarté « un journal générique avec une table de propriétaires … il renumérote les journaux ; Artefact n'en a pas
+besoin. Une carte à part, s'il revient ». Il revient : c'est cette carte. Elle tient ce refus par ce qu'il craignait, la
+renumérotation, et non par sa lettre : le journal n'apprend toujours aucun mot des briques (D2).
 
 ## Les décisions
 
 **D1. Le journal est un module du domaine, au plus bas.** `core/domain/debussy/journal/`, à côté d'Artefact, de Session, de Host et de
-Queue : il importe le noyau seul et ne nomme aucune brique ni aucun de leurs mots (carte, board, lane, agent, artefact, décision,
+Queue : il importe le noyau seul et ne nomme aucune brique ni aucun de leurs mots (carte, board, agent, artefact, décision,
 demande, dépôt, git). Ce n'est pas une brique : le Directeur ne l'adresse pas comme une chose à part (on écrit au journal **d'une
 carte**, et la garde de la carte propre, ADR 0047, est à Card) ; il n'a donc ni commande, ni routeur, ni couche de console, et les bords
 ne changent pas (`debussy card journal`, `/cards/journal`, les mêmes schémas OpenAPI, `JournalLine.card` toujours un numéro). Ce n'est pas
@@ -39,11 +38,11 @@ premier contrat de pureté.
 
 **D2. Ce qu'il ne lit pas : le genre et les données.** Une ligne (`Entry`) est son **propriétaire** (`<kind>:<ref>`, opaque, ADR 0016),
 quand, qui (`Caller`, déclaré, ADR 0018), son **genre**, son texte, sa **place** (`id`, `None` avant d'être écrite), ses **données**
-(`dict[str, str]`, gardées en JSON) et l'**état** du propriétaire quand elle a été écrite (son mot, opaque ; une lane a des états, un
-board le laisserait vide). Le module garde le genre et les données comme on les lui donne et n'en lit rien : c'est ce qui le sépare de
-l'« outil » que l'ADR 0024 refusait. Le repli (`fold`) reste à Board ; les genres, ce que chacun dit, leurs constructeurs et leurs
+(`dict[str, str]`, gardées en JSON) et l'**état** du propriétaire quand elle a été écrite (son mot, opaque ; un
+board le laisserait vide). Le module garde le genre et les données comme on les lui donne et n'en lit rien : c'est ce qui le sépare d'un
+outil qui apprendrait les mots des briques. Le repli (`fold`) reste à Board ; les genres, ce que chacun dit, leurs constructeurs et leurs
 décodeurs restent à Card (`card/journal.py`, `card/model.py`). Deux noms gardés exprès : la ligne s'appelle `Entry` (Board a déjà un
-`Line`, la ligne placée de `Facts`, que `card/journal.py` importe ; Card et Lane appelaient déjà la leur `Entry`), et la place garde le nom
+`Line`, la ligne placée de `Facts`, que `card/journal.py` importe ; Card appelait déjà la sienne `Entry`), et la place garde le nom
 de colonne `id`, celui que lit le `Journaled` de Board : le mot du glossaire reste **place**.
 
 **D3. L'interface.** `Journal(ledger)` :
@@ -62,7 +61,7 @@ de colonne `id`, celui que lit le `Journaled` de Board : le mot du glossaire res
   avec son usage en production (`test_every_name_and_verb_of_an_interface_has_a_user_outside`).
 - **La portée sans jointure** : la page d'un board joignait `cards` pour trouver ses lignes ; le module ne nomme pas la table d'une brique.
   Card lui passe donc les propriétaires des cartes du board (archivées comprises), et la lecture de toute l'instance est `of_kind="card"` :
-  tous les propriétaires du genre `card`, pas « toutes les lignes », qui demain compteraient celles d'une lane. Les index
+  tous les propriétaires du genre `card`, pas « toutes les lignes ». Les index
   `(owner_kind, owner_ref, id)` et `(state, id)` servent ces lectures (le plan de requête l'a vérifié).
 
 **D4. « Jamais réécrite » devient une structure.** Le module n'offre aucun verbe qui modifie ou retire une ligne, et la table le refuse
@@ -97,24 +96,16 @@ partout sous le nom `j` ; il n'est pas renommé ici, pour garder la carte petite
 désormais le paquet du module, passent au second contrat de pureté (celui des règles pures qui lisent un module ou une brique d'en
 dessous par son paquet), comme `card/journal.py`.
 
-**D7. La lane et le board viendront à leur besoin.** Rien ne les y oblige aujourd'hui : `lane_journal` et `board_journal` restent à leur
-brique. La lane rejoindra le module le jour où elle reçoit des artefacts (l'ADR 0024 D10, amendée par l'ADR 0060 : une ligne mince à son
-journal, déposée avec le propriétaire `lane:<id>`), le board quand un besoin le dira. Chacun le fera par une migration à lui, du même
-patron que D5, mais **sans garder ses numéros** : ses lignes prennent de nouvelles places, ajoutées après les dernières, dans l'ordre de
-son journal (propriétaire `lane:<id>` ou `board:<id>`, état vide pour le board). C'est sans danger : rien ne nomme une place de
-`lane_journal` ni de `board_journal` par son numéro (ni l'une ni l'autre n'a de colonne `data`, donc ni `to` ni `artifact` ; `lane_cards`
-indexe des cartes, pas des lignes ; Board ne replie que les journaux des cartes ; la page d'une lane montre la place de ses lignes,
-que rien ne garde). Une lane qui recevra des artefacts écrira directement
-dans le module, à la suite.
+**D7. Le board viendra à son besoin.** Rien ne l'y oblige aujourd'hui : `board_journal` reste à sa brique. Il rejoindra le module le jour
+où un besoin le dira, par une migration à lui, du même patron que D5, mais **sans garder ses numéros** : ses lignes prennent de nouvelles
+places, ajoutées après les dernières, dans l'ordre de son journal (propriétaire `board:<id>`, état vide). C'est sans danger : rien ne nomme
+une place de `board_journal` par son numéro (il n'a pas de colonne `data`, donc ni `to` ni `artifact` ; Board ne replie que les journaux
+des cartes).
 
 ## Ce que deviennent les ADR touchés
 
-- **ADR 0024, D10** : sa première phrase (« Chaque table reste à sa brique : pas d'outil journal au noyau, qui apprendrait `artifact` et
-  `decision`, des mots du board ») tient dans son esprit : rien n'apprend `artifact` ni `decision`, et le journal n'est pas au noyau. Elle
-  change dans sa lettre : la table du journal d'une carte n'est plus à Card, mais au module Journal ; `lane_journal` reste à la lane
-  jusqu'à son besoin (D7). Le reste de D10 (le repli au board sur un `Protocol`, les vues partagées, les médias au noyau) tient.
 - **ADR 0060, option écartée « un journal générique avec une table de propriétaires »** : c'est cette carte. Elle ne renumérote pas le
-  journal des cartes (D5) et renvoie celui des lanes et des boards à leur besoin, sans place à garder (D7). **D3 est confirmée** : la place
+  journal des cartes (D5) et renvoie celui du board à son besoin, sans place à garder (D7). **D3 est confirmée** : la place
   d'un artefact est celle de sa ligne, désormais dans `journal`.
 - **ADR 0021, D5** : confirmée, Board juge sur les places, une seule suite pour tous les journaux.
 - **ADR 0014, D3** : rien à changer, elle dit déjà, depuis l'ADR 0060, qu'une table appartient « à une brique ou à un module du domaine ».
@@ -133,13 +124,13 @@ dans le module, à la suite.
 
 ## Options écartées
 
-- **Une colonne `owner` sur le journal de chaque brique** (trois tables gardées, chacune avec son propriétaire) : trois copies du même SQL,
-  rien de partagé, et trois suites de places qu'on ne compare pas entre elles.
-- **Fusionner les trois journaux maintenant** : la lane et le board n'en ont pas besoin ; ce serait renuméroter leurs lignes et toucher
-  deux briques de plus pour rien. À leur besoin (D7).
+- **Une colonne `owner` sur le journal de chaque brique** (des tables gardées, chacune avec son propriétaire) : autant de copies du même SQL,
+  rien de partagé, et autant de suites de places qu'on ne compare pas entre elles.
+- **Fusionner les journaux maintenant** : le board n'en a pas besoin ; ce serait renuméroter ses lignes et toucher une brique de plus
+  pour rien. À son besoin (D7).
 - **Card garde sa table** : le statu quo ; Card resterait propriétaire d'un mécanisme qui n'est pas son mot, et « jamais réécrite » resterait
   tenu par la seule revue.
 - **Garder l'`Entry` de Card, avec un traducteur vers la ligne du module** : deux types à garder en phase, pour un champ (`card`) que lit
   une petite fonction.
-- **Le journal au noyau** : le noyau n'a pas de table, et c'est ce que l'ADR 0024 D10 refusait.
+- **Le journal au noyau** : le noyau n'a pas de table.
 - **Garder la jointure sur `cards` dans la lecture d'un board** : le module nommerait la table d'une brique (D3).

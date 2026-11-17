@@ -99,7 +99,7 @@ dessin qui ne gouverne rien est une option sans usage (AGENTS.md, *Frugal*). Les
   l'organigramme dit qui elle peut appeler. L'organigramme déclaré borne les délégations ; les délégations réelles (les owners) disent
   ce qui s'est passé.
 - **(c) À qui monte une question avant le Directeur.** Une question d'un orchestrateur irait d'abord au master du board, puis au
-  Directeur s'il ne sait pas. Change le circuit de la ligne qui attend (ADR 0024, 0025) : gros, et à trancher avec lui.
+  Directeur s'il ne sait pas. Change le circuit de la ligne qui attend (ADR 0025) : gros, et à trancher avec lui.
 - **(d) Qui relit le travail de qui.** Le head relit avant le Directeur. Même remarque.
 
 Je propose (b) : elle a un usage déjà sur la carte, et elle donne à l'organigramme une conséquence vérifiable.
@@ -240,7 +240,6 @@ Les postes d'aujourd'hui, dans les mots du Directeur :
 |---|---|---|
 | Instance Master | l'instance | une **relève** : l'agent tient le poste jusqu'à ce que son contexte se remplisse |
 | Board Master | un board | une relève |
-| Lane Master (plus tard) | un board, pour ses lanes | une relève sur une lane |
 | Task Master (plus tard) | quelques cartes | à définir (le moteur précédent en avait un : « un taskmaster veille sur quelques cartes ») |
 | Orchestrateur | un type de carte d'un board | une carte, de sa naissance à son état de fin ; à son seuil, une nouvelle session du même agent |
 
@@ -255,7 +254,7 @@ a tenu, ce qui s'est passé sur le board pendant ce temps.
 
 **La hiérarchie, « les deux ».** Comme je la lis : une organisation en matrice.
 - **Celle des postes** est la structure du travail, et se déduit presque entière d'où les postes sont déclarés : l'Instance Master en
-  haut, le Board Master de chaque board sous lui, les autres postes d'un board (Lane Master, Orchestrateur) sous son Board Master. Elle
+  haut, le Board Master de chaque board sous lui, les autres postes d'un board (Orchestrateur) sous son Board Master. Elle
   dit qui veille sur qui, et à qui une chose remonte.
 - **Celle des agents** est la ligne des départements : Satie rend compte à Ravel, head de Tech, quels que soient les postes qu'ils
   tiennent. Elle dit à qui un agent peut **déléguer** (l'option (b) de la section 3, que le Directeur a retenue).
@@ -272,19 +271,17 @@ hiérarchie des postes lui donne un chef par poste, celle des agents un seul.
 ### Ce que le Directeur a tranché sur le poste (2026-11-10)
 
 1. **Un poste ne prend que des agents de son type.** « Le poste d'orchestrateur de carte doit être assigné à un agent de type
-   orchestrateur. » L'agent déclare dans son fichier le type de poste qu'il peut tenir (Instance Master, Board Master, Lane Master,
+   orchestrateur. » L'agent déclare dans son fichier le type de poste qu'il peut tenir (Instance Master, Board Master,
    Task Master, Orchestrateur) ; un board qui met Satie, un orchestrateur, au poste de Board Master est refusé, en disant pourquoi.
    Ce que j'en tire, à confirmer :
    - un agent a **un** type (Messiaen, Board Master, peut tenir ce poste sur deux boards) ;
    - un agent **sans type** ne tient aucun poste : il ne reçoit que des délégations (Lili, la relecture ; Signal, les sujets de
      l'instance), que règle la hiérarchie des agents ;
-   - le mot : « type » se dit déjà d'une carte et d'une lane ; l'ADR 0032 D3 appelait **fonction** ce qu'un agent est pour son owner
-     (orchestrateur, master). Dire la **fonction** d'un agent éviterait un troisième « type ».
-2. **Lane Master** : « plus clair ». L'agent d'une lane devient son **Lane Master** (le glossaire et l'ADR 0024 disaient son
-   orchestrateur, et évitaient « lane master »). Il se relaie comme un master.
-3. **Un orchestrateur ne se relaie pas** : quand son contexte se remplit, le même agent démarre une nouvelle session de la même
-   affectation ; la carte reste celle d'un agent. Seuls les masters (Instance, Board, Lane) se relaient.
-4. **Le seuil** : un réglage global de l'instance, qu'un poste peut changer, et « différent aussi en fonction du modèle ? ». Ma
+   - le mot : « type » se dit déjà d'une carte ; l'ADR 0032 D3 appelait **fonction** ce qu'un agent est pour son owner
+     (orchestrateur, master). Dire la **fonction** d'un agent éviterait un second « type ».
+2. **Un orchestrateur ne se relaie pas** : quand son contexte se remplit, le même agent démarre une nouvelle session de la même
+   affectation ; la carte reste celle d'un agent. Seuls les masters (Instance, Board) se relaient.
+3. **Le seuil** : un réglage global de l'instance, qu'un poste peut changer, et « différent aussi en fonction du modèle ? ». Ma
    proposition : le seuil se dit en part de la fenêtre de contexte du modèle de la session ; l'instance donne le sien, et un par modèle
    s'il le faut (une fenêtre d'un million de jetons ne se remplit pas comme une de deux cent mille, et la qualité baisse avant
    qu'elle soit pleine) ; un poste peut écrire le sien. Ce qui vaut : celui du poste, sinon celui du modèle, sinon celui de l'instance.
@@ -299,7 +296,7 @@ hiérarchie des postes lui donne un chef par poste, celle des agents un seul.
         [board]
         master = { agents = { ravel = 2, messiaen = 1 }, threshold = 50 }
 
-5. **Un poste d'orchestrateur par type de carte.** Pas un par board : « Orchestrateur des cartes `bug` du board dev » (Satie seul) et
+4. **Un poste d'orchestrateur par type de carte.** Pas un par board : « Orchestrateur des cartes `bug` du board dev » (Satie seul) et
    « Orchestrateur des cartes `feature` du board dev » (Satie et Poulenc, à poids égaux) sont deux postes. C'est là que l'orchestrateur
    est nommé aujourd'hui (`[[types]] orchestrator`), qui reçoit des agents et leurs poids au lieu d'un rôle ; un type sans poste donne
    des cartes à la main, comme un type sans orchestrateur aujourd'hui. Les agents d'un même poste se comparent donc sur des cartes du

@@ -1,6 +1,6 @@
 # Release circuit today: branches, lots, verify and landing
 
-Research for jcbianic/guildery#96 (map #95, "Lane master"). Facts only, no design. Read on `main` at ed51573, 2026-11-07. Paths are relative to the repo root; `file:N` is a line of that file on that commit.
+Research for jcbianic/guildery#96 (map #95). Facts only, no design. Read on `main` at ed51573, 2026-11-07. Paths are relative to the repo root; `file:N` is a line of that file on that commit.
 
 ## 1. Three delivery paths exist, and `bin/land` is only one of them
 
@@ -70,20 +70,9 @@ From AGENTS.md "Procedure" and `core/src/guildery/service/land.py:1-30`:
 
 ## 7. Words already taken
 
-- "Lane" today also names the card DAG roles: `core/src/guildery/domain/card_dag.py:31` (`LANES = ("director","orchestrator","po","architect","planner","implementer","reviewer","prover","land","other")`) and `:32` (`AGENT_LANES`). `docs/GLOSSARY.md` has no "lane" entry (grep empty).
-- "Lane" is also a local variable in `sessions.py:365` meaning the release/lot name used for the `RELEASE_OFF` lookup (`lane = rel.replace("/","-")`, pattern `_LANE` at `:76`). The verify queue's own "lane" wording appears in `_verify_feed.py:120` ("the lane is not idle for a prefetch").
 - GLOSSARY "Release" = a branch `release/x.y.z` of the product's repo with its own circuit (grill, review, straightening, gates); not a Core version (`docs/GLOSSARY.md:51-52`).
-
-## 8. Facts a lane branch and its gates would meet
-
-- Existing branch families all have a fixed name regex and are special-cased by the merge scripts: `release/*` (version or provisional), `auto/<date>[-n]`, `deps/<YYYY-MM>`, card branches `<card>-<tag>-<slug>`. `bin/release-merge` and `bin/auto-merge` each refuse any base outside their own family (`pr_merge.py:18-24`, `:62-63`, `:112-115`; `guildery.conf:36-38`). `RM.release_of_branch` rejects lots and topics (`release_model.py:70-74`).
-- Card PRs currently target a single configured `pr_target` (`release/1.3.10`), opened as DRAFT by the engine; merging them into the release is manual or via `bin/release-merge` (needs Director approve).
-- `RELEASE_OFF`, tick steps, sync, verify requests and Livraison all key on a "version" string that is a release name or `auto-<date>` / `deps-<month>` (`sessions.py:365-369`, `verification.py:40-47`, `_release_lines.py:34-38`).
-- Verification: full `make ci` has exactly three request kinds (release, deps, auto), each with its own worktree and a result-key field; ci-fast is per PR. `NO_VERIFY` pauses the whole queue, not one release.
-- Every path into `main` of the product repo is the Director's merge; the Guildery never merges to `main` (`constitution.md:24-25`; `docs/operating/orchestration.md:70-76`). `bin/land` merges to the Guildery's own `main` only, and only for Guildery changes, and is suspended by `NO_IMPROVE`.
 
 ## Not found / unverified
 
-- No lane branch, `Lane master` role, or lane-specific code exists in this tree (grep of `core/`, `docs/`, `instance/` for "lane master" empty).
 - Live operating state (`operating/`, `runtime/`, `bridge/`) is not in this checkout, so current flag values and open lots could not be read.
 - `docs/research/` is a new folder: the repo has no existing research-notes convention.

@@ -18,8 +18,7 @@ le grand livre à chaque décision, `tell` comme passe. `Ceilings.cap_source` di
 la main (`reset_cap`) remet le plafond à l'environnement. Un ancien grand livre n'a pas de ligne : rien ne change à la mise à jour.
 
 **D3. Le Directeur règle, tout le monde lit.** Écrire est refusé à une session (`DIRECTOR_ONLY`, exit 3, HTTP 409) ; lire est ouvert, une
-session qui veut savoir si elle sera retenue le peut. Le droit s'écrit dans Session (`ceilings_director_only`) : celui des lanes est dans la
-brique Lane, qu'elle ne peut pas nommer. C'est une garde contre l'erreur, pas une frontière de sécurité (ADR 0018). La passerelle passe le
+session qui veut savoir si elle sera retenue le peut. Le droit s'écrit dans Session (`ceilings_director_only`). C'est une garde contre l'erreur, pas une frontière de sécurité (ADR 0018). La passerelle passe le
 Directeur, sous sa porte (ADR 0027) ; la CLI, l'appelant déclaré.
 
 **D4. Un plafond gouverne ce qui démarre.** Baisser le plafond n'arrête aucun run : il retient ce qui démarrerait, qu'une passe livre quand
