@@ -56,7 +56,7 @@ const bound = useKeymap({
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
-    search: () => document.querySelector<HTMLElement>("#main [data-search]")?.focus(),
+    search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
     rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : (aside.folded.value = !aside.folded.value)) : undefined,
