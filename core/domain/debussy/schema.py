@@ -79,6 +79,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V14,  # 61. the cards' journals handed to journal, every line at its place; card_journal dropped (ADR 0062)
     board.SCHEMA_V14,  # 62. the boards' journals handed to journal, owned by `board:<id>`, with no state; board_journal dropped (ADR 0065, D7)
     card.SCHEMA_V15,  # 63. card_told: what the pass told about a card, once per entry, in one table; card_in_line, card_stage_told, card_watch_told copied
+    card.SCHEMA_V16,  # 64. card_in_line, card_stage_told, card_watch_told dropped: card_told holds what they held
 )
 
 

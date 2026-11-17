@@ -430,9 +430,9 @@ INTERFACE = {
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (61, 35),
     "card": (
-        59,
+        60,
         45,
-    ),  # + SCHEMA_V15: the table card_told, which a migration has to export (card 4, tranche 3); + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
+    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's (ADR 0065, D6); + converse (card 4)
     "lane": (13, 11),
     "host": (8, 3),
     "queue": (16, 10),

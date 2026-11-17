@@ -15,13 +15,14 @@ from debussy.board import Boards, Orchestration, RoutineView, Rules
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, staged, watched, woken
 from debussy.card.store import CardStore
-from debussy.card.views import CardView, RoutineState
+from debussy.card.views import CardView, Released, RoutineState
 from debussy.cycle import Cycles, Facts
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.text import clipped_title
 
+ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 ASIDE = "carte en pause : ce message est gardé et sera dit à son orchestrateur à la reprise"
 
 
@@ -176,6 +177,30 @@ class Pass:
     def orchestrator(self, card: int) -> AssignmentView | None:
         """The card's orchestrator: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
         return self._agents.owned(f"card:{card}").assignment()
+
+    def run(self, archivable: int) -> Released:
+        """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
+        where the board has a place, each as the orchestrator its rules give it (a refusal, the pause, leaves the card in line for the
+        next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `stage`, `wakes`,
+        `watch`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
+        over: its cards wait for it. Idempotent."""
+        started: builtins.list[int] = []
+        opened: builtins.list[int] = []
+        with self._lock:
+            boards = self._store.boards()
+        for board in sorted({*boards, *self._boards.routined()}):
+            try:
+                rules, cycles = self._boards.rules(board), self._cycle_for(board)
+            except DomainError:
+                continue
+            turns, cards = self.line(board, cycles)
+            started += [id for id in turns.starts if self.start(cards[id], rules, engine("sweep"))]
+            opened += self.open_due(board, rules, cycles)
+            self.announce(board, engine("sweep"))
+            archivable -= self.stage(board, engine("sweep"), archivable)
+            self.wakes(board, engine("sweep"))
+            self.watch(board, engine("sweep"))
+        return Released(started=started, opened=opened)
 
     def announce(self, board: str, caller: Caller) -> None:
         """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one

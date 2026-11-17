@@ -162,6 +162,13 @@ SCHEMA_V15 = """
     INSERT INTO card_told (card_id, kind, key) SELECT card_id, 'watch', json_array(since) FROM card_watch_told;
 """
 
+# The tables SCHEMA_V15 copied into `card_told`, dropped: nothing reads or writes them any more.
+SCHEMA_V16 = """
+    DROP TABLE card_in_line;
+    DROP TABLE card_stage_told;
+    DROP TABLE card_watch_told;
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
