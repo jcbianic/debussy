@@ -12,6 +12,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
                         it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
+    set_name(name)      the instance's new name, written in `debussy.toml` (its `id` stays): what the console shows after a restart
     start(text, caller) a new session of the instance, its first message the brief and the text
     posts()             the Instance Master's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show
@@ -35,12 +36,13 @@ from pydantic import computed_field
 
 from debussy.agent import AgentPost
 from debussy.instance import icon as icons
+from debussy.instance import rename
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.upkeep import Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import not_found, refused
+from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.views import View
@@ -147,6 +149,18 @@ class Keeper:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
         (folder / FILE).write_text(text)
+        return read(folder)
+
+    def set_name(self, name: str) -> Instance:
+        """The definition as its file says it once the name is written; INVALID for an empty name or while the file does not read, REFUSED
+        for the name it already has."""
+        folder = self._need().folder
+        name = name.strip()
+        if not name or "\n" in name:
+            raise invalid("BAD_NAME", "un nom, sur une ligne, d'au moins un caractère")
+        if read(folder).name == name:
+            raise refused("SAME_NAME", f"l'instance s'appelle déjà « {name} »")
+        (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
         return read(folder)
 
     def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:

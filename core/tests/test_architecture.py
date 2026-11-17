@@ -442,7 +442,7 @@ INTERFACE = {
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
-    "instance": (12, 13),
+    "instance": (12, 14),  # + set_name: `debussy instance rename`, the name written in debussy.toml (card 11)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 7),
     "journal": (3, 5),
@@ -498,7 +498,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
-    "instance": {"attention", "icon", "scaffold", "shortcuts", "upkeep"},
+    "instance": {"attention", "icon", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
