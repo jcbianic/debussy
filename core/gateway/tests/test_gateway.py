@@ -209,6 +209,13 @@ def test_the_console_asks_a_restart_and_a_definition_that_does_not_read_is_a_422
     assert demo.post("/instance/restart").status_code == 422 and demo.get("/instance/upkeep").json()["problem"]
 
 
+def test_a_reload_says_what_needs_no_restart_and_what_does(demo, demo_folder):
+    r = demo.post("/instance/reload")
+    assert r.status_code == 200 and r.json()["restart"] == [] and r.json()["problem"] == ""
+    (demo_folder / "debussy.toml").write_text((demo_folder / "debussy.toml").read_text().replace("Démo", "Démo II"))
+    assert [c["field"] for c in demo.post("/instance/reload").json()["restart"]] == ["name"]
+
+
 def test_the_console_reads_writes_and_has_a_session_edit_the_instance_s_shortcuts(demo, demo_folder):
     assert demo.get("/instance/shortcuts").json() == {"chosen": {}, "problem": ""}
     r = demo.put("/instance/shortcuts", json={"chosen": {"go.instance": ["G D"], "palette": []}})
