@@ -13,12 +13,17 @@ from typing import Any, Literal
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
 from debussy.board import Boards, Orchestration, RoutineView, Rules
 from debussy.card import model as d
-from debussy.card.model import CardEntry
+from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, staged, watched, woken
 from debussy.card.store import CardStore
-from debussy.card.views import CardView, RoutineState
+from debussy.card.views import CardView, Released, RoutineState
 from debussy.cycle import Cycles, Facts
+from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
+from debussy.kernel.text import clipped_title
+
+ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
+ASIDE = "carte en pause : ce message est gardé et sera dit à son orchestrateur à la reprise"
 
 
 class Pass:
@@ -28,14 +33,21 @@ class Pass:
         lock: Any,
         agents: Assignments,
         boards: Boards,
+        journals: Journal,
         *,
+        cycle_for: Callable[[str], Cycles],
+        wake: Callable[[str, str], Wake | None],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
     ):
-        """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it)."""
+        """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
+        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board stalled, each with
+        the stamp since it stands still (`Cards`', who reads their activity)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
+        self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
 
     def open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
@@ -165,3 +177,156 @@ class Pass:
     def orchestrator(self, card: int) -> AssignmentView | None:
         """The card's orchestrator: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
         return self._agents.owned(f"card:{card}").assignment()
+
+    def run(self, archivable: int) -> Released:
+        """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
+        where the board has a place, each as the orchestrator its rules give it (a refusal, the pause, leaves the card in line for the
+        next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `stage`, `wakes`,
+        `watch`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
+        over: its cards wait for it. Idempotent."""
+        started: builtins.list[int] = []
+        opened: builtins.list[int] = []
+        with self._lock:
+            boards = self._store.boards()
+        for board in sorted({*boards, *self._boards.routined()}):
+            try:
+                rules, cycles = self._boards.rules(board), self._cycle_for(board)
+            except DomainError:
+                continue
+            turns, cards = self.line(board, cycles)
+            started += [id for id in turns.starts if self.start(cards[id], rules, engine("sweep"))]
+            opened += self.open_due(board, rules, cycles)
+            self.announce(board, engine("sweep"))
+            archivable -= self.stage(board, engine("sweep"), archivable)
+            self.wakes(board, engine("sweep"))
+            self.watch(board, engine("sweep"))
+        return Released(started=started, opened=opened)
+
+    def announce(self, board: str, caller: Caller) -> None:
+        """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one
+        that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it."""
+        capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.told("line", (c.id for c in live))
+            aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
+        if not capacities and not pauses and not told:
+            return
+        left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
+        lines = self.lines({**left, **capacities}, pauses, live)
+        self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
+
+    def stage(self, board: str, caller: Caller, archivable: int) -> int:
+        """Each card that entered a state naming a stage master is told to it once per entry (the master is an agent the board owns,
+        born on the first, in the board's workdir), and a final state that names none has the instance's archivist (ADR 0056), told at
+        most `archivable` cards; how many it was told. A message, never a barrier."""
+        try:
+            rules, cycles = self._boards.rules(board), self._cycle_for(board)
+        except DomainError:
+            return 0
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.told("stage", (c.id for c in live))
+
+        def entered(card: int) -> builtins.list[str]:
+            with self._lock:
+                return [e.text for e in self._journals.of(d.owner(card)) if e.kind == "state"]
+
+        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered)
+        return self.deliver(summons, caller, archivable)
+
+    def deliver(self, summons: Sequence[Summons], caller: Caller, budget: int | None = None) -> int:
+        """The summons told in the order given, each at most once: its proof is kept only when it was told, so one that could not be
+        (a refusal, the pause) stays to be told by the next pass. `budget` bounds the archiving ones; how many were told."""
+        spent = 0
+        for s in summons:
+            if s.archiving and budget is not None and spent >= budget:
+                continue
+            if not self._told(s, caller):
+                continue
+            with self._lock:
+                self._proved(s.card.id, s.proof)
+            spent += s.archiving
+        return spent
+
+    def _told(self, s: Summons, caller: Caller) -> bool:
+        if s.wake is not None:
+            return s.wake(s.text, caller)
+        m = s.master
+        return (
+            self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller) if m else bool(self.tell_orchestrator(s.card, s.text, caller)[0])
+        )
+
+    def _proved(self, card: int, proof: Proof) -> None:
+        if proof.keeper:
+            self._store.set_watch(card, proof.keeper)
+        self._store.set_told(card, proof.kind, proof.key)
+
+    def wakes(self, board: str, caller: Caller) -> None:
+        """Each card that entered a state that wakes someone is told to them once per entry, in the order they entered. A message,
+        never a barrier; one that could not be told (the pause) is told by a later pass."""
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.told("wake", (c.id for c in live))
+        self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
+
+    def watch(self, board: str, caller: Caller) -> None:
+        """Each card stalled (ADR 0046) is told to a task master of the board, once per stop. A card finished or archived frees its
+        place. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
+        try:
+            rules, cycles = self._boards.rules(board), self._cycle_for(board)
+        except DomainError:
+            return
+        if (o := rules.cards.watch()) is None:
+            return
+        stalled = self._stalled(board, cycles)
+        with self._lock:
+            kept = self._store.watched(board)
+            ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
+            self._store.clear_watch(ending)
+            told = self._store.told("watch", (c.id for c, _ in stalled))
+        kept = {id: w for id, w in kept.items() if id not in ending}
+        self.deliver(watched(board, stalled, told, kept, o, self._clock()), caller)
+
+    def tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:
+        """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
+        in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; False when it was refused (the pause)."""
+        birth = Birth(
+            role=o.role,
+            owner=f"board:{board}",
+            title=clipped_title(title),
+            cwd=self._boards.workdir(board),
+            brief=o.brief,
+            over=o.over,
+            threshold=o.threshold,
+            relief=True,
+        )
+        try:
+            self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
+        except DomainError:
+            return False
+        return True
+
+    def tell_orchestrator(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
+        """`text` told to the card's orchestrator, with how to read the card again, unless it is the caller or there is none: what the
+        telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
+        orchestrator = self.orchestrator(c.id)
+        if orchestrator is None or (caller.kind == "session" and orchestrator.current and caller.ref == orchestrator.current.id):
+            return "", ""
+        if self.hold(c, text):
+            return "", ASIDE
+        try:
+            told = self._agents.tell(
+                AssignmentTell(name=orchestrator.key, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller
+            )
+        except DomainError as err:
+            return "", err.why
+        return told.outcome, told.why
+
+    def hold(self, c: CardEntry, text: str) -> bool:
+        """`text` kept for the orchestrator of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""
+        with self._lock:
+            if c.id not in self._store.paused([c.id]):
+                return False
+        with self._lock, self._store.transaction():
+            return self._store.hold(c.id, text) if text else True

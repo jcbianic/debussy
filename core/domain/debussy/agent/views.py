@@ -629,3 +629,50 @@ class Unfilled(View):
     agent: str
     template: str
     posts: list[str]
+
+
+class SkillSource(View):
+    """A library of skills the instance plugs in (`skills.toml`): where it is read from and how many skills it holds."""
+
+    source: str
+    kind: Literal["remote", "path"]
+    skills: int
+    path: str
+
+
+class LibrarySkill(View):
+    """A skill of the instance's catalogue: its name, what it is for (the head of its `SKILL.md`) and the source it comes from."""
+
+    name: str
+    description: str
+    source: str
+    installed: bool = False  # on the agent the catalogue was read for
+
+
+class SkillDetail(View):
+    """A skill to read before it is installed: its `SKILL.md` and the other files of its folder (relative paths)."""
+
+    name: str
+    description: str
+    source: str
+    text: str
+    files: list[str]
+
+
+class SkillUsage(View):
+    """What an agent did with a skill, over all its sessions: `calls` (0 and `never_used` for one installed and never called), the start of
+    the run of its last call, whether it is installed on the agent now, and whether a library still holds it."""
+
+    name: str
+    installed: bool
+    in_catalogue: bool
+    calls: int
+    last_used: str
+    never_used: bool
+
+
+class Installed(View):
+    """The skills installed on an agent after an install or an uninstall, in its file's order; they take effect for the sessions born after."""
+
+    agent: str
+    skills: list[str]

@@ -92,3 +92,11 @@
 .agent-costs__delegations-tiles { grid-template-columns: repeat(2, 1fr); }
 .agent-costs__runs { display: flex; flex-direction: column; gap: 12px; }
 .agent-costs__runs-tiles { grid-template-columns: repeat(5, 1fr); }
+
+/* An agent's skills (ADR 0066) */
+.agent-skills { display: flex; flex-direction: column; gap: 20px; }
+.agent-skill-name { padding: 0; border: 0; background: none; color: var(--sk-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.agent-skill-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.agent-skill-catalogue { margin: 0 0 12px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.agent-skill-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.agent-skill-plug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
