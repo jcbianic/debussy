@@ -154,8 +154,8 @@ def test_a_template_is_an_id_and_a_version_and_a_brief_is_text():
 
 def test_an_agent_keeps_paths_by_a_string_or_a_path_and_a_mode_the_repository_and_shared_unwritten():
     a = parse_agent("architect", {"owns": ["docs/a/", "instance:notes", {"path": "repo:./b//c/", "mode": "strict"}]}, "x")
-    assert [(o.path, o.mode) for o in a.owns] == [("repo:docs/a", "shared"), ("instance:notes", "shared"), ("repo:b/c", "strict")]
-    assert [o.path for o in Agent("x").over(a).over(parse_agent("x", {"owns": ["z"]}, "x")).owns] == ["repo:z"]  # replaces whole
+    assert [(o.path, o.mode) for o in a.owns or ()] == [("repo:docs/a", "shared"), ("instance:notes", "shared"), ("repo:b/c", "strict")]
+    assert [o.path for o in Agent("x").over(a).over(parse_agent("x", {"owns": ["z"]}, "x")).owns or ()] == ["repo:z"]  # replaces whole
 
 
 def test_what_a_kept_path_cannot_be_is_refused_and_a_board_may_not_write_it():
