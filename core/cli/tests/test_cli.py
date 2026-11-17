@@ -510,6 +510,16 @@ def test_instance_restart_asks_the_start_that_runs(world, monkeypatch, tmp_path,
     assert r.exit_code == 3 and "NOT_YOURS" in r.output
 
 
+def test_instance_rename_writes_the_name_and_keeps_the_id(world, monkeypatch, tmp_path, verb, FakeStack):
+    env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))
+    r = verb(FakeStack(), "instance", "rename", "Conservatoire")
+    assert r.exit_code == 0 and "instance demo is now named" in r.output and "Conservatoire" in r.output
+    assert 'name = "Conservatoire"' in (tmp_path / "demo" / "debussy.toml").read_text()
+    same = verb(FakeStack(), "instance", "rename", "Démo")  # `verb` writes the definition afresh each time: its name is Démo
+    assert same.exit_code == 3 and "SAME_NAME" in same.output
+
+
 def test_a_second_start_is_refused_and_touches_nothing(tmp_path, start_cmd, FakeStack):
     fake = FakeStack()
     r = start_cmd(fake, up=4242)
