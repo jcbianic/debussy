@@ -31,7 +31,8 @@ Three acts, one read:
                                 (`Boards.sync`, which the engine's pass does every few seconds), the agents' files read again (each
                                 one's state against what Debussy has: valid, invalid with why, new, changed), the boards whose file or
                                 active definition does not read (reported, nothing broken: an invalid definition never replaces the
-                                active one), and what still needs a restart (`debussy.toml`: `changes`)
+                                active one), the `[instance]` fields that apply at once (`HOT`: name, version, icon) applied, and what still needs a
+                                restart (`debussy.toml`: `changes`)
 
 How the cycle goes, and the files it is made of, is the runtime's.
 
@@ -50,7 +51,7 @@ from pydantic import Field
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfilled
 from debussy.board import POSTE_INSTANCE, Boards, Synced, read_post
 from debussy.cycle import Post
-from debussy.instance.attention import Attention, Change, changes
+from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
@@ -106,6 +107,7 @@ class Reloaded(View):
     boards: list[ReloadedBoard] = Field(default_factory=list)
     agents: list[ReloadedAgent] = Field(default_factory=list)
     problem: str = ""  # why `debussy.toml` does not read: the running definition stays
+    applied: list[Change] = Field(default_factory=list)  # what `debussy.toml` said that this reload applied at once (`HOT`)
     restart: list[Change] = Field(default_factory=list)  # what `debussy.toml` says that only a restart applies
 
 
@@ -195,7 +197,12 @@ class Upkeep:
         if self._boards is not None:
             done = done.model_copy(update={"synced": self._boards.sync(), "boards": self._unclean()})
         state = self.state()
-        return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "restart": state.changes})
+        applied = [c for c in state.changes if c.field in HOT]
+        if applied and state.defined is not None and self._instance is not None:
+            for c in applied:  # the one `Instance` the bricks hold: a file that does not read never gets here, and replaces nothing
+                setattr(self._instance, c.field, getattr(state.defined, c.field))
+        restart = [c for c in state.changes if c.field not in HOT]
+        return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "applied": applied, "restart": restart})
 
     def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "") -> Told:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and

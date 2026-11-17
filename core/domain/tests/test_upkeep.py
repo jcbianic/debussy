@@ -345,7 +345,14 @@ def test_a_reload_reads_the_agents_files_again_and_says_new_changed_valid_or_inv
 def test_a_reload_says_what_only_a_restart_applies_and_when_the_definition_does_not_read(kept, tmp_path):
     assert kept.reload().restart == [] and kept.reload().problem == ""
     (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II"))
-    assert [(c.field, c.defined) for c in kept.reload().restart] == [("name", "Démo II")]
+    r = kept.reload()
+    assert [(c.field, c.defined) for c in r.applied] == [("name", "Démo II")] and r.restart == []
+    assert kept.state().changed is False and kept.reload().applied == []  # the running definition now says it
+    (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II").replace('"0.1.0"', '"0.2.0"'))
+    assert [c.field for c in kept.reload().applied] == ["version"]
+    (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II").replace('"0.1.0"', '"0.2.0"').replace("acme/app", "acme/autre"))
+    r = kept.reload()  # `product` is captured by the boards when wired: only a restart applies it
+    assert r.applied == [] and [c.field for c in r.restart] == ["product"]
     (tmp_path / "demo" / FILE).write_text(TOML.replace('"0.1.0"', '"un"'))
     r = kept.reload()
     assert "BAD_INSTANCE" in r.problem and r.restart == []
