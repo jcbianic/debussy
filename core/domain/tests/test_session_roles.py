@@ -43,10 +43,10 @@ def test_the_view_shows_the_instructions_apart_from_the_text_and_the_body_is_wha
     assert [(m.preamble, m.text) for m in world.sessions.get("review-12").messages[1:]] == [("", "deux")]
 
 
-def test_the_instructions_alone_leave_the_text_empty(world):
+def test_the_instructions_alone_are_the_text_with_no_preamble(world):
     tell(world, "", name="review-12", start=Start(cwd="/w", instructions="Tu relis."))
     [m] = world.sessions.get("review-12").messages
-    assert (m.preamble, m.text) == ("Tu relis.", "")
+    assert (m.preamble, m.text) == ("", "Tu relis.")  # nothing was written by anyone: nothing to set apart
 
 
 def test_a_second_tell_goes_to_the_holder_and_its_start_options_are_ignored(world):

@@ -586,7 +586,7 @@ class Sessions:
             s = self._succeed(s, req.renew, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
-        self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions)))
+        self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions) if req.text.strip() else 0))
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
