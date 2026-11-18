@@ -432,9 +432,10 @@ INTERFACE = {
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
-    # assignments and delegations (card 15)
+    # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
+    # found, which the bricks above share (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
-    "agent": (42, 27),
+    "agent": (46, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (

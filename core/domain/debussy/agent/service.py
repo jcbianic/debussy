@@ -59,6 +59,8 @@ from typing import cast
 from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent import skills as words
+from debussy.agent.conversation import free, live
+from debussy.agent.conversation import pick as chosen
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
@@ -324,12 +326,10 @@ class Assignments:
             raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
         held = None
         if not new:
-            held = next((a for a in talks if a.name == conversation), None) if conversation else _live(talks)
-            if conversation and held is None:
-                raise not_found("CONVERSATION", f"pas de conversation {conversation!r} avec l'agent {id!r}")
+            held = chosen(talks, conversation, False, f"l'agent {id!r}")
         if held is not None:
             return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
-        name = next(n for n in (d.talk_name(id, i) for i in range(1, len(talks) + 3)) if all(a.name != n or a.archived for a in talks))
+        name = free("talk", id, talks)
         agent = mine or Agent(id)
         birth = Birth(
             role=id,
@@ -489,7 +489,7 @@ class Assignments:
             comparisons=self.compared(id).posts,
             learnings=learnings,
             conversations=talks,
-            conversation=_live(talks),
+            conversation=live(talks),
             proposals=[*self._proposals(id, proposed, {x.id: x for x in learnings})],
         )
 
@@ -908,11 +908,6 @@ class _Organisation:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
         mine, error = self.declared[id]
         return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names)
-
-
-def _live(talks: Sequence[AssignmentView]) -> AssignmentView | None:
-    """The conversation a message reaches by default: the newest not archived."""
-    return next((a for a in talks if not a.archived), None)
 
 
 def _own(a: Listed) -> str:
