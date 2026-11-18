@@ -428,8 +428,8 @@ INTERFACE = {
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
     # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
-    # found, which the bricks above share (card 34)
-    "agent": (46, 26),
+    # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
+    "agent": (47, 26),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -445,8 +445,8 @@ INTERFACE = {
     "account": (12, 10),
     "instance": (
         13,
-        16,
-    ),  # + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        17,
+    ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
@@ -1140,6 +1140,7 @@ REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
     "agent/service.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
+    "agent/fiche.py": {"debussy agent show"},  # the fiche ends on the pointer to the rest of the agent
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)

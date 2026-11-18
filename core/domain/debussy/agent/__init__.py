@@ -74,6 +74,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
+from debussy.agent import fiche
 from debussy.agent.conversation import free as free_conversation
 from debussy.agent.conversation import is_of as is_conversation_of
 from debussy.agent.conversation import live as live_conversation
@@ -188,6 +189,7 @@ __all__ = [
     "Tallied",
     "Told",
     "Unfilled",
+    "fiche",
     "free_conversation",
     "is_conversation_of",
     "live_conversation",
