@@ -59,6 +59,8 @@ from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent import skills as words
 from debussy.agent.conversation import free, live
+from debussy.agent.conversation import is_of as is_conversation_of
+from debussy.agent.conversation import name as conversation_name
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
@@ -477,6 +479,7 @@ class Assignments:
             for a in held
             if a.entry.owner.kind == "director" and d.is_talk(a.entry.name, id)
         ]
+        about = self._discussions(id, names)
         return AgentDetail(
             agent=known.view(id, held),
             posts=posts,
@@ -490,8 +493,22 @@ class Assignments:
             learnings=learnings,
             conversations=talks,
             conversation=live(talks),
+            discussions=about,
+            discussion=live(about),
+            file=self._file(id),
             proposals=[*self._proposals(id, proposed, {x.id: x for x in learnings})],
         )
+
+    def _discussions(self, id: str, names: Mapping[str, str]) -> list[AssignmentView]:
+        """The threads about the agent `id` with a master above (`agent-<id>`, `agent-<id>.2`…, owned by an assignment), newest first."""
+        with self._lock:
+            found = [
+                a
+                for a in self._store.listed(name_from=conversation_name("agent", id), archived=None)
+                if a.entry.owner.kind == "assignment" and is_conversation_of(a.entry.name, "agent", id)
+            ]
+            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
+        return [self._shown(a, names, d.held([s for s in sessions if s.owner == _own(a)], a.entry.role)) for a in found]
 
     def _known(self, id: str, known: _Organisation, held: Sequence[Listed], posts: Sequence[AgentPost]) -> None:
         """NOT_FOUND unless the instance declares `id`, an assignment plays it or it holds a post."""

@@ -219,3 +219,26 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).status_code == 404
     assert client.post("/skills/sources/remove", json={"source": str(tmp_path / "lib")}).status_code == 204
     assert client.get("/skills/sources").json() == []
+
+
+def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_shown_on_its_page(world, instance_of):
+    client = instance_of()
+    for folder in (world.folder.parent / "agents", world.folder.parent.parent / "demo" / "agents"):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "air.toml").write_text('instructions = "Tu crées des agents."\n')
+    r = client.post("/agents/air/discuss", json={"text": "Que penses-tu d'elle ?"})
+    assert (r.status_code, r.json()["name"]) == (201, "agent-air")
+    assert client.post("/agents/air/discuss", json={"text": "bis", "new": True}).json()["name"] == "agent-air.2"
+    assert client.post("/agents/air/discuss", json={"text": "re", "conversation": "agent-air"}).json()["name"] == "agent-air"
+    page = client.get("/agents/air").json()
+    assert [c["name"] for c in page["discussions"]] == ["agent-air.2", "agent-air"] and page["discussion"]["name"] == "agent-air.2"
+    assert page["conversations"] == [] and 'instructions = "Tu crées' in page["file"]
+    assert client.post("/agents/air/discuss", json={"text": "x", "conversation": "zz"}).status_code == 404
+    assert client.post("/agents/ghost/discuss", json={"text": "x"}).status_code == 404
+    assert client.post("/agents/air/discuss", json={"text": " "}).status_code == 422
+    world.paused = True
+    assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 409
+
+
+def test_without_an_instance_there_is_no_master_to_discuss_with(client):
+    assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 404
