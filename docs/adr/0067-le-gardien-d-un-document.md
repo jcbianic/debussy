@@ -31,6 +31,29 @@ system. Les documents dérivent, et deux agents se contredisent en les modifiant
    Un `strict` n'est pas étanche tant qu'il n'est pas fait ; c'est la carte suivante, plus lourde pour `repo:` dont les fichiers sont dans
    le clone.
 
+## Amendement (2026-11-18) : les documents se voient, se lisent, s'éditent et s'interrogent depuis la page de l'agent
+
+Le Directeur, devant la première démo : ce qu'il veut, c'est voir sur la page de l'agent les documents qu'il garde, les consulter, les
+éditer, et lui poser des questions, en général ou sur un document (cadrage v3, avec ses recommandations).
+
+7. **Un document est un fichier Markdown sous un chemin de `owns`.** Le fichier reste la vérité : `repo:` se lit dans le clone du Product
+   (celui d'un board dont le dépôt par défaut est le `product` de l'instance, trouvé à la demande par la racine, `build.product_clone` ; sans
+   clone, le chemin le dit et ne se lit pas), `instance:` dans le dépôt de l'instance. La page liste les `.md` sous chaque chemin (pas les
+   dossiers cachés, 500 au plus), ouvre un fichier (512 Ko au plus) et le rend. Un chemin hors de ceux que l'agent garde, avec `..`, qui
+   n'est pas du `.md`, ou qui sort du dépôt (lien) est refusé. D'autres types (diagramme, page HTML) viendront par le suffixe du fichier.
+8. **Le Directeur édite directement** (il est au-dessus du gardien) : le texte est écrit tel quel dans le fichier (à committer, comme
+   un `skills` installé), et l'édition est tracée dans le runtime (`<runtime>/documents/<agent>.jsonl` : quand, qui, combien). La page
+   montre la dernière. Le gardien en est **informé à sa prochaine affectation** : le premier message liste les documents que le Directeur a
+   modifiés depuis la naissance de la dernière. Aucun autre agent n'édite par cette voie.
+9. **La question** passe par la conversation de l'agent (ADR 0050), pas par un nouveau canal : `POST /agents/{id}/conversations` prend un
+   `document` ; le texte actuel du document part avec la question, et la réponse s'affiche dans le panneau de conversation de la page. Elle
+   suppose `conversation = true` dans le fichier de l'agent. Sans lui, la page le dit.
+10. **`strict` reste déclaratif** : il ne concerne que la lecture par les *autres agents* ; le Directeur lit et édite tout par la page. Le
+    canal « requête adressée au poste du gardien » entre agents (ADR 0051, encore « proposé ») n'est pas branché : c'est la carte suivante.
+
+Ce que ça ajoute : `agent/documents.py` (`Assignments.documents` : `listing`, `read`, `write`), les routes `GET /agents/{id}/documents`,
+`GET /agents/{id}/documents/read?path=`, `PUT /agents/{id}/documents`, `debussy agent documents`, l'onglet « Documents » de la page de l'agent.
+
 ## Ce que ça change
 
 `Agent.owns` (`identity.py`) ; `identity.conflict` et `identity.owning` (purs) ; `Assignments` refuse à la naissance et à la lecture

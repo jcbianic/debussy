@@ -361,6 +361,12 @@ or `instance:<path>`): the keeper alone writes it, and no other agent keeps that
 per path, says how the others stand to it: `shared` (default: they read it, and ask the keeper for a change by a request to its post) or
 `strict` (they neither read nor write it, and ask by a request). Told in the first message of each session; not yet enforced by the tools
 (ADR 0067). French: *garder*, *gardien*.
+
+**Document** (of an agent):
+A Markdown file under a path an agent keeps (`owns`): the file stays the truth (`repo:` in the Product's clone, `instance:` in the instance's repository). The
+Director reads it on the agent's page, edits it there (written straight in the file, traced, and the keeper told at its next assignment) and asks the
+agent about it (its text goes with the question, through the agent's conversation; ADR 0067). French: *document*.
+_Avoid_: Artifact (an artifact is deposited on a card)
 _Avoid_: Owner (an owner is what an assignment is held for), lock
 
 **Department**:

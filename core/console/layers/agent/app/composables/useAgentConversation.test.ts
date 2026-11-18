@@ -125,3 +125,14 @@ test("a file may be told alone, in a conversation, and is dropped once sent", as
   assert.deepEqual(result.files.value, []);
   await unmount();
 });
+
+test("a question about a document names it, so that the agent is given its text", async () => {
+  const detail = agent([]);
+  gateway.on("POST /api/agents/air/conversations", () => ({ outcome: "started", session: "s1", name: "talk-air" }));
+  gateway.on("GET /api/sessions/s1", session("starting"));
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, async () => { detail.value = agent([talk("talk-air", "s1")]).value; }));
+  result.message.value = "Pourquoi ?";
+  assert.equal(await result.tell("air", "repo:docs/a.md"), true);
+  assert.deepEqual(gateway.to("POST /api/agents/air/conversations")[0]?.body, { text: "Pourquoi ?", files: [], document: "repo:docs/a.md" });
+  await unmount();
+});
