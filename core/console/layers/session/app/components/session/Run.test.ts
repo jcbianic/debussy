@@ -98,7 +98,7 @@ test("what its start put before the text is folded above the bubble, on its side
   const fold = find(".chat__said .persona__body > details[data-test=preamble]");
   assert.match(fold?.querySelector("summary")?.textContent ?? "", /Instructions système · 2 lignes/);
   assert.equal(fold?.hasAttribute("open"), false);
-  assert.equal(fold?.querySelector("pre")?.textContent, "Tu relis.\nEt tu dis.");
+  assert.equal(fold?.querySelector(".chat__preamble-text")?.textContent, "Tu relis.\nEt tu dis.");
   assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
 });
 

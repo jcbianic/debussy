@@ -99,6 +99,7 @@ after(async () => {
   else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
+const unfold = async () => { await page.locator("[data-test=preamble] summary").first().click(); };   // what a start told before the text is folded above it
 // The answer is also in the rail ("Résultat"): look for it in the thread.
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
 /** Wait for the page of the session named `name`: its link follows its id, never its name (sessionPath), and it is read by its name. */
@@ -2033,6 +2034,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
   await page.locator("[data-test=shortcuts-ask]").press("Enter");   // Enter sends a brief too
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await unfold();
   await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
   await said("g p pour le board produit").first().waitFor();
 });
@@ -2056,6 +2058,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   assert.equal(await page.locator("[data-test=extension-ask]").inputValue(), "Pourquoi est-elle dans cet état ?");
   await page.locator("[data-test=extension-ask]").press("Enter");
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await unfold();
   await said("La conversation porte sur l'extension `ghost` : absente").first().waitFor({ timeout: 20000 });
   await said("- `probe` : chargée").first().waitFor();
   await said("La console n'écrit jamais `debussy.toml`").first().waitFor();
@@ -2068,6 +2071,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await page.locator("[data-test=extensions-general] [data-test=extension-ask]").fill("Installer une extension");
   await page.locator("[data-test=extensions-general] [data-test=extension-ask]").press("Enter");
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await unfold();
   await said("L'état des extensions de l'instance maintenant").first().waitFor({ timeout: 20000 });
   assert.equal(await page.locator("[data-test=chat]").getByText("La conversation porte sur l'extension").count(), 0);
   // The agent edits debussy.toml (the console never does; the fake `claude` writes nothing: here, the file, as it would): the page says a restart is required
@@ -3651,7 +3655,7 @@ test("the instructions a session was started with are folded above the Director'
   assert.ok(f.y + f.height <= b.y + 1 && Math.abs(f.x + f.width - (b.x + b.width)) < 2, "above the bubble, aligned to its right edge");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-plie.png") });   // for a demo, not a check
   await fold.locator("summary").click();
-  await fold.locator("pre").waitFor();
+  await fold.locator(".chat__preamble-text").waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-deplie.png") });
 });
 

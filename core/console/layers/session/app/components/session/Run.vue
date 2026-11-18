@@ -25,7 +25,7 @@ defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | nu
       <BasePersona :voice="senderSpeaker(m, who).voice" :side="senderSpeaker(m, who).side">
         <details v-if="m.preamble" class="chat__preamble" data-test="preamble">
           <summary>Instructions système · {{ m.preamble.split("\n").length }} lignes</summary>
-          <pre>{{ m.preamble }}</pre>
+          <div class="chat__preamble-text">{{ m.preamble }}</div>
         </details>
         <BaseBubble :side="senderSpeaker(m, who).bubble" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
