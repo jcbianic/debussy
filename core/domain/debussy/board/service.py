@@ -65,7 +65,7 @@ to adopt it is caught up by the pass."""
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -87,7 +87,7 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.records import BoardEntry, LineKind
-from debussy.board.rules import Rules, agents_read, cycles, declared
+from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -137,13 +137,13 @@ from debussy.kernel.text import checked_text, clipped_title
 @lru_cache(maxsize=64)
 def _parsed(text: str) -> definition.Definition:
     """A definition, read once: an active one was checked when it was adopted, though a grammar changed since may refuse it."""
-    return agents_read(grammar.parse(text))
+    return grammar.parse(text)
 
 
-def _checked(text: str, agents: Mapping[str, str]) -> definition.Definition:
-    """A definition checked whole, the agents its posts take declared by it, the instance or the core (`agents`, each with its
-    function), and of the post's function: before it is adopted."""
-    return agents_read(grammar.parse(text, agents))
+def _checked(text: str, agents: Collection[str]) -> definition.Definition:
+    """A definition checked whole, the agents its posts take declared by the instance or the core (`agents`, their ids): before it is
+    adopted."""
+    return grammar.parse(text, agents)
 
 
 def _problem(text: str) -> str:
@@ -221,8 +221,8 @@ class Boards:
         return told
 
     def check(self, text: str) -> Checked:
-        """A definition read as a board, the agents it names declared by it, the instance or the core; or its first mistake."""
-        x = _checked(text, self._agents.functions())
+        """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
+        x = _checked(text, self._agents.declared())
         return Checked(
             name=x.name,
             start=x.cards.start,
@@ -234,7 +234,7 @@ class Boards:
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
-        x, files = _checked(text, self._agents.functions()), self._folder()
+        x, files = _checked(text, self._agents.declared()), self._folder()
         with self._lock:
             id = self._need(key).id
             self._one_self(id, x)
@@ -259,7 +259,7 @@ class Boards:
 
     def recruit(self, key: str, req: NewRecruit, caller: Caller = DIRECTOR) -> BoardView:
         """An agent added to a post of the board's file, as an edit is (checked whole, journalled; a refusal changes nothing): the one post
-        of its function, or the one `req.post` names when several fit. Refused when it already holds a post of the board."""
+        or the one `req.post` names when it has several. Refused when it already holds a post of the board."""
         with self._lock:
             b = self._need(key)
         files = self._folder()
@@ -271,15 +271,14 @@ class Boards:
             raise not_found("AGENT", f"agent {req.agent} : l'instance n'en déclare aucun de ce nom (agents/{req.agent}.toml)")
         if any(req.agent == id for _, p in x.posts() for id, _ in p.agents):
             raise refused("RECRUITED", f"l'agent {req.agent} tient déjà un poste du board {b.id}")
-        function = known[req.agent].function
-        fits = [(n, label) for n, (label, p) in enumerate(x.posts()) if function and p.function == function]
+        fits = [(n, label) for n, (label, _) in enumerate(x.posts())]
         if not fits:
-            raise invalid("POST", f"l'agent {req.agent} (fonction : {function or 'aucune'}) n'a aucun poste du board {b.id} où entrer")
+            raise invalid("POST", f"le board {b.id} n'a aucun poste où {req.agent} puisse entrer")
         named = [n for n, label in fits if label == req.post]
         if req.post and not named:
-            raise invalid("POST", f"le poste {req.post!r} n'est pas un de ceux de {req.agent} : {', '.join(label for _, label in fits)}")
+            raise invalid("POST", f"le poste {req.post!r} n'est pas un de ceux du board : {', '.join(label for _, label in fits)}")
         if not req.post and len(fits) > 1:
-            raise invalid("POST", f"{req.agent} peut entrer dans plusieurs postes, dites lequel : {', '.join(label for _, label in fits)}")
+            raise invalid("POST", f"le board a plusieurs postes, dites lequel : {', '.join(label for _, label in fits)}")
         return self.edit(b.id, grammar.recruit(text, x, (named or [fits[0][0]])[0], req.agent), caller)
 
     def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
@@ -369,8 +368,7 @@ class Boards:
             owner=f"board:{board}",
             title=title,
             cwd=self._cwd,
-            brief=brief,
-            over=declared(x, role) if x else None,
+            brief="\n\n".join(x for x in (post.brief if post else "", brief) if x),
             threshold=post.threshold if post else 0,
             relief=True,
         )
@@ -429,7 +427,6 @@ class Boards:
             title=a.title,
             cwd=self.workdir(b.id),
             brief=o.brief,
-            over=o.over,
             threshold=o.threshold,
             relief=True,
         )
@@ -623,8 +620,8 @@ class Boards:
         ]
 
     def recruitable(self, key: str) -> builtins.list[Recruitable]:
-        """The agents the instance declares that hold no post of the board's file and have a post of their function in it, each with those
-        posts, by id: none when the definition no longer reads. The agents' files are read, the lock is not held for it."""
+        """The agents the instance declares that hold no post of the board's file, each with the posts of the board it could enter, in
+        the order of the file: none when the definition no longer reads. The agents' files are read, the lock is not held for it."""
         with self._lock:
             b = self._need(key)
         try:
@@ -637,13 +634,11 @@ class Boards:
             Recruitable(
                 agent=a.id,
                 agent_name=a.name or a.id,
-                function=a.function,
-                function_name=a.function_name,
-                posts=fits,
+                posts=[label for label, _ in posts],
                 has_face=bool(a.face),
             )
             for a in self._agents.agents().agents
-            if a.declared_by and not a.error and a.id not in held and (fits := [n for n, p in posts if p.function == a.function])
+            if a.declared_by and not a.error and a.id not in held and posts
         ]
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
@@ -748,7 +743,7 @@ class Boards:
         registered: builtins.list[str] = []
         adopted: builtins.list[str] = []
         found = [(id, self._readable(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
-        declared = self._agents.functions()
+        declared = self._agents.declared()
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)
@@ -1131,7 +1126,7 @@ class Boards:
                 found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
                 continue
             try:
-                x = _checked(self._files.read(id) or "", self._agents.functions())
+                x = _checked(self._files.read(id) or "", self._agents.declared())
                 with self._lock:
                     self._one_self(id, x)
             except DomainError as e:

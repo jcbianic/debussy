@@ -314,7 +314,12 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
 # tests use is listed below, with why: the lists only shrink.
 FOR_TESTS = {
     "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
-    "agent": {"Persona", "Library"},  # a role's persona a test declares; a library of skills a test plugs a played source into
+    "agent": {
+        "Agent",
+        "parse_agent",
+        "Persona",
+        "Library",
+    },  # an agent and its persona a test declares or reads (Board no longer reads the grammar: ADR 0067); a library of skills a test plugs a played source into
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
@@ -429,7 +434,8 @@ INTERFACE = {
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
     # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
     # found, which the bricks above share (card 34)
-    "agent": (46, 26),
+    # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
+    "agent": (46, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -497,7 +503,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
-    "board": {"definition", "grammar", "model", "poste", "prompts", "rules", "store"},
+    "board": {"definition", "grammar", "model", "poste", "prompts", "store"},
     "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package

@@ -117,8 +117,8 @@ def title(i: Instance, text: str, topic: str = "") -> str:
     return clipped_title(line or topic or f"L'instance {i.name}")
 
 
-STAGE_MASTER = "stage-master"  # the post the archivist holds at the final states: its agent is of that function
-INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's function (ADR 0042)
+STAGE_MASTER = "stage-master"  # the post the archivist holds at the final states
+INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's (ADR 0042)
 FUNCTIONS = {INSTANCE_MASTER: "Instance Master"}  # the posts the instance gives, an agent's function among them, with its label
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
@@ -307,21 +307,21 @@ class Upkeep:
         return defined
 
     def _archivist(self, i: Instance) -> None:
-        """`[archive] agent` is an agent the instance or the core declares, of the function stage-master: the archivist holds that post at
-        the final states (ADR 0055), and told to an agent that cannot hold it a card would never be archived, with nothing to say so
-        (a message is no barrier). INVALID saying so, as the Instance Master's post does."""
+        """`[archive] agent` is an agent the instance or the core declares: the archivist holds the Stage Master's post at the final
+        states (ADR 0055); one nobody declares would never archive a card, with nothing to say so. INVALID saying so, as the Instance
+        Master's post does."""
         if i.archive is None:
             return
         try:
-            read_post(i.archive.agent, "archive.agent", STAGE_MASTER, self._agents.functions())
+            read_post(i.archive.agent, "archive.agent", STAGE_MASTER, self._agents.declared())
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
     def _post(self, i: Instance) -> Post:
         """The Instance Master's post of `i` (`[instance] master`, `instance-master` when unwritten), in the grammar of a board's post,
-        its agents declared by the instance or the core and of the function instance-master; INVALID saying why, as a board."""
+        its agents declared by the instance or the core; INVALID saying why, as a board."""
         try:
-            return read_post(i.master or MASTER, "instance.master", INSTANCE_MASTER, {MASTER: INSTANCE_MASTER, **self._agents.functions()})
+            return read_post(i.master or MASTER, "instance.master", INSTANCE_MASTER, [MASTER, *self._agents.declared()])
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
