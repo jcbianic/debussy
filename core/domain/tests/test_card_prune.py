@@ -19,9 +19,6 @@ id = "work"
 label = "Travail"
 orchestrator = "card-orchestrator"
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"

@@ -38,11 +38,9 @@ def test_the_archivist_template_carries_how_to_file_a_finished_card():
     assert commands("archivist") >= {"card show", "card timeline", "card recap", "card prune", "card archive"}
 
 
-def test_an_agent_with_no_file_has_the_function_its_template_gives_and_a_file_has_its_own(world):
-    """What a post checks an agent against: with no file, the package's template (the core declares no agent: ADR 0042, D1 bis)."""
-    functions = world.assignments.functions()
-    assert functions["card-orchestrator"] == "orchestrator" and functions["board-master"] == "board-master"
-    assert functions["task-master"] == "task-master"
+def test_an_agent_with_no_file_is_known_by_its_template_and_a_file_is_known_by_itself(world):
+    """What a post may name: with no file, the package's template (the core declares no agent: ADR 0042, D1 bis)."""
+    assert {"card-orchestrator", "board-master", "task-master"} <= set(world.assignments.declared())
     (world.folder.parent / "agents").mkdir(parents=True, exist_ok=True)
-    (world.folder.parent / "agents" / "card-orchestrator.toml").write_text('function = "board-master"\n')
-    assert world.assignments.functions()["card-orchestrator"] == "board-master"
+    (world.folder.parent / "agents" / "poulenc.toml").write_text("")
+    assert "poulenc" in world.assignments.declared()

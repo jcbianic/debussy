@@ -66,8 +66,6 @@ label = "Livrée"
 from = ["validation"]
 when = { decision = "validation" }
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 """
 
 QUESTIONS = """
@@ -225,7 +223,7 @@ def test_a_card_that_went_to_a_state_since_gone_has_it_after_the_columns(world, 
     world.cards.create(NewCard(title="Le tri", board="self"))
     walk(world, tmp_path)
     kept = SELF.replace('from = ["framing", "validation"]\n', 'from = ["framing"]\n')
-    cut = kept[: kept.index('[[states]]\nid = "validation"')] + kept[kept.index("[agents.card-orchestrator]") :]
+    cut = kept[: kept.index('[[states]]\nid = "validation"')]
     world.define("self", cut + COLUMNS.replace('["validation", "delivered"]', '["build"]').replace('["framing", "build"]', '["framing"]'))
     stages = world.cards.get("1").course
     assert [(g.stage, g.status, [s.state for s in g.steps]) for g in stages] == [

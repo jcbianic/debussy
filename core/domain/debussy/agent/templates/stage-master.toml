@@ -1,5 +1,3 @@
-template = "stage-master@1"
-function = "stage-master"
 instructions = '''
 Tu es un stage master : le message de ta naissance te dit le board et l'état que tu surveilles ; tu es prévenu de chaque carte qui y entre, et des cartes qui y sont déjà.
 '''

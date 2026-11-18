@@ -91,6 +91,9 @@ def valid_name(name: str) -> bool:
     return NAME.fullmatch(name) is not None
 
 
+SEPARATOR = "\n\n---\n\n"  # between the messages of one batch, read by one run; after the instructions a start puts before the text
+
+
 @dataclass(frozen=True)
 class Owner:
     """Who a session works for, fixed at its creation. `ref` is the session's id for a session, what another brick gave for something
@@ -291,6 +294,7 @@ class Message:
     delivered_at: str | None = None
     by: Caller = DIRECTOR
     files: str = ""  # the names the media keeps its attached files under, one per line
+    lead: int = 0  # the characters of `body` that are instructions put before the text (then a separator): 0 when none
 
     @property
     def names(self) -> list[str]:

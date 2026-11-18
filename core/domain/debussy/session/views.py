@@ -171,10 +171,14 @@ class MessageView(View):
     state: MessageState
     run: str = ""
     files: list[AttachmentView] = []
+    preamble: str = ""  # what its start put before the text (the instructions): part of `body`, shown apart; empty when none
+    text: str = ""  # what was written: `body` without the preamble
 
     @classmethod
     def of(cls, m: Message, names: Mapping[str, str]) -> MessageView:
         return cls(
+            preamble=m.body[: m.lead],
+            text=m.body[m.lead + len(d.SEPARATOR) :] if m.lead else m.body,
             id=m.id,
             at=m.at,
             sender=key(m.by),
