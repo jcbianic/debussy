@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { ChatRun } from "../../utils/chat.ts";
+import { stubClipboard } from "../../../../../test/clipboard.ts";
 import Run from "./Run.vue";
 
 const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [] };
@@ -90,4 +91,17 @@ test("the engine speaks as « Moteur », at the left", async () => {
   const { find } = await mount(Run, { session: "s", run: run({ asked: [engine] }), now });
   assert.match(find(".chat__said .persona__head")?.textContent ?? "", /Moteur/);
   assert.equal(find(".chat__said")?.getAttribute("data-side"), "left");
+});
+
+test("what the run was asked and the agent's answer each have a button that copies the source text", async () => {
+  const { find, findAll } = await mount(Run, { session: "s", run: run(), now });
+  assert.equal(findAll("[data-test=bubble-copy]").length, 2);
+  assert.deepEqual(await stubClipboard(() => (find(".chat__said [data-test=bubble-copy]") as HTMLElement).click()), ["Vas-y."]);
+  assert.deepEqual(await stubClipboard(() => (find("[data-side=in] [data-test=bubble-copy]") as HTMLElement).click()), ["C'est **fait**."]);
+});
+
+test("an answer with no text yet has no copy button", async () => {
+  const { find } = await mount(Run, { session: "s", run: run({ result: "", live: true }), now });
+  assert.equal(find("[data-side=in] [data-test=bubble-copy]"), null);
+  assert.ok(find(".chat__said [data-test=bubble-copy]"));
 });
