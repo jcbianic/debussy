@@ -15,7 +15,7 @@ defineProps<{ queue: MessageView[]; session: string; who?: Who }>();
     </div>
     <div v-for="m in queue" :key="m.id ?? m.at" class="chat__said" data-state="waiting" :data-side="senderSpeaker(m, who).side" :data-sender="m.sender">
       <BasePersona :voice="senderSpeaker(m, who).voice" :side="senderSpeaker(m, who).side">
-        <BaseBubble :side="senderSpeaker(m, who).bubble" wait data-test="bubble">{{ m.body }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
+        <BaseBubble :side="senderSpeaker(m, who).bubble" wait :copy="m.body" data-test="bubble">{{ m.body }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-clock" class="icon-s" />{{ m.sender_name }} · {{ shortTime(m.at) }} · pas encore lu, le prochain run le lira</small>
     </div>

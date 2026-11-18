@@ -1,13 +1,12 @@
-"""identity: a declared agent (ADR 0032, 0042), its grammar, how one completes another, and what it is in Claude Code's words (pure: the
-service reads the instance's files).
+"""identity: a declared agent (ADR 0032, 0042, 0067), its grammar and what it is in Claude Code's words (pure: the service reads the
+instance's files).
 
-An agent is declared by the instance (`agents/<id>.toml`, in its repository), the core declaring none (ADR 0017 A12), and by the brick above
-that bears its assignments, in its own files, in that order: each completes the one below it, field by
-field, a field written replacing the one below whole. Every key is known; another is a mistake, refused:
+An agent is an identity, and the instance's file alone (`agents/<id>.toml`, in its repository) is its definition: the core declares none
+(ADR 0017 A12), nothing above completes it, and it knows no template and no post (ADR 0067). Every key is known; another is a mistake,
+refused:
 
     instructions = \"\"\"…\"\"\"                  # what the agent is: added to Claude Code's system prompt
     brief = \"\"\"…\"\"\"                         # what its session is told first, before the data its birth brings (ADR 0032, D7 bis)
-    template = "hr@2"                        # the template this file was pulled from, and its version: a note, it makes no version
     skills = ["tdd", "pr"]                   # the skills installed on it, from the instance's libraries: its session has these and no other (ADR 0066)
     allowed_tools = ["Bash(debussy *)", "Read"]   # the only tools it has (unwritten: all)
     disallowed_tools = ["WebFetch"]          # the tools it never has
@@ -15,7 +14,6 @@ field, a field written replacing the one below whole. Every key is known; anothe
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
     reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
-    function = "<word>"                      # optional: the post it may hold, one of the words the bricks above give (ADR 0042, D4)
     conversation = true                      # optional: the Director may converse with it from its page (ADR 0050); unwritten: no
 
     [persona]                                # optional: who the agent presents itself as
@@ -23,11 +21,8 @@ field, a field written replacing the one below whole. Every key is known; anothe
     face = "imagery/ravel.png"               # an image of the instance's repository, by a relative path
     personality = "…"
 
-    parse(id, table, where, functions, line=)   the agent a table declares, its function one of `functions`; INVALID with where it
-                               is wrong (`line` False: a brick above's, which writes neither its department nor its chief: an agent has
-                               one line, wherever it works)
+    parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
-    agent.over(other)          this agent completed by `other`
     agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options"""
@@ -36,8 +31,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Collection, Sequence
-from dataclasses import asdict, dataclass, fields, replace
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from debussy.agent.model import KIND, checked_role
@@ -47,9 +42,12 @@ AGENTS = "agents"  # the instance's folder of agents, in its repository: one fil
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
-LINE = ("department", "reports_to")  # where an agent sits in the organisation: the instance's file alone writes it
+LINE = ("department", "reports_to")  # where an agent sits in the organisation
+FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
+    "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
+    "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
+}
 NAME_MAX = 60
-TEMPLATE = re.compile(r"[a-z][a-z0-9-]*@[1-9][0-9]*")  # a template's reference: its id, a version
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
 
 
@@ -64,7 +62,7 @@ class Persona:
 
 @dataclass(frozen=True)
 class Agent:
-    """An agent as one declaration says it. None: not written, the declaration below says it."""
+    """An agent as its file says it. None: not written."""
 
     id: str
     instructions: str | None = None
@@ -73,21 +71,11 @@ class Agent:
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
     effort: str | None = None
-    function: str | None = None  # the post it may hold (ADR 0042, D4): a word of the bricks above, never Claude Code's
     department: str | None = None
     reports_to: str | None = None  # the id of the agent it reports to
     conversation: bool | None = None  # whether the Director may converse with it from its page (ADR 0050)
     brief: str | None = None  # what its session is told first, before the data of its birth
-    template: str | None = None  # `<id>@<n>`: the template the file was pulled from; informs, makes no version
     persona: Persona = Persona()
-
-    def over(self, other: Agent | None) -> Agent:
-        """This agent completed by `other`: each field `other` writes replaces this one's whole, the persona's too."""
-        if other is None:
-            return self
-        written = {f.name: v for f in fields(Agent) if f.name not in ("id", "persona") and (v := getattr(other, f.name)) is not None}
-        mine = {f.name: v for f in fields(Persona) if (v := getattr(other.persona, f.name)) is not None}
-        return replace(self, **written, persona=replace(self.persona, **mine))
 
     def prompt(self) -> str:
         """What is added to Claude Code's system prompt: who the agent presents itself as, then its instructions."""
@@ -149,10 +137,8 @@ def an_image(face: str) -> bool:
     return face.lower().endswith(FACES)
 
 
-def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, line: bool = True) -> Agent:
-    """The agent `table` declares under the id `id`, its function one of `functions` (the bricks above give their words: this brick
-    knows none); INVALID (`BAD_AGENT`) saying `where` it is wrong. `line` False: the declaration of a brick above, which may not write
-    the agent's department nor its chief (ADR 0042, D7: one line per agent, whatever its posts)."""
+def parse(id: str, table: Any, where: str) -> Agent:
+    """The agent `table` declares under the id `id`; INVALID (`BAD_AGENT`) saying `where` it is wrong."""
 
     def bad(at: str, why: str) -> DomainError:
         return invalid("BAD_AGENT", f"{where}{at} : {why}")
@@ -163,15 +149,11 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "brief", "template", "model", "effort", "function", "conversation", "persona", *LISTS, *LINE}
+    if former := next((k for k in FORMER_KEYS if k in table), None):
+        raise bad(f".{former}", FORMER_KEYS[former])
+    known = {"instructions", "brief", "model", "effort", "conversation", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
-    if not line and (written := [k for k in LINE if k in table]):
-        raise bad(
-            f".{written[0]}",
-            f"le département et la ligne d'un agent s'écrivent dans son fichier, {AGENTS}/{id}.toml de l'instance :"
-            " un agent n'a qu'une ligne (ADR 0042, D7)",
-        )
 
     def text(key: str, value: Any, *, line: bool) -> str:
         if not isinstance(value, str) or not value.strip() or (line and "\n" in value.strip()):
@@ -186,15 +168,9 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
-    function = table.get("function")
-    if function is not None and function not in functions:
-        raise bad(".function", f"une fonction parmi {', '.join(functions)}, pas {function!r}")
     conversation = table.get("conversation")
     if conversation is not None and not isinstance(conversation, bool):
         raise bad(".conversation", "true ou false est attendu")
-    template = table.get("template")
-    if template is not None and not (isinstance(template, str) and TEMPLATE.fullmatch(template)):
-        raise bad(".template", "« <id>@<n> » est attendu : l'id du template et sa version (hr@1)")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -208,13 +184,11 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         id=id,
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
         brief=text("brief", table["brief"], line=False) if "brief" in table else None,
-        template=template,
         skills=strings("skills", table["skills"]) if "skills" in table else None,
         allowed_tools=strings("allowed_tools", table["allowed_tools"]) if "allowed_tools" in table else None,
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
-        function=function,
         department=department,
         reports_to=chief,
         conversation=conversation,

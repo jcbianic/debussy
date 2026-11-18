@@ -25,9 +25,6 @@ master = "promoter"
 id = "prod"
 end = "success"
 
-[agents.promoter]
-function = "stage-master"
-instructions = "Prépare la PR de promotion vers main."
 """
 
 
@@ -67,7 +64,7 @@ def test_the_next_card_wakes_the_same_master_and_names_the_cards_already_there(t
 
 
 def test_a_post_of_two_draws_the_master_once_born_and_the_next_cards_wake_it_whatever_is_drawn(tempo):
-    two = TEMPO.replace('master = "promoter"', "master = { promoter = 1, releaser = 1 }") + '[agents.releaser]\nfunction = "stage-master"\n'
+    two = TEMPO.replace('master = "promoter"', "master = { promoter = 1, releaser = 1 }") + ""
     tempo.define("tempo", two)
     a, b = new(tempo), new(tempo)
     tempo.chance = lambda ids, weights: "releaser"

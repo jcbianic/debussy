@@ -66,10 +66,6 @@ id = "answer"
 label = "Réponse"
 by = "director"
 
-[agents.card-orchestrator]
-model = "sonnet"
-instructions = "Fais avancer la carte."
-
 [[types]]
 id = "fix"
 label = "Correction"
@@ -82,9 +78,6 @@ name = "Livraison"
 [[types]]
 id = "work"
 orchestrator = "card-orchestrator"
-
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 
 [[states]]
 id = "build"

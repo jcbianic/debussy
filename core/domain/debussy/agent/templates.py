@@ -1,10 +1,10 @@
-"""templates: the agent templates the Debussy package carries and the instance pulls (ADR 0032, D6 bis; ADR 0042, D1 bis). A template
-is an agent's file, complete, named by the role it plays (`templates/<id>.toml`), that notes its own reference (`template = "<id>@<n>"`).
-Pulling copies it verbatim into the instance's `agents/`: the Director's act, refused where a file is, never done by `init` nor at start;
-from then on the file is the agent's.
+"""templates: the agent templates the Debussy package carries and the instance pulls (ADR 0032, D6 bis; ADR 0042, D1 bis; ADR 0067). A
+template is only a model: an agent's file, complete (`templates/<id>.toml`). Pulling copies it verbatim into the instance's `agents/`:
+the Director's act, refused where a file is, never done by `init` nor at start; from then on the file is the agent's alone, which
+keeps no link to the template (no reference, no version).
 
     Templates(agents, source=)    over the instance's `agents/` folder (None: no instance) and the folder of templates
-    .list()                       each template and where the instance stands with it (`TemplateView`)
+    .list()                       each template and whether the instance has pulled it (`TemplateView`)
     .pull(id, caller)             the template copied into `agents/<id>.toml`; not found, refused to a session, to an existing file
     .diff(id)                     the instance's file against the template, line by line
     .cited()                      the commands the instance's files cite (`Citation`), for the CLI to check against its own
@@ -13,10 +13,8 @@ from then on the file is the agent's.
 from __future__ import annotations
 
 import builtins
-import tomllib
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal
 
 from debussy.agent import learning
 from debussy.agent.identity import AGENTS, cited
@@ -25,15 +23,6 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import not_found, refused
 
 PACKAGE = Path(__file__).parent / "templates"
-
-
-def _reference(text: str) -> str:
-    """The reference a file's text says it was pulled from (`<id>@<n>`); empty when it says none or does not read."""
-    try:
-        ref = tomllib.loads(text).get("template", "")
-    except tomllib.TOMLDecodeError:
-        return ""
-    return ref if isinstance(ref, str) else ""
 
 
 class Templates:
@@ -80,11 +69,7 @@ class Templates:
         for p in posts:
             held.setdefault(p.agent, []).append(f"{p.post} ({p.scope_name})")
         ids: set[str] = set(self._ids())
-        return [
-            Unfilled(agent=a, template=self._view(a).template, posts=names)
-            for a, names in sorted(held.items())
-            if a in ids and self._file(a) is None
-        ]
+        return [Unfilled(agent=a, posts=names) for a, names in sorted(held.items()) if a in ids and self._file(a) is None]
 
     def _ids(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
@@ -100,17 +85,4 @@ class Templates:
         return path if path is not None and path.is_file() else None
 
     def _view(self, id: str) -> TemplateView:
-        text = self._text(id)
-        ref = _reference(text)
-        version = int(ref.partition("@")[2] or 1)
-        function = tomllib.loads(text).get("function", "")
-        file = self._file(id)
-        pulled = _reference(file.read_text()) if file is not None else ""
-        state: Literal["to_pull", "current", "behind", "own"]
-        if file is None:
-            state = "to_pull"
-        elif pulled.partition("@")[0] != id:
-            state = "own"
-        else:
-            state = "current" if int(pulled.partition("@")[2]) >= version else "behind"
-        return TemplateView(id=id, version=version, template=ref or f"{id}@1", function=function, state=state, pulled=pulled)
+        return TemplateView(id=id, state="pulled" if self._file(id) is not None else "to_pull")

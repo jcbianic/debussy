@@ -1,36 +1,22 @@
 """rules: what `Boards.rules` returns, what is a board's own on its active definition read once, in the views that cross the brick's
 interface: its name and icon, its routines, and what its posts give (`Posts`: an orchestrator, a stage master, a task master, an agent
 drawn and its brief). The judgement of its cycles is the module Cycle's, which `cycles` reads from its definition (`Boards.cycles`, what
-a card reads through `cycle_for`, ADR 0065 D10). This module builds the brick's views, which name its prompts and the Agent
-brick's grammar, so it stays outside the pure rules' import contract."""
+a card reads through `cycle_for`, ADR 0065 D10). This module builds the brick's views, which name its prompts, so it stays
+outside the pure rules' import contract."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from debussy.agent import Agent, parse_agent
 from debussy.board import definition, prompts
-from debussy.board import model as d
 from debussy.board.views import Orchestration, RoutineView
-from debussy.cycle import Cycle, Cycles, Draw, Facts, weighted
-from debussy.kernel.errors import DomainError, invalid
+from debussy.cycle import Cycle, Cycles, Draw, Facts, Post, weighted
 from debussy.kernel.instance import Archive
 
 
-def declared(x: definition.Definition, id: str) -> Agent | None:
-    """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
-    table = x.agent(id)
-    return parse_agent(id, table, f"agents.{id}", d.FUNCTIONS, line=False) if table is not None else None
-
-
-def agents_read(x: definition.Definition) -> definition.Definition:
-    """`x`, once each role it declares reads by the Agent brick's grammar; else the first mistake, with its place."""
-    for id, _ in x.agents:
-        try:
-            declared(x, id)
-        except DomainError as e:
-            raise invalid("DEFINITION", e.why) from None
-    return x
+def _told(post: Post, data: str) -> str:
+    """What an assignment of `post` is told first: the post's brief (the work to do there, ADR 0067), then the data of its birth."""
+    return "\n\n".join(x for x in (post.brief, data) if x)
 
 
 class Posts:
@@ -57,8 +43,8 @@ class Posts:
         if t.orchestrator is None:
             return None
         role = t.orchestrator.draw(self._chance)
-        brief = prompts.orchestration(self._board, self._x, t)
-        return Orchestration(role=role, over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold)
+        brief = _told(t.orchestrator, prompts.orchestration(self._board, self._x, t))
+        return Orchestration(role=role, brief=brief, threshold=t.orchestrator.threshold)
 
     def stage(self, state: str) -> Orchestration | None:
         """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
@@ -77,10 +63,9 @@ class Posts:
                 archiving=True,
                 pruning=self._archive.prune,
             )
-        brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
+        brief, role = _told(s.master, prompts.stage(self._board, self._x, state)), s.master.draw(self._chance)
         return Orchestration(
             role=role,
-            over=declared(self._x, role),
             brief=brief,
             after=s.master_after,
             threshold=s.master.threshold,
@@ -95,8 +80,7 @@ class Posts:
         role = w.master.draw(self._chance)
         return Orchestration(
             role=role,
-            over=declared(self._x, role),
-            brief=prompts.task_master(self._board, self._x, w.pool),
+            brief=_told(w.master, prompts.task_master(self._board, self._x, w.pool)),
             threshold=w.master.threshold,
             pool=w.pool,
             stalled=w.stalled,

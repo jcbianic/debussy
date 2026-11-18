@@ -27,7 +27,7 @@ defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | nu
           <summary>Instructions système · {{ m.preamble.split("\n").length }} lignes</summary>
           <div class="chat__preamble-text">{{ m.preamble }}</div>
         </details>
-        <BaseBubble :side="senderSpeaker(m, who).bubble" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
+        <BaseBubble :side="senderSpeaker(m, who).bubble" :copy="m.text" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ m.sender_name }} · {{ shortTime(m.at) }} · lu par ce run</small>
     </div>
@@ -36,7 +36,7 @@ defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | nu
         <span v-if="run.end">{{ shortTime(run.end) }}</span>
         <SessionWork :steps="run.steps" :live="run.live" />
       </template>
-      <BaseBubble side="in" :typing="run.live && !run.result" :tone="run.failed ? 'bad' : undefined" data-test="bubble">
+      <BaseBubble side="in" :typing="run.live && !run.result" :tone="run.failed ? 'bad' : undefined" :copy="run.result || undefined" data-test="bubble">
         <BaseMarkdown v-if="run.result" :text="run.result" />
         <span v-else-if="!run.live" class="chat__none">{{ run.status }}</span>
       </BaseBubble>

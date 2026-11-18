@@ -34,11 +34,6 @@ end = "success"
 id = "dropped"
 end = "failure"
 
-[agents.satie]
-function = "orchestrator"
-
-[agents.poulenc]
-function = "orchestrator"
 """
 
 
