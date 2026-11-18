@@ -428,7 +428,7 @@ def test_the_interface_guard_bites():
 # names its package exports (`__all__`) and the public verbs of its service, and pinned here. A count that moves fails: lower the pin
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
-    "session": (38, 22),  # + retire: the sessions of an owner that goes, stopped and archived (card 15)
+    "session": (39, 22),  # + SCHEMA_V12: messages.lead, so a message shows its instructions apart from its text (card 32)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's

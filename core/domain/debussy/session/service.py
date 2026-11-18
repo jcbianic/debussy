@@ -105,8 +105,6 @@ from debussy.session.views import (
     Tree,
 )
 
-SEPARATOR = "\n\n---\n\n"  # between the messages of one batch, read by one run
-
 
 @dataclass(frozen=True)
 class _Launching:
@@ -214,7 +212,7 @@ class Sessions:
             self._store.save_session(d.archive(s, at, reason))
             self._act("archive", caller, s.id, detail=reason, at=at)
             waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
-            text = SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
+            text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
             told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused)
         if launching is not None and not self._launch(launching):
@@ -554,7 +552,7 @@ class Sessions:
         d.check_files([len(f.data) for f in req.files])
         if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
-        body = SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
+        body = d.SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
         verdict = gates.admit(self._facts(paused))
         if isinstance(verdict, gates.Refused):
             raise _Refusal(
@@ -588,7 +586,9 @@ class Sessions:
             s = self._succeed(s, req.renew, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
-        self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept)))
+        self._store.add_message(
+            Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions) if req.text.strip() else 0)
+        )
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -649,7 +649,7 @@ class Sessions:
         )
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
-        first = SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
+        first = d.SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
         self._store.add_message(Message(n.id, at, first, by=caller))
         for m in pending:
             body = d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names])
@@ -668,7 +668,7 @@ class Sessions:
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
-        prompt = SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
+        prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
         return _Launching(
             run,
             Launch(session=s.id, run=run.id, prompt=prompt, cwd=s.cwd, model=s.model, effort=s.effort, args=s.launch_args),
