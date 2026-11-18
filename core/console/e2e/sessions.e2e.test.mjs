@@ -232,6 +232,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(head, /fil fil-1/);
   // the Director's session has no agent: its provider speaks, by its logo and name
   assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Claude/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "persona-provider.png") });   // for a demo, not a check
   // what the Director said is theirs, at the right
   assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
