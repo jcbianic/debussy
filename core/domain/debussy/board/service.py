@@ -70,8 +70,19 @@ from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
-from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView, Attachment, Birth, Told
-from debussy.agent import conversation as conversation_
+from debussy.agent import (
+    AgentPost,
+    Assignments,
+    AssignmentTell,
+    AssignmentView,
+    Attachment,
+    Birth,
+    Told,
+    free_conversation,
+    is_conversation_of,
+    live_conversation,
+    pick_conversation,
+)
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
@@ -331,7 +342,7 @@ class Boards:
         brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
-        if (held := conversation_.pick(talks, conversation, new, "le master de ce board")) is not None:
+        if (held := pick_conversation(talks, conversation, new, "le master de ce board")) is not None:
             if held.due:  # its context reached its threshold: its post passes the hand before its next run
                 return self._relieve(
                     b.id,
@@ -344,7 +355,7 @@ class Boards:
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
-        born = conversation_.free("master", b.id, talks)
+        born = free_conversation("master", b.id, talks)
         birth = self._master_birth(b.id, x, brief, clipped_title(f"Master du board {name}"))
         return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
 
@@ -795,7 +806,7 @@ class Boards:
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
-            master=(a.current if (a := conversation_.live(talks)) else None),
+            master=(a.current if (a := live_conversation(talks)) else None),
             conversations=talks,
             sessions=owned.sessions,
             journal=[BoardLineView.of(line, names) for line in journal],
@@ -1161,7 +1172,7 @@ def _checked_path(text: str) -> str:
 
 def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
     """The board's conversations with its master, newest first: its assignments named `master-<id>`, `master-<id>.2`…"""
-    return [a for a in assignments if conversation_.is_of(a.name, "master", board)]
+    return [a for a in assignments if is_conversation_of(a.name, "master", board)]
 
 
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
