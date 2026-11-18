@@ -14,6 +14,5 @@ const initial = computed(() => (props.agent.name || props.agent.id).charAt(0).to
     <span v-else class="agent-badge-face agent-badge-initial" aria-hidden="true">{{ initial }}</span>
     <NuxtLink :to="agentPath(agent.id)" class="agent-link agent-name">{{ agent.name || agent.id }}</NuxtLink>
     <span v-if="agent.name" class="agent-title">{{ agent.id }}</span>
-    <span v-if="agent.function_name" class="agent-title" data-test="agent-function">{{ agent.function_name }}</span>
   </span>
 </template>

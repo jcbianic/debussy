@@ -3,7 +3,7 @@
 GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments not archived (by default), newest first, a page of them and
                                                             how many match
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
-GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key` (`assignment:<id>`, not a name): its agent's name, face and function,
+GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key` (`assignment:<id>`, not a name): its agent's name and face,
                                                             a read of its file, which the console reads once; null when no agent owns it (the Director, a
                                                             session), 404 when it names an assignment there is none of
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its

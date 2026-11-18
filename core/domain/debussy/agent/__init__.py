@@ -17,7 +17,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.agents()                                   # every agent declared (the instance's) or played, each completed, with its assignments
     assignments.agent("lead")         # one agent: its identity, its posts, its assignments each with the version it was born of, its versions
     assignments.face("lead")          # the image its persona names, in the instance's repository
-    assignments.persona("assignment:3")   # who speaks in a session its owner names: its agent's name, face and function, read from its file
+    assignments.persona("assignment:3")   # who speaks in a session its owner names: its agent's name and face, read from its file
                                   # today; None when no agent owns it
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
     assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
@@ -45,7 +45,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
 
-    assignments.functions()           each agent the instance declares, with its function: what a post is checked against
+    assignments.declared()            the agents a post may name; assignments.kinds(), the kind of post each holds
 
     PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
                               a post's work as a brick above says it: what the agents of the post compare on
@@ -59,9 +59,9 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # shown on lead's page (`agent(id).proposals`) against its file now
     assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
 
-    wire(ledger, settings, sessions, functions=, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
+    wire(ledger, settings, sessions, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
-                              their functions among the words the bricks above give, the posts they hold and their work as the
+                              the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
     SCHEMA_V1…SCHEMA_V8       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
@@ -121,13 +121,12 @@ def wire(
     ledger: Ledger,
     settings: Settings,
     sessions: Sessions,
-    functions: Sequence[str] = (),
     labels: Mapping[str, str] | None = None,
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
     denied: Sequence[str] = (),
 ) -> Assignments:
-    """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `functions`: the words of the posts they give (ADR 0042, D4), `labels`: what a person reads for each word (a word with none shows as itself);
+    """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
     them down."""
@@ -138,7 +137,6 @@ def wire(
         ledger,
         sessions,
         agents=folder,
-        functions=functions,
         labels=labels,
         posts=posts,
         works=works,

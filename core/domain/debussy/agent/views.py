@@ -19,14 +19,13 @@ from debussy.session import Attachment, SessionView
 
 class Birth(BaseModel):
     """What an agent is born with: its role, its owner, where its sessions work, and its brief, what its first session is told before
-    the first message (what it works on). Its role is the instance's declaration (`agents/<id>.toml`), completed by `over` (the brick above's own files), field by field (ADR 0032)."""
+    the first message (what it works on). Its role is the instance's declaration alone (`agents/<id>.toml`): nothing completes it (ADR 0067)."""
 
     role: str
     owner: str = "director"  # director | assignment:<id> | <kind>:<ref> of a brick above
     title: str = ""
     cwd: str = ""
     brief: str = ""
-    over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
 
@@ -177,25 +176,15 @@ class AgentLink(View):
 
 class AgentPersona(AgentLink):
     """An agent as a conversation shows it, read from the file of today: who speaks (`name`, else its id), whether it has a face to
-    fetch (`has_face`: the image itself is served by `Assignments.face`), and its function, a word of the posts ("" when it has none)."""
+    fetch (`has_face`: the image itself is served by `Assignments.face`)."""
 
     has_face: bool
-    function: str
-    function_name: str
 
     @classmethod
-    def of(cls, id: str, instance: Agent | None, labels: Mapping[str, str]) -> AgentPersona:
-        """The role `id` as the instance declares it (None: not there); `labels`:
-        what a person reads for each function."""
-        r = Agent(id).over(instance)
-        word = r.function or ""
-        return cls(
-            id=id,
-            name=r.persona.name or id,
-            has_face=bool(r.persona.face),
-            function=word,
-            function_name=labels.get(word, word),
-        )
+    def of(cls, id: str, instance: Agent | None) -> AgentPersona:
+        """The agent `id` as the instance declares it (None: not there)."""
+        r = instance or Agent(id)
+        return cls(id=id, name=r.persona.name or id, has_face=bool(r.persona.face))
 
 
 LINE_BROKEN = {
@@ -215,14 +204,11 @@ class AgentView(View):
     personality: str = ""
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
-    template: str = ""  # `<id>@<n>`: the template its file was pulled from; empty: none
     model: str = ""
     effort: str = ""
     skills: list[str] = []
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
-    function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
-    function_name: str = ""  # what a person reads for it (the word itself when no brick gave a label); empty: none
     error: str = ""  # why the instance's file does not read: the role is then shown bare
     department: str = ""
     reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
@@ -243,11 +229,10 @@ class AgentView(View):
         cost_usd: float,
         place: d.Place,
         names: Mapping[str, str],
-        labels: Mapping[str, str],
     ) -> AgentView:
         """The role `id` as the instance declares it (None: not declared there);
-        `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it; `labels`: each function's."""
-        r = Agent(id).over(instance)
+        `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it."""
+        r = instance or Agent(id)
         broken = LINE_BROKEN.get(place.broken)
         return cls(
             id=id,
@@ -257,14 +242,11 @@ class AgentView(View):
             personality=r.persona.personality or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
-            template=r.template or "",
             model=r.model or "",
             effort=r.effort or "",
             skills=list(r.skills or ()),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
-            function=r.function or "",
-            function_name=labels.get(r.function or "", r.function or ""),
             error=error,
             department=r.department or "",
             reports_to=place.reports_to,
@@ -604,16 +586,11 @@ class AgentDetail(View):
 
 
 class TemplateView(View):
-    """An agent template the package carries (ADR 0032, D6 bis), and where the instance stands with it: `to_pull` (no file of that id),
-    `current` (the file was pulled from this version), `behind` (from an older one), `own` (a file the instance wrote itself).
-    `pulled`: the reference (`<id>@<n>`) its file says it was pulled from, empty when it says none."""
+    """An agent template the package carries (ADR 0032, D6 bis), and whether the instance has pulled it: `to_pull` (no file of that
+    id) or `pulled` (a file of that id: it is the agent's, the template is only what it was copied from)."""
 
     id: str
-    version: int
-    template: str
-    function: str = ""
-    state: Literal["to_pull", "current", "behind", "own"]
-    pulled: str = ""
+    state: Literal["to_pull", "pulled"]
 
 
 class Citation(View):
@@ -626,11 +603,10 @@ class Citation(View):
 
 
 class Unfilled(View):
-    """An agent that holds posts and has no file in the instance, and the template to pull for it: `posts` are the posts it holds, as
-    a person reads them."""
+    """An agent that holds posts and has no file in the instance, and has a template of its id to pull: `posts` are the posts it
+    holds, as a person reads them."""
 
     agent: str
-    template: str
     posts: list[str]
 
 
