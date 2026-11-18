@@ -39,6 +39,9 @@ Its interface is this package, and nothing else may be imported from outside the
                                   `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`, `.show(name)`, `.installed(id)`,
                                   `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
 
+    assignments.documents             the documents an agent keeps (`owns`, ADR 0067), read and edited from its page: `.listing(id)`, `.read(id, path)`,
+                                  `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
+
     assignments.skill_usage("lead")   what it did with its skills over all its sessions: calls, last use, never used (`SkillUsage`; reads their streams)
 
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
@@ -71,7 +74,9 @@ the package carries, what the instance pulls of them). Refusals are `kernel.erro
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 
+from debussy.agent.documents import DocumentList, DocumentRead
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
@@ -119,6 +124,7 @@ def wire(
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
     denied: Sequence[str] = (),
+    repo: Callable[[], Path | None] = lambda: None,
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `functions`: the words of the posts they give (ADR 0042, D4), `labels`: what a person reads for each word (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
@@ -138,6 +144,8 @@ def wire(
         relief=relief,
         denied=denied,
         skills=library,
+        runtime=settings.runtime,
+        repo=repo,
     )
 
 
@@ -167,6 +175,8 @@ __all__ = [
     "Birth",
     "Citation",
     "Delegation",
+    "DocumentList",
+    "DocumentRead",
     "Installed",
     "Learning",
     "Library",

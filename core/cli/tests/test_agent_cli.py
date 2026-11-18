@@ -316,3 +316,27 @@ def test_agent_costs_prints_what_a_session_costs_in_a_window_and_its_exit_codes(
     assert agent(world, monkeypatch, "costs", "--id", "lead", "--since", "2026-11-12", "--until", "2026-11-01", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "costs", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "costs", "--id", "personne", noun="agent").exit_code == 1
+
+
+def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps_what_in_the_list(world, monkeypatch):
+    repository = world.folder.parent
+    (repository / "agents").mkdir(exist_ok=True)
+    (repository / "agents" / "architect.toml").write_text('owns = ["instance:notes/", { path = "repo:docs/", mode = "strict" }]\n')
+    (repository / "notes").mkdir()
+    (repository / "notes" / "a.md").write_text("Un arbitrage\n")
+    r = agent(world, monkeypatch, "documents", "--name", "architect", noun="agent")
+    assert r.exit_code == 0
+    assert r.output.splitlines()[0].split() == ["instance:notes", "shared"]
+    assert r.output.splitlines()[1].split()[:2] == ["repo:docs", "strict"] and "!" in r.output.splitlines()[1]
+    assert "instance:notes/a.md" in r.output
+    assert (
+        agent(world, monkeypatch, "documents", "--name", "architect", "--path", "instance:notes/a.md", noun="agent").output
+        == "Un arbitrage\n\n"
+    )
+    assert (
+        json.loads(agent(world, monkeypatch, "documents", "--name", "architect", "--json", noun="agent").output)["documents"][0]["name"]
+        == "a.md"
+    )
+    assert "keeps instance:notes, repo:docs (strict)" in agent(world, monkeypatch, "list", noun="agent").output
+    assert agent(world, monkeypatch, "documents", "--name", "ghost", noun="agent").output.strip() == "this agent keeps no document"
+    assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0

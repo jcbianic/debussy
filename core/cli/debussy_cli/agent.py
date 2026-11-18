@@ -12,6 +12,8 @@
     debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--json] TEXT…
         from a session of an assignment: ask an agent below its own in the line (reports_to) for a piece of work, a delegation its
         assignment owns; refused (3) out of the line. Prints `<outcome> <name> run <n>`
+    debussy agent documents --name ID [--path P] [--json]
+        the documents an agent keeps (`owns`, ADR 0067): the paths and the Markdown files under them; with --path, one document's text
     debussy agent compare --name ID [--json]
         the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
     debussy agent costs --name ID [--since DAY] [--until DAY] [--all] [--version N] [--json]
@@ -49,6 +51,7 @@ from debussy.agent import (
     AssignmentListing,
     AssignmentView,
     Delegation,
+    DocumentList,
     Learning,
     Tallied,
 )
@@ -145,6 +148,7 @@ def list_agents(as_json: Json = False) -> None:
                 f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}"
                 + (f"  as {r.name}" if r.name else "")
                 + (f"  in {r.department}" if r.department else "")
+                + (f"  keeps {', '.join(o.path + ('' if o.mode == 'shared' else ' (strict)') for o in r.owns)}" if r.owns else "")
             )
             lines += [f"  ! {x}" for x in (r.error, r.line_error) if x]
         return "\n".join(lines) if lines else "no agent declared"
@@ -252,6 +256,30 @@ def costs_agent(
 
     asked = wiring.debussy().assignments.costs(name, "" if every else since or None, until or None, version)
     output(asked, as_json, text)
+
+
+@agents.command("documents")
+@guarded
+def agent_documents(
+    name: AgentId = "",
+    path: Annotated[str, typer.Option("--path", help="One document: `repo:<path>.md` or `instance:<path>.md`.")] = "",
+    as_json: Json = False,
+) -> None:
+    """The documents an agent keeps (`owns`, ADR 0067): each path it keeps with its mode (shared: the others read it; strict: they do not)
+    and the Markdown files under it. With --path, one document's text. The Director edits a document from the agent's page, not from here."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+    docs = wiring.debussy().assignments.documents
+    if path.strip():
+        output(docs.read(name.strip(), path.strip()), as_json, lambda r: r.text)
+        return
+
+    def text(listing: DocumentList) -> str:
+        lines = [f"{o.path}  {o.mode}" + ("" if o.present else f"  ! {o.where}") for o in listing.owns]
+        lines += [f"  {e.path}  {e.size} B  {e.modified}" for e in listing.documents]
+        return "\n".join(lines) if lines else "this agent keeps no document"
+
+    output(docs.listing(name.strip()), as_json, text)
 
 
 @agents.command("compare")

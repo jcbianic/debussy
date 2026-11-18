@@ -58,6 +58,7 @@ from typing import cast
 from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent import skills as words
+from debussy.agent.documents import Documents
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
@@ -128,6 +129,8 @@ class Assignments:
         relief: Relief | None = None,
         denied: Sequence[str] = (),
         skills: Library | None = None,
+        runtime: Path | None = None,
+        repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
@@ -144,6 +147,9 @@ class Assignments:
         self.skills = skills or Library(
             agents, agents.parent / "runtime" if agents is not None else Path("runtime")
         )  # the libraries, the catalogue, what is installed
+        self.documents = Documents(
+            agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
+        )  # the documents an agent keeps, read and edited from its page (ADR 0067); `repo`: where the Product's clone is
         self.templates = Templates(agents)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
@@ -305,16 +311,19 @@ class Assignments:
         conversation: str = "",
         new: bool = False,
         files: Sequence[Attachment] = (),
+        about: str = "",
     ) -> Told:
         """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
-        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. The Director's act alone, refused while Debussy is paused."""
+        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0067). The Director's act alone, refused while Debussy is paused."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur converse avec un agent, depuis sa page (ADR 0050)")
         d.checked_agent(id)
         if not files:
             checked_text(text)
+        if about:
+            text = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````\n\n{text}"
         mine, error = self._declarations(id)
         talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if d.is_talk(a.name, id)]
         if mine is None and not error and not self.list(role=id, archived=None).total:
@@ -827,6 +836,22 @@ class Assignments:
                 found[id] = agent
         return found
 
+    def _owned(self, id: str) -> tuple[identity.Kept, ...]:
+        """What the agent `id` keeps, as its file declares it (none for a file that does not read or that keeps nothing)."""
+        mine, _ = self._declarations(id)
+        return mine.owns or () if mine is not None else ()
+
+    def _edited(self, id: str) -> str:
+        """What the Director edited of the documents `id` keeps since its latest assignment was born, told to a new one; empty when none."""
+        with self._lock:
+            born = max((a.entry.born_at for a in self._store.listed(role=id, archived=None)), default="")
+        edits = self.documents.since(id, born)
+        if not edits:
+            return ""
+        return "Le Directeur a modifié depuis ta dernière affectation, dans les documents que tu gardes (relis-les) :\n" + "\n".join(
+            f"- {path} ({at})" for path, at in edits
+        )
+
     def _keeping(self, role: Agent | None) -> str:
         """What a session of `role` is told first of the documents kept (`identity.owning`), read before the lock; empty when none is."""
         if role is None:
@@ -836,7 +861,8 @@ class Assignments:
             keepers[role.id] = role
         else:
             keepers.pop(role.id, None)
-        return identity.owning(role.id, {role.id: role, **keepers}) if keepers else ""
+        told = identity.owning(role.id, {role.id: role, **keepers}) if keepers else ""
+        return "\n\n".join(x for x in (told, self._edited(role.id) if role.owns else "") if x)
 
     def _launch(self, role: Agent | None, birth: Birth | None) -> Sequence[str]:
         """Read before the lock (files): the launch arguments of the agent a birth gives, its own skills alone when the brick isolates its

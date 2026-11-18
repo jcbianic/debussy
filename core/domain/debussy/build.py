@@ -130,6 +130,19 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
+def product_clone(boards: board.Boards, s: Settings) -> Path | None:
+    """Where the Product's clone is on this machine: the first board whose default repository is the instance's `product` and whose
+    clone is there (None when the instance names no Product or none is cloned). Read on demand, never polled."""
+    product = s.instance.product if s.instance else None
+    if not product:
+        return None
+    for b in boards.list().boards:
+        for r in boards.repositories(b.id):
+            if r.default and r.repository == product and r.present:
+                return Path(r.path)
+    return None
+
+
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
@@ -143,6 +156,7 @@ def build(settings: Settings | None = None) -> Debussy:
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
         denied=card.DENIED,
+        repo=lambda: product_clone(boards, s),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
         ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id)
