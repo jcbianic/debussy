@@ -143,7 +143,7 @@ VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau
 Ne corrige rien dans l'état de Debussy. Si la définition de l'instance ou un board en est la cause, corrige son fichier et dis-le. Conclus en une ligne par board : « ok », ou ce qui casse et ce que le Directeur doit décider. Aucun board : dis-le simplement."""
 
 
-DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. Une évolution décidée avec le Directeur devient une carte du board conservatorium, énoncée avec le diff voulu de `agents/{id}.toml`. La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
+DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. Une évolution décidée avec le Directeur devient une carte du board conservatorium, énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard, pas par toi. La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
 
 
 def brief(i: Instance, runtime: Path) -> str:
