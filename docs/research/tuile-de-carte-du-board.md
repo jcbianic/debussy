@@ -324,7 +324,7 @@ Repliée :  Le tableau des sessions              ● 1,24 $  ▾
 ```
 
 - **Où.** Un présentateur de la couche board, `layers/board/app/components/board/Card.vue` (`<BoardCard>`), qui remplace l'`<article>`
-  en ligne de `Columns.vue` (deux fois : les lanes et les cartes hors du board). Il prend `placed` (un `PlacedCard`), `folded`, `busy`
+  en ligne de `Columns.vue` (deux fois). Il prend `placed` (un `PlacedCard`), `folded`, `busy`
   et les types d'artefact du board ; il émet `move`, `tell` (Relancer, Démarrer) et `fold`. Son test, `Card.test.ts`, à côté : une vue
   par activité, ce qu'il dessine, ce qu'il émet.
 - **Ce qu'il ne fait pas.** Aucune règle : le mot d'activité arrive calculé ; la correspondance `activité → libellé, icône, ton` est une

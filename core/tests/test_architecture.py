@@ -81,7 +81,6 @@ ADAPTERS = {
     "agent": {"service", "store", "templates", "library", "context"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
-    "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
@@ -240,12 +239,11 @@ def test_a_brick_names_no_command_of_a_brick_above_it():
 
 
 def test_the_command_guard_bites():
-    assert above("board") == ["lane", "instance", "card"] and "board" in above("session")
-    assert above("card") == ["lane", "instance"] and above("lane") == []
+    assert above("board") == ["instance", "card"] and "board" in above("session")
+    assert above("card") == ["instance"]
     assert commands_named("board", "`debussy card list --board x` ; `debussy board show`") == ["debussy card"]
     assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
-    assert commands_named("card", "`debussy lane show` ; `debussy card show`") == ["debussy lane"]
-    assert commands_named("lane", "`debussy lane show` ; `debussy card list` ; `debussy instance about`") == []
+    assert commands_named("card", "`debussy instance about` ; `debussy card show`") == ["debussy instance"]
 
 
 # Nor does a brick name an option that only the commands of a brick above it take (`--to` of `debussy card write`, in Board's prompts
@@ -328,7 +326,6 @@ FOR_TESTS = {
         "CORE_KINDS",
     },
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
-    "lane": set(),
     "host": {"Reading"},  # what the World's machine says
     "queue": {"FakeExecutor"},  # the executor of tests: nothing runs, a test plays the jobs
     "account": set(),
@@ -437,19 +434,18 @@ INTERFACE = {
     "board": (
         64,
         39,
-    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards and lanes (card 15)
+    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         60,
         47,
     ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
-    "lane": (13, 13),  # + held, purge: a board deleted (card 15)
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
     "instance": (
         13,
-        15,
-    ),  # + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        16,
+    ),  # + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
@@ -457,7 +453,7 @@ INTERFACE = {
         18,
         0,
     ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066)
-    "cycle": (43, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10)
+    "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
 }
 
 
@@ -571,7 +567,7 @@ def test_the_reach_guard_bites():
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
 # it, in its code, its SQL, its help, its routes, its screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`;
 # the tests use made-up kinds (`ticket:12`).
-ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?|lanes?)\b", re.IGNORECASE)
+ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
 BELOW_THE_BOARD = ["session", "agent"]
 
 
@@ -602,9 +598,7 @@ def test_session_and_agent_name_no_brick_above_them(brick):
 # Artefact is a module below every brick that holds or declares artifacts (ADR 0060, D7): it knows its owner as an opaque key, a
 # type as its declarant gives it, and names no brick, no decision, no demand and no git, in its code, its docstrings, its messages or
 # its tests.
-OUTSIDE_THE_ARTIFACT = re.compile(
-    r"\b(cards?|cartes?|boards?|lanes?|sessions?|agents?|decisions?|demands?|git|orchestrat\w*)\b", re.IGNORECASE
-)
+OUTSIDE_THE_ARTIFACT = re.compile(r"\b(cards?|cartes?|boards?|sessions?|agents?|decisions?|demands?|git|orchestrat\w*)\b", re.IGNORECASE)
 
 
 ARTIFACT_TESTS = [
@@ -644,7 +638,7 @@ def test_the_artifact_names_no_brick():
 # as the owner gives them, and names no brick nor any of their words (an artifact, a decision, a demand), in its code, its docstrings,
 # its messages or its tests. An actor's kinds are the kernel's (`Caller`: director, session, engine), which its table's CHECK spells.
 OUTSIDE_THE_JOURNAL = re.compile(
-    r"\b(cards?|cartes?|boards?|lanes?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
+    r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
 )
 JOURNAL_TESTS = ["test_journal_store.py"]
 
@@ -673,68 +667,7 @@ def test_the_guard_reads_every_file_of_both():
 
 def test_the_guard_bites():
     assert ABOVE_SESSION.search('owner="card:12"') and ABOVE_SESSION.search("une Carte") and ABOVE_SESSION.search("the Board")
-    assert ABOVE_SESSION.search('owner="lane:1.8.0"') and ABOVE_SESSION.search("a Lane")
     assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard, swimlane, plane")
-
-
-# The Lane brick stands right above Card (ADR 0024, D1): the card names no lane, in its code, its SQL, its help, its routes, its
-# screens or its tests. What its orchestrator must know of its lane, the lane tells it (`Cards.tell`).
-LANE = re.compile(r"\blanes?\b", re.IGNORECASE)
-
-
-def test_the_card_names_no_lane():
-    named = [
-        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
-        for p in brick_files("card")
-        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (m := LANE.search(line))
-    ]
-    assert not named, "the card names a brick above it (ADR 0024, D1):\n" + "\n".join(named)
-
-
-def test_the_lane_guard_reads_every_file_of_the_card_and_bites():
-    assert {p.name for p in brick_files("card")} >= {"model.py", "store.py", "service.py", "test_cards.py", "card.py"}
-    assert {p.name for p in brick_files("lane")} >= {"model.py", "store.py", "service.py", "test_lanes.py", "lane.py"}
-    assert LANE.search("a Lane") and LANE.search("owner=lane:1.8.0") and not LANE.search("swimlane, plane, lanes_of")
-
-
-REPOSITORY_ACCESS = re.compile(
-    r"repositor|^clones$", re.IGNORECASE
-)  # what reads a board's repositories or their clones (its `workdir`, where a lane's orchestrator works, is the board's)
-
-
-def repository_access(source: str) -> list[str]:
-    """The names in a source's code (never its docstrings or comments) through which it would read a repository or a clone."""
-    found = []
-    for node in ast.walk(ast.parse(source)):
-        names = {
-            ast.Name: lambda n: [n.id],
-            ast.Attribute: lambda n: [n.attr],
-            ast.arg: lambda n: [n.arg],
-            ast.keyword: lambda n: [n.arg or ""],
-            ast.FunctionDef: lambda n: [n.name],
-            ast.ClassDef: lambda n: [n.name],
-            ast.alias: lambda n: [n.name, n.asname or ""],
-            ast.ImportFrom: lambda n: [*(n.module or "").split(".")],
-        }.get(type(node))
-        found += [x for x in (names(node) if names else []) if REPOSITORY_ACCESS.search(x)]
-    return found
-
-
-def test_the_lane_reads_no_repository_so_that_a_lane_on_several_stays_open():
-    """ADR 0056, D4: a lane and its branch live in the board's default repository, which its board names; the Lane brick never reads one
-    (nor a clone), so that lanes on several repositories (a branch of the same name in each) can come without undoing anything here."""
-    files = sorted((DOMAIN / "lane").rglob("*.py"))
-    assert {p.name for p in files} >= {"model.py", "service.py", "store.py", "views.py"}
-    reading = [f"{p.relative_to(CORE)}: {n}" for p in files for n in repository_access(p.read_text(encoding="utf-8"))]
-    assert not reading, "the Lane brick reads a repository:\n" + "\n".join(reading)
-
-
-def test_the_repository_guard_of_the_lane_bites_on_code_and_not_on_words():
-    assert repository_access("from debussy.board import clones") == ["clones"]
-    assert repository_access("def f(x):\n    return x.repositories('b')") == ["repositories"]
-    assert repository_access("boards.workdir(b)") == []  # where sessions work is the board's to say
-    assert repository_access('"""its board\'s repository"""\n# the repositories\nx = 1') == []
 
 
 # What a reader looks for, and finds: every brick and module is named in the package's docstring, in AGENTS.md's map and in the glossary,
@@ -1201,7 +1134,7 @@ def test_the_agent_guard_bites():
 # instruction, which leaves with the next pull request that moves it to a template. Both lists only shrink. What a refusal says (read
 # by whoever was refused) and a docstring are not told to an agent: they are not read.
 
-COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|card|lane|run|instance|test)\b(?: [a-z][a-z-]*)?")
+COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|card|run|instance|test)\b(?: [a-z][a-z-]*)?")
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
@@ -1214,7 +1147,6 @@ IN_RUN = {
     "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
     "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
-    "lane/model.py": {"debussy lane show"},
     "session/model.py": {"debussy session show"},
 }
 # A permission is not a message: the verbs no agent runs, handed to Claude Code as tools its agent never has, and never told to it.
@@ -1224,6 +1156,7 @@ PERMISSIONS = {
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
     "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
+    "instance/extensions.py": {"debussy instance show"},
     "instance/shortcuts.py": {"debussy instance show"},
     "instance/upkeep.py": {  # the instance master's brief and the verification after an update
         "debussy board list",
@@ -1275,5 +1208,5 @@ def test_the_core_names_no_command_to_an_agent():
 
 
 def test_the_command_to_an_agent_guard_bites():
-    source = '"""debussy card show in a docstring"""\nx = f"Lance `debussy card state --id 3` puis debussy lane show"\nraise refused("X", "debussy board show")\n'
-    assert commands_told_in(source) == {"debussy card state", "debussy lane show"}
+    source = '"""debussy card show in a docstring"""\nx = f"Lance `debussy card state --id 3` puis debussy run"\nraise refused("X", "debussy board show")\n'
+    assert commands_told_in(source) == {"debussy card state", "debussy run"}

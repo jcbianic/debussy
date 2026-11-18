@@ -24,7 +24,7 @@ the instance's (every card's line). Lines always come in the journal's order.
                                                    the places that close a version
     course(lines, words, state, now) / since(lines)    its course on its board's states, and when it entered the one it is at
     awaiting(found, lines, held, words, names, now) / waited(lines, words)   what it awaits since when; how long the Director took
-    waiting(found, lines, names)                   the lines that wait for an answer, each with what it says (ADR 0024, D13)
+    waiting(found, lines, names)                   the lines that wait for an answer, each with what it says
     unanswered(lines, held, deposits)              the current questionnaires that still have a question with no answer (ADR 0025, D3)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label

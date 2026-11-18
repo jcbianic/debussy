@@ -111,7 +111,7 @@ agents ne peuvent plus parler à Debussy.
 *Proposé, à confirmer par le Directeur.*
 
 **D6 bis. Le Core ne déclare plus de rôle ; il propose des templates.** D6 donnait au Core cinq rôles par défaut (puis l'ADR 0042, les
-agents `hr`, `instance-master`, `instance`, `board-master`, `board-author`, `card-orchestrator`, `lane-orchestrator`, `stage-master`),
+agents `hr`, `instance-master`, `instance`, `board-master`, `board-author`, `card-orchestrator`, `stage-master`),
 écrits dans le code des briques : une couche du Core sous celles de l'instance et du board. Il n'y en a plus. Le Core ne porte aucune
 identité ni consigne ; le paquet Debussy porte des **templates d'agent**, un fichier d'agent complet (instructions, outils, brief) que
 le Directeur **tire** dans `agents/<id>.toml` de l'instance (`debussy instance agents pull`), et d'où le fichier de l'instance fait

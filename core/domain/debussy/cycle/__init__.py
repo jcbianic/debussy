@@ -1,16 +1,15 @@
 """cycle: the module Cycle (ADR 0065, D10; a module, not a brick: it names none, has no table). A board's rules, pure, in the words of a
 board's file: the states of a cycle, in order, the one a card is born in, their columns, its end states and how each ends a card, its
 types and their paths, what a type carries (its types of artifact, its decisions, the kinds of line of its journal, the post of its
-orchestrators), the conditions of a state and their judgement, and how a board weighs a card's activity. The cycle of a board's lanes has
-the same grammar, and the same rules (ADR 0024). The grammar that reads a board's file into it is the Board brick's.
+orchestrators), the conditions of a state and their judgement, and how a board weighs a card's activity. The grammar that reads a board's file into it is the Board brick's.
 
 Its interface is this package:
 
     from debussy.cycle import Cycle, Cycles, Facts
-    cycles = Cycles.of(cards, lanes, columns, activity, watch)    # what a board's file gives: its two cycles, its columns; a card reads
+    cycles = Cycles.of(cards, columns, activity, watch)    # what a board's file gives: its cycle, its columns; a card reads
                                                    # its board's through `cycle_for(board)`, which the composition root hands it
     cycles.columns; Cycles.none()                  # its cards' states grouped for the console; the cycles of a card on no board
-    rules = cycles.cards                           # (`CycleRules`) a cycle's judgement read once, in views; `cycles.lanes` the same
+    rules = cycles.cards                           # (`CycleRules`) a cycle's judgement read once, in views
     rules.start; rules.states; rules.types         # where a card is born, its states (`StateView`, `end`), its types (`CardTypeView`)
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
     rules.moves(facts); rules.awaited(facts)       # each other state and why it may not enter it now; the decisions it awaits
@@ -19,7 +18,7 @@ Its interface is this package:
     rules.outcome("done"); rules.on_path(facts)    # how a card at an end state finished; whether a card stands on its path
     rules.artifact(facts, "diff")                  # a type of artifact the card's type declares, or refused
     rules.allow(facts, "framing", "go", ""); rules.allow_write(facts, "question", "session")
-    rules.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`, ADR 0024 D13)
+    rules.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`)
     rules.writable(facts, "director"); rules.waiting(facts); rules.weighed    # the kinds it may write; the lines that wait
     rules.demand(facts, "", ["shots"], ["proto"]); rules.ask_steps(facts); rules.demands(facts)    # a demand, its steps, what was demanded
     rules.doing(facts, awaited, asked, Works(orchestrator_status="idle"), at=stamps, entered=t, now=now)    # what a card is doing
@@ -42,8 +41,6 @@ from debussy.cycle.model import (
     WATCH_POOL,
     Activity,
     ActivityWord,
-    AllCards,
-    AllLanes,
     CardType,
     Column,
     Condition,
@@ -89,8 +86,6 @@ __all__ = [
     "WATCH_POOL",
     "Activity",
     "ActivityWord",
-    "AllCards",
-    "AllLanes",
     "ArtifactTypeView",
     "CardType",
     "CardTypeView",

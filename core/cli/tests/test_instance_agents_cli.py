@@ -12,6 +12,7 @@ run = CliRunner()
 
 def agents(world, monkeypatch, *args):
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)  # run from a session, it would declare one the world does not know
     return run.invoke(debussy.app, ["instance", "agents", *args])
 
 
@@ -19,7 +20,7 @@ def test_list_says_where_the_instance_stands_with_each_template(world, monkeypat
     r = agents(world, monkeypatch, "list")
     assert r.exit_code == 0
     assert r.output.splitlines()[0].split() == ["archivist", "archivist@1", "to_pull"]
-    assert len(r.output.splitlines()) == 9
+    assert len(r.output.splitlines()) == 8
     assert agents(world, monkeypatch, "pull", "--id", "hr").exit_code == 0
     assert [x["state"] for x in json.loads(agents(world, monkeypatch, "list", "--json").output) if x["id"] == "hr"] == ["current"]
 

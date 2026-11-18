@@ -8,9 +8,9 @@ GET    /boards/{id}                  one board: its active definition (its `repo
                                      when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its
                                      journal (no file: the console polls it); `problem` says why its active definition no longer
                                      reads
-GET    /boards/{id}/removal          what goes with it if it is deleted: its cards and its lanes, archived ones too (the console reads it when
+GET    /boards/{id}/removal          what goes with it if it is deleted: its cards, archived ones too (the console reads it when
                                      its confirmation opens)
-DELETE /boards/{id}                  the board deleted with its cards, lanes, file and rows: the Director's, not undone; answers what went;
+DELETE /boards/{id}                  the board deleted with its cards, file and rows: the Director's, not undone; answers what went;
                                      409 POSTE for a post's board
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick

@@ -1,6 +1,6 @@
 # ADR 0057 — Les extensions : déclarées par l'instance, découvertes par point d'entrée, jamais nommées par le core
 
-**Statut** : proposé (2026-11-13), carte 51 « Extensions Voix », tranches 1 (le modèle d'extension côté Python), 2 (une route de passerelle) et 3 (la console). **Les décisions D1 à
+**Statut** : proposé (2026-11-13), carte 51 « Extensions Voix », tranches 1 (le modèle d'extension côté Python), 2 (une route de passerelle) et 3 (la console) ; carte 20 (la page Extensions). **Les décisions D1 à
 D12 sont à confirmer par le Directeur** : le cadrage les donnait « à confirmer ». Les tranches suivantes (une route, une couche de la
 console, une commande clavier, des contrats d'import étendus) amendent cet ADR au fil de leur écriture.
 
@@ -101,8 +101,18 @@ dans la palette et la page Raccourcis. `test_the_core_names_no_extension_and_hol
 une extension du dossier `extensions/`. Le mot `data-no-dictate` nomme la dictée, pas une extension (à confirmer : une marque plus
 générale, `data-no-attach`, ne dit pas ce que la carte veut).
 
+**D13. La console montre l'état des extensions et en parle avec l'agent ; elle n'écrit jamais `debussy.toml` (carte 20).** La page
+`/extensions` (près du lien Instance) liste les extensions déclarées avec leur état au démarrage (`GET /instance/extensions`, ce que
+`Keeper.about().extensions` dit, D5) et la cause d'une faute. On n'y active, n'éteint, n'installe rien : « Discuter », par extension ou
+en général, ouvre une session de l'instance (`POST /instance/extensions/sessions`, `Keeper.start_extensions`) à qui l'on dit l'état
+des extensions et comment elles se déclarent ; c'est cette session, l'agent `instance-master` (sa pastille est sur la page), qui édite
+`debussy.toml`. La page est générique : le core ne nomme aucune extension. Un changement n'a d'effet qu'au redémarrage : `extensions`
+rejoint les champs de la définition qu'un redémarrage applique (`attention.FIELDS`), donc l'attention « La définition a changé » et le
+bandeau « Redémarrage requis » de la page, avec le bouton de redémarrage de l'instance, confirmé. La configuration d'une extension
+(qui peut porter un secret) n'est jamais montrée : une modification de sa seule configuration se dit « configuration modifiée ».
+
 ## Ce qui n'est pas décidé
 
 L'accroche d'ESLint aux couches hors de `core/console/` ; une commande CLI
-fournie par une extension ; un hôte de service d'extension ; la remontée de l'état des extensions dans la console (l'instance
-l'affichera quand une tranche en aura besoin).
+fournie par une extension ; un hôte de service d'extension ; l'installation ou le retrait d'un paquet d'extension depuis la console
+(se dit à l'agent) ; l'état « à chaud » des extensions : la page dit celui du démarrage.
