@@ -74,11 +74,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
-from debussy.agent import fiche
 from debussy.agent.conversation import free as free_conversation
 from debussy.agent.conversation import is_of as is_conversation_of
 from debussy.agent.conversation import live as live_conversation
 from debussy.agent.conversation import pick as pick_conversation
+from debussy.agent.fiche import brief as agent_fiche
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
@@ -189,7 +189,7 @@ __all__ = [
     "Tallied",
     "Told",
     "Unfilled",
-    "fiche",
+    "agent_fiche",
     "free_conversation",
     "is_conversation_of",
     "live_conversation",

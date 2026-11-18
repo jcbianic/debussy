@@ -55,7 +55,7 @@ from debussy.agent import (
     Attachment,
     Birth,
     Unfilled,
-    fiche,
+    agent_fiche,
     free_conversation,
     is_conversation_of,
     pick_conversation,
@@ -263,7 +263,7 @@ class Upkeep:
             return self._agents.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         path = i.folder / "agents" / f"{agent}.toml"
         told = "\n\n---\n\n".join(
-            (brief(i, self._folder), DISCUSSION.format(id=agent), fiche.brief(detail, path.read_text() if path.is_file() else ""))
+            (brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail, path.read_text() if path.is_file() else ""))
         )
         born = Birth(
             role=ROLE, owner=master, title=clipped_title(f"À propos de {detail.agent.name or agent}"), cwd=str(i.folder), brief=told
