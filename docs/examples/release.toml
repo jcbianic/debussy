@@ -56,7 +56,20 @@ states = ["landing", "delivered", "closed"]
 # Une idée : cadrée et validée par le Directeur.
 [[types]]
 id = "idea"
-orchestrator = "orchestrateur-idea"
+orchestrator = { agents = "orchestrateur-idea", brief = """
+Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
+
+1. Cadrage. Écris le cadrage dans un fichier (le problème, le changement proposé, ce qui montrera qu'il est fait) et dépose-le
+   (artefact `framing`) : le Directeur prend le « Verdict de cadrage ». Sur « Go », passe la carte en `build` ; sur « Réviser le
+   cadrage », lis sa note et redépose ; sur « Abandonner », passe-la en `closed`.
+2. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des sessions :
+   tu es réveillé quand l'une d'elles finit un run. Termine ton propre run en attendant.
+3. Démo. Dépose un GIF ou des captures (artefact `demo`) et passe la carte en `validation` : le Directeur prend la « Validation ».
+   Sur « Corriger », ramène-la en `build`, corrige, redépose une démo et repasse en `validation`.
+   Une question au Directeur s'écrit au journal de la carte (`debussy card write --kind question`) ; sa réponse te réveille.
+4. Validée, passe-la en `landing` et ouvre la PR. Elle vise la branche par défaut du dépôt et le Directeur la fusionne à la main :
+   fusionnée, passe la carte en `delivered`.
+""" }
 label = "Idée"
 
 [[types.artifacts]]
@@ -96,20 +109,3 @@ id = "answer"
 label = "Réponse du Directeur"
 by = "director"
 answers = "question"
-
-[agents.orchestrateur-idea]
-function = "orchestrator"
-instructions = """
-Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
-
-1. Cadrage. Écris le cadrage dans un fichier (le problème, le changement proposé, ce qui montrera qu'il est fait) et dépose-le
-   (artefact `framing`) : le Directeur prend le « Verdict de cadrage ». Sur « Go », passe la carte en `build` ; sur « Réviser le
-   cadrage », lis sa note et redépose ; sur « Abandonner », passe-la en `closed`.
-2. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des sessions :
-   tu es réveillé quand l'une d'elles finit un run. Termine ton propre run en attendant.
-3. Démo. Dépose un GIF ou des captures (artefact `demo`) et passe la carte en `validation` : le Directeur prend la « Validation ».
-   Sur « Corriger », ramène-la en `build`, corrige, redépose une démo et repasse en `validation`.
-   Une question au Directeur s'écrit au journal de la carte (`debussy card write --kind question`) ; sa réponse te réveille.
-4. Validée, passe-la en `landing` et ouvre la PR. Elle vise la branche par défaut du dépôt et le Directeur la fusionne à la main :
-   fusionnée, passe la carte en `delivered`.
-"""

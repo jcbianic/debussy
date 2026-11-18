@@ -17,8 +17,8 @@ test("an empty or unknown model is Claude, the one provider Debussy runs", () =>
 });
 
 test("nobody known speaks as the provider, by its name and its logo; a persona keeps its own", () => {
-  assert.deepEqual(agentVoice(null), { name: "Claude", face: "/providers/claude.svg", function: "" });
+  assert.deepEqual(agentVoice(null), { name: "Claude", face: "/providers/claude.svg" });
   assert.equal(providerVoice("mistral-small").name, "Mistral");
-  const v = agentVoice({ id: "lead", name: "Ravel", has_face: false, function: "orchestrator", function_name: "" });
-  assert.deepEqual(v, { name: "Ravel", face: null, function: "orchestrator" });
+  const v = agentVoice({ id: "lead", name: "Ravel", has_face: false });
+  assert.deepEqual(v, { name: "Ravel", face: null });
 });

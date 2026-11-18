@@ -38,9 +38,6 @@ from = ["framing"]
 when = [{{ artifact = "framing" }}, {{ demanded = true }}]
 demandable = ["framing", "plain", "proto"]
 
-[agents.card-orchestrator]
-model = "sonnet"
-instructions = "Fais avancer la carte."
 """
 ORCHESTRATOR = Caller("session", "id-0001")
 

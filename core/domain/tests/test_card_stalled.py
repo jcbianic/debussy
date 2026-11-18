@@ -20,13 +20,6 @@ orchestrator = "card-orchestrator"
 id = "note"
 label = "Une note"
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-
-[agents.gardien]
-function = "task-master"
-instructions = "Relance."
-
 [watch]
 master = "gardien"
 stalled = "1m"

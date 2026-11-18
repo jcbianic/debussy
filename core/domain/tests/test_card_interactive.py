@@ -47,9 +47,6 @@ id = "prototype-answer"
 label = "Retour sur le prototype"
 by = "director"
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-
 [[states]]
 id = "framing"
 

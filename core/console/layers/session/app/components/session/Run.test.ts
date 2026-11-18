@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { ChatRun } from "../../utils/chat.ts";
+import { stubClipboard } from "../../../../../test/clipboard.ts";
 import Run from "./Run.vue";
 
 const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [] };
@@ -51,12 +52,12 @@ test("a run ended without an answer says its status", async () => {
   assert.equal(find(".chat__none")?.textContent, "lost");
 });
 
-const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const ravel = { id: "lead", name: "Ravel", has_face: true };
 
 test("the agent is its persona: its face, its name and function, the time its run ended and its work, above its bubble", async () => {
   const { find } = await mount(Run, { session: "s", run: run(), persona: ravel, now });
   assert.equal(find(".chat__agent img.persona__face")?.getAttribute("src"), "/api/agents/lead/face");
-  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator.*14:31.*Travail/);
+  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel.*14:31.*Travail/);
   assert.equal(find(".persona__body [data-side=in] .md strong")?.textContent, "fait");
 });
 
@@ -69,7 +70,7 @@ test("a run still going has no time yet; with no persona the provider speaks", a
 });
 
 test("what was asked is drawn by its sender: the Director to the right by their name and image, an agent to the left in a third bubble", async () => {
-  const lead = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+  const lead = { id: "lead", name: "Ravel", has_face: true };
   const said = { ...asked, id: 2, sender: "s9", sender_name: "alpha", body: "Passe-moi le brief." };
   const who = { director: { name: "jc", has_avatar: true }, agents: { s9: lead } };
   const { find, findAll } = await mount(Run, { session: "s", run: run({ asked: [asked, said] }), now, who });
@@ -79,7 +80,7 @@ test("what was asked is drawn by its sender: the Director to the right by their 
   assert.equal(mine?.querySelector("img")?.getAttribute("src"), "/api/director/avatar");
   assert.equal(mine?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "out");
   assert.equal(theirs?.getAttribute("data-side"), "left");
-  assert.match(theirs?.querySelector(".persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator/);
+  assert.match(theirs?.querySelector(".persona__head")?.textContent ?? "", /Ravel/);
   assert.equal(theirs?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "other");
   assert.match(theirs?.querySelector(".chat__seen")?.textContent ?? "", /alpha · .* · lu par ce run/);
   assert.equal(find("[data-side=in]")?.getAttribute("data-side"), "in");   // the answer keeps its own
@@ -90,4 +91,17 @@ test("the engine speaks as « Moteur », at the left", async () => {
   const { find } = await mount(Run, { session: "s", run: run({ asked: [engine] }), now });
   assert.match(find(".chat__said .persona__head")?.textContent ?? "", /Moteur/);
   assert.equal(find(".chat__said")?.getAttribute("data-side"), "left");
+});
+
+test("what the run was asked and the agent's answer each have a button that copies the source text", async () => {
+  const { find, findAll } = await mount(Run, { session: "s", run: run(), now });
+  assert.equal(findAll("[data-test=bubble-copy]").length, 2);
+  assert.deepEqual(await stubClipboard(() => (find(".chat__said [data-test=bubble-copy]") as HTMLElement).click()), ["Vas-y."]);
+  assert.deepEqual(await stubClipboard(() => (find("[data-side=in] [data-test=bubble-copy]") as HTMLElement).click()), ["C'est **fait**."]);
+});
+
+test("an answer with no text yet has no copy button", async () => {
+  const { find } = await mount(Run, { session: "s", run: run({ result: "", live: true }), now });
+  assert.equal(find("[data-side=in] [data-test=bubble-copy]"), null);
+  assert.ok(find(".chat__said [data-test=bubble-copy]"));
 });

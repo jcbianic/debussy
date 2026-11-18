@@ -1,4 +1,3 @@
-template = "hr@1"
 allowed_tools = [
     "Bash(debussy agent show *)",
     "Bash(debussy assignment show *)",
