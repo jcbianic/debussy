@@ -305,7 +305,7 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
         "auto",
         '[board]\nname = "Auto"\n[[types]]\nid = "work"\norchestrator = "card-orchestrator"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
         'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
-        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n[agents.card-orchestrator]\nmodel = "sonnet"\n',
+        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n',
     )
     shown = cli("board", "show", "--id", "auto").output
     assert "done             done  if une décision verte « Validation »" in shown
@@ -345,9 +345,7 @@ def test_board_group_for_a_repository(world, cli):
 
 
 def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
-    world.define(
-        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
-    )
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit; at work: none; none in line"
     assert "card(s) at work at once" not in cli("board", "show", "--id", "b").output
     r = cli("board", "capacity", "--id", "b", "--value", "1")
@@ -397,9 +395,7 @@ def test_a_board_is_paused_and_resumed_with_its_capacity_as_it_was(world, cli):
 
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
-    world.define(
-        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
-    )
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
     assert (
         cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == "capacity b doing: no limit; placed: none; none in line"
     )
@@ -421,9 +417,7 @@ def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(wo
 
 
 def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
-    world.define(
-        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
-    )
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--pause")
     assert r.exit_code == 0 and r.output.strip() == "capacity b doing: no limit, paused; placed: none; none in line"
     assert cli("card", "create", "--title", "un", "--board", "b").exit_code == 0
@@ -440,16 +434,14 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
 
 ROUTINES = (
     LIVRAISON
-    + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
+    + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n'
     + '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "2h"\ntitle = "Hygiène"\n[routines.when]\nquota = "warn"\nplaces = 2\n'
     + '[[routines]]\nid = "vite"\nevery = "45m"\ntitle = "Vite"\n'
 )
 
 
 def test_a_boards_watch_is_said_by_board_show(world, cli):
-    world.define(
-        "b", LIVRAISON + '[watch]\nmaster = "gardien"\nstalled = "90m"\n[agents.gardien]\nfunction = "task-master"\ninstructions = "go"\n'
-    )
+    world.define("b", LIVRAISON + '[watch]\nmaster = "gardien"\nstalled = "90m"\n')
     assert "watch: gardien keep 5 card(s) each, told of one stalled for 90m" in cli("board", "show", "--id", "b").output
     world.define("plain", LIVRAISON)
     assert "watch:" not in cli("board", "show", "--id", "plain").output
@@ -576,15 +568,19 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
 
 def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(world, cli):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    for id, fn in [("debussy", "board-master"), ("chopin", "task-master"), ("satie", "stage-master")]:
-        (world.folder.parent / "agents" / f"{id}.toml").write_text(f'function = "{fn}"\n')
+    for id in ("debussy", "chopin", "satie"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
     world.define("livraison", LIVRAISON + '[[types]]\nid = "carte"\n')
-    assert cli("board", "recruit", "--id", "livraison").output.strip() == "debussy  board-master  Board Master"
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == [
+        "chopin  Board Master",
+        "debussy  Board Master",
+        "satie  Board Master",
+    ]
     r = cli("board", "recruit", "--id", "livraison", "--agent", "debussy")
     assert r.exit_code == 0 and r.output.strip() == "recruited debussy into livraison"
     assert 'master = ["board-master", "debussy"]' in (world.folder / "livraison.toml").read_text()
-    assert cli("board", "recruit", "--id", "livraison").output.strip() == ""  # nobody left to recruit
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin  Board Master", "satie  Board Master"]
     assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # already holds a post
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "satie").exit_code == 2  # no post of its function
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
-    assert json.loads(cli("board", "recruit", "--id", "livraison", "--json").output) == []
+    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]

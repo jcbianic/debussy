@@ -224,14 +224,14 @@ def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept)
 
 
 def defined(world, tmp_path, master, chance=None):
-    """An instance whose `[instance] master` is `master` (a TOML value), ravel and satie declared Instance Masters, faure of no function."""
+    """An instance whose `[instance] master` is `master` (a TOML value), ravel and satie declared Instance Masters, faure declared too."""
     folder = tmp_path / "posted"
     folder.mkdir()
     (folder / FILE).write_text(TOML + f"master = {master}\n")
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     for id in ("ravel", "satie"):
-        (agents / f"{id}.toml").write_text('function = "instance-master"\n')
+        (agents / f"{id}.toml").write_text("")
     (agents / "faure.toml").write_text('model = "opus"\n')
     kw = {"chance": chance} if chance else {}
     return upkept(world, folder, tmp_path, **kw)
@@ -263,10 +263,10 @@ def test_without_a_post_the_master_is_the_cores_agent_and_holds_it_whole(world, 
     assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(MASTER, "Instance Master", 100)]
 
 
-def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_why(world, tmp_path):
-    kept = defined(world, tmp_path, '["ravel", "faure"]')
+def test_a_post_that_takes_an_agent_nobody_declares_does_not_read_and_says_why(world, tmp_path):
+    kept = defined(world, tmp_path, '["ravel", "nadia"]')
     why = kept.state().problem
-    assert "instance.master : l'agent 'faure' n'est pas de la fonction instance-master (la sienne : aucune)" in why
+    assert "instance.master : l'agent 'nadia' n'est déclaré ni par l'instance (agents/nadia.toml)" in why
     for act in (lambda: kept.start("x"), kept.restart):
         with pytest.raises(DomainError) as e:
             act()
@@ -303,13 +303,6 @@ def test_an_archivist_the_instance_does_not_declare_does_not_read_for_it_would_n
     with pytest.raises(DomainError) as e:
         kept.restart()
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive.agent" in e.value.why
-
-
-def test_an_archivist_must_be_of_the_function_stage_master_as_the_post_it_holds_asks(world, tmp_path):
-    kept = archived(world, tmp_path, "nadia")  # declared, but of no function
-    assert "archive.agent : l'agent 'nadia' n'est pas de la fonction stage-master (la sienne : aucune)" in kept.state().problem
-    (world.folder.parent / "agents" / "nadia.toml").write_text('function = "stage-master"\n')
-    assert kept.state().problem == ""
 
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'

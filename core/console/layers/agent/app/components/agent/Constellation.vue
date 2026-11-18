@@ -13,7 +13,7 @@ const links = computed(() => props.agents.flatMap((a) => {
   return from && to ? [{ id: a.id, from, to }] : [];
 }));
 const name = (id: string) => props.agents.find((a) => a.id === id)?.name || id;
-const said = (id: string) => [name(id), props.agents.find((a) => a.id === id)?.function_name].filter(Boolean).join(", ");
+const said = (id: string) => name(id);
 </script>
 
 <template>

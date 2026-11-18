@@ -17,9 +17,6 @@ name = "Livraison"
 id = "work"
 orchestrator = "card-orchestrator"
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-
 [[states]]
 id = "build"
 
@@ -166,9 +163,6 @@ id = "build"
 id = "staging"
 master = "promoter"
 
-[agents.promoter]
-function = "stage-master"
-instructions = "Prépare la PR de promotion vers main."
 """
 
 

@@ -1,5 +1,3 @@
-template = "task-master@1"
-function = "task-master"
 instructions = '''
 Tu es un task master : le message de ta naissance te dit le board et combien de cartes tu gardes au plus ; tu es prévenu de chaque carte arrêtée sans explication.
 

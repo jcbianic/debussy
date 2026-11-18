@@ -160,7 +160,7 @@ def list_agents(as_json: Json = False) -> None:
 @guarded
 def show_agent(name: AgentId = "", as_json: Json = False) -> None:
     """An agent: who it presents itself as, its model and effort, its permissions, its department, whom it reports to and who reports to
-    it, its function and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
+    it, and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
     then its assignments
     (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
     its delegations: those its assignments gave (delegated to), those it received (delegated by).
@@ -179,7 +179,6 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             + (f"{a.reports_to} ({a.reports_to_name})" if a.reports_to_name != a.reports_to else a.reports_to or "-")
             + f"  reported to by {', '.join(r.id for r in a.reports) or '-'}",
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
-            f"function {a.function or '-: it holds no post, it takes only delegations'}",
             *[f"  ! {x}" for x in (a.error, a.line_error) if x],
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
