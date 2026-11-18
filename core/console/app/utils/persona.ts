@@ -8,8 +8,8 @@ export type Persona = Schemas["AgentPersona"];
 /** An agent's face, as the gateway serves it from the instance's repository. */
 export const agentFaceUrl = (id: string) => `/api/agents/${encodeURIComponent(id)}/face`;
 
-/** What it is called: its persona's name, « Agent » while nobody is known. */
-export const personaName = (p: Persona | null | undefined) => p?.name ?? "Agent";
+/** What it is called: its persona's name, its provider's (« Claude ») while nobody is known. */
+export const personaName = (p: Persona | null | undefined) => p?.name ?? providerOf().name;
 
 /** The initial that stands in for a face it has none of. */
 export const personaInitial = (p: Persona | null | undefined) => personaName(p).charAt(0).toUpperCase();

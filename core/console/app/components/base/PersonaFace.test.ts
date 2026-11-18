@@ -29,5 +29,5 @@ test("without a persona, the provider's logo is drawn, its initial only if the l
   find("img")?.dispatchEvent(new Event("error"));
   await set({});
   assert.equal(find("img"), null);
-  assert.equal(find(".persona__initial")?.textContent?.trim(), "A");
+  assert.equal(find(".persona__initial")?.textContent?.trim(), "C");
 });
