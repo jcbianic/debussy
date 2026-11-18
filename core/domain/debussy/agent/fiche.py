@@ -10,9 +10,9 @@ from debussy.agent.views import AgentDetail
 SHOWN = 10  # the assignments a fiche lists at most, newest first
 
 
-def brief(detail: AgentDetail, file: str) -> str:
-    """The fiche of the agent `detail` shows, `file` being its file in the instance (empty when it writes none)."""
-    a = detail.agent
+def brief(detail: AgentDetail) -> str:
+    """The fiche of the agent `detail` shows, its file (`detail.file`, empty when the instance writes none) among it."""
+    a, file = detail.agent, detail.file
     lines = [f"## L'agent « {a.name or a.id} » ({a.id})", "", f"Son fichier, `{AGENTS}/{a.id}.toml` :", ""]
     if file.strip():
         lines += ["```toml", file.rstrip("\n"), "```"]

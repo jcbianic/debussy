@@ -5,7 +5,7 @@
 // delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
 // file now, and the learnings themselves), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
-// it. « Converser » opens the Director's conversations with it in a panel (ADR 0050). It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
+// it. « Converser » opens the Director's conversations with it in a panel (ADR 0050); « Discuter » opens, for any agent, his discussions about it with the instance's master. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, COST_WINDOWS, costWindow, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 definePageMeta({ crumbs: [{ label: "Organisation", to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
@@ -20,6 +20,7 @@ const { ready, data, error, refresh } = useAgent(id);
 const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
 const decision = useAgentDecision(id, refresh);
 const talk = useAgentConversation(data, refresh);
+const discuss = useAgentConversation(data, refresh, "master");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const source = ref("");
 const plug = async (s: string) => { if (await skills.plug(s)) source.value = ""; };
@@ -42,7 +43,8 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
-      <UButton v-if="data.agent.conversation" color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="talk-open" @click="talk.open.value = true" />
+      <UButton v-if="data.agent.conversation" color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @click="talk.open.value = true" />
+      <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" label="Discuter" data-test="discuss-open" title="Parler au master de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part" @click="discuss.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
@@ -89,6 +91,11 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="`Conversation · ${data.agent.name || data.agent.id}`" :conversations="data.conversations" :session="talk.session.value"
                  :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
                        @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />
+    <SessionTalk v-model:open="discuss.open.value" v-model:message="discuss.message.value" v-model:files="discuss.files.value" :title="`Discussion à propos de · ${data.agent.name || data.agent.id}`" :conversations="data.discussions" :session="discuss.session.value"
+                 :selected="discuss.selected.value" :fresh="discuss.fresh.value" :chat="discuss.chat.value" :now="now" :busy="discuss.telling.busy.value" :failure="discuss.telling.failure.value"
+                 speech="Dire au master" placeholder="Qu'aimeriez-vous changer chez cet agent ?" fresh-label="+ Nouvelle discussion" bar="Discussions à propos de l'agent"
+                 start="Vous parlez au master de l'instance, à propos de cet agent (pour parler à l'agent lui-même : « Converser »). Le master n'édite rien : une évolution décidée devient une demande, suivie à part. Le premier message ouvre la discussion, le master reçoit la fiche de l'agent."
+                 @tell="discuss.tell(id)" @pick="discuss.pick" @begin="discuss.begin" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Agent introuvable : {{ id }}</BaseNotice>
