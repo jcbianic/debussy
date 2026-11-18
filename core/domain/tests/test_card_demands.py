@@ -52,9 +52,6 @@ demandable = ["shots", "proto"]
 id = "delivered"
 from = ["review"]
 
-[agents.card-orchestrator]
-model = "sonnet"
-instructions = "Fais avancer la carte."
 """
 
 ORCHESTRATOR = Caller("session", "id-0001")

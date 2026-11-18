@@ -18,9 +18,6 @@ id = "work"
 [[states]]
 id = "todo"
 
-[agents.gardien]
-function = "task-master"
-instructions = "Relance les cartes arrêtées."
 """
 
 WATCH = """
@@ -32,12 +29,12 @@ stalled = "30m"
 
 
 def parse(watch=WATCH, board=BOARD):
-    return grammar.parse(board + watch)
+    return grammar.parse(board + watch)  # unchecked: it names agents the instance does not declare
 
 
 def refusal(watch, board=BOARD):
     with pytest.raises(DomainError) as e:
-        grammar.parse(board + watch, agents={"board-master": "board-master"})
+        grammar.parse(board + watch, agents=["board-master"])
     assert e.value.kind is Kind.INVALID and e.value.code == "DEFINITION"
     return e.value.why
 
@@ -73,9 +70,8 @@ def test_a_watch_out_of_the_grammar_is_refused_with_its_place(watch, place):
     assert place in refusal(watch)
 
 
-def test_a_task_master_is_an_agent_of_its_function():
-    other = BOARD.replace('function = "task-master"', 'function = "stage-master"')
-    assert "watch.master : l'agent 'gardien' n'est pas de la fonction task-master" in refusal(WATCH, other)
+def test_a_task_master_is_an_agent_the_instance_declares():
+    assert "watch.master : l'agent 'gardien' n'est déclaré ni par l'instance" in refusal(WATCH)
     assert m.TASK_MASTER in m.FUNCTIONS
 
 
@@ -101,6 +97,6 @@ def test_a_boards_view_and_its_rules_carry_its_watch(world):
     assert v is not None and (v.pool, v.stalled, v.master.function) == (3, 30, "task-master")
     o = world.boards.rules("veille").cards.watch()
     assert o is not None and (o.role, o.pool, o.stalled, o.threshold) == ("gardien", 3, 30, 0)
-    assert o.over is not None and o.over.instructions == "Relance les cartes arrêtées." and "Veille" in o.brief
+    assert "Veille" in o.brief
     world.define("plain", BOARD)
     assert world.boards.get("plain").board.watch is None and world.boards.rules("plain").cards.watch() is None

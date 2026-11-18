@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from typer.testing import CliRunner
 
-from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy_cli import app as debussy
 from debussy_cli import wiring
@@ -20,7 +20,9 @@ def agent(world, monkeypatch, *args, noun="assignment"):
 
 
 def born(world):
-    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", over=Agent("lead", model="opus"))
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('model = "opus"\n')
+    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7")
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=lead))
     world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:8"))
 
@@ -96,25 +98,24 @@ def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_i
         "department -  reports to -  reported to by -",
         "1 assignment(s)  $0.00",
     ]
-    assert out[5] == "function -: it holds no post, it takes only delegations"
-    assert out[6:8] == ["Précis.", "Tu mènes."] and out[8] == "La suite."
+    assert out[5:7] == ["Précis.", "Tu mènes."] and out[7] == "La suite."
     assert out[-2].split() == ["assignment:1", "lead-7", "v1", "for", "ticket:7", "lead-7", "starting", "$0.00"]
     assert out[-1].split()[:6] == ["version", "1", "declared", "1", "assignment(s)", "$0.00"]
     assert json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["versions"][0]["number"] == 1
 
 
-def test_agent_show_says_its_function_and_the_posts_it_holds(world, monkeypatch):
+def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    (agents / "satie.toml").write_text('function = "orchestrator"\n')
-    (agents / "poulenc.toml").write_text('function = "orchestrator"\n')
+    (agents / "satie.toml").write_text("")
+    (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
         '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
         '[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[5:7] == ["function orchestrator", "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"]
+    assert out[5] == "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
@@ -129,8 +130,8 @@ def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monk
 def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_version_with_their_number(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    (agents / "satie.toml").write_text('function = "orchestrator"\n[persona]\nname = "Satie"\n')
-    (agents / "poulenc.toml").write_text('function = "orchestrator"\n')
+    (agents / "satie.toml").write_text('[persona]\nname = "Satie"\n')
+    (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
         '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'

@@ -35,9 +35,6 @@ label = "Verdict de cadrage"
 on = ["framing"]
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-
 [[states]]
 id = "framing"
 

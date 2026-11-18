@@ -6,7 +6,7 @@ import type { AgentView } from "../../utils/assignments";
 
 defineProps<{ agents: AgentView[] }>();
 const COLUMNS: TableColumn[] = [
-  { id: "role", label: "Agent" }, { id: "function", label: "Fonction" }, { id: "declared", label: "Déclaré par" }, { id: "model", label: "Modèle" },
+  { id: "role", label: "Agent" }, { id: "declared", label: "Déclaré par" }, { id: "model", label: "Modèle" },
   { id: "persona", label: "Persona" }, { id: "assignments", label: "Affectations", class: "num" }, { id: "cost", label: "Coût", class: "num" },
 ];
 const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
@@ -21,7 +21,6 @@ const rowAttrs = () => ({ "data-test": "agent-row" });
       <span v-if="firstLine(row.instructions)" class="agent-title agent-brief" :title="firstLine(row.instructions)">{{ firstLine(row.instructions) }}</span>
       <span v-if="row.error" class="agent-error" data-test="agent-error">{{ row.error }}</span>
     </template>
-    <template #cell-function="{ row }"><span class="agent-title" data-test="agent-function">{{ row.function_name || "—" }}</span></template>
     <template #cell-declared="{ row }">{{ row.declared_by.map((w) => BY[w] ?? w).join(" + ") || "personne" }}</template>
     <template #cell-model="{ row }">{{ row.model || "—" }}<span v-if="row.effort" class="agent-title">effort {{ row.effort }}</span></template>
     <template #cell-persona="{ row }">{{ row.name || "—" }}</template>

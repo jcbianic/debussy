@@ -16,18 +16,18 @@ def agents(world, monkeypatch, *args):
     return run.invoke(debussy.app, ["instance", "agents", *args])
 
 
-def test_list_says_where_the_instance_stands_with_each_template(world, monkeypatch):
+def test_list_says_whether_the_instance_has_pulled_each_template(world, monkeypatch):
     r = agents(world, monkeypatch, "list")
     assert r.exit_code == 0
-    assert r.output.splitlines()[0].split() == ["archivist", "archivist@1", "to_pull"]
+    assert r.output.splitlines()[0].split() == ["archivist", "to_pull"]
     assert len(r.output.splitlines()) == 8
     assert agents(world, monkeypatch, "pull", "--id", "hr").exit_code == 0
-    assert [x["state"] for x in json.loads(agents(world, monkeypatch, "list", "--json").output) if x["id"] == "hr"] == ["current"]
+    assert [x["state"] for x in json.loads(agents(world, monkeypatch, "list", "--json").output) if x["id"] == "hr"] == ["pulled"]
 
 
 def test_pull_copies_the_template_once_and_the_diff_follows_the_file(world, monkeypatch):
     r = agents(world, monkeypatch, "pull", "--id", "hr")
-    assert r.exit_code == 0 and r.output.strip() == "pulled hr@1 into agents/hr.toml (not committed)"
+    assert r.exit_code == 0 and r.output.strip() == "pulled hr into agents/hr.toml (not committed)"
     assert agents(world, monkeypatch, "diff", "--id", "hr").output.strip() == "agents/hr.toml is the template"
     again = agents(world, monkeypatch, "pull", "--id", "hr")
     assert again.exit_code == 3 and "existe déjà" in again.output

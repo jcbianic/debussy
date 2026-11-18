@@ -101,7 +101,6 @@ def test_a_file_that_takes_the_model_may_still_say_its_name_description_icon_and
         ('\n[[states]]\nid = "x"\n', "states"),
         ('\n[[types]]\nid = "x"\n', "types"),
         ('\n[watch]\nmaster = "g"\nstalled = "30m"\n', "watch"),
-        ('\n[agents.x]\nmodel = "sonnet"\n', "agents"),
         ("\n[activity]\nlate = 5\n", "activity"),
     ],
 )

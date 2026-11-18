@@ -1,8 +1,7 @@
 """instance_agents: the agent templates Debussy carries, which the instance pulls (ADR 0032, D6 bis; `debussy instance agents`).
 
-debussy instance agents list [--json]   each template, its version, and where the instance stands with it: to_pull (no file),
-                                        current, behind (its file was pulled from an older version), own (a file the instance wrote)
-debussy instance agents pull --id ID    copy the template ID into agents/ID.toml of the instance, noting its version (not committed).
+debussy instance agents list [--json]   each template and whether the instance has pulled it: to_pull (no file) or pulled
+debussy instance agents pull --id ID    copy the template ID into agents/ID.toml of the instance (not committed).
                                         The Director's alone (3 from a session), refused when the file exists (3), 1 for an unknown
                                         template. Nothing else writes it: not `init`, not `start`
 debussy instance agents diff --id ID    the instance's file against the template, line by line (1 when there is no file)
@@ -30,22 +29,20 @@ Id = Annotated[str, typer.Option("--id", help="The template's id (hr, board-mast
 @app.command("list")
 @guarded
 def list_(as_json: Json = False) -> None:
-    """Each template, its version, and where the instance stands with it."""
+    """Each template, and whether the instance has pulled it."""
     shown = wiring.debussy().assignments.templates.list()
     if as_json:
         typer.echo("[" + ",".join(t.model_dump_json() for t in shown) + "]")
     else:
-        typer.echo("\n".join(f"{t.id:<20} {t.template:<22} {t.state}" + (f" ({t.pulled})" if t.state == "behind" else "") for t in shown))
+        typer.echo("\n".join(f"{t.id:<20} {t.state}" for t in shown))
 
 
 @app.command()
 @guarded
 def pull(id: Id, as_json: Json = False) -> None:
-    """Copy a template into the instance's agents/, noting its version. Refused when the file exists."""
+    """Copy a template into the instance's agents/. Refused when the file exists."""
     d = wiring.debussy()
-    output(
-        d.assignments.templates.pull(id, caller_of(d)), as_json, lambda t: f"pulled {t.template} into agents/{t.id}.toml (not committed)"
-    )
+    output(d.assignments.templates.pull(id, caller_of(d)), as_json, lambda t: f"pulled {t.id} into agents/{t.id}.toml (not committed)")
 
 
 @app.command()

@@ -7,7 +7,7 @@ import Departments from "./Departments.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], function: "", function_name: "", error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", conversation: false, reports: [], line_error: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", conversation: false, reports: [], line_error: "", ...o,
   }) as AgentView;
 const agents = [
   agent("ravel", { name: "Maurice Ravel", department: "Tech", reports: [{ id: "satie", name: "satie" }], assignments: 3, cost_usd: 1.5 }),
@@ -24,10 +24,3 @@ test("the departments: a column each, its agents under their chief by depth, tho
   assert.match(columns[1]!.textContent!, /aucun agent de ce nom/);
 });
 
-test("a node says the function of its agent by its label: Ravel, the orchestrator", async () => {
-  const withFunction = [agent("ravel", { name: "Maurice Ravel", function: "orchestrator", function_name: "Orchestrateur" }), agent("satie")];
-  const { findAll } = await mount(Departments, { departments: [{ department: "Tech", agents: [{ id: "ravel", depth: 0 }, { id: "satie", depth: 0 }] }], agents: withFunction });
-  const [ravel, satie] = findAll("[data-test=org-node]");
-  assert.match(ravel!.textContent!, /Orchestrateur/);
-  assert.equal(satie!.querySelector("[data-test=agent-function]"), null);
-});
