@@ -1546,13 +1546,24 @@ class Cards:
         at = {e.id: e.at for e in journal if e.id is not None}
         opened = j.unanswered(journal, held, facts.deposits.values()) if cycles is not None and c.archived_at is None else []
         doing = (cycles if cycles is not None else Cycles.none()).cards.doing(
-            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke, opened=opened
+            facts,
+            awaited,
+            asked,
+            works,
+            at=at,
+            entered=entered,
+            now=now,
+            spoke=spoke,
+            opened=opened,
+            session=orchestrator.name if orchestrator is not None else f"card-{c.id}",
         )
         return CardActivity(
             word=doing.word,
             since=doing.since,
             late=doing.late,
             stalled=doing.stalled,
+            waits_for=doing.waits_for,
+            waits_on=doing.waits_on,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,
