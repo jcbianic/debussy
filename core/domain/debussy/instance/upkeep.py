@@ -48,14 +48,25 @@ from typing import Literal
 
 from pydantic import Field
 
-from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Unfilled
+from debussy.agent import (
+    AgentPost,
+    Assignments,
+    AssignmentTell,
+    Attachment,
+    Birth,
+    Unfilled,
+    agent_fiche,
+    free_conversation,
+    is_conversation_of,
+    pick_conversation,
+)
 from debussy.board import POSTE_INSTANCE, Boards, Synced, read_post
 from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
-from debussy.kernel.text import clipped_title
+from debussy.kernel.text import checked_text, clipped_title
 from debussy.kernel.views import View
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
@@ -130,6 +141,9 @@ VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau
 4. `debussy session list` : aucune session en erreur depuis le redémarrage.
 
 Ne corrige rien dans l'état de Debussy. Si la définition de l'instance ou un board en est la cause, corrige son fichier et dis-le. Conclus en une ligne par board : « ok », ou ce qui casse et ce que le Directeur doit décider. Aucun board : dis-le simplement."""
+
+
+DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. Une évolution décidée avec le Directeur devient une carte du board conservatorium, énoncée avec le diff voulu de `agents/{id}.toml`. La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
 
 
 def brief(i: Instance, runtime: Path) -> str:
@@ -208,14 +222,7 @@ class Upkeep:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
         `topic`, its title when the text says none."""
         i, text = self._need(), text.strip()
-        role = self._post(i).draw(self._chance)  # its agent, drawn when it is born; once born, it keeps its own
-        master = Birth(
-            role=role,
-            owner=f"instance:{i.id}",
-            title=clipped_title(f"Master de l'instance {i.name}"),
-            cwd=str(i.folder),
-        )
-        owner = self._agents.birth(MASTER, master, caller).key
+        owner = self._master(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder), subject) if part)
         born = Birth(
             role=ROLE,
@@ -225,6 +232,44 @@ class Upkeep:
             brief=told,
         )
         return self._agents.tell(AssignmentTell(text=text, birth=born), caller)
+
+    def discuss(
+        self,
+        agent: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> Told:
+        """A message from the Director to the instance's master, about the agent `agent`, in one of its threads: a subject (role `instance`)
+        of the master named `agent-<id>`, `agent-<id>.2`…, the one named (woken even archived: NOT_FOUND `CONVERSATION`), a new one if `new`,
+        else the newest not archived. A thread is born told the brief of the instance, then the agent's fiche and what the discussion is for.
+        The Director's act alone, refused while Debussy is paused; NOT_FOUND `UNKNOWN` for an agent nobody declares or plays."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur discute d'un agent avec le master de l'instance")
+        i = self._need()
+        if not files:
+            checked_text(text)
+        detail = self._agents.agent(agent)  # NOT_FOUND `UNKNOWN`
+        if self._paused():
+            raise refused("PAUSED", "Debussy est en pause : la discussion reprendra avec lui")
+        master = self._master(i, caller)
+        threads = [
+            a for a in self._agents.list(owner=master, role=ROLE, archived=None).assignments if is_conversation_of(a.name, "agent", agent)
+        ]
+        if (held := pick_conversation(threads, conversation, new, f"le master à propos de l'agent {agent!r}")) is not None:
+            return self._agents.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
+        path = i.folder / "agents" / f"{agent}.toml"
+        told = "\n\n---\n\n".join(
+            (brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail, path.read_text() if path.is_file() else ""))
+        )
+        born = Birth(
+            role=ROLE, owner=master, title=clipped_title(f"À propos de {detail.agent.name or agent}"), cwd=str(i.folder), brief=told
+        )
+        name = free_conversation("agent", agent, threads)
+        return self._agents.tell(AssignmentTell(name=name, text=text, birth=born, files=list(files)), caller)
 
     def verify(self) -> Told:
         """The check after an update: a subject of the master, started by the Director's own act (the update they asked)."""
@@ -324,6 +369,16 @@ class Upkeep:
             return read_post(i.master or MASTER, "instance.master", INSTANCE_MASTER, [MASTER, *self._agents.declared()])
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
+
+    def _master(self, i: Instance, caller: Caller) -> str:
+        """The key of the instance's master, born once: its agent drawn when it is born (from the instance's post); once born, it keeps its own."""
+        master = Birth(
+            role=self._post(i).draw(self._chance),
+            owner=f"instance:{i.id}",
+            title=clipped_title(f"Master de l'instance {i.name}"),
+            cwd=str(i.folder),
+        )
+        return self._agents.birth(MASTER, master, caller).key
 
     def _need(self) -> Instance:
         if self._instance is None:
