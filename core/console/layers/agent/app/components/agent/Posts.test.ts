@@ -36,3 +36,10 @@ test("a post that holds requests leads to them from its box, and one that has no
   assert.equal(boxes[0]!.querySelector("[data-test=org-post-requests]")!.getAttribute("href")!.endsWith("/poste-master-flux"), true);
   assert.equal(boxes[1]!.querySelector("[data-test=org-post-requests]"), null);
 });
+
+test("« Converser » on an agent that holds a post asks for its conversation", async () => {
+  const posts = [{ scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef", function: "chief", function_name: "Chef", agents: [{ id: "ravel", name: "Ravel", weight: 1, share: 100, on_duty: false }], requests: "" }];
+  const { find, emitted } = await mount(Posts, { posts, agents: [agent("ravel", { name: "Ravel" })] });
+  (find("[data-test=org-post-agent] [data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.talk, [["ravel"]]);
+});

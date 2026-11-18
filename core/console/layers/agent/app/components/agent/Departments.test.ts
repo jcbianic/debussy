@@ -31,3 +31,9 @@ test("a node says the function of its agent by its label: Ravel, the orchestrato
   assert.match(ravel!.textContent!, /Orchestrateur/);
   assert.equal(satie!.querySelector("[data-test=agent-function]"), null);
 });
+
+test("« Converser » on an agent of a department asks for its conversation", async () => {
+  const { findAll, emitted } = await mount(Departments, { departments, agents });
+  (findAll("[data-test=org-node]")[1]!.querySelector("[data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.talk, [["satie"]]);
+});

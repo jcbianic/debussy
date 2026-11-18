@@ -407,8 +407,7 @@ test("the head of a board is the first holder of its master's post, none without
   const held = (...agents: string[]) => ({ function: "board-master", agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
   assert.equal(boardHeadOf({ ...BOARD, master: held("ravel", "satie") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, master: undefined } as never), undefined);
-  assert.equal(boardRecruitText(recruit("ravel")), "Converser avec RAVEL");
-  assert.equal(boardRecruitText(recruit("ravel", false)), "Voir RAVEL : sa page");
+  assert.equal(boardRecruitText(recruit("ravel")), "Voir RAVEL : sa page");
 });
 
 test("a board is deleted only once its name is typed exactly", () => {

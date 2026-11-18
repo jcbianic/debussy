@@ -61,3 +61,14 @@ test("with no agent yet, it says so", async () => {
   const { find } = await mount(RailAgents, props({ agents: [] }));
   assert.ok(find("[data-test=rail-no-agent]"));
 });
+
+test("« Converser » beside each agent chooses it, the same box as a click on it, and keeps it chosen on a second press", async () => {
+  const { find, findAll, set } = await mount(RailAgents, props());
+  assert.deepEqual(findAll("[data-test=talk-button]").map((b) => b.getAttribute("aria-label")), ["Converser avec Ravel", "Converser avec Bach"]);
+  (findAll("[data-test=talk-button]")[1] as HTMLButtonElement).click();
+  await set({});
+  assert.match(find("[data-test=rail-talk]")!.textContent!, /Conversation avec Bach/);
+  (findAll("[data-test=talk-button]")[1] as HTMLButtonElement).click();
+  await set({});
+  assert.match(find("[data-test=rail-talk]")!.textContent!, /Conversation avec Bach/);
+});

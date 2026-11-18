@@ -35,3 +35,12 @@ test("the preview says the function by its label, and shows « — » for an age
   await new Promise((r) => setTimeout(r));
   assert.match(find("[data-test=org-preview]")!.textContent!, /Fonction[\s\S]*—/);
 });
+
+test("« Converser » on a row, or on the preview, asks for the agent's conversation, and does not choose the row", async () => {
+  const { find, findAll, emitted } = await mount(Tree, { tree, agents });
+  (findAll("[data-test=org-tree-row]")[2]!.querySelector("[data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.talk, [["satie"]]);
+  assert.match(find("[data-test=org-preview]")!.textContent!, /lili/);   // the preview did not move
+  (find("[data-test=org-preview] [data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.talk, [["satie"], ["lili"]]);
+});

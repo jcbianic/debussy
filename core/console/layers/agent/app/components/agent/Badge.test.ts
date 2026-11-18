@@ -23,3 +23,14 @@ test("a badge says the function by its label under the name, and nothing without
   assert.equal(find("[data-test=agent-function]")!.textContent, "Orchestrateur");
   assert.equal((await mount(Badge, { agent: agent("satie") })).find("[data-test=agent-function]"), null);
 });
+
+test("a badge has « Converser » beside its name, apart from the link to its page, whatever its file says", async () => {
+  const { find, findAll, emitted } = await mount(Badge, { agent: agent("ravel", { name: "Maurice Ravel", conversation: false }) });
+  assert.equal(find("a")!.getAttribute("href"), "/organisation/ravel");   // the name keeps leading to the page
+  assert.equal(findAll("a").length, 1);
+  const talk = find("[data-test=talk-button]") as HTMLButtonElement;
+  assert.equal(talk.getAttribute("aria-label"), "Converser avec Maurice Ravel");
+  talk.click();
+  assert.deepEqual(emitted.talk, [["ravel"]]);
+  assert.equal((await mount(Badge, { agent: agent("satie") })).find("[data-test=talk-button]")!.getAttribute("aria-label"), "Converser avec satie");
+});

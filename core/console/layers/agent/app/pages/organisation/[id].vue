@@ -42,7 +42,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
-      <UButton v-if="data.agent.conversation" color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="talk-open" @click="talk.open.value = true" />
+      <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" @talk="talk.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
