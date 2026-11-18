@@ -34,6 +34,21 @@ def test_the_instructions_alone_start_a_session(world):
     assert world.agent.launches[0][0].prompt == "Tu relis."
 
 
+def test_the_view_shows_the_instructions_apart_from_the_text_and_the_body_is_what_the_agent_read(world):
+    tell(world, "où en es-tu ?", name="review-12", start=Start(cwd="/w", instructions="Tu relis.\n\n---\n\nEt tu dis."))
+    [m] = world.sessions.get("review-12").messages
+    assert m.body == world.agent.launches[0][0].prompt  # unchanged: one body, the instructions, the separator, the text
+    assert (m.preamble, m.text) == ("Tu relis.\n\n---\n\nEt tu dis.", "où en es-tu ?")  # a `---` in the instructions cuts nothing
+    tell(world, "deux", name="review-12")
+    assert [(m.preamble, m.text) for m in world.sessions.get("review-12").messages[1:]] == [("", "deux")]
+
+
+def test_the_instructions_alone_leave_the_text_empty(world):
+    tell(world, "", name="review-12", start=Start(cwd="/w", instructions="Tu relis."))
+    [m] = world.sessions.get("review-12").messages
+    assert (m.preamble, m.text) == ("Tu relis.", "")
+
+
 def test_a_second_tell_goes_to_the_holder_and_its_start_options_are_ignored(world):
     first = tell(world, "un", name="review-12", start=Start(cwd="/w", instructions="Tu relis."))
     second = tell(world, "deux", name="autre", start=Start(cwd="/ailleurs", model="opus", instructions="Autre."))

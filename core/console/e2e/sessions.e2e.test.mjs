@@ -3637,6 +3637,24 @@ test("a video deposited on a card is played in the console, in its versions and 
   await shot("apres-page");
 });
 
+test("the instructions a session was started with are folded above the Director's message, which alone fills its bubble", async () => {
+  const body = { name: "cadre", text: "Mon message au premier tour.", start: { cwd: tmp, instructions: "## Le board\nTu fais ceci.\n\n---\n\nEt cela." } };
+  const r = await gateway(`/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal(r.status, 201);
+  await page.goto(`${BASE}/observability/sessions/cadre`);
+  const fold = page.locator("[data-test=preamble]");
+  await fold.waitFor();
+  assert.equal(await fold.evaluate((d) => d.open), false, "folded by default");
+  assert.match(await fold.locator("summary").innerText(), /Instructions système · 6 lignes/);
+  assert.equal(await page.locator(".chat__said [data-test=bubble]").first().innerText(), "Mon message au premier tour.");
+  const [f, b] = await Promise.all([fold.boundingBox(), page.locator(".chat__said [data-test=bubble]").first().boundingBox()]);
+  assert.ok(f.y + f.height <= b.y + 1 && Math.abs(f.x + f.width - (b.x + b.width)) < 2, "above the bubble, aligned to its right edge");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-plie.png") });   // for a demo, not a check
+  await fold.locator("summary").click();
+  await fold.locator("pre").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-deplie.png") });
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { ChatRun } from "../../utils/chat.ts";
 import Run from "./Run.vue";
 
-const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [] };
+const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [], preamble: "", text: "Vas-y." };
 const run = (more: Partial<ChatRun> = {}): ChatRun => ({
   n: 2, id: "r2", status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], turns: 14,
   asked: [asked], steps: [{ say: "je lis", tool: null }], result: "C'est **fait**.", ...more,
@@ -90,4 +90,19 @@ test("the engine speaks as « Moteur », at the left", async () => {
   const { find } = await mount(Run, { session: "s", run: run({ asked: [engine] }), now });
   assert.match(find(".chat__said .persona__head")?.textContent ?? "", /Moteur/);
   assert.equal(find(".chat__said")?.getAttribute("data-side"), "left");
+});
+
+test("what its start put before the text is folded above the bubble, on its side, and the bubble holds the text alone", async () => {
+  const told = { ...asked, body: "Tu relis.\n\n---\n\nVas-y.", preamble: "Tu relis.\nEt tu dis.", text: "Vas-y." };
+  const { find } = await mount(Run, { session: "s", run: run({ asked: [told] }), now });
+  const fold = find(".chat__said .persona__body > details[data-test=preamble]");
+  assert.match(fold?.querySelector("summary")?.textContent ?? "", /Instructions système · 2 lignes/);
+  assert.equal(fold?.hasAttribute("open"), false);
+  assert.equal(fold?.querySelector("pre")?.textContent, "Tu relis.\nEt tu dis.");
+  assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
+});
+
+test("a message with no preamble draws no fold", async () => {
+  const { find } = await mount(Run, { session: "s", run: run(), now });
+  assert.equal(find("[data-test=preamble]"), null);
 });

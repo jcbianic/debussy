@@ -205,6 +205,11 @@ SCHEMA_V11 = """
     DROP TABLE cum_run;
 """
 
+# 67. how much of a message's body its start put before the text (the instructions, `lead` characters, then the separator): 0 when none.
+SCHEMA_V12 = """
+    ALTER TABLE messages ADD COLUMN lead INTEGER NOT NULL DEFAULT 0;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
