@@ -4,8 +4,8 @@ import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[]; assignments: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, conversation: true, has_face: false, assignments: 0, ...o });
+const recruit = (agent: string, o: Partial<{ on_duty: boolean; posts: string[]; assignments: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, has_face: false, assignments: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
   const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], on_duty: true })];
@@ -32,8 +32,8 @@ test("a recruit shows its face or its initial, and the number of its live assign
   assert.equal(rows[1]!.querySelector("[data-test=board-recruit-assignments]"), null);
 });
 
-test("every recruit leads to its page by its face and asks for its panel by « Converser », whatever its file says", async () => {
-  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel"), recruit("lucie", { conversation: false })], head: "ravel" });
+test("every recruit leads to its page by its face and asks for its panel by « Converser »", async () => {
+  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel"), recruit("lucie")], head: "ravel" });
   const rows = findAll("[data-test=board-recruit]");
   assert.deepEqual(rows.map((r) => r.querySelector("[data-test=board-recruit-page]")!.getAttribute("href")), ["/organisation/ravel", "/organisation/lucie"]);
   assert.deepEqual(rows.map((r) => r.querySelector("[data-test=talk-button]")!.getAttribute("aria-label")), ["Converser avec RAVEL", "Converser avec LUCIE"]);
@@ -42,7 +42,7 @@ test("every recruit leads to its page by its face and asks for its panel by « C
 });
 
 test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover; each has « Converser »", async () => {
-  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { on_duty: true, posts: ["Stage Master todo"] }), recruit("lucie", { conversation: false })], more: [recruit("faure"), recruit("debussy")] });
+  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { on_duty: true, posts: ["Stage Master todo"] }), recruit("lucie")], more: [recruit("faure"), recruit("debussy")] });
   const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-item] > [data-test=board-recruit-pill]");
   assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
   assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Voir SATIE : sa page", "Voir LUCIE : sa page"]);

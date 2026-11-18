@@ -227,7 +227,6 @@ class AgentView(View):
     department: str = ""
     reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
     reports_to_name: str = ""
-    conversation: bool = False  # whether the Director may converse with it from its page (ADR 0050)
     reports: list[AgentLink] = []  # who reports to it
     line_error: str = ""  # why the chief its file writes is not followed: it then heads a line
     assignments: int = 0  # the assignments that have this role, archived ones too
@@ -269,7 +268,6 @@ class AgentView(View):
             department=r.department or "",
             reports_to=place.reports_to,
             reports_to_name=names.get(place.reports_to, place.reports_to),
-            conversation=bool(r.conversation),
             reports=[AgentLink(id=x, name=names.get(x, x)) for x in place.reports],
             line_error=f'reports_to = "{place.written}" : {broken} ; il est lu en tête de sa ligne' if broken else "",
             assignments=assignments,

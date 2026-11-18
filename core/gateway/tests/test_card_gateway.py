@@ -558,7 +558,7 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\nconversation = true\n')
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\n')
     r = client.post("/cards/1/agents/reviewer/conversations", json={"text": "Alors ?"})
     assert (r.status_code, r.json()["outcome"]) == (201, "started")
     [talk] = world.assignments.agent("reviewer").conversations

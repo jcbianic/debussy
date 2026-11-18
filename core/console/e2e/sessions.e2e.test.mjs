@@ -3194,9 +3194,9 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
 });
 
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
-  // last of the file: the agent it plays stays listed on the Organisation page; only an agent whose file writes `conversation = true` is conversed with (ADR 0050)
+  // last of the file: the agent it plays stays listed on the Organisation page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\nconversation = true\n[persona]\nname = "AIR"\n');
+  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n[persona]\nname = "AIR"\n');
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
   await page.goto(`${BASE}/organisation/air`);
   const open = page.locator("[data-test=talk-open]");
@@ -3230,8 +3230,8 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
-test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; a refusal is said in the panel", async () => {
-  // air.toml was written by the test above (`conversation = true`); instance-master's file does not write it
+test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", async () => {
+  // air.toml was written by the test above; instance-master's file says nothing about conversing: it does all the same
   await page.goto(`${BASE}/organisation?view=tree`);
   await hydrated();
   const row = (id) => page.locator("[data-test=org-tree-row]", { has: page.locator(`a[href='/organisation/${id}']`) });
@@ -3247,18 +3247,18 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis l'arbre").first().waitFor({ timeout: 20000 });
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  // an agent whose file does not allow it: the action is there all the same, the panel says why and keeps the message
+  // an agent whose file says nothing of it converses too
   await row("instance-master").locator("[data-test=talk-button]").click();
   await panel.locator("[data-test=talk]").fill("Y es-tu ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
-  await panel.getByText(/ne se converse pas/).waitFor({ timeout: 20000 });
+  await panel.locator("[data-test=chat]").getByText("Réponse à : Y es-tu ?").first().waitFor({ timeout: 20000 });
   await page.keyboard.press("Escape");
 });
 
 test("a board lists its recruits: the master and two pills in its header, +N for the others, all in the rail; a recruit is conversed with from its pill", async () => {
-  // the agents that hold its posts; only those whose file writes `conversation = true` are conversed with (ADR 0050), the others lead to their page
+  // the agents that hold its posts: each face leads to its page, « Converser » beside it opens its panel (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  const agent = (name) => `conversation = true\n[persona]\nname = "${name}"\n`;
+  const agent = (name) => `[persona]\nname = "${name}"\n`;
   writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
   writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
   writeFileSync(join(instance, "boards", "equipe.toml"), [

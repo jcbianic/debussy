@@ -48,18 +48,15 @@ test("a message goes to the agent shown; the first one makes a conversation born
   await unmount();
 });
 
-test("an agent whose file does not allow a conversation, or Debussy paused: the panel says why, in the brick's words, and keeps the message", async () => {
+test("Debussy paused: the panel says so, in the brick's words, and keeps the message", async () => {
   gateway.on("GET /api/agents/ravel", detail("ravel"));
-  gateway.on("POST /api/agents/ravel/conversations", () => { throw gateway.failure(409, "l'agent 'ravel' ne se converse pas : son fichier n'écrit pas conversation = true (ADR 0050)"); });
+  gateway.on("POST /api/agents/ravel/conversations", () => { throw gateway.failure(409, "Debussy est en pause : la conversation reprendra avec lui"); });
   const { result, unmount } = await mountComposable(() => useAgentTalkPanel());
   result.show("ravel");
   await tick(0);
   result.message.value = "Bonjour";
   assert.equal(await result.tell(), false);
-  assert.match(result.telling.failure.value, /ne se converse pas/);
-  assert.equal(result.message.value, "Bonjour");
-  gateway.on("POST /api/agents/ravel/conversations", () => { throw gateway.failure(409, "Debussy est en pause : la conversation reprendra avec lui"); });
-  assert.equal(await result.tell(), false);
   assert.match(result.telling.failure.value, /en pause/);
+  assert.equal(result.message.value, "Bonjour");
   await unmount();
 });

@@ -7,7 +7,7 @@ import Constellation from "./Constellation.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], function: "", function_name: "", error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", conversation: false, reports: [], line_error: "", ...o,
+    disallowed_tools: [], function: "", function_name: "", error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
   }) as AgentView;
 const agents = [
   agent("ravel", { name: "Maurice Ravel", department: "Tech", reports: [{ id: "satie", name: "satie" }], assignments: 3, cost_usd: 1.5 }),

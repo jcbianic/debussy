@@ -319,8 +319,6 @@ class Assignments:
         talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if d.is_talk(a.name, id)]
         if mine is None and not error and not self.list(role=id, archived=None).total:
             raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
-        if not Agent(id).over(mine).conversation:
-            raise refused("CONVERSATION", f"l'agent {id!r} ne se converse pas : son fichier n'écrit pas conversation = true (ADR 0050)")
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
         held = None

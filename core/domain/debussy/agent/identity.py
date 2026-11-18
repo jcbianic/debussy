@@ -16,7 +16,6 @@ field, a field written replacing the one below whole. Every key is known; anothe
     department = "Tech"                      # a label that groups the organisation for the Director
     reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
     function = "<word>"                      # optional: the post it may hold, one of the words the bricks above give (ADR 0042, D4)
-    conversation = true                      # optional: the Director may converse with it from its page (ADR 0050); unwritten: no
 
     [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
@@ -76,7 +75,6 @@ class Agent:
     function: str | None = None  # the post it may hold (ADR 0042, D4): a word of the bricks above, never Claude Code's
     department: str | None = None
     reports_to: str | None = None  # the id of the agent it reports to
-    conversation: bool | None = None  # whether the Director may converse with it from its page (ADR 0050)
     brief: str | None = None  # what its session is told first, before the data of its birth
     template: str | None = None  # `<id>@<n>`: the template the file was pulled from; informs, makes no version
     persona: Persona = Persona()
@@ -163,8 +161,10 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "brief", "template", "model", "effort", "function", "conversation", "persona", *LISTS, *LINE}
-    if unknown := sorted(set(table) - known):
+    known = {"instructions", "brief", "template", "model", "effort", "function", "persona", *LISTS, *LINE}
+    # `conversation`, once the flag that let the Director converse with an agent, is read and ignored: every agent converses (ADR 0050, D2),
+    # and a file that still writes it stays loadable.
+    if unknown := sorted(set(table) - known - {"conversation"}):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
     if not line and (written := [k for k in LINE if k in table]):
         raise bad(
@@ -189,9 +189,6 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
     function = table.get("function")
     if function is not None and function not in functions:
         raise bad(".function", f"une fonction parmi {', '.join(functions)}, pas {function!r}")
-    conversation = table.get("conversation")
-    if conversation is not None and not isinstance(conversation, bool):
-        raise bad(".conversation", "true ou false est attendu")
     template = table.get("template")
     if template is not None and not (isinstance(template, str) and TEMPLATE.fullmatch(template)):
         raise bad(".template", "« <id>@<n> » est attendu : l'id du template et sa version (hr@1)")
@@ -217,7 +214,6 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         function=function,
         department=department,
         reports_to=chief,
-        conversation=conversation,
         persona=_persona(table.get("persona", {}), bad),
     )
 

@@ -26,3 +26,11 @@ sessions.
 **D5. Les conversations d'un agent se lisent dans `AgentDetail.conversations`**, la plus récente d'abord ; la console les montre dans
 un panneau de la page de l'agent, comme celle du master d'un board. Par la CLI : `debussy agent talk --id ID [--conversation N]
 [--new] TEXTE` ; par la passerelle : `POST /agents/{id}/conversations`.
+
+*Amendé le 2026-11-18 (carte 23, le Directeur : tout agent doit pouvoir converser)* : D2 est enfin ce que fait le code. Le drapeau
+`conversation` du fichier d'un agent (`conversation = true`, `AgentView.conversation`, `Recruit.conversation`) et le refus
+`CONVERSATION` qui l'accompagnait sont supprimés ; la console propose « Converser » partout où l'identité d'un agent est montrée.
+`converse` ne refuse plus que ce que D4 dit (le Directeur seul, pas pendant la pause). Un fichier qui écrit encore `conversation = …`
+reste chargeable : la clé est lue et ignorée, y compris `false`, qui n'interdit plus rien. Ce que D3 dit reste vrai et pèse davantage :
+la conversation agit dans le dépôt de l'instance avec les outils que l'agent déclare (`allowed_tools`), et plus aucun agent ne peut s'y
+soustraire par son fichier.
