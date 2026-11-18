@@ -88,7 +88,7 @@ ADAPTERS = {
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
-    "git": {"github", "branch", "repository", "pin"},
+    "git": {"github", "branch", "repository", "pin", "_process"},
     "cycle": set(),  # pure, all of it
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
@@ -458,7 +458,7 @@ INTERFACE = {
     "git": (
         18,
         0,
-    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066)
+    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
     "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
 }
 
@@ -815,6 +815,10 @@ GIT_TOLD = re.compile(
     r"|merge|mv|pull|push|rebase|remote|reset|restore|rev-parse|rm|show|stash|status|switch|tag|worktree)"
     r"|gh (?:api|auth|issue|pr|repo|release|run|workflow))\b"
 )
+# The arguments of the verbs the module has taken, composed by a caller: a commit's short id (`head`) and a remote's tags (`tags`). Narrow
+# on purpose: `commits` of the dev mode (runtime/update.py) still composes `--abbrev-ref`, `fetch` and `log` through `run`, a debt that
+# goes with the dev mode (ADR 0064 D2); the guard widens when it does, and takes no exception meanwhile.
+GIT_ARGS = re.compile(r"""["']rev-parse["']\s*,\s*["']--short["']|["']ls-remote["']""")
 CONSOLE = CORE / "console"
 
 
@@ -867,6 +871,26 @@ def test_the_core_runs_git_only_in_its_module():
     leaks = runs_git(outside_the_git_module()) + runs_git(console, CONSOLE_GIT)
     assert not leaks, "git or gh run outside the module Git (ADR 0063: the core does not know git):\n" + "\n".join(leaks)
     assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")})  # the module itself does
+
+
+def test_the_core_composes_no_argument_of_a_verb_the_module_git_has():
+    leaks = runs_git(outside_the_git_module(), GIT_ARGS)
+    assert not leaks, "a git argument composed outside the module Git, which has a verb for it (`head`, `tags`):\n" + "\n".join(leaks)
+
+
+def test_the_git_arguments_guard_bites():
+    composed = {
+        "a.py": 'git(checkout, "rev-parse", "--short", "HEAD")\nsubprocess.run(["git", "ls-remote", "--tags", url])\n'
+        'x = ("rev-parse",  "--short", ref)\ny = "ls-remote"',
+    }
+    assert runs_git(composed, GIT_ARGS) == [
+        'a.py:1: git(checkout, "rev-parse", "--short", "HEAD")',
+        'a.py:2: subprocess.run(["git", "ls-remote", "--tags", url])',
+        'a.py:3: x = ("rev-parse",  "--short", ref)',
+        'a.py:4: y = "ls-remote"',
+    ]
+    assert runs_git({"a.py": 'git(c, "fetch", "--quiet")\n# a rev-parse, an ls-remote in a comment\nhead(checkout)'}, GIT_ARGS) == []
+    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")}, GIT_ARGS)  # the module itself does
 
 
 def test_the_core_tells_no_agent_a_git_command():

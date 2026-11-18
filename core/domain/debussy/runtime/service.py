@@ -32,9 +32,9 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Literal
 
 from debussy.git import publish_pin
-from debussy.git import run as run_git
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.instance import debussy_version
@@ -77,16 +77,15 @@ class Runtime:
         cycle: Cycle,
         *,
         pyproject: Path | None = None,
-        git: Callable[..., str] = run_git,
         backups: Path = Path("backups"),
-        publish: Callable[[Path, str], str] = publish_pin,
+        publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
     ):
         """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
         has no mode, and nothing to update. `backups`: where the ledger is kept before an update; `publish`: how the pin is committed and
         pushed (the module Git's)."""
         self._store, self._lock, self._ledger = RuntimeStore(ledger), ledger.lock, ledger
         self._backups, self._publish = backups, publish
-        self._checkout, self._updates, self._cycle, self._pyproject, self._git = checkout, updates, cycle, pyproject, git
+        self._checkout, self._updates, self._cycle, self._pyproject = checkout, updates, cycle, pyproject
         self._bare = pyproject is None
         self._about: RuntimeView | None = None
 
@@ -95,7 +94,7 @@ class Runtime:
             self._about = RuntimeView(
                 debussy=debussy_version(),
                 checkout=self._checkout,
-                commit=head(self._checkout, git=self._git),
+                commit=head(self._checkout),
                 pinned=pinned(self._pin_file()),
             )
         return self._about.model_copy(update={"dev": self._dev()})
@@ -160,7 +159,7 @@ class Runtime:
             raise
         return Repin(before=before, after=after)
 
-    def publish(self, version: str) -> str:
+    def publish(self, version: str) -> Literal["pushed", "unchanged", "none"]:
         if self._pyproject is None:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml), donc aucune épingle")
         return self._publish(self._pyproject.parent, version)
