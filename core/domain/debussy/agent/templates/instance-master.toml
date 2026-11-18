@@ -1,5 +1,3 @@
-template = "instance-master@2"
-function = "instance-master"
 instructions = '''
 Tu es le master de l'instance : tu veilles sur elle tout entière avec le Directeur, et chacun de ses sujets est un de tes sous-assignments.
 

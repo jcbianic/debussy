@@ -16,13 +16,6 @@ name = "Veille"
 id = "idea"
 orchestrator = "card-orchestrator"
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-
-[agents.gardien]
-function = "task-master"
-instructions = "Relance les cartes arrêtées."
-
 [watch]
 master = "gardien"
 stalled = "1m"
@@ -37,9 +30,6 @@ end = "success"
 """
 
 ORCHESTRATOR = Caller("session", "id-0001")
-AGENTS = WATCHED[
-    WATCHED.index("[agents.card-orchestrator]") : WATCHED.index("[[states]]")
-]  # what a watched board declares besides its states
 
 
 @pytest.fixture

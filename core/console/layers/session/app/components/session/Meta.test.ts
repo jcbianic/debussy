@@ -7,9 +7,9 @@ import Meta from "./Meta.vue";
 const session = { id: "3a1b9c0d-0000-0000-0000-000000000000", owner: "assignment:1", owner_name: "lead-7", requester: "director", requester_name: "director", role: "lead", thread: "t" } as SessionView;
 
 test("a session of an agent says who speaks in it, by its persona, where it said its role", async () => {
-  const { find } = await mount(Meta, { session, persona: { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" } });
+  const { find } = await mount(Meta, { session, persona: { id: "lead", name: "Ravel", has_face: true } });
   const text = find("[data-test=meta]")?.textContent ?? "";
-  assert.match(text, /Ravel · orchestrator/);
+  assert.match(text, /Ravel/);
   assert.doesNotMatch(text, /rôle lead/);
 });
 

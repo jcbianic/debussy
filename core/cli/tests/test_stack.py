@@ -598,8 +598,27 @@ def test_switching_puts_the_console_built_aside_in_place_of_the_one_that_served(
     assert (c / ".output" / "server" / "index.mjs").is_file()
     (c / stack.NEXT / "server").mkdir(parents=True)
     (c / stack.NEXT / "server" / "index.mjs").write_text("next")
+    (c / stack.NEXT / stack.MARKER).write_text(stack.built_for(s))
     stack.switch_console(s)
     assert (c / ".output" / "server" / "index.mjs").read_text() == "next" and not (c / stack.NEXT).exists()
+
+
+def test_a_next_build_left_by_an_interrupted_update_is_not_switched_in(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s = settings(tmp_path)
+    (c / stack.NEXT / "server").mkdir(parents=True)
+    (c / stack.NEXT / "server" / "index.mjs").write_text("stale")
+    (c / stack.NEXT / stack.MARKER).write_text("http://127.0.0.1:3151 0000000000000000")  # built for other sources
+    stack.switch_console(s)
+    assert (c / ".output" / "server" / "index.mjs").read_text() == "" and not (c / stack.NEXT).exists()  # what serves stays
+
+
+def test_an_update_starts_without_the_next_build_an_interrupted_one_left(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s = settings(tmp_path)
+    (c / stack.NEXT).mkdir()
+    (c / stack.NEXT / "leftover").write_text("x")
+    assert stack.next_console_steps(s) == [] and not (c / stack.NEXT).exists()
 
 
 def test_nuxt_builds_where_it_is_told():

@@ -120,6 +120,22 @@ def test_the_new_sources_are_laid_out_beside_the_console_that_serves_it(wheel, r
     assert (served / "server" / "index.mjs").read_text() == "the console that serves"  # what serves is not touched
 
 
+def test_other_sources_under_the_same_version_are_staged_again_and_built(wheel, tmp_path):
+    s = stack.Site(None, tmp_path / "state")
+    assert stack.stage_console(s, version="1.0.0.dev1")
+    c = s.console_dir
+    (c / "node_modules").mkdir()
+    (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
+    (c / ".output" / "server").mkdir(parents=True)
+    (c / ".output" / "server" / "index.mjs").write_text("the console that serves")
+    (c / ".output" / stack.MARKER).write_text(stack.built_for(s))
+    assert not stack.stage_console(s, version="1.0.0.dev1") and stack.prepare_steps(s) == []  # same version, same sources
+    (wheel / "package.json").write_text('{"v": "new"}')  # `uv sync` shipped other sources under the same version
+    assert stack.stage_console(s, version="1.0.0.dev1")
+    assert (c / "package.json").read_text() == '{"v": "new"}'
+    assert [x.name for x in stack.prepare_steps(s)] == ["build"]
+
+
 def test_a_step_that_fails_puts_the_pin_back_and_debussy_keeps_running(wheel, runtime, tmp_path, installed_verb, FakeStack):
     fake = FakeStack(waits=[asked(tmp_path), lambda until: None])
     failing(fake, at="sync")

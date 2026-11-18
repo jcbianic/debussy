@@ -148,13 +148,16 @@ class Command:
 
 
 def stage_console(s: Site, shipped: Path | None = None, version: str | None = None, keep: tuple[str, ...] = ()) -> bool:
-    """Lay the console's sources out in the instance's state, when Debussy is installed and they come from another version (or are not
-    there): the former sources and build go, its dependencies (`node_modules`) stay for pnpm to update, and so do the entries of `keep`
-    (an update keeps the build that serves, `.output`, while it lays the next sources out aside). True when it staged them."""
+    """Lay the console's sources out in the instance's state, when Debussy is installed and they come from another version, or are other
+    than those shipped (or are not there): the former sources and build go, its dependencies (`node_modules`) stay for pnpm to update,
+    and so do the entries of `keep` (an update keeps the build that serves, `.output`, while it lays the next sources out aside). True
+    when it staged them."""
     if s.home is not None:
         return False
     shipped, v, c = shipped or SHIPPED, version or debussy_version(), s.console_dir
-    if (c / STAGED).is_file() and (c / STAGED).read_text().strip() == v:
+    # the same version with other sources (two commits under one `devN`, a wheel synced while Debussy runs) is staged again too
+    same_version = (c / STAGED).is_file() and (c / STAGED).read_text().strip() == v
+    if same_version and (not shipped.is_dir() or sources_key(shipped) == sources_key(c)):
         return False
     if not shipped.is_dir():
         raise StartError(f"the console's sources are not in this installation of Debussy ({shipped})")
@@ -193,6 +196,7 @@ def next_console_steps(s: Site) -> list[Command]:
     """For an update, while the console serves: its dependencies if the lockfile changed, and, if its sources changed, the next build
     beside the one that serves (`NEXT`: Nuxt builds where `CONSOLE_OUTPUT_DIR` says), to be switched in once everything is down."""
     c = s.console_dir
+    shutil.rmtree(c / NEXT, ignore_errors=True)  # what an interrupted update left aside is not this update's
     steps = []
     locked = c / "node_modules" / LOCKED
     if not locked.is_file() or locked.read_text().strip() != lock_key(c):
@@ -206,11 +210,16 @@ def next_console_steps(s: Site) -> list[Command]:
 
 
 def switch_console(s: Site) -> None:
-    """Put the console built aside (`NEXT`) in place of the one that served; nothing built aside, nothing moves. Everything is down."""
+    """Put the console built aside (`NEXT`) in place of the one that served; nothing built aside, nothing moves, and a build aside that
+    is not for these sources and this gateway (`built_for`) is dropped, not switched in. Everything is down."""
     c = s.console_dir
     if (c / NEXT).is_dir():
-        shutil.rmtree(c / ".output", ignore_errors=True)
-        (c / NEXT).rename(c / ".output")
+        marker = c / NEXT / MARKER
+        if marker.is_file() and marker.read_text().strip() == built_for(s):
+            shutil.rmtree(c / ".output", ignore_errors=True)
+            (c / NEXT).rename(c / ".output")
+        else:
+            shutil.rmtree(c / NEXT, ignore_errors=True)
 
 
 def install_step(s: Site) -> Command:

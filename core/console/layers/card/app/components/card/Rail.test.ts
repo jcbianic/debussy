@@ -50,7 +50,7 @@ test("a card off a board has no agents section; the metrics are read when their 
 });
 
 test("what the sections ask is passed on: a tab to open, a conversation to begin", async () => {
-  const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, function_name: "", session: "s2", status: "done", interventions: 1 }] } as CardDetail;
+  const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, session: "s2", status: "done", interventions: 1 }] } as CardDetail;
   const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "orchestrator", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
   (find("[data-test=rail-cost-open]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["timeline"]]);

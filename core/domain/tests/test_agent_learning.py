@@ -217,17 +217,6 @@ def test_a_brief_lists_the_newest_assignments_and_says_how_many_more_there_are(w
     assert "- et 2 autres, plus anciennes : `debussy agent show --name lead` les liste" in brief
 
 
-def test_a_proposal_that_no_longer_reads_says_why_and_changes_nothing(world):
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", functions=("chief",))
-    declare(world, "lead", FILE)
-    play(world, 7)
-    world.assignments.learn("lead", Learning(among="all"))
-    proposed(world, 'function = "chief"\ninstructions = "Tu commandes."\n')
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
-    [p] = world.assignments.agent("lead").proposals
-    assert "une fonction parmi" in p.error and (p.changes, p.version) == ([], False)
-
-
 # ---- the Director's decision: accepted, the agent's file is written; refused, nothing is
 
 
@@ -270,18 +259,12 @@ def test_an_agent_with_no_file_gets_one_and_its_folder_too(world):
     assert (world.folder.parent / "agents" / "lead.toml").read_text() == 'instructions = "Tu mènes."\n'
 
 
-def test_an_acceptance_is_refused_when_the_file_changed_since_or_the_proposal_no_longer_reads(world):
+def test_an_acceptance_is_refused_when_the_file_changed_since(world):
     p = learnt(world)
     declare(world, "lead", FILE + "# relu par le Directeur\n")
     kind, code, why = refusal(lambda: world.assignments.decide("lead", p.id, accept=True))
     assert (kind, code) == (Kind.REFUSED, "CHANGED") and "agents/lead.toml a changé depuis la proposition" in why
     assert world.assignments.agent("lead").proposals[0].decision == ""
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", functions=("chief",))
-    declare(world, "lead", FILE)
-    world.assignments.learn("lead", Learning(among="all"))
-    q = proposed(world, 'function = "chief"\n')
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
-    assert refusal(lambda: world.assignments.decide("lead", q.id, accept=True))[:2] == (Kind.REFUSED, "BAD_AGENT")
 
 
 def test_only_the_director_decides_a_proposal_of_that_agent_and_debussy_bare_writes_nowhere(world):

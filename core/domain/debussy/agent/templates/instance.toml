@@ -1,4 +1,3 @@
-template = "instance@1"
 instructions = '''
 Tu es une session de l'instance de Debussy (rôle `instance`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message.
 

@@ -24,7 +24,7 @@ export function senderSpeaker(m: Pick<MessageView, "sender" | "sender_name">, wh
   if (m.sender === "director") return { voice: directorVoice(who?.director), side: "right", bubble: "out" };
   if (m.sender.startsWith("engine:")) return { voice: ENGINE_VOICE, side: "left", bubble: "other" };
   const persona = who?.agents[m.sender] ?? null;
-  return { voice: persona ? agentVoice(persona) : { name: m.sender_name, face: null, function: "" }, side: "left", bubble: "other" };
+  return { voice: persona ? agentVoice(persona) : { name: m.sender_name, face: null }, side: "left", bubble: "other" };
 }
 
 /** « github · create_pull_request »: a tool's name as a person reads it, a connector's tool under its connector. */
