@@ -87,7 +87,7 @@ before(async () => {
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
-  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url}, on ${page.url()})` : m.text()));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
 });
 
 after(async () => {
@@ -3250,7 +3250,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
-  assert.match(await panel.locator("header, [data-slot=header]").first().innerText(), /Conversation · AIR/);
+  await panel.getByText("Conversation · AIR").waitFor();   // its title, once the agent is read
   assert.match(page.url(), /\/organisation\?view=tree/);   // on the spot: no navigation
   await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
