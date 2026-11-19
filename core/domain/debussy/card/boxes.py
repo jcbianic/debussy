@@ -51,6 +51,45 @@ def _names(ids: Sequence[str]) -> str:
     return quoted[0] if len(quoted) == 1 else f"{', '.join(quoted[:-1])} et {quoted[-1]}"
 
 
+def rewrites(held: Mapping[int, Artifact], given: Given, new: Artifact) -> None:
+    """A dag deposited again (`new`, not yet written) is checked against the current version of its type, under the lock: a done box whose
+    questions change needs `reopen = true` on it, one that disappears needs its id in `dropped`; a `reopen` or a `dropped` that has no
+    such box to reopen or drop is refused too (code `REOPEN` or `DROPPED`, naming every box at fault). A first deposit has neither."""
+    seen = places(held).get(new.deposit.type, [])
+    now = states(held, seen, given) if seen else {}
+    done = {b for b, s in now.items() if s.state == "done"}
+    after = dag_states(
+        [*((p, held[p].deposit.nodes) for p in seen), (max(held, default=0) + 1, new.deposit.nodes)],
+        {q: (p, a.option, a) for p, q, a in given if p in set(seen)},
+    )
+    changed = sorted(b for b in done if b in after and after[b].state != "done")
+    gone = sorted(b for b in done if b not in after)
+    reopened = {n.id for n in new.deposit.nodes if n.reopen}
+    dropped = set(new.deposit.dropped)
+    if lacking := [b for b in changed if b not in reopened]:
+        if len(lacking) > 1:
+            raise refused(
+                "REOPEN",
+                f"{_names(lacking)} sont traitées par le Directeur : les réécrire les rouvre ; ajoute `reopen = true` sur chacune si c'est voulu",
+            )
+        raise refused(
+            "REOPEN", f"{_names(lacking)} est traitée par le Directeur : la réécrire la rouvre ; ajoute `reopen = true` si c'est voulu"
+        )
+    if lacking := [b for b in gone if b not in dropped]:
+        ids = ", ".join(f'"{b}"' for b in lacking)
+        raise refused(
+            "DROPPED",
+            f"{_names(lacking)} {'sont traitées' if len(lacking) > 1 else 'est traitée'} par le Directeur : retirer du fichier ce qu'il a "
+            f"traité demande `dropped = [{ids}]` en tête du fichier, si c'est voulu",
+        )
+    if pointless := sorted(reopened - set(changed)):
+        raise refused(
+            "REOPEN", f"{_names(pointless)} : `reopen = true` sans objet, la boîte n'est pas traitée ou ses questions n'ont pas changé"
+        )
+    if pointless := sorted(dropped - set(gone)):
+        raise refused("DROPPED", f"{_names(pointless)} : `dropped` sans objet, ce n'est pas une boîte traitée qui a disparu du fichier")
+
+
 @dataclass(frozen=True)
 class Sent:
     """A box checked for sending: the place of the last deposit of its type (where its answers are written), its id and label, that type,

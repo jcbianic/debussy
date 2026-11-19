@@ -1,5 +1,7 @@
 """A dag on a card, through `Cards`: deposited and checked whole, read as boxes each in its state (ADR 0025, D2 quater), sent a box at a
-time by the Director (`answer`) and followed from sent to taken."""
+time by the Director (`answer`), followed from sent to taken, rewritten under the rules of `reopen` and `dropped`."""
+
+from contextlib import contextmanager
 
 import pytest
 
@@ -304,6 +306,106 @@ def test_the_last_answer_to_a_box_written_on_the_current_version_counts_for_its_
     v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre")).id
     auto.cards.answer("1", [ans(v2, "q1", "y"), ans(v2, "q2")], DIRECTOR)  # a resend, on the current version
     assert box(auto, "a").questions[0].answer.option == "y"
+
+
+# ---- the redeposit: `reopen` and `dropped`, checked under the lock against the current version
+
+
+def redeposit(w, tmp_path, text):
+    return put(w, "plan", tmp_path, "dag.toml", text)
+
+
+def test_a_done_box_whose_order_label_needs_or_helps_change_stays_done(auto, tmp_path):
+    a_done(auto, tmp_path)
+    swapped = V1.replace("Périmètre", "Cadre").replace(
+        "[[nodes.questions]]\nid = 'q1'\ntext = 'Quelle cible ?'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n",
+        "[[nodes.questions]]\nid = 'q1'\ntext = 'Quelle cible ?'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\nwhy = 'Parce que.'\n",
+    )
+    redeposit(auto, tmp_path, swapped)
+    assert box(auto, "a").state == "done" and box(auto, "a").label == "Cadre"
+
+
+def test_a_done_box_whose_questions_change_is_refused_without_reopen_and_accepted_with_it(auto, tmp_path):
+    a_done(auto, tmp_path)
+    changed = V1.replace("Quel délai ?", "Quel délai, enfin ?")
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, changed)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "REOPEN")
+    assert "`a` est traitée par le Directeur : la réécrire la rouvre ; ajoute `reopen = true` si c'est voulu" in e.value.why
+    assert [t.count for g in auto.cards.get("1").groups for t in g.types if t.type == "plan"] == [1]
+    redeposit(auto, tmp_path, changed.replace("needs = []\n", "needs = []\nreopen = true\n", 1))
+    a = box(auto, "a")
+    assert a.state == "reopened"
+    assert [(q.id, q.answer.option if q.answer else None) for q in a.questions] == [("q1", "x"), ("q2", None)]  # q1 did not change: kept
+
+
+def test_a_question_added_or_removed_on_a_done_box_reopens_it_too(auto, tmp_path):
+    a_done(auto, tmp_path)
+    more = V1.replace("[[nodes]]\nid = 'b'", Q.format("q9", "Autre ?") + "[[nodes]]\nid = 'b'")
+    assert kind_of(lambda: redeposit(auto, tmp_path, more)) == (Kind.REFUSED, "REOPEN")
+    fewer = V1.replace(Q.format("q2", "Quel délai ?"), "")
+    assert kind_of(lambda: redeposit(auto, tmp_path, fewer)) == (Kind.REFUSED, "REOPEN")
+
+
+def test_every_box_at_fault_is_named(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    both = V1.replace("Quel délai ?", "Quel délai, enfin ?").replace("Quel stockage ?", "Quel stockage, enfin ?")
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, both)
+    assert "`a`" in e.value.why and "`b`" in e.value.why
+
+
+def test_reopen_on_a_box_not_done_or_unchanged_is_refused_as_pointless(auto, tmp_path):
+    put(auto, "plan", tmp_path, "dag.toml", V1)  # nothing done yet
+    assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))) == (
+        Kind.REFUSED,
+        "REOPEN",
+    )
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))
+    assert "sans objet" in e.value.why
+    a_done(auto, tmp_path)
+    assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))) == (
+        Kind.REFUSED,
+        "REOPEN",
+    )
+
+
+def test_a_first_deposit_has_neither_reopen_nor_dropped_to_check(auto, tmp_path):
+    assert kind_of(lambda: put(auto, "plan", tmp_path, "dag.toml", V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))) == (
+        Kind.REFUSED,
+        "REOPEN",
+    )
+    assert kind_of(lambda: put(auto, "plan", tmp_path, "dag.toml", 'dropped = ["a"]\n' + V1)) == (Kind.REFUSED, "DROPPED")
+
+
+def test_a_done_box_that_disappears_needs_dropped_and_dropped_needs_a_done_box_gone(auto, tmp_path):
+    a_done(auto, tmp_path)
+    without_a = "[[nodes]]\nid = 'b'\nlabel = 'Données'\nneeds = []\n" + Q.format("q3", "Quel stockage ?")
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, without_a)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DROPPED") and "`a`" in e.value.why
+    redeposit(auto, tmp_path, 'dropped = ["a"]\n' + without_a)
+    assert [n.id for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == ["b"]
+    # `dropped` that names a box still there, or one that was never done, is pointless
+    assert kind_of(lambda: redeposit(auto, tmp_path, 'dropped = ["b"]\n' + without_a)) == (Kind.REFUSED, "DROPPED")
+    assert kind_of(lambda: redeposit(auto, tmp_path, 'dropped = ["zz"]\n' + without_a)) == (Kind.REFUSED, "DROPPED")
+
+
+def test_a_send_landing_just_before_the_deposit_is_seen_by_the_check(auto, tmp_path, monkeypatch):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    real = auto.cards._artifacts.prepare
+
+    @contextmanager
+    def prepare(*a, **k):
+        with real(*a, **k) as ready:  # the file is checked with the lock released: the Director sends `a` meanwhile
+            auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+            yield ready
+
+    monkeypatch.setattr(auto.cards._artifacts, "prepare", prepare)
+    assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("Quel délai ?", "Quel délai, enfin ?"))) == (Kind.REFUSED, "REOPEN")
 
 
 # ---- the verdict and the wait, box by box

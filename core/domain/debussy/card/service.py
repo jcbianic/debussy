@@ -514,6 +514,10 @@ class Cards:
             self._store.transaction(),
         ):
             c = self._live(key)
+            if a.form == "dag":  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
+                lines, rows = self._journal(c.id)
+                for name, what in ready:
+                    boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
             for name, what in ready:
                 e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state))
                 assert e.id is not None  # written: placed
