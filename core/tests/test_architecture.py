@@ -605,7 +605,7 @@ def test_session_and_agent_name_no_brick_above_them(brick):
 # Artefact is a module below every brick that holds or declares artifacts (ADR 0060, D7): it knows its owner as an opaque key, a
 # type as its declarant gives it, and names no brick, no decision, no demand and no git, in its code, its docstrings, its messages or
 # its tests.
-OUTSIDE_THE_ARTIFACT = re.compile(r"\b(cards?|cartes?|boards?|sessions?|agents?|decisions?|demands?|git|orchestrat\w*)\b", re.IGNORECASE)
+OUTSIDE_THE_ARTIFACT = re.compile(r"\b(cards?|cartes?|boards?|sessions?|agents?|decisions?|demands?|git|handlers?)\b", re.IGNORECASE)
 
 
 ARTIFACT_TESTS = [
@@ -635,9 +635,7 @@ def test_the_artifact_names_no_brick():
         "test_artifact_deposit.py",
     }
     assert not named, "Artefact names what is outside it (ADR 0060, D7):\n" + "\n".join(named)
-    assert (
-        OUTSIDE_THE_ARTIFACT.search("la Carte") and OUTSIDE_THE_ARTIFACT.search("its orchestrator") and OUTSIDE_THE_ARTIFACT.search("git")
-    )
+    assert OUTSIDE_THE_ARTIFACT.search("la Carte") and OUTSIDE_THE_ARTIFACT.search("its handler") and OUTSIDE_THE_ARTIFACT.search("git")
     assert not OUTSIDE_THE_ARTIFACT.search("discard, digit, dashboard, cardinal")
 
 
@@ -645,7 +643,7 @@ def test_the_artifact_names_no_brick():
 # as the owner gives them, and names no brick nor any of their words (an artifact, a decision, a demand), in its code, its docstrings,
 # its messages or its tests. An actor's kinds are the kernel's (`Caller`: director, session, engine), which its table's CHECK spells.
 OUTSIDE_THE_JOURNAL = re.compile(
-    r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
+    r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|handlers?)\b", re.IGNORECASE
 )
 JOURNAL_TESTS = ["test_journal_store.py"]
 
@@ -1176,7 +1174,7 @@ IN_RUN = {
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a master reads its board
     "card/model.py": {"debussy card show"},
-    "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
+    "card/pass_.py": {"debussy card show"},  # the pointer tell_handler adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
     "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
     "session/model.py": {"debussy session show"},
@@ -1187,7 +1185,7 @@ PERMISSIONS = {
 }
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
-    "card/model.py": {"debussy card progress"},  # the nudge to a card's orchestrator
+    "card/model.py": {"debussy card progress"},  # the nudge to a card's handler
     "instance/extensions.py": {"debussy instance show"},
     "instance/shortcuts.py": {"debussy instance show"},
     "instance/upkeep.py": {  # the instance master's brief and the verification after an update
@@ -1242,3 +1240,103 @@ def test_the_core_names_no_command_to_an_agent():
 def test_the_command_to_an_agent_guard_bites():
     source = '"""debussy card show in a docstring"""\nx = f"Lance `debussy card state --id 3` puis debussy run"\nraise refused("X", "debussy board show")\n'
     assert commands_told_in(source) == {"debussy card state", "debussy run"}
+
+
+# The core says handler (ADR 0069). A card's post is its handler: the former word, `orchestrat…`, is kept only where the file still reads
+# it or says it in its ordinary sense, and each place is named here with its reason. The guard reads core/ and docs/, and the READMEs of
+# the instances; it leaves out the ADRs, the dated notes (docs/research/, docs/operating/: what was written then stays as it was) and the
+# glossary's _Avoid_ line. Anything else that says it fails: the renaming holds against the branches still in flight.
+FORMER_WORD = re.compile(r"orchestrat", re.IGNORECASE)
+TOLD_ELSEWHERE = ("docs/adr/", "docs/research/", "docs/operating/")
+SKIPPED_DIRS = {"node_modules", ".nuxt", ".output", ".data", ".venv", "__pycache__", "dist", ".pytest_cache"}
+SAID_SUFFIXES = {".py", ".ts", ".vue", ".mjs", ".toml", ".md", ".json"}
+AVOID_LINE = "_Avoid_: Orchestrator (the former word, ADR 0069), card session, worker, taskmaster"
+# A page orchestrates and a component presents (the console's rule, AGENTS.md): the word in its ordinary sense, in the console only,
+# on a line that also says page or presenter, or with the verb alone (a card's post is a noun: its orchestrator, in the console, is the
+# former word and fails).
+PAGE_SENSE = re.compile(r"\bpages?\b|presenters?|\borchestrates?\b", re.IGNORECASE)
+READ_FOR_A_VERSION: dict[str, str] = {
+    # the grammar reads the former key of a card type and the board-wide one of ADR 0021, and refuses both at once
+    "core/domain/debussy/board/grammar.py": "reads `orchestrator` as `handler` and says it",
+    "core/domain/debussy/board/model.py": "FORMER_ORCHESTRATOR, the word the grammar and `[priority] functions` still read",
+    "core/domain/debussy/board/definition.py": "the comment of `former`: the places a file still says a former form",
+    "core/domain/debussy/kernel/instance.py": '`[priority] functions = ["orchestrator"]` still reads as `handler`',
+    "core/domain/debussy/kernel/views.py": "the docstring of `Former`: its example is the former key",
+    "core/console/layers/board/app/components/board/Definition.vue": "tells the Director that the former key is read for one more version",
+    # the migration rewrites the role the core composed, and the schema lists it
+    "core/domain/debussy/card/store.py": "SCHEMA_V17: `card-orchestrator` becomes `card-handler`",
+    "core/domain/debussy/schema.py": "the line of SCHEMA_V17 in MIGRATIONS",
+    # the tests that feed the former forms to the code that reads them
+    "core/domain/tests/test_board_model.py": "the former key, both keys at once, the board-wide key, the former forms of a board",
+    "core/domain/tests/test_card_handler_role.py": "seeds a ledger with the former role and migrates it",
+    "core/domain/tests/test_instance.py": "the former function of `[priority]`",
+    "core/domain/tests/test_settings_build.py": "the former word of a function, still classified",
+    "core/cli/tests/test_board_cli.py": "`board check` of the former key, text and JSON",
+    "core/cli/tests/test_cli.py": "`instance show` says the former function",
+    "core/gateway/tests/test_card_gateway.py": "the route `/cards/{id}/orchestrator` is gone, with no alias",
+    # this file: the migration's comment above, and this guard
+    "core/tests/test_architecture.py": "SCHEMA_V17 in the pins, and the guard itself",
+}
+
+
+def the_former_word_in(path: str, text: str) -> list[str]:
+    """The lines of `path` (relative to the repository root) that say the former word where nothing allows it."""
+    if path.startswith(TOLD_ELSEWHERE) or path in READ_FOR_A_VERSION:
+        return []
+    return [
+        f"{path}:{n}: {line.strip()[:120]}"
+        for n, line in enumerate(text.splitlines(), 1)
+        if FORMER_WORD.search(line) and line != AVOID_LINE and not (path.startswith("core/console/") and PAGE_SENSE.search(line))
+    ]
+
+
+def files_that_say_handler() -> list[Path]:
+    kept = [
+        p
+        for top in (CORE, ROOT / "docs", ROOT / "instance")
+        for p in top.rglob("*")
+        if p.is_file() and p.suffix in SAID_SUFFIXES and not SKIPPED_DIRS & set(p.parts)
+    ]
+    return [
+        p
+        for p in kept
+        if p.is_relative_to(CORE) or p.is_relative_to(ROOT / "docs") or (p.name == "README.md" and p.parent.parent.name == "instance")
+    ]
+
+
+def test_the_core_says_handler():
+    files = files_that_say_handler()
+    names = {p.relative_to(ROOT).as_posix() for p in files}
+    assert {
+        "core/domain/debussy/card/model.py",
+        "docs/GLOSSARY.md",
+        *(p.relative_to(ROOT).as_posix() for p in (ROOT / "instance").glob("*/README.md")),
+    } <= names
+    said = [line for p in files for line in the_former_word_in(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8"))]
+    assert not said, (
+        "the core says handler, not the former word (ADR 0069; a place that must read it goes in READ_FOR_A_VERSION):\n" + "\n".join(said)
+    )
+    assert not [f for f in READ_FOR_A_VERSION if f not in names], "a place of READ_FOR_A_VERSION no longer exists"
+    assert not [f for f in READ_FOR_A_VERSION if not FORMER_WORD.search((ROOT / f).read_text(encoding="utf-8"))], (
+        "a place of READ_FOR_A_VERSION no longer says the former word: remove it from the list"
+    )
+
+
+def test_the_handler_guard_bites():
+    seeded = "def test_x():\n    assert card.orchestrator is None\n"
+    assert the_former_word_in("core/domain/tests/test_seeded.py", seeded) == [
+        "core/domain/tests/test_seeded.py:2: assert card.orchestrator is None"
+    ]
+    assert the_former_word_in("docs/GLOSSARY.md", "A card's Orchestrator tells it.\n") != []
+    assert the_former_word_in("instance/x/README.md", "the Card orchestrator\n") != []
+    assert (
+        the_former_word_in("core/console/layers/card/app/pages/x.vue", "// a card's orchestrator\n") != []
+    )  # the console's card, not its page
+    # what is allowed: the page's ordinary sense, the Avoid line, the past, and the places that read the former word
+    assert the_former_word_in("core/console/layers/card/app/pages/x.vue", "// the page orchestrates, its components present\n") == []
+    assert the_former_word_in("docs/GLOSSARY.md", AVOID_LINE + "\n") == []
+    assert the_former_word_in("docs/adr/0021-x.md", "the card's orchestrator\n") == []
+    assert the_former_word_in("docs/research/x.md", "the card's orchestrator\n") == []
+    assert the_former_word_in("docs/operating/x.md", "the card's orchestrator\n") == []
+    assert the_former_word_in("core/domain/debussy/board/grammar.py", "FORMER_ORCHESTRATOR\n") == []
+    assert the_former_word_in("core/domain/debussy/card/model.py", "FORMER_ORCHESTRATOR\n") != []
