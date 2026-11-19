@@ -797,42 +797,14 @@ def test_runs_that_overlap_or_nest_count_once_in_a_duration():
 # ---- its place in the organisation: its department and its line (ADR 0042, D1, D7)
 
 
-def test_an_agent_is_read_with_its_department_its_chief_by_its_name_and_those_who_report_to_it(world):
+def test_an_agent_is_read_with_its_department_and_a_reports_to_still_written_changes_nothing(world):
     declare(world, "ravel", 'department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
-    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n[persona]\nname = "Erik Satie"\n')
-    declare(world, "faure", 'reports_to = "ravel"\n')
+    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n')
+    declare(world, "faure", "")
     faure, ravel, satie = world.assignments.agents().agents
-    assert (ravel.department, ravel.reports_to, ravel.reports_to_name, ravel.line_error) == ("Tech", "", "", "")
-    assert [(r.id, r.name) for r in ravel.reports] == [("faure", "faure"), ("satie", "Erik Satie")]  # by its persona's name, else its id
-    assert (satie.department, satie.reports_to, satie.reports_to_name, satie.reports) == ("Tech", "ravel", "Maurice Ravel", [])
-    assert (faure.department, faure.reports_to) == ("", "ravel")
-    d = world.assignments.agent("ravel")  # an agent's page reads every file for those who report to it
-    assert [r.id for r in d.agent.reports] == ["faure", "satie"]
-    assert world.assignments.agent("satie").agent.reports_to_name == "Maurice Ravel"
-
-
-def test_a_chief_nobody_is_or_a_line_that_loops_is_read_and_said_and_the_agent_heads_its_line(world):
-    declare(world, "satie", 'reports_to = "ravel"\n')
-    declare(world, "faure", 'reports_to = "poulenc"\n')
-    declare(world, "poulenc", 'reports_to = "faure"\n')
-    faure, poulenc, satie = world.assignments.agents().agents
-    assert (satie.reports_to, satie.line_error) == ("", 'reports_to = "ravel" : aucun agent de ce nom ; il est lu en tête de sa ligne')
-    assert (faure.reports_to, faure.reports, faure.line_error) == (
-        "",
-        [],
-        'reports_to = "poulenc" : sa ligne revient à lui ; il est lu en tête de sa ligne',
-    )
-    assert poulenc.line_error.startswith('reports_to = "faure" : sa ligne revient à lui')
-
-
-def test_a_chief_whose_file_does_not_read_is_still_one_and_an_agent_known_by_its_assignments_alone_too(world):
-    declare(world, "ravel", 'modele = "x"\n')
-    declare(world, "satie", 'reports_to = "ravel"\n')
-    declare(world, "faure", 'reports_to = "scout"\n')
-    tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))
-    faure, ravel, satie, scout = world.assignments.agents().agents
-    assert (satie.reports_to, satie.line_error, [r.id for r in ravel.reports]) == ("ravel", "", ["satie"])
-    assert (faure.reports_to, [r.id for r in scout.reports]) == ("scout", ["faure"])
+    assert (ravel.department, satie.department, faure.department) == ("Tech", "Tech", "")
+    assert not hasattr(satie, "reports_to") and not hasattr(satie, "line_error")
+    assert world.assignments.agent("satie").agent.department == "Tech"
 
 
 def test_the_listing_gathers_the_agents_by_department_by_name_those_without_one_last(world):

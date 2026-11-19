@@ -97,7 +97,7 @@ def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_i
         "lead  as Ravel  declared by instance",
         "model opus  effort -  face imagery/ravel.png",
         "skills tdd  tools all  never WebFetch",
-        "department -  reports to -  reported to by -",
+        "department -",
         "1 assignment(s)  $0.00",
     ]
     assert out[5:7] == ["Précis.", "Tu mènes."] and out[7] == "La suite."
@@ -158,21 +158,17 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     assert agent(world, monkeypatch, "compare", noun="agent").exit_code == 2
 
 
-def test_agent_show_prints_its_department_and_its_line_and_list_its_department(world, monkeypatch):
+def test_agent_show_prints_its_department_and_list_its_department(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     (agents / "ravel.toml").write_text('department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
-    (agents / "satie.toml").write_text('department = "Tech"\nreports_to = "ravel"\n')
-    (agents / "faure.toml").write_text('reports_to = "poulenc"\n')
-    satie = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert "department Tech  reports to ravel (Maurice Ravel)  reported to by -" in satie
+    (agents / "faure.toml").write_text("")
     ravel = agent(world, monkeypatch, "show", "--name", "ravel", noun="agent").output.splitlines()
-    assert "department Tech  reports to -  reported to by satie" in ravel
+    assert "department Tech" in ravel and not any("reports to" in x for x in ravel)
     faure = agent(world, monkeypatch, "show", "--name", "faure", noun="agent").output.splitlines()
-    assert "department -  reports to -  reported to by -" in faure
-    assert '  ! reports_to = "poulenc" : aucun agent de ce nom ; il est lu en tête de sa ligne' in faure
+    assert "department -" in faure
     listed = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
-    assert listed[0].startswith("faure") and listed[1].startswith("  ! reports_to") and listed[2].split()[-2:] == ["in", "Tech"]
+    assert listed[0].startswith("faure") and listed[1].split()[-2:] == ["in", "Tech"]
 
 
 def test_agent_delegate_asks_any_agent_declared_and_one_already_in_the_chain_is_refused(world, cli):

@@ -22,11 +22,10 @@
                              checks the agents it puts at a post against (a read of files: not for a page that polls)
   kinds()                    the kind of post each agent holds, by id: what the instance's `[priority]` orders sessions by
   agents()                   every agent declared, by the instance, or played, or at a post, each completed, with its
-                             assignments and what they cost, its department and its place in the line of the agents; the posts (a read of files: not for a page
-                             that polls)
+                             assignments and what they cost, its department; the posts (a read of files: not for a page that polls)
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
-                             every file, for who reports to it, and of the bricks above's: the same)
+                             the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads every stream:
                              never polled)
@@ -463,7 +462,7 @@ class Assignments:
         and its current session, the posts it holds (as the bricks above say them), its versions (`model.versions`), newest first, and
         its delegations: those its assignments gave (`given`), those it received (`received`), each with its current session.
         An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. The files are read with the lock
-        released: who reports to it is written in the others'."""
+        released."""
         d.checked_agent(id)
         with self._lock:
             held = self._store.listed(role=id, archived=None)
@@ -824,8 +823,7 @@ class Assignments:
             return None, e.why
 
     def _organisation(self, played: set[str]) -> _Organisation:
-        """Every agent the instance declares, or an assignment plays (`played`), as declared, and the line they make (a read of
-        every file: who reports to an agent is written in the others')."""
+        """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids = sorted({*self._files(), *played})
         return _Organisation({id: self._declarations(id) for id in ids})
 
@@ -974,19 +972,18 @@ class Assignments:
 
 
 class _Organisation:
-    """The agents known, each as the instance declares it, and their places in the line (`model.line`)."""
+    """The agents known, each as the instance declares it,"""
 
     def __init__(self, declared: dict[str, tuple[Agent | None, str]]):
         self.declared = declared
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
-        self.places = d.line({id: a.reports_to or "" for id, a in agents.items()})
         self.department = {id: a.department or "" for id, a in agents.items()}
         self.names = {id: a.persona.name or id for id, a in agents.items()}
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
-        """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
+        """The agent `id` as declared, with the assignments that play it (`held`) and what they cost."""
         mine, error = self.declared[id]
-        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names)
+        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held))
 
 
 def _own(a: Listed) -> str:

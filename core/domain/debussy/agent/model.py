@@ -298,41 +298,6 @@ def tally(done: Sequence[Done]) -> Tally:
     )
 
 
-@dataclass(frozen=True)
-class Place:
-    """An agent in the line of the agents (ADR 0042, D7): the chief it reports to, those who report to it, and why the chief its file
-    writes is not followed (`broken`: `unknown`, no such agent; `cycle`, its chain comes back to it). A broken link is read and flagged,
-    never refused: it is a matter between files, and one file's change must not make another unreadable; the agent then heads a line."""
-
-    reports_to: str = ""  # its chief, followed; empty when it heads a line
-    reports: tuple[str, ...] = ()  # who reports to it, by id
-    written: str = ""  # the chief its file writes
-    broken: str = ""
-
-
-def line(chiefs: Mapping[str, str]) -> dict[str, Place]:
-    """The line of the agents `chiefs` names (each agent's id, the chief it writes or empty), each agent's place in it."""
-
-    def looped(id: str) -> bool:
-        seen, at = {id}, chiefs[id]
-        while at in chiefs and at not in seen:
-            seen.add(at)
-            at = chiefs[at]
-        return at == id
-
-    broken = {id: "unknown" if c not in chiefs else "cycle" if looped(id) else "" for id, c in chiefs.items() if c}
-    followed = {id: c for id, c in chiefs.items() if c and not broken[id]}
-    return {
-        id: Place(
-            reports_to=followed.get(id, ""),
-            reports=tuple(sorted(x for x, c in followed.items() if c == id)),
-            written=chiefs[id],
-            broken=broken.get(id, ""),
-        )
-        for id in chiefs
-    }
-
-
 def reported(name: str, agent: str, n: int, status: str, result: str) -> str:
     """What the owner of a delegation is told when one of its runs ends (ADR 0028, « Ce qui suit », 2): which, how, the end of its
     result, and where to read it all."""
