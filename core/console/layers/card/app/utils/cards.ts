@@ -256,6 +256,7 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
   if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
   if (l.kind === "resumed") return "a repris la carte";
+  if (l.kind === "relieved") return `a relevé l'orchestrateur : ${l.text}`;
   if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
   if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
   if (l.kind === "artifact") return `a déposé « ${l.text} »`;

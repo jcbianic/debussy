@@ -35,6 +35,7 @@ export function useCardPage(id: Ref<string>) {
     return data.value && shelf.value && last && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, last.n)) : undefined;
   };
   const pausing = useCardPause(id, card.refresh);
+  const relieving = useCardRelief(id, card.refresh);
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
   // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; putting the card aside or back.
   useCommands(() =>
@@ -87,5 +88,5 @@ export function useCardPage(id: Ref<string>) {
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }
