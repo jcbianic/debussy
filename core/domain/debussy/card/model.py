@@ -27,7 +27,6 @@ from itertools import count
 from typing import Literal, Protocol, get_args
 
 from debussy.board import Orchestration
-from debussy.cycle import PostView
 from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -290,18 +289,6 @@ class Seat(Protocol):
 
     @property
     def current(self) -> Played | None: ...
-
-
-class Declared(Protocol):
-    """A master a board declares, read without drawing (`Posts.masters`), as Card reads it: Board's own type is not exported."""
-
-    state: str
-    post: PostView
-    brief: str
-    after: int
-    archiving: bool
-    stalled: int
-    pool: int
 
 
 def master_name(board: str, state: str = "", n: int = 1) -> str:

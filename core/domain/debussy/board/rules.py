@@ -22,8 +22,8 @@ def _told(post: Post, data: str) -> str:
 
 @dataclass(frozen=True)
 class MasterPost:
-    """A master a board declares, read without drawing (`Posts.masters`): the guard's (`state` empty) or a state's stage master. Card reads
-    it through its own protocol (`card.model.Declared`), so Board's interface does not grow."""
+    """A master a board declares, read without drawing (`Posts.masters`): the guard's (`state` empty) or a state's stage master. It is not exported:
+    Board's interface does not grow."""
 
     state: str
     post: PostView
