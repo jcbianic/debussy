@@ -6,6 +6,8 @@ import time
 import pytest
 
 from debussy.kernel.director import Credentials
+from debussy.kernel.instance import FILE, read
+from debussy.kernel.settings import Settings
 from debussy_gateway import director
 
 
@@ -47,7 +49,7 @@ def test_without_a_session_every_route_but_health_and_director_answers_401(door)
         r = door.request(method, path, json={"name": "a", "text": "x"})
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED" and r.json()["detail"], path
     assert door.get("/health").json() == {"ok": True}
-    assert door.get("/director").json() == {"director": False, "asks": "key"}
+    assert door.get("/director").json() == {"director": False, "asks": "key", "instance": "", "language": "fr"}
     assert door.get("/sessions", headers={"cookie": f"{director.cookie('la-cle')}=une-autre"}).status_code == 401
 
 
@@ -59,7 +61,12 @@ def test_the_key_given_sets_the_cookie_of_a_session_that_opens_every_route(door)
     set_cookie = r.headers["set-cookie"]
     assert set_cookie.startswith(director.cookie("la-cle") + "=") and "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower()
     assert "Max-Age=86400" in set_cookie and "la-cle" not in set_cookie  # a day's session, not the key
-    assert door.get("/director").json() == {"director": True, "asks": "key"}  # the client keeps the cookie, as a browser does
+    assert door.get("/director").json() == {
+        "director": True,
+        "asks": "key",
+        "instance": "",
+        "language": "fr",
+    }  # the client keeps the cookie, as a browser does
     assert door.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).status_code == 201
 
 
@@ -77,13 +84,16 @@ def test_a_session_lasts_a_day_and_the_gateway_holds_its_end(door):
 
 def test_once_the_director_s_login_is_set_it_opens_the_door_and_the_key_no_more(door, credentials):
     credentials.set_login("jc", "un mot de passe")
-    assert door.get("/director").json() == {"director": False, "asks": "login"}
+    assert door.get("/director").json() == {"director": False, "asks": "login", "instance": "", "language": "fr"}
     for given in ({"key": "la-cle"}, {"name": "jc", "password": "un autre"}, {"name": "quelqu'un", "password": "un mot de passe"}):
         wrong = door.post("/director", json=given)
         assert wrong.status_code == 401 and wrong.json()["code"] == "WRONG_LOGIN" and not wrong.cookies, given
     r = door.post("/director", json={"name": "jc", "password": "un mot de passe"})
     assert r.status_code == 204 and r.headers["set-cookie"].startswith(director.cookie("la-cle") + "=")  # signed by the key
-    assert door.get("/director").json() == {"director": True, "asks": "login"} and door.get("/sessions").status_code == 200
+    assert (
+        door.get("/director").json() == {"director": True, "asks": "login", "instance": "", "language": "fr"}
+        and door.get("/sessions").status_code == 200
+    )
 
 
 def test_a_wrong_try_waits_before_it_is_answered(door, monkeypatch):
@@ -93,12 +103,25 @@ def test_a_wrong_try_waits_before_it_is_answered(door, monkeypatch):
     assert time.monotonic() - began >= 0.2
 
 
+def test_the_open_door_says_the_instance_s_id_and_language_read_at_each_ask(world, gateway, credentials, tmp_path):
+    folder = tmp_path / "inst"
+    folder.mkdir()
+    (folder / FILE).write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\nlanguage = "en"\n')
+    held = read(folder)
+    bare = gateway(credentials=credentials)
+    assert bare.get("/director").json() == {"director": False, "asks": "key", "instance": "", "language": "fr"}  # none held: French
+    shown = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=held)), credentials=credentials)
+    assert shown.get("/director").json() == {"director": False, "asks": "key", "instance": "acme", "language": "en"}  # no session
+    held.language = "fr"  # what a reload does: the next ask reads it
+    assert shown.get("/director").json()["language"] == "fr"
+
+
 def test_two_instances_keep_their_cookies_apart():
     assert director.cookie("une") != director.cookie("autre") and director.cookie("une").startswith("debussy-")
 
 
 def test_without_credentials_everyone_is_the_director(client):
-    assert client.get("/director").json() == {"director": True, "asks": "key"}
+    assert client.get("/director").json() == {"director": True, "asks": "key", "instance": "", "language": "fr"}
     r = client.post("/director", json={"key": "n'importe"})
     assert r.status_code == 204 and "set-cookie" not in r.headers
 

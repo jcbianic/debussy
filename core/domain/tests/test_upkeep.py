@@ -139,6 +139,13 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     assert st.defined is None and "BAD_INSTANCE" in st.problem and not st.changed
 
 
+def test_the_language_applies_at_once_on_a_reload_without_a_restart(kept, tmp_path):
+    (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'product = "acme/app"\nlanguage = "en"'))
+    r = kept.reload()
+    assert [(c.field, c.running, c.defined) for c in r.applied] == [("language", "fr", "en")] and not r.restart
+    assert not kept.state().changed  # the held instance now says it, as the file does
+
+
 def test_a_restart_stays_asked_until_debussy_start_takes_it(kept, tmp_path):
     assert kept.restart().asked_at == "2026-11-08T12:00:00Z"
     p = kept.state().phase
