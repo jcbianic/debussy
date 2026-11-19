@@ -21,7 +21,7 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, get_args
 
@@ -586,3 +586,15 @@ def split_counts(pieces: Iterable[tuple[str, str]]) -> tuple[int, int, int]:
     `awaits`). An archived sub-card is left out by the caller: it is out of the split's counts."""
     seen = list(pieces)
     return sum(1 for o, _ in seen if o), len(seen), sum(1 for _, w in seen if w in ("asks", "awaits"))
+
+
+def split_drawn(mother_open: bool, members: Iterable[int], read: Container[int]) -> bool:
+    """Whether a board draws a split (ADR 0068): its parent card is neither archived nor at an end state (`mother_open`), and one of its
+    sub-cards (`members`, not archived) is among the cards read."""
+    return mother_open and any(m in read for m in members)
+
+
+def grouped(on_path: bool, ended: bool) -> bool:
+    """Whether a sub-card of a drawn split is shown in its group (ADR 0068): it stands on its type's path and not at an end state; the
+    others are drawn as any card."""
+    return on_path and not ended

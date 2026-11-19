@@ -145,6 +145,7 @@ from debussy.card.views import (
     RoutineState,
     SessionHome,
     Split,
+    SplitGroup,
     StateLineView,
     SubCardView,
     Timeline,
@@ -1003,6 +1004,11 @@ class Cards:
             return None
         cycles = self._cycle_for(mother.board)
         placed = self._placed(mother.board, cycles, found, self._boards.capacity(mother.board), self._boards.paused(mother.board))[0]
+        return self._split_view(mother, found, placed, cycles)
+
+    @staticmethod
+    def _split_view(mother: CardEntry, members: Sequence[CardEntry], placed: Mapping[int, PlacedCard], cycles: Cycles) -> CardSplit:
+        """The split of `mother` and her `members` (not archived, in order), each as `placed` says, counted."""
         cards = [
             SubCardView(
                 id=x.id,
@@ -1012,7 +1018,7 @@ class Cards:
                 outcome=placed[x.id].outcome,
                 word=placed[x.id].activity.word,
             )
-            for x in found
+            for x in members
         ]
         done, total, waiting = d.split_counts((x.outcome, x.word) for x in cards)
         return CardSplit(parent=mother.id, title=mother.title, cards=cards, done=done, total=total, waiting=waiting)
@@ -1105,20 +1111,36 @@ class Cards:
             ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
         placed, facts, turns, lines = self._placed(board, cycles, found, capacity, halted)
+        splits, together = self._drawn_splits(board, cycles, found, placed, facts, capacity, halted)
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
-            if cycles.cards.on_path(facts[c.id]):
+            if cycles.cards.on_path(facts[c.id]) and c.id not in together:
                 at.setdefault(c.state, []).append(placed[c.id])
+        grouped_at = Counter(state for state, _ in together.values())
+        parents = sorted({p for _, p in together.values()})
         states = {s.id: s for s in cycles.cards.states}
         columns = [
             CardColumn(
                 id=col.id,
                 label=col.label,
                 states=[
-                    CardsAtState(state=s, label=states[s].label, start=states[s].start, fold=states[s].fold, cards=at.get(s, []))
+                    CardsAtState(
+                        state=s,
+                        label=states[s].label,
+                        start=states[s].start,
+                        fold=states[s].fold,
+                        cards=at.get(s, []),
+                        grouped=grouped_at[s],
+                    )
                     for s in col.states
                 ],
-                count=sum(len(at.get(s, [])) for s in col.states),
+                count=sum(len(at.get(s, [])) + grouped_at[s] for s in col.states),
+                groups=[
+                    SplitGroup(parent=p, here=len(here), cards=read)
+                    for p in parents
+                    if (here := {m for m, (state, parent) in together.items() if parent == p and state in col.states})
+                    and (read := [placed[c.id] for c in found if c.id in here])
+                ],
             )
             for col in cycles.columns
         ]
@@ -1127,7 +1149,53 @@ class Cards:
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
+        return CardsOnBoard(
+            board=board, columns=columns, strays=strays, splits=splits, total=total, open=open_cards, turns=shown, state_lines=in_line
+        )
+
+    def _drawn_splits(
+        self,
+        board: str,
+        cycles: Cycles,
+        found: Sequence[CardEntry],
+        placed: Mapping[int, PlacedCard],
+        facts: Mapping[int, Facts],
+        capacity: int,
+        halted: bool,
+    ) -> tuple[builtins.list[CardSplit], dict[int, tuple[str, int]]]:
+        """The splits the board draws among `found` (`d.split_drawn`), counted on all their sub-cards, whatever was searched or capped, and
+        the sub-cards grouped (`d.grouped`), every one of them, by number: where each stands (its state) and her parent card's number.
+        Nothing is read of the cards outside `found` unless a split is drawn: a board with no split is read as it always was."""
+        with self._lock:
+            members = self._store.sub_cards_of(board)
+            mothers = {p: m for p in {c.parent for c in members} if (m := self._store.card(p)) is not None}
+        by_parent: dict[int, builtins.list[CardEntry]] = {}
+        for c in members:
+            by_parent.setdefault(c.parent, []).append(c)
+        read = {c.id for c in found}
+        shown = [
+            p
+            for p, ms in sorted(by_parent.items())
+            if p in mothers
+            and d.split_drawn(mothers[p].archived_at is None and not cycles.cards.outcome(mothers[p].state), [m.id for m in ms], read)
+        ]
+        if not shown:
+            return [], {}
+        beyond = [c for p in shown for c in (mothers[p], *by_parent[p]) if c.id not in read]
+        more_placed, more_facts = self._placed(board, cycles, beyond, capacity, halted)[:2] if beyond else ({}, {})
+        every, known = {**more_placed, **placed}, {**more_facts, **facts}
+        column_of = {s: col.id for col in cycles.columns for s in col.states}
+        together: dict[int, tuple[str, int]] = {}
+        splits = []
+        for p in shown:
+            on_path = [m for m in by_parent[p] if d.grouped(cycles.cards.on_path(known[m.id]), bool(every[m.id].outcome))]
+            together.update({m.id: (m.state, p) for m in on_path})
+            here = {column_of[m.state] for m in on_path}
+            if cycles.cards.on_path(known[p]) and mothers[p].state in column_of:
+                here.add(column_of[mothers[p].state])
+            split = self._split_view(mothers[p], by_parent[p], every, cycles)
+            splits.append(split.model_copy(update={"columns": [col.id for col in cycles.columns if col.id in here]}))
+        return splits, together
 
     def _placed(
         self, board: str, cycles: Cycles, found: Sequence[CardEntry], capacity: int, halted: bool
