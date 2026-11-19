@@ -439,9 +439,9 @@ INTERFACE = {
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
-        64,
+        65,
         39,
-    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+    ),  # + SCHEMA_V15: the migration that gives the masters' roles and composed names their new word, steward (ADR 0070), a migration having to be exported; + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         61,
         47,

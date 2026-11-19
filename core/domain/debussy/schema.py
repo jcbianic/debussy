@@ -115,6 +115,7 @@ MIGRATIONS: tuple[str, ...] = (
     LANES_DROPPED,  # 66. lanes, lane_journal, lane_cards dropped: the lanes are gone
     session.SCHEMA_V12,  # 67. messages.lead: how much of a body is the instructions its start put before the text
     card.SCHEMA_V17,  # 68. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0069)
+    board.SCHEMA_V15,  # 69. the masters are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0070)
 )
 
 
