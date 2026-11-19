@@ -14,7 +14,7 @@ name = "Doing"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "framing"
@@ -68,7 +68,7 @@ def rules(world) -> Cycles:
     return rules
 
 
-RESTING = Works(orchestrated=True, orchestrator_status="idle", started_at=RAN[0])  # an orchestrator at rest, the card's own to say
+RESTING = Works(handled=True, handler_status="idle", started_at=RAN[0])  # an orchestrator at rest, the card's own to say
 
 
 def doing(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
@@ -80,7 +80,7 @@ def doing(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str =
 
 
 def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
-    busy = Works(orchestrated=True, orchestrator_status="running", active=2, turn=1)
+    busy = Works(handled=True, handler_status="running", active=2, turn=1)
     assert doing(rules, Facts(state="shipped", type="idea", deposits={"framing": 5}), busy).word == "done"
     assert doing(rules, AWAITING, busy).word == "awaits"  # the same card, not at the end of its board
 
@@ -88,14 +88,14 @@ def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
 @pytest.mark.parametrize(
     ("works", "word"),
     [
-        (Works(orchestrated=True, orchestrator_status="running", active=1), "running"),
-        (Works(orchestrated=True, orchestrator_status="idle", active=1), "running"),  # what its orchestrator delegated works
-        (Works(orchestrated=True, orchestrator_status="held"), "queued"),  # a soft gate holds it
-        (Works(orchestrated=True, turn=2), "queued"),  # its board is full and it waits its turn
-        (Works(orchestrated=True), "unstarted"),  # its type gives it an orchestrator it does not have
-        (Works(orchestrated=True, orchestrator_status="idle"), "idle"),
-        (Works(orchestrated=True, orchestrator_status="failed"), "failed"),
-        (Works(orchestrated=True, orchestrator_status="lost"), "failed"),
+        (Works(handled=True, handler_status="running", active=1), "running"),
+        (Works(handled=True, handler_status="idle", active=1), "running"),  # what its orchestrator delegated works
+        (Works(handled=True, handler_status="held"), "queued"),  # a soft gate holds it
+        (Works(handled=True, turn=2), "queued"),  # its board is full and it waits its turn
+        (Works(handled=True), "unstarted"),  # its type gives it an orchestrator it does not have
+        (Works(handled=True, handler_status="idle"), "idle"),
+        (Works(handled=True, handler_status="failed"), "failed"),
+        (Works(handled=True, handler_status="lost"), "failed"),
         (Works(), "manual"),  # its type gives it none
         (Works(active=1), "running"),  # a session it was given by hand
     ],
@@ -114,7 +114,7 @@ def test_a_card_awaits_a_verdict_he_takes_and_asks_an_answer_for_a_line_he_may_a
 
 
 def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors_wait(world, rules):
-    failed = Works(orchestrated=True, orchestrator_status="failed", started_at=RAN[0], ended_at=RAN[1])
+    failed = Works(handled=True, handler_status="failed", started_at=RAN[0], ended_at=RAN[1])
     assert doing(rules, AWAITING, failed).word == "awaits"  # `first = "awaits"`, the default
     world.define("failing", DOING + '\n[activity]\nfirst = "failed"\n')
     assert doing(world.boards.cycles("failing"), AWAITING, failed).word == "failed"
@@ -129,7 +129,7 @@ def test_a_card_never_awaits_both_asks_comes_before_awaits(rules):
 
 
 def test_the_board_s_order_puts_a_failed_orchestrator_against_asks_as_against_awaits(world):
-    failed = Works(orchestrated=True, orchestrator_status="failed", started_at=RAN[0], ended_at=RAN[1])
+    failed = Works(handled=True, handler_status="failed", started_at=RAN[0], ended_at=RAN[1])
     assert doing(_rules(world, DOING), ASKING, failed).word == "asks"
     assert doing(_rules(world, DOING + '\n[activity]\nfirst = "failed"\n'), ASKING, failed).word == "failed"
 
@@ -143,12 +143,12 @@ def asking(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str 
     ("works", "word"),
     [
         (RESTING, "asks"),
-        (Works(orchestrated=True, orchestrator_status="held"), "asks"),
-        (Works(orchestrated=True), "asks"),
+        (Works(handled=True, handler_status="held"), "asks"),
+        (Works(handled=True), "asks"),
         (Works(), "asks"),
-        (Works(orchestrated=True, orchestrator_status="running", active=1), "asks"),  # a reply is due, whatever the work (ADR 0023, D16)
-        (Works(orchestrated=True, turn=2), "asks"),
-        (Works(orchestrated=True, orchestrator_status="failed"), "asks"),  # `first = "awaits"`, the default
+        (Works(handled=True, handler_status="running", active=1), "asks"),  # a reply is due, whatever the work (ADR 0023, D16)
+        (Works(handled=True, turn=2), "asks"),
+        (Works(handled=True, handler_status="failed"), "asks"),  # `first = "awaits"`, the default
     ],
 )
 def test_open_questions_make_a_card_ask_before_its_work_and_its_failure(rules, works, word):
@@ -188,18 +188,13 @@ def test_a_card_asks_since_its_earliest_waiting_line_and_awaits_since_its_decisi
 def test_the_other_words_say_since_when_by_the_run_of_the_orchestrator_or_the_card_s_entry(rules):
     started, ended = RAN
     since = lambda **works: doing(rules, CALM, Works(**works)).since  # noqa: E731
-    assert since(orchestrated=True, orchestrator_status="failed", started_at=started, ended_at=ended) == ended  # since its run ended
-    assert since(orchestrated=True, orchestrator_status="idle", started_at=started, ended_at=ended) == ended
-    assert since(orchestrated=True, orchestrator_status="idle", started_at=started) == started  # a run not ended: since it started
-    assert since(orchestrated=True, orchestrator_status="held", started_at=started) == started  # held since it was asked
-    assert (
-        since(orchestrated=True, orchestrator_status="running", started_at=started, active=1) == ENTERED
-    )  # the others: since it entered its state
-    assert since(orchestrated=True) == ENTERED and since() == ENTERED
-    assert (
-        doing(rules, Facts(state="shipped", type="idea"), Works(orchestrated=True, orchestrator_status="idle", ended_at=ended)).since
-        == ENTERED
-    )
+    assert since(handled=True, handler_status="failed", started_at=started, ended_at=ended) == ended  # since its run ended
+    assert since(handled=True, handler_status="idle", started_at=started, ended_at=ended) == ended
+    assert since(handled=True, handler_status="idle", started_at=started) == started  # a run not ended: since it started
+    assert since(handled=True, handler_status="held", started_at=started) == started  # held since it was asked
+    assert since(handled=True, handler_status="running", started_at=started, active=1) == ENTERED  # the others: since it entered its state
+    assert since(handled=True) == ENTERED and since() == ENTERED
+    assert doing(rules, Facts(state="shipped", type="idea"), Works(handled=True, handler_status="idle", ended_at=ended)).since == ENTERED
 
 
 # ---- late
@@ -230,7 +225,7 @@ def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
         cards.doing(Facts(state="shipped"), [], [], Works(active=1), at={}, entered=ENTERED, now=NOW).word == "running"
     )  # no word ends it
     framing = DecisionView(id="framing", label="Cadrage", on=["framing"], options=[])
-    failed = Works(orchestrated=True, orchestrator_status="failed")
+    failed = Works(handled=True, handler_status="failed")
     long_after = "2027-01-01T00:00:00Z"
     assert cards.doing(AWAITING, [framing], [], failed, at=AT, entered=ENTERED, now=long_after) == Doing("awaits", AT[5], False)
 
@@ -257,8 +252,8 @@ def test_since_when_a_card_asks_is_its_earliest_waiting_line():
 def test_a_card_put_aside_says_paused_before_anything_but_done(failed_first):
     """ADR 0059: `paused` comes right after `done`, whatever the card asks or awaits and whatever its orchestrator did."""
     held = {
-        **{"asks": True, "awaits": True, "failed_first": failed_first, "orchestrated": True},
-        **{"orchestrator": "failed", "active": 1, "turn": 2, "paused": True},
+        **{"asks": True, "awaits": True, "failed_first": failed_first, "handled": True},
+        **{"handler_status": "failed", "active": 1, "turn": 2, "paused": True},
     }
     assert c.activity(end=False, **held) == "paused"
     assert c.activity(end=True, **held) == "done"

@@ -1556,7 +1556,7 @@ const LIVRAISON = `[board]
 name = "Livraison"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "questions"
 label = "Questions"
@@ -1599,7 +1599,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo);
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
-  await page.locator(`[data-test=rail-agent-card-orchestrator]`).waitFor();   // started with the card: among the agents that intervened
+  await page.locator(`[data-test=rail-agent-card-handler]`).waitFor();   // started with the card: among the agents that intervened
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
   // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
@@ -1827,7 +1827,7 @@ const ECRANS = `[board]
 name = "Écrans"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "screens"
 label = "Les écrans"
@@ -2174,7 +2174,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
-  assert.deepEqual(ids, ["board-master", "card-orchestrator", "instance", "instance-master"]);
+  assert.deepEqual(ids, ["board-master", "card-handler", "instance", "instance-master"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-master')");
@@ -2325,7 +2325,7 @@ test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, 
 
 test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
-    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
@@ -2351,7 +2351,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
 
 test("a board is paused from the button beside its pill: a card put on it waits in the rail's line with no session, and starts when it is resumed, its capacity as it was", async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
-    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/pause`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
@@ -2398,7 +2398,7 @@ test("a paused board is folded in the sidebar, dimmed and with no pipeline, and 
 
 test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
   writeFileSync(join(instance, "boards", "atterrissage.toml"),
-    '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "atterrissage" }) }).then((r) => r.json());
   const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0);   // as its orchestrator would
@@ -2458,7 +2458,7 @@ test("a board's preset is applied from its page: Construction then Cadrage chang
 
 test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
-    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "pause" }) }).then((r) => r.json());
   await put("Déjà là");   // born at build, its board's first state
@@ -3109,7 +3109,7 @@ const VEILLE = `[board]
 name = "Veille"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[states]]
 id = "build"
 label = "En cours"
@@ -3159,7 +3159,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the orchestrator in the line: it may delegate to it
-  writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-orchestrator"\ninstructions = "Tu écris."\n');
+  writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-handler"\ninstructions = "Tu écris."\n');
   const brief = "Livre.\nASSIGN to=writer name=cout-sous brief=Fais la partie.";
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue", board: "livraison", brief }) })).json();
   let cost;   // the card's cost has the delegate in it once its run ended
@@ -3167,11 +3167,11 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
     cost = await (await gateway(`/cards/${id}/cost`)).json().catch(() => undefined);
     if (!(cost?.parts.length > 1 && cost.total_usd > 0.05)) await new Promise((r) => setTimeout(r, 200));
   }
-  await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+  await page.goto(`${BASE}/organisation/card-handler?view=costs`);
   if (page.url().includes("/login")) {   // run alone, the browser is not yet at the door's other side
     await page.goto(`${BASE}/login#${key}`);
     await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-    await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+    await page.goto(`${BASE}/organisation/card-handler?view=costs`);
   }
   await hydrated();
   const costs = page.locator("[data-test=agent-costs]");
@@ -3238,7 +3238,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   writeFileSync(join(instance, "boards", "equipe.toml"), [
     '[board]\nname = "Équipe"\nmaster = "ravel"',
     '[[states]]\nid = "todo"\nmaster = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]',
-    '[[types]]\nid = "carte"\norchestrator = "lucie"',
+    '[[types]]\nid = "carte"\nhandler = "lucie"',
     '[watch]\nmaster = "faure"\nstalled = "30m"',
   ].join("\n") + "\n");
   for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again

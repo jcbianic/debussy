@@ -16,7 +16,7 @@ name = "Coûts"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"
@@ -38,14 +38,14 @@ def test_the_orchestrator_the_delegations_and_the_hand_are_told_apart_a_line_for
     rows = d.interveners(
         [
             spend(1, "satie", 1.0),
-            spend(0, "card-orchestrator", 4.0),
+            spend(0, "card-handler", 4.0),
             spend(2, "poulenc", 0.5),
             spend(1, "satie", 0.5),
             spend(None, "", 0.25),
         ]
     )
     assert [(r.part, r.agent, r.count, r.cost) for r in rows] == [
-        ("orchestrator", "card-orchestrator", 1, 4.0),
+        ("orchestrator", "card-handler", 1, 4.0),
         ("delegation", "satie", 2, 1.5),
         ("delegation", "poulenc", 1, 0.5),
         ("direct", "", 1, 0.25),
@@ -76,7 +76,7 @@ def card(world):
 def test_a_card_splits_its_cost_by_who_worked_one_line_per_agent_delegated_to(world, card):
     got = world.cards.cost(str(card))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts] == [
-        ("orchestrator", "card-orchestrator", 1, 4.0),
+        ("orchestrator", "card-handler", 1, 4.0),
         ("delegation", "ravel", 1, 1.0),
         ("delegation", "satie", 2, 0.75),
     ]
@@ -160,7 +160,7 @@ def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_model
     world.sessions.sweep()
     got = world.cards.cost(str(n))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts] == [
-        ("orchestrator", "card-orchestrator", 1, 3.0),
+        ("orchestrator", "card-handler", 1, 3.0),
         ("delegation", "ravel", 1, 1.0),
     ]
     assert got.total_usd == pytest.approx(4.0)

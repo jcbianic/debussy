@@ -36,7 +36,7 @@ from debussy.schema import open_ledger
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
-    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
+    both: a board owns its master; `cards` above them: a card owns its handler and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), the instance they run for (`debussy.instance`: its definition, its subjects, who may restart it), and the Debussy that runs it on
     this host (`debussy.runtime`: its version, its versions to take, its restart and update cycle, ADR 0064).
     An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""

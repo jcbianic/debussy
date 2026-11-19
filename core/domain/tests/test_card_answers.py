@@ -19,7 +19,7 @@ name = "Ask"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 label = "Idée"
 
 [[types.artifacts]]

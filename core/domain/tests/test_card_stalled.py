@@ -14,7 +14,7 @@ name = "Veille"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.journal]]
 id = "note"
@@ -132,7 +132,7 @@ def test_a_card_that_works_awaits_waits_its_turn_is_done_or_is_manual_is_never_s
     watched.cards.set_state(done, "done")
     tick(watched, 5)
     assert watched.cards.get(done).activity.word == "done" and not stalled(watched, done)
-    watched.define("manuel", WATCHED.replace('orchestrator = "card-orchestrator"\n', ""))
+    watched.define("manuel", WATCHED.replace('handler = "card-handler"\n', ""))
     by_hand = new(watched, "manuel")
     tick(watched, 5)
     assert watched.cards.get(by_hand).activity.word == "manual" and not stalled(watched, by_hand, "manuel")
@@ -178,6 +178,6 @@ def test_a_relieved_orchestrator_dates_its_stop_from_its_new_session_s_last_run(
 
 def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
     """A line of a kind another type declares says nothing of this card (`CycleRules.kinds`, read by the card's facts)."""
-    watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\norchestrator = "card-orchestrator"\n')
+    watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\nhandler = "card-handler"\n')
     cards = watched.boards.cycles("deux").cards
     assert (cards.kinds(Facts(type="idea")), cards.kinds(Facts(type="plain"))) == (("note",), ())

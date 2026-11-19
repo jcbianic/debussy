@@ -17,7 +17,7 @@ name = "Élagage"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "framing"

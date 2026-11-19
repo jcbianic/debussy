@@ -194,7 +194,7 @@ class CardTypeView(View):
 
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
-        o = t.orchestrator
+        o = t.handler
         return cls(
             id=t.id,
             label=t.label,

@@ -31,12 +31,12 @@ WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
 MASTER_ROLE = "board-master"
-ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
+HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
 FORMER_ORCHESTRATOR = (
     "orchestrator"  # the former word of the handler's post, read for a version (ADR 0069): a card type's key, a priority's function
 )
-BOARD_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
+BOARD_MASTER, STAGE_MASTER, TASK_MASTER, HANDLER = (
     "board-master",
     "stage-master",
     "task-master",
@@ -46,7 +46,7 @@ FUNCTIONS = {
     BOARD_MASTER: "Board Master",
     STAGE_MASTER: "Stage Master",
     TASK_MASTER: "Task Master",
-    ORCHESTRATOR: "Handler",
+    HANDLER: "Handler",
 }  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
 WEIGHT_MAX = 99  # the most an agent may weigh at a post
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans [agents.<id>] ou dans agents/<id>.toml de l\'instance'

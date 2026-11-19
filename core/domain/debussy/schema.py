@@ -92,7 +92,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
-    _LANES_V4,  # 46. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
+    _LANES_V4,  # 46. lanes.seen: the last state of a lane settled toward the handler of the lane it lands in
     queue.SCHEMA_V1,  # 47. jobs: the long commands asked to run, in line (ADR 0052)
     queue.SCHEMA_V2,  # 48. queue_ceilings: the cap, the default timeout and the holding level, the Director's to set (ADR 0052)
     board.SCHEMA_V10,  # 49. board_queue_share: how many of a board's jobs the queue lets run at once, this machine's (ADR 0052)
@@ -102,7 +102,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V11,  # 53. board_preset: the last preset applied to a board, this machine's (ADR 0054)
     board.SCHEMA_V12,  # 54. board_repository_clones: the path designated for a board's clone, by repository; board_clones' rows taken over (ADR 0056)
     board.SCHEMA_V13,  # 55. board_issue_groups.repository: the repository an issue group reads, the default one when empty (ADR 0056)
-    card.SCHEMA_V12,  # 56. card_pause: a card put aside by the Director, since when, why, and what was held for its orchestrator (ADR 0059)
+    card.SCHEMA_V12,  # 56. card_pause: a card put aside by the Director, since when, why, and what was held for its handler (ADR 0059)
     artifact.SCHEMA_V1,  # 57. artifacts: a row per deposit, known by its owner and its place in the owner's journal (ADR 0060)
     card.SCHEMA_V13,  # 58. the cards' deposits so far copied into artifacts, their lines kept as they are (ADR 0060, D9)
     session.SCHEMA_V11,  # 59. a run's cost is its own: sessions.cost_base_usd, session_model_base; the costs so far rewritten as deltas
@@ -114,6 +114,7 @@ MIGRATIONS: tuple[str, ...] = (
     journal.SCHEMA_V2,  # 65. a journal may be purged with its deleted owner, announced to the trigger by journal_purged
     LANES_DROPPED,  # 66. lanes, lane_journal, lane_cards dropped: the lanes are gone
     session.SCHEMA_V12,  # 67. messages.lead: how much of a body is the instructions its start put before the text
+    card.SCHEMA_V17,  # 68. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0069)
 )
 
 

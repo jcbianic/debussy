@@ -44,7 +44,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department", "reports_to")  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
-    "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
+    "function": "le type d'un poste se lit à la clé qui le déclare (master, handler…) : retirez la clé",
     "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
 }
 NAME_MAX = 60

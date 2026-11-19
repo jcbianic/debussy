@@ -123,7 +123,7 @@ AUTO = """
 name = "Auto"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
@@ -292,7 +292,7 @@ name = "QA"
 id = "todo"
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"
@@ -403,7 +403,7 @@ name = "Ask"
 id = "todo"
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "questions"
 form = "questionnaire"

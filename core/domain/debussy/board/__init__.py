@@ -1,6 +1,6 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
-kinds, an orchestrator), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0056), its look (an icon and a colour,
+kinds, a handler), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0056), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for the **clone** of each of its repositories, its folder
@@ -33,15 +33,15 @@ another brick, an extension):
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
     rules = boards.rules("livraison")            # what is its own, its active definition read once (`Rules`): its name, its icon, its routines
-    rules.cards.orchestration("idea"); rules.cards.stage("review"); rules.cards.watch()    # (`Posts`) what its posts give: an orchestrator,
+    rules.cards.handler("idea"); rules.cards.stage("review"); rules.cards.watch()    # (`Posts`) what its posts give: a handler,
                                                  # a stage master, a task master, each an agent drawn and its brief
     rules.routines                               # (`RoutineView`) the routines it declares: every, type, title, brief, when quota and places
     cycles = boards.cycles("livraison")          # (`debussy.cycle.Cycles`) its cycles, read the same way: the module Cycle's judgement of its
                                                  # cards, what `build.py` hands Card as `cycle_for` (ADR 0065, D10)
     boards.workflow("livraison")                 # (`WorkflowText`) its states, whence each is entered, what it takes, its card types, in words
     boards.card_type("livraison", "idea")        # (`CardTypeText`) one card type in words ("" the first): artifacts, decisions, journal; both
-                                                 # from the active definition alone, what an orchestrator is sent to read, not told
-    boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
+                                                 # from the active definition alone, what a handler is sent to read, not told
+    boards.workdir("livraison")                  # where its cards' handlers work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issue_group("livraison", "backlog")  # (`IssueSource`) one of its issue groups and the repository it reads: what Card reads GitHub by
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
@@ -53,7 +53,7 @@ another brick, an extension):
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
-    FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator), the words of
+    FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, handler), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Agent: it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
@@ -77,9 +77,9 @@ from debussy.board.model import (
     COLORS,
     CORE_KINDS,
     FUNCTIONS,
+    HANDLER_ROLE,
     ICONS,
     MASTER_ROLE,
-    ORCHESTRATOR_ROLE,
     checked_id,
     checked_state,
 )
@@ -125,8 +125,8 @@ from debussy.board.views import (
     NewBoard,
     NewRecruit,
     NewType,
-    Orchestration,
     PauseView,
+    Posting,
     PresetView,
     QueueShareView,
     Recruit,
@@ -190,9 +190,9 @@ __all__ = [
     "COLORS",
     "CORE_KINDS",
     "FUNCTIONS",
+    "HANDLER_ROLE",
     "ICONS",
     "MASTER_ROLE",
-    "ORCHESTRATOR_ROLE",
     "POSTE_INSTANCE",
     "REQUEST_ENTRY",
     "SCHEMA_V1",
@@ -231,8 +231,8 @@ __all__ = [
     "NewBoard",
     "NewRecruit",
     "NewType",
-    "Orchestration",
     "PauseView",
+    "Posting",
     "PresetView",
     "QueueShareView",
     "Recruit",

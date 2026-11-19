@@ -102,7 +102,7 @@ SCHEMA_V11 = """
     CREATE TABLE card_watch_told (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, since TEXT NOT NULL);
 """
 
-# A card put aside by the Director (ADR 0059): since when, why, and what was said to its orchestrator meanwhile (a JSON list of texts, told
+# A card put aside by the Director (ADR 0059): since when, why, and what was said to its handler meanwhile (a JSON list of texts, told
 # in one message when it resumes). A row is a card in pause; resuming deletes it.
 SCHEMA_V12 = """
     CREATE TABLE card_pause (
@@ -167,6 +167,15 @@ SCHEMA_V16 = """
     DROP TABLE card_in_line;
     DROP TABLE card_stage_told;
     DROP TABLE card_watch_told;
+"""
+
+# The card's orchestrator is its handler (ADR 0069): the role the core gives it (`HANDLER_ROLE`) takes the new word in the assignments
+# and the sessions it was written on, so that a card's assignment and an agent's history by version are found again. The one time Card
+# writes the Agent's and Session's tables, as Agent's first migration did: neither the journal's lines nor `agent_proposals.agent` (the
+# file the instance still has) are rewritten.
+SCHEMA_V17 = """
+    UPDATE assignments SET role = 'card-handler' WHERE role = 'card-orchestrator';
+    UPDATE sessions SET role = 'card-handler' WHERE role = 'card-orchestrator';
 """
 
 
@@ -366,11 +375,11 @@ class CardStore:
         return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, (json.dumps(list(cards)),))}
 
     def set_pause(self, card: int, since: str, reason: str) -> None:
-        """The card put aside `since`, for `reason`, with nothing held for its orchestrator yet."""
+        """The card put aside `since`, for `reason`, with nothing held for its handler yet."""
         self._db.execute("INSERT INTO card_pause (card_id, since, reason) VALUES (?, ?, ?)", (card, since, reason))
 
     def hold(self, card: int, text: str) -> bool:
-        """`text` kept for the card's orchestrator, told when the card resumes; False: the card is not in pause."""
+        """`text` kept for the card's handler, told when the card resumes; False: the card is not in pause."""
         row = self._db.execute("SELECT held FROM card_pause WHERE card_id = ?", (card,)).fetchone()
         if row is None:
             return False
@@ -379,7 +388,7 @@ class CardStore:
         return True
 
     def clear_pause(self, card: int) -> list[str]:
-        """The card back at work: what was held for its orchestrator, in order (none when it was not in pause)."""
+        """The card back at work: what was held for its handler, in order (none when it was not in pause)."""
         row = self._db.execute("SELECT held FROM card_pause WHERE card_id = ?", (card,)).fetchone()
         self._db.execute("DELETE FROM card_pause WHERE card_id = ?", (card,))
         return [str(x) for x in json.loads(row[0])] if row else []

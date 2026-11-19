@@ -22,7 +22,7 @@ name = "Act"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 label = "Idée"
 
 [[types.artifacts]]
@@ -271,7 +271,7 @@ def test_a_relieved_orchestrator_s_sub_sessions_still_at_work_keep_the_card_runn
     end_run(act)
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
     key = act.assignments.owned(f"card:{c}").assignments[0].key
-    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-orchestrator", owner=f"card:{c}")), "seuil")
+    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), "seuil")
     end_run(act, name=act.cards.get(c).orchestrator.name)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)

@@ -115,7 +115,7 @@ class Cycle:
         return tuple(sorted(filed, key=lambda a: rank[a.id]))
 
     def describe(self, c: Condition) -> str:
-        """A condition in words, for a person (and for the orchestrator): `un artefact « Le cadrage »`."""
+        """A condition in words, for a person (and for the handler): `un artefact « Le cadrage »`."""
         match c:
             case Deposited(type=a):
                 found = next((x for t in self.types if (x := t.artifact(a))), None)
@@ -243,7 +243,7 @@ class Cycle:
         """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are
         on deposited, and none taken since their last deposit. In the order its type declares them. None while an interactive deposit
         waits for its answer (`Facts.unresolved`), and a decision is awaited only on artifacts deposited after the last interactive
-        deposit (`Facts.interactive_at`): the answer opens nothing, the orchestrator deposits the pieces again."""
+        deposit (`Facts.interactive_at`): the answer opens nothing, the handler deposits the pieces again."""
         t = self.type_of(f)
         if f.unresolved:
             return ()
@@ -275,7 +275,7 @@ class Cycle:
         if o is None:
             raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
         if o.note and not note.strip():
-            raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
+            raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour le handler")
         if missing := [a for a in x.on if a not in f.deposits]:
             labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")

@@ -63,7 +63,7 @@ def test_the_stub_of_a_post_s_board_is_three_lines_and_reads_as_the_model():
     assert x.name == "Requêtes du Board Master de livraison" and x.master is None and x.default_repository == ""
     assert [s.id for s in x.cards.states] == ["cadrage", "en-cours", "fait", "sans-suite"]
     assert x.cards.start == "cadrage" and [t.id for t in x.cards.types] == ["requete"]
-    assert x.cards.types[0].orchestrator is None and x.icon == "inbox"
+    assert x.cards.types[0].handler is None and x.icon == "inbox"
 
 
 def test_a_request_goes_one_step_at_a_time_and_ends_done_or_without_follow_up():

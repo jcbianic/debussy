@@ -617,7 +617,7 @@ def test_a_card_s_orchestrator_is_born_with_its_post_s_threshold_and_changes_ses
     world.define(
         "self",
         '[board]\nname = "Self"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nlabel = "Carte"\n'
-        'orchestrator = { agents = "card-orchestrator", threshold = 50 }\n',
+        'handler = { agents = "card-handler", threshold = 50 }\n',
     )
     c = card(world, board="self")
     first = world.cards.get(str(c.id)).orchestrator

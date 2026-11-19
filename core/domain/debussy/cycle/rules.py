@@ -101,7 +101,7 @@ class CycleRules:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
         the decisions only he takes among those it `awaited` (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
-        its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
+        its handler and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
         is the board's (`[activity]`), not the cycle's. `spoke`: when the card last said where it is, or wrote a line of a
         kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
         the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
@@ -203,7 +203,7 @@ class CycleRules:
         return self._cycle.outcome(state)
 
     def post(self, type: str = "") -> str:
-        """What a person reads of the post of the orchestrator of a type of the board ("" its first) (`judge.Cycle.post`)."""
+        """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""
         return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
 
     def on_path(self, facts: d.Facts) -> bool:

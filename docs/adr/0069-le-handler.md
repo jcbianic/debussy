@@ -48,4 +48,4 @@ de l'instance.
 
 - Un board qui écrit encore `orchestrator = …` (un type de carte, ou, au niveau racine, la clé de l'ADR 0021, qui dit maintenant `handler`)
   se lit pendant une version, et la liste `former` le dit.
-- Le rôle `card-orchestrator`, les routes, les champs des vues et la console gardent l'ancien mot jusqu'aux tranches suivantes.
+- Le rôle `card-orchestrator` des affectations et des sessions devient `card-handler` par la migration de l'agent (`UPDATE`, pas de réécriture du journal) ; les routes, les champs des vues et la console gardent l'ancien mot jusqu'aux tranches suivantes.
