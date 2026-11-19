@@ -152,12 +152,12 @@ test("a band spans only the columns of its split", async () => {
   assert.equal(band.style.getPropertyValue("--sk-to"), "2");
 });
 
-test("splits that overlap take rows of their own, in the two colours, the one at the bottom open towards the columns", async () => {
+test("splits that overlap take rows of their own, in the two colours, each frame closed", async () => {
   const { findAll, find } = await mount(Columns, props({ board: "flux", splits: [SPLIT(40, ["todo", "work"]), SPLIT(41, ["work"])] }));
   const bands = findAll("[data-test=split-band]") as HTMLElement[];
   assert.deepEqual(bands.map((b) => [b.querySelector("[data-test=split-tag]")!.textContent, b.style.getPropertyValue("--sk-row"), b.getAttribute("data-tone")]),
     [["Carte mère 40", "1", "family"], ["Carte mère 41", "2", "family-2"]]);
-  assert.deepEqual(bands.map((b) => b.getAttribute("data-open")), [null, "true"]);
+  assert.deepEqual(bands.map((b) => b.hasAttribute("data-open")), [false, false]);
   assert.equal((find("[data-test=board-columns]") as HTMLElement).style.getPropertyValue("--sk-rows"), "3");
 });
 

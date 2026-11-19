@@ -250,11 +250,9 @@
 .columns__state-head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
 .columns__state-empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
 /* BaseSplitBand: a parent card's band above the columns, from the first of its split to the last (--from, --to: columns, --row: its row, set by
-   the page's grid), in the colour of its row (--sk-family, then --sk-family-2); open below, with its two sides, when the group of the columns continues it. */
+   the page's grid), in the colour of its row (--sk-family, then --sk-family-2) */
 .splitband { --sk-band: var(--sk-family); position: relative; grid-row: var(--sk-row); grid-column: var(--sk-from) / calc(var(--sk-to) + 1); min-width: 0; min-height: 46px; padding: 6px 8px 6px 12px; border: 2px solid var(--sk-band); border-radius: 10px; background: color-mix(in oklab, var(--sk-band) 13%, var(--sk-surface)); backdrop-filter: var(--sk-glass); }
 .splitband[data-tone="family-2"] { --sk-band: var(--sk-family-2); }
-.splitband[data-open] { border-bottom: 0; border-radius: 10px 10px 0 0; }
-.splitband[data-open]::after { content: ""; position: absolute; inset: 100% -2px auto; height: 8px; border: 2px solid var(--sk-band); border-block: 0; pointer-events: none; }
 .splitband__lead { position: sticky; left: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: calc(100vw - 72px); min-height: 30px; }
 .splitband__tag { color: var(--sk-band); font: 700 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .splitband__title { flex: 1 1 180px; min-width: 0; overflow: hidden; color: var(--sk-ink); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }

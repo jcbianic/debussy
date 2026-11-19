@@ -15,11 +15,7 @@ const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { board: string; id: number }) => string; sessionTo: (id: string) => string;
   now?: number; dense?: boolean; folded?: Record<number, boolean>; splits?: CardSplit[]; board?: string;
 }>(), { now: 0, dense: false, folded: () => ({}), splits: () => [], board: "" });
-const bands = computed(() => {
-  const rows = splitRows(props.splits, props.columns.map((c) => c.id));
-  // Open below: no band lower than it spans one of its columns.
-  return rows.map((r) => ({ ...r, open: !rows.some((o) => o.row > r.row && o.from <= r.to && o.to >= r.from) }));
-});
+const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean] }>();
@@ -31,7 +27,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
 
 <template>
   <div class="columns" :data-split="splits.length > 0 || undefined" :style="{ '--sk-rows': bands.reduce((n, b) => Math.max(n, b.row + 1), 0) + 1, '--sk-cols': columns.length }" data-test="board-columns">
-    <BaseSplitBand v-for="b in bands" :key="b.split.parent" :split="b.split" :to="cardTo({ board, id: b.split.parent })" :tone="b.tone" :open="b.open"
+    <BaseSplitBand v-for="b in bands" :key="b.split.parent" :split="b.split" :to="cardTo({ board, id: b.split.parent })" :tone="b.tone"
                    :style="{ '--sk-row': b.row + 1, '--sk-from': b.from + 1, '--sk-to': b.to + 1 }" />
     <section v-for="col in columns" :key="col.id" class="columns__column" :data-test="`board-column-${col.id}`">
       <header class="columns__head">

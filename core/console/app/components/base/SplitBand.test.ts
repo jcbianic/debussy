@@ -34,11 +34,9 @@ test("the pill shows only when a sub-card waits for the Director, and agrees wit
   assert.equal(text(find("[data-test=split-waiting]")), "2 vous attendent");
 });
 
-test("its colour is the tone it is given, and it is open below only when asked", async () => {
-  const { find, set } = await mount(SplitBand, props({ tone: "family-2" }));
+test("its colour is the tone it is given, and its frame is always closed", async () => {
+  const { find } = await mount(SplitBand, props({ tone: "family-2", open: true }));
   const band = find("[data-test=split-band]")!;
   assert.equal(band.getAttribute("data-tone"), "family-2");
-  assert.equal(band.getAttribute("data-open"), null);
-  await set({ open: true });
-  assert.equal(band.getAttribute("data-open"), "true");
+  assert.equal(band.hasAttribute("data-open"), false);
 });
