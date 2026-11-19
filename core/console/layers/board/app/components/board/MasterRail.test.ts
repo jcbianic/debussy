@@ -64,4 +64,7 @@ test("each conversation of the rail shows its title first, then its technical na
   const row = find("[data-test=board-conversation]")!;
   assert.equal(row.querySelector(".board-conversation__name")!.textContent, "Les cartes bloquées");
   assert.match(row.querySelector("small")!.textContent!, /master-flux\.2.*il y a 1 h/);
+  const facts = row.querySelector(".board-conversation__facts")!;   // beneath the title, not beside it
+  assert.ok(facts.querySelector(".board-conversation__name") === null && facts.contains(row.querySelector("small")));
+  assert.match(facts.textContent!, /running/);
 });

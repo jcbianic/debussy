@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The master at the head of a board's rail: its session and its status (its persona above, when an agent plays it), then its most recent conversations that are not archived, each shown by its title (its technical name in small), each
+// The master at the head of a board's rail: its session and its status (its persona above, when an agent plays it), then its most recent conversations that are not archived, each shown by its title on a line of its own, its status, technical name and age in small beneath, each
 // of which asks to be shown (the page opens the panel on it), and « Nouvelle conversation ». What is told to it is told in the panel alone.
 // Presenter: the page opens the panel.
 import type { BoardDetail } from "../../utils/boards";
@@ -27,8 +27,10 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
       <li v-for="c in recent" :key="c.name">
         <button type="button" class="board-conversation" data-test="board-conversation" @click="$emit('pick', c.name)">
           <span class="board-conversation__name">{{ boardConversationTitle(c) }}</span>
-          <BasePill v-if="c.current">{{ c.current.status }}</BasePill>
-          <small>{{ c.name }} · {{ ago(c.current?.started_at ?? c.born_at, now) }}</small>
+          <span class="board-conversation__facts">
+            <BasePill v-if="c.current">{{ c.current.status }}</BasePill>
+            <small>{{ c.name }} · {{ ago(c.current?.started_at ?? c.born_at, now) }}</small>
+          </span>
         </button>
       </li>
     </ul>
