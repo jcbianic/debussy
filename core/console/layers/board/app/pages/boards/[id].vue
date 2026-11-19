@@ -28,6 +28,7 @@ const b = useBoard(id, search);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, looking, look, describing, editLook, turns, awaiting, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 // What watches it (the Veille): its masters, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardMasters(id, () => !!data.value?.board.problem);
+const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchMaster(key, on));   // a routine's switch or a post's, whichever the panel shows
 const anyStage = computed(() => veille.masters.value.some((m) => m.kind === "stage"));
 const pinged = ref(false);   // the marks of the watched states lit a moment, when the band's summary asks for the columns
 const routine = computed(() => routines.value.find((r) => r.routine.id === veille.routine.value));
@@ -140,7 +141,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
     <BoardMastersPanel v-model:open="veille.open.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :tab="veille.tab.value" :highlight="veille.highlight.value" :now="now"
-                       :busy="routining.busy.value" :failure="routining.failure.value" @tab="(t) => veille.tab.value = t" @talk="veille.talk" @ask="askChange" @run="runRoutine" @switch="switchRoutine" />
+                       :busy="routining.busy.value || veille.switching.busy.value" :failure="routining.failure.value || veille.switching.failure.value" @tab="(t) => veille.tab.value = t" @talk="veille.talk" @ask="askChange" @run="runRoutine" @switch="switchOne" />
     <SessionTalk v-model:open="veille.talking.value" v-model:message="veille.message.value" :title="veille.title.value" :conversations="[]" :session="veille.session.value" selected="" :fresh="false" :chat="veille.chat.value" :now="now"
                  :busy="veille.saying.busy.value" :failure="veille.saying.failure.value" @tell="veille.say" />
     <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :conversations="recruited.conversations.value" :session="recruited.session.value"

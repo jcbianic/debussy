@@ -3195,6 +3195,19 @@ test("a card whose orchestrator rested without a word is stalled after the board
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
+test("the task master's post is suspended from its panel, struck on the band with its banner, and resumed by the CLI on the next poll", async () => {
+  await page.goto(`${BASE}/boards/veille`);
+  const chip = page.locator("[data-test=board-masters] [data-test=board-masters-task]");
+  await chip.click();
+  const veille = page.locator("[role=dialog]");
+  await veille.locator("[data-test=board-masters-switch]", { hasText: "Suspendre" }).click();
+  await chip.and(page.locator("[data-status=off]")).waitFor();
+  assert.match(await veille.locator("[data-test=board-masters-off]").innerText(), /Suspendu sur cette machine depuis \d\d:\d\d/);
+  assert.equal(debussy("board", "master", "on", "--id", "veille", "--post", "watch").status, 0);   // the next poll sees it back
+  await chip.and(page.locator(":not([data-status=off])")).waitFor({ timeout: 20_000 });
+  await veille.locator("[data-test=board-masters-switch]", { hasText: "Suspendre" }).waitFor();
+});
+
 test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
   // a card whose orchestrator delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
