@@ -323,7 +323,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "waits for an answer" not in shown and "activity running since" in shown
     assert f"answer   Réponse du Directeur: Une seule.  (answers line {base + 2})" in shown
-    assert f"Une seule.  (answers line {base + 2})" in cli("card", "journal", "--id", "1").output
+    assert f"Une seule.  (answers line {base + 2})" in cli("journal", "--scope", "card:1").output
 
 
 def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
@@ -342,24 +342,6 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
     assert cli(*answer, "--to", str(base + 2)).exit_code == 0
     assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
-
-
-def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
-    world.add_board("self", "draft", "on-hold")
-    cli("card", "create", "--title", "Le tableau", "--board", "self")
-    cli("card", "create", "--title", "Sans board")
-    cli("card", "state", "--id", "1", "--to", "on-hold")
-    out = cli("card", "journal", "--id", "1").output
-    assert "card 1    -            director             created    Le tableau" in out and out.rstrip().endswith("-- 3 line(s)")
-    at = cli("card", "journal", "--board", "self", "--state", "on-hold").output
-    assert "state      on-hold" in at and "draft" not in at
-    assert "card 2" in cli("card", "journal").output
-    paged = cli("card", "journal", "--limit", "1").output
-    assert "-- older lines: --before" in paged
-    lines = json.loads(cli("card", "journal", "--actor", "director", "--json").output)["lines"]
-    assert {x["actor"] for x in lines} == {"director"} and len(lines) == 4
-    assert cli("card", "journal", "--id", "9").exit_code == 1
-    assert cli("card", "journal", "--limit", "0").exit_code == 2
 
 
 def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, cli):

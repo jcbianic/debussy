@@ -441,12 +441,12 @@ INTERFACE = {
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         64,
-        39,
-    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+        40,
+    ),  # + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
-        60,
+        59,
         47,
-    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
+    ),  # - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
@@ -456,7 +456,10 @@ INTERFACE = {
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
-    "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
+    "journal": (
+        14,
+        7,
+    ),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
         18,
         0,
@@ -648,7 +651,7 @@ def test_the_artifact_names_no_brick():
 OUTSIDE_THE_JOURNAL = re.compile(
     r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
 )
-JOURNAL_TESTS = ["test_journal_store.py"]
+JOURNAL_TESTS = ["test_journal_store.py", "test_journal_read.py"]
 
 
 def journal_files() -> list[Path]:
@@ -663,7 +666,15 @@ def test_the_journal_names_no_brick():
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := OUTSIDE_THE_JOURNAL.search(line))
     ]
-    assert {p.name for p in journal_files()} >= {"__init__.py", "model.py", "store.py", "service.py", "test_journal_store.py"}
+    assert {p.name for p in journal_files()} >= {
+        "__init__.py",
+        "model.py",
+        "store.py",
+        "service.py",
+        "views.py",
+        "test_journal_store.py",
+        "test_journal_read.py",
+    }
     assert not named, "Journal names what is outside it (ADR 0062):\n" + "\n".join(named)
     assert OUTSIDE_THE_JOURNAL.search("une Carte") and OUTSIDE_THE_JOURNAL.search("an artifact") and OUTSIDE_THE_JOURNAL.search("decision")
 

@@ -129,7 +129,6 @@ from debussy.card.views import (
     DepositCount,
     IssueView,
     JournalLine,
-    JournalPage,
     LinkState,
     NewCard,
     PlacedCard,
@@ -152,7 +151,7 @@ from debussy.card.views import (
 )
 from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
-from debussy.journal import Entry, Journal
+from debussy.journal import ALL, Entry, Every, Journal, Line, Reader
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
@@ -1240,30 +1239,10 @@ class Cards:
             board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
         )
 
-    def journal(
-        self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100
-    ) -> JournalPage:
-        """A journal at a scope, as a person reads it: its last `limit` lines written before the line `before` (0: the latest), in the
-        journal's order, and whether older ones remain. The scope is a card (`card`), a board (`board`: the lines of its cards, archived
-        ones too), a state of a board (`board` and `state`: the lines written while a card was at it), or the instance (nothing: every
-        card's lines); `actor`, a party's key (`director`, a session's id, `engine:<entry>`), keeps only the lines it wrote."""
-        if not 0 < limit <= JOURNAL_MAX or before < 0:
-            raise invalid(
-                "PAGE", f"page invalide : limit compte des lignes (1 à {JOURNAL_MAX}), before en désigne une, pas {limit}, {before}"
-            )
-        who = _party(actor) if actor.strip() else None
-        with self._lock:
-            n = self._need(card).id if card.strip() else 0
-            known = {board: self._cycle_for(board)} if board.strip() else {}  # a board that does not exist has no journal
-            scope = {n} if n else None
-            if board.strip():  # its cards, archived ones too
-                on = {c.id for c in self._store.listed(board=board.strip(), archived=None)}
-                scope = on & scope if scope is not None else on
-            owners = None if scope is None else map(d.owner, scope)
-            found, more = self._journals.lines(owners=owners, of_kind="card", state=state.strip(), actor=who, before=before, limit=limit)
-            cards = self._store.cards(map(d.number, found))
-        lines = j.read(found, cards, self._names(e.actor for e in found), self._words(cards.values(), known))
-        return JournalPage(lines=lines, more=more)
+    def reader(self) -> Reader:
+        """What the module Journal reads this brick's lines with (ADR 0070): the owners `card:<n>` a scope reaches, and their lines as a
+        person reads them. `build.py` hands it to the module."""
+        return _Reader(self)
 
     def home(self, session: str) -> SessionHome:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
@@ -1618,6 +1597,8 @@ class Cards:
                 types=tuple(t.artifacts),
                 decisions={x.id: tuple(x.on) for x in t.decisions},
                 kinds={k.id: k.label for k in t.journal},
+                answers={k.id: k.answers for k in t.journal if k.answers},
+                ends={s.id: end for s in cycles.cards.states if (end := cycles.cards.outcome(s.id))},
             )
         return found
 
@@ -1655,9 +1636,6 @@ class Cards:
         return c
 
 
-JOURNAL_MAX = 500  # the most lines a page of a journal holds
-
-
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
     return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
@@ -1678,14 +1656,34 @@ def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
     return [w for w in asked if w.answerable]
 
 
-def _party(text: str) -> Caller:
-    """A party from its key (`kernel.caller.key`): `director`, `engine` or `engine:<entry>`, else a session's id."""
-    k = text.strip()
-    if k == "director":
-        return DIRECTOR
-    if k == "engine" or k.startswith("engine:"):
-        return Caller("engine", k.removeprefix("engine").removeprefix(":"))
-    return Caller("session", k)
+class _Reader:
+    """Card's reader for the module Journal: it reads the lines of the owners `card:<n>`, never a board's cycle to find them."""
+
+    kind = "card"
+
+    def __init__(self, cards: Cards):
+        self._cards = cards
+
+    def owners(self, scope: str) -> Iterable[str] | Every:
+        """The cards a scope reaches: itself at `card:<n>` (refused when there is none), those of a board at `board:<id>`, archived ones
+        too, and all of them at `*`; none at any other scope."""
+        kind, _, ref = scope.partition(":")
+        c = self._cards
+        if scope == "*":
+            return ALL
+        with c._lock:
+            if kind == "card":
+                return [d.owner(c._need(ref).id)]
+            if kind == "board":
+                return [d.owner(x.id) for x in c._store.listed(board=ref, archived=None)]
+        return []
+
+    def read(self, entries: Sequence[Entry]) -> builtins.list[Line]:
+        c = self._cards
+        with c._lock:
+            cards = c._store.cards(map(d.number, entries))
+            held = {p: a for held in c._artifacts.of_each({e.owner for e in entries}).values() for p, a in held.items()}
+        return j.lines(entries, cards, c._names(e.actor for e in entries), c._words(cards.values()), held)
 
 
 def issues_by(gh: Gh) -> Callable[[str, IssueGroupView], tuple[Issue, ...]]:
