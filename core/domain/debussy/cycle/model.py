@@ -336,6 +336,10 @@ class Doing:
     since: str
     late: bool = False
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046, D2)
+    waits_for: str = field(
+        default="", compare=False
+    )  # who it waits for: `director`, `orchestrator` or `queue`; empty: nothing is identified (`CycleRules.doing`)
+    waits_on: str = field(default="", compare=False)  # what it waits for, in words
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,44 @@
+"""_process: the one place Debussy starts `git` (`gh` has its own, in github.py), private to the module Git. A file of the module asks
+`git(...)` and reads a `Done`; what a failure means (an empty answer, NOT_FOUND, refused) is its caller's, said once there.
+
+    git(*args, folder=None, timeout=TIMEOUT)   `git -C folder <args>` (`git <args>` with no folder), captured, never prompting; a git that
+                                               cannot run or does not answer in time is a `Done` that failed, not an exception
+
+The delay is 30 s: a read of a clone or a remote that takes longer is not answering, and what waits behind it (a page, a pass) must
+not. A caller whose work is longer says so (`publish_pin`: a push is the network, 60 s; `clone`: a whole copy, 120 s)."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+TIMEOUT = 30.0
+
+
+@dataclass(frozen=True)
+class Done:
+    code: int  # git's exit code; -1 when it could not run or did not answer in time
+    out: str
+    err: str  # what it said on its errors, or why it could not run
+
+    @property
+    def ok(self) -> bool:
+        return self.code == 0
+
+    @property
+    def said(self) -> str:
+        """The last line git said (its errors first), or why it could not run; empty when it said nothing."""
+        return (self.err.strip().splitlines() or self.out.strip().splitlines() or [""])[-1]
+
+
+def git(*args: str, folder: Path | None = None, timeout: float = TIMEOUT) -> Done:
+    argv = ["git", *(["-C", str(folder)] if folder is not None else []), *args]
+    try:
+        r = subprocess.run(
+            argv, capture_output=True, text=True, timeout=timeout, check=False, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return Done(-1, "", f"git : {e}")
+    return Done(r.returncode, r.stdout, r.stderr)

@@ -195,7 +195,7 @@ class Pass:
         return d.repositories_brief(c, self._boards.repositories(c.board) if c.board else [])
 
     def mother(self, c: CardEntry) -> CardEntry | None:
-        """The parent card of a sub-card (what its opening message names, ADR 0068); None for a card that has none."""
+        """The parent card of a sub-card (what its opening message names, ADR 0069); None for a card that has none."""
         if not c.parent:
             return None
         with self._lock:

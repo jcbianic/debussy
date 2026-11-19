@@ -4,7 +4,9 @@ tree a folder is in (a look at the folders, no process).
 
     tags(url)              the names of the tags `url` publishes (`git ls-remote --tags --refs`, nothing fetched); NOT_FOUND
                            (UPSTREAM) with why when it does not answer
-    run(checkout, *args)   what `git -C checkout <args>` prints; NOT_FOUND (UPSTREAM) with why when it fails or cannot run
+    head(repo, ref)        the short id of the commit `ref` (HEAD) is at; None when git cannot say, never raises
+    run(checkout, *args)   what `git -C checkout <args>` prints; NOT_FOUND (UPSTREAM) with why when it fails or cannot run: a debt
+                           of the dev mode (ADR 0064 D2), see its docstring
     PULL                   the command that brings a checkout up to date with the branch it follows, fast-forward only
     clone(url, folder)     a shallow copy of `url` in `folder`; NOT_FOUND (UPSTREAM) with why when it fails (a library of skills)
     update(folder)         that copy brought up to date with the branch it follows, fast-forward only
@@ -12,50 +14,48 @@ tree a folder is in (a look at the folders, no process).
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
+from debussy.git._process import git
 from debussy.kernel.errors import not_found
 
-TIMEOUT = 20.0
-CLONE_TIMEOUT = 120.0
+CLONE_TIMEOUT = 120.0  # a whole copy of a repository, not a question: longer than the launcher's default
 PULL = ("git", "pull", "--ff-only")
 
 
 def tags(url: str) -> list[str]:
-    try:
-        r = subprocess.run(["git", "ls-remote", "--tags", "--refs", url], capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise not_found("UPSTREAM", f"{url}: {e}") from None
-    if r.returncode != 0:
-        raise not_found("UPSTREAM", f"{url}: {(r.stderr.strip().splitlines() or ['git ls-remote a échoué'])[-1]}")
-    return [parts[1].removeprefix("refs/tags/") for line in r.stdout.splitlines() if len(parts := line.split()) == 2]
+    r = git("ls-remote", "--tags", "--refs", url)
+    if not r.ok:
+        raise not_found("UPSTREAM", f"{url}: {r.said or 'git ls-remote a échoué'}")
+    return [parts[1].removeprefix("refs/tags/") for line in r.out.splitlines() if len(parts := line.split()) == 2]
+
+
+def head(repo: Path, ref: str = "HEAD") -> str | None:
+    """The short id of the commit `ref` is at in `repo`; None when git cannot say (no repository, no such ref). Raises nothing."""
+    r = git("rev-parse", "--short", ref, folder=repo)
+    return (r.out.strip() or None) if r.ok else None
 
 
 def run(checkout: Path, *args: str) -> str:
-    try:
-        r = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise not_found("UPSTREAM", f"{checkout}: {e}") from None
-    if r.returncode != 0:
-        raise not_found("UPSTREAM", f"{checkout}: {(r.stderr.strip().splitlines() or [f'git {args[0]} a échoué'])[-1]}")
-    return r.stdout.strip()
+    """DEBT, dated: the one caller left is `runtime.update.commits`, a dev instance's check, which composes git arguments of its own.
+    It goes with the dev mode (ADR 0064 D2), and `run` with it; no new caller."""
+    r = git(*args, folder=checkout)
+    if not r.ok:
+        raise not_found("UPSTREAM", f"{checkout}: {r.said or f'git {args[0]} a échoué'}")
+    return r.out.strip()
 
 
 def clone(url: str, folder: Path) -> None:
     folder.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        r = subprocess.run(
-            ["git", "clone", "--depth", "1", url, str(folder)], capture_output=True, text=True, timeout=CLONE_TIMEOUT, check=False
-        )
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise not_found("UPSTREAM", f"{url}: {e}") from None
-    if r.returncode != 0:
-        raise not_found("UPSTREAM", f"{url}: {(r.stderr.strip().splitlines() or ['git clone a échoué'])[-1]}")
+    r = git("clone", "--depth", "1", url, str(folder), timeout=CLONE_TIMEOUT)
+    if not r.ok:
+        raise not_found("UPSTREAM", f"{url}: {r.said or 'git clone a échoué'}")
 
 
 def update(folder: Path) -> None:
-    run(folder, *PULL[1:])
+    r = git(*PULL[1:], folder=folder)
+    if not r.ok:
+        raise not_found("UPSTREAM", f"{folder}: {r.said or 'git pull a échoué'}")
 
 
 def root(folder: Path) -> Path | None:

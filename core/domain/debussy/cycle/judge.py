@@ -245,6 +245,24 @@ class Cycle:
                 found.append((s, ""))
         return tuple(found)
 
+    def owed(self, f: Facts) -> tuple[str, ...]:
+        """The labels of the artifacts the card still lacks to enter the next state of its path, when that is all it lacks (no decision
+        of the Director is missing): what its orchestrator must deposit. Empty: it lacks nothing, or something only the Director gives."""
+        t = self.type_of(f)
+        path = [s.id for s in self.states if self.on_path(t, s.id)]
+        if f.state not in path or f.state == path[-1]:
+            return ()
+        s = self.state(path[path.index(f.state) + 1])
+        if s is None or self._whence(t, f.state, s):
+            return ()
+        failed = [c for c in s.when if not holds(t, c, f, s.id)]
+        if not failed or any(isinstance(c, Decided) for c in failed):
+            return ()
+        types = [c.type for c in failed if isinstance(c, Deposited)] + [
+            a for c in failed if isinstance(c, Demanded) for a in lacking(t, f, s.id)
+        ]
+        return tuple(a.label if (a := t.artifact(x)) is not None else x for x in types)
+
     def awaited(self, f: Facts) -> tuple[Decision, ...]:
         """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are
         on deposited, and none taken since their last deposit. In the order its type declares them. None while an interactive deposit
