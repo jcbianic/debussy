@@ -15,6 +15,11 @@ export function dayTime(at: string): string {
 }
 
 /** An amount in dollars, two decimals. */
+/** « 2026-11-08T14:23:05Z » → « 14:23 » (UTC, like the ledger). */
+export const hm = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
+/** Whole minutes from a stamp to another stamp, or to a time in ms. */
+export const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : Date.parse(b)) - Date.parse(a)) / 60000);
+
 export const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /** The time between two stamps of the ledger: « 45 s », « 3 min 36 s », « 2 h 54 »; with no end, until `now`. */
