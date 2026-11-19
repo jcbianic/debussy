@@ -30,7 +30,7 @@ test("no post says so", async () => {
 });
 
 test("a post that holds requests leads to them from its box, and one that has none does not", async () => {
-  const box = { scope: "flux:1", scope_name: "Flux", post: "Board Steward", function: "steward", function_name: "Steward", agents: [], requests: "poste-master-flux" };
+  const box = { scope: "flux:1", scope_name: "Flux", post: "Steward", function: "steward", function_name: "Steward", agents: [], requests: "poste-master-flux" };
   const { findAll } = await mount(Posts, { posts: [box, { ...box, post: "Task Steward", requests: "" }], agents: [] });
   const boxes = findAll("[data-test=org-post]");
   assert.equal(boxes[0]!.querySelector("[data-test=org-post-requests]")!.getAttribute("href")!.endsWith("/poste-master-flux"), true);
