@@ -1,4 +1,4 @@
-# ADR 0068 — La carte mère : un lien explicite, un seul niveau, un seul verbe `split`
+# ADR 0069 — La carte mère : un lien explicite, un seul niveau, un seul verbe `split`
 
 **Statut** : accepté (2026-11-19), carte 37 « Regrouper visuellement des cartes ». Réponses du Directeur au questionnaire de cadrage
 (Q1 à Q7) ; la décision Q3 (découpage avant le Go) écarte l'avis de l'architecte.

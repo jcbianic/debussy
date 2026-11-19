@@ -169,7 +169,7 @@ SCHEMA_V16 = """
     DROP TABLE card_watch_told;
 """
 
-# The card a card was born of by a split (ADR 0068), fixed at birth and never changed; 0: none. No list of sub-cards is kept: they are
+# The card a card was born of by a split (ADR 0069), fixed at birth and never changed; 0: none. No list of sub-cards is kept: they are
 # read by this column, in the order of their numbers.
 SCHEMA_V17 = """
     ALTER TABLE cards ADD COLUMN parent INTEGER NOT NULL DEFAULT 0;
