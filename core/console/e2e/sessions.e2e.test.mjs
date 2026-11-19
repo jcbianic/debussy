@@ -2265,6 +2265,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
     assert.notEqual(await motion(".curtain__art--rise"), "none");
     assert.equal(await bare.locator("[data-test=curtain] .curtain__art").count(), 23, "the whole drawing: six images, nine of the rise, eight of the sway");
     assert.equal(await bare.locator("[data-test=curtain] .curtain__word").innerText(), "debussy");
+    assert.equal(await bare.locator("[data-test=curtain] [role=status]").innerText(), "Debussy démarre…", "a start, not a restart");
   } finally {
     await context.close();
   }
