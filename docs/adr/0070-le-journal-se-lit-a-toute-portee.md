@@ -37,8 +37,9 @@ anciennes ; de plus nouvelles pour `after`). Un seul des trois ; `PAGE` sinon. P
 que mesuré (voir « Ce qui reste »).
 
 **D4. Les bords remplacent les anciens.** `GET /journal?scope=&actor=&state=&day=&before=&after=` et `debussy journal --scope S
-[--actor A] [--state S] [--day D | --before P | --after P] [--json]` remplacent `GET /cards/journal` et `debussy card journal`,
-retirés. Aucun gabarit d'agent ne cite les anciens. `Cards.journal` et `JournalPage` disparaissent ; `BoardDetail.journal` reste,
+[--actor A] [--state S] [--day D | --before P | --after P] [--json]` remplacent `GET /cards/journal` et `debussy card journal`.
+`debussy card journal` est retiré ; `GET /cards/journal` reste, en **pont** de lecture (un alias du module, les lignes de cartes seules),
+le temps que la console lise `/journal` : retiré en T1b. Aucun gabarit d'agent ne cite les anciens. `Cards.journal` et `JournalPage` disparaissent ; `BoardDetail.journal` reste,
 `debussy board show` l'imprime.
 
 **D5. Les lecteurs de Card et de Board.** `Cards.reader()` : sous `card:N`, la carte ; sous `board:X`, ses cartes, archivées comprises,
@@ -55,5 +56,5 @@ compris, plus les questions ouvertes. Le digest (agrégats d'une portée) viendr
 
 ## Ce qui reste
 
-- La console lit encore `/cards/journal` : T1b la fait lire `/journal`.
+- La console lit encore `/cards/journal` (le pont) : T1b la fait lire `/journal` et retire le pont avec `JournalPage`.
 - La mesure : `scope=board:debussy` sur un jour sous 50 ms, `scope=*` sous 150 ms, sur la copie du ledger du bac à sable.
