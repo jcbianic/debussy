@@ -513,7 +513,6 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "model": "opus",
         "effort": None,
         "department": None,
-        "reports_to": None,
         "brief": None,
         "owns": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
@@ -797,9 +796,9 @@ def test_runs_that_overlap_or_nest_count_once_in_a_duration():
 # ---- its place in the organisation: its department and its line (ADR 0042, D1, D7)
 
 
-def test_an_agent_is_read_with_its_department_and_a_reports_to_still_written_changes_nothing(world):
+def test_an_agent_is_read_with_its_department(world):
     declare(world, "ravel", 'department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
-    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n')
+    declare(world, "satie", 'department = "Tech"\n')
     declare(world, "faure", "")
     faure, ravel, satie = world.assignments.agents().agents
     assert (ravel.department, satie.department, faure.department) == ("Tech", "Tech", "")
