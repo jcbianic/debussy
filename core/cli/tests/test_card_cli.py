@@ -856,3 +856,60 @@ def test_a_card_artifact_show_is_refused_with_a_file_a_link_or_nothing_to_read(w
     assert cli("card", "artifact", "--id", "1", "--type", "pr", "--show", "--url", "https://github.com/acme/p/pull/3").exit_code == 2
     assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show").exit_code == 1  # nothing deposited
     assert cli("card", "artifact", "--id", "1", "--show").exit_code == 2  # no type
+
+
+DAG = """
+[board]
+name = "Dag"
+[[states]]
+id = "todo"
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
+[[types.artifacts]]
+id = "notes"
+label = "Notes"
+[[types.artifacts]]
+id = "screens"
+label = "Captures"
+form = "captures"
+[[types.artifacts]]
+id = "pr"
+form = "link"
+"""
+BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
+PLAN = (
+    "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
+    + BOX.format("q1", "Quelle cible ?")
+    + "[[nodes]]\nid = 'b'\nlabel = 'Données'\nneeds = ['a']\n"
+    + BOX.format("q2", "Quel stockage ?")
+    + "[[nodes]]\nid = 'c'\nlabel = 'API'\nneeds = ['a', 'b']\n"
+)
+
+
+def test_show_gives_a_dag_box_by_box_with_its_state_its_needs_and_its_questions(world, tmp_path, cli):
+    world.define("dag", DAG)
+    cli("card", "create", "--title", "T", "--board", "dag")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    f = tmp_path / "plan.toml"
+    f.write_text(PLAN)
+    assert cli("card", "artifact", "--id", "1", "--type", "plan", "--file", str(f), env=orchestrator).exit_code == 0
+    f.write_text(PLAN.replace("Périmètre", "Cadre"))
+    assert cli("card", "artifact", "--id", "1", "--type", "plan", "--file", str(f), env=orchestrator).exit_code == 0
+    out = cli("card", "show", "--id", "1").output.splitlines()
+    first, second = [i for i, line in enumerate(out) if line.startswith("artifact ")]
+    assert out[second + 1 : second + 7] == [
+        "  boxes 3: dashed 1, blocked 1, ready 1, done 0, reopened 0",
+        "  box a « Cadre »  ready  needs -",
+        "    question q1  Quelle cible ?  [x, y]  open",
+        "  box b « Données »  blocked  needs a",
+        "    question q2  Quel stockage ?  [x, y]  open",
+        "  box c « API »  dashed  needs a, b",
+    ]
+    assert not any(line.startswith("  box") for line in out[first:second])  # the older version keeps its line alone
+    shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")  # a dag is read back as it was deposited
+    assert shown.exit_code == 0 and shown.output.rstrip("\n") == PLAN.replace("Périmètre", "Cadre").rstrip("\n")
