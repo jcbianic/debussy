@@ -190,14 +190,6 @@ class JournalLine(View):
     to: int = 0
 
 
-class JournalPage(View):
-    """A page of a card's journal for the console's old read, `GET /cards/journal` (a bridge, removed in T1b of the card 45 once the console
-    reads `/journal`): the last lines, oldest first, and whether older ones remain."""
-
-    lines: list[JournalLine]
-    more: bool = False
-
-
 class Write(BaseModel):
     """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
     answers, when its kind answers another, and for no other kind."""
