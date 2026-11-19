@@ -105,7 +105,7 @@ class Pass:
             tell = (
                 AssignmentTell(name=orchestrator.key)
                 if orchestrator
-                else self.address(c, o, self._boards.workdir(c.board), "", self.repositories_brief(c), self.provisional(c))
+                else self.address(c, o, self._boards.workdir(c.board), "", self.repositories_brief(c), self.mother(c), self.provisional(c))
             )
             self._agents.tell(tell, caller)
         except DomainError:
@@ -200,9 +200,22 @@ class Pass:
         Director titled while it waited for its place is not said provisional."""
         return j.provisional(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id)))
 
+    def mother(self, c: CardEntry) -> CardEntry | None:
+        """The parent card of a sub-card (what its opening message names, ADR 0069); None for a card that has none."""
+        if not c.parent:
+            return None
+        with self._lock:
+            return self._store.card(c.parent)
+
     @staticmethod
     def address(
-        c: CardEntry, o: Orchestration, cwd: str, text: str = "", repositories: str = "", provisional: bool = False
+        c: CardEntry,
+        o: Orchestration,
+        cwd: str,
+        text: str = "",
+        repositories: str = "",
+        mother: CardEntry | None = None,
+        provisional: bool = False,
     ) -> AssignmentTell:
         """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
         (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
@@ -211,7 +224,7 @@ class Pass:
             owner=f"card:{c.id}",
             title=f"Orchestrateur de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, provisional),
+            brief=d.briefed(c, o.brief, repositories, mother, provisional),
             threshold=o.threshold,
         )
         return AssignmentTell(name=d.orchestrator(c.id), text=text, birth=birth)
