@@ -332,10 +332,10 @@ def test_a_clone_nowhere_says_so():
     assert clone_text(CloneView(path="")) == "clone: nowhere (no instance, no path designated)"
 
 
-def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli):
+def test_show_says_the_conditions_the_decisions_and_the_handler(world, cli):
     world.define(
         "auto",
-        '[board]\nname = "Auto"\n[[types]]\nid = "work"\norchestrator = "card-handler"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
+        '[board]\nname = "Auto"\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
         'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
         '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n',
     )
@@ -344,7 +344,7 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo: ok (green), fix (note)" in shown
     assert "to migrate: remove types[0].decisions[0].by" in shown  # the former `by`, read
-    assert "  orchestrator: each card is given one, its agent drawn among card-handler (100 %)" in shown
+    assert "  handler: each card is given one, its agent drawn among card-handler (100 %)" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):
@@ -377,7 +377,7 @@ def test_board_group_for_a_repository(world, cli):
 
 
 def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-handler"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n')
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit; at work: none; none in line"
     assert "card(s) at work at once" not in cli("board", "show", "--id", "b").output
     r = cli("board", "capacity", "--id", "b", "--value", "1")
@@ -427,7 +427,7 @@ def test_a_board_is_paused_and_resumed_with_its_capacity_as_it_was(world, cli):
 
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-handler"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n')
     assert (
         cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == "capacity b doing: no limit; placed: none; none in line"
     )
@@ -449,7 +449,7 @@ def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(wo
 
 
 def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-handler"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n')
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--pause")
     assert r.exit_code == 0 and r.output.strip() == "capacity b doing: no limit, paused; placed: none; none in line"
     assert cli("card", "create", "--title", "un", "--board", "b").exit_code == 0
@@ -466,7 +466,7 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
 
 ROUTINES = (
     LIVRAISON
-    + '[[types]]\nid = "w"\norchestrator = "card-handler"\n'
+    + '[[types]]\nid = "w"\nhandler = "card-handler"\n'
     + '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "2h"\ntitle = "Hygiène"\n[routines.when]\nquota = "warn"\nplaces = 2\n'
     + '[[routines]]\nid = "vite"\nevery = "45m"\ntitle = "Vite"\n'
 )
@@ -515,7 +515,7 @@ def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
     assert cli("board", "routines", "--id", "nu").output.strip() == "nu: no routine"
 
 
-def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli):
+def test_show_workflow_and_card_type_print_what_an_handler_reads(world, cli):
     world.define("flux", FLOW)
     w = cli("board", "show", "--id", "flux", "--workflow")
     assert w.exit_code == 0 and w.output.startswith("## Le board « Flux » (`flux`)") and "- `doing` doing" in w.output

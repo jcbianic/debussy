@@ -12,7 +12,7 @@
         why its active definition no longer reads, and its journal (what happened to it, oldest first, each line signed);
         --definition prints the active definition's text; --workflow its states (whence each is entered, what it takes) and its card
         types, in words; --card-type TYPE one card type in words (what its cards carry, what their journal takes; "" the first):
-        what the orchestrator of a card reads at the start of its assignment
+        what the handler of a card reads at the start of its assignment
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
@@ -177,7 +177,7 @@ def groups_text(x: IssueGroups) -> str:
 
 
 def type_lines(t: CardTypeView) -> list[str]:
-    """A card type: what a card of it carries (artifacts, decisions, journal kinds) and its orchestrator, a line each."""
+    """A card type: what a card of it carries (artifacts, decisions, journal kinds) and its handler, a line each."""
     own = "".join(f"; {s} ← {', '.join(w) or 'nowhere'}" for s, w in t.sources.items())
     lines = [f"type {t.id} « {t.label} »: {' → '.join(t.states)}{own}"]
     if t.artifacts:
@@ -190,7 +190,7 @@ def type_lines(t: CardTypeView) -> list[str]:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.orchestrator:
         held = ", ".join(f"{a.agent} ({a.share} %)" for a in t.orchestrator.agents)
-        lines.append(f"  orchestrator: each card is given one, its agent drawn among {held}")
+        lines.append(f"  handler: each card is given one, its agent drawn among {held}")
     return lines
 
 

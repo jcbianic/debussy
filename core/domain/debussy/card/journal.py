@@ -171,7 +171,7 @@ def source_lines(text: str) -> list[str]:
 
 
 def line_said(name: str, line: int, anchor: str, text: str) -> str:
-    """What the orchestrator is told of a comment on a line of a file."""
+    """What the handler is told of a comment on a line of a file."""
     return f"{name} ligne {line} (« {anchor} ») : « {text} »"
 
 
@@ -207,7 +207,7 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
 
 
 def review_message(card: int, title: str, branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
-    """What a review tells the card's orchestrator, in one message: each comment as `path:line` and its text, grouped by file in the
+    """What a review tells the card's handler, in one message: each comment as `path:line` and its text, grouped by file in the
     diff's order (`spots` come in it); a removed line says so."""
     lines = [f"Revue de ta carte {card} « {title} », sur la branche {branch} ({commit}) :"]
     lines += [f"- `{s.path}:{s.line}`{' (ligne supprimée)' if s.side == 'old' else ''} : {text}" for s, text in spots]

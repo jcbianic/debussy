@@ -207,7 +207,7 @@ def test_an_arming_request_names_a_board_and_an_issue_number():
         Arm(board="p", issue=0)
 
 
-def test_the_orchestrator_of_an_armed_card_is_told_the_issue_it_comes_from(armed):
+def test_the_handler_of_an_armed_card_is_told_the_issue_it_comes_from(armed):
     armed.cards.arm(Arm(board="p", issue=12))
     o = armed.cards.get("1").orchestrator
     assert o is not None and o.role == HANDLER_ROLE
