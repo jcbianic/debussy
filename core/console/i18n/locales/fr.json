@@ -3,6 +3,18 @@
     "ask": {
       "optional": "{n} facultatif | {n} facultatifs",
       "required": "{n} obligatoire | {n} obligatoires"
+    },
+    "time": {
+      "now": "à l'instant",
+      "agoMinutes": "il y a {n} min",
+      "agoHours": "il y a {n} h",
+      "agoDays": "il y a {n} j",
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "minutesSeconds": "{m} min {s} s",
+      "hoursMinutes": "{h} h {m}",
+      "days": "{n} j",
+      "daysHours": "{d} j {h} h"
     }
   }
 }

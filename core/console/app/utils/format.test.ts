@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, duration, lasting, shortId, shortPath, shortTime, tokens, usd } from "./format.ts";
+import { ago, dayTime, duration, lasting, shortId, shortPath, shortTime, tokens, usd, type Tongue } from "./format.ts";
+import { i18n } from "../../test/i18n.ts";
+
+const english: Tongue = { language: "en", t: (key, params) => i18n.global.t(key, params ?? {}, { locale: "en" }) };
 
 test("usd prints two decimals", () => assert.equal(usd(0.034), "$0.03"));
 
@@ -48,5 +51,27 @@ test("shortPath keeps the last two segments of a long path", () => {
 });
 
 test("a time spent is said short", () => {
-  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map(lasting), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
+  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map((s) => lasting(s)), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
+});
+
+test("a date is read in the language, to the minute, in UTC", () => {
+  assert.equal(dayTime("2026-11-09T14:05:00Z"), "9 nov., 14:05");
+  assert.equal(dayTime("2026-11-09T14:05:00Z", english), "Nov 9, 14:05");
+  assert.equal(dayTime("2026-11-09T00:05:00Z", english), "Nov 9, 00:05");
+});
+
+test("in English, a time is said in English", () => {
+  const now = Date.parse("2026-11-08T12:00:00Z");
+  assert.equal(ago("2026-11-08T11:59:30Z", now, english), "just now");
+  assert.deepEqual(["11:55", "09:10"].map((at) => ago(`2026-11-08T${at}:00Z`, now, english)), ["5 min ago", "2 h ago"]);
+  assert.equal(ago("2026-11-05T12:00:00Z", now, english), "3 d ago");
+  assert.equal(ago(null, now, english), "—");
+  assert.deepEqual([30, 3060, 14_940, 136_800, 86_400].map((s) => lasting(s, english)), ["1 min", "51 min", "4 h 09", "1 d 14 h", "1 d"]);
+  assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:03:40Z", Date.now(), english), "3 min 36 s");
+  assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z", Date.now(), english), "2 h 54");
+});
+
+test("without a language, the functions speak French: the bricks not migrated yet compile as they were", () => {
+  assert.equal(lasting(136_800), "1 j 14 h");
+  assert.equal(ago("2026-11-08T11:55:00Z", Date.parse("2026-11-08T12:00:00Z")), "il y a 5 min");
 });

@@ -3,6 +3,18 @@
     "ask": {
       "optional": "{n} optional | {n} optional",
       "required": "{n} required | {n} required"
+    },
+    "time": {
+      "now": "just now",
+      "agoMinutes": "{n} min ago",
+      "agoHours": "{n} h ago",
+      "agoDays": "{n} d ago",
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "minutesSeconds": "{m} min {s} s",
+      "hoursMinutes": "{h} h {m}",
+      "days": "{n} d",
+      "daysHours": "{d} d {h} h"
     }
   }
 }
