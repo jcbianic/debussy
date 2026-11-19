@@ -5,8 +5,9 @@
 // is written. It alone reads and acts; the components present.
 import { SHORTCUTS_COMMANDS } from "../../utils/instance";
 
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Raccourcis" }], commands: SHORTCUTS_COMMANDS });
-useHead({ title: "Raccourcis" });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS });
+const { t } = useI18n();
+useHead({ title: () => t("instance.shortcuts") });
 const { catalogue } = useKeyboard();
 const s = useInstanceShortcuts();
 const { shortcuts, saving, saveFailure, draft: ask, asking, askFailure } = s;

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The Observabilité page: it leads to its first tab, the first page of a layer that declares one (app/utils/observability.ts).
-definePageMeta({ crumbs: [{ label: "Observabilité" }] });
-useHead({ title: "Observabilité" });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label") }] });
+const { t } = useI18n();
+useHead({ title: () => t("shell.observability.label") });
 const [first] = useObservabilityTabs();
 if (first) await navigateTo(first.to, { replace: true });
 </script>

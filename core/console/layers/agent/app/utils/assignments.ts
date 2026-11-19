@@ -3,6 +3,7 @@
 // an agent given to an owner, played by sessions (ADR 0042): the console shows its current session through the Session brick's components.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
+import { tk } from "../../../../app/utils/i18n.ts";
 import { usd } from "../../../../app/utils/format.ts";
 
 export type AssignmentView = Schemas["AssignmentView"];
@@ -51,21 +52,21 @@ export const agentTabs = (
 ];
 
 /** An agent page's commands (ADR 0031): a view each. The page declares them in its meta and gives them their acts (`agentActs`). */
-export const AGENT_COMMANDS: PageCommands = { page: "Agent", list: [
-  { id: "agent.assignments", label: "Affectations", icon: "i-lucide-briefcase", keys: ["a"] },
-  { id: "agent.delegations", label: "Délégations", icon: "i-lucide-git-fork", keys: ["d"] },
-  { id: "agent.versions", label: "Versions", icon: "i-lucide-history", keys: ["v"] },
-  { id: "agent.skills", label: "Skills", icon: "i-lucide-puzzle", keys: ["k"] },
-  { id: "agent.documents", label: "Documents", icon: "i-lucide-file-text", keys: ["m"] },
-  { id: "agent.costs", label: "Coûts", icon: "i-lucide-chart-column", keys: ["c"] },
-  { id: "agent.window.7", label: "Coûts : 7 jours", icon: "i-lucide-calendar-range", keys: ["w 7"] },
-  { id: "agent.window.30", label: "Coûts : 30 jours", icon: "i-lucide-calendar-range", keys: ["w 3"] },
-  { id: "agent.window.90", label: "Coûts : 90 jours", icon: "i-lucide-calendar-range", keys: ["w 9"] },
-  { id: "agent.window.all", label: "Coûts : tout", icon: "i-lucide-calendar-range", keys: ["w a"] },
-  { id: "agent.comparison", label: "Comparaison", icon: "i-lucide-scale", keys: ["o"] },
-  { id: "agent.instructions", label: "Instructions", icon: "i-lucide-scroll-text", keys: ["i"] },
-  { id: "agent.learning", label: "Apprentissage", icon: "i-lucide-graduation-cap", keys: ["p"] },
-  { id: "agent.learn", label: "Apprendre de ses affectations", icon: "i-lucide-sparkles", keys: ["l"] },
+export const AGENT_COMMANDS: PageCommands = { page: tk("agent.one"), list: [
+  { id: "agent.assignments", label: tk("agent.commands.assignments"), icon: "i-lucide-briefcase", keys: ["a"] },
+  { id: "agent.delegations", label: tk("agent.commands.delegations"), icon: "i-lucide-git-fork", keys: ["d"] },
+  { id: "agent.versions", label: tk("agent.commands.versions"), icon: "i-lucide-history", keys: ["v"] },
+  { id: "agent.skills", label: tk("agent.commands.skills"), icon: "i-lucide-puzzle", keys: ["k"] },
+  { id: "agent.documents", label: tk("agent.commands.documents"), icon: "i-lucide-file-text", keys: ["m"] },
+  { id: "agent.costs", label: tk("agent.commands.costs"), icon: "i-lucide-chart-column", keys: ["c"] },
+  { id: "agent.window.7", label: tk("agent.commands.window7"), icon: "i-lucide-calendar-range", keys: ["w 7"] },
+  { id: "agent.window.30", label: tk("agent.commands.window30"), icon: "i-lucide-calendar-range", keys: ["w 3"] },
+  { id: "agent.window.90", label: tk("agent.commands.window90"), icon: "i-lucide-calendar-range", keys: ["w 9"] },
+  { id: "agent.window.all", label: tk("agent.commands.windowAll"), icon: "i-lucide-calendar-range", keys: ["w a"] },
+  { id: "agent.comparison", label: tk("agent.commands.comparison"), icon: "i-lucide-scale", keys: ["o"] },
+  { id: "agent.instructions", label: tk("agent.commands.instructions"), icon: "i-lucide-scroll-text", keys: ["i"] },
+  { id: "agent.learning", label: tk("agent.commands.learning"), icon: "i-lucide-graduation-cap", keys: ["p"] },
+  { id: "agent.learn", label: tk("agent.commands.learn"), icon: "i-lucide-sparkles", keys: ["l"] },
 ] };
 
 export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window: (w: CostWindow) => void) => ({

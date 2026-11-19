@@ -6,8 +6,9 @@
 // composables; the agent/ components only show.
 import { ORGANISATION_COMMANDS, ORGANISATION_VIEWS } from "../../utils/organisation";
 
-definePageMeta({ crumbs: [{ label: "Organisation" }], commands: ORGANISATION_COMMANDS });
-useHead({ title: "Organisation" });
+definePageMeta({ crumbs: [{ label: tk("agent.organisation") }], commands: ORGANISATION_COMMANDS });
+const { t } = useI18n();
+useHead({ title: () => t("agent.organisation") });
 
 const { ready, data, agents, error } = useAgentList();
 await ready;

@@ -4,8 +4,9 @@
 // to the brick's composables; the card/ components only show and emit.
 import type { CardsShown } from "../../utils/cards";
 
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes" }], observability: { label: "Cartes", order: 20 } });
-useHead({ title: "Cartes · Observabilité" });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title") }], observability: { label: tk("card.title"), order: 20 } });
+const { t } = useI18n();
+useHead({ title: () => t("shell.titleIn", { page: t("card.title"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 

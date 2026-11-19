@@ -5,13 +5,14 @@
 // of another account than the expected one, reads the quota again. To change account: log out, then log in.
 import { accountFacts, accountVerdict } from "../../utils/account";
 
-definePageMeta({ crumbs: [{ label: "Compte" }] });
+definePageMeta({ crumbs: [{ label: tk("account.title") }] });
+const { t } = useI18n();
 const { ready, account, unreadable, reload, login, starting, send, sending, loginFailure, logout, leaving, logoutFailure, expect, expecting,
   expectFailure } = useAccount();
 const { quota, reload: reloadQuota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 watch(() => account.value?.expected, () => reloadQuota());
 await ready;
-useHead({ title: "Compte" });
+useHead({ title: () => t("account.title") });
 </script>
 
 <template>

@@ -7,6 +7,7 @@ import { lasting, usd } from "../../../../app/utils/format.ts";
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
 import type { PageCommands } from "~/utils/keys";
+import { tk } from "../../../../app/utils/i18n.ts";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
 
 export type BoardState = Schemas["StateView"];
@@ -455,10 +456,10 @@ export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas
   master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;
 
 /** The board page's commands (ADR 0031): the previous and the next conversation with its master, while its panel is open, and its deletion. */
-export const BOARD_COMMANDS: PageCommands = { page: "Board", list: [
-  { id: "board.talk.previous", label: "Conversation précédente avec le master", icon: "i-lucide-chevron-up", keys: ["["] },
-  { id: "board.talk.next", label: "Conversation suivante avec le master", icon: "i-lucide-chevron-down", keys: ["]"] },
-  { id: "board.delete", label: "Supprimer le board", icon: "i-lucide-trash-2" },   // no default key: it opens a confirmation, the instance may give it one
+export const BOARD_COMMANDS: PageCommands = { page: tk("board.one"), list: [
+  { id: "board.talk.previous", label: tk("board.commands.talkPrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
+  { id: "board.talk.next", label: tk("board.commands.talkNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
+  { id: "board.delete", label: tk("board.commands.delete"), icon: "i-lucide-trash-2" },   // no default key: it opens a confirmation, the instance may give it one
 ] };
 
 /** Their acts: a step through the conversations (`step`, given while there is one to go to), and the confirmation of the board's deletion (`remove`, given on a board of its own). */

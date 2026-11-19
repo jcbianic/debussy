@@ -2,8 +2,9 @@
 // The Home, where `/`, the brand and the login lead. It answers the Director's one question on arrival: what is expected of me, and does it
 // run without me? « À traiter » is the page (the cards that wait, by board, and what the instance says waits), « Ça tourne ? » a band above it.
 // It takes what the layout reads (useHome: the shell names no brick) and computes no rule of the domain; the acts with a stake stay on their pages.
-definePageMeta({ crumbs: [{ label: "Accueil" }] });
-useHead({ title: "Accueil" });
+definePageMeta({ crumbs: [{ label: tk("shell.home.title") }] });
+const { t } = useI18n();
+useHead({ title: () => t("shell.home.title") });
 const home = useHome();
 const now = useNow();
 </script>

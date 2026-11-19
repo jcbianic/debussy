@@ -6,7 +6,7 @@
 // acts; the components present.
 import { BOARD_COMMANDS } from "../../../utils/boards";
 
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("shell.sidebar.boards"), to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
@@ -21,7 +21,8 @@ const beginTalk = () => { talk.begin(); talk.open.value = true; };
 await c.ready;
 // Its commands' acts (ADR 0031): the previous and the next conversation with its master, while the panel is open with two or more.
 useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
-useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
+const { t } = useI18n();
+useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
 </script>
 
 <template>

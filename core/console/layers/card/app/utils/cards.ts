@@ -4,6 +4,7 @@
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
+import { tk } from "../../../../app/utils/i18n.ts";
 import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
 
 export type CardView = Schemas["CardView"];
@@ -397,11 +398,11 @@ export function cardDraftsRead(raw: string | null): CardDrafts {
 }
 
 /** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, and the page of the open tab's artifact (f). The page declares them in its meta and gives them their acts. */
-export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
-  { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
-  { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
-  { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
-  { id: "card.pause", label: "Mettre la carte en pause, ou la reprendre", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
+export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
+  { id: "card.diff.next", label: tk("card.commands.diffNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
+  { id: "card.diff.previous", label: tk("card.commands.diffPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
+  { id: "card.artifact.open", label: tk("card.commands.artifactOpen"), icon: "i-lucide-maximize", keys: ["f"] },
+  { id: "card.pause", label: tk("card.commands.pause"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
 ] };
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when

@@ -3,8 +3,9 @@
 // with the agent that manages them (the instance master: its pill, here and in the session the page opens), by extension or in general.
 // Turning one on or off, installing, repairing: said to the agent, which edits debussy.toml; the console never does. A change applies at
 // the restart: the page says so when the file differs from what runs, and offers it (confirmed).
-definePageMeta({ crumbs: [{ label: "Extensions" }] });
-useHead({ title: "Extensions" });
+definePageMeta({ crumbs: [{ label: tk("instance.extensions") }] });
+const { t } = useI18n();
+useHead({ title: () => t("instance.extensions") });
 const e = useInstanceExtensions();
 const upkept = useInstanceUpkeep();
 const master = useInstanceMaster();

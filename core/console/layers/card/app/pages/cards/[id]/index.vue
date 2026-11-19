@@ -2,7 +2,7 @@
 // Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). Its
 // dashboard (what is asked, its course on the words it went through, its journal) and, in the rail, what it is doing and what it cost, its agents, what it holds, its figures, its sessions
 // and its settings. It alone reads and acts (useCardPage); the components present.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);

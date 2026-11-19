@@ -5,7 +5,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 
 definePageMeta({ layout: false });
-useHead({ title: "Connexion · Debussy" });
+const { t } = useI18n();
+useHead({ title: () => t("shell.door.tab") });
 useAppearance();   // the palette and the style remembered, as the shell would set them
 const route = useRoute();
 const tongue = useTongue();

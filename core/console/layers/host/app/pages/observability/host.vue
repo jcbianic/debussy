@@ -3,8 +3,9 @@
 // period (read when the period changes, and every 5 min). It alone speaks to the brick's composables; the host/ components show.
 import { hostLevelWords, hostTone, type HostPeriod } from "../../utils/host";
 
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Machine" }], observability: { label: "Machine", order: 10 } });
-useHead({ title: "Machine · Observabilité" });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("host.title") }], observability: { label: tk("host.title"), order: 10 } });
+const { t } = useI18n();
+useHead({ title: () => t("shell.titleIn", { page: t("host.title"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 

@@ -1,0 +1,11 @@
+{
+  "board": {
+    "one": "Board",
+    "configTitle": "{name} · settings",
+    "commands": {
+      "talkPrevious": "Previous conversation with the master",
+      "talkNext": "Next conversation with the master",
+      "delete": "Delete the board"
+    }
+  }
+}

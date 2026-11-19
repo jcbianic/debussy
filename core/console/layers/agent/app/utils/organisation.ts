@@ -3,6 +3,7 @@
 // `.departments`): what is drawn here is only geometry.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
+import { tk } from "../../../../app/utils/i18n.ts";
 
 export type AgentPlaced = Schemas["Placed"];
 export type AgentDepartment = Schemas["DepartmentView"];
@@ -28,12 +29,12 @@ export const organisationView = (query: OrganisationQuery, kept: string): Organi
 export const organisationViewQuery = (view: OrganisationView): Record<string, string> => ({ view });
 
 /** The Organisation page's commands (ADR 0031): a view each. The page declares them in its meta and gives them their acts. */
-const COMMANDS: PageCommands = { page: "Organisation", list: [
-  { id: "organisation.posts", label: "Postes", icon: "i-lucide-briefcase", keys: ["p"] },
-  { id: "organisation.departments", label: "Départements", icon: "i-lucide-network", keys: ["d"] },
-  { id: "organisation.tree", label: "Arbre", icon: "i-lucide-list-tree", keys: ["a"] },
-  { id: "organisation.constellation", label: "Constellation", icon: "i-lucide-orbit", keys: ["c"] },
-  { id: "organisation.list", label: "Liste", icon: "i-lucide-list", keys: ["l"] },
+const COMMANDS: PageCommands = { page: tk("agent.organisation"), list: [
+  { id: "organisation.posts", label: tk("agent.commands.posts"), icon: "i-lucide-briefcase", keys: ["p"] },
+  { id: "organisation.departments", label: tk("agent.commands.departments"), icon: "i-lucide-network", keys: ["d"] },
+  { id: "organisation.tree", label: tk("agent.commands.tree"), icon: "i-lucide-list-tree", keys: ["a"] },
+  { id: "organisation.constellation", label: tk("agent.commands.constellation"), icon: "i-lucide-orbit", keys: ["c"] },
+  { id: "organisation.list", label: tk("agent.commands.list"), icon: "i-lucide-list", keys: ["l"] },
 ] };
 export const ORGANISATION_COMMANDS = COMMANDS;
 

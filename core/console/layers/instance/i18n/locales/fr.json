@@ -1,0 +1,9 @@
+{
+  "instance": {
+    "extensions": "Extensions",
+    "shortcuts": "Raccourcis",
+    "commands": {
+      "save": "Enregistrer les raccourcis"
+    }
+  }
+}

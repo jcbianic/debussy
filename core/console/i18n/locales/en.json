@@ -90,7 +90,8 @@
       "name": "Username",
       "password": "Password",
       "key": "Director's key",
-      "open": "Open the console"
+      "open": "Open the console",
+      "tab": "Sign in · Debussy"
     },
     "header": {
       "openNavigation": "Open the navigation",
@@ -289,6 +290,9 @@
       "sidebar": "Sidebar: fold, unfold",
       "rail": "Page panel: fold, unfold"
     },
-    "titleIn": "{page} · {section}"
+    "titleIn": "{page} · {section}",
+    "crumbs": {
+      "instance": "Instance"
+    }
   }
 }

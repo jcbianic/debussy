@@ -1,0 +1,28 @@
+{
+  "agent": {
+    "organisation": "Organisation",
+    "assignments": "Affectations",
+    "one": "Agent",
+    "commands": {
+      "assignments": "Affectations",
+      "delegations": "Délégations",
+      "versions": "Versions",
+      "skills": "Skills",
+      "documents": "Documents",
+      "costs": "Coûts",
+      "window7": "Coûts : 7 jours",
+      "window30": "Coûts : 30 jours",
+      "window90": "Coûts : 90 jours",
+      "windowAll": "Coûts : tout",
+      "comparison": "Comparaison",
+      "instructions": "Instructions",
+      "learning": "Apprentissage",
+      "learn": "Apprendre de ses affectations",
+      "posts": "Postes",
+      "departments": "Départements",
+      "tree": "Arbre",
+      "constellation": "Constellation",
+      "list": "Liste"
+    }
+  }
+}

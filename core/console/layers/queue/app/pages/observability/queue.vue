@@ -4,8 +4,9 @@
 // again every few seconds and an answer that says the same is not drawn again; the output is read when a job is chosen, when its state
 // changes, and while it runs. In its rail, the instance's settings: the cap, the default timeout, the level of the machine that holds the
 // line, read by everyone and set by the Director. It alone speaks to the queue's composables; the queue/ components show.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "File" }], observability: { label: "File", order: 30 } });
-useHead({ title: "File · Observabilité" });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("queue.title") }], observability: { label: tk("queue.title"), order: 30 } });
+const { t } = useI18n();
+useHead({ title: () => t("shell.titleIn", { page: t("queue.title"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 const now = useNow();

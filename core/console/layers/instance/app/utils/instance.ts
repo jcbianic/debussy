@@ -4,6 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
 import type { Brand, NavItem } from "~/utils/nav";
+import { tk } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
 /** An instance's definition (its `debussy.toml`), the same for everyone who runs it. */
@@ -246,8 +247,8 @@ export const INSTANCE_MASTER_NAV: NavItem = { id: "instance-master", to: "/insta
 export const SHORTCUTS_PAGE = { to: "/instance/shortcuts", label: "Raccourcis clavier", icon: "i-lucide-keyboard" } as const satisfies Destination;
 
 /** The Raccourcis page's own command: save what its fields say (⌘S, even in a field). */
-export const SHORTCUTS_COMMANDS: PageCommands = { page: "Raccourcis", list: [
-  { id: "shortcuts.save", label: "Enregistrer les raccourcis", icon: "i-lucide-save", keys: ["meta+s"] },
+export const SHORTCUTS_COMMANDS: PageCommands = { page: tk("instance.shortcuts"), list: [
+  { id: "shortcuts.save", label: tk("instance.commands.save"), icon: "i-lucide-save", keys: ["meta+s"] },
 ] };
 
 /** What a field of the Raccourcis page says for « no shortcut at all »; an empty field, the command's own keys. */

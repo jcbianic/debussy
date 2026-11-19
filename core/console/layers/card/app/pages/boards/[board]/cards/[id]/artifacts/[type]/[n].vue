@@ -15,7 +15,8 @@ const queued = computed(() => review.queue.value.map((c) => ({ ...c, path: depos
 await page.ready;
 useCrumbs(() => crumbs.value);
 if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardArtifactPath(data.value.card, type.value, n.value), { replace: true });
-useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version ${n.value}`) });
+const { t } = useI18n();
+useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? type.value, n: n.value }) });
 </script>
 
 <template>

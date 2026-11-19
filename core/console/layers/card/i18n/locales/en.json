@@ -1,0 +1,13 @@
+{
+  "card": {
+    "title": "Cards",
+    "one": "Card",
+    "artifactTitle": "{label} · version {n}",
+    "commands": {
+      "diffNext": "Next file, in the diff",
+      "diffPrevious": "Previous file, in the diff",
+      "artifactOpen": "Open the artifact full page",
+      "pause": "Pause the card, or resume it"
+    }
+  }
+}

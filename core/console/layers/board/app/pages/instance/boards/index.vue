@@ -3,8 +3,9 @@
 // (by id; a row opens the board's configuration), a search in the id and the name, a trash on each row that asks for its deletion (a confirmation that wants its name), a way to ask for one (its Board Master is born and writes its
 // file: one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason.
 // It alone speaks to the brick's composables; the board/ components show.
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards" }] });
-useHead({ title: "Boards" });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("shell.sidebar.boards") }] });
+const { t } = useI18n();
+useHead({ title: () => t("shell.sidebar.boards") });
 
 const query = ref("");
 const { ready, data, boards, unloaded, pending, error } = useBoardList(query);

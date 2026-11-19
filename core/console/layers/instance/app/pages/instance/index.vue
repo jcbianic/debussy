@@ -6,7 +6,7 @@
 // followed on the page.
 import type { AttentionAct } from "../../utils/instance";
 
-definePageMeta({ crumbs: [{ label: "Instance" }] });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
 const avatar = useInstanceAvatar();   // the Director's image
@@ -17,7 +17,8 @@ const { who, lines, more, older } = journal;
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
 const stamp = useInstanceIconStamp();
-useHead({ title: "Instance" });
+const { t } = useI18n();
+useHead({ title: () => t("shell.crumbs.instance") });
 
 const busyAct = computed<AttentionAct | "">(() =>
   restarting.value ? "restart" : applying.value ? "update" : starting.value ? "start" : "");

@@ -90,7 +90,8 @@
       "name": "Identifiant",
       "password": "Mot de passe",
       "key": "Clé du Directeur",
-      "open": "Ouvrir la console"
+      "open": "Ouvrir la console",
+      "tab": "Connexion · Debussy"
     },
     "header": {
       "openNavigation": "Ouvrir la navigation",
@@ -289,6 +290,9 @@
       "sidebar": "Barre latérale : replier, déplier",
       "rail": "Panneau de la page : replier, déplier"
     },
-    "titleIn": "{page} · {section}"
+    "titleIn": "{page} · {section}",
+    "crumbs": {
+      "instance": "Instance"
+    }
   }
 }
