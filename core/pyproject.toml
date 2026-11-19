@@ -6,7 +6,7 @@
 # `uv sync` here installs the three; `uv run pytest` runs every package's tests, the architecture's and the extensions'.
 [project]
 name = "debussy-core"
-version = "0.2.0.dev5"
+version = "0.2.0.dev6"
 description = "Debussy: the workspace of its domain, CLI and gateway."
 requires-python = ">=3.14"
 dependencies = ["debussy", "debussy-cli", "debussy-gateway"]
@@ -132,7 +132,7 @@ name = "A brick's pure rules touch no file, no process, no adapter (they may bui
 type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
     "debussy.session.views", "debussy.card.stats", "debussy.board.poste", "debussy.board.records",
-    "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.model",
+    "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.model", "debussy.agent.conversation",
     "debussy.agent.learning", "debussy.agent.skills", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.git.model", "debussy.git.patch"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
@@ -153,7 +153,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
 name = "A brick's pure rules that read a brick below touch no file, no process, no adapter themselves"
 type = "forbidden"
 allow_indirect_imports = true
-source_modules = ["debussy.board.prompts", "debussy.agent.identity", "debussy.agent.views", "debussy.board.model", "debussy.board.definition",
+source_modules = ["debussy.board.prompts", "debussy.agent.identity", "debussy.agent.views", "debussy.agent.fiche", "debussy.board.model", "debussy.board.definition",
     "debussy.board.grammar", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
     "debussy.card.recap", "debussy.card.prune", "debussy.card.views", "debussy.card.model", "debussy.card.timeline",
     "debussy.instance.attention", "debussy.instance.extensions", "debussy.instance.rename", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.views", "debussy.cycle.rules"]

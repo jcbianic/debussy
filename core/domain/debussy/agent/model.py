@@ -27,6 +27,7 @@ from datetime import date, timedelta
 from math import isqrt
 from typing import Any, Protocol
 
+from debussy.agent import conversation
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
@@ -55,12 +56,12 @@ def parse_owner(text: str) -> Owner:
 
 def talk_name(id: str, n: int = 1) -> str:
     """The name of the `n`th conversation with the agent `id` (ADR 0050): `talk-<id>`, `talk-<id>.2`…"""
-    return f"talk-{id}" if n == 1 else f"talk-{id}.{n}"
+    return conversation.name("talk", id, n)
 
 
 def is_talk(name: str, id: str) -> bool:
     """Whether an assignment named `name` is a conversation with the agent `id`."""
-    return name == talk_name(id) or (name.startswith(f"{talk_name(id)}.") and name[len(talk_name(id)) + 1 :].isdigit())
+    return conversation.is_of(name, "talk", id)
 
 
 def checked_role(role: str) -> str:

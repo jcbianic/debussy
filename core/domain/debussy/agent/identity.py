@@ -93,8 +93,14 @@ class Agent:
         its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
         the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing. `denied`: the tools
         every agent of the instance never has, which the bricks above give (a permission, no instruction), added to those it never has;
-        not the agent's, they make no version of it."""
-        never = tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied))) or self.disallowed_tools
+        not the agent's, they make no version of it.
+
+        A tool never had by its name (`WebFetch`) stays in the definition's `disallowedTools`. One never had for some of its uses
+        (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the
+        whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern."""
+        every = tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied)))
+        never = tuple(t for t in every if "(" not in t) or None
+        scoped = [f"--disallowedTools={t}" for t in every if "(" in t]
         defined: dict[str, Any] = {
             key: list(value) if isinstance(value, tuple) else value
             for key, value in (
@@ -106,7 +112,7 @@ class Agent:
             )
             if value is not None and value != ""
         }
-        args = []
+        args = list(scoped)
         if defined:
             agent = {"description": f"L'agent {self.id} de Debussy", "prompt": "", **defined}
             args += ["--agents", json.dumps({self.id: agent}, ensure_ascii=False), "--agent", self.id]
