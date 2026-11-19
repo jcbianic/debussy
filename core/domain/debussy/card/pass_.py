@@ -40,7 +40,7 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, str]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
@@ -324,9 +324,9 @@ class Pass:
             kept = self._store.watched(board)
             ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
             self._store.clear_watch(ending)
-            told = self._store.told("watch", (c.id for c, _ in stalled))
+            told = self._store.told("watch", (c.id for c, *_ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
-        kinds = {c.id: q for c, _ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
+        kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
         self.deliver(watched(board, stalled, told, kept, o, self._clock(), kinds), caller)
 
     def tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:

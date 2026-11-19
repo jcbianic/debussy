@@ -534,14 +534,14 @@ def woken(
 
 def watched(
     board: str,
-    stalled: Sequence[tuple[CardEntry, str]],
+    stalled: Sequence[tuple[CardEntry, str, str, str]],
     told: Mapping[int, tuple[str, ...]],
     kept: Mapping[int, str],
     o: Orchestration,
     now: str,
     questions: Mapping[int, str] = {},
 ) -> list[Summons]:
-    """What each card stalled (`stalled`: each with the stamp since it stands still) is told to a task master of the board, once per
+    """What each card stalled (`stalled`: each with the stamp since it stands still, whom it waits for and what) is told to a task master of the board, once per
     stop: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its
     first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass.
 
@@ -551,7 +551,7 @@ def watched(
     message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
     keepers = Counter(kept.values())
     out: list[Summons] = []
-    for c, since in sorted(stalled, key=lambda x: x[0].id):
+    for c, since, waits_for, waits_on in sorted(stalled, key=lambda x: x[0].id):
         before = told.get(c.id, ())
         if before[-1:] == (since,):
             continue
@@ -565,6 +565,8 @@ def watched(
         name = kept.get(c.id) or next(k for k in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
         ago = round(seconds(since, now) / 60)
         text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
+        waits = f"{waits_for} : {waits_on}" if waits_for and waits_on else waits_for or waits_on or "rien d'identifié"
+        text += f" Elle attend : {waits}."
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
         master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)

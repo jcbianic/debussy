@@ -1125,9 +1125,10 @@ class Cards:
         placed = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))[0]
         return [(c, placed[c.id].activity) for c in live]
 
-    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str]]:
-        """The cards of the board stalled (ADR 0046), each with the stamp since it stands still."""
-        return [(c, a.since) for c, a in self._unfinished(board, cycles) if a.stalled]
+    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, str]]:
+        """The cards of the board stalled (ADR 0046), each with the stamp since it stands still, and whom it waits for and what (`waits_for`,
+        `waits_on`: empty when nothing is identified)."""
+        return [(c, a.since, a.waits_for, a.waits_on) for c, a in self._unfinished(board, cycles) if a.stalled]
 
     def watch(self, board: str) -> BoardWatch:
         """The board's watch (ADR 0046, D6): each task master and the cards it keeps, with the stop it was told of, when, the try it is at
