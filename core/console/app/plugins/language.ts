@@ -1,0 +1,18 @@
+// The language of the page, before anything draws (ADR 0069). The console learns the instance's id and language from the gateway's open
+// route, GET /director: the id, to name the reader's cookie (`debussy-lang-<id>`, one per instance on a machine); the language, for a
+// browser that has no cookie. The answer is kept in `useState`, which the door's middleware reads instead of asking again, and which the
+// browser hydrates from the server's page: both sides pick the same language, so nothing mismatches. A gateway that does not answer, or
+// an instance that says none: French. The console never writes the instance's language.
+import type { Schemas } from "~/utils/gateway.gen";
+import { languageCookie, languageOf } from "~/utils/locale";
+
+export default defineNuxtPlugin({
+  name: "debussy:language",
+  dependsOn: ["i18n:plugin"],
+  async setup(nuxtApp) {
+    const known = useState<Schemas["Director"] | null>("director", () => null);
+    if (import.meta.server) known.value = await useRequestFetch()<Schemas["Director"]>("/api/director").catch(() => null);
+    const cookie = known.value?.instance ? useCookie<string | null>(languageCookie(known.value.instance)).value : null;
+    await (nuxtApp.$i18n as { setLocale(language: string): Promise<void> }).setLocale(languageOf(cookie, known.value?.language));
+  },
+});

@@ -28,7 +28,12 @@ gauche et toute autre langue sont hors de la décision.
 (`Accept-Language`) n'est pas lue : le rendu reste déterministe. Le cookie porte l'id de l'instance parce qu'un cookie ne distingue pas
 les ports ; à la différence de la palette et du style, partagés entre instances. *L'architecte avait recommandé la langue de l'instance
 (puis un cookie unique) ; le Directeur a tranché pour le lecteur, et pour un cookie par instance.* La tranche du socle (T1) pose le
-mécanisme sans choisir : tant que le plugin de langue n'existe pas, la console est en `fr`.
+mécanisme sans choisir : tant que le plugin de langue n'existe pas, la console est en `fr`. Le plugin (`app/plugins/language.ts`) tourne
+avant le rendu : il lit l'id et la langue de l'instance sur la route ouverte `GET /director` (l'id n'est pas un secret ; la passerelle les
+relit à chaque demande dans l'instance tenue), garde la réponse dans un `useState` que le middleware de la porte relit au lieu de
+redemander, puis lit le cookie. Une passerelle muette, ou un champ absent : `fr`. `language` s'applique sans redémarrage, comme `name`,
+`version` et `icon` : mais c'est la passerelle en marche qui doit relire le fichier (`POST /instance/reload`, le bouton de la console) ;
+la commande `debussy instance reload` relit dans son propre processus et ne change pas ce que la passerelle tient.
 
 **D4. `@nuxtjs/i18n` (Q5).** Le module (vue-i18n 11), avec `strategy: "no_prefix"` (aucune URL ne change), `detectBrowserLanguage: false`
 (la langue est choisie par le plugin de la coquille, D3, pas par le module) et `experimental.typedOptionsAndMessages`. *L'architecte avait

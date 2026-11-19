@@ -163,6 +163,36 @@ test("the door asks the Director's login, and the key no more", async () => {
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
 });
 
+test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", async () => {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  const open = () => fetch(`http://127.0.0.1:${GATEWAY}/director`).then((r) => r.json());   // the open route: no session, no cookie
+  const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
+  const context = await browser.newContext();
+  const door = await context.newPage();
+  const seen = [];
+  door.on("pageerror", (e) => seen.push(e.message));
+  door.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+  const lang = async () => { await door.goto(`${BASE}/login`); await door.locator("[data-test=director-door]").waitFor(); return door.locator("html").getAttribute("lang"); };
+  try {
+    assert.deepEqual(await open(), { director: false, asks: "login", instance: "demo", language: "fr" });
+    assert.equal(await lang(), "fr");
+    writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
+    assert.deepEqual(await reload(), ["language"]);   // applied at once, nothing waits for a restart
+    assert.equal((await open()).language, "en");
+    assert.equal(await lang(), "en");
+    await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);   // a reader's own choice beats the instance's
+    assert.equal(await lang(), "fr");
+  } finally {
+    writeFileSync(file, written);
+    await reload();
+  }
+  await context.clearCookies();
+  assert.equal(await lang(), "fr");   // back in French, for every browser with no cookie
+  assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration error");
+  await context.close();
+});
+
 test("the old address of the sessions redirects, its query with it, and so does the return of the login", async () => {
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
