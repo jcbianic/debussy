@@ -343,3 +343,9 @@ def test_the_first_message_of_a_board_master_says_the_board_that_holds_its_reque
     world.boards.tell("livraison", "bonjour")
     first = world.sessions.get("master-livraison").messages[0].body
     assert "`zz9`" in first and "requêtes" in first
+
+
+def test_the_pure_model_reads_ids_as_the_board_does():
+    from debussy.board import model
+
+    assert (poste.ID.pattern, poste.ID_MAX) == (model.ID.pattern, model.ID_MAX)

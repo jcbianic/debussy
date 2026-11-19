@@ -12,11 +12,11 @@ import json
 import re
 import tomllib
 
-from debussy.board.model import ID, ID_MAX
-
 NAME = "poste"
 INSTANCE = "poste-instance"  # the board of the Instance Master's requests
 MODEL_LINE = re.compile(rf'^model\s*=\s*"{NAME}"[ \t]*(?:#[^\n]*)?$', re.MULTILINE)  # the line of `[board]` that takes the model
+ID_MAX = 40  # the longest id of a board, `model.ID_MAX` (this module is pure and leans on none)
+ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # what an id of a board is, `model.ID`
 PREFIX = "poste-"  # what no board of the instance's own may begin with: the core's
 
 TEXT = """[board]
