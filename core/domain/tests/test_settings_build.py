@@ -257,4 +257,5 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
-    assert json.loads(args[args.index("--agents") + 1]).popitem()[1]["disallowedTools"] == ["Bash(debussy card decide *)"]
+    assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
+    assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
