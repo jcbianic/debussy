@@ -589,12 +589,12 @@ def split_counts(pieces: Iterable[tuple[str, str]]) -> tuple[int, int, int]:
 
 
 def split_drawn(mother_open: bool, members: Iterable[int], read: Container[int]) -> bool:
-    """Whether a board draws a split (ADR 0068): its parent card is neither archived nor at an end state (`mother_open`), and one of its
+    """Whether a board draws a split (ADR 0069): its parent card is neither archived nor at an end state (`mother_open`), and one of its
     sub-cards (`members`, not archived) is among the cards read."""
     return mother_open and any(m in read for m in members)
 
 
 def grouped(on_path: bool, ended: bool) -> bool:
-    """Whether a sub-card of a drawn split is shown in its group (ADR 0068): it stands on its type's path and not at an end state; the
+    """Whether a sub-card of a drawn split is shown in its group (ADR 0069): it stands on its type's path and not at an end state; the
     others are drawn as any card."""
     return on_path and not ended

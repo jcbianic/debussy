@@ -1854,7 +1854,7 @@ def _groups(
     mothers: Mapping[int, str],
     placed: Mapping[int, PlacedCard],
 ) -> builtins.list[SplitGroup]:
-    """The groups of a column whose states are `states` (ADR 0068), one per split with a card read here: the parent card first when she
+    """The groups of a column whose states are `states` (ADR 0069), one per split with a card read here: the parent card first when she
     stands in the column, then the sub-cards grouped here by number. `here` counts the sub-cards grouped here, read or not (`placed`
     holds the cards read)."""
     groups = []

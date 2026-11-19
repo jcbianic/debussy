@@ -736,7 +736,7 @@ class CardsAtState(View):
 
 
 class SplitGroup(View):
-    """The sub-cards of one split that a column shows together (ADR 0068): the parent card's number (`parent`), how many of the split's sub-cards
+    """The sub-cards of one split that a column shows together (ADR 0069): the parent card's number (`parent`), how many of the split's sub-cards
     stand in the column (`here`, all of them, whatever is searched or read) and those of them read (`cards`, newest first). A sub-card is
     in its group and not among its state's `cards`: never twice."""
 
@@ -796,7 +796,7 @@ class Routines(View):
 
 class CardsOnBoard(View):
     """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
-    works and who waits for a place, among the cards read; `splits`: the splits drawn on it (ADR 0068), by parent card's number: those
+    works and who waits for a place, among the cards read; `splits`: the splits drawn on it (ADR 0069), by parent card's number: those
     whose parent card is neither archived nor at an end state and one of whose sub-cards is among the cards read, counted on all their
     sub-cards."""
 
