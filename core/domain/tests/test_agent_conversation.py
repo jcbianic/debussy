@@ -158,4 +158,3 @@ def test_a_conversation_of_only_files_keeps_the_fallback_title(world):
     world.assignments.converse("air", "", DIRECTOR, files=[Attachment(name="n.txt", data=b"notes")])
     [talk] = world.assignments.agent("air").conversations
     assert talk.title == "Conversation avec air"
-
