@@ -257,3 +257,5 @@
 .board-recruit__name { font-weight: 600; }
 .board-recruit__posts { color: var(--sk-ink2); font-size: 12px; }
 .board-recruit__count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; text-align: center; }
+.board-talk__title { padding: 0 0 8px; margin: 0; }
+.board-talk__title .sess-title__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
