@@ -315,7 +315,7 @@ class Pass:
         self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
-        """Each parent card alive whose sub-cards have all ended is told to its orchestrator once (ADR 0068, D7): the data and where to
+        """Each parent card alive whose sub-cards have all ended is told to its orchestrator once (ADR 0069, D7): the data and where to
         read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass and a move ask it."""
         try:
             cycles = self._cycle_for(board)

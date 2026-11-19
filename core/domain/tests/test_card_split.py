@@ -248,7 +248,7 @@ def test_a_sub_card_s_opening_message_names_its_mother_and_where_to_read_her(cut
     assert "carte mère" not in " ".join(bodies(cut, "card-1"))
 
 
-# ---------------------------------------------------------------------------------------- { children = "ended" } (ADR 0068, D7)
+# ---------------------------------------------------------------------------------------- { children = "ended" } (ADR 0069, D7)
 
 SEALED = BOARD.replace('[[states]]\nid = "done"', '[[states]]\nid = "validation"\nwhen = { children = "ended" }\n\n[[states]]\nid = "done"')
 

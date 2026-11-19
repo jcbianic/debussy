@@ -220,7 +220,7 @@ def test_the_tables_card_told_replaces_are_dropped_and_what_it_holds_stays(tmp_p
     assert CardStore(ledger).told("line", [1]) == {1: ("landing", "a")}
 
 
-# ------------------------------------------------------------------------------------- the parent card's wake, as data (ADR 0068)
+# ------------------------------------------------------------------------------------- the parent card's wake, as data (ADR 0069)
 
 
 def sub(id, parent, state="build", at="2026-11-10T10:00:00Z"):

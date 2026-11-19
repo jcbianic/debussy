@@ -1387,7 +1387,7 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
 
 
-# ---- { children = "ended" } (ADR 0068, D7)
+# ---- { children = "ended" } (ADR 0069, D7)
 
 SPLIT = minimal(
     TYPE + '[[types.artifacts]]\nid = "framing"\n',

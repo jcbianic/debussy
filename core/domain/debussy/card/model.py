@@ -553,7 +553,7 @@ def reunited(
     aside: Iterable[int],
 ) -> list[Summons]:
     """What each parent card alive is told, once, when each of its sub-cards not archived (`live`, the cards not archived of a board)
-    has ended (ADR 0068, D7): to its orchestrator, the data and where to read it, no verdict. `outcome`: how a state ends a card
+    has ended (ADR 0069, D7): to its orchestrator, the data and where to read it, no verdict. `outcome`: how a state ends a card
     (empty: it does not); `told`: where each was told, the stamp at which its last sub-card ended, so a sub-card that ends again tells
     it again; `aside`: the cards put aside, told nothing (a later pass tells it once it resumes)."""
     away = set(aside)

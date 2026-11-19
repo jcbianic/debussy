@@ -180,7 +180,7 @@ the last deposit of each artifact it is on (in the journal's order). A decision 
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
 conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
-state, whatever its outcome (ADR 0068, D7), and when the card has none; no other value is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+state, whatever its outcome (ADR 0069, D7), and when the card has none; no other value is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
 only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of

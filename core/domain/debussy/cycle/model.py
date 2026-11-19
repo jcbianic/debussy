@@ -57,7 +57,7 @@ class Demanded:
 
 @dataclass(frozen=True)
 class ChildrenEnded:
-    """`{ children = "ended" }`: every sub-card of the card, those not archived, is at an end state, whatever its outcome (ADR 0068, D7). It
+    """`{ children = "ended" }`: every sub-card of the card, those not archived, is at an end state, whatever its outcome (ADR 0069, D7). It
     holds for a card with no sub-card."""
 
 
