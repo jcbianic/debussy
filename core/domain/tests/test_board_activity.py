@@ -263,3 +263,83 @@ def test_a_card_put_aside_says_paused_before_anything_but_done(failed_first):
     assert c.activity(end=False, **held) == "paused"
     assert c.activity(end=True, **held) == "done"
     assert c.activity(end=False, **{**held, "paused": False}) in ("asks", "failed")
+
+
+# ---- who a card waits for, and what (card 35)
+
+SHIPPING = """
+[board]
+name = "Shipping"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
+
+[[states]]
+id = "validation"
+
+[[states]]
+id = "landing"
+from = ["validation"]
+when = [{ decision = "validation" }, { artifact = "pr" }]
+
+[[states]]
+id = "delivered"
+end = "success"
+"""
+
+
+def test_a_card_that_asks_waits_for_the_director_and_names_the_line(rules):
+    d = doing(rules, ASKING)
+    assert (d.waits_for, d.waits_on) == ("director", "réponse à la question 3")
+
+
+def test_a_card_with_open_questions_waits_for_the_director_and_names_the_questionnaire(rules):
+    cards = rules.cards
+    d = cards.doing(CALM, [], [], RESTING, at=AT, entered=ENTERED, now=NOW, opened=[8])
+    assert (d.waits_for, d.waits_on) == ("director", "réponse au questionnaire 8")
+
+
+def test_a_card_that_awaits_a_verdict_waits_for_the_director_and_names_the_decision(rules):
+    d = doing(rules, AWAITING)
+    assert (d.waits_for, d.waits_on) == ("director", "framing")
+
+
+def test_a_card_in_line_waits_for_the_queue_and_names_its_session(rules):
+    cards = rules.cards
+    d = cards.doing(CALM, [], [], Works(orchestrated=True, turn=2), at=AT, entered=ENTERED, now=NOW, session="card-7")
+    assert (d.waits_for, d.waits_on) == ("queue", "session card-7")
+
+
+def test_a_card_whose_decision_is_green_waits_for_its_orchestrator_to_deposit_what_the_next_state_asks(world):
+    cards = _rules(world, SHIPPING).cards
+    # the demo was deposited (3) and « Validation » taken green after it (5): only the pull request lacks
+    f = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={"validation": ("ok", 5)})
+    d = cards.doing(f, cards.awaited(f), cards.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
+    assert (d.word, d.waits_for, d.waits_on) == ("idle", "orchestrator", "déposer « La PR »")
+
+
+def test_a_card_that_lacks_a_decision_does_not_wait_for_its_orchestrator(world):
+    cards = _rules(world, SHIPPING).cards
+    f = Facts(state="validation", type="work", deposits={"demo": 3})  # nothing taken yet: it awaits the Director
+    d = cards.doing(f, cards.awaited(f), cards.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
+    assert (d.word, d.waits_for) == ("awaits", "director")
+
+
+def test_an_idle_card_that_lacks_nothing_waits_for_no_one(rules):
+    d = doing(rules, CALM)
+    assert (d.word, d.waits_for, d.waits_on) == ("idle", "", "")
