@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from debussy.artifact import ArtifactType
-from debussy.board import grammar, prompts, rules
+from debussy.board import grammar, prompts
 from debussy.board import model as m
 from debussy.board.definition import Repository
 from debussy.cycle import Facts, fold
@@ -58,11 +58,6 @@ id = "work"
 label = "Travail"
 states = ["doing", "review", "done"]
 
-[agents.board-master]
-model = "opus"
-instructions = \"\"\"
-Veille sur la livraison.
-\"\"\"
 """
 
 # A board with decisions: a card is framed, a decision on its framing lets it be built, a demo and its validation deliver it.
@@ -128,10 +123,6 @@ by = "director"
 [[types.journal]]
 id = "phase"
 
-[agents.card-orchestrator]
-model = "sonnet"
-instructions = "Fais avancer la carte."
-
 [[types]]
 id = "fix"
 label = "Correction"
@@ -167,10 +158,7 @@ def test_a_full_board_is_read_whole():
     [change] = d.cards.types
     assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
-    assert d.master == c.Post(m.BOARD_MASTER, ((m.MASTER_ROLE, 1),)) and d.agent(m.MASTER_ROLE) == {
-        "model": "opus",
-        "instructions": "Veille sur la livraison.\n",
-    }
+    assert d.master == c.Post(m.BOARD_MASTER, ((m.MASTER_ROLE, 1),))
     assert d.cards.state("nowhere") is None
 
 
@@ -179,7 +167,7 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
     assert (
         d.master is not None
-        and (d.master.agents, d.agents) == (((m.MASTER_ROLE, 1),), ())
+        and d.master.agents == ((m.MASTER_ROLE, 1),)
         and (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
         and d.cards.states[0].when == ()
     )
@@ -202,7 +190,6 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
     )
     assert [s.when for s in d.cards.states] == [(), (c.Decided("framing"),), (c.Deposited("demo"),), (c.Decided("validation"),)]
     assert idea.orchestrator == c.Post(m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),))
-    assert d.agent(m.ORCHESTRATOR_ROLE) == {"model": "sonnet", "instructions": "Fais avancer la carte."}
     assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == ArtifactType("demo", "La démo")
     assert idea.journal == (
         c.JournalKind("question", "Question au Directeur", "session"),
@@ -345,29 +332,37 @@ def test_issue_groups_are_no_part_of_a_boards_file():
     assert refused(minimal('[[issues]]\nid = "b"\n')).startswith("issues : clé inconnue")
 
 
-def test_a_board_puts_agents_at_its_posts_declared_by_it_the_instance_or_the_core():
-    chef = '[agents.chef]\nmodel = "opus"\nfunction = "board-master"\n[agents.chef.persona]\nname = "Ravel"\n'
-    text = minimal(TYPE + 'orchestrator = "dev-lead"\n' + chef).replace('name = "B"\n', 'name = "B"\nmaster = "chef"\n', 1)
-    d = grammar.parse(text, agents={"dev-lead": "orchestrator"})  # dev-lead: the instance's (agents/dev-lead.toml)
+def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core():
+    text = minimal(TYPE + 'orchestrator = "dev-lead"\n').replace('name = "B"\n', 'name = "B"\nmaster = "chef"\n', 1)
+    d = grammar.parse(text, agents=["dev-lead", "chef"])  # the instance's (agents/dev-lead.toml): the board declares none
     assert (d.master, d.cards.types[0].orchestrator) == (c.Post("board-master", (("chef", 1),)), c.Post("orchestrator", (("dev-lead", 1),)))
-    assert d.agent("dev-lead") is None
-    assert d.agent("chef") == {"model": "opus", "function": "board-master", "persona": {"name": "Ravel"}}  # the Agent brick's grammar
     with pytest.raises(DomainError) as e:
-        grammar.parse(text, agents={})
-    assert e.value.why.startswith("types[0].orchestrator : l'agent 'dev-lead' n'est déclaré ni par le board ([agents.dev-lead])")
+        grammar.parse(text, agents=["chef"])
+    assert e.value.why.startswith("types[0].orchestrator : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
     assert (master := grammar.parse(text).master) is not None and master.agents == (
         ("chef", 1),
     )  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'orchestrator = "card-orchestrator"\n')
     with pytest.raises(DomainError) as e:  # the core declares no agent: the default roles are the instance's, from its templates
-        grammar.parse(core, agents={"board-master": "board-master"})
-    assert (
-        "l'agent 'card-orchestrator' n'est déclaré ni par le board ([agents.card-orchestrator]), ni par l'instance (agents/card-orchestrator.toml)"
-        in e.value.why
+        grammar.parse(core, agents=["board-master"])
+    assert "l'agent 'card-orchestrator' n'est déclaré ni par l'instance (agents/card-orchestrator.toml)" in e.value.why
+    assert grammar.parse(core, agents=["board-master", "card-orchestrator"]).cards.types[0].orchestrator == c.Post(
+        m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),)
     )
-    assert grammar.parse(core, agents={"board-master": "board-master", "card-orchestrator": "orchestrator"}).cards.types[
-        0
-    ].orchestrator == c.Post(m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),))  # the instance's, pulled from the template
+
+
+def test_a_post_says_its_brief_in_its_long_form_with_or_without_its_threshold():
+    text = minimal(TYPE + "orchestrator = {orchestrator}\n")
+    p = grammar.parse(text.format(orchestrator='{ agents = "satie", brief = "Fais ceci.\\n\\nPuis cela." }')).cards.types[0].orchestrator
+    assert p == c.Post("orchestrator", (("satie", 1),), brief="Fais ceci.\n\nPuis cela.")
+    p = (
+        grammar.parse(text.format(orchestrator='{ agents = { satie = 2, ravel = 1 }, threshold = 60, brief = " Fais ceci. " }'))
+        .cards.types[0]
+        .orchestrator
+    )
+    assert p is not None and (p.threshold, p.brief, p.agents) == (60, "Fais ceci.", (("satie", 2), ("ravel", 1)))
+    assert (plain := grammar.parse(text.format(orchestrator='"satie"')).cards.types[0].orchestrator) is not None and plain.brief == ""
+    assert "types[0].orchestrator.brief : un texte non vide" in refused(text.format(orchestrator='{ agents = "satie", brief = " " }'))
 
 
 def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_their_weights():
@@ -412,21 +407,14 @@ def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any
         assert refused(text.format(orchestrator=post)).startswith(why), post
 
 
-def test_a_post_takes_only_agents_of_its_function_and_says_why_otherwise():
+def test_a_post_takes_any_agent_the_instance_declares_whatever_the_post():
     text = minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n')
-    agents = {"board-master": "board-master", "satie": "orchestrator", "ravel": "board-master", "faure": ""}
-    assert refused(text, agents=agents) == (
-        "types[0].orchestrator : l'agent 'ravel' n'est pas de la fonction orchestrator (la sienne : board-master) ; un poste ne prend que"
-        ' des agents de sa fonction : function = "orchestrator", dans sa déclaration'
+    assert grammar.parse(text, agents=["board-master", "satie", "ravel"]).cards.types[0].orchestrator == c.Post(
+        "orchestrator", (("satie", 1), ("ravel", 1))
     )
-    assert "(la sienne : aucune)" in refused(text.replace("ravel", "faure"), agents=agents)  # without a function, no post
-    board = text + '[agents.ravel]\nfunction = "orchestrator"\n'  # the board's declaration replaces the instance's function
-    assert grammar.parse(board, agents=agents).cards.types[0].orchestrator == c.Post("orchestrator", (("satie", 1), ("ravel", 1)))
     stage = minimal().replace('id = "todo"\n', 'id = "todo"\nmaster = "satie"\n', 1)
-    assert "states[0].master : l'agent 'satie' n'est pas de la fonction stage-master" in refused(stage, agents=agents)
-    assert "board.master : l'agent 'card-orchestrator' n'est pas de la fonction board-master" in refused(
-        minimal().replace('name = "B"\n', 'name = "B"\nmaster = "card-orchestrator"\n', 1), agents={"card-orchestrator": "orchestrator"}
-    )  # the instance's, by its template's function
+    assert grammar.parse(stage, agents=["board-master", "satie"]).cards.states[0].master == c.Post("stage-master", (("satie", 1),))
+    assert "states[0].master : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-master"])
 
 
 def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_assignment():
@@ -445,21 +433,16 @@ def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_
     assert post.shares() == {"ravel": 67, "messiaen": 33}
 
 
-def test_a_board_writes_neither_the_department_nor_the_chief_of_an_agent():
-    with pytest.raises(DomainError) as e:
-        rules.agents_read(grammar.parse(minimal('[agents.chef]\nreports_to = "ravel"\n')))
-    assert e.value.why.startswith("agents.chef.reports_to : le département et la ligne d'un agent s'écrivent dans son fichier")
-
-
-def test_the_former_roles_table_is_refused_saying_where_an_agent_is_written():
-    with pytest.raises(DomainError) as e:
-        grammar.parse(minimal('[roles.chef]\nmodel = "opus"\n'))
-    assert e.value.why == "roles : se déclare [agents.<id>] ; « roles » ne se lit plus"
+def test_the_former_agents_and_roles_tables_are_refused_saying_where_an_agent_and_its_brief_are_written():
+    for table in ('[roles.chef]\nmodel = "opus"\n', '[agents.chef]\nmodel = "opus"\n'):
+        with pytest.raises(DomainError) as e:
+            grammar.parse(minimal(table))
+        assert "ne se lit plus : un agent s'écrit dans agents/<id>.toml de l'instance" in e.value.why and "brief du poste" in e.value.why
 
 
 def test_the_starter_is_a_valid_board_with_its_name():
     d = grammar.parse(grammar.starter('Mon "board"'))
-    assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"] and d.agent(m.MASTER_ROLE)
+    assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"]
     assert (d.icon, d.color) == ("kanban", "blue")
 
 
@@ -517,9 +500,6 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ('master = "x"\n' + minimal(), 'master : nommez un agent : master = "<id>"'),
         ('[board]\nname = "B"\nmaster = "Deux mots"\n[[states]]\nid = "a"\n', "board.master : le nom d'un agent, un mot en minuscules"),
         ('[board]\nname = "B"\nmaster = 3\n[[states]]\nid = "a"\n', "board.master : un poste prend un agent"),
-        (minimal('[agents."Deux mots"]\nmodel = "opus"\n'), "agents.Deux mots : le nom d'un agent"),
-        (minimal("[agents]\nchef = 3\n"), "agents.chef : une table est attendue"),
-        ("agents = 3\n" + minimal(), "agents : une table est attendue"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),

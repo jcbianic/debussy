@@ -23,6 +23,10 @@
     debussy agent talk --id ID [--conversation N] [--new] [--json] TEXT…
         the Director says something to any agent declared, in one of its conversations (by default the newest not archived), which
         acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`
+    debussy agent tell --id ID [--conversation N] [--new] [--json] TEXT…
+        the Director says something to the instance's master ABOUT an agent (not to the agent: that is `talk`), in one of the threads
+        `agent-<id>`, `agent-<id>.2`… (by default the newest not archived); a new thread is told the agent's fiche. The master edits
+        nothing: an evolution decided there is asked of the instance, in a request, not edited there. Prints `<outcome> <name> run <n>`
     debussy agent propose --file PATH|- --why TEXT [--json]
         inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
     debussy agent accept|refuse --name ID --proposal N [--json]
@@ -156,7 +160,7 @@ def list_agents(as_json: Json = False) -> None:
 @guarded
 def show_agent(name: AgentId = "", as_json: Json = False) -> None:
     """An agent: who it presents itself as, its model and effort, its permissions, its department, whom it reports to and who reports to
-    it, its function and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
+    it, and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
     then its assignments
     (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
     its delegations: those its assignments gave (delegated to), those it received (delegated by).
@@ -175,7 +179,6 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             + (f"{a.reports_to} ({a.reports_to_name})" if a.reports_to_name != a.reports_to else a.reports_to or "-")
             + f"  reported to by {', '.join(r.id for r in a.reports) or '-'}",
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
-            f"function {a.function or '-: it holds no post, it takes only delegations'}",
             *[f"  ! {x}" for x in (a.error, a.line_error) if x],
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
@@ -329,6 +332,27 @@ def talk(
         raise invalid("AGENT", "donnez un agent : --id <id>")
     debussy = wiring.debussy()
     told = debussy.assignments.converse(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@agents.command("tell")
+@guarded
+def tell(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    name: AgentId = "",
+    conversation: Annotated[
+        str, typer.Option("--conversation", help="The thread to speak in, by its name (agent-<id>…, archived or not).")
+    ] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another thread about the agent.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to the instance's master about an agent (to change it; `talk` speaks to the agent itself), in one of its threads
+    (by default the newest not archived; the first message opens it, told the agent's fiche). The master edits nothing: what you decide
+    is asked of the instance, in a request, not edited there. The Director's act: refused inside a session."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --id <id>")
+    debussy = wiring.debussy()
+    told = debussy.instance.discuss(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 

@@ -3,6 +3,7 @@ import dataclasses
 import itertools
 import json
 import random
+import re
 import sqlite3
 import subprocess
 import sys
@@ -22,7 +23,7 @@ from debussy.build import Debussy, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
-from debussy.kernel.errors import not_found, refused
+from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
@@ -248,13 +249,11 @@ class World:
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        functions = (*FUNCTIONS, *instance.FUNCTIONS)
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
         self.assignments = Assignments(
             ledger,
             self.sessions,
             agents=self.folder.parent / "agents",
-            functions=functions,
             labels=labels,
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
@@ -450,8 +449,23 @@ class World:
         """The board `id` defined by `text`, as its Board Master would: its file written in the instance's folder, then the pass."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
+        self.declare_agents(text)
         self.boards.sync()
         return self.boards.get(id).board
+
+    def declare_agents(self, text):
+        """An empty file for each agent the posts of `text` name that the instance does not declare yet (a post takes declared agents)."""
+        agents = self.folder.parent / "agents"
+        for _ in range(20):
+            try:
+                self.boards.check(text)
+                return
+            except DomainError as e:
+                named = re.search(r"l'agent '([\w-]+)' n'est déclaré", e.why)
+                if named is None:
+                    return
+                agents.mkdir(parents=True, exist_ok=True)
+                (agents / f"{named[1]}.toml").write_text("")
 
     def outdate(self, id, text):
         """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads

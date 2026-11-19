@@ -9,7 +9,7 @@ const emit = defineEmits<{ talk: [say: { agent: string; text: string }] }>();
 const chosen = ref("");
 const text = ref("");
 const agent = computed(() => props.agents.find((a) => a.id === chosen.value) ?? null);
-const persona = (a: CardAgent) => ({ id: a.id, name: a.name, has_face: a.has_face, function: "", function_name: a.function_name });
+const persona = (a: CardAgent) => ({ id: a.id, name: a.name, has_face: a.has_face });
 function talk(id: string) { chosen.value = id; }
 function pick(id: string) { chosen.value = chosen.value === id ? "" : id; }
 function send() { if (agent.value && text.value.trim()) emit("talk", { agent: agent.value.id, text: text.value.trim() }); }
@@ -22,7 +22,7 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
       <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="`Parler à ${a.name} de cette carte`" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
         <BasePersonaFace :persona="persona(a)" />
         <b>{{ a.name }}</b>
-        <small>{{ a.function_name || a.id }} · {{ a.interventions }} {{ a.interventions > 1 ? "interventions" : "intervention" }}</small>
+        <small>{{ a.id }} · {{ a.interventions }} {{ a.interventions > 1 ? "interventions" : "intervention" }}</small>
         <BasePill>{{ a.status }}</BasePill>
       </button>
       <BaseTalkButton :name="a.name" @talk="talk(a.id)" />

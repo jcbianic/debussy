@@ -31,6 +31,6 @@ un panneau de la page de l'agent, comme celle du master d'un board. Par la CLI :
 `conversation` du fichier d'un agent (`conversation = true`, `AgentView.conversation`, `Recruit.conversation`) et le refus
 `CONVERSATION` qui l'accompagnait sont supprimés ; la console propose « Converser » partout où l'identité d'un agent est montrée.
 `converse` ne refuse plus que ce que D4 dit (le Directeur seul, pas pendant la pause). Un fichier qui écrit encore `conversation = …`
-reste chargeable : la clé est lue et ignorée, y compris `false`, qui n'interdit plus rien. Ce que D3 dit reste vrai et pèse davantage :
+est refusé, la clé étant dite révolue (comme les clés révolues de l'ADR 0067) : on la retire, `false` n'interdit plus rien. Ce que D3 dit reste vrai et pèse davantage :
 la conversation agit dans le dépôt de l'instance avec les outils que l'agent déclare (`allowed_tools`), et plus aucun agent ne peut s'y
 soustraire par son fichier.

@@ -41,8 +41,6 @@ label = "Atterrissage"
 from = ["build"]
 when = { artifact = "pr" }
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 """
 
 PR = "https://github.com/acme/produit/pull/12"

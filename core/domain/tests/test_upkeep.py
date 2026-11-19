@@ -224,14 +224,14 @@ def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept)
 
 
 def defined(world, tmp_path, master, chance=None):
-    """An instance whose `[instance] master` is `master` (a TOML value), ravel and satie declared Instance Masters, faure of no function."""
+    """An instance whose `[instance] master` is `master` (a TOML value), ravel and satie declared Instance Masters, faure declared too."""
     folder = tmp_path / "posted"
     folder.mkdir()
     (folder / FILE).write_text(TOML + f"master = {master}\n")
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     for id in ("ravel", "satie"):
-        (agents / f"{id}.toml").write_text('function = "instance-master"\n')
+        (agents / f"{id}.toml").write_text("")
     (agents / "faure.toml").write_text('model = "opus"\n')
     kw = {"chance": chance} if chance else {}
     return upkept(world, folder, tmp_path, **kw)
@@ -249,7 +249,7 @@ def test_the_master_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_ag
     kept.start("Un autre.")  # satie is drawn, the master already born keeps ravel
     master = world.assignments.get(MASTER).assignment
     assert (master.name, master.role, master.owner) == (MASTER, "ravel", "instance:demo") and asked[0] == (["ravel", "satie"], [2, 1])
-    assert [a.owner_name for a in world.assignments.list(role=ROLE).assignments] == [MASTER, MASTER]
+    assert [a.owner_name for a in world.assignments.list(role=ROLE, archived=None).assignments] == [MASTER, MASTER]
     assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share, p.on_duty) for p in kept.posts()] == [
         ("ravel", "instance:demo", "Démo", "Instance Master", "instance-master", 2, 67, True),  # its master, born of ravel
         ("satie", "instance:demo", "Démo", "Instance Master", "instance-master", 1, 33, False),
@@ -263,10 +263,10 @@ def test_without_a_post_the_master_is_the_cores_agent_and_holds_it_whole(world, 
     assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(MASTER, "Instance Master", 100)]
 
 
-def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_why(world, tmp_path):
-    kept = defined(world, tmp_path, '["ravel", "faure"]')
+def test_a_post_that_takes_an_agent_nobody_declares_does_not_read_and_says_why(world, tmp_path):
+    kept = defined(world, tmp_path, '["ravel", "nadia"]')
     why = kept.state().problem
-    assert "instance.master : l'agent 'faure' n'est pas de la fonction instance-master (la sienne : aucune)" in why
+    assert "instance.master : l'agent 'nadia' n'est déclaré ni par l'instance (agents/nadia.toml)" in why
     for act in (lambda: kept.start("x"), kept.restart):
         with pytest.raises(DomainError) as e:
             act()
@@ -303,13 +303,6 @@ def test_an_archivist_the_instance_does_not_declare_does_not_read_for_it_would_n
     with pytest.raises(DomainError) as e:
         kept.restart()
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive.agent" in e.value.why
-
-
-def test_an_archivist_must_be_of_the_function_stage_master_as_the_post_it_holds_asks(world, tmp_path):
-    kept = archived(world, tmp_path, "nadia")  # declared, but of no function
-    assert "archive.agent : l'agent 'nadia' n'est pas de la fonction stage-master (la sienne : aucune)" in kept.state().problem
-    (world.folder.parent / "agents" / "nadia.toml").write_text('function = "stage-master"\n')
-    assert kept.state().problem == ""
 
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
@@ -356,3 +349,86 @@ def test_a_reload_says_what_only_a_restart_applies_and_when_the_definition_does_
     (tmp_path / "demo" / FILE).write_text(TOML.replace('"0.1.0"', '"un"'))
     r = kept.reload()
     assert "BAD_INSTANCE" in r.problem and r.restart == []
+
+
+# ---- a discussion about an agent, with the instance's master (card 34)
+
+
+@pytest.fixture
+def lead(world, kept, tmp_path):
+    """`kept`, an agent `lead` declared in the instance's `agents/`, played once."""
+    for folder in (tmp_path / "demo" / "agents", world.folder.parent / "agents"):  # the same folder in a real instance
+        folder.mkdir(exist_ok=True)
+        (folder / "lead.toml").write_text('instructions = "Tu mènes."\n[persona]\nname = "Léa"\n')
+    world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
+    return kept
+
+
+def heard(world, name):
+    return [m.body for m in world.sessions.get(name).messages]
+
+
+def test_a_discussion_is_a_subject_named_for_the_agent_told_the_brief_the_fiche_then_the_text(world, lead, tmp_path):
+    told = lead.discuss("lead", "Que penses-tu de ses consignes ?", DIRECTOR)
+    assert (told.outcome, told.name) == ("started", "agent-lead")
+    [s] = lead.state().sessions
+    subject = world.assignments.get(s.owner).assignment
+    assert (subject.name, subject.role, subject.owner_name, s.cwd) == ("agent-lead", ROLE, MASTER, str(tmp_path / "demo"))
+    first = prompts(world)[-1]
+    assert first.startswith("L'instance « Démo », c'est son dépôt")
+    assert "« Léa » (lead)" in first and "Tu mènes." in first and "debussy agent show --id lead" in first
+    assert "carte du board conservatorium" in first and first.endswith("Que penses-tu de ses consignes ?")
+
+
+def test_the_next_message_goes_to_the_same_thread_new_opens_another_and_one_is_named_even_archived(world, lead):
+    lead.discuss("lead", "un", DIRECTOR)
+    again = lead.discuss("lead", "deux", DIRECTOR)
+    assert again.name == "agent-lead" and again.outcome != "started"
+    other = lead.discuss("lead", "trois", DIRECTOR, new=True)
+    assert other.name == "agent-lead.2"
+    world.sessions.archive(world.assignments.get("agent-lead").assignment.current.id)
+    assert lead.discuss("lead", "quatre", DIRECTOR).name == "agent-lead.2"  # the newest not archived
+    assert lead.discuss("lead", "cinq", DIRECTOR, conversation="agent-lead").name == "agent-lead"  # named, woken though archived
+    assert [a.name for a in world.assignments.list(role=ROLE, archived=None).assignments].count(
+        "agent-lead"
+    ) == 1  # one assignment per thread
+    assert heard(world, "agent-lead.2")[-1].endswith("quatre")
+
+
+def test_a_thread_of_another_agent_or_of_a_plain_subject_is_not_one_of_this_agents(world, lead):
+    lead.start("autre chose")
+    assert lead.discuss("lead", "x", DIRECTOR).name == "agent-lead"
+
+
+def test_a_discussion_is_refused_to_a_session_while_paused_for_an_unknown_agent_and_an_unknown_thread(world, lead, tmp_path):
+    for call, code in (
+        (lambda: lead.discuss("lead", "x", Caller("session", "s")), "DIRECTOR"),
+        (lambda: lead.discuss("ghost", "x", DIRECTOR), "UNKNOWN"),
+        (lambda: lead.discuss("lead", "x", DIRECTOR, conversation="agent-lead.9"), "CONVERSATION"),
+        (lambda: lead.discuss("lead", "  ", DIRECTOR), "TEXT"),
+    ):
+        with pytest.raises(DomainError) as e:
+            call()
+        assert e.value.code == code
+    assert not world.sessions.find(role=ROLE)  # none born by a refusal
+    paused = upkept(world, tmp_path / "demo", tmp_path, paused=lambda: True)
+    with pytest.raises(DomainError) as e:
+        paused.discuss("lead", "x", DIRECTOR)
+    assert e.value.code == "PAUSED"
+
+
+def test_a_discussion_needs_an_instance(world):
+    with pytest.raises(DomainError) as e:
+        world.instance.discuss("lead", "x", DIRECTOR)
+    assert e.value.code == "NO_INSTANCE"
+
+
+def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a_card_of_the_conservatorium_board(world, lead):
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
+    assert "Tu ne modifies rien" in told and "agents/lead.toml" in told and "ni un autre fichier du dépôt" in told
+    assert "une carte du board conservatorium" in told and "diff voulu de `agents/lead.toml`" in told
+    assert "pas par toi" in told  # the card is carried out later, by another
+    assert "debussy " not in told  # the core names no command to an agent: it says what, not how
+    assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche

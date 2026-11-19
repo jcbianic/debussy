@@ -287,7 +287,7 @@ def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path
 
 def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
-    unfilled = [Unfilled(agent="hr", template="hr@1", posts=["Poste (B)"])]
+    unfilled = [Unfilled(agent="hr", posts=["Poste (B)"])]
     [a] = attention(
         instance=i,
         updatable=False,

@@ -16,6 +16,5 @@ const initial = computed(() => (props.agent.name || props.agent.id).charAt(0).to
     <NuxtLink :to="agentPath(agent.id)" class="agent-link agent-name">{{ agent.name || agent.id }}</NuxtLink>
     <BaseTalkButton :name="agent.name || agent.id" @talk="$emit('talk', agent.id)" />
     <span v-if="agent.name" class="agent-title">{{ agent.id }}</span>
-    <span v-if="agent.function_name" class="agent-title" data-test="agent-function">{{ agent.function_name }}</span>
   </span>
 </template>

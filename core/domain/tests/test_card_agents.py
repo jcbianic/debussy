@@ -20,8 +20,6 @@ orchestrator = "card-orchestrator"
 [[states]]
 id = "build"
 
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 """
 
 
@@ -60,14 +58,14 @@ def test_its_orchestrator_is_an_agent_that_worked_once_and_works_now(card, world
     assert a.session == world.cards.get(card).orchestrator.id
 
 
-def test_an_agent_is_read_by_its_persona_and_its_function(card, world):
+def test_an_agent_is_read_by_its_persona(card, world):
     declare(
         world,
         "card-orchestrator",
-        'instructions = "Tu mènes."\nfunction = "orchestrator"\n[persona]\nname = "Ravel"\nface = "imagery/r.png"\n',
+        'instructions = "Tu mènes."\n[persona]\nname = "Ravel"\nface = "imagery/r.png"\n',
     )
     [a] = world.cards.get(card).agents
-    assert (a.name, a.has_face, a.function_name) == ("Ravel", True, "Orchestrateur")
+    assert (a.name, a.has_face) == ("Ravel", True)
 
 
 def test_what_its_orchestrator_delegates_to_an_agent_is_one_more_agent(card, world):

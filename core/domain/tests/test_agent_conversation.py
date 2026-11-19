@@ -108,13 +108,13 @@ def test_every_agent_converses_whatever_its_file_writes_or_not(world):
     assert not hasattr(world.assignments.agent("lead").agent, "conversation")  # no flag to read
 
 
-def test_a_file_that_still_writes_the_former_conversation_flag_loads_and_the_flag_makes_no_difference(world):
+def test_a_file_that_still_writes_the_former_conversation_flag_is_refused_saying_to_remove_it(world):
     for id, line in (("old", "conversation = true\n"), ("off", "conversation = false\n")):
         declare(world, id, line)
-        assert world.assignments.agent(id).agent.error == ""
-        assert world.assignments.converse(id, "x", DIRECTOR).outcome == "started"  # `false` no longer refuses (ADR 0050, D2)
+        error = world.assignments.agent(id).agent.error
+        assert ".conversation" in error and "retirez la clé" in error  # said, not silently ignored (ADR 0067's way for a former key)
     declare(world, "odd", "weather = true\n")
-    assert ".weather" in world.assignments.agent("odd").agent.error  # an unknown key is still refused
+    assert ".weather" in world.assignments.agent("odd").agent.error
 
 
 def test_a_conversation_takes_files_and_a_message_may_be_only_files(world):

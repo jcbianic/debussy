@@ -1,5 +1,3 @@
-template = "board-master@2"
-function = "board-master"
 instructions = '''
 Tu es le master de ce board : tu écris son fichier et le tiens à jour, tu veilles sur lui tout entier, où en sont ses cartes et ce qui les retient, et tu en rends compte au Directeur.
 

@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import Agent, AssignmentView, SessionView
+from debussy.agent import AssignmentView, SessionView
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
@@ -248,12 +248,11 @@ class IssueSource(View):
 
 
 class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the board's declaration of it
-    (the instance's, the Agent brick's to read, is below it), and what it is told first before its card. Where it works is
+    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, and what it is told first before its
+    card (its post's brief, then the data of its birth). Where it works is
     the board's `workdir`."""
 
     role: str
-    over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
     pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0056)
@@ -488,13 +487,11 @@ class Recruit(View):
 
 
 class Recruitable(View):
-    """An agent the instance declares that holds no post of a board, and could hold one: `posts`, the posts of the board of its function,
-    in the order of the file (never none: an agent of no fitting post is not recruitable)."""
+    """An agent the instance declares that holds no post of a board, and could hold one: `posts`, the posts of the board, in the order
+    of the file (never none: a board with no post has nothing to recruit for)."""
 
     agent: str
     agent_name: str
-    function: str
-    function_name: str
     posts: list[str]
     has_face: bool  # its file gives it an image to fetch
 

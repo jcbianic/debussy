@@ -31,9 +31,6 @@ id = "promoted"
 end = "success"
 master = "promoter"
 
-[agents.promoter]
-function = "stage-master"
-instructions = "Prépare la PR."
 """
 DAY = "2026-11-{:02d}T10:00:00Z"
 
@@ -45,7 +42,7 @@ def archiving(world):
         world.define(id, BOARD.format(id=id))
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
-    (agents / "nadia.toml").write_text('function = "stage-master"\ninstructions = "Tu archives."\n')
+    (agents / "nadia.toml").write_text('instructions = "Tu archives."\n')
     world.archive = Archive(agent="nadia")
     world.at = DAY.format(1)
     return world

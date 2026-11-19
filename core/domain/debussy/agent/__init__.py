@@ -17,7 +17,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.agents()                                   # every agent declared (the instance's) or played, each completed, with its assignments
     assignments.agent("lead")         # one agent: its identity, its posts, its assignments each with the version it was born of, its versions
     assignments.face("lead")          # the image its persona names, in the instance's repository
-    assignments.persona("assignment:3")   # who speaks in a session its owner names: its agent's name, face and function, read from its file
+    assignments.persona("assignment:3")   # who speaks in a session its owner names: its agent's name and face, read from its file
                                   # today; None when no agent owns it
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
     assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
@@ -25,6 +25,8 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
+    free_conversation("master", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads); is_conversation_of(name, "master", id)
+                                  # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.renewal("assignment:3", "lead")   # when its sessions give way to a new one: its threshold (ADR 0042, D6), the pass's word
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
@@ -43,7 +45,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
 
-    assignments.functions()           each agent the instance declares, with its function: what a post is checked against
+    assignments.declared()            the agents a post may name; assignments.kinds(), the kind of post each holds
 
     PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
                               a post's work as a brick above says it: what the agents of the post compare on
@@ -57,9 +59,9 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # shown on lead's page (`agent(id).proposals`) against its file now
     assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
 
-    wire(ledger, settings, sessions, functions=, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
+    wire(ledger, settings, sessions, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
-                              their functions among the words the bricks above give, the posts they hold and their work as the
+                              the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
     SCHEMA_V1…SCHEMA_V8       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
@@ -72,6 +74,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
+from debussy.agent.conversation import free as free_conversation
+from debussy.agent.conversation import is_of as is_conversation_of
+from debussy.agent.conversation import live as live_conversation
+from debussy.agent.conversation import pick as pick_conversation
+from debussy.agent.fiche import brief as agent_fiche
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
@@ -114,13 +121,12 @@ def wire(
     ledger: Ledger,
     settings: Settings,
     sessions: Sessions,
-    functions: Sequence[str] = (),
     labels: Mapping[str, str] | None = None,
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
     denied: Sequence[str] = (),
 ) -> Assignments:
-    """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `functions`: the words of the posts they give (ADR 0042, D4), `labels`: what a person reads for each word (a word with none shows as itself);
+    """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
     them down."""
@@ -131,7 +137,6 @@ def wire(
         ledger,
         sessions,
         agents=folder,
-        functions=functions,
         labels=labels,
         posts=posts,
         works=works,
@@ -182,6 +187,11 @@ __all__ = [
     "Tallied",
     "Told",
     "Unfilled",
+    "agent_fiche",
+    "free_conversation",
+    "is_conversation_of",
+    "live_conversation",
     "parse_agent",
+    "pick_conversation",
     "wire",
 ]

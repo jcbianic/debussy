@@ -29,10 +29,10 @@ defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitabl
       <template v-else>
         <p class="board-recruits__ask">Agents disponibles</p>
         <button v-for="o in options" :key="o.agent" type="button" class="board-recruits__option" :disabled="busy" data-test="board-recruit-option" @click="$emit('choose', o)">
-          <BasePersonaFace :persona="{ id: o.agent, name: o.agent_name, has_face: o.has_face, function: '', function_name: '' }" />
+          <BasePersonaFace :persona="{ id: o.agent, name: o.agent_name, has_face: o.has_face }" />
           <span class="board-recruit__text">
             <span class="board-recruit__name">{{ o.agent_name }}</span>
-            <small class="board-recruit__posts">{{ o.function_name || o.function }}{{ o.posts.length > 1 ? ` · ${o.posts.length} postes` : "" }}</small>
+            <small class="board-recruit__posts">{{ o.posts.join(" · ") }}</small>
           </span>
         </button>
         <p v-if="!options?.length" class="board-recruits__none" data-test="board-recruit-none">Aucun agent à recruter : ils tiennent tous un poste, ou aucun poste ne convient à leur fonction.</p>
@@ -41,7 +41,7 @@ defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitabl
     <ul class="board-recruits" data-test="board-recruits">
       <li v-for="r in recruits" :key="r.agent" class="board-recruit" :data-duty="r.on_duty || undefined" :data-new="r.agent === added || undefined" data-test="board-recruit">
         <NuxtLink :to="agentPath(r.agent)" class="board-recruit__face" :aria-label="boardRecruitText(r)" :title="boardRecruitText(r)" data-test="board-recruit-page">
-          <BasePersonaFace :persona="{ id: r.agent, name: r.agent_name, has_face: r.has_face, function: '', function_name: '' }" />
+          <BasePersonaFace :persona="{ id: r.agent, name: r.agent_name, has_face: r.has_face }" />
           <UIcon v-if="r.agent === head" name="i-lucide-crown" class="icon-s board-recruit__crown" data-head />
         </NuxtLink>
         <span class="board-recruit__text">

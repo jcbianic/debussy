@@ -3,7 +3,7 @@
 GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments not archived (by default), newest first, a page of them and
                                                             how many match
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
-GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key` (`assignment:<id>`, not a name): its agent's name, face and function,
+GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key` (`assignment:<id>`, not a name): its agent's name and face,
                                                             a read of its file, which the console reads once; null when no agent owns it (the Director, a
                                                             session), 404 when it names an assignment there is none of
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
@@ -157,6 +157,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk) -> Told:
         return bricks().assignments.converse(
+            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+        )
+
+    @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)
+    def discuss(id: str, body: Talk) -> Told:
+        """A message to the instance's master ABOUT the agent (`conversations` speaks to the agent itself), in one of its threads."""
+        return bricks().instance.discuss(
             id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
         )
 

@@ -125,3 +125,37 @@ test("a file may be told alone, in a conversation, and is dropped once sent", as
   assert.deepEqual(result.files.value, []);
   await unmount();
 });
+
+const about = (threads: ReturnType<typeof talk>[]): Detail =>
+  ref({ agent: { id: "air" }, conversations: [talk("talk-air", "s9")], conversation: talk("talk-air", "s9"), discussions: threads, discussion: threads.find((t) => !t.archived) ?? null } as never) as Detail;
+
+test("a discussion is about the agent, with the master: its threads, not the agent's conversations, and its own route", async () => {
+  const detail = about([talk("agent-air.2", "s2"), talk("agent-air", "s1")]);
+  gateway.on("GET /api/sessions/s2", session("done", "s2"));
+  gateway.on("POST /api/agents/air/discuss", () => ({ outcome: "resumed", session: "s2", name: "agent-air.2" }));
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop, "master"));
+  result.open.value = true;
+  await tick(0);
+  assert.deepEqual(result.conversations.value.map((c) => c.name), ["agent-air.2", "agent-air"]);
+  assert.equal(result.selected.value, "agent-air.2");
+  assert.equal(gateway.to("GET /api/sessions/s9").length, 0, "the agent's own conversation is not read");
+  result.message.value = "Que penses-tu d'elle ?";
+  assert.equal(await result.tell("air"), true);
+  assert.deepEqual(gateway.to("POST /api/agents/air/discuss")[0]?.body, { text: "Que penses-tu d'elle ?", files: [] });
+  assert.equal(gateway.to("POST /api/agents/air/conversations").length, 0);
+  await unmount();
+});
+
+test("a new discussion is begun with `new`, and its born name is then the one shown", async () => {
+  const detail = about([]);
+  gateway.on("POST /api/agents/air/discuss", () => ({ outcome: "started", session: "s1", name: "agent-air" }));
+  gateway.on("GET /api/sessions/s1", session("starting"));
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, async () => { detail.value = about([talk("agent-air", "s1")]).value; }, "master"));
+  result.open.value = true;
+  result.begin();
+  result.message.value = "bis";
+  await result.tell("air");
+  assert.deepEqual(gateway.to("POST /api/agents/air/discuss")[0]?.body, { text: "bis", files: [], new: true });
+  assert.equal(result.selected.value, "agent-air");
+  await unmount();
+});

@@ -7,7 +7,7 @@ import Rail from "./Rail.vue";
 const agent = (o: Partial<AgentView>): AgentView =>
   ({
     id: "lead", declared_by: ["core", "instance"], name: "Ravel", face: "imagery/ravel.png", personality: "Précis, sobre.", instructions: "",
-    model: "opus", effort: "high", skills: ["tdd", "pr"], allowed_tools: [], disallowed_tools: ["WebFetch"], function: "orchestrator", function_name: "Orchestrateur", error: "", assignments: 2, cost_usd: 0.5,
+    model: "opus", effort: "high", skills: ["tdd", "pr"], allowed_tools: [], disallowed_tools: ["WebFetch"], error: "", assignments: 2, cost_usd: 0.5,
     department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
   }) as AgentView;
 
@@ -26,15 +26,13 @@ test("an agent without a persona or a face says so, and its tools when it restri
   assert.match(find("[data-test=agent-permissions]")!.textContent!, /personne[\s\S]*Read[\s\S]*aucun/);
 });
 
-test("its function and the posts it holds, each where it is, with its weight and its share; without a function, none", async () => {
+test("the posts it holds, each where it is, with its weight and its share; without a post, none", async () => {
   const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "orchestrator", weight: 3, share: 75, requests: "" };
   const { find } = await mount(Rail, { agent: agent({}), face: null, posts: [post] });
-  assert.match(find("[data-test=agent-posts]")!.textContent!, /Orchestrateur[\s\S]*Orchestrateur des tickets[\s\S]*Le ticket 7 · poids 3 · 75 %/);
+  assert.match(find("[data-test=agent-posts]")!.textContent!, /Orchestrateur des tickets[\s\S]*Le ticket 7 · poids 3 · 75 %/);
   assert.doesNotMatch(find("[data-test=agent-posts]")!.textContent!, /orchestrator/);   // the word is not written, the label is
-  const alone = await mount(Rail, { agent: agent({ function: "", function_name: "" }), face: null, posts: [] });
-  assert.match(alone.find("[data-test=agent-posts]")!.textContent!, /Aucune fonction/);
   const idle = await mount(Rail, { agent: agent({}), face: null, posts: [] });
-  assert.match(idle.find("[data-test=agent-posts]")!.textContent!, /Aucun poste ne le prend encore/);
+  assert.match(idle.find("[data-test=agent-posts]")!.textContent!, /Aucun poste : il ne reçoit que des délégations/);
 });
 
 test("its line: its department, whom it reports to and who reports to it, each leading to its page", async () => {

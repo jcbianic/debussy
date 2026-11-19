@@ -30,8 +30,6 @@ id = "review"
 id = "delivered"
 when = [{ decision = "validation" }, { demanded = true }]
 demandable = ["demo", "pr"]
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"
