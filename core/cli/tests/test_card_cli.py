@@ -262,6 +262,19 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
 
 
+def test_a_diagram_too_big_is_refused_with_its_code_and_the_journal_stays(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    world.paused = True
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.paused = False
+    before = cli("card", "show", "--id", "1").output
+    big = tmp_path / "gros.mmd"
+    big.write_text("graph TD\n" + "A-->B\n" * 10_000)
+    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(big))
+    assert r.exit_code == 2 and "DIAGRAM" in r.output and "gros.mmd" in r.output
+    assert cli("card", "show", "--id", "1").output == before
+
+
 def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli):
     world.define("auto", AUTO)
     assert cli("card", "create", "--title", "Un bug", "--board", "auto", "--type", "fix").exit_code == 0

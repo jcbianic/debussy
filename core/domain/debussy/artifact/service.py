@@ -22,6 +22,7 @@ from debussy.artifact.model import (
     Shot,
     checked_url,
     configured,
+    diagram,
     is_image,
     manifest,
     prototype,
@@ -145,6 +146,8 @@ def _ref(owner: str) -> str:
 def _checked(t: ArtifactType, files: Sequence[Path]) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None]], str]:
     """The files of a deposit checked by the form of `t`, each with what its form reads from it (a questionnaire's questions, a
     capture's shot), and the commit captures declare; a mistake is refused. Captures drop their manifest: it is not kept."""
+    for f in files:
+        diagram(f.name, _size(f))
     if t.form == "captures":
         shots, commit = _captures(t, files)
         return [(f, (), s) for f, s in shots.items()], commit  # in the manifest's order: the flow's, not the command line's
@@ -178,6 +181,16 @@ def _captures(t: ArtifactType, files: Sequence[Path]) -> tuple[dict[Path, Shot],
             raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
     ref = {"before": "origin/HEAD", "after": commit[:7]}
     return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, commit
+
+
+def _size(file: Path) -> int:
+    """A file's size in bytes, read without reading the file; a missing file has none, the check that reads it says so."""
+    try:
+        return file.stat().st_size
+    except FileNotFoundError:
+        return 0
+    except OSError as e:
+        raise invalid("FILE", f"{file} : {e.strerror}") from None
 
 
 def _head(file: Path, size: int = 12) -> bytes:

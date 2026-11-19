@@ -157,6 +157,14 @@ def test_a_prototype_is_one_html_page(w):
     assert kind_of(lambda: w.deposit(PAGE, [w.file("p.txt")])) == (Kind.INVALID, "PROTOTYPE")
 
 
+def test_a_diagram_too_big_is_refused_and_nothing_is_kept(w):
+    big = w.file("g.svg", b"<svg/>" + b"x" * 1_000_000)
+    assert kind_of(lambda: w.deposit(NOTES, [w.file("ok.md"), big])) == (Kind.INVALID, "DIAGRAM")
+    assert kind_of(lambda: w.deposit(PAGE, [w.file("p.html"), big])) == (Kind.INVALID, "DIAGRAM")
+    assert w.kept() == [] and w.artifacts.of(OWNER) == {}
+    assert w.deposit(NOTES, [w.file("big.png", b"x" * 2_000_000)]) and w.kept() == ["big.png"]
+
+
 def test_what_fails_in_the_block_drops_the_files_copied_and_writes_no_row(w):
     with pytest.raises(ZeroDivisionError), w.artifacts.prepare(OWNER, NOTES, [w.file("a.md"), w.file("b.md")]) as ready:
         assert len(ready) == 2 and w.kept() == ["a.md", "b.md"]

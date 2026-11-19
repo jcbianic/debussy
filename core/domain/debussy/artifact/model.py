@@ -391,6 +391,19 @@ def prototype(name: str, data: bytes) -> None:
         raise invalid("PROTOTYPE", f"{name} : un prototype est en UTF-8") from None
 
 
+MERMAID_MAX = 50_000  # bytes: a diagram's source, read as text
+SVG_MAX = 1_000_000  # bytes: a diagram drawn, shown as an image
+
+
+def diagram(name: str, size: int) -> None:
+    """A diagram's file is bounded: a Mermaid source (`.mmd`) `MERMAID_MAX` bytes at most, an SVG `SVG_MAX`. Other files have no limit."""
+    low = name.lower()
+    if low.endswith(".mmd") and size > MERMAID_MAX:
+        raise invalid("DIAGRAM", f"{name} : un diagramme Mermaid fait {MERMAID_MAX // 1000} Ko au plus")
+    if low.endswith(".svg") and size > SVG_MAX:
+        raise invalid("DIAGRAM", f"{name} : un SVG fait {SVG_MAX // 1_000_000} Mo au plus")
+
+
 def is_image(head: bytes) -> bool:
     """Whether a file that starts with `head` (twelve bytes) is a PNG, a JPEG, a GIF or a WebP."""
     return head.startswith(_IMAGES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
