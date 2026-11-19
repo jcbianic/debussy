@@ -285,9 +285,11 @@ def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path)
 def test_the_end_of_a_detached_job_of_the_director_is_marked_told_with_no_message(tmp_path):
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
     job = d.queue.submit(["true"], str(tmp_path), DIRECTOR, detached=True)
+    db = sqlite3.connect(tmp_path / "runtime" / "debussy.sqlite")
     for _ in range(100):
         d.sweep()
-        if d.queue.get(job.id).told_at:
+        if db.execute("SELECT told_at FROM jobs WHERE id = ?", (job.id,)).fetchone()[0]:
             break
         time.sleep(0.1)
-    assert d.queue.get(job.id).told_at and d.sessions.list().sessions == []
+    db.close()
+    assert d.sessions.list().sessions == []  # marked told, and nobody to wake

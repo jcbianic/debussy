@@ -187,7 +187,9 @@ def test_detach_queues_one_job_for_the_whole_suite_and_prints_its_id(world, cli,
     assert (r.exit_code, r.output.strip()) == (0, "1")
     (job,) = world.queue.list()
     assert (job.command, job.owner, job.timeout_s) == ("debussy test --board alpha", alpha, 3600)
-    assert job.detached  # its end wakes the session that asked
+    assert (
+        world.ledger.db.execute("SELECT detached FROM jobs WHERE id = ?", (job.id,)).fetchone()[0] == 1
+    )  # its end wakes the session that asked
     assert terminal.ran == []
 
 

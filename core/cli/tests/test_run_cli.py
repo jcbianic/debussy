@@ -39,7 +39,7 @@ def test_detach_asks_the_queue_to_tell_the_owner_when_the_job_ends_and_waiting_d
     cli("run", "--detach", "--", "a")
     world.executor.answers["b"] = ("", 0)
     cli("run", "--", "b")
-    assert [j.detached for j in world.queue.list()] == [True, False]
+    assert [r[0] for r in world.ledger.db.execute("SELECT detached FROM jobs ORDER BY id")] == [1, 0]
 
 
 def test_a_lost_job_says_so_and_exits_1(world, cli):
