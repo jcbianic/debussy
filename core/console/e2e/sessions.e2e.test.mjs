@@ -967,7 +967,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
 });
 
-test("the rail offers no move: the state is changed by the CLI, as an orchestrator does, and the journal says so", async () => {
+test("the rail offers no move: the state is changed by the CLI, as a handler does, and the journal says so", async () => {
   await openFold("Réglages");
   assert.equal(await page.locator("[data-test=card-move]").count(), 0);   // the Director moves no card (ADR 0065)
   assert.equal(debussy("card", "state", "--id", "1", "--to", "on-hold").status, 0);
@@ -1241,7 +1241,7 @@ test("on a wide screen the board's three columns share the whole width beside it
   }
 });
 
-test("a card is put on the board in its first state, and moved by the CLI to a state its board allows, as its orchestrator does", async () => {
+test("a card is put on the board in its first state, and moved by the CLI to a state its board allows, as its handler does", async () => {
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
   await page.click("button:has-text('Poser')");
@@ -1311,7 +1311,7 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
 
-test("a card dragged to another state is not moved: its orchestrator moves it; the card stays", async () => {
+test("a card dragged to another state is not moved: its handler moves it; the card stays", async () => {
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-done]"));
   assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
@@ -1443,7 +1443,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.click("[data-test=card-retype-submit]");
   await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
   await page.locator("[data-test=card-journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
-  assert.equal(debussy("card", "state", "--id", new URL(page.url()).pathname.split("/").at(-1), "--to", "done").status, 0);   // as its orchestrator would
+  assert.equal(debussy("card", "state", "--id", new URL(page.url()).pathname.split("/").at(-1), "--to", "done").status, 0);   // as its handler would
   await page.reload();
   await openFold("Réglages");
   await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
@@ -1550,7 +1550,7 @@ test("an unknown card says so", async () => {
   errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
-// ---- artifacts and decisions (ADR 0019): the orchestrator deposits, the Director decides from the card's page
+// ---- artifacts and decisions (ADR 0019): the handler deposits, the Director decides from the card's page
 
 const LIVRAISON = `[board]
 name = "Livraison"
@@ -1587,7 +1587,7 @@ by = "director"
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 
-test("a card's orchestrator deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
+test("a card's handler deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, {
@@ -1622,11 +1622,11 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
     assert.equal(await ask.evaluate((el) => /^rgb\(/.test(getComputedStyle(el).backgroundColor) || /, 1\)$/.test(getComputedStyle(el).backgroundColor)), true, `${style}: its ground is opaque`);
   }
   await page.evaluate(() => { delete document.documentElement.dataset.style; });
-  // Its Diff tab: the diff is its branch's alone, and this card has none (its orchestrator's edits are no diff): nothing to review.
+  // Its Diff tab: the diff is its branch's alone, and this card has none (its handler's edits are no diff): nothing to review.
   await page.click("[data-test=card-tab-diff]");
   await page.locator("[data-test=card-changes]").getByText("Pas de branche : rien à relire.").waitFor();
   assert.equal(await page.locator("[data-test=card-change]").count(), 0);
-  // Its Échange tab: the conversation with its orchestrator, in the panel, and a message told from it appears in the thread.
+  // Its Échange tab: the conversation with its handler, in the panel, and a message told from it appears in the thread.
   await page.click("[data-test=card-tab-talk]");
   await page.locator("[data-test=thread]").waitFor();
   {   // as on every tab: the tabs stacked in a column, the panel at their right
@@ -1637,9 +1637,9 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
     assert.ok(panel.x >= talk.x + talk.width, "the panel is at the right of the tabs");
   }
   assert.equal(await page.locator("[data-test=card-tell]").count(), 1);   // told here, no longer from the rail
-  await page.fill("[data-test=card-tell]", "Où en es-tu, orchestrateur ?");
-  await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
-  await page.locator("[data-test=chat]", { hasText: "Où en es-tu, orchestrateur ?" }).waitFor();
+  await page.fill("[data-test=card-tell]", "Où en es-tu, handler ?");
+  await page.getByRole("button", { name: "Dire au handler" }).click();
+  await page.locator("[data-test=chat]", { hasText: "Où en es-tu, handler ?" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab.png") });   // for a demo, not a check
   if (process.env.E2E_SHOTS) {   // the tabs fold into a row under 900 px
     await page.setViewportSize({ width: 800, height: 900 });
@@ -1651,7 +1651,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=composer]", { has: page.locator("[data-test=card-tell]") }).dispatchEvent("drop", { dataTransfer: dropped });
   await page.locator("[data-test=chip]", { hasText: "glisse.txt" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-chip.png") });   // for a demo, not a check
-  await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
+  await page.getByRole("button", { name: "Dire au handler" }).click();
   await page.locator("[data-test=file-link]", { hasText: "glisse.txt" }).waitFor();
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
@@ -1686,15 +1686,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
-  assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
-  const early = debussy("card", "state", "--id", String(id), "--to", "delivered");   // as its orchestrator would: its board refuses it
+  assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the handler's turn now
+  const early = debussy("card", "state", "--id", String(id), "--to", "delivered");   // as its handler would: its board refuses it
   assert.equal(early.status, 3);
   assert.match(early.stdout + early.stderr, /Validation/);
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a new demo
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // awaited again, read on the next poll
   await page.click("[data-test=card-option-validation-ok]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
-  assert.equal(debussy("card", "state", "--id", String(id), "--to", "delivered").status, 0);   // its orchestrator moves it
+  assert.equal(debussy("card", "state", "--id", String(id), "--to", "delivered").status, 0);   // its handler moves it
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
   // Its journal told as time (its own tab): a phase per state it went through, the Director's wait among what happened, the friction named.
@@ -1711,7 +1711,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
   await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
-  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["ORCHESTRATEUR", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
+  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["HANDLER", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
   await page.click("[data-test=card-tab-questions]");
   assert.equal(await page.locator("[data-test=card-tab-count-questions]").innerText(), "0/1");   // answered over asked
   await page.click("[data-test=card-answer-tri-a]");   // one click: the last question opens the recap, nothing is sent before it
@@ -1724,12 +1724,12 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
 });
 
-test("a card whose orchestrator ran opens on its talk until it is read, when no verdict has anything to show", async () => {
+test("a card whose handler ran opens on its talk until it is read, when no verdict has anything to show", async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un message à lire", board: "livraison" }),
   });
   const { id } = await r.json();
-  for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).orchestrator?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its orchestrator has run
+  for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).handler?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its handler has run
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator("[data-test=card-tab-talk][aria-selected=true]").waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-unread-talk.png") });   // for a demo, not a check
@@ -1745,7 +1745,7 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   assert.equal(debussy("card", "progress", "--id", String(id), "Je", "lis", "la", "carte.").status, 0);
   await page.goto(`${BASE}/boards/livraison`);
   const tile = boardCard("Une carte qui avance");
-  await tile.locator("[data-test=board-card-message]", { hasText: "Je lis la carte." }).waitFor();   // its orchestrator's last word
+  await tile.locator("[data-test=board-card-message]", { hasText: "Je lis la carte." }).waitFor();   // its handler's last word
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
@@ -1915,7 +1915,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.fill("[data-test=card-note]", "Le bandeau déborde.");   // queued, not sent yet
   await page.click("[data-test=card-validate]");
   assert.equal(await page.locator("[data-test=card-feedback-count]").innerText(), "1 retour en file");
-  await page.click("[data-test=card-feedback-send]");   // one batch, one message to the orchestrator
+  await page.click("[data-test=card-feedback-send]");   // one batch, one message to the handler
   await page.locator("[data-test=card-comments]", { hasText: "Le bandeau déborde." }).waitFor();
   await page.locator("[data-test=card-validated]").waitFor();
   await page.click("[data-test=card-tab-journal]");
@@ -2187,7 +2187,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+Board-master/);
-  await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no orchestrator post
+  await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no handler post
   await page.waitForURL(/view=comparison/);
   await page.getByText("Rien à comparer").waitFor();
   // « Apprendre » (a command too): the Director chooses which assignments the agent RH reads; a learning is born, shown in its view
@@ -2333,7 +2333,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   await page.locator("[data-test=board-line-none]").waitFor();   // the fold is there with no limit and nothing waiting
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
-  // A card holds a place only while its orchestrator works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
+  // A card holds a place only while its handler works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
   // enough to see the place held, then given.
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, brief: "[lent]", board: "capacite" }) }).then((r) => r.json());
   const first = await put("Première");
@@ -2366,7 +2366,7 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   await text("En pause · 0 / 2 actives · 1 en file").waitFor();   // a place is free, but the pause holds the card
   await page.locator("[data-test=board-line] li", { hasText: "Retenue" }).waitFor();
   assert.equal(await page.locator("[data-test=board-line] li .num").innerText(), "n° 1");
-  assert.equal((await gateway(`/cards/${card.id}`).then((r) => r.json())).orchestrator, null);   // no session was started
+  assert.equal((await gateway(`/cards/${card.id}`).then((r) => r.json())).handler, null);   // no session was started
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board-pause-1-paused-card-in-line.png") });   // for a demo, not a check
   await page.click("[data-test=board-capacity-pause]");
   await text("1 / 2 actives").waitFor();   // resumed: the pass starts the card, the capacity is the one before
@@ -2401,7 +2401,7 @@ test("a state's capacity is set from the chip in its column's head: the second c
     '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "atterrissage" }) }).then((r) => r.json());
-  const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0);   // as its orchestrator would
+  const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0);   // as its handler would
   const first = await put("Première carte");
   const second = await put("Seconde carte");
   await move(first.id, "landing");
@@ -2668,7 +2668,7 @@ test("a line of a text artifact is commented from the margin of its page, queued
   assert.equal(await page.locator("[data-test=card-queued]").count(), 0);
   const { journal } = await (await gateway(`/cards/${id}`)).json();
   assert.equal(journal.filter((j) => j.kind === "comment").length, 1);
-  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the orchestrator told runs: leave no run to the next test
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the handler told runs: leave no run to the next test
   await page.keyboard.press("u");
   await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
@@ -2862,7 +2862,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
   assert.match(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
   // « Construction » opens (the framing came after its demand, the prototype is only optional); « À valider » waits for the captures.
-  assert.equal(debussy("card", "state", "--id", id, "--to", "build").status, 0);   // as its orchestrator would
+  assert.equal(debussy("card", "state", "--id", id, "--to", "build").status, 0);   // as its handler would
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "build");
   const held = debussy("card", "state", "--id", id, "--to", "validation");
@@ -3033,7 +3033,7 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   await page.locator("[data-test=card-tell]").waitFor();
   for (let i = 1; i <= 6; i++) {   // a thread longer than the room it has
     await page.fill("[data-test=card-tell]", `Message ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-    await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
+    await page.getByRole("button", { name: "Dire au handler" }).click();
     await page.locator("[data-test=chat]", { hasText: `Message ${i} :` }).waitFor();
   }
   const measure = () => page.evaluate(() => ({
@@ -3102,7 +3102,7 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
 });
 
-// ---- the watch (ADR 0046): a card whose orchestrator stopped without a word is told to a task master. Last, with its agent, which the
+// ---- the watch (ADR 0046): a card whose handler stopped without a word is told to a task master. Last, with its agent, which the
 // Organisation page's count (above) does not expect.
 
 const VEILLE = `[board]
@@ -3119,7 +3119,7 @@ stalled = "1m"
 pool = 2
 `;
 
-test("a card whose orchestrator rested without a word is stalled after the board's threshold, told to its task master, and a progress line lifts it", async () => {
+test("a card whose handler rested without a word is stalled after the board's threshold, told to its task master, and a progress line lifts it", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   writeFileSync(join(instance, "agents", "watcher.toml"), "");
   writeFileSync(join(instance, "boards", "veille.toml"), VEILLE);
@@ -3147,7 +3147,7 @@ test("a card whose orchestrator rested without a word is stalled after the board
   await page.goto(`${BASE}/observability/assignments`);
   await page.locator("[data-test=assignment-row]", { hasText: "task-veille-1" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-3-assignments.png") });
-  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "reprends.").status, 0);   // its orchestrator says why
+  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "reprends.").status, 0);   // its handler says why
   await page.goto(`${BASE}/boards/veille`);
   await tile.waitFor();
   await page.waitForFunction(() => !document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 20_000 });
@@ -3155,10 +3155,10 @@ test("a card whose orchestrator rested without a word is stalled after the board
 });
 
 test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
-  // a card whose orchestrator delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
+  // a card whose handler delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the orchestrator in the line: it may delegate to it
+  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the handler in the line: it may delegate to it
   writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-handler"\ninstructions = "Tu écris."\n');
   const brief = "Livre.\nASSIGN to=writer name=cout-sous brief=Fais la partie.";
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue", board: "livraison", brief }) })).json();
@@ -3185,7 +3185,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   await page.click("[data-test=card-tab-timeline]");
   const split = page.locator("[data-test=card-cost]");
   await split.locator("[data-test=card-cost-total]").waitFor();
-  assert.ok((await page.locator("[data-test=card-cost-parts] [data-test=card-cost-row]").count()) >= 2);   // the orchestrator and the agent it delegated to
+  assert.ok((await page.locator("[data-test=card-cost-parts] [data-test=card-cost-row]").count()) >= 2);   // the handler and the agent it delegated to
   assert.match(await page.locator("[data-test=card-cost-parts]").innerText(), /writer/);
   assert.ok((await page.locator("[data-test=card-cost-models] [data-test=card-cost-row]").count()) >= 1);   // by model
   assert.ok((await page.locator("[data-test=card-cost-phases] [data-test=card-cost-row]").count()) >= 1);   // by phase
