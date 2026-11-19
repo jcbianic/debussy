@@ -155,7 +155,7 @@ def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cl
     world.boards.tell("b", "Et ensuite ?")  # queued while it runs
     world.agent.usage(first.run, used=160_000, window=200_000)
     world.agent.finish(first.run, result="Deux cartes attendent.")
-    world.sessions.sweep(renew=world.debussy.renewal)
+    world.sessions.sweep()
     assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved master-b"
     out = cli("board", "show", "--id", "b").output
     assert "handover master-b : Deux cartes attendent." in out

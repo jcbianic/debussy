@@ -240,9 +240,11 @@ class World:
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
         self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
+        self.terms_of = lambda owner, role: self.assignments.terms(owner, role)  # what the owner says at each launch, a test may say another
         self.sessions = Sessions(
             ledger,
             self.agent,
+            terms=lambda owner, role: self.terms_of(owner, role),
             media=self.folder.parent / "runtime" / "media" / "sessions",
             cap=cap,
             paused=lambda: self.paused,
