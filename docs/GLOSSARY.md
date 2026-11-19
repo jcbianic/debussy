@@ -289,6 +289,22 @@ The order in which sessions that wait for a place are served, as the instance de
 the **kind of post** the agent a session plays holds, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
 _Avoid_: Rank (what a brick above computes from it), preemption
 
+### Ids and names
+
+**Issued id** (*id émis*):
+What Debussy gives a board or an agent at its birth and keeps for ever: six characters in lowercase Crockford base32, the first a letter
+(`k7m2qx`), drawn by the module `ids` and recorded in the registry the moment it is made. Nobody chooses or types a new one; its value
+always comes from an output of Debussy, and the file `boards/<id>.toml` or `agents/<id>.toml` is named by it. It means nothing and never
+changes: only the **name** is renamed. The engine adopts only the files whose id it issued; the format alone proves nothing, as it can be
+imitated by hand (ADR 0071). Cards keep their integer, sessions their uuid, vocabulary its words: those are no issued ids. French: *id émis*.
+_Avoid_: Slug, key (a **party**'s key is another thing), handle, uuid
+
+**Name** (*nom*):
+What a board or an agent is called for the Director to read: a board's `name`, an agent's `[persona] name`. The only thing renamed, shown
+beside the id in every list, deduced from by nothing; two boards may bear the same. The CLI never resolves one to an id. A session's or an
+assignment's name is a different thing: a label, and the address of an assignment, composed but never read back (ADR 0071). French: *nom*.
+_Avoid_: Id, label (a word of the schema's, ADR 0071, D3), title (a card's)
+
 ### Agents
 
 **Agent**:
@@ -310,14 +326,21 @@ its file), taken from the catalogue (ADR 0066). French: *bibliothèque de skills
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
 agent it makes (`hr`, `instance-master`, `instance`, `board-master`, `card-orchestrator`, `stage-master`,
 `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
-not an agent, is no layer of one and has no post: once copied, the agent keeps no link to it, no field and no resolution at loading
-(ADR 0032, 0042, 0067). French: *template d'agent*.
+not an agent, is no layer of one and has no post: once copied, the agent keeps only its word, `template`, as a provenance with no version, and
+no resolution at loading (ADR 0032, 0042, 0067, amended by 0071). French: *template d'agent*.
 _Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint
 
 **Pull** (a template):
 Copy an agent template into `agents/<id>.toml` of the instance: the Director's act, refused if the file exists, never done by `init` or at
 start. From then on the file is the agent's alone; `diff` shows its gap with the template today. French: *tirer*.
 _Avoid_: Install, apply, import
+
+**Template** (an agent file's `template`):
+The word of the **agent template** an agent's file was copied from, written at the top of the file by the pull (`template = "hr"`): its
+provenance, no version, which the agent never receives and which is none of its version. It is how the core finds the agent a post of its own
+defaults to (`board-master`, `instance-master`, `hr`, `instance`, `card-orchestrator`): a reference that is a template's word means the agent
+whose `template` it is, or the generic agent if none is. `function` stays refused (ADR 0071, amending 0067, D4). French: *modèle (`template`)*.
+_Avoid_: Function (refused), role, version
 
 **Generic agent**:
 The agent a post gets when no file declares its id: no instruction, every tool Claude Code has (`hr` included). The instance's
@@ -399,6 +422,13 @@ the one that hears what is said to it; when that session's context reaches the *
 session, a master's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
 it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
 _Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
+
+**Thread** (of an assignment) (*fil*):
+What its owner gave an assignment to hold, written when it is born (`assignments.thread`): `master`, `stage:<state>`, `task:<n>`, `talk`
+or `about:<agent>`. Opaque to everything but Agent's own words (`talk`, `about:`), and what replaces reading an assignment's name to know what
+it is (`master-<id>.2`, `talk-<id>`): a conversation is found by its thread, never by its name. Not the sessions' **thread** (the line of
+work a session belongs to, named freely). French: *fil d'une affectation*.
+_Avoid_: Name, kind, category, topic
 
 **Version** (of an agent):
 What an agent was when an assignment was born: its instructions and its permissions (its skills, the tools it has, the tools it never
@@ -731,8 +761,15 @@ _Avoid_: Own board, main board, default board, home
 A board whose file says only `model = "poste"` (a name, and if it likes a description, an icon, a colour): its whole definition is the core's
 **post model**, the same for every post (three columns: framing, under way, and a last one that holds both end states, *fait* and *sans-suite*, which stay two states), and it has no **master** (`master = false`). Its cards are the **requests** made of a post (the
 Instance Master's, or a Board Master's). The model is not in the file: it evolves with the core, and the file never needs rewriting
-(ADR 0051). French: *board de poste*.
+(ADR 0051). Its id is **issued** like any board's; it says whom it is for by `for`. French: *board de poste*.
 _Avoid_: Inbox, queue, ticket board
+
+**`for`** (a post board's):
+The key of a post board's file that says whom its requests are made to: `"instance"` (the Instance Master) or `"master:<id of the board>"`
+(that board's Board Master). Written by the core alone, invalid in a file that does not take the post model; the address of a request, the
+deletion of a board (which takes the post board that names it) and what is asked of a post are read there, never in the board's id, which is
+neither composed nor prefixed (ADR 0071, amending 0051, D5). French: *`for` (board de poste)*.
+_Avoid_: Owner (a card's, an assignment's), parent, target
 
 **Request** (*requête*):
 The card of a post's board, of its only type `requete`, which has no orchestrator: its title is what is asked of the post, its brief the
