@@ -466,6 +466,7 @@ test("the rail folds as a whole and section by section", async () => {
 
 test("a page opened while a run is live hydrates without error and shows the run going", async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
+  await hydrated();   // a text typed before the page is hydrated is lost: the form starts from empty
   await page.fill("[data-test=message]", "un run un peu long [lent]");
   await page.click("button:has-text('Envoyer')");
   await page.locator(".bubble__typing").waitFor();
@@ -490,6 +491,7 @@ test("an unknown session says so", async () => {
 
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
+  await hydrated();
   await page.fill("[data-test=message]", "encore un [lent]");
   await page.click("button:has-text('Envoyer')");
   await page.click("button:has-text('Arrêter')");
@@ -3474,11 +3476,13 @@ test("on a 560 px window the send button of the session page and of the board ma
   await page.goto(`${BASE}/sessions/demo`);
   const message = page.locator("[data-test=message]");
   await message.waitFor();
+  await hydrated();   // the layout's quota probe is a POST of its mount: it must not fall in the count below
   await converse(message, page.locator("[data-test=chat]"), "Page");
   await failing(message, "Page");
   // The board's master, in its panel.
   await page.goto(`${BASE}/boards/flux`);
   await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
+  await hydrated();
   await page.locator("[data-test=board-master-pill]").click();
   const panel = page.locator("[role=dialog]");
   const talk = panel.locator("[data-test=board-talk]");
