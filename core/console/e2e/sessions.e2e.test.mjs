@@ -3183,7 +3183,7 @@ test("a card whose orchestrator rested without a word is stalled after the board
   // the tile says who keeps it once told (kept_by), and leads to the task master's panel, on Cartes, the card lit
   const keeper = tile.locator("[data-test=board-card-keeper]");
   await keeper.waitFor({ timeout: 20_000 });
-  assert.match(await keeper.innerText(), /gardée par task-veille-1/);
+  assert.match(await keeper.innerText(), /gardée par task-veille-1/i);   // the band sets its text in capitals: innerText reads what is drawn
   await keeper.click();
   await veille.locator("[data-lit]", { hasText: "Une carte qui se tait" }).waitFor();
   await page.keyboard.press("Escape");
