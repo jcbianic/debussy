@@ -326,11 +326,9 @@ class DepartmentView(View):
 
 
 class AgentListing(View):
-    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the line of the agents as a tree and by department, and
-    the posts they hold."""
+    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the agents by department, and the posts they hold."""
 
     agents: list[AgentView]
-    tree: list[Placed] = []  # depth first, each agent under its chief, heads and siblings by id
     departments: list[DepartmentView] = []  # by name, the agents without one last
     posts: list[PostBox] = []  # every post the bricks above give, in their order, each with its agents
 

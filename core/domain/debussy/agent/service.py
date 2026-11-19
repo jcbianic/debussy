@@ -455,7 +455,6 @@ class Assignments:
         known = self._organisation({*(x.entry.role for x in held), *(p.agent for p in posts)})
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
-            tree=[Placed(id=id, depth=n) for id, n in d.tree(known.places)],
             departments=[
                 DepartmentView(department=name, agents=[Placed(id=id, depth=n) for id, n in placed])
                 for name, placed in d.departments(known.places, known.department)

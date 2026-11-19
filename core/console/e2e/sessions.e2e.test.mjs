@@ -2169,13 +2169,10 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.waitForURL(/view=departments/);
   await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
-  await page.keyboard.press("a");   // a command per view, kept in the URL
-  await page.waitForURL(/view=tree/);
-  await page.locator("[data-test=org-preview]").waitFor();
-  await page.keyboard.press("c");
-  await page.waitForURL(/view=constellation/);
-  assert.equal(await page.locator("[data-test=org-star]").count(), 4);   // the core declares no agent: only the files and the agents played
-  await page.keyboard.press("l");
+  await page.goto(`${BASE}/organisation?view=tree`);   // the former view leads to the departments (ADR 0069, D4)
+  await page.waitForURL(/view=departments/);
+  await page.locator("[data-test=org-department]").first().waitFor();
+  await page.keyboard.press("l");   // a command per view, kept in the URL
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
@@ -3237,9 +3234,9 @@ test("the Director converses with an agent from its page: a message and its answ
 
 test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", async () => {
   // air.toml was written by the test above; instance-master's file says nothing about conversing: it does all the same
-  await page.goto(`${BASE}/organisation?view=tree`);
+  await page.goto(`${BASE}/organisation?view=departments`);
   await hydrated();
-  const row = (id) => page.locator("[data-test=org-tree-row]", { has: page.locator(`a[href='/organisation/${id}']`) });
+  const row = (id) => page.locator("[data-test=org-node]", { has: page.locator(`a[href='/organisation/${id}']`) });
   await row("air").waitFor();
   const demo = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `card-23-${name}.png`) });   // for a demo, not a check
   await demo("organisation-arbre");
@@ -3249,7 +3246,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
     await hydrated();
     await demo(`organisation-${view}`);
   }
-  await page.goto(`${BASE}/organisation?view=tree`);
+  await page.goto(`${BASE}/organisation?view=departments`);
   await hydrated();
   await row("air").waitFor();
   assert.equal(await row("air").locator("a.agent-name").getAttribute("href"), "/organisation/air");   // the name keeps leading to the page
@@ -3257,7 +3254,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
   await panel.getByText("Conversation · AIR").waitFor();   // its title, once the agent is read
-  assert.match(page.url(), /\/organisation\?view=tree/);   // on the spot: no navigation
+  assert.match(page.url(), /\/organisation\?view=departments/);   // on the spot: no navigation
   await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis l'arbre").first().waitFor({ timeout: 20000 });

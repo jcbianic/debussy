@@ -835,13 +835,13 @@ def test_a_chief_whose_file_does_not_read_is_still_one_and_an_agent_known_by_its
     assert (faure.reports_to, [r.id for r in scout.reports]) == ("scout", ["faure"])
 
 
-def test_the_listing_draws_the_line_as_a_tree_and_by_department_each_agent_with_its_depth(world):
+def test_the_listing_draws_the_agents_by_department_each_with_its_depth(world):
     declare(world, "ravel", 'department = "Tech"\n')
     declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n')
     declare(world, "faure", 'department = "Produit"\nreports_to = "ravel"\n')
     declare(world, "lili", "")
     listing = world.assignments.agents()
-    assert [(p.id, p.depth) for p in listing.tree] == [("lili", 0), ("ravel", 0), ("faure", 1), ("satie", 1)]
+    assert not hasattr(listing, "tree")
     assert [(g.department, [(p.id, p.depth) for p in g.agents]) for g in listing.departments] == [
         ("Produit", [("faure", 0)]),
         ("Tech", [("ravel", 0), ("satie", 1)]),

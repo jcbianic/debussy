@@ -360,11 +360,6 @@ def _forest(ids: Sequence[str], chief: Mapping[str, str]) -> list[tuple[str, int
     return found
 
 
-def tree(places: Mapping[str, Place]) -> list[tuple[str, int]]:
-    """The line of the agents as a tree (`line`'s places): each agent under its chief, heads and siblings by id, with its depth."""
-    return _forest(list(places), {id: p.reports_to for id, p in places.items()})
-
-
 def departments(places: Mapping[str, Place], department: Mapping[str, str]) -> list[tuple[str, list[tuple[str, int]]]]:
     """The agents by department (the label each bears, `department`), by name, those without one last; each department a tree of its
     own line: an agent whose chief is in another department heads it."""
