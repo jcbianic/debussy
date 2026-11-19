@@ -14,6 +14,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, tagged
 from debussy.kernel.settings import Settings
+from debussy.kernel.views import Former
 
 TOML = """
 [instance]
@@ -269,11 +270,18 @@ def test_the_priority_is_optional_and_orders_nothing_by_default(tmp_path):
 
 
 def test_the_priority_ranks_by_function_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
-    text = TOML + '[priority]\nfunctions = ["board-master", "orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
+    text = TOML + '[priority]\nfunctions = ["board-master", "handler"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
     p = read(define(tmp_path, text)).priority
     assert p.rank("board-master", "b", "") == (0, 1, 1)
-    assert p.rank("orchestrator", "a", "landing") == (1, 0, 0)
+    assert p.rank("handler", "a", "landing") == (1, 0, 0)
     assert p.rank("", "c", "build") == (2, 2, 1)  # an agent without a function comes after those the list names
+
+
+def test_the_former_orchestrator_function_of_the_priority_ranks_as_the_handler_and_is_said(tmp_path):
+    new = read(define(tmp_path / "new", TOML + '[priority]\nfunctions = ["board-master", "handler"]\n'))
+    old = read(define(tmp_path / "old", TOML + '[priority]\nfunctions = ["board-master", "orchestrator"]\n'))
+    assert old.priority == new.priority and old.priority.rank("handler", "", "") == (1, 0, 0)
+    assert new.former == () and old.former == (Former("priority.functions", "handler"),)
 
 
 def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):

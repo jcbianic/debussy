@@ -69,6 +69,7 @@ def show(as_json: Json = False) -> None:
             f"folder {i.folder}",
             f"icon {i.icon or '-'}",
             _shortcuts(chosen_shortcuts(i)),
+            *[f"to migrate: {f.text}" for f in i.former],
         ]
     lines += [f"extension {e.name} {e.state}" + (f" ({e.why})" if e.why else "") for e in a.extensions]
     lines.append(f"state {s.runtime}")

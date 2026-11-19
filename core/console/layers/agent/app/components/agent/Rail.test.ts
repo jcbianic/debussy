@@ -27,10 +27,10 @@ test("an agent without a persona or a face says so, and its tools when it restri
 });
 
 test("the posts it holds, each where it is, with its weight and its share; without a post, none", async () => {
-  const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "orchestrator", weight: 3, share: 75, requests: "" };
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "handler", weight: 3, share: 75, requests: "" };
   const { find } = await mount(Rail, { agent: agent({}), face: null, posts: [post] });
   assert.match(find("[data-test=agent-posts]")!.textContent!, /Orchestrateur des tickets[\s\S]*Le ticket 7 · poids 3 · 75 %/);
-  assert.doesNotMatch(find("[data-test=agent-posts]")!.textContent!, /orchestrator/);   // the word is not written, the label is
+  assert.doesNotMatch(find("[data-test=agent-posts]")!.textContent!, /handler/);   // the word is not written, the label is
   const idle = await mount(Rail, { agent: agent({}), face: null, posts: [] });
   assert.match(idle.find("[data-test=agent-posts]")!.textContent!, /Aucun poste : il ne reçoit que des délégations/);
 });

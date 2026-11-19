@@ -36,7 +36,7 @@ test("the pill says how many conversations wait for the master, and nothing when
   assert.equal(two.find("[data-test=board-master-waiting]")!.textContent, "2 attendent");
 });
 
-const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const ravel = { id: "lead", name: "Ravel", has_face: true, function: "handler" };
 
 test("a persona's face and name replace the word « Master »; the crown, the status and the click stay; its function is not shown", async () => {
   const { find, emitted } = await mount(MasterPill, { board, master, persona: ravel });

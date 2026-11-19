@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from debussy.board.model import DEFAULT_ICON, MASTER_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Watch
+from debussy.kernel.views import Former
 
 
 def state_lines(text: str) -> list[int]:
@@ -99,7 +100,9 @@ class Definition:
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
     legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
-    decided_by: tuple[str, ...] = ()  # where a decision of its file still says `by`, the former form (ADR 0065, D6): to remove
+    former: tuple[
+        Former, ...
+    ] = ()  # where its file still says a former form, read for a version (ADR 0069): `orchestrator`, a decision's `by`
 
     @property
     def default_repository(self) -> str:

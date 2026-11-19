@@ -60,7 +60,7 @@ test("the family's tree is read with the conversation, and again when a run star
 });
 
 test("its conversation carries the persona of the orchestrator's agent", async () => {
-  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
+  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "handler" };
   gateway.on("GET /api/sessions/s1", { ...session("done"), session: { id: "s1", name: "card-42", status: "done", owner: "assignment:4" } });
   gateway.on("GET /api/assignments/assignment%3A4/persona", ravel);
   const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => true));

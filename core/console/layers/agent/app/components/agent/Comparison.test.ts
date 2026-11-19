@@ -7,7 +7,7 @@ import Comparison from "./Comparison.vue";
 const tally = { assignments: 3, finished: 2, outcomes: { success: 1, failure: 1 }, cost_usd: 2, work_s: 900, interventions: 1.5 };
 const compared = (o: Partial<ComparedAgent>): ComparedAgent => ({ agent: "satie", name: "", weight: 1, share: 50, versions: [], ...tally, ...o });
 const post: PostComparison = {
-  scope: "desk:1", scope_name: "Le guichet", post: "Chef du guichet", function: "orchestrator",
+  scope: "desk:1", scope_name: "Le guichet", post: "Chef du guichet", function: "handler",
   agents: [
     compared({ name: "Satie", versions: [{ number: 1, ...tally }] }),
     compared({ agent: "poulenc", assignments: 1, finished: 0, outcomes: {}, cost_usd: 0, work_s: 0, interventions: 0 }),

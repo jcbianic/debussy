@@ -4,7 +4,7 @@ below is the one `prompts` gives the session that writes a board.
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
-carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **orchestrator** it is given,
+carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **handler** it is given,
 the agent that makes it move forward), the **repositories** its cards move forward (one by default: the instance's Product unless it names others), its look
 (an icon and a colour, to tell it apart at a glance), the post of its **master**, the agent it owns that watches over it as a whole, the
 which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023), and its **routines** (ADR 0041), the cards it opens
@@ -55,8 +55,9 @@ whose grammar is this module's:
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
-    orchestrator = "card-orchestrator"  # optional: the Orchestrator's post of this type, the agent each card is given, born with the
-                                        # card (default: none)
+    handler = "card-orchestrator"       # optional: the Handler's post of this type, the agent each card is given, born with the
+                                        # card (default: none). `orchestrator` is its former key, read for one more version and said
+                                        # (`Definition.former`); both at once are refused: keep `handler` (ADR 0069)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
     from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
@@ -167,9 +168,9 @@ board does not declare (a **stray**, after the board was edited or its type chan
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
-An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `orchestrator`) is declared by the instance
+An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `handler`) is declared by the instance
 (`agents/<id>.toml`; the board declares none, ADR 0067), and the kind of the post is the key that declares it: a Board Master, a Stage Master, a
-Task Master or an Orchestrator; checked when the file is checked, edited or adopted, given what the instance declares
+Task Master or a Handler; checked when the file is checked, edited or adopted, given what the instance declares
 (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
@@ -215,6 +216,7 @@ from debussy.board.model import (
     EVERY,
     EVERY_MAX,
     EVERY_UNIT,
+    FORMER_ORCHESTRATOR,
     ICONS,
     LABEL_MAX,
     LATE_MAX,
@@ -255,6 +257,9 @@ from debussy.cycle import (
     Watch,
 )
 from debussy.kernel.errors import invalid
+from debussy.kernel.views import Former
+
+HANDLER_KEY = ORCHESTRATOR  # the key of a card type's post is the word of its function: `handler` (ADR 0069)
 
 
 def derived_id(repository: str) -> str:
@@ -272,7 +277,8 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
     x = _Reader().board(data)
     if agents is not None:
-        posts = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
+        old = {f.place for f in x.former}
+        posts = [("board.master", x.master)] + [(_key_at(i, old), t.orchestrator) for i, t in enumerate(x.cards.types)]
         posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
         posts += [("watch.master", x.watch.master)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
@@ -341,11 +347,17 @@ def describe(text: str, changes: Mapping[str, str]) -> str:
     return "".join(out)
 
 
+def _key_at(i: int, former: set[str]) -> str:
+    """Where the file says the post of the `i`th card type: its `handler`, or the former key it still says (`former`: their places)."""
+    return f"types[{i}].{FORMER_ORCHESTRATOR if f'types[{i}].{FORMER_ORCHESTRATOR}' in former else HANDLER_KEY}"
+
+
 def _places(x: Definition) -> list[tuple[str, int, str]]:
     """Where the file says each post of `x.posts()`, in that order: its table's header, which one of that header (from 0) and its key."""
     found = [("[board]", 0, "master")] if x.master else []
     found += [("[[states]]", i, "master") for i, s in enumerate(x.cards.states) if s.master]
-    found += [("[[types]]", i, "orchestrator") for i, t in enumerate(x.cards.types) if t.orchestrator]
+    old = {f.place for f in x.former}
+    found += [("[[types]]", i, _key_at(i, old).rsplit(".", 1)[1]) for i, t in enumerate(x.cards.types) if t.orchestrator]
     return [*found, ("[watch]", 0, "master")] if x.watch else found
 
 
@@ -487,7 +499,7 @@ class _Reader:
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
         self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
-        self.decided_by: list[str] = []  # where a decision still says `by`, the former form (before ADR 0065): to remove
+        self.former: list[Former] = []  # where the file still says a former form, read for a version (ADR 0069)
 
     def board(self, data: dict[str, Any]) -> Definition:
         for moved in ("artifacts", "decisions", "orchestrator"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
@@ -496,13 +508,13 @@ class _Reader:
                     moved,
                     f"se déclare dans un type de carte : [[types]] puis [[types.{moved}]]"
                     if moved != "orchestrator"
-                    else 'se déclare dans un type de carte : [[types]] puis orchestrator = "<agent>"',
+                    else 'se déclare dans un type de carte : [[types]] puis handler = "<agent>"',
                 )
         if "roles" in data or "agents" in data:  # the agents' former forms, before ADR 0042 and before ADR 0067
             raise self.bad(
                 "agents" if "agents" in data else "roles",
                 "ne se lit plus : un agent s'écrit dans agents/<id>.toml de l'instance ; le texte propre au board est le brief du poste"
-                ' (orchestrator = { agents = "<id>", brief = "…" })',
+                ' (handler = { agents = "<id>", brief = "…" })',
             )
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
@@ -550,7 +562,7 @@ class _Reader:
             model,
             tests,
             bool(former),
-            tuple(self.decided_by),
+            tuple(self.former),
         )
 
     def repository(self, value: Any, at: str) -> str:
@@ -625,7 +637,12 @@ class _Reader:
         return replace(cycle, types=tuple(self.path(t, cycle) for t in types))
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
-        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator", "states", "from"})
+        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, FORMER_ORCHESTRATOR, "states", "from"})
+        if HANDLER_KEY in x and FORMER_ORCHESTRATOR in x:  # both: which is meant? the new key wins, and the file says so (ADR 0069)
+            raise self.bad(
+                at,
+                f"`{HANDLER_KEY}` et `{FORMER_ORCHESTRATOR}` à la fois : {FORMER_ORCHESTRATOR} est l'ancienne clé de {HANDLER_KEY}, garde `{HANDLER_KEY}`",
+            )
         id = self.word(x.get("id"), f"{at}.id")
         self.paths[id] = (x.get("states"), x.get("from", {}), at)
         artifacts = tuple(
@@ -641,7 +658,10 @@ class _Reader:
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
         self.unique([k.id for k in journal], f"{at}.journal")
         self.answering(journal, f"{at}.journal")
-        orchestrator = self.post(x["orchestrator"], f"{at}.orchestrator", ORCHESTRATOR) if "orchestrator" in x else None
+        key = HANDLER_KEY if HANDLER_KEY in x else FORMER_ORCHESTRATOR  # the former key reads as the handler's, and is said
+        if key == FORMER_ORCHESTRATOR and key in x:
+            self.former.append(Former(f"{at}.{key}", HANDLER_KEY))
+        orchestrator = self.post(x[key], f"{at}.{key}", ORCHESTRATOR) if key in x else None
         return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
 
     def path(self, t: CardType, cycle: Cycle) -> CardType:
@@ -780,7 +800,7 @@ class _Reader:
         if "by" in x:  # the former form: a decision is always the Director's now (ADR 0065, D6)
             if x["by"] not in ("", DIRECTOR_ONLY):
                 raise self.bad(f"{at}.by", "une décision est toujours prise par le Directeur : retirez by")
-            self.decided_by.append(f"{at}.by")
+            self.former.append(Former(f"{at}.by"))
         raw = self.tables(x.get("options", []), f"{at}.options")
         options = tuple(self.option(o, f"{at}.options[{i}]") for i, o in enumerate(raw))
         self.unique([o.id for o in options], f"{at}.options")
