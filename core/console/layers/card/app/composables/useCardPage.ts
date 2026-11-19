@@ -10,7 +10,7 @@ export function useCardPage(id: Ref<string>) {
   const waiting = useCardAwaiting(id, () => data.value?.card.board);
   const focus = ref<string | null>(null);
   watch(id, () => { focus.value = null; });
-  const journal = useCardJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
+  const journal = useJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
   const seen = useCardSeen(() => id.value, () => (data.value ? data.value.orchestrator?.runs ?? 0 : undefined), () => talking.value);
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
