@@ -348,12 +348,12 @@ French: *grammaire poussée*.
 _Avoid_: Schema, format (the grammar's file)
 
 **Kind of post**:
-What a post is: Instance Master, Board Master, Stage Master, Task Master or Orchestrator. It is read from the key of the
-board's file (or of `debussy.toml`) that declares the post (`master`, `orchestrator`, a state's `master`, the watch's `master`), never written on
+What a post is: Instance Master, Board Master, Stage Master, Task Master or Handler. It is read from the key of the
+board's file (or of `debussy.toml`) that declares the post (`master`, `handler`, a state's `master`, the watch's `master`), never written on
 an agent: any agent may be named by any post. French: *type de poste*. In the code the word is still `function` (`Post.function`, `function_name`); its
 rename is a follow-up.
 Its words, and what the console shows for each: `instance-master` (Instance Master), `board-master` (Board Master),
-`stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label.
+`stage-master` (Stage Master), `task-master` (Task Master), `handler` (Handler). Each brick that gives a word gives its label.
 _Avoid_: Function (the former word, ADR 0067), type (a card's), role
 
 **Department**:
@@ -363,25 +363,25 @@ _Avoid_: Team, division, board (a board is a line of work, a department a group 
 
 **Post**:
 A kind of post held for a scope by one agent or more, each with its **weight**, and the **brief** of the post: the instance (its Instance Master), a board (its Board
-Master), a state (its Stage Master), a board's watch (its Task Master), a card type (its Orchestrator). Each assignment it gives draws its
+Master), a state (its Stage Master), a board's watch (its Task Master), a card type (its Handler). Each assignment it gives draws its
 agent among them at weighted random; it takes any agent the instance declares. The posts are the organisation of the work: a board's under
 its Board Master's, the Board Masters under the Instance Master's (ADR 0042). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
 **Brief** (a post's):
-The work to do at a post, in the board's words: the text of the post's long form (`orchestrator = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
+The work to do at a post, in the board's words: the text of the post's long form (`handler = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
 _Avoid_: Complement (the former `[agents.<id>]` of a board), guide, instructions (the agent's)
 
 **Recruit**:
-An agent that holds a post of a board (its Board Master, a Stage Master, an Orchestrator, its Task Master), once, with
+An agent that holds a post of a board (its Board Master, a Stage Master, a Handler, its Task Master), once, with
 every post it holds there. Its **head** is the holder of the Board Master's post, the first recruit. A recruit gives no right: the post does. French: *recruté*, *tête*.
 _Avoid_: Assigned, member
 
 **Assignment**:
-An agent given to an owner, played by sessions: a card's orchestrator, a **relief** of a master, a delegation. Every session is an
-assignment's. It works for one owner, given at its birth, and carries nothing from one owner to another: the orchestrators of card 12
+An agent given to an owner, played by sessions: a card's handler, a **relief** of a master, a delegation. Every session is an
+assignment's. It works for one owner, given at its birth, and carries nothing from one owner to another: the handlers of card 12
 and of card 15 may be the same agent, never the same memory. One of its sessions is its **current session** (the newest not archived),
-the one that hears what is said to it; when that session's context reaches the **threshold**, an orchestrator's assignment starts a new
+the one that hears what is said to it; when that session's context reaches the **threshold**, a handler's assignment starts a new
 session, a master's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
 it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
 _Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
@@ -460,11 +460,11 @@ _Avoid_: Gauge (what draws it), health
 ### Cards
 
 **Card**:
-A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its orchestrator may change, and a brief), the **board** it sits on and its
+A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its handler may change, and a brief), the **board** it sits on and its
 **type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
-levels at most), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
+levels at most), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its handler (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
-`card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
+`card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its handler makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
@@ -622,12 +622,12 @@ How a card at an end state finished: a *success* or a *failure*, as its board sa
 _Avoid_: Result, resolution, status
 _Avoid_: Template, kind (a journal line's), category, label
 
-**Orchestrator**:
+**Handler**:
 The assignment a card owns (`card:<id>`) to make it move forward, given by the post its card type declares, to an agent the post names: it delegates the work, deposits the artifacts, asks for the decisions, says the card's progress and moves the card.
 Started when the card is created, if its card type has such a post; each decision taken and each journal line written by another is told
 to it. It is never relieved: at its threshold, the same agent starts a new session (ADR 0042).
-French: *orchestrateur*.
-_Avoid_: Card session, worker, taskmaster
+French: *handler* (kept as is). Its former word, *orchestrator*, is read for one version in a file (ADR 0069).
+_Avoid_: Orchestrator (the former word, ADR 0069), card session, worker, taskmaster
 
 **Progress**:
 A line of a card's journal, of a kind the core fixes, in which whoever works on it, its orchestrator first, says in a few words where
