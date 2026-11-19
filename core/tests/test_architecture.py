@@ -461,7 +461,10 @@ INTERFACE = {
         18,
         0,
     ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
-    "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    "cycle": (
+        42,
+        0,
+    ),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12); + DIRECTOR_WORDS: one definition of what waits for the Director, used by card (card 49)
 }
 
 
