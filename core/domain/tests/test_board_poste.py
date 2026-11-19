@@ -40,16 +40,16 @@ def test_steward_is_false_or_a_post_nothing_else(value):
 
 def test_a_board_without_steward_shows_none_and_refuses_to_be_spoken_to(world):
     b = world.define("seul", ORDINARY.replace('name = "Livraison"', 'name = "Seul"\nsteward = false'))
-    assert b.master is None
-    assert kind_of(lambda: world.boards.tell("seul", "bonjour")) == (Kind.REFUSED, "NO_MASTER")
-    assert kind_of(lambda: world.boards.ask_type("seul", NewType(id="analyse"))) == (Kind.REFUSED, "NO_MASTER")
-    assert world.boards.get("seul").master is None and world.boards.get("seul").conversations == []
+    assert b.steward is None
+    assert kind_of(lambda: world.boards.tell("seul", "bonjour")) == (Kind.REFUSED, "NO_STEWARD")
+    assert kind_of(lambda: world.boards.ask_type("seul", NewType(id="analyse"))) == (Kind.REFUSED, "NO_STEWARD")
+    assert world.boards.get("seul").steward is None and world.boards.get("seul").conversations == []
     assert [p for p in world.boards.posts() if p.scope == "board:seul"] == []
 
 
 def test_a_board_with_a_steward_still_has_it_in_its_view_and_its_posts(world):
     b = world.define("livraison", ORDINARY)
-    assert b.master is not None and b.master.function == "board-steward"
+    assert b.steward is not None and b.steward.function == "board-steward"
     assert [p.post for p in world.boards.posts() if p.scope == "board:livraison"] == ["Board Steward"]
 
 
@@ -129,8 +129,8 @@ def test_the_ids_of_the_posts_boards_are_the_core_s_alone():
 
 def test_a_board_that_takes_the_model_is_a_board_whose_steward_nobody_speaks_to(world):
     b = world.define("poste-instance", poste.stub("Requêtes de l'Instance Steward"))
-    assert b.master is None and [s.id for s in b.states] == ["cadrage", "en-cours", "fait", "sans-suite"]
-    assert kind_of(lambda: world.boards.tell("poste-instance", "bonjour")) == (Kind.REFUSED, "NO_MASTER")
+    assert b.steward is None and [s.id for s in b.states] == ["cadrage", "en-cours", "fait", "sans-suite"]
+    assert kind_of(lambda: world.boards.tell("poste-instance", "bonjour")) == (Kind.REFUSED, "NO_STEWARD")
 
 
 # ---- the boards of the posts, written by the pass (ADR 0051, D5)

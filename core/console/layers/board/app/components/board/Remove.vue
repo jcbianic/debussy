@@ -19,7 +19,7 @@ const submit = () => { if (ready.value) emit("confirm"); };
       <form class="form-stack" @submit.prevent="submit">
         <p data-test="board-remove-says">
           Supprimer <strong>{{ board.name }}</strong> emporte <template v-if="removal">{{ boardRemovalText(removal) }}</template><template v-else>ses cartes</template>,
-          avec journaux, dépôts et fichiers, puis le fichier du board et les requêtes de son Board Master. Ses sessions sont archivées. Cela ne se défait pas.
+          avec journaux, dépôts et fichiers, puis le fichier du board et les requêtes de son Board Steward. Ses sessions sont archivées. Cela ne se défait pas.
         </p>
         <UFormField :label="`Tapez le nom du board pour confirmer : ${board.name}`">
           <UInput v-model="typed" class="field-wide" autocomplete="off" autofocus data-test="board-remove-name" />

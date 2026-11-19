@@ -192,13 +192,13 @@ class WatchView(View):
     """The board's watch (ADR 0046): the post of its task stewards, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
     card must have stood still, unexplained, to be told to one."""
 
-    master: PostView
+    steward: PostView
     pool: int
     stalled: int
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(master=PostView.of(w.steward), pool=w.pool, stalled=w.stalled)
+        return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled)
 
 
 class IssueGroupView(View):
@@ -291,7 +291,7 @@ class BoardView(View):
     issues: list[
         IssueGroupView
     ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
-    master: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
+    steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
@@ -387,7 +387,7 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
-            master=PostView.of(x.steward) if x.steward else None,
+            steward=PostView.of(x.steward) if x.steward else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
             presets=[PresetView.of(p) for p in x.presets],
@@ -513,7 +513,7 @@ class BoardDetail(View):
     board: BoardView
     definition: str
     clones: list[CloneView]  # one per repository, the default one first
-    master: SessionView | None = None  # the current session of its newest conversation not archived
+    steward: SessionView | None = None  # the current session of its newest conversation not archived
     conversations: list[AssignmentView] = []  # its steward's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []

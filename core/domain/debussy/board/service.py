@@ -336,7 +336,7 @@ class Boards:
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         if x is not None and x.steward is None:
-            raise refused("NO_MASTER", f"le board {b.id} n'a pas de steward (steward = false dans son fichier) : personne à qui parler")
+            raise refused("NO_STEWARD", f"le board {b.id} n'a pas de steward (steward = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
         brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
@@ -801,7 +801,7 @@ class Boards:
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
-            master=(a.current if (a := live_conversation(talks)) else None),
+            steward=(a.current if (a := live_conversation(talks)) else None),
             conversations=talks,
             sessions=owned.sessions,
             journal=[BoardLineView.of(line, names) for line in journal],

@@ -81,7 +81,7 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_
     assert [b.id for b in listed.boards if not b.model] == ["flux"] and listed.pending == []
     d = world.boards.get("flux")
     assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
-    assert [x.name for x in d.sessions] == ["steward-flux"] and d.master is not None and d.master.name == "steward-flux"
+    assert [x.name for x in d.sessions] == ["steward-flux"] and d.steward is not None and d.steward.name == "steward-flux"
     assert world.boards.tell("flux", "Et maintenant ?").name == "steward-flux"  # the conversation that wrote the file goes on
 
 
@@ -388,7 +388,7 @@ def test_the_first_message_to_the_steward_makes_it_born_an_agent_of_the_board_it
         "`debussy board show --id b`" in prompt and "debussy card" not in prompt and "board note" not in prompt
     )  # data and a pointer, no consigne (ADR 0017, A12)
     d = world.boards.get("b")
-    assert d.master is not None and d.master.name == "steward-b" and [x.name for x in d.sessions] == ["steward-b"]
+    assert d.steward is not None and d.steward.name == "steward-b" and [x.name for x in d.sessions] == ["steward-b"]
 
 
 def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_and_its_post_brief_is_told_first(world):
@@ -403,7 +403,7 @@ def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_an
         args.index("--append-system-prompt") + 1
     ] == "Tu t'appelles Ravel.\n\nTu diriges."
     assert s.messages[0].body.startswith("Regarde les cartes.\n\n## Le board")
-    assert world.boards.get("b").master.id == s.session.id and world.boards.tell("b", "Et ensuite ?").session == s.session.id
+    assert world.boards.get("b").steward.id == s.session.id and world.boards.tell("b", "Et ensuite ?").session == s.session.id
 
 
 def test_each_conversation_of_the_steward_draws_its_agent_from_the_boards_post(world):
@@ -418,7 +418,7 @@ def test_each_conversation_of_the_steward_draws_its_agent_from_the_boards_post(w
         ("steward-b.2", "ravel"),
         ("steward-b", "messiaen"),
     ]
-    assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.master.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
+    assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.steward.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
 
 
 def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_share(world):
@@ -485,7 +485,7 @@ def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_no
     second = world.boards.tell("b", "deux", new=True)
     assert (second.outcome, second.name) == ("started", "steward-b.2")
     d = world.boards.get("b")
-    assert [c.name for c in d.conversations] == ["steward-b.2", "steward-b"] and d.master is not None and d.master.name == "steward-b.2"
+    assert [c.name for c in d.conversations] == ["steward-b.2", "steward-b"] and d.steward is not None and d.steward.name == "steward-b.2"
     assert world.boards.tell("b", "trois").name == "steward-b.2"
     assert world.boards.tell("b", "quatre", conversation="steward-b").name == "steward-b"
     assert world.assignments.get("steward-b.2").assignment.role == world.assignments.get("steward-b").assignment.role
@@ -499,12 +499,12 @@ def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_messag
     d = world.boards.get("b")
     assert (
         [(c.name, c.archived) for c in d.conversations] == [("steward-b.2", True), ("steward-b", False)]
-        and d.master is not None
-        and d.master.name == "steward-b"
+        and d.steward is not None
+        and d.steward.name == "steward-b"
     )
     assert world.boards.tell("b", "trois").name == "steward-b"
     world.sessions.archive("steward-b")
-    assert world.boards.get("b").master is None
+    assert world.boards.get("b").steward is None
     born = world.boards.tell("b", "quatre")
     assert (born.outcome, born.name) == ("started", "steward-b")  # its name freed by archiving
     assert [c.archived for c in world.boards.get("b").conversations] == [False, True, True]
@@ -539,7 +539,7 @@ def test_a_session_named_like_the_steward_but_not_the_boards_does_not_block_it(w
     told = world.boards.tell("b", "Bonjour")
     assert told.outcome == "started" and told.name != "steward-b"  # the brick named it: the name was taken
     d = world.boards.get("b")
-    assert d.master is not None and d.master.name == told.name and world.assignments.get(d.master.owner).assignment.owner == "board:b"
+    assert d.steward is not None and d.steward.name == told.name and world.assignments.get(d.steward.owner).assignment.owner == "board:b"
     assert [m.body for m in world.sessions.get("steward-b").messages] == ["x"]  # the squatter was not told
     assert world.sessions.get(squatter.session).session.owner == "director"
 
@@ -1692,7 +1692,7 @@ def test_a_steward_past_its_threshold_is_relieved_its_handover_in_the_board_s_jo
 
     talks = world.boards.get("b").conversations
     assert [(a.name, a.role, a.archived) for a in talks] == [("steward-b", "messiaen", False), ("steward-b", "ravel", True)]
-    assert world.boards.get("b").master.id == second.session != first.session
+    assert world.boards.get("b").steward.id == second.session != first.session
     handover = [x for x in world.boards.get("b").journal if x.kind == "handover"]
     assert [(x.actor, x.text) for x in handover] == [(first.session, "steward-b : Deux cartes attendent le Directeur.")]
     prompt = world.agent.launches[-1][0].prompt
@@ -1721,7 +1721,7 @@ def test_what_waited_on_a_full_steward_is_handed_to_its_relief_by_the_pass(world
     world.debussy.sweep()
 
     d = world.boards.get("b")
-    assert d.master.id != first.session and [a.archived for a in d.conversations] == [False, True]
+    assert d.steward.id != first.session and [a.archived for a in d.conversations] == [False, True]
     assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
     assert [x.text for x in d.journal if x.kind == "handover"] == ["steward-b : Fait."]
 

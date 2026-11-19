@@ -80,26 +80,26 @@ def test_a_card_moved_by_its_handler_is_read_on_its_board_and_the_director_has_n
 
 def test_the_master_has_conversations_told_by_name_or_a_new_one(client, world):
     world.define("b", FLOW)
-    client.post("/boards/b/master", json={"text": "un"})
-    new = client.post("/boards/b/master", json={"text": "deux", "new": True}).json()
+    client.post("/boards/b/steward", json={"text": "un"})
+    new = client.post("/boards/b/steward", json={"text": "deux", "new": True}).json()
     assert new["name"] == "steward-b.2"
     d = client.get("/boards/b").json()
-    assert [c["name"] for c in d["conversations"]] == ["steward-b.2", "steward-b"] and d["master"]["name"] == "steward-b.2"
-    assert client.post("/boards/b/master", json={"text": "x", "conversation": "steward-b"}).json()["name"] == "steward-b"
-    assert client.post("/boards/b/master", json={"text": "x", "conversation": "zz"}).status_code == 404
+    assert [c["name"] for c in d["conversations"]] == ["steward-b.2", "steward-b"] and d["steward"]["name"] == "steward-b.2"
+    assert client.post("/boards/b/steward", json={"text": "x", "conversation": "steward-b"}).json()["name"] == "steward-b"
+    assert client.post("/boards/b/steward", json={"text": "x", "conversation": "zz"}).status_code == 404
 
 
 def test_the_master_is_told_through_its_board_as_the_director(client, world):
     world.define("b", FLOW)
-    told = client.post("/boards/b/master", json={"text": "Où en est-on ?"}).json()
+    told = client.post("/boards/b/steward", json={"text": "Où en est-on ?"}).json()
     assert (told["outcome"], told["name"]) == ("started", "steward-b")
     assert world.sessions.get("steward-b").messages[0].sender == "director"
-    assert client.get("/boards/b").json()["master"]["name"] == "steward-b"
+    assert client.get("/boards/b").json()["steward"]["name"] == "steward-b"
 
 
 def test_the_journal_is_read_with_the_board_and_the_director_writes_no_note_in_it(client, world):
     world.define("b", FLOW)
-    client.post("/boards/b/master", json={"text": "Où en est-on ?"})
+    client.post("/boards/b/steward", json={"text": "Où en est-on ?"})
     journal = client.get("/boards/b").json()["journal"]
     assert [(x["kind"], x["text"]) for x in journal] == [("created", "Flux"), ("told", "Où en est-on ?")]
     assert client.post("/boards/b/journal", json={"text": "Vu."}).status_code == 404  # no such route: his lines are his acts' (ADR 0065)
@@ -162,13 +162,13 @@ def test_a_group_carries_its_repository(client, world):
 def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     world.define("b", FLOW)
     assert client.get("/boards/absent").status_code == 404 and client.get("/boards/absent/file").status_code == 404
-    assert client.post("/boards/absent/master", json={"text": "x"}).status_code == 404
+    assert client.post("/boards/absent/steward", json={"text": "x"}).status_code == 404
     assert client.put("/boards/z/clone", json={}).status_code == 404 and client.get("/cards/board/absent").status_code == 404
     assert client.post("/boards", json={"id": "Pas Un Id"}).status_code == 422
     bad = client.put("/boards/b/definition", json={"text": "[board]\nname = 'x'\n"})
     assert bad.status_code == 422 and bad.json()["code"] == "DEFINITION" and bad.json()["detail"]
     assert client.put("/boards/b/clone", json={"path": "relatif"}).status_code == 422
-    assert client.post("/boards/b/master", json={"text": "  "}).json()["code"] == "TEXT"
+    assert client.post("/boards/b/steward", json={"text": "  "}).json()["code"] == "TEXT"
     exists = client.post("/boards", json={"id": "b"})
     assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
     world.outdate("b", FLOW + '[[artifacts]]\nid = "diff"\n')
@@ -329,3 +329,8 @@ def test_the_recruitable_are_listed_and_recruiting_edits_the_board_file(client, 
     assert client.post("/boards/livraison/recruits", json={"agent": "ghost"}).status_code == 404
     assert client.post("/boards/livraison/recruits", json={"agent": ""}).status_code == 422
     assert client.get("/boards/absent/recruitable").status_code == 404
+
+
+def test_the_former_master_route_no_longer_answers(client, world):
+    world.define("b", FLOW)
+    assert client.post("/boards/b/master", json={"text": "x"}).status_code in (404, 405)

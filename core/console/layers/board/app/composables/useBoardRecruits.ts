@@ -48,9 +48,9 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const title = computed(() => `Conversation · ${detail.value?.agent.name || agent.value}`);
 
   const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
-  const read = usePolledRead(() => `board-recruit-talk-${id.value}`, () => (id.value ? api.master(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value });
+  const read = usePolledRead(() => `board-recruit-talk-${id.value}`, () => (id.value ? api.steward(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value });
   const live = computed(() => !!read.data.value && isOngoing(read.data.value.session.status));
-  const traced = usePolledRead(() => `board-recruit-trace-${id.value}`, () => (id.value ? api.masterTrace(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value && live.value });
+  const traced = usePolledRead(() => `board-recruit-trace-${id.value}`, () => (id.value ? api.stewardTrace(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value && live.value });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more, and when the first read
   // finds the runs already over (under load, one may end between two reads: nothing is « live » then for the trace to follow).
   const runs = computed(() => read.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");

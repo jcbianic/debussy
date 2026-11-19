@@ -158,7 +158,7 @@ def board_text(b: BoardView) -> str:
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
-        agents = ", ".join(h.agent for h in b.watch.master.agents)
+        agents = ", ".join(h.agent for h in b.watch.steward.agents)
         lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
@@ -287,10 +287,10 @@ def show(
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), *(clone_text(c, len(d.clones) > 1) for c in d.clones)]
-        if d.board.master is None:
+        if d.board.steward is None:
             lines.append("steward: no steward (steward = false)")
         else:
-            lines.append(f"steward {d.master.name} {d.master.status}" if d.master else "steward: none yet (debussy board tell)")
+            lines.append(f"steward {d.steward.name} {d.steward.status}" if d.steward else "steward: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         if recruits := boards.recruits(d.board.id):

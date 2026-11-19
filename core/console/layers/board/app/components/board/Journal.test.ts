@@ -8,12 +8,12 @@ const line = (id: number, kind: BoardLine["kind"], text: string, actor_name = "d
   ({ id, at: "2026-11-09T10:00:00Z", actor: actor_name, actor_name, kind, text });
 
 test("a board's journal draws its lines in order, each signed by who wrote it, and offers no note to write", async () => {
-  const journal = [line(1, "created", "Flux", "engine:sweep"), line(2, "told", "Où en est-on ?"), line(3, "note", "Deux cartes\nattendent.", "master-flux")];
+  const journal = [line(1, "created", "Flux", "engine:sweep"), line(2, "told", "Où en est-on ?"), line(3, "note", "Deux cartes\nattendent.", "steward-flux")];
   const { find, findAll } = await mount(Journal, { journal });
   const lines = findAll("[data-test=board-line]");
   assert.deepEqual(lines.map((l) => l.getAttribute("data-kind")), ["created", "told", "note"]);
   assert.equal(lines[0]!.querySelector("p")!.textContent, "engine:sweep a enregistré le board « Flux »");
-  assert.equal(lines[2]!.querySelector("p")!.textContent, "master-flux a noté : Deux cartes\nattendent.");
+  assert.equal(lines[2]!.querySelector("p")!.textContent, "steward-flux a noté : Deux cartes\nattendent.");
   assert.equal(find("[data-test=board-journal] form"), null);  // the Director's lines are his acts' (ADR 0065)
 });
 

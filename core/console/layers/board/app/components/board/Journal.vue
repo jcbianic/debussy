@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A board's journal, oldest first: when, who signed it, what happened (the board registered, a definition adopted, a message to its
-// master, a note of its master). It only grows; the Director writes nothing in it himself: his lines are what his acts leave (ADR 0065).
+// steward, a note of its steward). It only grows; the Director writes nothing in it himself: his lines are what his acts leave (ADR 0065).
 import type { BoardLine } from "../../utils/boards";
 
 defineProps<{ journal: BoardLine[] }>();

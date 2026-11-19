@@ -1,5 +1,5 @@
 // The gateway's relay for the Board brick: a function per route, no rule. The shapes are in utils/boards.ts. A board's cards go
-// through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
+// through the card's routes (/cards), its steward's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardRecruit, BoardRecruitable, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
@@ -17,7 +17,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   removal: (id: string) => gateway<BoardRemoval>(`${at(id)}/removal`),
   /** The board deleted, with its cards, file and rows; answers what went. Not undone. */
   remove: (id: string) => gateway<BoardRemoval>(at(id), { method: "DELETE" }),
-  /** A board initiated: its Board Master is born in the instance's repository and writes its file. */
+  /** A board initiated: its Board Steward is born in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
   /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */
   check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),
@@ -25,16 +25,16 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** Its name, description, icon or colour changed alone, in its file (what is not given stays). */
   describe: (id: string, body: Schemas["Describe"]) => gateway<BoardView>(at(id), { method: "PATCH", body }),
-  /** A message to the board's master, in the conversation `talk` names, a new one, or by default the newest not archived. */
-  tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, files, ...talk } }),
-  /** A conversation with the master archived, by its session's id (the Session brick's route): its name is free. */
-  archiveMaster: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
-  /** A card type asked of the board: its master is told to write it in the board's file. */
+  /** A message to the board's steward, in the conversation `talk` names, a new one, or by default the newest not archived. */
+  tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/steward`, { method: "POST", body: { text, files, ...talk } }),
+  /** A conversation with the steward archived, by its session's id (the Session brick's route): its name is free. */
+  archiveSteward: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
+  /** A card type asked of the board: its steward is told to write it in the board's file. */
   askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
-  /** The board's master, by its session's id: its runs and its messages (light, read again while its panel is open). */
-  master: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
+  /** The board's steward, by its session's id: its runs and its messages (light, read again while its panel is open). */
+  steward: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
-  masterTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
+  stewardTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
   /** The agents that hold a post of the board, its head first: their files are read, so it is read once, never polled. */
   recruits: (id: string) => gateway<BoardRecruit[]>(`${at(id)}/recruits`),
   /** The agents the board could recruit, each with the posts of its function: read when the Director opens the list. */

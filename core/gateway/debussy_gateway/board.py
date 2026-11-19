@@ -2,10 +2,10 @@
 
 GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
                                      files that are no board
-POST   /boards                       {id, name?, brief?, repository?, clone?}  a board initiated (201): its Board Master is born in
+POST   /boards                       {id, name?, brief?, repository?, clone?}  a board initiated (201): its Board Steward is born in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
 GET    /boards/{id}                  one board: its active definition (its `repositories`, one by default; `migration`, what to write
-                                     when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its
+                                     when its file says the former `[board] repository`), its clone, its steward and the sessions it owns, its
                                      journal (no file: the console polls it); `problem` says why its active definition no longer
                                      reads
 GET    /boards/{id}/removal          what goes with it if it is deleted: its cards, archived ones too (the console reads it when
@@ -19,7 +19,7 @@ GET    /boards/{id}/workflow         its states, whence each is entered, what it
 GET    /boards/{id}/card-type?type=  one card type in words (the first when `type` is empty; 404 TYPE), likewise
 PATCH  /boards/{id}            {name?, description?, icon?, color?}  its name, description, icon or colour changed alone in its file
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
-POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
+POST   /boards/{id}/steward          {text, conversation?, new?}  a message to its Board Steward, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
@@ -30,7 +30,7 @@ PUT    /boards/{id}/capacity        {value}  how many of its cards may work at o
 GET    /boards/{id}/queue-share     how many of its jobs the queue lets run at once (0: none, only the instance's cap holds them), the ledger's
 PUT    /boards/{id}/queue-share     {value}  that share set (0 to 99, else 422; the Director's)
 GET    /boards/{id}/test            the steps `debussy test` runs for its cards (`[[test]]` in its file), in order, from its active definition alone
-POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
+POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its steward, who writes it in its file; 409 EXISTS
 PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0054; 404 PRESET), the ledger's; answers the board
 PUT    /boards/{id}/clone            {path, repository?}  the path of the clone of its repository (its id; none: the default one) on this
                                      machine, absolute ("": in the runtime); 422 for a repository it does not have
@@ -161,8 +161,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def describe_board(id: str, body: Describe) -> BoardView:
         return bricks().boards.describe(id, body, DIRECTOR)
 
-    @r.post("/{id}/master", response_model=Told)
-    def tell_master(id: str, body: Say) -> Told:
+    @r.post("/{id}/steward", response_model=Told)
+    def tell_steward(id: str, body: Say) -> Told:
         return bricks().boards.tell(
             id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
         )

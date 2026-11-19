@@ -567,7 +567,7 @@ def test_a_board_without_steward_says_so_and_refuses_what_is_told_to_it(world, c
     world.define("seul", '[board]\nname = "Seul"\nsteward = false\n[[states]]\nid = "todo"\n')
     assert "steward: no steward" in cli("board", "show", "--id", "seul").output
     r = cli("board", "tell", "--id", "seul", "bonjour")
-    assert r.exit_code == 3 and "NO_MASTER" in r.output
+    assert r.exit_code == 3 and "NO_STEWARD" in r.output
     assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
 
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The master at the head of a board's rail: its session and its status (its persona above, when an agent plays it), then its most recent conversations that are not archived, each
+// The steward at the head of a board's rail: its session and its status (its persona above, when an agent plays it), then its most recent conversations that are not archived, each
 // of which asks to be shown (the page opens the panel on it), and « Nouvelle conversation ». What is told to it is told in the panel alone.
 // Presenter: the page opens the panel.
 import type { BoardDetail } from "../../utils/boards";
@@ -11,18 +11,18 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
 </script>
 
 <template>
-  <BaseFold v-if="detail.board.master" title="Master" icon="i-lucide-crown">
-    <BasePersona v-if="detail.master && persona" :persona="persona">
-      <p class="board-master" data-test="board-master">
-        <SessionLink :session="detail.master" />
-        <BasePill>{{ detail.master.status }}</BasePill>
+  <BaseFold v-if="detail.board.steward" title="Steward" icon="i-lucide-crown">
+    <BasePersona v-if="detail.steward && persona" :persona="persona">
+      <p class="board-steward" data-test="board-steward">
+        <SessionLink :session="detail.steward" />
+        <BasePill>{{ detail.steward.status }}</BasePill>
       </p>
     </BasePersona>
-    <p v-else-if="detail.master" class="board-master" data-test="board-master">
-      <SessionLink :session="detail.master" />
-      <BasePill>{{ detail.master.status }}</BasePill>
+    <p v-else-if="detail.steward" class="board-steward" data-test="board-steward">
+      <SessionLink :session="detail.steward" />
+      <BasePill>{{ detail.steward.status }}</BasePill>
     </p>
-    <p v-else class="board-none">Pas encore de master : le premier message le fait naître, une affectation du board (owner <code>board:{{ detail.board.id }}</code>).</p>
+    <p v-else class="board-none">Pas encore de Steward : le premier message le fait naître, une affectation du board (owner <code>board:{{ detail.board.id }}</code>).</p>
     <ul v-if="recent.length" class="board-conversations" data-test="board-conversations">
       <li v-for="c in recent" :key="c.name">
         <button type="button" class="board-conversation" data-test="board-conversation" @click="$emit('pick', c.name)">

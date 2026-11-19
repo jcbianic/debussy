@@ -84,11 +84,11 @@ test("a run that ended before the conversation was first read still has its trac
   await unmount();
 });
 
-const option = (agent: string, posts: string[]) => ({ agent, agent_name: agent.toUpperCase(), function: "stage-master", function_name: "Stage Master", posts, has_face: false });
+const option = (agent: string, posts: string[]) => ({ agent, agent_name: agent.toUpperCase(), function: "stage-steward", function_name: "Stage Steward", posts, has_face: false });
 
 test("the + reads the agents the board could recruit; one that fits a single post is recruited at once and the recruits are read again", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
-  gateway.on("GET /api/boards/flux/recruitable", [option("farrenc", ["Stage Master"])]);
+  gateway.on("GET /api/boards/flux/recruitable", [option("farrenc", ["Stage Steward"])]);
   gateway.on("POST /api/boards/flux/recruits", { id: "flux" });
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   await result.ready;
@@ -97,7 +97,7 @@ test("the + reads the agents the board could recruit; one that fits a single pos
   assert.deepEqual(result.options.value.map((o) => o.agent), ["farrenc"]);
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), recruit("farrenc")]);
   await result.choose(result.options.value[0]!);
-  assert.deepEqual(gateway.to("POST /api/boards/flux/recruits")[0]!.body, { agent: "farrenc", post: "Stage Master" });
+  assert.deepEqual(gateway.to("POST /api/boards/flux/recruits")[0]!.body, { agent: "farrenc", post: "Stage Steward" });
   assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel", "farrenc"]);
   assert.equal(result.adding.value, false);
   assert.equal(result.added.value, "farrenc");
