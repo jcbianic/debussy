@@ -1,9 +1,12 @@
 """The recruits of a board (card 75): the agents that hold its posts, each once, with every post it holds, the Board Master first.
 Read from its active definition and from the agents' files, through `Boards.recruits`."""
 
+import difflib
+from pathlib import Path
+
 import pytest
 
-from debussy.board import NewBoard, NewRecruit
+from debussy.board import NewBoard, NewRecruit, grammar
 from debussy.kernel.errors import DomainError, Kind
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
@@ -170,3 +173,44 @@ def test_a_refused_recruitment_changes_nothing(world):
             world.boards.recruit("b", req)
         assert e.value.kind is kind
     assert file_of(world) == before
+
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.mark.parametrize("fixture", ["board_with_briefs_long.toml", "board_with_briefs_short.toml"])
+@pytest.mark.parametrize("which", ["master", "orchestrator"])
+def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(fixture, which):
+    def post_of(d):
+        post = d.master if which == "master" else d.cards.types[0].orchestrator
+        assert post is not None
+        return post
+
+    text = (FIXTURES / fixture).read_text()
+    x = grammar.parse(text)
+    n = next(i for i, (_, p) in enumerate(x.posts()) if p is post_of(x))
+    after = grammar.recruit(text, x, n, "chopin")
+    changed = [d for d in difflib.ndiff(text.splitlines(), after.splitlines()) if d[0] in "+-"]
+    assert len(changed) == 2 and changed[0].startswith("- ") and changed[1].startswith("+ ")
+    assert "agents" in changed[0]
+    old = post_of(x).agents[0][0]
+    assert changed[1][2:] == changed[0][2:].replace(f'agents = "{old}"', f'agents = ["{old}", "chopin"]')
+    after_post = post_of(grammar.parse(after))
+    assert after_post.brief == post_of(x).brief
+    assert [a for a, _ in after_post.agents][-1] == "chopin"
+
+
+@pytest.mark.parametrize(
+    ("said", "grown"),
+    [
+        ('"a"', '["a", "chopin"]'),
+        ('["a", "b"]', '["a", "b", "chopin"]'),
+        ("{ a = 2 }", "{ a = 2, chopin = 1 }"),
+    ],
+)
+def test_a_long_form_keeps_its_brief_whatever_the_order_of_its_keys_and_the_form_of_its_agents(said, grown):
+    brief = 'brief = """\nagents = "z" # [{ }]\n  texte\n"""'
+    for table in (f"{{ agents = {said}, {brief} }}", f"{{ {brief}, agents = {said} }}"):
+        text = f'[board]\nname = "N"\nmaster = {table}\n[[states]]\nid = "todo"\n'
+        after = grammar.recruit(text, grammar.parse(text), 0, "chopin")
+        assert after == text.replace(f"agents = {said}", f"agents = {grown}")

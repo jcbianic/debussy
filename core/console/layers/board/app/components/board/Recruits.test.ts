@@ -19,7 +19,13 @@ test("the rail lists every recruit with its posts, the head crowned, its count i
   assert.equal(rows[0]!.querySelector("[data-test=board-recruit-duty]"), null);
   assert.ok(rows[1]!.querySelector("[data-test=board-recruit-duty]"));
   assert.equal(find(".fold__head b")!.textContent, "2");   // the gutter's count
-  assert.equal((await mount(Recruits, { recruits: [], head: undefined })).find("[data-test=board-recruits]"), null);
+});
+
+test("a board without recruit still shows the Recrues fold with its + and an empty state", async () => {
+  const { find } = await mount(Recruits, { recruits: [], head: undefined });
+  assert.ok(find("[data-test=board-recruit-add]"));
+  assert.equal(find("[data-test=board-recruit]"), null);
+  assert.match(find("[data-test=board-recruits-empty]")!.textContent!, /Aucune recrue/);
 });
 
 test("a recruit shows its face or its initial, and the number of its live assignments only when there is one", async () => {
