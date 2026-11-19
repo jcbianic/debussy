@@ -56,7 +56,7 @@ def test_a_board_initiated_makes_its_board_master_born_an_agent_of_the_board_wor
     s = world.sessions.get("master-livraison").session
     master = world.assignments.get(s.owner).assignment
     assert (master.name, master.owner, master.role) == ("master-livraison", "board:livraison", MASTER_ROLE)
-    assert (s.role, s.cwd, s.title) == (MASTER_ROLE, str(world.folder.parent), "Master du board Livraison")
+    assert (s.role, s.cwd, s.title) == (MASTER_ROLE, str(world.folder.parent), "Trois états, la revue exige un diff.")
     prompt = world.sessions.get("master-livraison").messages[0].body
     assert prompt.startswith("Le board `livraison` (« Livraison ») de l'instance Test est à écrire : son fichier `boards/livraison.toml`")
     assert "Trois états, la revue exige un diff." in prompt and "[[states]]" in prompt
@@ -379,7 +379,7 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
     s = world.sessions.get("master-b")
     master = world.assignments.get(s.session.owner).assignment
     assert (master.name, master.owner, master.role, master.current.id) == ("master-b", "board:b", MASTER_ROLE, s.session.id)
-    assert (s.session.role, s.session.model, s.session.title) == (MASTER_ROLE, "opus", "Master du board Deux")
+    assert (s.session.role, s.session.model, s.session.title) == (MASTER_ROLE, "opus", "Où en est-on ?")
     prompt = s.messages[0].body
     assert prompt.startswith("## Le board « Deux » (`b`)") and prompt.endswith("---\n\nOù en est-on ?")
     args = world.agent.launches[-1][0].args
@@ -463,8 +463,10 @@ def test_a_board_naming_an_agent_declared_nowhere_does_not_check_until_the_insta
 
 
 def test_the_master_s_title_fits_the_title_s_limit_with_the_longest_board_name(world):
+    from debussy.session import Attachment
+
     world.define("b", TWO.replace('"Deux"', '"' + "n" * 120 + '"'))
-    world.boards.tell("b", "Où en est-on ?")
+    world.boards.tell("b", "", files=[Attachment(name="n.txt", data=b"notes")])
     title = world.sessions.get("master-b").session.title
     assert title.startswith("Master du board nnn") and len(title) == TITLE_MAX
 
@@ -590,7 +592,7 @@ def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_
     assert (world.assignments.get(s.session.owner).assignment.owner, s.session.role, s.session.title) == (
         "board:b",
         MASTER_ROLE,
-        "Master du board Deux",
+        "Aide-moi à le réparer.",
     )
     assert s.session.model == "sonnet"  # Debussy's default: its file's model no longer reads either
     first = s.messages[0].body
@@ -1748,7 +1750,7 @@ def test_a_relief_of_an_untitled_conversation_keeps_the_default_title(world):
     first = world.boards.tell("b", "Bonjour.")
     _full(world, first.session, "Fait.")
     second = world.boards.tell("b", "Et ensuite ?")
-    assert world.sessions.get(second.session).session.title == "Master du board Deux"
+    assert world.sessions.get(second.session).session.title == "Bonjour."
 
 
 def test_a_master_titles_its_own_conversation_and_not_another(world):
@@ -1878,3 +1880,29 @@ def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_
     assert [(b.id, b.group) for b in boards.list().boards if b.id in "ab"] == [("b", "G"), ("a", "")]  # no restart
     (tmp_path / "debussy.toml").write_text(head + "[[groups]]\nboards = 3\n")
     assert [(b.id, b.group) for b in boards.list().boards if b.id in "ab"] == [("a", ""), ("b", "")]
+
+
+def test_a_new_conversation_is_titled_by_the_first_non_empty_line_the_director_says(world):
+    world.define("b", TWO)
+    told = world.boards.tell("b", "\n\nLes cartes bloquées\nEt le détail.")
+    assert world.sessions.get(told.session).session.title == "Les cartes bloquées"
+
+
+def test_the_unreadable_file_s_preface_never_enters_the_birth_title(world):
+    world.define("b", TWO)
+    world.outdate("b", OLD + "")
+    told = world.boards.tell("b", "Aide-moi à le réparer.")
+    assert world.sessions.get(told.session).session.title == "Aide-moi à le réparer."
+
+
+def test_files_without_text_keep_the_composed_title(world):
+    from debussy.session import Attachment
+
+    world.define("b", TWO)
+    told = world.boards.tell("b", "", files=[Attachment(name="n.txt", data=b"notes")])
+    assert world.sessions.get(told.session).session.title == "Master du board Deux"
+
+
+def test_the_founding_conversation_is_titled_by_the_brief(world):
+    world.boards.create(NewBoard(id="flux", name="Flux", brief="\nUn board de flux\nTrois états."))
+    assert world.sessions.get("master-flux").session.title == "Un board de flux"
