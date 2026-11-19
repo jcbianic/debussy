@@ -1393,6 +1393,32 @@ test("a board's journal, a view of its page, keeps what happened to it, and the 
   await page.locator("[data-test=board-columns]").waitFor();
 });
 
+test("a message told to a board's master is a line in the journal of its board, and the page then reads only what is newer", async () => {
+  const reads = [];
+  const listen = (req) => { const u = new URL(req.url()); if (u.pathname === "/api/journal") reads.push(u.searchParams); };
+  page.on("request", listen);
+  try {
+    await page.goto(`${BASE}/boards/flux`);
+    await openFold("Journal");
+    const journal = page.locator("[data-test=page-rail] [data-test=card-journal]");
+    await journal.locator("li", { hasText: "director a dit au master : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
+    assert.ok(await journal.locator("li[data-role=says] .journal-line__icon").count() > 0);
+    // a line written while the page is open comes in within 2 s, by a read `after`, the page not read again
+    const before = reads.length;
+    const told = await gateway("/boards/flux/master", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne en cours de route." }) });
+    assert.ok(told.ok, `tell: ${told.status}`);
+    await journal.locator("li", { hasText: "Une ligne en cours de route." }).waitFor({ timeout: 4000 });
+    const since = reads.slice(before);
+    assert.ok(since.length > 0 && since.every((q) => q.get("after")), `only reads after: ${since.map(String)}`);
+    assert.ok(reads.every((q) => q.get("after")), `the page is read by the server, then only after: ${reads.map(String)}`);
+  } finally { page.off("request", listen); }
+  // the instance's journal has the boards' lines too
+  const all = await gateway("/journal?scope=*");
+  assert.equal(all.status, 200, await all.clone().text());
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au master : Et la revue ?" }).waitFor();
+});
+
 test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
   await page.goto(`${BASE}/instance/boards/flux`);
   assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);

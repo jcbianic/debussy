@@ -11,7 +11,7 @@ defineProps<{ journal: BoardLine[] }>();
     <ol v-if="journal.length" class="board-journal__lines">
       <li v-for="x in journal" :key="x.id" :data-kind="x.kind" data-test="board-line">
         <time class="num" :datetime="x.at">{{ shortTime(x.at) }}</time>
-        <p><b>{{ x.actor_name }}</b> {{ boardLineText(x) }}</p>
+        <p><b>{{ x.actor_name }}</b> {{ journalLineText({ ...x, owner: "board:" }) }}</p>
       </li>
     </ol>
     <BaseEmpty v-else>Rien n'est encore arrivé au board.</BaseEmpty>

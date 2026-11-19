@@ -126,7 +126,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             </span>
             <small v-else>Un état du parcours filtre le journal.</small>
           </header>
-          <BaseJournal v-model:who="who" :lines="lines" :now="now" :file-to="(l) => cardArtifactUrl(l.card, l.id)" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
     </div>
