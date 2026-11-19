@@ -55,6 +55,10 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
   assert.equal(cardsShown({ archived: "1" }), "archived");
   assert.equal(cardsShown({ archived: ["true"] }), "archived");
   assert.equal(cardsShown({ archived: "non" }), "current");
+  assert.equal(cardsShown({ mine: "1" }), "mine");   // « À vous »: the cards that await the Director
+  assert.equal(cardsShown({ mine: "1", archived: "1" }), "archived");
+  assert.deepEqual(cardsShownQuery("mine"), { mine: "1" });
+  assert.deepEqual(cardsListQuery("mine"), { limit: 200 });
   assert.deepEqual(cardsShownQuery("current"), {});
   assert.deepEqual(cardsShownQuery("archived"), { archived: "1" });
   assert.deepEqual(cardsListQuery("current"), { limit: 200 });

@@ -301,18 +301,22 @@ export function cardJournalDays(lines: readonly CardLine[], now: number): { day:
   return days;
 }
 
-/** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
-export type CardsShown = "current" | "archived";
+/** Which cards the list shows: those not archived (the default), the ones that await the Director (« À vous », the brick's own list of them),
+ * or the archived ones. It lives in the URL (`?mine=1`, `?archived=1`). */
+export type CardsShown = "current" | "mine" | "archived";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
-/** What the URL asks the list to show; an odd value is the default. */
-export function cardsShown(query: RouteQuery): CardsShown {
-  const v = Array.isArray(query.archived) ? query.archived[0] : query.archived;
-  return v === "1" || v === "true" ? "archived" : "current";
-}
+const flag = (v: string | (string | null)[] | null | undefined) => {
+  const one = Array.isArray(v) ? v[0] : v;
+  return one === "1" || one === "true";
+};
+
+/** What the URL asks the list to show; an odd value is the default, and the archive wins over « À vous ». */
+export const cardsShown = (query: RouteQuery): CardsShown => (flag(query.archived) ? "archived" : flag(query.mine) ? "mine" : "current");
 
 /** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
-export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (shown === "archived" ? { archived: "1" } : {});
+export const cardsShownQuery = (shown: CardsShown): Record<string, string> =>
+  shown === "archived" ? { archived: "1" } : shown === "mine" ? { mine: "1" } : {};
 
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>

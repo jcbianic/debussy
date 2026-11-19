@@ -709,3 +709,26 @@ def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, t
     listed = act.cards.awaiting().cards
     for board in ("act", "act2"):
         assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])
+
+
+# ---- the list says what each card of its page is doing, when asked
+
+
+def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_archived_one(act, tmp_path):
+    act.define("act2", ACT)
+    waits, quiet, other, gone = new(act), new(act), new(act, board="act2"), new(act)
+    deposit(act, waits, tmp_path)
+    act.cards.archive(str(int(gone)))
+    assert act.cards.list().activity == {}  # the CLI and the delegations pay nothing for it
+    listing = act.cards.list(activity=True, archived=None)
+    assert sorted(listing.activity) == sorted(int(c) for c in (waits, quiet, other))
+    assert listing.activity[int(waits)].word == "awaits"
+    on_board = {p.card.id: p.activity for col in act.cards.on_board("act").columns for s in col.states for p in s.cards}
+    assert listing.activity[int(quiet)] == on_board[int(quiet)]  # the board's own reading, not another one
+
+
+def test_the_activity_of_a_listing_leaves_out_a_card_whose_board_no_longer_reads(act, tmp_path):
+    act.define("act2", ACT)
+    c, aside = new(act), new(act, board="act2")
+    act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')
+    assert list(act.cards.list(activity=True).activity) == [int(c)] and int(aside) in [x.id for x in act.cards.list().cards]

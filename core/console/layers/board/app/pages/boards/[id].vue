@@ -22,7 +22,7 @@ const search = ref(boardSearch(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, looking, look, describing, editLook, turns, awaiting, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;
@@ -61,6 +61,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
+      <BoardToDecide v-if="!data.board.problem" :verdicts="toDecide.verdicts" :answers="toDecide.answers" :first="longest" />
       <BoardMasterPill v-if="data.board.master" :board="data.board" :master="data.master ?? null" :persona="talk.masterPersona.value" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <BoardRecruitPills :shown="pills.shown" :more="pills.more" @open="recruited.show" />
       <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" aria-label="Chercher une carte du board" title="Chercher une carte" data-test="board-search-jump" @click="focusSearch" />

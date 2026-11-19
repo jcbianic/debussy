@@ -581,6 +581,7 @@ class SessionHome(View):
 class CardListing(View):
     cards: list[CardView]  # the page asked for, newest first
     total: int = 0  # how many cards match, whatever the page
+    activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
 
 
 class PlacedCard(View):

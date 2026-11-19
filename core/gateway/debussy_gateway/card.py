@@ -149,7 +149,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> CardListing:
-        return bricks().cards.list(board=board, state=state, query=q, archived=None if all else archived, limit=limit, offset=offset)
+        return bricks().cards.list(
+            board=board, state=state, query=q, archived=None if all else archived, limit=limit, offset=offset, activity=True
+        )
 
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:
