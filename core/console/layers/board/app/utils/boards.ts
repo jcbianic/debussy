@@ -109,6 +109,10 @@ export const boardHeadOf = (board: BoardView): string | undefined => board.maste
 export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "missions">): string =>
   [r.agent_name, r.working ? "au travail" : "", r.missions ? `${r.missions} carte${r.missions > 1 ? "s" : ""} en cours` : ""].filter(Boolean).join(", ");
 
+/** What the button of the number says to a screen reader: what it shows, the cards in progress of that agent. */
+export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "missions">): string =>
+  `Voir ${r.missions > 1 ? `les ${r.missions} cartes` : "la carte"} en cours de ${r.agent_name}`;
+
 /** The tip of the number on a recruit's line: its cards in progress, then the reliefs it holds, which the number does not count. */
 export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">): string =>
   [`${r.missions} carte${r.missions > 1 ? "s" : ""} en cours`, r.reliefs ? `${r.reliefs} relève${r.reliefs > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
@@ -467,6 +471,18 @@ export function boardSearch(query: RouteQuery): string {
 
 /** What goes into the URL for a search: nothing when it is empty. */
 export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
+
+/** The agent whose cards are shown, as the URL asks for it (`?agent=`); none when it is absent. */
+export function boardAgent(query: RouteQuery): string {
+  const v = Array.isArray(query.agent) ? query.agent[0] : query.agent;
+  return v ?? "";
+}
+
+/** What goes into the URL for that agent: nothing when there is none. */
+export const boardAgentQuery = (agent: string): Record<string, string> => (agent ? { agent } : {});
+
+/** The filter after a click on an agent's number: that agent's, or none when it already was (a second click), or the other's, which replaces it. */
+export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
 
 /** What a click on the master's pill does, in words, for its tooltip. */
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>

@@ -171,3 +171,18 @@ test("after an edit one line says where it was written, and a first recruitment 
   assert.equal(done.find("[data-test=board-recruit-written]")!.textContent!.trim(), "Écrit dans boards/flux.toml, pas encore commité.");
   assert.equal(done.find("[data-test=board-recruit-bound]")!.textContent!.trim(), "L'équipe borne désormais les délégations.");
 });
+
+test("the number is a button, pressed while its agent's cards are the ones shown, and a click asks for the filter", async () => {
+  const { findAll, emitted, set } = await mount(Recruits, { recruits: [recruit("farrenc", { missions: 2 }), recruit("ravel", { missions: 1 })], head: "ravel", agent: "" });
+  const [farrenc, ravel] = findAll("[data-test=board-recruit-missions]") as HTMLButtonElement[];
+  assert.equal(farrenc!.tagName, "BUTTON");
+  assert.deepEqual([farrenc!.getAttribute("aria-pressed"), ravel!.getAttribute("aria-pressed")], ["false", "false"]);
+  assert.equal(farrenc!.getAttribute("aria-label"), "Voir les 2 cartes en cours de FARRENC");
+  farrenc!.click();
+  assert.deepEqual(emitted.filter, [["farrenc"]]);
+  await set({ agent: "farrenc" });
+  const [on, off] = findAll("[data-test=board-recruit-missions]");
+  assert.deepEqual([on!.getAttribute("aria-pressed"), off!.getAttribute("aria-pressed")], ["true", "false"]);
+  on!.click();
+  assert.deepEqual(emitted.filter, [["farrenc"], ["farrenc"]]);   // the page reads the second click: same agent, filter off
+});

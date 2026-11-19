@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The team of a board in its rail: its recruits, all of them in the brick's order, the head (the master's holder, crowned) first,
-// each a face (its image, or its initial) with the posts it holds (or its department), a dot while it is at work (a session of its cards or reliefs runs here) and the number of its cards in progress, the reliefs in the number's tip; a click on the face
+// each a face (its image, or its initial) with the posts it holds (or its department), a dot while it is at work (a session of its cards or reliefs runs here) and the number of its cards in progress, the reliefs in the number's tip (the number is a button: it filters the board's cards to that agent's, pressed while it does); a click on the face
 // reaches it: the panel of its conversation (the head's is the master's). Its number is in the gutter. The « + » opens the agents to recruit: one
 // click recruits. Each line has a « ⋯ » menu: its page, and « Renvoyer du board », confirmed in the menu, greyed with its reason for a holder.
 // After an edit, one line says where it was written (`written`, the brick's path), and `warned` says a first recruitment bounded the team. Presenter: it emits what is asked.
@@ -8,9 +8,9 @@ import type { BoardRecruit, BoardRecruitable } from "../../utils/boards";
 
 defineProps<{
   recruits: BoardRecruit[]; head?: string;
-  adding?: boolean; options?: BoardRecruitable[]; added?: string; busy?: boolean; failure?: string; written?: string; warned?: boolean;
+  agent?: string; adding?: boolean; options?: BoardRecruitable[]; added?: string; busy?: boolean; failure?: string; written?: string; warned?: boolean;
 }>();
-const emit = defineEmits<{ open: [agent: string]; toggle: []; recruit: [agent: BoardRecruitable]; dismiss: [agent: string] }>();
+const emit = defineEmits<{ open: [agent: string]; toggle: []; filter: [agent: string]; recruit: [agent: BoardRecruitable]; dismiss: [agent: string] }>();
 const menu = ref("");   // the recruit whose « ⋯ » menu is open
 const sure = ref("");   // the recruit whose dismissal waits for its confirmation
 const toggleMenu = (agent: string) => { menu.value = menu.value === agent ? "" : agent; sure.value = ""; };
@@ -51,7 +51,7 @@ const dismiss = (agent: string) => {
           <span class="board-recruit__name">{{ r.agent_name }}</span>
           <small class="board-recruit__posts">{{ boardRecruitSub(r) }}</small>
         </span>
-        <span v-if="r.missions" class="board-recruit__count num" :title="boardRecruitTip(r)" data-test="board-recruit-missions">{{ r.missions }}</span>
+        <button v-if="r.missions" type="button" class="board-recruit__count num" :aria-pressed="agent === r.agent" :aria-label="boardRecruitFilterText(r)" :title="boardRecruitTip(r)" data-test="board-recruit-missions" @click="$emit('filter', r.agent)">{{ r.missions }}</button>
         <span class="board-recruit__more">
           <button type="button" class="board-recruits__add" :aria-expanded="menu === r.agent" :aria-label="`Actions de ${r.agent_name}`" aria-haspopup="menu" data-test="board-recruit-more" @click="toggleMenu(r.agent)">
             <UIcon name="i-lucide-ellipsis" class="icon-s" />

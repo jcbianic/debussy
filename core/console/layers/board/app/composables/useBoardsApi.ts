@@ -68,7 +68,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A routine switched on or off on this machine: off, the pass opens none of its cards. */
   switchRoutine: (id: string, routine: string, on: boolean) => gateway<BoardRoutine>(`${at(id)}/routines/${encodeURIComponent(routine)}`, { method: "PUT", body: { on } }),
   /** The board's cards in its columns, each with the states it may go to; with `query`, those whose title, brief or number match it. */
-  cards: (id: string, query = "") => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`, { query: query.trim() ? { query: query.trim() } : {} }),
+  cards: (id: string, query = "", agent = "") =>
+    gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`, { query: { ...(query.trim() ? { query: query.trim() } : {}), ...(agent ? { agent } : {}) } }),
   /** Every board's cards not archived, counted by state: one light read of the ledger for the sidebar's bars. */
   counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */

@@ -3306,6 +3306,44 @@ test("the + of a board's recruits lists the agents it could recruit; one click p
   assert.match(await holder.locator("[data-test=board-recruit-kept]").innerText(), /page Configurer/);
 });
 
+test("the number of a recruit filters the board to its cards: the chip says how many, a reload keeps it, a search narrows it, three ways take it off", async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  for (const id of ["clara", "weber"]) writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${id.toUpperCase()}"\n`);
+  writeFileSync(join(instance, "boards", "filtre.toml"), [
+    '[board]\nname = "Filtre"\nmaster = false\nrecruits = ["clara", "weber"]',
+    '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]',
+    '[[types]]\nid = "carte"\norchestrator = "clara"',
+  ].join("\n") + "\n");
+  for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/filtre`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
+  for (const title of ["Alpha", "Beta", "Gamma"]) await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "filtre" }) });
+  await page.goto(`${BASE}/boards/filtre`);
+  await hydrated();
+  const cards = page.locator("[data-test=board-card]");
+  const clara = page.locator("[data-test=board-recruit]", { hasText: "CLARA" }).locator("[data-test=board-recruit-missions]");
+  await clara.waitFor();
+  const n = (await clara.innerText()).trim();
+  assert.equal(n, "3");
+  assert.equal(await page.locator("[data-test=board-recruit]", { hasText: "WEBER" }).locator("[data-test=board-recruit-missions]").count(), 0);
+  await clara.click();
+  const chip = page.locator("[data-test=board-agent-chip]");
+  await chip.waitFor();
+  assert.match(await chip.innerText(), new RegExp(`Cartes de CLARA · ${n}`));
+  assert.equal(await clara.getAttribute("aria-pressed"), "true");
+  await page.waitForURL(/agent=clara/);
+  await page.reload();
+  await hydrated();
+  await chip.waitFor();   // it survives a reload
+  assert.equal(await cards.count(), 3);
+  await page.locator("[data-test=board-search] input").fill("Beta");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 1);
+  await chip.locator("[data-test=board-agent-clear]").click();   // the cross
+  await chip.waitFor({ state: "detached" });
+  await clara.click();
+  await chip.waitFor();
+  await clara.click();   // a second click on the same number
+  await chip.waitFor({ state: "detached" });
+});
+
 test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
   const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
   try {
