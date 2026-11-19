@@ -59,7 +59,7 @@ note, sans option) vaut réponse à toute question, avec ou sans options. Tant q
 attendue, pas un verdict), datée de la plus ancienne question ouverte ; elle cesse quand tout est répondu. Ce n'est **pas** un gate : aucun
 déplacement n'en dépend, et l'ADR 0044 ou le board restent seuls à en poser.
 
-**D2 ter (amendement, carte 55). Le DAG : des boîtes reliées par leurs besoins, chacune avec ses questions.** Une troisième forme
+**D2 quater (amendement, carte 55). Le DAG : des boîtes reliées par leurs besoins, chacune avec ses questions.** Une troisième forme
 d'artefact, `form = "dag"`, pour un cadrage long où les questions dépendent les unes des autres et où l'agent précise la suite au fil
 des réponses. Elle exige `interactive = "always"` : les boîtes non traitées suspendent toujours le verdict.
 
@@ -122,9 +122,9 @@ pointillé = sans question » reste dans la couche interactive. Un graphe d'anal
 - **Des catégories tirées des colonnes** : une colonne range des états, pas des artefacts ; un cadrage peut servir à plusieurs états.
 - **Relire le fichier d'un questionnaire à chaque lecture de la carte** : la page relit la carte souvent ; ce qui touche un fichier est
   un verbe à part. Les questions sont lues une fois, au dépôt.
-- **Le prototype HTML comme produit** (D2 ter) : l'état serait calculé par la page, et rien ne se garderait d'une version à l'autre.
-- **Le questionnaire étendu** (D2 ter) : il repart de zéro à chaque dépôt et ne donne qu'un parent par question.
-- **Un patch au lieu du redépôt entier** (D2 ter) : le fichier entier se contrôle sous le verrou d'un coup ; `reopen` et `dropped`
+- **Le prototype HTML comme produit** (D2 quater) : l'état serait calculé par la page, et rien ne se garderait d'une version à l'autre.
+- **Le questionnaire étendu** (D2 quater) : il repart de zéro à chaque dépôt et ne donne qu'un parent par question.
+- **Un patch au lieu du redépôt entier** (D2 quater) : le fichier entier se contrôle sous le verrou d'un coup ; `reopen` et `dropped`
   disent ce qui change.
 
 ## Ce qui suit
