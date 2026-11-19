@@ -17,13 +17,13 @@ const assignment = (o: Partial<AssignmentView>): AssignmentView =>
   }) as AssignmentView;
 
 test("each assignment shows its role, whom it works for, its current session leading to its page with its status, and what it cost", async () => {
-  const assignments = [assignment({}), assignment({ id: 2, key: "assignment:2", name: "keeper", role: "instance-master", owner_name: "instance:demo", title: "", current: null, cost_usd: 0 })];
+  const assignments = [assignment({}), assignment({ id: 2, key: "assignment:2", name: "keeper", role: "instance-steward", owner_name: "instance:demo", title: "", current: null, cost_usd: 0 })];
   const { findAll } = await mount(Table, { assignments });
   const [lead, keeper] = findAll("[data-test=assignment-row]");
   assert.match(lead!.textContent!, /lead-7[\s\S]*Mène le ticket 7[\s\S]*lead[\s\S]*ticket:7[\s\S]*running[\s\S]*\$0\.50/);
   assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-0001");   // by its id, never its name
   assert.equal(lead!.querySelector(".pill")!.getAttribute("data-tone"), "active");
-  assert.match(keeper!.textContent!, /keeper[\s\S]*instance-master[\s\S]*instance:demo[\s\S]*aucune encore[\s\S]*\$0\.00/);
+  assert.match(keeper!.textContent!, /keeper[\s\S]*instance-steward[\s\S]*instance:demo[\s\S]*aucune encore[\s\S]*\$0\.00/);
   assert.equal(keeper!.querySelector("a"), null);
 });
 

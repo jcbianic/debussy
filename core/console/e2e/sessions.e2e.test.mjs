@@ -199,7 +199,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   // two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
   assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Gérer les boards", "Organisation", "Observabilité", "Instance Master"]);
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Gérer les boards", "Organisation", "Observabilité", "Instance Steward"]);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
   // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », then Extensions, before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
@@ -272,7 +272,7 @@ test("the old address of a session leads to its page, its tab kept; `g s` and th
   await page.waitForURL(`${BASE}/observability/sessions`);
 });
 
-test("« Gérer les boards » goes to the boards' page; the Instance Master, to the instance's sessions by `g m`, and is never the current page", async () => {
+test("« Gérer les boards » goes to the boards' page; the Instance Steward, to the instance's sessions by `g m`, and is never the current page", async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.locator("[data-test=nav-boards]").click();
@@ -284,10 +284,10 @@ test("« Gérer les boards » goes to the boards' page; the Instance Master, to 
   await page.waitForURL(`${BASE}/instance#instance-sessions`);
   await page.locator("[data-test=instance-sessions]").waitFor();
   await page.locator("[data-test=nav-instance][aria-current=page]").waitFor();   // the Instance at the foot is the current page…
-  assert.equal(await page.locator("[data-test=nav-instance-master]").getAttribute("aria-current"), null);   // …the Master, which goes to the same page, never
+  assert.equal(await page.locator("[data-test=nav-instance-steward]").getAttribute("aria-current"), null);   // …the Steward, which goes to the same page, never
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=nav-instance][aria-current=page]").waitFor();
-  assert.equal(await page.locator("[data-test=nav-instance-master]").getAttribute("aria-current"), null);   // by its path alone, as the link of the foot
+  assert.equal(await page.locator("[data-test=nav-instance-steward]").getAttribute("aria-current"), null);   // by its path alone, as the link of the foot
 });
 
 test("folded, the sidebar keeps its section headers in the page, drawn as a rule", async () => {
@@ -1996,11 +1996,11 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);   // the newest first, titled by its subject
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
-  // The header's pill, on a page loaded cold with subjects: the server drew the master, and the browser hydrated onto it (it once drew « Agent »).
+  // The header's pill, on a page loaded cold with subjects: the server drew the steward, and the browser hydrated onto it (it once drew « Agent »).
   await page.reload();
-  const master = page.locator("[data-test=master-name]");
-  await master.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
-  assert.notEqual((await master.textContent())?.trim(), "Claude");
+  const steward = page.locator("[data-test=steward-name]");
+  await steward.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
+  assert.notEqual((await steward.textContent())?.trim(), "Claude");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
@@ -2047,7 +2047,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   assert.equal(await page.locator("[data-test=extension-probe-why]").count(), 0);
   assert.equal(await page.locator("[data-test=extensions-restart-needed]").count(), 0);   // the file says what runs
   assert.equal(await (await gateway("/instance/extensions")).json().then((es) => es.map((e) => `${e.name}:${e.state}`).join()), "probe:loaded,ghost:absent");
-  // the agent that manages them is on the page: the instance master, by its post until a subject has made its persona known
+  // the agent that manages them is on the page: the instance steward, by its post until a subject has made its persona known
   assert.match(await page.locator("[data-test=extensions-meta] [data-test=agent-pill]").innerText(), /instance-steward|Debussy/);
   // « Discuter » of one extension: its composer, a suggestion that fills it, and a session of the instance told that extension's state
   await page.locator("[data-test=extension-ghost-talk]").click();
@@ -2060,7 +2060,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await said("- `probe` : chargée").first().waitFor();
   await said("La console n'écrit jamais `debussy.toml`").first().waitFor();
   await said("Pourquoi est-elle dans cet état ?").first().waitFor();
-  assert.match(await page.locator("[data-test=master-name]").textContent(), /\S/);   // the pill of the agent, in the header of the conversation too
+  assert.match(await page.locator("[data-test=steward-name]").textContent(), /\S/);   // the pill of the agent, in the header of the conversation too
   // the general entry: no extension named
   await page.goto(`${BASE}/extensions`);
   await hydrated();
