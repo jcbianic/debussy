@@ -283,6 +283,8 @@ class Pass:
                 if s.ask:  # the Director's question is the core's own line, written with its proof: both or neither
                     kind, text = s.ask
                     self._journals.write(j.written(s.card.id, self._clock(), caller, kind, text, 0, s.card.state))
+                if s.line:  # the round made visible (ADR 0046, D6): a line of the core's, which says nothing of why the card stopped
+                    self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state))
                 self._proved(s.card.id, s.proof)
             spent += s.archiving
         return spent

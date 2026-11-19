@@ -22,6 +22,8 @@ PUT    /boards/{id}/definition       {text}  the definition replaced, checked wh
 POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
+GET    /boards/{id}/watch           its task masters and the cards each keeps: the try n of N, since when, whether the Director is asked, and
+                                     the cards stalled not told yet (ADR 0046, D6); empty with no `[watch]`
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
@@ -77,7 +79,7 @@ from debussy.board import (
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import CardView, Routines, RoutineState
+from debussy.card import BoardWatch, CardView, Routines, RoutineState
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload
@@ -166,6 +168,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.tell(
             id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
         )
+
+    @r.get("/{id}/watch", response_model=BoardWatch)
+    def board_watch(id: str) -> BoardWatch:
+        return bricks().cards.watch(id)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

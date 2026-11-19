@@ -105,6 +105,7 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     BoardStats,
+    BoardWatch,
     CardActivity,
     CardAgent,
     CardChange,
@@ -130,6 +131,7 @@ from debussy.card.views import (
     IssueView,
     JournalLine,
     JournalPage,
+    Keeper,
     LinkState,
     NewCard,
     PlacedCard,
@@ -147,6 +149,7 @@ from debussy.card.views import (
     WaitingCard,
     WaitingCards,
     WaitReason,
+    WatchedCard,
     Write,
     Written,
 )
@@ -1114,14 +1117,56 @@ class Cards:
         }
         return placed, facts, turns, lines
 
-    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str]]:
-        """The cards of the board stalled (ADR 0046), each with the stamp since it stands still: the live ones, read for their activity
-        alone, whatever the page of the board shows."""
+    def _unfinished(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, CardActivity]]:
+        """The live cards of the board (not at an end), each with its activity: read for it alone, whatever the page of the board shows."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
         placed = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))[0]
-        return [(c, placed[c.id].activity.since) for c in live if placed[c.id].activity.stalled]
+        return [(c, placed[c.id].activity) for c in live]
+
+    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str]]:
+        """The cards of the board stalled (ADR 0046), each with the stamp since it stands still."""
+        return [(c, a.since) for c, a in self._unfinished(board, cycles) if a.stalled]
+
+    def watch(self, board: str) -> BoardWatch:
+        """The board's watch (ADR 0046, D6): each task master and the cards it keeps, with the stop it was told of, when, the try it is at
+        (n of `tries`) and whether the Director is asked; and the cards stalled not yet told. Read from the pass's own keys and the
+        journal's `watch` lines, never told: a board with no `[watch]` shows none."""
+        board = checked_id(board)
+        rules, cycles = self._boards.rules(board), self._cycle_for(board)
+        if (o := rules.cards.watch()) is None:
+            return BoardWatch(board=board)
+        live = self._unfinished(board, cycles)
+        with self._lock:
+            kept = self._store.watched(board)
+            told = self._store.told("watch", (c.id for c, _ in live))
+            lines = self._journals.last([d.owner(c.id) for c, _ in live], ("watch",))
+        mine = [(c, a) for c, a in live if c.id in kept]
+        cards: dict[str, builtins.list[WatchedCard]] = {}
+        for c, a in sorted(mine, key=lambda x: x[0].id):
+            key, line = told.get(c.id, ()), lines.get(d.owner(c.id))
+            cards.setdefault(kept[c.id], []).append(
+                WatchedCard(
+                    id=c.id,
+                    title=c.title,
+                    state=c.state,
+                    since=key[-1] if key else "",
+                    told_at=line.at if line else "",
+                    n=int(key[1]) if len(key) == 3 and key[0] == c.state_at else (1 if key else 0),
+                    tries=o.tries,
+                    asks=a.word == "asks",
+                )
+            )
+        owned = self._agents.owned(f"board:{board}")
+        keepers = []
+        for name in sorted(cards):
+            current = owned.current(name=name)
+            keepers.append(
+                Keeper(name=name, session=current.id if current else "", status=current.status if current else "", cards=cards[name])
+            )
+        unsaid = [c.id for c, a in sorted(live, key=lambda x: x[0].id) if a.stalled and (told.get(c.id) or ("",))[-1] != a.since]
+        return BoardWatch(board=board, keepers=keepers, unsaid=unsaid)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""

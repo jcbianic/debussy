@@ -3,6 +3,7 @@
 import json
 
 from debussy.board import CloneView
+from debussy.card import NewCard
 from debussy_cli.board import clone_text
 
 LIVRAISON = """# Un board de la livraison
@@ -584,3 +585,36 @@ def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(worl
     assert cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
     assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
+
+
+WATCHING = LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n'
+
+
+def stall_one(world, title="Une carte"):
+    """A card whose orchestrator rested a minute ago: stalled."""
+    c = world.cards.create(NewCard(title=title, board="b"))
+    world.agent.finish(world.sessions.get(world.cards.get(str(c.id)).orchestrator.name).runs[-1].id)
+    world.sessions.sweep()
+    for _ in range(60):
+        world.clock()
+    return c.id
+
+
+def test_a_boards_watch_says_who_keeps_which_card_and_at_which_try(world, cli):
+    world.define("b", WATCHING)
+    world.define("plain", LIVRAISON)
+    assert cli("board", "watch", "--id", "b").output.strip() == "b: no card kept"
+    c = stall_one(world)
+    assert cli("board", "watch", "--id", "b").output.splitlines()[-1] == f"not told yet: {c}"
+    world.cards.sweep()
+    r = cli("board", "watch", "--id", "b")
+    lines = r.output.splitlines()
+    assert r.exit_code == 0 and lines[0].startswith("task-b-1 (")
+    assert lines[1].startswith(f"  card {c} « Une carte » at todo: try 1/2, told ") and "stopped since" in lines[1]
+    assert "asks the Director" not in r.output and "not told yet" not in r.output
+    got = json.loads(cli("board", "watch", "--id", "b", "--json").output)
+    assert got["board"] == "b" and got["unsaid"] == []
+    assert (got["keepers"][0]["name"], got["keepers"][0]["cards"][0]["n"], got["keepers"][0]["cards"][0]["tries"]) == ("task-b-1", 1, 2)
+    assert cli("board", "watch", "--id", "plain").output.strip() == "plain: no card kept"
+    assert cli("board", "watch", "--id", "zz").exit_code == 1
+    assert cli("board", "watch").exit_code == 2
