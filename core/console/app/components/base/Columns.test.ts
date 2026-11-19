@@ -250,3 +250,9 @@ test("no halo folds and none has a way to be flattened: a board with no group dr
   assert.equal(find("[data-test=split-above]") === null, true);
   assert.equal(find("[data-test=board-column-todo] [data-test=split-group], .splitgroup [aria-expanded]") === null, true);
 });
+
+test("only a board with a split is marked as one, for the mobile layout that snaps its columns", async () => {
+  const columns = (find: (s: string) => Element | null) => find("[data-test=board-columns]")!.hasAttribute("data-split");
+  assert.equal(columns((await mount(Columns, props({ board: "flux" }))).find), false);
+  assert.equal(columns((await mount(Columns, props({ board: "flux", splits: [SPLIT40] }))).find), true);
+});

@@ -30,7 +30,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
 </script>
 
 <template>
-  <div class="columns" :style="{ '--sk-rows': bands.reduce((n, b) => Math.max(n, b.row + 1), 0) + 1, '--sk-cols': columns.length }" data-test="board-columns">
+  <div class="columns" :data-split="splits.length > 0 || undefined" :style="{ '--sk-rows': bands.reduce((n, b) => Math.max(n, b.row + 1), 0) + 1, '--sk-cols': columns.length }" data-test="board-columns">
     <BaseSplitBand v-for="b in bands" :key="b.split.parent" :split="b.split" :to="cardTo({ board, id: b.split.parent })" :tone="b.tone" :open="b.open"
                    :style="{ '--sk-row': b.row + 1, '--sk-from': b.from + 1, '--sk-to': b.to + 1 }" />
     <section v-for="col in columns" :key="col.id" class="columns__column" :data-test="`board-column-${col.id}`">
