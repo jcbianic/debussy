@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, CardColumn, PlacedMove, PlacedCard } from "../../utils/tile.ts";
 import { defineComponent, h } from "vue";
+import type { CardSplit } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
 
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
@@ -24,7 +25,7 @@ const COLUMNS: CardColumn[] = [
 ];
 /** The page names the links: a card's page on its board, and a session's page by its id. */
 const props = (more = {}) => ({
-  columns: COLUMNS, strays: [], busy: false, cardTo: (c: PlacedCard["card"]) => `/boards/${c.board}/cards/${c.id}`, sessionTo: (id: string) => `/sessions/${id}`, ...more,
+  columns: COLUMNS, strays: [], busy: false, cardTo: (c: { board: string; id: number }) => `/boards/${c.board}/cards/${c.id}`, sessionTo: (id: string) => `/sessions/${id}`, ...more,
 });
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const fire = (el: Element, type: string) => el.dispatchEvent(new Event(type, { cancelable: true }));
@@ -39,7 +40,7 @@ test("each column shows its count, and the heads of its states only when it has 
 });
 
 test("a card links to the page the link names", async () => {
-  const { findAll } = await mount(Columns, props({ cardTo: (c: PlacedCard["card"]) => `/else/${c.id}` }));
+  const { findAll } = await mount(Columns, props({ cardTo: (c: { board: string; id: number }) => `/else/${c.id}` }));
   const [, second] = findAll("[data-test=board-card]");
   assert.equal(second!.querySelector("a")!.getAttribute("href"), "/else/2");
 });
@@ -123,4 +124,39 @@ test("the page draws what holds a state's cards back in the head of a column tha
   assert.ok(find("[data-test=board-column-todo] header .slot-limit"));   // one state: in the column's head
   assert.equal(find("[data-test=board-column-work] header .slot-limit"), null);
   assert.ok(find("[data-test=board-state-doing] .columns__state-head .slot-limit"));   // several: in each state's head
+});
+
+/** A split of the board's columns `todo` and `work` (the first and the last), as the brick reads it. */
+const SPLIT = (parent: number, columns: string[]): CardSplit => ({ parent, title: `Mère ${parent}`, cards: [], done: 0, total: 2, waiting: 1, columns });
+
+test("a board with no split draws no band", async () => {
+  const { find } = await mount(Columns, props({ board: "flux" }));
+  assert.equal(find("[data-test=split-band]"), null);
+});
+
+test("a split is a band above the columns, from its first to its last, its title linked by the page's route", async () => {
+  const { find, findAll } = await mount(Columns, props({ board: "flux", splits: [SPLIT(40, ["todo", "work"])] }));
+  const band = find("[data-test=split-band]") as HTMLElement;
+  assert.equal(text(band.querySelector("[data-test=split-tag]")), "Carte mère 40");
+  assert.equal(band.querySelector("[data-test=split-title]")!.getAttribute("href"), "/boards/flux/cards/40");
+  assert.equal(band.style.getPropertyValue("--sk-from"), "1");
+  assert.equal(band.style.getPropertyValue("--sk-to"), "2");
+  assert.equal(text(band.querySelector("[data-test=split-waiting]")), "1 vous attend");
+  assert.equal(findAll("[data-test=board-column-todo], [data-test=board-column-work]").length, 2);
+});
+
+test("a band spans only the columns of its split", async () => {
+  const { find } = await mount(Columns, props({ board: "flux", splits: [SPLIT(40, ["work"])] }));
+  const band = find("[data-test=split-band]") as HTMLElement;
+  assert.equal(band.style.getPropertyValue("--sk-from"), "2");
+  assert.equal(band.style.getPropertyValue("--sk-to"), "2");
+});
+
+test("splits that overlap take rows of their own, in the two colours, the one at the bottom open towards the columns", async () => {
+  const { findAll, find } = await mount(Columns, props({ board: "flux", splits: [SPLIT(40, ["todo", "work"]), SPLIT(41, ["work"])] }));
+  const bands = findAll("[data-test=split-band]") as HTMLElement[];
+  assert.deepEqual(bands.map((b) => [b.querySelector("[data-test=split-tag]")!.textContent, b.style.getPropertyValue("--sk-row"), b.getAttribute("data-tone")]),
+    [["Carte mère 40", "1", "family"], ["Carte mère 41", "2", "family-2"]]);
+  assert.deepEqual(bands.map((b) => b.getAttribute("data-open")), [null, "true"]);
+  assert.equal((find("[data-test=board-columns]") as HTMLElement).style.getPropertyValue("--sk-rows"), "3");
 });
