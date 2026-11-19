@@ -78,7 +78,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "library", "context"},
+    "agent": {"service", "store", "templates", "library", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -435,9 +435,10 @@ INTERFACE = {
     # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
+    # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
     # - free_conversation, live_conversation, pick_conversation, + conversations: a thread found and named in the brick, which alone
     # sees the names another owner holds (a board `b.2`'s first thread is a board `b`'s second)
-    "agent": (44, 28),
+    "agent": (46, 28),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -445,9 +446,9 @@ INTERFACE = {
         39,
     ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
-        60,
-        47,
-    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
+        64,
+        48,
+    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),

@@ -315,7 +315,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
         == f"written {base + 2} question"
     )
     shown = cli("card", "show", "--id", "1").output
-    assert "activity asks since 2026-" in shown
+    assert "waiting for director : réponse à la question " in shown
     assert f"waits for an answer to the line {base + 2} « Question au Directeur » from the Director: Une page ?" in shown
     assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
     r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", str(base + 2), "Une seule.")
@@ -419,10 +419,12 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
-    assert "activity asks since" in cli("card", "show", "--id", "1").output  # a reply is due, though its orchestrator works
+    assert (
+        "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output
+    )  # a reply is due, though its orchestrator works
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    assert "activity asks since 2026-" in cli("card", "show", "--id", "1").output  # the answers he owes
+    assert "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output  # the answers he owes
     assert [(a["card"]["id"], a["word"]) for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [
         (1, "asks")
     ]  # his queue holds the answers he owes
@@ -766,7 +768,7 @@ def test_talk_to_an_agent_about_a_card(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\nconversation = true\n')
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\n')
     r = cli("card", "talk", "--id", "1", "--with", "reviewer", "Alors", "?")
     assert r.exit_code == 0 and r.output.startswith("started talk-reviewer")
     [talk] = world.assignments.agent("reviewer").conversations

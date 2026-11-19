@@ -611,7 +611,6 @@ class Boards:
                 agent_name=(a.name if (a := known.get(id)) else "") or id,
                 posts=held,
                 on_duty=id in duty,
-                conversation=bool(a and a.conversation),
                 has_face=bool(a and a.face),
                 assignments=sum(1 for r in live if r.role == id),
             )

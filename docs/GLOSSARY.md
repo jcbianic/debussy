@@ -356,6 +356,20 @@ Its words, and what the console shows for each: `instance-master` (Instance Mast
 `stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label.
 _Avoid_: Function (the former word, ADR 0067), type (a card's), role
 
+**Owns** (a path an agent *keeps*):
+A document the instance gives to one agent, its **keeper**, in `owns` of its file (`repo:<path>`, the Product's repository, by default,
+or `instance:<path>`): the keeper alone writes it, and no other agent keeps that path or one inside or around it (refused). Its **mode**,
+per path, says how the others stand to it: `shared` (default: they read it, and ask the keeper for a change by a request to its post) or
+`strict` (they neither read nor write it, and ask by a request). Told in the first message of each session; not yet enforced by the tools
+(ADR 0068). French: *garder*, *gardien*.
+
+**Document** (of an agent):
+A Markdown file under a path an agent keeps (`owns`): the file stays the truth (`repo:` in the Product's clone, `instance:` in the instance's repository). The
+Director reads it on the agent's page, edits it there (written straight in the file, traced, and the keeper told at its next assignment) and asks the
+agent about it (its text goes with the question, through the agent's conversation; ADR 0068). French: *document*.
+_Avoid_: Artifact (an artifact is deposited on a card)
+_Avoid_: Owner (an owner is what an assignment is held for), lock
+
 **Department**:
 A label an agent bears, which groups the organisation for the Director; the agents of a department report to its head, and the line
 of who **reports to** whom says to whom an agent may delegate. French: *département*.
@@ -461,12 +475,23 @@ _Avoid_: Gauge (what draws it), health
 
 **Card**:
 A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its orchestrator may change, and a brief), the **board** it sits on and its
-**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
-levels at most), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
+**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one **parent card** (fixed at its birth, one level: see *Split*), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
 `card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
+
+**Parent card**:
+A card that was **split**: its sub-cards name it (`parent`, fixed at their birth, never changed), and nothing is stored on it (the sub-cards are read by their `parent`, in the order of their numbers). It has no mother of its own, and is split once. The core knows only that link: what a parent card does next (a type of its board that skips the build, `{ children = "ended" }` to validate once its sub-cards have ended) is the board's, declared in its file (ADR 0069). Not a lane (it has no branch, no destination, no common landing). French: *carte mère*.
+_Avoid_: Family (the former word of the legacy console; `CostFamily` is another thing), epic, parent (alone: an owner's parent is another thing), meta card
+
+**Sub-card**:
+A card born of a **split**, on the board of its **parent card**, whole in its own right: its own type, orchestrator, branch and delivery. It carries its `parent`, fixed at birth, and cannot be split. It counts in its parent's progress while it is not archived, and **ended** when it reaches an end state, whatever its outcome. French: *sous-carte*.
+_Avoid_: Child, subtask, task, family member
+
+**Split**:
+The act, and its result, of cutting a card into 2 to 5 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its orchestrator or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
+_Avoid_: Fork, breakdown, decomposition, subdivision
 
 **Own card**:
 The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
