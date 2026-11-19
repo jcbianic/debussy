@@ -62,7 +62,7 @@ def test_the_stage_master_is_told_in_the_order_the_cards_entered_what_is_there_a
     out = d.staged("b", [b, a], {}, stage_of({"staging": STAGE}), "2026-11-10T11:00:00Z", lambda s: "", lambda n: ["build", "staging"])
     assert [s.card.id for s in out] == [2, 1]  # by the time they entered, then their number
     assert "venue de `build`" in out[0].text and "Les cartes déjà là : 1." in out[0].text
-    assert out[0].master == d.Master("b", "stage-b-staging", "Stage master de l'état staging du board b", STAGE)
+    assert out[0].master == d.Master("b", "stage-b-staging", "Stage master de l'état staging du board b", STAGE, "stage:staging")
     assert out[0].proof == d.Proof("stage", ("staging", a.state_at)) and not out[0].archiving
 
 
@@ -144,6 +144,12 @@ def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_master_with_a_pla
     assert [s.card.id for s in out] == [1, 2, 4, 5]  # 3 was told this stop
     assert out[0].proof == d.Proof("watch", ("2026-11-10T09:01:00Z",), "task-b-1") and "il y a 59 min" in out[0].text
     assert out[0].master is not None and out[0].master.title == "Task master 1 du board b"
+    assert [(s.master.name, s.master.thread) for s in out if s.master] == [
+        ("task-b-1", "task:1"),
+        ("task-b-2", "task:2"),
+        ("task-b-1", "task:1"),
+        ("task-b-2", "task:2"),
+    ]
 
 
 # ----------------------------------------------------------------------------------------------------------------- one table

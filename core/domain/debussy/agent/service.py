@@ -60,8 +60,6 @@ from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent import skills as words
 from debussy.agent.conversation import free, live
-from debussy.agent.conversation import is_of as is_conversation_of
-from debussy.agent.conversation import name as conversation_name
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
 from debussy.agent.identity import AGENTS, FORMER, Agent
@@ -328,7 +326,7 @@ class Assignments:
         if about:
             text = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````\n\n{text}"
         mine, error = self._declarations(id)
-        talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if d.is_talk(a.name, id)]
+        talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if a.thread == "talk"]
         if mine is None and not error and not self.list(role=id, archived=None).total:
             raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
         if self._sessions.capacity().paused:
@@ -346,6 +344,7 @@ class Assignments:
             title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
             cwd=str(self._agents.parent) if self._agents is not None else "",
             brief=TALK_TITLE_BRIEF.format(title=clipped_title(f"Conversation avec {agent.persona.name or id}")),
+            thread="talk",
         )
         return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 
@@ -484,7 +483,7 @@ class Assignments:
         talks = [
             self._shown(a, names, d.held(of.get(_own(a), []), id))
             for a in held
-            if a.entry.owner.kind == "director" and d.is_talk(a.entry.name, id)
+            if a.entry.owner.kind == "director" and a.entry.thread == "talk"
         ]
         about = self._discussions(id, names)
         return AgentDetail(
@@ -507,13 +506,9 @@ class Assignments:
         )
 
     def _discussions(self, id: str, names: Mapping[str, str]) -> list[AssignmentView]:
-        """The threads about the agent `id` with a master above (`agent-<id>`, `agent-<id>.2`…, owned by an assignment), newest first."""
+        """The threads about the agent `id` with a master above (those born with the thread `about:<id>`, owned by an assignment), newest first."""
         with self._lock:
-            found = [
-                a
-                for a in self._store.listed(name_from=conversation_name("agent", id), archived=None)
-                if a.entry.owner.kind == "assignment" and is_conversation_of(a.entry.name, "agent", id)
-            ]
+            found = [a for a in self._store.listed(thread=f"about:{id}", archived=None) if a.entry.owner.kind == "assignment"]
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
         return [self._shown(a, names, d.held([s for s in sessions if s.owner == _own(a)], a.entry.role)) for a in found]
 
@@ -917,6 +912,7 @@ class Assignments:
             agent=role.kept(),
             threshold=birth.threshold,
             relief=birth.relief,
+            thread=birth.thread,
         )
         return Listed(self._store.add(entry))
 

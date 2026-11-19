@@ -28,6 +28,7 @@ class Birth(BaseModel):
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
+    thread: str = ""  # what its owner gives it to hold (ADR 0071, H6), kept at its birth: `master`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -109,6 +110,7 @@ class AssignmentView(View):
     sessions: int = 0
     cost_usd: float = 0.0  # what all its sessions cost
     archived: bool = False  # all its sessions are
+    thread: str = ""  # what its owner gave it to hold, as it was born with it (`Birth.thread`)
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
 
     @classmethod
@@ -135,6 +137,7 @@ class AssignmentView(View):
             sessions=x.sessions,
             cost_usd=x.cost_usd,
             archived=x.archived,
+            thread=a.thread,
             due=due,
         )
 

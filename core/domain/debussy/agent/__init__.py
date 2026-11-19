@@ -25,7 +25,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
-    free_conversation("master", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads); is_conversation_of(name, "master", id)
+    free_conversation("master", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads)
                                   # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.renewal("assignment:3", "lead")   # when its sessions give way to a new one: its threshold (ADR 0042, D6), the pass's word
@@ -66,7 +66,7 @@ Its interface is this package, and nothing else may be imported from outside the
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V8       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V9       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -79,7 +79,6 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent.conversation import free as free_conversation
-from debussy.agent.conversation import is_of as is_conversation_of
 from debussy.agent.conversation import live as live_conversation
 from debussy.agent.conversation import pick as pick_conversation
 from debussy.agent.documents import DocumentList, DocumentRead
@@ -88,7 +87,7 @@ from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
 from debussy.agent.views import (
     AgentComparisons,
     AgentCosts,
@@ -163,6 +162,7 @@ __all__ = [
     "SCHEMA_V6",
     "SCHEMA_V7",
     "SCHEMA_V8",
+    "SCHEMA_V9",
     "Agent",
     "AgentComparisons",
     "AgentCosts",
@@ -199,7 +199,6 @@ __all__ = [
     "Unfilled",
     "agent_fiche",
     "free_conversation",
-    "is_conversation_of",
     "live_conversation",
     "parse_agent",
     "pick_conversation",

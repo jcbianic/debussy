@@ -79,7 +79,6 @@ from debussy.agent import (
     Birth,
     Told,
     free_conversation,
-    is_conversation_of,
     live_conversation,
     pick_conversation,
 )
@@ -371,6 +370,7 @@ class Boards:
             brief="\n\n".join(x for x in (post.brief if post else "", brief) if x),
             threshold=post.threshold if post else 0,
             relief=True,
+            thread="master",
         )
 
     def _relieve(
@@ -406,19 +406,19 @@ class Boards:
         return relieved
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
-        """The birth of the relief of `a`, by the post its name says: a conversation of the master, or a state's stage master; None
+        """The birth of the relief of `a`, by the post its thread says: a conversation of the master, or a state's stage master; None
         for another or a post the board no longer gives."""
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        if a.name == f"master-{b.id}" or a.name.startswith(f"master-{b.id}."):
+        if a.thread == "master":
             if x is not None and x.master is None:  # `master = false` since its conversations began: no post to relieve
                 return None
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
             brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
             return self._master_birth(b.id, x, brief, a.title)
-        state = a.name.removeprefix(f"stage-{b.id}-")
-        o = self.rules(b.id).cards.stage(state) if x is not None and state != a.name else None
+        state = a.thread.removeprefix("stage:")
+        o = self.rules(b.id).cards.stage(state) if x is not None and state != a.thread else None
         if o is None:
             return None
         return Birth(
@@ -429,6 +429,7 @@ class Boards:
             brief=o.brief,
             threshold=o.threshold,
             relief=True,
+            thread=a.thread,
         )
 
     def ask_type(self, key: str, req: NewType, caller: Caller = DIRECTOR) -> Told:
@@ -1165,14 +1166,14 @@ def _checked_path(text: str) -> str:
 
 
 def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
-    """The board's conversations with its master, newest first: its assignments named `master-<id>`, `master-<id>.2`…"""
-    return [a for a in assignments if is_conversation_of(a.name, "master", board)]
+    """The board's conversations with its master, newest first: its assignments born with the thread `master`."""
+    return [a for a in assignments if a.thread == "master"]
 
 
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
-    """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the names the board gives
-    them (`_birth_of` reads them the same way): a conversation of its master, a state's stage master. Another post has no relief."""
+    """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the thread they were born
+    with (`_birth_of` reads them the same way): a conversation of its master, a state's stage master. Another post has no relief."""
     if label == "Board Master":
-        return {a.role for a in live if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")}
+        return {a.role for a in live if a.thread == "master"}
     stage = next((s.id for s in x.cards.states if s.master and label == definition.stage_post(s.label)), None)
-    return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}
+    return {a.role for a in live if stage is not None and a.thread == f"stage:{stage}"}

@@ -414,6 +414,7 @@ class Master:
     name: str
     title: str
     o: Orchestration
+    thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0071, H6)
 
 
 @dataclass(frozen=True)
@@ -502,7 +503,7 @@ def staged(
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
         title = f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}"
-        master = Master(board, f"stage-{board}-{c.state}", title, o)
+        master = Master(board, f"stage-{board}-{c.state}", title, o, f"stage:{c.state}")
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), master, o.archiving))
     return out
 
@@ -540,14 +541,22 @@ def watched(
     stop: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its
     first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass."""
     keepers = Counter(kept.values())
+    numbered = {
+        i: f"task-{board}-{i}" for i in range(1, len(kept) + len(stalled) + 2)
+    }  # the number a keeper's name was given: kept, never read back
     out: list[Summons] = []
     for c, since in sorted(stalled, key=lambda x: x[0].id):
         if told.get(c.id) == (since,):
             continue
-        name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
+        if c.id in kept:
+            name = kept[c.id]
+            number = next((i for i, n in numbered.items() if n == name), 0)  # 0: a name this pass did not number, its thread born with it
+        else:
+            number = next(i for i in range(1, len(keepers) + 2) if keepers[numbered[i]] < o.pool)
+            name = numbered[number]
         ago = round(seconds(since, now) / 60)
         text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
-        master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)
+        master = Master(board, name, f"Task master {number or name} du board {board}", o, f"task:{number}" if number else "")
         out.append(Summons(c, text, Proof("watch", (since,), name), master))
         keepers[name] += c.id not in kept
     return out

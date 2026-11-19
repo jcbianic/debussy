@@ -4,6 +4,7 @@ ledger (a FakeAgent runs nothing)."""
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -139,3 +140,14 @@ def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(wor
     first = world.sessions.get(talk.current.id).messages[0].body
     assert first.endswith("Crée un agent")
     assert "session annotate --help" in first and "qu'une fois" in first and "dérive" in first
+
+
+def test_a_conversation_is_found_by_its_thread_and_a_directors_assignment_named_like_one_is_not(world):
+    declare(world)
+    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.tell(AssignmentTell(name="talk-air.7", text="x", birth=Birth(role="air")), DIRECTOR)  # the Director's, no thread
+    assert [(c.name, c.thread) for c in world.assignments.agent("air").conversations] == [("talk-air", "talk")]
+    world.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE name = 'talk-air'")
+    assert [c.name for c in world.assignments.agent("air").conversations] == ["renamed"]
+    world.assignments.converse("air", "deux", DIRECTOR)
+    assert [c.name for c in world.assignments.agent("air").conversations] == ["renamed"]  # the same one, still the live one

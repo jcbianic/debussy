@@ -213,6 +213,17 @@ def test_a_board_that_says_master_false_after_its_conversations_began_has_them_n
     assert world.boards._birth_of(world.boards._store.board("livraison"), a) is None
 
 
+def test_the_relief_of_a_board_master_is_found_by_its_thread_whatever_its_assignment_is_called(world):
+    world.define("livraison", TWO)
+    world.boards.tell("livraison", "bonjour")
+    world.ledger.db.execute("UPDATE assignments SET name = 'autre' WHERE name = 'master-livraison'")
+    a = next(a for a in world.assignments.owned("board:livraison").assignments if a.name == "autre")
+    assert a.thread == "master"
+    birth = world.boards._birth_of(world.boards._store.board("livraison"), a)
+    assert birth is not None and birth.thread == "master"
+    assert [c.name for c in world.boards.get("livraison").conversations] == ["autre"]
+
+
 def test_a_board_master_s_post_says_the_board_that_holds_its_requests_and_no_other_post_does(world):
     world.define("livraison", TWO)
     held = [(p.post, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"]
