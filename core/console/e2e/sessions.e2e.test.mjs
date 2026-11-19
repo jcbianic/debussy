@@ -1596,7 +1596,9 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   const { id } = await r.json();
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
-  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo);
+  const schema = join(tmp, "schema.svg");
+  writeFileSync(schema, '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="white"/></svg>');
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo, "--file", schema);
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator(`[data-test=rail-agent-card-orchestrator]`).waitFor();   // started with the card: among the agents that intervened
@@ -1604,8 +1606,13 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
   // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
-  await page.locator("[data-test=card-versions] img").waitFor();
-  assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  await page.locator("[data-test=card-versions] img").first().waitFor();
+  assert.ok(await page.locator("[data-test=card-versions] img[alt='demo.png']").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  // The console is dark by default: an SVG, drawn for a light page, is inverted there (hues kept); a raster never is.
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), true);
+  const filter = (alt) => page.locator(`[data-test=card-versions] img[alt='${alt}']`).evaluate((img) => getComputedStyle(img).filter);
+  assert.equal(await filter("schema.svg"), "invert(1) hue-rotate(180deg)");
+  assert.equal(await filter("demo.png"), "none");
   // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
   assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check

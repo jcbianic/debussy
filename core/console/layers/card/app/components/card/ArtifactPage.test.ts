@@ -99,3 +99,10 @@ test("a Mermaid source deposited as a file is read line by line, each with its c
   assert.equal(findAll("[data-test=source-row]").length, 2);
   assert.equal(findAll("[data-test=source-add]").length, 2);
 });
+
+test("the stage's image carries data-svg for an SVG and not for a PNG", async () => {
+  const dep = DEMO.versions[0]!.deposits;
+  const svg = { ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [{ ...dep[0]!, name: "archi.svg" }, dep[1]!] }] };
+  assert.equal((await mount(ArtifactPage, of(svg, 1))).find("img")!.hasAttribute("data-svg"), true);
+  assert.equal((await mount(ArtifactPage, of(DEMO, 1))).find("img")!.hasAttribute("data-svg"), false);
+});

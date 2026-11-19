@@ -432,6 +432,9 @@ export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|d
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
 
+/** Whether an image artifact is an SVG, the one kind that follows the palette (inverted in dark mode). */
+export const cardArtifactIsSvg = (a: Pick<CardArtifact, "name">) => /\.svg$/i.test(a.name);
+
 /** Whether an artifact is shown as a video in a player, by its name. */
 export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(a.name);
 
