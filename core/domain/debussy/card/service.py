@@ -119,6 +119,7 @@ from debussy.card.views import (
     CardListing,
     CardsAtState,
     CardsOnBoard,
+    CardSplit,
     CardView,
     Comment,
     Commented,
@@ -145,6 +146,7 @@ from debussy.card.views import (
     SessionHome,
     Split,
     StateLineView,
+    SubCardView,
     Timeline,
     TurnsView,
     WaitingCard,
@@ -883,9 +885,9 @@ class Cards:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
         return self._agents.tell(
-            self._pass.address(c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c)).model_copy(
-                update={"files": files or []}
-            ),
+            self._pass.address(
+                c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c), self._pass.mother(c)
+            ).model_copy(update={"files": files or []}),
             caller,
         )
 
@@ -986,7 +988,34 @@ class Cards:
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
+            split=self._split_of(c),
         )
+
+    def _split_of(self, c: CardEntry) -> CardSplit | None:
+        """The split `c` belongs to, as its parent card or as a sub-card (ADR 0068): her sub-cards not archived, each placed on the parent
+        card's board with what it is doing now, and the counts (`d.split_counts`); None for a card in none, or whose parent card is on
+        no board (a sub-card is born on its parent's board)."""
+        with self._lock:
+            mother = self._store.card(c.parent) if c.parent else c
+            ids = self._store.sub_cards(mother.id) if mother else []
+            found = self._store.listed(board=mother.board, ids=ids)[::-1] if ids and mother and mother.board else []  # not archived
+        if mother is None or not ids or not mother.board:
+            return None
+        cycles = self._cycle_for(mother.board)
+        placed = self._placed(mother.board, cycles, found, self._boards.capacity(mother.board), self._boards.paused(mother.board))[0]
+        cards = [
+            SubCardView(
+                id=x.id,
+                title=x.title,
+                state=x.state,
+                column=next((col.id for col in cycles.columns if x.state in col.states), ""),
+                outcome=placed[x.id].outcome,
+                word=placed[x.id].activity.word,
+            )
+            for x in found
+        ]
+        done, total, waiting = d.split_counts((x.outcome, x.word) for x in cards)
+        return CardSplit(parent=mother.id, title=mother.title, cards=cards, done=done, total=total, waiting=waiting)
 
     def diff(self, key: str) -> CardDiff:
         """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""

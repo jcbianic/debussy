@@ -33,6 +33,10 @@ id = "build"
 [[states]]
 id = "done"
 end = "success"
+
+[[states]]
+id = "closed"
+end = "failure"
 """
 
 
@@ -66,9 +70,9 @@ def test_a_card_is_cut_into_consecutive_sub_cards_that_know_their_parent(cut):
         "1", Split(cards=[SubCard(title="Lien", brief="Le moteur."), SubCard(title="Rendu", type="spike"), SubCard(title="Cycle")])
     )
     assert [c.id for c in made] == [2, 3, 4]
-    parents = CardStore(cut.ledger)  # the view says no parent yet (T1.3): read the row
-    assert [parents.cards([n])[n].parent for n in (1, 2, 3, 4)] == [0, 1, 1, 1]
-    assert parents.sub_cards(1) == [2, 3, 4]
+    assert [c.parent for c in made] == [1, 1, 1]
+    assert [cut.cards.get(str(n)).card.parent for n in (1, 2, 3, 4)] == [0, 1, 1, 1]
+    assert CardStore(cut.ledger).sub_cards(1) == [2, 3, 4]
     assert [(c.title, c.brief, c.type, c.state, c.board) for c in made] == [
         ("Lien", "Le moteur.", "work", "framing", "cut"),
         ("Rendu", "", "spike", "framing", "cut"),
@@ -188,3 +192,57 @@ def test_the_migration_gives_the_cards_of_before_no_parent_and_an_index_for_the_
     assert (c := store.card(1)) and c.parent == 0 and store.sub_cards(1) == []
     sql = ledger.db.execute("SELECT sql FROM sqlite_master WHERE name = 'cards_parent'").fetchone()[0]
     assert "WHERE parent != 0" in sql
+
+
+# ----------------------------------------------------------------------------------------------------- reading the split (T1.3)
+
+
+def test_a_card_that_was_not_cut_has_no_split(cut):
+    assert cut.cards.get("1").split is None
+
+
+def test_the_mother_and_each_sub_card_read_the_same_split(cut):
+    cut.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu", type="spike"), SubCard(title="Cycle")]))
+    cut.cards.set_state("3", "build")
+    for n in (1, 2, 4):
+        s = cut.cards.get(str(n)).split
+        assert (s.parent, s.title) == (1, "Regrouper")
+        assert [(x.id, x.title, x.state, x.column, x.outcome) for x in s.cards] == [
+            (2, "Lien", "framing", "framing", ""),  # a board that names no column has one per state
+            (3, "Rendu", "build", "build", ""),
+            (4, "Cycle", "framing", "framing", ""),
+        ]
+        assert (s.done, s.total, s.waiting) == (0, 3, 0)
+    assert {x.word for x in cut.cards.get("1").split.cards} <= {"running", "queued", "unstarted", "idle", "manual", "failed", "paused"}
+
+
+def test_a_sub_card_at_any_end_state_is_done_whatever_its_outcome(cut):
+    cut.cards.split("1", pieces("A", "B", "C"))
+    cut.cards.set_state("2", "done")
+    cut.cards.set_state("3", "closed")
+    s = cut.cards.get("1").split
+    assert [x.outcome for x in s.cards] == ["success", "failure", ""]
+    assert (s.done, s.total) == (2, 3)
+
+
+def test_an_archived_sub_card_leaves_the_counts_and_keeps_its_parent(cut):
+    cut.cards.split("1", pieces("A", "B", "C"))
+    cut.cards.set_state("2", "done")
+    cut.cards.archive("2")
+    s = cut.cards.get("1").split
+    assert [x.id for x in s.cards] == [3, 4] and (s.done, s.total) == (0, 2)
+    assert cut.cards.get("2").card.parent == 1
+
+
+def test_a_sub_card_is_waiting_when_its_activity_asks_or_awaits():
+    from debussy.card.model import split_counts
+
+    assert split_counts([("", "running"), ("", "asks"), ("", "awaits"), ("success", "done"), ("failure", "done")]) == (2, 5, 2)
+    assert split_counts([]) == (0, 0, 0)
+
+
+def test_a_sub_card_s_opening_message_names_its_mother_and_where_to_read_her(cut):
+    cut.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    brief = bodies(cut, "card-2")[0]
+    assert "carte mère" in brief and "1 « Regrouper »" in brief and "debussy card show --id 1" in brief
+    assert "carte mère" not in " ".join(bodies(cut, "card-1"))

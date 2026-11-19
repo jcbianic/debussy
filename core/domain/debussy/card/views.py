@@ -95,6 +95,7 @@ class CardView(View):
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0068), fixed at birth; 0: none
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -115,6 +116,7 @@ class CardView(View):
             issue=c.issue,
             issue_url=issue_url(c.issue),
             routine=c.routine,
+            parent=c.parent,
         )
 
 
@@ -498,6 +500,31 @@ class CardAgent(View):
     interventions: int
 
 
+class SubCardView(View):
+    """A sub-card in its split (ADR 0068): where it stands (`state`, and the `column` of its board that holds it, empty if none does),
+    how it ended (`outcome`: "success" or "failure" at an end state, "": in progress) and what it is doing now (`word`)."""
+
+    id: int
+    title: str
+    state: str = ""
+    column: str = ""
+    outcome: str = ""
+    word: ActivityWord
+
+
+class CardSplit(View):
+    """A card cut into sub-cards (ADR 0068), read from the parent card or from any of them: the parent (`parent`, her `title`), her
+    sub-cards not archived in order, how many are `done` (at an end state, whatever the outcome), how many in all (`total`) and how
+    many `waiting` for the Director (`asks` or `awaits`). Computed by the brick, never kept."""
+
+    parent: int
+    title: str
+    cards: list[SubCardView]
+    done: int = 0
+    total: int = 0
+    waiting: int = 0
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -531,6 +558,7 @@ class CardDetail(View):
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
+    split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0068); None: it is in none
 
 
 class DiffRow(View):

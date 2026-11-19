@@ -109,6 +109,7 @@ from debussy.card import (
     CardCost,
     CardDetail,
     CardListing,
+    CardSplit,
     CardView,
     Comment,
     Commented,
@@ -165,6 +166,18 @@ def asked(ask: list[str] | None, to: str) -> Ask | None:
 
 def line(c: CardView) -> str:
     return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}" + ("  archived" if c.archived_at else "")
+
+
+def split_lines(s: CardSplit, card: int) -> list[str]:
+    """A card's split as `card show` tells it (ADR 0068): the parent card says how many sub-cards ended and how many await the Director,
+    then a line per sub-card; a sub-card says its parent card."""
+    if card != s.parent:
+        return [f"Parent: {s.parent} « {s.title} »"]
+    waiting = f", {s.waiting} {'awaits' if s.waiting == 1 else 'await'} the Director" if s.waiting else ""
+    return [
+        f"Sub-cards: {s.done} of {s.total} ended{waiting}",
+        *(f"  {x.id}  « {x.title} »  {x.state or '-'}  {x.word}" + (f"  finished: {x.outcome}" if x.outcome else "") for x in s.cards),
+    ]
 
 
 def activity_lines(a: CardActivity) -> list[str]:
@@ -260,6 +273,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.split:
+            lines += split_lines(d.split, c.id)
         if d.outcome:
             lines.append(f"finished: {d.outcome}")
         if d.stray:
