@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The decisions a card awaits, as its board names them, held at the foot of its page: each says on which deposits it is taken (a
 // click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
-// orchestrator with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
+// handler with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
 // this draws it and says what was chosen, with what the Director asks for the next step (BaseAsk: the artifacts its step makes demandable, required or optional).
 // The band stays on screen when the page has scrolled, so it says first whose decisions they are: one line of pills (its board, its
 // number, its state, the decision and how long it has awaited), then the card's title, large. Its buttons are as tall as the note they answer.
@@ -45,7 +45,7 @@ function choose(decision: string, option: string) {
     </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__act">
-        <UTextarea v-model="notes[x.id]" class="field-wide" :rows="3" autoresize :maxrows="8" placeholder="Une note, pour l'orchestrateur" :data-test="`card-note-${x.id}`" />
+        <UTextarea v-model="notes[x.id]" class="field-wide" :rows="3" autoresize :maxrows="8" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" />
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"

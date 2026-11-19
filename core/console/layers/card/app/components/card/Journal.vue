@@ -25,7 +25,7 @@ const days = computed(() => cardJournalDays(props.lines, props.now));
           <span class="card-line__icon"><UIcon :name="cardLineIcon(l)" /></span>
           <div class="card-line__what">
             <!-- one line: Vue drops a blank that holds a line break between two elements -->
-            <p><b>{{ l.actor_name }}</b> <template v-if="l.kind === 'artifact'">a déposé <a :href="cardArtifactUrl(l.card, l.id)" target="_blank" rel="noopener" class="card-link">{{ l.text }}</a> <small>{{ l.label }}</small></template><template v-else>{{ cardLineText(l) }}</template> <BasePill v-if="l.kind === 'decision'" :tone="l.green ? 'ok' : 'bad'" outline>{{ l.green ? "verte" : "renvoyée à l'orchestrateur" }}</BasePill></p>
+            <p><b>{{ l.actor_name }}</b> <template v-if="l.kind === 'artifact'">a déposé <a :href="cardArtifactUrl(l.card, l.id)" target="_blank" rel="noopener" class="card-link">{{ l.text }}</a> <small>{{ l.label }}</small></template><template v-else>{{ cardLineText(l) }}</template> <BasePill v-if="l.kind === 'decision'" :tone="l.green ? 'ok' : 'bad'" outline>{{ l.green ? "verte" : "renvoyée au handler" }}</BasePill></p>
             <NuxtLink v-if="wide" :to="cardPath({ id: l.card, board: l.board })" class="card-line__card" data-test="card-line-card">n° {{ l.card }} · {{ l.card_title }}</NuxtLink>
             <blockquote v-if="l.note" class="card-line__note">{{ l.note }}</blockquote>
           </div>

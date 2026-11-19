@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The source of a file of text deposited on a card, numbered as the brick numbers it (nothing is counted here): its rows, and, on a file's
 // form, a margin on the left: the « + » of a row (in the gutter, at hover) opens a field under it; the comment is emitted (`comment`), the
-// queue is the orchestrator's. Under a row: the comments already sent on that line (the deposit's own, an artifact is immutable: they all
+// queue is the handler's. Under a row: the comments already sent on that line (the deposit's own, an artifact is immutable: they all
 // belong to this version), then those queued. A comment on the artifact as a whole (`line` 0) is not a line's and is not drawn here; one whose line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ».
 // A capture has no margin (its comments are made on it as a whole); a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardLineComment } from "../../utils/cards";

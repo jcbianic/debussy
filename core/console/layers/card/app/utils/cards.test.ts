@@ -108,7 +108,7 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardDefaultTab([]), "journal");
   assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7]))), "framing");
   assert.equal(cardTab("ailleurs", groups(shelf("demo", [7]))), "demo");
-  assert.equal(cardTab("echange", groups(shelf("demo", [7]))), "echange");   // so is the talk with its orchestrator
+  assert.equal(cardTab("echange", groups(shelf("demo", [7]))), "echange");   // so is the talk with its handler
   assert.equal(cardTab("diff", groups(shelf("demo", [7]))), "diff");   // the card's own tab, whatever its board declares
   assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
   assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
@@ -330,7 +330,7 @@ test("a proposal of a prototype is said with the questionnaire's own words, by t
   assert.equal(cardPrototypeProposal({ type: "note", text: "Trop dense" }, groups), "Le prototype propose d'écrire cette note au journal : « Trop dense »");
 });
 
-test("a message of the orchestrator not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
+test("a message of the handler not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
   const verdict = groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]));
   assert.equal(cardDefaultTab(groups(shelf("demo", [7])), true), CARD_TALK_TAB);
   assert.equal(cardDefaultTab(groups(shelf("demo", [7])), false), "demo");
@@ -446,10 +446,10 @@ test("what it holds is each type's last version and when; the links are the pull
 });
 
 test("the cost splits in a bar by part, the models in a line", () => {
-  const cost = { total_usd: 10, parts: [{ part: "orchestrator", agent: "o", count: 1, cost_usd: 6 }, { part: "delegation", agent: "a", count: 1, cost_usd: 1 }, { part: "delegation", agent: "b", count: 1, cost_usd: 3 }],
+  const cost = { total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 6 }, { part: "delegation", agent: "a", count: 1, cost_usd: 1 }, { part: "delegation", agent: "b", count: 1, cost_usd: 3 }],
     families: [{ family: "sonnet", cost_usd: 8, estimated: false }, { family: "opus", cost_usd: 2, estimated: true }] } as unknown as Parameters<typeof cardRailCost>[0];
   const r = cardRailCost(cost);
-  assert.deepEqual(r.parts.map((p) => [p.part, p.cost_usd, p.pct]), [["orchestrator", 6, 60], ["delegation", 4, 40]]);
+  assert.deepEqual(r.parts.map((p) => [p.part, p.cost_usd, p.pct]), [["handler", 6, 60], ["delegation", 4, 40]]);
   assert.equal(r.models, "Sonnet 80 % · Opus (estimé) 20 %");
   assert.deepEqual(cardRailCost({ total_usd: 0, parts: [], families: [] } as never), { parts: [], models: "" });
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
 import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileSince, tileSpan, tileTime } from "./tile.ts";
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "" },
@@ -58,7 +58,7 @@ test("a span of time is short; since when, a card that is done says when", () =>
 });
 
 test("what its sessions cost, « — » when it owns none", () => {
-  assert.equal(tileCost({ ...QUIET, orchestrator: "id-1", cost_usd: 0 }), "$0.00");
+  assert.equal(tileCost({ ...QUIET, handler: "id-1", cost_usd: 0 }), "$0.00");
   assert.equal(tileCost({ ...QUIET, cost_usd: 1.5 }), "$1.50");
   assert.equal(tileCost(QUIET), "—");
 });
@@ -84,6 +84,6 @@ test("a card in its board's line says its place in its band and under its title"
   assert.equal(tileBand({ ...QUIET, word: "running" }), "En cours");
   assert.equal(tileBand({ ...QUIET, word: "done" }, "Livrée"), "Livrée");   // a card that is done shows its state's label
   assert.match(tileMessage(on({ word: "queued", turn: 1 }), NOW)!.text, /plein.*n° 1/);
-  assert.match(tileMessage(on({ word: "queued", turn: 2, orchestrator: "card-9" }), NOW)!.text, /état est plein.*n° 2/);
-  assert.match(tileMessage(on({ word: "queued", turn: 1, orchestrator: "card-9", paused: true }), NOW)!.text, /état est en pause.*reprise.*n° 1/);   // in line at a state, already at work
+  assert.match(tileMessage(on({ word: "queued", turn: 2, handler: "card-9" }), NOW)!.text, /état est plein.*n° 2/);
+  assert.match(tileMessage(on({ word: "queued", turn: 1, handler: "card-9", paused: true }), NOW)!.text, /état est en pause.*reprise.*n° 1/);   // in line at a state, already at work
 });

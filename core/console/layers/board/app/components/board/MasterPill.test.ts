@@ -43,7 +43,7 @@ test("a persona's face and name replace the word « Master »; the crown, the st
   const pill = find("[data-test=board-master-pill]") as HTMLButtonElement;
   assert.equal(pill.querySelector("[data-test=board-master-name]")!.textContent, "Ravel");
   assert.equal(pill.querySelector("img.persona__face--s")!.getAttribute("src"), "/api/agents/lead/face");
-  assert.doesNotMatch(pill.textContent!, /Master|orchestrator/);
+  assert.doesNotMatch(pill.textContent!, /Master|handler/);
   assert.equal(pill.querySelector("[data-icon=i-lucide-crown]") !== null, true);
   assert.equal(pill.querySelector("[data-test=status]")!.textContent, "running");
   pill.click();

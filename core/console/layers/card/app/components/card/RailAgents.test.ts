@@ -5,7 +5,7 @@ import type { CardAgent } from "../../utils/cards.ts";
 import RailAgents from "./RailAgents.vue";
 
 const agents: CardAgent[] = [
-  { id: "card-orchestrator", name: "Ravel", has_face: false, session: "s1", status: "running", interventions: 2 },
+  { id: "card-handler", name: "Ravel", has_face: false, session: "s1", status: "running", interventions: 2 },
   { id: "master", name: "Bach", has_face: false, session: "s2", status: "done", interventions: 1 },
 ];
 const props = (more: Record<string, unknown> = {}) => ({ agents, busy: false, failure: "", told: "", ...more });
@@ -13,9 +13,9 @@ const props = (more: Record<string, unknown> = {}) => ({ agents, busy: false, fa
 test("each agent that intervened is a face with its name, its role and its interventions, and its status", async () => {
   const { find, findAll } = await mount(RailAgents, props());
   assert.equal(findAll("[data-test^=rail-agent-]").length, 2);
-  const first = find("[data-test=rail-agent-card-orchestrator]")!;
+  const first = find("[data-test=rail-agent-card-handler]")!;
   assert.match(first.textContent!, /Ravel/);
-  assert.match(first.textContent!, /card-orchestrator · 2 interventions/);
+  assert.match(first.textContent!, /card-handler · 2 interventions/);
   assert.match(find("[data-test=rail-agent-master]")!.textContent!, /master · 1 intervention(?!s)/);
   assert.equal(find("[data-test=rail-agent-master] .pill")!.textContent, "done");
   assert.equal(find("[data-test=rail-talk]"), null);   // nobody chosen

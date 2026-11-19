@@ -72,7 +72,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A card put on the board: it is born in its first state. */
   addCard: (id: string, card: NewBoardCard) =>
     gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: toBoardCardRequest(id, card) }),
-  /** A card relaunched: its orchestrator asked where it is, or started when it has none. */
+  /** A card relaunched: its handler asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** One of the board's issue groups set (a new one, or its filters): kept by the ledger, this machine's. */
   group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: { ...f, id: f.id.trim(), label: f.label.trim() } }),

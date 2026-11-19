@@ -74,7 +74,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     </template>
     <template v-else-if="tab === 'comparison'">
       <AgentComparison v-if="data.comparisons.length" :comparisons="data.comparisons" :agent="data.agent.id" />
-      <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste d'orchestrateur.</BaseEmpty>
+      <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste de handler.</BaseEmpty>
     </template>
     <template v-else-if="tab === 'learning'">
       <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />

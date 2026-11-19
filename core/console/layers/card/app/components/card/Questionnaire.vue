@@ -3,8 +3,8 @@
 // Director composes a draft here: an option, a free text (« Autre… », which is an answer on its own: no option, a note), or an option
 // with a note. A click on an option moves on to the next question (the last one opens the recap); a text typed with no option chosen
 // chooses « Autre… », and « Valider » moves on. Nothing leaves before the recap: one send (`answer`) carries every answer, once all the
-// questions have one, and an optional closing word for the orchestrator. Older deposits stay below, as they were answered. An answer is
-// told to the orchestrator and moves nothing. Once every question asked has an answer on the card, it is read only (« Questionnaire
+// questions have one, and an optional closing word for the handler. Older deposits stay below, as they were answered. An answer is
+// told to the handler and moves nothing. Once every question asked has an answer on the card, it is read only (« Questionnaire
 // terminé »); « Modifier mes réponses » reopens the steps, the only way to send again. The drafts are the page's to keep (`v-model:drafts`, by
 // deposit: the card's tab and the artifact's page draw the same ones); a question with no draft starts from the answer the deposit already has.
 import type { CardAnswerDraft as Draft, CardAnswerDrafts, CardAnswers, CardShelf } from "../../utils/cards";
@@ -120,7 +120,7 @@ function send() {
         <p v-if="shown.recommend && shown.why" class="card-question__why">Conseillée : {{ shown.why }}</p>
         <UTextarea
           :model-value="draftOf(shown.id).note" class="field-wide" :rows="draftOf(shown.id).other ? 3 : 1"
-          :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'orchestrateur (facultative)'" :data-test="`card-answer-note-${shown.id}`"
+          :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour le handler (facultative)'" :data-test="`card-answer-note-${shown.id}`"
           @update:model-value="(v: string) => type(shown!.id, v)"
         />
         <UButton v-if="draftOf(shown.id).other" size="sm" color="primary" label="Valider" :disabled="!answered(shown.id)" :data-test="`card-answer-validate-${shown.id}`" @click="advance" />
@@ -134,7 +134,7 @@ function send() {
             <UButton size="xs" color="neutral" variant="ghost" label="Modifier" @click="edit(i)" />
           </li>
         </ol>
-        <UTextarea v-model="closing" class="field-wide" :rows="2" placeholder="Un mot de clôture, pour l'orchestrateur (facultatif)" data-test="card-closing" />
+        <UTextarea v-model="closing" class="field-wide" :rows="2" placeholder="Un mot de clôture, pour le handler (facultatif)" data-test="card-closing" />
       </article>
       <div class="card-steps">
         <UButton size="sm" color="neutral" variant="outline" label="Précédent" :disabled="step === 0" data-test="card-prev" @click="step--" />

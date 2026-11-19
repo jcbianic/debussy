@@ -328,7 +328,7 @@ test("a board's agents are those who hold one of its posts, once each, with the 
     ...BOARD,
     master: post("board-master", "lead"),
     watch: { master: post("task-master", "watcher", "lead"), pool: 5, stalled: 30 },
-    types: [{ id: "carte", label: "Carte", orchestrator: post("handler", "builder") } as BoardView["types"][number]],
+    types: [{ id: "carte", label: "Carte", handler: post("handler", "builder") } as BoardView["types"][number]],
     states: [{ ...state("todo"), master: post("stage-master", "builder") }, state("doing")],
   };
   assert.deepEqual(boardAgents(board), [

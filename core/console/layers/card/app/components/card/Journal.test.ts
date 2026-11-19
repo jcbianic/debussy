@@ -22,7 +22,7 @@ test("a journal is drawn by day, the newest first, each line with who wrote it, 
   assert.deepEqual(items.map((li) => li.getAttribute("data-kind")), ["state", "decision", "artifact"]);
   assert.match(items[0]!.textContent!, /09:06\s*card-42 a passé la carte à À valider.*À valider/);
   assert.equal(items[1]!.getAttribute("data-director"), "true");
-  assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée à l'orchestrateur/);
+  assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée au handler/);
   assert.equal(items[1]!.querySelector("blockquote")!.textContent, "La colonne déborde.");   // the Director's note, quoted
   assert.equal(items[2]!.querySelector("a")!.getAttribute("href"), "/api/cards/42/artifacts/1");   // a deposit opens its file
   assert.equal(findAll("[data-test=card-line-card]").length, 0);   // a card's journal does not name its card

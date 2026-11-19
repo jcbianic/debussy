@@ -60,7 +60,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
-[watch]                       master = "…", stalled = "30m" (1m à 7d), pool = 5 (1 à 20)   (les task masters : prévenus d'une carte dont l'orchestrateur
+[watch]                       master = "…", stalled = "30m" (1m à 7d), pool = 5 (1 à 20)   (les task masters : prévenus d'une carte dont le handler
                               s'est arrêté sans un mot, depuis plus de stalled ; chacun garde pool cartes au plus ; master : le poste de Task Master)
 [[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
 [routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)

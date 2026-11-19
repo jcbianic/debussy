@@ -25,7 +25,7 @@ export type CardLinkState = Schemas["LinkState"];
 /** A decision its board declares, which the card awaits: its options, each green or not, with a note or not. */
 export type CardDecision = Schemas["DecisionView"];
 export type CardOption = Schemas["OptionView"];
-/** A decision taken on the card, and what telling its orchestrator came to. */
+/** A decision taken on the card, and what telling its handler came to. */
 export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
@@ -69,7 +69,7 @@ export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
-/** The answers of a questionnaire sent at once, with the Director's closing word for the orchestrator (absent when there is none). */
+/** The answers of a questionnaire sent at once, with the Director's closing word for the handler (absent when there is none). */
 export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
@@ -108,7 +108,7 @@ export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
 export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
 
-/** The tab of the conversation with the card's orchestrator. */
+/** The tab of the conversation with the card's handler. */
 export const CARD_TALK_TAB = "echange";
 
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
@@ -131,7 +131,7 @@ export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string 
 export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
 
 /** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype not yet decided and newer than what a
- *  decision awaits on), else the type a decision awaits, else the talk when its orchestrator said something not read yet, else the type deposited last,
+ *  decision awaits on), else the type a decision awaits, else the talk when its handler said something not read yet, else the type deposited last,
  *  else its journal. */
 export function cardDefaultTab(groups: readonly CardGroup[], unread = false): string {
   const shelves = groups.flatMap((g) => g.types);
@@ -160,7 +160,7 @@ export function cardVerdictPieces(awaited: readonly Pick<CardAwaited, "deposits"
   return types.flatMap((type) => { const t = shelves.find((s) => s.type === type); return t ? [{ type, label: t.label, count: t.count }] : []; });
 }
 
-/** Whether the orchestrator ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
+/** Whether the handler ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
 export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs ?? 0) > seen;
 
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
@@ -587,7 +587,7 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
 
-const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { orchestrator: "Orchestrateur", delegation: "Délégation", direct: "Donnée à la main" };
+const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main" };
 const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
 
 /** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
@@ -638,13 +638,13 @@ export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string;
   });
 }
 
-/** The cost's split in a bar: who worked, by part (the orchestrator, the delegations together, what was given by hand), each with its
+/** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
  * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
-export function cardRailCost(c: CardCost): { parts: { part: "orchestrator" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
-  const labels = { orchestrator: "Orchestrateur", delegation: "Délégations", direct: "À la main" } as const;
-  const sum = (p: "orchestrator" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
+export function cardRailCost(c: CardCost): { parts: { part: "handler" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
+  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main" } as const;
+  const sum = (p: "handler" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
   const pct = (n: number) => (c.total_usd ? Math.round((n / c.total_usd) * 100) : 0);
-  const parts = (["orchestrator", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
+  const parts = (["handler", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
 }
