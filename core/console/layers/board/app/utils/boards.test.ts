@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -391,7 +391,7 @@ test("« Gérer les boards » closes the boards' section: the page of the boards
   assert.deepEqual([...boardNavItems([]), BOARDS_NAV].map((i) => i.label), ["Gérer les boards"]);
 });
 
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], on_duty: false, has_face: false, assignments: 0 });
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", on_duty: false, has_face: false, assignments: 0 });
 
 test("the header draws the master and two other recruits, then folds the rest into +N; without a master, three recruits", () => {
   const all = ["ravel", "satie", "lucie", "faure", "debussy"].map((a) => recruit(a));
@@ -408,6 +408,15 @@ test("the head of a board is the first holder of its master's post, none without
   assert.equal(boardHeadOf({ ...BOARD, master: held("ravel", "satie") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, master: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel")), "Converser avec RAVEL");
+});
+
+test("a recruit's subtitle is its posts, or its department when it holds none, or nothing; the brick's order is kept", () => {
+  assert.equal(boardRecruitSub({ posts: ["A", "B"], department: "Tech" }), "A, B");
+  assert.equal(boardRecruitSub({ posts: [], department: "Design" }), "Design");
+  assert.equal(boardRecruitSub({ posts: [], department: "" }), "");
+  const team = ["farrenc", "ravel", "chopin", "cage", "bach"].map((a) => recruit(a));   // not alphabetical: no sort
+  assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin"]);
+  assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["cage", "bach"]);
 });
 
 test("a board is deleted only once its name is typed exactly", () => {

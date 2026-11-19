@@ -68,11 +68,12 @@ export function boardAgents(board: BoardView): { agent: string; functions: strin
   }
   return [...held].map(([agent, functions]) => ({ agent, functions }));
 }
-/** An agent that holds a post of the board (`GET /boards/{id}/recruits`, card 55): its posts, whether a relief of it lives, whether its file
- * lets the Director converse with it. The Board Master's holder is the first, the head. */
+/** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0068): the posts it holds, or its department when it holds none,
+ * whether a relief of it lives, whether its file lets the Director converse with it. The Board Master's holder is the first, the head;
+ * the brick's order is the console's, never sorted. */
 export type BoardRecruit = Schemas["Recruit"];
 
-/** An agent the board could recruit (`GET /boards/{id}/recruitable`, card 3): none of its posts held, `posts` those of its function. */
+/** An agent the board could recruit (`GET /boards/{id}/recruitable`, card 3): none of its posts held, `posts` those it could enter. */
 export type BoardRecruitable = Schemas["Recruitable"];
 
 /** A recruit read as an agent (`GET /agents/{id}`): its conversations, and the one a message reaches by default. */
@@ -90,6 +91,9 @@ export function boardRecruitPills(recruits: readonly BoardRecruit[], head: strin
   const fit = Math.max(0, room - (head ? 1 : 0));
   return { shown: others.slice(0, fit), more: others.slice(fit) };
 }
+
+/** What a recruit's line says under its name: the posts it holds, or its department when it holds none (empty when it says neither). */
+export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): string => r.posts.join(", ") || r.department || "";
 
 /** Who the board's master is: the first holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.master?.agents[0]?.agent;

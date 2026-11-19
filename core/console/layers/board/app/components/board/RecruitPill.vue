@@ -7,7 +7,7 @@ const props = defineProps<{ recruit: BoardRecruit; named?: boolean }>();
 defineEmits<{ open: [agent: string] }>();
 const persona = computed(() => ({ id: props.recruit.agent, name: props.recruit.agent_name, has_face: props.recruit.has_face }));
 const label = computed(() => boardRecruitText(props.recruit));
-const posts = computed(() => props.recruit.posts.join(", "));
+const posts = computed(() => boardRecruitSub(props.recruit));
 </script>
 
 <template>

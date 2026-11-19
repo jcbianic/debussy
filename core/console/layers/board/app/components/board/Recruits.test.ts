@@ -4,8 +4,8 @@ import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[]; assignments: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, has_face: false, assignments: 0, ...o });
+const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[]; department: string; assignments: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", on_duty: false, has_face: false, assignments: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
   const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], on_duty: true })];
@@ -19,6 +19,24 @@ test("the rail lists every recruit with its posts, the head crowned, its count i
   assert.equal(rows[0]!.querySelector("[data-test=board-recruit-duty]"), null);
   assert.ok(rows[1]!.querySelector("[data-test=board-recruit-duty]"));
   assert.equal(find(".fold__head b")!.textContent, "2");   // the gutter's count
+});
+
+test("the team's order is the brick's, and a recruit holding no post says its department, in the rail and in the header's tip", async () => {
+  const recruits = [recruit("ravel"), recruit("farrenc", { posts: [], department: "Tech" }), recruit("bach", { posts: [], department: "" })];
+  const { findAll } = await mount(Recruits, { recruits, head: "ravel" });
+  const rows = findAll("[data-test=board-recruit]");
+  assert.deepEqual(rows.map((r) => r.querySelector(".board-recruit__name")!.textContent), ["RAVEL", "FARRENC", "BACH"]);   // no sort
+  assert.equal(rows[1]!.querySelector(".board-recruit__posts")!.textContent, "Tech");
+  assert.equal(rows[2]!.querySelector(".board-recruit__posts")!.textContent, "");
+  const pill = await mount(RecruitPills, { shown: [recruits[1]!], more: [recruits[2]!] });
+  assert.equal(pill.find("[data-test=board-recruit-tip]")!.textContent, "FARRENCTech");
+});
+
+test("the empty states speak of neither a function nor a post", async () => {
+  const empty = await mount(Recruits, { recruits: [], head: undefined });
+  assert.doesNotMatch(empty.find("[data-test=board-recruits-empty]")!.textContent!, /fonction|poste/i);
+  const none = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [] });
+  assert.doesNotMatch(none.find("[data-test=board-recruit-none]")!.textContent!, /fonction|poste/i);
 });
 
 test("a board without recruit still shows the Recrues fold with its + and an empty state", async () => {
