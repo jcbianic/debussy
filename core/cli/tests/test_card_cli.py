@@ -4,7 +4,7 @@ import json
 
 from conftest import card_branch
 from debussy.agent import AssignmentTell, Birth
-from debussy.board import GroupIssues
+from debussy.board import GroupIssues, SetPause
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -390,6 +390,31 @@ def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, c
     assert "start" in out and "Le tableau" in out and out.rstrip().endswith("-- 1 card(s) wait on auto")
     waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["cards"]
     assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
+
+
+def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
+    world.define("auto", AUTO.replace('by = "director"', 'by = "director"\nanswers = "question"') + "\n[activity]\nlate = 1\n")
+    cli("card", "create", "--title", "Le verdict", "--board", "auto")
+    cli("card", "create", "--title", "La question", "--board", "auto")
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    orchestrator = lambda c: {"DEBUSSY_SESSION_ID": world.cards.get(c).orchestrator.id}  # noqa: E731
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator("1"))
+    cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=orchestrator("2"))
+    assert "late" not in cli("card", "waiting", "--board", "auto").output
+    for _ in range(61):
+        world.clock()
+    out = cli("card", "waiting", "--board", "auto").output
+    rows = out.splitlines()
+    assert "asks" in rows[0] and "La question" in rows[0] and rows[0].endswith("  late")
+    assert "awaits" in rows[1] and "late" in rows[1] and "Le verdict" in rows[1]
+    assert out.rstrip().endswith("-- 2 card(s) wait on auto, 2 for the Director")
+    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)
+    assert [(w["card"], w["reason"], w["late"]) for w in waits["cards"]] == [(2, "asks", True), (1, "awaits", True)] and not waits["paused"]
+    world.boards.set_pause("auto", SetPause(paused=True))
+    paused = cli("card", "waiting", "--board", "auto").output
+    assert paused.splitlines() == ["board paused: what waits for the Director is not listed", "-- 0 card(s) wait on auto"]
+    assert json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["paused"] is True
 
 
 def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):

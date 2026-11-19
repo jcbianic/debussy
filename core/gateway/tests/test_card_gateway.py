@@ -95,7 +95,7 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
 
 def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     world.define("auto", AUTO)
-    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
+    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": [], "paused": False}
     world.paused = True  # the pass is held: the card's handler is not started
     client.post("/cards", json={"title": "T", "board": "auto"})
     waits = client.get("/cards/board/auto/waiting").json()["cards"]

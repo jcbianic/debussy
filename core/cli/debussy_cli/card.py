@@ -9,7 +9,8 @@
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
     debussy card waiting --board B [--json]
-        what waits on a board, each card with its reason, its rank and since when
+        what waits on a board, what waits for the Director first (asks, awaits, late or not), then what the machine holds, each card with
+        its reason, its rank and since when
     debussy card issues --board B [--group G] [--json]
         the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
     debussy card arm --board B --issue N [--group G] [--type T] [--json]
@@ -139,6 +140,7 @@ from debussy.card import (
     Write,
     Written,
 )
+from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
@@ -602,13 +604,23 @@ def trend(board: Board = "", as_json: Json = False) -> None:
 @app.command()
 @guarded
 def waiting(board: Board = "", as_json: Json = False) -> None:
-    """The cards of a board that wait, whatever the reason (`capacity`, `start`, `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
+    """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first,
+    `late` when it has waited as long as the board's threshold; none on a paused board), then what the machine holds (`capacity`, `start`,
+    `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
     if not board:
         raise invalid("BOARD", "give --board")
 
     def text(waits: WaitingCards) -> str:
-        rows = [f"{w.card:>4}  {w.reason:<9} {'n° ' + str(w.rank) if w.rank else '-':<5} since {w.since}  {w.title}" for w in waits.cards]
-        return "\n".join([*rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}"])
+        rows = [
+            f"{w.card:>4}  {w.reason:<9} {'n° ' + str(w.rank) if w.rank else '-':<5} since {w.since}  {w.title}"
+            + ("  late" if w.late else "")
+            for w in waits.cards
+        ]
+        yours = sum(w.reason in DIRECTOR_WORDS for w in waits.cards)
+        note = ["board paused: what waits for the Director is not listed"] if waits.paused else []
+        return "\n".join(
+            [*note, *rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}" + (f", {yours} for the Director" if yours else "")]
+        )
 
     output(wiring.debussy().cards.waiting(board), as_json, text)
 

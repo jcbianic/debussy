@@ -256,7 +256,7 @@ export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<Boa
     const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;   // a group begins here (the brick says which: `group_rank`)
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),
-      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: waiting === 1 ? "1 carte vous attend" : `${waiting} cartes vous attendent` }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: boardAwaitingLabel(waiting) }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 /** The word on the instance's own board (its file says `self = true`), in the sidebar and in the table of the instance's boards. */
@@ -478,17 +478,40 @@ export function boardTargetRows(types: readonly BoardStats["by_type"][number][])
   return types.map((t) => ({ type: t.type, label: t.label, cost: cell(t.cost_median_usd, t.cost_target_usd, usd), lead: cell(t.lead_median_s, t.lead_target_s, lasting) }));
 }
 
-const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [
-  ["capacity", "Board plein"],
-  ["start", "Démarrage à venir"],
-  ["state", "État plein"],
-  ["paused", "En pause"],
-  ["gate", "Retenue par une gate"],
-];
+/** How many cards wait for the Director, as the sidebar's badge and the board's fold say it. */
+export const boardAwaitingLabel = (n: number) => (n === 1 ? "1 carte vous attend" : `${n} cartes vous attendent`);
 
-/** What waits, grouped by reason in the order the Director reads them; the brick's order is kept in each group, and a reason with no card is left out. */
-export const boardWaitingGroups = (cards: BoardWaiting[]) =>
-  BOARD_WAIT_REASONS.map(([reason, label]) => ({ reason, label, cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
+/** « depuis 3 h 05 »: since when a card waits, a duration like the Accueil's (not an hour); nothing when the brick gave no stamp. */
+export const boardWaitSince = (since: string, now: number) => (since ? `depuis ${lasting((now - Date.parse(since)) / 1000)}` : "");
+
+// The reasons a card waits for, in the order the Director reads them: what waits for him first (`yours`), then what the machine holds.
+const BOARD_WAIT_REASONS = {
+  asks: { label: "Répondre", icon: "i-lucide-message-circle-reply", yours: true },
+  awaits: { label: "Trancher", icon: "i-lucide-gavel", yours: true },
+  capacity: { label: "Board plein" },
+  start: { label: "Démarrage à venir" },
+  state: { label: "État plein" },
+  paused: { label: "En pause" },
+  gate: { label: "Retenue par une gate" },
+} satisfies Record<BoardWaiting["reason"], { label: string; icon?: string; yours?: true }>;
+
+export type BoardWaitingGroup = { reason: BoardWaiting["reason"]; label: string; icon?: string; cards: BoardWaiting[] };
+export type BoardWaitingFold = { read: "loading" | "failed" | "ok"; paused: boolean; yours: BoardWaitingGroup[]; held: BoardWaitingGroup[]; count: number; heldCount: number };
+
+/** What waits on a board as its fold draws it: the cards that wait for the Director by gesture (`yours`), then those the machine holds by reason (`held`), the
+ * brick's order kept in each group and a group with none left out; `count` is what waits for him and nothing else. `read`: still read, failed to be (the last list
+ * stays, it never says nothing waits), or read; `paused` is the brick's word that the board is paused. */
+export function boardWaitingFold(read: Schemas["WaitingCards"] | null | undefined, failed: boolean): BoardWaitingFold {
+  const cards = read?.cards ?? [];
+  const groups = (yours: boolean) =>
+    (Object.entries(BOARD_WAIT_REASONS) as [BoardWaiting["reason"], (typeof BOARD_WAIT_REASONS)[BoardWaiting["reason"]]][])
+      .filter(([, r]) => ("yours" in r) === yours)
+      .map(([reason, r]) => ({ reason, label: r.label, ...("icon" in r && { icon: r.icon }), cards: cards.filter((c) => c.reason === reason) }))
+      .filter((g) => g.cards.length);
+  const [yours, held] = [groups(true), groups(false)];
+  const total = (gs: BoardWaitingGroup[]) => gs.reduce((n, g) => n + g.cards.length, 0);
+  return { read: failed ? "failed" : read ? "ok" : "loading", paused: !!read?.paused, yours, held, count: total(yours), heldCount: total(held) };
+}
 
 /** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
 export type BoardTab = "cards" | "journal";
