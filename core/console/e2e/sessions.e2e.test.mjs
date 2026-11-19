@@ -2132,9 +2132,11 @@ test("an icon sent from the page and a definition changed are announced, and the
   assert.match(await page.locator("[data-test=attention-act-restart]").innerText(), /Confirmer le redémarrage/);   // a second click
   await page.click("[data-test=attention-act-restart]");
   await page.locator("[data-test=transition]").waitFor();
+  await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });   // the gateway and the console are away: the curtain
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
   await page.locator("#rail [data-test=nav-instance]", { hasText: "Démo II" }).waitFor();
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor();   // followed until back, and how it went
+  await page.locator("[data-test=curtain]").waitFor({ state: "detached" });   // and gone, with the server back
   assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
   assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
   assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
@@ -2149,6 +2151,23 @@ test("an icon sent from the page and a definition changed are announced, and the
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
+test("a restart asked from the terminal draws the curtain on a page left open, which comes back by itself: the page is not reloaded, a draft is kept", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.evaluate(() => { window.__curtainMark = "still here"; });   // a reload would lose it
+  await page.click("[data-test=master-pill]");
+  const draft = page.locator("textarea[data-test=master-new], [data-test=master-new] textarea").first();
+  await draft.fill("un brouillon du Directeur");
+  const asked = debussy("instance", "restart");   // the checkout's CLI, as a terminal would
+  assert.equal(asked.status, 0, asked.stderr);
+  await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });
+  assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Debussy redémarre…");
+  await page.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 90_000 });   // back by itself
+  assert.equal(await page.evaluate(() => window.__curtainMark), "still here");
+  assert.equal(await draft.inputValue(), "un brouillon du Directeur");
+  await page.locator("[data-test=tab-Sessions]").waitFor();   // and the page is there again
 });
 
 test("the Organisation page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", async () => {
