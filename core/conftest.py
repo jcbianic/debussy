@@ -499,5 +499,18 @@ class World:
 
 
 @pytest.fixture
+def ask():
+    """A builder of a questionnaire's `[[questions]]` table, with a `context` by default (a deposit refuses a question without one, card
+    61): `context=None` leaves it out, for the tests of the refusal; `extra` is TOML lines added to the table."""
+
+    def build(id="a", text="t", context="Ce qui est demandé, et ce qu'engage chaque option.", extra=""):
+        head = f"[[questions]]\nid = '{id}'\ntext = {text!r}\n"
+        ctx = "" if context is None else f"context = {context!r}\n"
+        return head + ctx + "options = [{id='x',label='X'},{id='y',label='Y'}]\n" + extra
+
+    return build
+
+
+@pytest.fixture
 def world(tmp_path):
     return World(folder=tmp_path / "boards")

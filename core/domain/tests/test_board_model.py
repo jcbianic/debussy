@@ -1391,3 +1391,13 @@ def test_the_questionnaire_grammar_describes_the_background_and_cites_its_bound(
     from debussy.artifact import BACKGROUND_MAX
 
     assert "`background`" in prompts.QUESTIONNAIRE and str(BACKGROUND_MAX) in prompts.QUESTIONNAIRE
+
+
+def test_the_questionnaire_grammar_asks_for_a_context_of_about_250_characters_and_cites_its_bound():
+    from debussy.artifact import CONTEXT_MAX
+
+    assert (
+        "`context`" in prompts.QUESTIONNAIRE
+        and str(CONTEXT_MAX) in prompts.QUESTIONNAIRE
+        and "environ 250 caractères" in prompts.QUESTIONNAIRE
+    )

@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from debussy.artifact import BACKGROUND_MAX, Artifact, ArtifactType, ArtifactView, applicable, shelves, versions
+from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, Artifact, ArtifactType, ArtifactView, applicable, shelves, versions
 from debussy.artifact.model import Deposit, checked_url, content, is_image, questionnaire  # the forms' rules, behind `Artifacts.prepare`
 from debussy.artifact.model import held as held_row
 from debussy.kernel.caller import Caller
@@ -17,16 +17,28 @@ from debussy.kernel.errors import DomainError
     [
         ("titre = 'x'", "clé inconnue 'titre'"),
         ("questions = []", "au moins une question"),
-        ("[[questions]]\nid = 'A'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].id"),
+        ("[[questions]]\nid = 'A'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].id"),
         ("[[questions]]\nid = 'a'\ntext = ''\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].text"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'}]", "questions[0].options"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b'}]", "questions[0].options[1]"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='a',label='B'}]", "même id"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nrecommend = 'c'", "recommend"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nwhy = 3", "questions[0].why"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\nvoir = 1\noptions = []", "questions[0].voir"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 2, "a est posée deux fois"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 21, "20 questions au plus"),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'}]", "questions[0].options"),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b'}]", "questions[0].options[1]"),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='a',label='B'}]", "même id"),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nrecommend = 'c'",
+            "recommend",
+        ),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nwhy = 3",
+            "questions[0].why",
+        ),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\nvoir = 1\noptions = []", "questions[0].voir"),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 2,
+            "a est posée deux fois",
+        ),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 21,
+            "20 questions au plus",
+        ),
     ],
 )
 def test_a_questionnaire_mistake_is_refused_with_its_place(text, where):
@@ -36,12 +48,12 @@ def test_a_questionnaire_mistake_is_refused_with_its_place(text, where):
 
 
 def test_a_question_says_its_options_label():
-    [q] = questionnaire("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='x',label='X'},{id='y',label='Y'}]")
-    assert (q.option("y"), q.option("z"), q.context, q.recommend) == ("Y", None, "", "")
+    [q] = questionnaire("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='x',label='X'},{id='y',label='Y'}]")
+    assert (q.option("y"), q.option("z"), q.context, q.recommend) == ("Y", None, "c", "")
 
 
 def _plain(*lines):
-    base = "[[questions]]\nid = '{0}'\ntext = 't'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
+    base = "[[questions]]\nid = '{0}'\ntext = 't'\ncontext = 'c'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
     return "".join(base.format(i) + extra for i, extra in lines)
 
 
@@ -140,7 +152,7 @@ def test_shelves_follow_the_declared_types_by_category_an_optional_one_from_its_
     assert [t for t, _ in shelves([held(5, "extra")], {}, declared)["framing"]] == ["plan", "extra"]
 
 
-_ASK = "[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
+_ASK = "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
 
 
 def test_a_background_is_kept_as_markdown_and_stripped():
@@ -187,3 +199,25 @@ def test_a_view_of_a_questionnaire_carries_the_background_of_each_question():
     a = Artifact(2, "t", Caller("engine", "x"), "q.toml", Deposit("questions", "q.toml", (wide, plain), interactive=True))
     view = ArtifactView.of(a, "Questions", {}, {}, [])
     assert [q.background for q in view.questions] == ["# Plus large", ""]
+
+
+# ---- the context: required, and bounded
+
+
+@pytest.mark.parametrize("context", [None, "   ", "x" * (CONTEXT_MAX + 1)], ids=["absent", "blank", "too-long"])
+def test_a_question_without_a_usable_context_is_refused_with_its_place(ask, context):
+    with pytest.raises(DomainError) as e:
+        questionnaire(ask() + ask("b", context=context))
+    assert e.value.code == "QUESTIONNAIRE" and "questions[1].context" in e.value.why
+
+
+def test_a_context_of_the_bound_exactly_is_kept(ask):
+    [q] = questionnaire(ask(context="x" * CONTEXT_MAX))
+    assert len(q.context) == CONTEXT_MAX
+
+
+def test_a_line_from_before_reads_with_a_blank_or_a_long_context(ask):
+    for context in ("", "x" * (CONTEXT_MAX + 1)):
+        old = json.dumps({"questions": [{"id": "a", "text": "t", "options": [["x", "X"], ["y", "Y"]], "context": context}]})
+        [r] = held_row("questions", "q.toml", "", "", True, old, "", "").questions
+        assert r.context == context

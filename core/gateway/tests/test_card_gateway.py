@@ -40,7 +40,7 @@ label = "Réponse"
 by = "director"
 """
 
-QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
 
 
 def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world):
