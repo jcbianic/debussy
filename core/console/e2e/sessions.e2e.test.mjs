@@ -2648,6 +2648,51 @@ test("a text artifact opens on a page of its own, from its version's button or b
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", async () => {
+  const id = await prototypeCard("Un cadrage à parcourir");
+  const filler = (n) => Array.from({ length: 40 }, (_, i) => `Paragraphe ${n}-${i} de remplissage pour que la page défile.`).join("\n\n");
+  const doc = join(tmp, "cadrage.md");
+  writeFileSync(doc, ["# Cadrage", "## Problème", filler(1), "## Solution proposée", filler(2), "### Détail", filler(3), "## Périmètre", filler(4)].join("\n\n"));
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", doc).status, 0);
+  const before = errors.length;
+  await page.emulateMedia({ reducedMotion: "reduce" });   // an instant scroll: the heading is in place at once
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+  await page.locator("[data-test=card-version-1]").waitFor();
+  await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1#md-perimetre`);
+  const fold = page.locator("[data-test=aside-fold]");
+  await fold.waitFor();
+  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();   // the rail's state is remembered from a test to the next
+  const outline = page.locator("[data-test=outline]");
+  await outline.waitFor();
+  const placed = async (section) => {   // its heading is at the line under the header, and not hidden by it
+    await page.waitForFunction((sel) => {
+      const h = document.querySelector(sel);
+      const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+      if (!h || Math.abs(h.getBoundingClientRect().top - line) > 2) return false;
+      const r = h.getBoundingClientRect();
+      return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }, `#${section}`);
+  };
+  const current = async (label) => assert.equal(await outline.locator("[aria-current=location]").innerText(), label);
+  await placed("md-perimetre");
+  await page.waitForFunction(() => document.querySelector("[data-test=outline] [aria-current=location]")?.textContent === "Périmètre");
+  let directors = 0;
+  const counted = (r) => { if (r.url().includes("/api/director")) directors++; };
+  page.on("request", counted);
+  await outline.getByRole("link", { name: "Solution proposée" }).click();
+  await page.waitForURL("**/artifacts/notes/1#md-solution-proposee");
+  await placed("md-solution-proposee");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "md-solution-proposee");
+  await page.waitForFunction(() => document.querySelector("[data-test=outline] [aria-current=location]")?.textContent === "Solution proposée");
+  await current("Solution proposée");
+  page.off("request", counted);
+  assert.equal(directors, 0, "a click in the Sommaire asked the gateway for the session again");
+  await page.goBack();
+  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
+  await page.emulateMedia({ reducedMotion: null });
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("a line of a text artifact is commented from the margin of its page, queued then sent in one batch, and u leads back to the card", async () => {
   const id = await prototypeCard("Un texte commenté ligne à ligne");
   const note = join(tmp, "lignes.txt");

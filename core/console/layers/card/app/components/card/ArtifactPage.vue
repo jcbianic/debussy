@@ -20,7 +20,7 @@ const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.fi
 const whole = computed(() => props.shelf.form === "questionnaire" || props.shelf.form === "captures");   // read as a whole, not file by file
 
 const VIEWS = [{ id: "formatted", label: "Format√©" }, { id: "source", label: "Source" }] as const;
-const source = ref(false);
+const source = defineModel<boolean>("source", { default: false });   // the page owns it: the rail's outline follows it
 const viewing = ref(0);
 const images = computed(() => props.version?.deposits.filter((d) => cardArtifactIsImage(d) && !d.pruned) ?? []);
 const files = computed(() => props.version?.deposits.map((d) => ({ id: String(d.id), label: d.name })) ?? []);
@@ -59,7 +59,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "‚
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
         <BaseSegmented v-if="cardArtifactIsMarkdown(deposit)" :model-value="source ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source = $event === 'source'" />
-        <BaseMarkdown v-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" class="card-doc card-doc--md" />
+        <BaseMarkdown v-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" outlined class="card-doc card-doc--md" />
         <CardArtifactSource v-else-if="lines" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="lineQueue" :diff="cardArtifactIsDiff(deposit)" @comment="(c) => emit('lineComment', c)" />
         <pre v-else class="card-doc">{{ text }}</pre>
       </template>

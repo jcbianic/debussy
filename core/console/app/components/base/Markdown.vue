@@ -1,14 +1,28 @@
 <script setup lang="ts">
 // A markdown text (what an agent writes), drawn as elements from parseMarkdown's tree, never as HTML text: nothing in it can run. Its
-// headings start at h3, under the page's.
-const props = defineProps<{ text: string }>();
+// headings start at h3, under the page's. `outlined` makes it a document of sections: its headings carry their id, an internal link
+// (`[voir](#section)`) is a link, and the section the address names (`#md-…`) is brought up once the text is there (the router scrolls
+// before it is, and the focus follows the scroll so that Tab goes on from the section).
+const props = defineProps<{ text: string; outlined?: boolean }>();
+const route = useRoute();
 const blocks = computed(() => parseMarkdown(props.text));
+provide("mdOutlined", toRef(props, "outlined"));
+function reach() {
+  if (!props.outlined) return;
+  const id = route.hash.slice(1);
+  if (!id || !blocks.value.some((b) => b.kind === "heading" && b.id === id)) return;
+  const heading = document.getElementById(id);
+  heading?.scrollIntoView({ block: "start" });
+  heading?.focus({ preventScroll: true });
+}
+onMounted(reach);
+watch([() => route.hash, blocks], reach, { flush: "post" });
 </script>
 
 <template>
   <div class="md">
     <template v-for="(b, i) in blocks" :key="i">
-      <component :is="`h${Math.min(6, b.level + 2)}`" v-if="b.kind === 'heading'"><BaseMarkdownInline :nodes="b.inline" /></component>
+      <component :is="`h${Math.min(6, b.level + 2)}`" v-if="b.kind === 'heading'" :id="outlined ? b.id : undefined" :tabindex="outlined ? -1 : undefined"><BaseMarkdownInline :nodes="b.inline" /></component>
       <p v-else-if="b.kind === 'paragraph'"><BaseMarkdownInline :nodes="b.inline" /></p>
       <pre v-else-if="b.kind === 'code'" :data-lang="b.lang || undefined"><code>{{ b.text }}</code></pre>
       <blockquote v-else-if="b.kind === 'quote'"><BaseMarkdownInline :nodes="b.inline" /></blockquote>

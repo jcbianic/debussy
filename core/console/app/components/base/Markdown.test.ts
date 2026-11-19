@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
+import { nuxt, reset } from "../../../test/nuxt.ts";
 import Markdown from "./Markdown.vue";
 
 test("a text is drawn as its elements: headings under the page's, lists, code, tables", async () => {
@@ -23,4 +24,39 @@ test("what the text holds of HTML stays text, and a link opens apart", async () 
 test("a list starting at another number than one says so", async () => {
   const { find } = await mount(Markdown, { text: "3. trois\n4. quatre" });
   assert.equal(find("ol")?.getAttribute("start"), "3");
+});
+
+const HEADINGS = "## A\n\ntexte [voir](#a)\n\n## B";
+
+test("without `outlined`, the headings carry no id and an internal link stays text", async () => {
+  const { find, findAll } = await mount(Markdown, { text: HEADINGS });
+  assert.deepEqual(findAll("h4").map((h) => [h.getAttribute("id"), h.getAttribute("tabindex")]), [[null, null], [null, null]]);
+  assert.equal(find("a"), null);
+  assert.equal(find("p")?.textContent, "texte voir");
+});
+
+test("with `outlined`, the headings carry their id, and an internal link leads to one, in place, keeping the query", async () => {
+  reset();
+  nuxt.route.query = { f: "2" };
+  const { find, findAll } = await mount(Markdown, { text: HEADINGS, outlined: true });
+  assert.deepEqual(findAll("h4").map((h) => [h.getAttribute("id"), h.getAttribute("tabindex")]), [["md-a", "-1"], ["md-b", "-1"]]);
+  const a = find("p a");
+  assert.deepEqual([a?.getAttribute("href"), a?.getAttribute("target"), a?.hasAttribute("data-replace")], ["?f=2#md-a", null, true]);
+});
+
+test("the section the address names is brought up once the text is there, and only once", async () => {
+  reset();
+  const brought: Element[] = [];
+  const was = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) { brought.push(this); };
+  try {
+    nuxt.route.hash = "#md-b";
+    const { set } = await mount(Markdown, { text: "…", outlined: true });
+    assert.equal(brought.length, 0);
+    await set({ text: HEADINGS });
+    assert.deepEqual(brought.map((el) => el.id), ["md-b"]);
+    assert.equal(document.activeElement?.id, "md-b");
+    await set({ text: HEADINGS });
+    assert.equal(brought.length, 1);
+  } finally { Element.prototype.scrollIntoView = was; }
 });
