@@ -3675,7 +3675,7 @@ test("a split is read on its board: its band above the columns, a halo with « k
   assert.equal(await halo("scope").locator("[data-test=board-card][data-meta]").count(), 1);   // the parent card, at home
   assert.equal(await halo("scope").locator("[data-test=split-ghost]").count(), 0);
   assert.equal(await halo("build").locator("[data-test=split-here]").innerText(), "2 sur 3 ici");
-  assert.match(await halo("build").locator("[data-test=split-ghost]").innerText(), /Carte mère n° \d+\s+0\/3/);   // her ghost, elsewhere: no title cut short
+  assert.match(await halo("build").locator("[data-test=split-ghost]").innerText(), /Carte mère\s+n° \d+\s+0\/3/);   // her ghost, elsewhere: no title cut short
   assert.equal(await halo("build").locator("[data-test=board-card]").count(), 2);
   assert.equal(await page.locator("[data-test=board-column-scope] [data-test=board-state-scope] > [data-test=board-card]", { hasText: "Une carte ordinaire" }).count(), 1);   // under the halo
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Le modèle" }).count(), 1);   // never twice
