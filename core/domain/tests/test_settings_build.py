@@ -7,14 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from debussy import account, board, build, host, instance, session
+from debussy import account, board, build, card, host, instance, queue, session
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
+from debussy.queue import FakeExecutor
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
 
@@ -259,3 +260,23 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
     assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
     assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
+
+
+def test_the_root_hands_card_the_jobs_waiting_or_running_for_the_sessions_it_asks(tmp_path, monkeypatch):
+    """`build.py` reads from Queue, for Card, how many jobs wait or run for each session asked (ADR 0046, D2): an ended one is not counted."""
+    ex = FakeExecutor()
+    ex.stay = True
+    monkeypatch.setattr(queue, "Local", lambda path: ex)
+    handed = {}
+    wire = card.wire
+    monkeypatch.setattr(card, "wire", lambda *a, **kw: wire(*a, **{**kw, "jobs": handed.setdefault("jobs", kw["jobs"])}))
+    d = _instance(tmp_path, "")
+    jobs = handed["jobs"]
+    first = d.queue.submit(["make"], str(tmp_path), Caller("session", "id-1"))
+    d.queue.submit(["make"], str(tmp_path), Caller("session", "id-1"))
+    d.queue.submit(["make"], str(tmp_path), Caller("session", "id-2"))
+    d.queue.submit(["make"], str(tmp_path), Caller("session", "id-3"))
+    assert dict(jobs({"id-1", "id-2"})) == {"id-1": 2, "id-2": 1}
+    ex.finish(first.id, 0)
+    d.queue.sweep()
+    assert dict(jobs({"id-1", "id-2"})) == {"id-1": 1, "id-2": 1}  # the one that ended no longer counts

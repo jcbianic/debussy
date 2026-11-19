@@ -79,7 +79,7 @@ from __future__ import annotations
 
 import builtins
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -196,14 +196,16 @@ class Cards:
         wake: Awake = lambda board, state: None,
         github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str], Pull | None] | None = None,
+        jobs: Callable[[Collection[str]], Mapping[str, int]] = lambda owners: {},
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
-        self._wake, self._cycle_for = wake, cycle_for
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `jobs`: how many
+        jobs wait or run for each of the sessions asked, by session id (the composition root reads them from Queue: Card names no Queue)."""
+        self._wake, self._cycle_for, self._jobs = wake, cycle_for, jobs
         gh = Gh()
         self._github = github or issues_by(gh)
         self._pulls = pulls or gh.pull
@@ -905,6 +907,7 @@ class Cards:
             spoke,
             pause,
             below,
+            sum(self._jobs([s.id for s in (*sessions, *below)]).values()),
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -1068,6 +1071,7 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
+        jobs = self._jobs([s.id for o in owners for s in (*owned[o], *delegated[o])])  # one read for the page
         turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
         lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"]) for c in found}
@@ -1099,6 +1103,7 @@ class Cards:
                     spoke.get(c.id, ""),
                     aside.get(c.id),
                     delegated[f"card:{c.id}"],
+                    sum(jobs.get(s.id, 0) for s in (*owned[f"card:{c.id}"], *delegated[f"card:{c.id}"])),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1518,19 +1523,21 @@ class Cards:
         spoke: str = "",
         pause: tuple[str, str] | None = None,
         below: Sequence[SessionView] = (),
+        jobs: int = 0,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
         (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `below`: the sessions of the delegations under its assignments, owned by
-        assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share)."""
+        assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share). `jobs`: how many jobs of
+        its sessions and of those wait or run (ADR 0046, D2)."""
         at_work = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
-        sub_waiting = sum(s.tree_pending for s in at_work)  # sub-sessions with a message waiting
+        sub_waiting = sum(s.tree_pending for s in at_work) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
-        waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
+        waiting = orchestrator is not None and orchestrator.status not in ("starting", "running") and orchestrator.pending > 0
         status = "held" if waiting else orchestrator.status if orchestrator is not None else ""  # a message waits for a place
         works = Works(
             orchestrated=type is not None and type.orchestrator is not None,
@@ -1539,6 +1546,7 @@ class Cards:
             ended_at=(orchestrator.ended_at or "") if orchestrator is not None else "",
             active=active,
             sub_waiting=sub_waiting,
+            jobs=jobs,
             turn=turn,
             paused=pause[0] if pause else "",
         )

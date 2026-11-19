@@ -201,11 +201,12 @@ class Watch:
     stalled: int
     pool: int = WATCH_POOL
 
-    def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
+    def stalls(self, word: str, since: str, spoke: str, now: str, active: int = 0) -> bool:
         """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
         `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
-        declares; empty: none) was written since. No state's name enters it."""
-        return word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
+        declares; empty: none) was written since. `active`: what still works for the card (runs, delegations, jobs): above 0, it is never
+        stalled, whatever the word (`failed` comes before `running`). No state's name enters it."""
+        return not active and word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
 
 
 @dataclass(frozen=True)
@@ -307,7 +308,7 @@ class Works:
     """What a card tells its board of the agent that makes it move forward and of its sessions, for its activity (`Activity.doing`):
     whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
-    (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
+    (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`), how many jobs of those sessions wait or run (`jobs`, ADR 0046, D2) and its place in its board's queue (`turn`; 0: it waits
     for none), and since when the Director has put it aside (`paused`; empty: it is not, ADR 0059)."""
 
     orchestrated: bool = False
@@ -316,6 +317,7 @@ class Works:
     ended_at: str = ""
     active: int = 0
     sub_waiting: int = 0
+    jobs: int = 0
     turn: int = 0
     paused: str = ""
 

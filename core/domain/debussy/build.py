@@ -17,6 +17,7 @@ Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `bu
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -175,6 +176,7 @@ def build(settings: Settings | None = None) -> Debussy:
         cycle_for=lambda b: boards.cycles(b),
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
+        jobs=lambda owners: Counter(j.owner for j in line.list(history=0) if j.owner in owners),
     )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
     machine = host.wire(ledger, s)
     line = queue.wire(
