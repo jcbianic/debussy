@@ -246,3 +246,87 @@ def test_a_sub_card_s_opening_message_names_its_mother_and_where_to_read_her(cut
     brief = bodies(cut, "card-2")[0]
     assert "carte mère" in brief and "1 « Regrouper »" in brief and "debussy card show --id 1" in brief
     assert "carte mère" not in " ".join(bodies(cut, "card-1"))
+
+
+# ---------------------------------------------------------------------------------------- { children = "ended" } (ADR 0068, D7)
+
+SEALED = BOARD.replace('[[states]]\nid = "done"', '[[states]]\nid = "validation"\nwhen = { children = "ended" }\n\n[[states]]\nid = "done"')
+
+
+@pytest.fixture
+def sealed(world):
+    world.define("cut", SEALED)
+    world.mother = world.cards.create(NewCard(title="Regrouper", board="cut")).id
+    return world
+
+
+def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_each_is_at_an_end_state(sealed):
+    sealed.cards.split("1", pieces("A", "B", "C"))
+    sealed.cards.set_state("2", "done")
+    sealed.cards.set_state("3", "closed")  # an end state of failure counts as ended
+    err = refusal(lambda: sealed.cards.set_state("1", "validation"))
+    assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
+    assert err.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 4 est en cours"
+    sealed.cards.set_state("4", "done")
+    assert sealed.cards.set_state("1", "validation").state == "validation"
+
+
+def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
+    sealed.cards.split("1", pieces("A", "B"))
+    moves = {m.state: m.refused for m in sealed.cards.get("1").moves}
+    assert "toutes ses sous-cartes" in moves["validation"]
+    sealed.cards.set_state("2", "done")
+    sealed.cards.set_state("3", "done")
+    assert {m.state: m.refused for m in sealed.cards.get("1").moves}["validation"] == ""
+
+
+def test_a_card_with_no_sub_card_enters_that_state_and_an_archived_sub_card_is_not_waited_for(sealed):
+    sealed.cards.create(NewCard(title="Seule", board="cut"))
+    assert sealed.cards.set_state("2", "validation").state == "validation"
+    sealed.cards.split("1", pieces("A", "B"))
+    sealed.cards.set_state("3", "done")
+    sealed.cards.set_state("4", "done")
+    sealed.cards.archive("4")
+    sealed.cards.archive("3")
+    assert sealed.cards.set_state("1", "validation").state == "validation"
+
+
+def woke(w, card="card-1"):
+    return [b for b in bodies(w, card) if "terminées" in b and "sous-cartes" in b]
+
+
+def test_the_orchestrator_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(cut):
+    cut.cards.split("1", pieces("A", "B", "C"))
+    cut.cards.set_state("2", "done")
+    cut.cards.set_state("3", "closed")
+    assert woke(cut) == []
+    cut.cards.set_state("4", "done")  # the move itself tells it: no pass needed
+    assert len(woke(cut)) == 1 and "debussy card show --id 1" in woke(cut)[0]
+    cut.cards.sweep()
+    cut.cards.set_state("4", "done")
+    assert len(woke(cut)) == 1  # once
+
+
+def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(cut):
+    cut.cards.split("1", pieces("A", "B"))
+    cut.cards.pause("1")
+    cut.cards.set_state("2", "done")
+    cut.cards.set_state("3", "done")
+    cut.cards.sweep()
+    assert woke(cut) == []
+    cut.cards.resume("1")
+    cut.cards.sweep()
+    assert len(woke(cut)) == 1
+    cut.cards.sweep()
+    assert len(woke(cut)) == 1
+
+
+def test_a_parent_card_that_ended_or_has_no_sub_card_is_never_woken(cut):
+    cut.cards.split("1", pieces("A", "B"))
+    cut.cards.create(NewCard(title="Seule", board="cut"))
+    cut.cards.set_state("1", "done")
+    cut.cards.set_state("2", "done")
+    cut.cards.set_state("3", "done")
+    cut.cards.set_state("4", "done")
+    cut.cards.sweep()
+    assert woke(cut) == [] and woke(cut, "card-4") == []

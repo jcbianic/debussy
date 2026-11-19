@@ -437,10 +437,10 @@ class Master:
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake` or `watch`. `keeper`: the task
-    master that keeps the card, for a `watch`."""
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch` or `children` (the stamp
+    at which its last sub-card ended). `keeper`: the task master that keeps the card, for a `watch`."""
 
-    kind: Literal["line", "stage", "wake", "watch"]
+    kind: Literal["line", "stage", "wake", "watch", "children"]
     key: tuple[str, ...] | None
     keeper: str = ""
 
@@ -543,6 +543,40 @@ def woken(
         if (tell := tellers[c.state]) is not None:
             text = f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`."
             out.append(Summons(c, text, Proof("wake", (c.state, c.state_at)), wake=tell))
+    return out
+
+
+def reunited(
+    live: Sequence[CardEntry],
+    outcome: Callable[[str], str],
+    told: Mapping[int, tuple[str, ...]],
+    aside: Iterable[int],
+) -> list[Summons]:
+    """What each parent card alive is told, once, when each of its sub-cards not archived (`live`, the cards not archived of a board)
+    has ended (ADR 0068, D7): to its orchestrator, the data and where to read it, no verdict. `outcome`: how a state ends a card
+    (empty: it does not); `told`: where each was told, the stamp at which its last sub-card ended, so a sub-card that ends again tells
+    it again; `aside`: the cards put aside, told nothing (a later pass tells it once it resumes)."""
+    away = set(aside)
+    by_id = {c.id: c for c in live}
+    subs: dict[int, list[CardEntry]] = {}
+    for c in live:
+        if c.parent:
+            subs.setdefault(c.parent, []).append(c)
+    out: list[Summons] = []
+    for id in sorted(subs):
+        mother = by_id.get(id)
+        mine = sorted(subs[id], key=lambda c: c.id)
+        if mother is None or id in away or outcome(mother.state) or not all(outcome(c.state) for c in mine):
+            continue
+        key = (max(c.state_at for c in mine),)
+        if told.get(id) == key:
+            continue
+        ended = ", ".join(f"{c.id} ({outcome(c.state)})" for c in mine)
+        text = (
+            f"Les sous-cartes de ta carte {id} « {mother.title} » sont toutes terminées : {ended}. "
+            f"Relis-la : `debussy card show --id {id}`."
+        )
+        out.append(Summons(mother, text, Proof("children", key)))
     return out
 
 

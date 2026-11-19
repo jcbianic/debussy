@@ -217,7 +217,9 @@ def review_message(card: int, title: str, branch: str, commit: str, spots: Seque
 # ---------------------------------------------------------------------------------------------------------------- the reads
 
 
-def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "") -> Facts:
+def facts(
+    state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "", children: tuple[tuple[int, str], ...] = ()
+) -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
     of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
@@ -227,7 +229,15 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
-        state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed, interactive_at=at, unresolved=open_
+        state=state,
+        type=type,
+        deposits=deposits,
+        decisions=decisions,
+        demands=demands,
+        lines=placed,
+        interactive_at=at,
+        unresolved=open_,
+        children=children,
     )
 
 
