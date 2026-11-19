@@ -882,8 +882,9 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   const palette = page.locator("[data-test=palette]");
   await keys("?");
   await palette.waitFor();
-  assert.match(await palette.innerText(), /Aller à\s*Accueil[\s\S]*Sessions[\s\S]*Démo[\s\S]*Console[\s\S]*Palette/);   // the Accueil heads « Aller à »
+  assert.match(await palette.innerText(), /Aller à\s*Accueil[\s\S]*Sessions[\s\S]*Console[\s\S]*Palette/);   // the Accueil heads « Aller à » (the list is windowed: the foot's pages are not all drawn, « Compte » is found below by typing)
   await page.keyboard.type("Compte");
+  await palette.getByText("Accueil").waitFor({ state: "detached" });   // filtered: the first choice is no longer the Accueil, which Enter would take
   await keys("Enter");
   await page.waitForURL(/\/account$/);
   await palette.waitFor({ state: "detached" });
