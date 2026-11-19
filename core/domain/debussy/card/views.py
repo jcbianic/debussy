@@ -63,7 +63,7 @@ class SubCard(BaseModel):
 
 
 class Split(BaseModel):
-    """What a card is cut into (ADR 0068): two to five sub-cards, in order, born together on its board. The count is the service's to
+    """What a card is cut into (ADR 0069): two to five sub-cards, in order, born together on its board. The count is the service's to
     judge, so that its refusal says why."""
 
     cards: list[SubCard]
@@ -95,7 +95,7 @@ class CardView(View):
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
-    parent: int = 0  # the card whose split it was born of (ADR 0068), fixed at birth; 0: none
+    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -473,6 +473,8 @@ class CardActivity(View):
     since: str = ""
     late: bool = False
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
+    waits_for: str = ""  # who it waits for (`director`, `orchestrator`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
+    waits_on: str = ""
     orchestrator: str = ""
     orchestrator_name: str = ""
     active: int = 0
@@ -501,7 +503,7 @@ class CardAgent(View):
 
 
 class SubCardView(View):
-    """A sub-card in its split (ADR 0068): where it stands (`state`, and the `column` of its board that holds it, empty if none does),
+    """A sub-card in its split (ADR 0069): where it stands (`state`, and the `column` of its board that holds it, empty if none does),
     how it ended (`outcome`: "success" or "failure" at an end state, "": in progress) and what it is doing now (`word`)."""
 
     id: int
@@ -513,7 +515,7 @@ class SubCardView(View):
 
 
 class CardSplit(View):
-    """A card cut into sub-cards (ADR 0068), read from the parent card or from any of them: the parent (`parent`, her `title`), her
+    """A card cut into sub-cards (ADR 0069), read from the parent card or from any of them: the parent (`parent`, her `title`), her
     sub-cards not archived in order, how many are `done` (at an end state, whatever the outcome), how many in all (`total`) and how
     many `waiting` for the Director (`asks` or `awaits`). Computed by the brick, never kept. On a board's page (`CardsOnBoard.splits`) it
     also says the `columns` it spans, by id in the board's order: the parent card's and those holding a grouped sub-card (`SplitGroup`);
@@ -561,7 +563,7 @@ class CardDetail(View):
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
-    split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0068); None: it is in none
+    split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
 
 
 class DiffRow(View):
@@ -734,7 +736,7 @@ class CardsAtState(View):
 
 
 class SplitGroup(View):
-    """The sub-cards of one split that a column shows together (ADR 0068): the parent card's number (`parent`), how many of the split's sub-cards
+    """The sub-cards of one split that a column shows together (ADR 0069): the parent card's number (`parent`), how many of the split's sub-cards
     stand in the column (`here`, all of them, whatever is searched or read) and those of them read (`cards`, newest first). A sub-card is
     in its group and not among its state's `cards`: never twice."""
 
@@ -794,7 +796,7 @@ class Routines(View):
 
 class CardsOnBoard(View):
     """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
-    works and who waits for a place, among the cards read; `splits`: the splits drawn on it (ADR 0068), by parent card's number: those
+    works and who waits for a place, among the cards read; `splits`: the splits drawn on it (ADR 0069), by parent card's number: those
     whose parent card is neither archived nor at an end state and one of whose sub-cards is among the cards read, counted on all their
     sub-cards."""
 

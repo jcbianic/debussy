@@ -78,7 +78,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "library", "context"},
+    "agent": {"service", "store", "templates", "library", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -88,7 +88,7 @@ ADAPTERS = {
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
-    "git": {"github", "branch", "repository", "pin"},
+    "git": {"github", "branch", "repository", "pin", "_process"},
     "cycle": set(),  # pure, all of it
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
@@ -435,7 +435,8 @@ INTERFACE = {
     # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
-    "agent": (47, 27),
+    # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
+    "agent": (49, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -445,7 +446,7 @@ INTERFACE = {
     "card": (
         64,
         48,
-    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0068); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it
+    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
@@ -459,7 +460,7 @@ INTERFACE = {
     "git": (
         18,
         0,
-    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066)
+    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
     "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
 }
 
@@ -816,6 +817,10 @@ GIT_TOLD = re.compile(
     r"|merge|mv|pull|push|rebase|remote|reset|restore|rev-parse|rm|show|stash|status|switch|tag|worktree)"
     r"|gh (?:api|auth|issue|pr|repo|release|run|workflow))\b"
 )
+# The arguments of the verbs the module has taken, composed by a caller: a commit's short id (`head`) and a remote's tags (`tags`). Narrow
+# on purpose: `commits` of the dev mode (runtime/update.py) still composes `--abbrev-ref`, `fetch` and `log` through `run`, a debt that
+# goes with the dev mode (ADR 0064 D2); the guard widens when it does, and takes no exception meanwhile.
+GIT_ARGS = re.compile(r"""["']rev-parse["']\s*,\s*["']--short["']|["']ls-remote["']""")
 CONSOLE = CORE / "console"
 
 
@@ -868,6 +873,26 @@ def test_the_core_runs_git_only_in_its_module():
     leaks = runs_git(outside_the_git_module()) + runs_git(console, CONSOLE_GIT)
     assert not leaks, "git or gh run outside the module Git (ADR 0063: the core does not know git):\n" + "\n".join(leaks)
     assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")})  # the module itself does
+
+
+def test_the_core_composes_no_argument_of_a_verb_the_module_git_has():
+    leaks = runs_git(outside_the_git_module(), GIT_ARGS)
+    assert not leaks, "a git argument composed outside the module Git, which has a verb for it (`head`, `tags`):\n" + "\n".join(leaks)
+
+
+def test_the_git_arguments_guard_bites():
+    composed = {
+        "a.py": 'git(checkout, "rev-parse", "--short", "HEAD")\nsubprocess.run(["git", "ls-remote", "--tags", url])\n'
+        'x = ("rev-parse",  "--short", ref)\ny = "ls-remote"',
+    }
+    assert runs_git(composed, GIT_ARGS) == [
+        'a.py:1: git(checkout, "rev-parse", "--short", "HEAD")',
+        'a.py:2: subprocess.run(["git", "ls-remote", "--tags", url])',
+        'a.py:3: x = ("rev-parse",  "--short", ref)',
+        'a.py:4: y = "ls-remote"',
+    ]
+    assert runs_git({"a.py": 'git(c, "fetch", "--quiet")\n# a rev-parse, an ls-remote in a comment\nhead(checkout)'}, GIT_ARGS) == []
+    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")}, GIT_ARGS)  # the module itself does
 
 
 def test_the_core_tells_no_agent_a_git_command():

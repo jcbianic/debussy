@@ -200,22 +200,23 @@ def test_about_says_which_commit_runs_when_debussy_runs_from_a_checkout(world, c
     assert commit(tmp_path / "nowhere") is None  # git does not answer there: nothing to say, nothing broken
 
 
-def test_the_runtime_reads_the_commit_that_runs_once(world, tmp_path):
-    asked: list[tuple[str, ...]] = []
+def test_the_runtime_reads_the_commit_that_runs_once(world, tmp_path, monkeypatch):
+    asked: list[tuple[Path, str]] = []
 
-    def fake_git(checkout, *args):
-        asked.append(args)
+    def fake_head(checkout, ref="HEAD"):
+        asked.append((checkout, ref))
         return "abc1234"
 
+    monkeypatch.setattr("debussy.runtime.update.git_head", fake_head)
     s = Settings(home=Path("/src/debussy"), runtime=tmp_path / "st")
-    k = instance.wire(s, world.sessions, world.assignments, runtime.wire(world.ledger, s, git=fake_git))
+    k = instance.wire(s, world.sessions, world.assignments, runtime.wire(world.ledger, s))
     assert k.about().commit == "abc1234"
     k.state()
     k.about()
-    assert asked == [("rev-parse", "--short", "HEAD")]  # the code that runs does not change under a process, nor its commit
+    assert asked == [(Path("/src/debussy"), "HEAD")]  # the code that runs does not change under a process, nor its commit
 
 
-def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_mode_says_now(world, tmp_path):
+def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_mode_says_now(world, tmp_path, monkeypatch):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
@@ -223,8 +224,12 @@ def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_m
 
     def fake_git(checkout, *args):
         asked.append(args)
-        said = {"--abbrev-ref": "origin/v5", "log": "a1\nb2", "HEAD": "h0", "@{upstream}": "b2"}
-        return said.get(args[1] if args[1] == "--abbrev-ref" else args[0] if args[0] == "log" else args[-1], "")
+        return {"--abbrev-ref": "origin/v5", "log": "a1\nb2"}.get(args[1] if args[1] == "--abbrev-ref" else args[0], "")
+
+    def fake_head(checkout, ref="HEAD"):
+        return {"HEAD": "h0", "@{upstream}": "b2"}[ref]
+
+    monkeypatch.setattr("debussy.runtime.update.git_head", fake_head)
 
     src = tmp_path / "src"  # Debussy's checkout: its workspace (git is played)
     (src / "core").mkdir(parents=True)

@@ -84,7 +84,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
         <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="select" aria-label="Genre de la ligne" data-test="card-line-kind" @change="pickKind">
           <option v-for="k in detail.writable" :key="k.id" :value="k.id">{{ k.label }}</option>
         </select>
-        <BaseComposer v-model="lineText" :busy="writing" :failure="wrote" :rows="3" :label="detail.writable.length > 1 ? 'Écrire au journal' : `Écrire : ${detail.writable[0]!.label}`"
+        <BaseComposer v-model="lineText" :busy="writing" :failure="wrote" :label="detail.writable.length > 1 ? 'Écrire au journal' : `Écrire : ${detail.writable[0]!.label}`"
           placeholder="Pour l'orchestrateur, et pour la suite" data-test="card-line" @submit="emit('write')" />
       </template>
       <div v-if="card.archived_at" class="archive">

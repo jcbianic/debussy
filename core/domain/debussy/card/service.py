@@ -13,7 +13,7 @@ its verbs:
                                 changes nothing; refused on an archived card
   set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
-  split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0068): each has the
+  split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
@@ -157,7 +157,7 @@ from debussy.card.views import (
     Written,
 )
 from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
-from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
+from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
@@ -304,7 +304,7 @@ class Cards:
         return self._view(c)
 
     def split(self, key: str, req: Split, caller: Caller = DIRECTOR) -> builtins.list[CardView]:
-        """The card cut into two to five sub-cards (ADR 0068), in one transaction, all or none: each is born on its board, of the type it
+        """The card cut into two to five sub-cards (ADR 0069), in one transaction, all or none: each is born on its board, of the type it
         names (else its board's first), at its type's birth state, with this card as its parent for good, and takes the next number, in
         order. The journal says `split` on this card and `created` on each sub-card. Refused: a card that has a parent (one level), that
         was cut already (archived sub-cards count), that is archived, on no board, or past its birth state; and any caller but the
@@ -705,11 +705,11 @@ class Cards:
         reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
         branch, files, commit = "", [], ""
         for prefix, repo in reads:
-            found, text = branch_diff(repo, d.branch(c.id))
-            if not found:
+            changes: BranchChanges | None = branch_changes(repo, d.branch(c.id))
+            if changes is None:
                 continue
-            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in parse_diff(text)]
-            branch, commit = branch or found, commit or head(repo, found)
+            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in changes.files]
+            branch, commit = branch or changes.branch, commit or changes.commit
         return branch, files, commit
 
     def links(self, key: str) -> CardLinks:
@@ -993,7 +993,7 @@ class Cards:
         )
 
     def _split_of(self, c: CardEntry) -> CardSplit | None:
-        """The split `c` belongs to, as its parent card or as a sub-card (ADR 0068): her sub-cards not archived, each placed on the parent
+        """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): her sub-cards not archived, each placed on the parent
         card's board with what it is doing now, and the counts (`d.split_counts`); None for a card in none, or whose parent card is on
         no board (a sub-card is born on its parent's board)."""
         with self._lock:
@@ -1702,13 +1702,24 @@ class Cards:
         at = {e.id: e.at for e in journal if e.id is not None}
         opened = j.unanswered(journal, held, facts.deposits.values()) if cycles is not None and c.archived_at is None else []
         doing = (cycles if cycles is not None else Cycles.none()).cards.doing(
-            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke, opened=opened
+            facts,
+            awaited,
+            asked,
+            works,
+            at=at,
+            entered=entered,
+            now=now,
+            spoke=spoke,
+            opened=opened,
+            session=orchestrator.name if orchestrator is not None else f"card-{c.id}",
         )
         return CardActivity(
             word=doing.word,
             since=doing.since,
             late=doing.late,
             stalled=doing.stalled,
+            waits_for=doing.waits_for,
+            waits_on=doing.waits_on,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,
@@ -1843,7 +1854,7 @@ def _groups(
     mothers: Mapping[int, str],
     placed: Mapping[int, PlacedCard],
 ) -> builtins.list[SplitGroup]:
-    """The groups of a column whose states are `states` (ADR 0068), one per split with a card read here: the parent card first when she
+    """The groups of a column whose states are `states` (ADR 0069), one per split with a card read here: the parent card first when she
     stands in the column, then the sub-cards grouped here by number. `here` counts the sub-cards grouped here, read or not (`placed`
     holds the cards read)."""
     groups = []
