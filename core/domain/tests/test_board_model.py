@@ -1395,3 +1395,18 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes.device" in bad('{ device = ["a", "a"] }')  # unique values
     assert "axes.device" in bad('{ device = ["A b"] }')  # values are words
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
+
+
+def test_the_grammar_of_a_dag_cites_its_bounds_the_self_standing_rule_and_names_no_command():
+    from debussy.artifact import NODE_QUESTIONS_MAX, NODES_MAX
+
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "plan"\nlabel = "Le DAG"\nform = "dag"\ninteractive = "always"\n'
+    text = prompts.card_type(grammar.parse(minimal(typed)).cards.types[0])
+    assert "`plan` Le DAG (un DAG)" in text and "[[nodes]]" in text and "[[nodes.questions]]" in text
+    assert f"{NODES_MAX} au plus" in text and f"de 1 à {NODE_QUESTIONS_MAX}" in text  # the constants, not figures copied by hand
+    assert (
+        "sans dire ce qu'il désigne" in prompts.DAG and "reopen = true" in prompts.DAG and "dropped" in prompts.DAG
+    )  # self-standing; the rewrite rules
+    assert "debussy " not in prompts.DAG
+    plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
+    assert "[[nodes]]" not in prompts.card_type(plain.cards.types[0])

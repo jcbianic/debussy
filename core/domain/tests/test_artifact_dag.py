@@ -270,3 +270,13 @@ def test_a_box_unblocks_the_boxes_that_need_it_and_has_its_level_and_the_prints_
 
 def test_no_version_no_state():
     assert dag_states([], {}) == {}
+
+
+def test_the_context_of_a_box_is_bounded():
+    from debussy.artifact.model import CONTEXT_MAX
+
+    box = "[[nodes]]\nid = 'a'\nlabel = 'A'\ncontext = '{}'\n"
+    assert dag(box.format("x" * CONTEXT_MAX))[0][0].context == "x" * CONTEXT_MAX
+    with pytest.raises(DomainError) as e:
+        dag(box.format("x" * (CONTEXT_MAX + 1)))
+    assert (e.value.code, str(CONTEXT_MAX)) == ("DAG", str(CONTEXT_MAX)) and "nodes[0].context" in e.value.why

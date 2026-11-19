@@ -424,6 +424,7 @@ def _question(q: dict[str, Any], at: str, code: str = "QUESTIONNAIRE") -> Questi
 
 NODES_MAX = 16  # the most boxes a dag has
 NODE_QUESTIONS_MAX = 6  # the most questions a box asks
+CONTEXT_MAX = 600  # what a box's `context` may hold (characters), as short as a question's
 NODE_STATES = ("dashed", "blocked", "ready", "done", "reopened")  # a box's state, by `dag_states`
 
 
@@ -488,6 +489,8 @@ def _node(n: dict[str, Any], at: str) -> Node:
     context = n.get("context", "")
     if not isinstance(context, str):
         raise bad("context", "un texte est attendu")
+    if len(context.strip()) > CONTEXT_MAX:
+        raise bad("context", f"{CONTEXT_MAX} caractères au plus : ce que la boîte décide, en 2 ou 3 lignes")
     reopen = n.get("reopen", False)
     if not isinstance(reopen, bool):
         raise bad("reopen", "true ou false est attendu")
