@@ -205,7 +205,9 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
 
 def test_a_stalled_card_with_every_pool_full_gets_a_new_task_master():
     o = Orchestration(role="watcher", brief="", pool=1)
-    out = d.watched("b", [(card(1), "2026-11-10T09:01:00Z", "", ""), (card(2), "2026-11-10T09:02:00Z", "", "")], {}, {}, o, "2026-11-10T10:00:00Z")
+    out = d.watched(
+        "b", [(card(1), "2026-11-10T09:01:00Z", "", ""), (card(2), "2026-11-10T09:02:00Z", "", "")], {}, {}, o, "2026-11-10T10:00:00Z"
+    )
     assert [s.master.name for s in out if s.master] == ["task-b-1", "task-b-2"]
 
 
