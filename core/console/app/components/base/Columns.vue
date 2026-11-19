@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: PlacedCard["card"]) => string; sessionTo: (id: string) => string;
   now?: number; dense?: boolean; folded?: Record<number, boolean>;
 }>(), { now: 0, dense: false, folded: () => ({}) });
-const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean] }>();
+const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; keeper: [card: number, by: string] }>();
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
 const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessionTo(p.activity.orchestrator) : "");
 </script>
@@ -31,7 +31,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         <slot v-if="s.start" name="start" />
         <BaseCardTile v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
-                      @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
+                      @relaunch="(card) => emit('relaunch', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
         <p v-if="!s.cards.length" class="columns__state-empty">—</p>
       </div>
     </section>
@@ -41,6 +41,6 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
     <p>Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.</p>
     <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || 'sans état'" stray :now="now" :busy="busy" :folded="isFolded(p)"
                   :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
-                  @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card, !isFolded(p))" />
+                  @relaunch="(card) => emit('relaunch', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>
 </template>
