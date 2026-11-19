@@ -116,6 +116,10 @@ la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'
 Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`
 et `SetCeilings`, les masquaient dans le contrat OpenAPI.
 
+## Amendement (2026-11-19, carte 46) : la fin d'un job détaché est dite à son propriétaire
+
+Un job lancé avec `--detach` (`debussy run --detach`, `debussy test --detach`) est marqué `detached` : son propriétaire est parti faire autre chose, ou a terminé son run. Quand il se termine (`done`, perdu, `expired` ; pas `cancelled`, que son propriétaire sait), la passe du moteur (`Debussy.sweep`, après celle de la file) le remet **une fois** à son propriétaire : `Queue.report(tell)`, sur le modèle de `assignments.report()` pour une délégation. Si le propriétaire est une session, elle reçoit un message (le code, la durée, où lire la sortie) et se réveille, même si son run était fini ; tout autre propriétaire (le Directeur, une entrée du moteur) est marqué prévenu sans message. `told_at` n'est écrit que si `tell` a dit oui (la pause le refuse) : une passe suivante le redit. Un job en ligne n'est jamais dit : son propriétaire l'attend. Un `run` en ligne que le timeout de Bash interrompt n'est pas détaché ; la surveillance (`[watch]`) reste le filet. Migration : `jobs.detached` et `jobs.told_at` (`SCHEMA_V5`).
+
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,

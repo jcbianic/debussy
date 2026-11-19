@@ -31,6 +31,8 @@ class JobView(View):
     place: int | None  # a job that waits: its place in line, 1 the next to start
     held_by: str  # a job that waits: why, in words
     lost: bool  # it ended with no return code: its supervisor vanished
+    detached: bool = False  # asked with `--detach`: its owner is told when it ends
+    told_at: str | None = None  # when its owner was told (a detached job that ended)
 
 
 class OutputView(View):

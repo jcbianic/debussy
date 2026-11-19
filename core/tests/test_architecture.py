@@ -448,7 +448,7 @@ INTERFACE = {
         47,
     ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
     "host": (8, 3),
-    "queue": (16, 10),
+    "queue": (17, 11),  # + SCHEMA_V5, report: the end of a detached job is told to its owner, once (card 46, T1)
     "account": (12, 10),
     "instance": (
         13,
@@ -1176,6 +1176,7 @@ IN_RUN = {
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a master reads its board
+    "build.py": {"debussy run output"},  # the end of a detached job points to where its output is read
     "card/model.py": {"debussy card show"},
     "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},

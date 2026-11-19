@@ -11,7 +11,7 @@ from debussy import account, board, build, host, instance, session
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -259,3 +259,35 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
     assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
     assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
+
+
+def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path):
+    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
+    d.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))
+    for _ in range(100):  # its run fails (no claude): the session is idle, as an orchestrator that ended its run
+        d.sessions.sweep()
+        if d.sessions.get("alpha").runs[0].status not in ("starting", "running"):
+            break
+        time.sleep(0.1)
+    owner = d.sessions.get("alpha").session.id
+    job = d.queue.submit(["true"], str(tmp_path), Caller("session", owner), detached=True)
+    for _ in range(100):
+        if d.queue.get(job.id).state == "done":
+            break
+        d.sweep()
+        time.sleep(0.1)
+    told = [m.body for m in d.sessions.get("alpha").messages if f"Ton job {job.id}" in m.body]
+    assert len(told) == 1 and "code 0" in told[0] and f"debussy run output --id {job.id}" in told[0]
+    d.sweep()
+    assert len([m for m in d.sessions.get("alpha").messages if f"Ton job {job.id}" in m.body]) == 1
+
+
+def test_the_end_of_a_detached_job_of_the_director_is_marked_told_with_no_message(tmp_path):
+    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
+    job = d.queue.submit(["true"], str(tmp_path), DIRECTOR, detached=True)
+    for _ in range(100):
+        d.sweep()
+        if d.queue.get(job.id).told_at:
+            break
+        time.sleep(0.1)
+    assert d.queue.get(job.id).told_at and d.sessions.list().sessions == []

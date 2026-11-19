@@ -139,7 +139,7 @@ def run(
     if inside_a_job(os.environ):
         raise typer.Exit(_in_line(argv, detach, timeout))
     queue = wiring.debussy().queue
-    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout, os.environ)
+    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout, os.environ, detached=detach)
     if detach:
         typer.echo(job.id)
         return

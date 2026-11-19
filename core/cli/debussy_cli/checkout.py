@@ -224,7 +224,9 @@ def run_tests(
     if detach:
         if not queued:
             raise invalid("INLINE", "dans un job, une commande s'exécute en ligne : il n'y a rien à détacher, pas de --detach")
-        job = d.queue.submit(["debussy", "test", *(["--board", board] if board else [])], os.getcwd(), who, timeout, os.environ)
+        job = d.queue.submit(
+            ["debussy", "test", *(["--board", board] if board else [])], os.getcwd(), who, timeout, os.environ, detached=True
+        )
         typer.echo(job.id)
         return
     for x in steps:

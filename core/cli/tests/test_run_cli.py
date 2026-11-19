@@ -34,6 +34,14 @@ def test_detach_prints_the_id_and_leaves_the_job_in_line(world, cli):
     assert [(j.state, j.timeout_s) for j in world.queue.list()] == [("running", 1800), ("queued", 60)]
 
 
+def test_detach_asks_the_queue_to_tell_the_owner_when_the_job_ends_and_waiting_does_not(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    world.executor.answers["b"] = ("", 0)
+    cli("run", "--", "b")
+    assert [j.detached for j in world.queue.list()] == [True, False]
+
+
 def test_a_lost_job_says_so_and_exits_1(world, cli):
     world.executor.stay = True
 

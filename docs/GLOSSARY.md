@@ -443,7 +443,8 @@ _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at on
 
 **Job**:
 One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
-`expired`), when it was asked, started and ended, its return code. French: *travail*.
+`expired`), when it was asked, started and ended, its return code. A job asked with `--detach` is *detached*: its owner leaves, and the pass
+tells it, once, when the job ends (a session is woken by the message). French: *travail*.
 _Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
 
 ### Test step
