@@ -2141,6 +2141,11 @@ test("an icon sent from the page and a definition changed are announced, and the
   assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
   assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo II");   // the brand: the instance's name and its icon
   assert.match(await page.locator("[data-test=brand-logo]").getAttribute("src"), /^\/api\/instance\/icon\?/);
+  const disc = await page.locator("[data-test=brand-logo]").evaluate((img) => {   // the logo fills a 42px disc, cut on the image itself (the dev badge overflows it)
+    const c = getComputedStyle(img);
+    return { w: c.width, h: c.height, fit: c.objectFit, radius: c.borderRadius, overflow: getComputedStyle(img.parentElement).overflow };
+  });
+  assert.deepEqual(disc, { w: "42px", h: "42px", fit: "cover", radius: "50%", overflow: "visible" });
   assert.equal(await page.title(), "Instance · Démo II");
   const favicon = await page.locator("link[rel=icon]").getAttribute("href");   // the favicon, drawn from the icon
   assert.match(favicon, /^\/api\/instance\/favicon\?/);
