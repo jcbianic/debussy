@@ -49,10 +49,10 @@ from debussy.artifact import (
     NodeState,
     Version,
     applicable,
-    dag_states,
     proofs,
     shelves,
 )
+from debussy.card import boxes
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
@@ -246,7 +246,7 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
 def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits: Mapping[str, int]) -> tuple[int, tuple[str, ...]]:
     """What suspends a verdict: the place of the last interactive deposit among `lines`, and the types whose last deposit is interactive
     and not answered yet. A questionnaire is answered when each question it asks has an answer; any other deposit, when a line that
-    answers (an answer to a question, a `prototype-answer`) comes after it."""
+    answers (an answer to a question, a `prototype-answer`) comes after it; a dag, when a box is not done (a dashed one included)."""
     placed = {e.id for e in lines if e.kind == "artifact"}
     flagged = {n: a for n, a in held.items() if n in placed and a.deposit.interactive}
     replies = [e.id for e in lines if e.id is not None and e.kind in ("reply", "prototype-answer")]
@@ -256,7 +256,10 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
         if (a := flagged.get(n)) is None:
             continue
         questions = a.deposit.questions
-        waits = any(q.id not in chosen[n] for q in applicable(questions, chosen[n])) if questions else not any(r > n for r in replies)
+        if a.deposit.nodes:
+            waits = boxes.undone(_states(lines, {p: x for p, x in held.items() if p in placed}, {}).get(n, {}))
+        else:
+            waits = any(q.id not in chosen[n] for q in applicable(questions, chosen[n])) if questions else not any(r > n for r in replies)
         if waits:
             open_.append(type)
     # The answers invalidate the pieces deposited before them: a verdict is asked only on pieces deposited after the last answer.
@@ -264,11 +267,11 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
 
 
 def artifacts(
-    lines: Iterable[Entry], held: Mapping[int, Artifact], words: Words, names: Mapping[str, str] | None = None
+    lines: Iterable[Entry], held: Mapping[int, Artifact], words: Words, names: Mapping[str, str] | None = None, working: bool = False
 ) -> list[ArtifactView]:
     """What a card holds (`held`, its rows by place), in the journal's order, each type as its board names it now, a questionnaire's
-    questions each with its last answer and the comments made on each, read from its lines."""
-    notes = _notes(lines, held, names or {})
+    questions each with its last answer and the comments made on each, read from its lines. `working`: its orchestrator has a run."""
+    notes = _notes(lines, held, names or {}, working)
     return [_artifact(a, words, names or {}, notes) for _, a in sorted(held.items())]
 
 
@@ -280,30 +283,42 @@ class Notes:
     replies: Mapping[int, Mapping[str, AnswerView]]
     comments: Mapping[int, list[CommentView]]
     states: Mapping[int, Mapping[str, NodeState]] = field(default_factory=dict)  # the boxes of the last dag of each type, by its place
+    follow: Mapping[int, Mapping[str, tuple[str, int]]] = field(
+        default_factory=dict
+    )  # each of those boxes: how far its last send went, the version that took it
 
 
-def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> Notes:
+def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str], working: bool = False) -> Notes:
     found = list(lines)
     comments: dict[int, list[CommentView]] = {}
     for e in found:
         if e.kind == "comment" and "artifact" in e.data:
-            comments.setdefault(int(e.data["artifact"]), []).append(
-                CommentView(
-                    text=e.text,
-                    validated=bool(e.data.get("validated")),
-                    line=int(e.data.get("line", 0)),
-                    anchor=e.data.get("anchor", ""),
-                    at=e.at,
-                    actor=key(e.actor),
-                    actor_name=shown(e.actor, names),
-                )
+            said = CommentView(
+                text=e.text,
+                validated=bool(e.data.get("validated")),
+                line=int(e.data.get("line", 0)),
+                anchor=e.data.get("anchor", ""),
+                at=e.at,
+                actor=key(e.actor),
+                actor_name=shown(e.actor, names),
             )
-    return Notes(_replies(found, held, names), comments, _states(found, held, names))
+            place = int(e.data["artifact"])
+            comments.setdefault(place, []).append(said)
+    sends = [(e.id, r.artifact, r.question) for e in found if e.kind == "reply" and e.id is not None and (r := replied(e))]
+    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, working))
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
     label = words.artifacts.get(a.deposit.type, a.deposit.type)
-    return ArtifactView.of(a, label, names, notes.replies.get(a.place, {}), notes.comments.get(a.place, []), notes.states.get(a.place))
+    return ArtifactView.of(
+        a,
+        label,
+        names,
+        notes.replies.get(a.place, {}),
+        notes.comments.get(a.place, []),
+        notes.states.get(a.place),
+        notes.follow.get(a.place),
+    )
 
 
 def _replies(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, dict[str, AnswerView]]:
@@ -336,18 +351,21 @@ def _answers(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mappin
 def _states(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, Mapping[str, NodeState]]:
     """The boxes of the last dag of each type, each in its state (`dag_states`), by the place of that dag. The answers to a type's
     questions count from whichever version they were given on: the last one to each question stands."""
-    versions: dict[str, list[int]] = {}
-    for n, a in sorted(held.items()):
-        if a.deposit.nodes:
-            versions.setdefault(a.deposit.type, []).append(n)
-    if not versions:
+    seen = boxes.places(held)
+    if not seen:
         return {}
     given = _answers(lines, held, names)
-    out: dict[int, Mapping[str, NodeState]] = {}
-    for places in versions.values():
-        replies = {q: (p, a.option, a) for p, q, a in given if p in places}
-        out[places[-1]] = dag_states([(p, held[p].deposit.nodes) for p in places], replies)
-    return out
+    return {places[-1]: boxes.states(held, places, given) for places in seen.values()}
+
+
+def box_states(lines: Iterable[Entry], held: Mapping[int, Artifact], type: str) -> dict[str, NodeState]:
+    """The boxes of the last dag of `type`, each in its state (empty: none deposited)."""
+    return dict(next((s for p, s in _states(lines, held, {}).items() if held[p].deposit.type == type), {}))
+
+
+def box_given(lines: Iterable[Entry], held: Mapping[int, Artifact]) -> list[tuple[int, str, AnswerView]]:
+    """Each answer given to a question, in the journal's order, as the rule of the boxes reads them (`card.boxes`)."""
+    return _answers(lines, held, {})
 
 
 def taken(e: Entry, names: Mapping[str, str] | None = None) -> DecisionTaken:
@@ -372,12 +390,18 @@ def decisions(lines: Iterable[Entry], names: Mapping[str, str] | None = None) ->
 
 
 def groups(
-    lines: Iterable[Entry], held: Mapping[int, Artifact], words: Words, names: Mapping[str, str], awaited: Iterable[DecisionView] = ()
+    lines: Iterable[Entry],
+    held: Mapping[int, Artifact],
+    words: Words,
+    names: Mapping[str, str],
+    awaited: Iterable[DecisionView] = (),
+    working: bool = False,
 ) -> list[ArtifactGroup]:
     """A card's artifacts by category and type, as its board declares them now (`artifact.shelves`, the rule), each type with its
-    versions, whether a decision awaited is taken on it, and how many questions of its current version are asked, answered and open."""
+    versions, whether a decision awaited is taken on it, and how many questions of its current version are asked, answered and open (a
+    dag's open are its boxes ready or reopened). `working`: the card's orchestrator has a run."""
     found = list(lines)
-    notes = _notes(found, held, names)
+    notes = _notes(found, held, names, working)
     asked = {t for x in awaited for t in x.on}
     declared = {t.id: t for t in words.types}
     placed = {e.id: e for e in found if e.id is not None}
@@ -397,7 +421,10 @@ def groups(
                     description=a.description if a else "",
                     count=sum(len(v.deposits) for v in versions),
                     awaited=t in asked,
-                    open=sum(1 for q in posed if q.answer is None),
+                    open=sum(1 for q in posed if q.answer is None)
+                    + sum(n.state in boxes.BOX_STATES for d in current.deposits for n in d.nodes)
+                    if current
+                    else 0,
                     questions=len(posed),
                     answered=sum(1 for q in posed if q.answer is not None),
                     versions=versions,
@@ -510,11 +537,20 @@ def options_chosen(lines: Iterable[Entry], artifact: int) -> dict[str, str]:
 def unanswered(lines: Iterable[Entry], held: Mapping[int, Artifact], deposits: Iterable[int]) -> list[int]:
     """The places of the questionnaires, among the current deposits of a card (`Facts.deposits` values; what each holds in `held`), that
     still have a question with no answer: what makes the Director awaited (ADR 0025, D3), until each question that is asked has one (D2
-    bis: one whose condition is not met is not asked). In the journal's order."""
+    bis: one whose condition is not met is not asked); a dag, while a box is ready or reopened. In the journal's order."""
     found = list(lines)
     current = sorted(n for n in set(deposits) if n in held)
     chosen = {n: options_chosen(found, n) for n in current}
-    return [n for n in current if any(q.id not in chosen[n] for q in applicable(held[n].deposit.questions, chosen[n]))]
+    dags = _states(found, held, {})
+    return [
+        n
+        for n in current
+        if (
+            boxes.posed(dags.get(n, {}))
+            if held[n].deposit.nodes
+            else any(q.id not in chosen[n] for q in applicable(held[n].deposit.questions, chosen[n]))
+        )
+    ]
 
 
 def waited(lines: Iterable[Entry], words: Words) -> int:
