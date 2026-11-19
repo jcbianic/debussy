@@ -287,6 +287,9 @@ BACKGROUND_MAX = 4000  # a question's background: the wider context, Markdown, f
 SIDES = ("before", "after")
 _REF = re.compile(r"[A-Za-z0-9._/@+-]{1,100}")
 _IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")  # what an image starts with (WebP: RIFF…WEBP, below)
+_NUMBERED = re.compile(
+    r"\s*[A-Za-z]{0,2}\d{1,2}\s*[.):\u2013-]"
+)  # « Q1. », « 2) », « S1 - » (and its en dash): a title that reads only next to another
 _WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 
@@ -354,6 +357,8 @@ def _question(q: dict[str, Any], at: str) -> Question:
     text = q.get("text")
     if not isinstance(text, str) or not text.strip() or "\n" in text.strip() or len(text) > TEXT_MAX:
         raise bad("text", f"une ligne, {TEXT_MAX} caractères au plus")
+    if _NUMBERED.match(text):
+        raise bad("text", "pas de numéro en tête (« Q1. », « 2) ») : le titre se lit seul")
     options = q.get("options")
     if not isinstance(options, list) or len(options) < 2 or not all(isinstance(o, dict) for o in options):
         raise bad("options", 'deux options au moins, { id = "…", label = "…" }')

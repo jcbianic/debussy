@@ -221,3 +221,28 @@ def test_a_line_from_before_reads_with_a_blank_or_a_long_context(ask):
         old = json.dumps({"questions": [{"id": "a", "text": "t", "options": [["x", "X"], ["y", "Y"]], "context": context}]})
         [r] = held_row("questions", "q.toml", "", "", True, old, "", "").questions
         assert r.context == context
+
+
+# ---- the title reads alone: no number in front of it
+
+
+@pytest.mark.parametrize(
+    ("title", "refused"),
+    [
+        ("Q1. Faut-il garder la colonne ?", True),
+        ("2) Faut-il garder la colonne ?", True),
+        ("S1 \u2013 on garde ?", True),
+        ("Q12: Quelle borne ?", True),
+        ("v2 : quelle borne ?", True),  # the pattern does not tell a version from a number: accepted as it is
+        ("2026 : quelle borne ?", False),
+        ("Faut-il garder la colonne ?", False),
+    ],
+)
+def test_a_title_with_a_number_in_front_is_refused_with_its_place(ask, title, refused):
+    text = ask() + ask("b") + ask("c", text=title)
+    if not refused:
+        assert questionnaire(text)[2].text == title
+        return
+    with pytest.raises(DomainError) as e:
+        questionnaire(text)
+    assert e.value.code == "QUESTIONNAIRE" and "questions[2].text" in e.value.why and "pas de numéro en tête" in e.value.why

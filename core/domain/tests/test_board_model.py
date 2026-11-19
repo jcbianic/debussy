@@ -1401,3 +1401,9 @@ def test_the_questionnaire_grammar_asks_for_a_context_of_about_250_characters_an
         and str(CONTEXT_MAX) in prompts.QUESTIONNAIRE
         and "environ 250 caractères" in prompts.QUESTIONNAIRE
     )
+
+
+def test_the_questionnaire_grammar_says_the_title_and_the_context_read_alone():
+    text = prompts.QUESTIONNAIRE
+    assert "se suffisent" in text and "ne renvoie pas à `background`" in text and "ne commence pas par un numéro" in text
+    assert "Aucun renvoi" in text and "ta relecture" in text
