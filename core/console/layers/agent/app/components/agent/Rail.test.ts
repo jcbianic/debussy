@@ -8,7 +8,7 @@ const agent = (o: Partial<AgentView>): AgentView =>
   ({
     id: "lead", declared_by: ["core", "instance"], name: "Ravel", face: "imagery/ravel.png", personality: "Précis, sobre.", instructions: "",
     model: "opus", effort: "high", skills: ["tdd", "pr"], allowed_tools: [], disallowed_tools: ["WebFetch"], error: "", assignments: 2, cost_usd: 0.5,
-    department: "", reports_to: "", reports_to_name: "", conversation: false, reports: [], line_error: "", ...o,
+    department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
   }) as AgentView;
 
 test("its persona shows its face, its name and its personality; its permissions, who declares it, its model, its skills and its tools", async () => {

@@ -46,8 +46,8 @@ Le Directeur, devant la première démo : ce qu'il veut, c'est voir sur la page 
    montre la dernière. Le gardien en est **informé à sa prochaine affectation** : le premier message liste les documents que le Directeur a
    modifiés depuis la naissance de la dernière. Aucun autre agent n'édite par cette voie.
 9. **La question** passe par la conversation de l'agent (ADR 0050), pas par un nouveau canal : `POST /agents/{id}/conversations` prend un
-   `document` ; le texte actuel du document part avec la question, et la réponse s'affiche dans le panneau de conversation de la page. Elle
-   suppose `conversation = true` dans le fichier de l'agent. Sans lui, la page le dit.
+   `document` ; le texte actuel du document part avec la question, et la réponse s'affiche dans le panneau de conversation de la page. Tout
+   agent se converse (ADR 0050, D2) : la question est toujours offerte.
 10. **`strict` reste déclaratif** : il ne concerne que la lecture par les *autres agents* ; le Directeur lit et édite tout par la page. Le
     canal « requête adressée au poste du gardien » entre agents (ADR 0051, encore « proposé ») n'est pas branché : c'est la carte suivante.
 

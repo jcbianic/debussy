@@ -95,8 +95,7 @@ export function boardRecruitPills(recruits: readonly BoardRecruit[], head: strin
 export const boardHeadOf = (board: BoardView): string | undefined => board.master?.agents[0]?.agent;
 
 /** What a recruit's button says: where it leads. */
-export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "conversation">): string =>
-  r.conversation ? `Converser avec ${r.agent_name}` : `Voir ${r.agent_name} : sa page`;
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">): string => `Voir ${r.agent_name} : sa page`;
 
 /** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
