@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { curtainArt, curtainHtml } from "./curtain.ts";
+import { RISE_S, curtainArt, curtainHtml } from "./curtain.ts";
 
 const drawing = readFileSync(new URL("../assets/brand/clair-de-lune.100.txt", import.meta.url), "utf8");
 
@@ -55,13 +55,22 @@ test("what the drawing holds is escaped", () => {
   assert.ok(!html.includes("<&"));
 });
 
-test("the lake's images appear in turn: each rise when the moon has climbed to it, then the reflection sways", () => {
+test("the moon climbs to its place in 2 to 3 seconds, and the reflection sways after that", () => {
+  assert.ok(RISE_S >= 2 && RISE_S <= 3, `${RISE_S} s`);
   const html = curtainHtml(small);
   const delay = (name: string) => Number(new RegExp(`data-image="${name}" style="--sk-at:([\\d.]+)s`).exec(html)![1]);
-  assert.equal(delay("rise.0"), 0);
-  for (let n = 1; n <= 8; n++) assert.ok(delay(`rise.${n}`) > delay(`rise.${n - 1}`), `rise.${n}`);
-  assert.ok(delay("rise.8") < 10);
-  for (let k = 0; k < 8; k++) assert.equal(delay(`sway.${k}`), Number((10 + (k * 19) / 8).toFixed(3)));
+  const rises = Array.from({ length: 9 }, (_, n) => delay(`rise.${n}`));
+  assert.equal(rises[0], 0);
+  rises.forEach((at, n) => n && assert.ok(at >= rises[n - 1]!, `rise.${n} no sooner than rise.${n - 1}`));
+  assert.ok(rises[8]! > rises[3]! && rises[8]! < RISE_S, "the last rows come late, before the moon is up");
+  for (let k = 0; k < 8; k++) assert.equal(delay(`sway.${k}`), Number((RISE_S + (k * 19) / 8).toFixed(3)));
+});
+
+test("the moon starts already risen: a part of it shows over the horizon when the curtain appears, not all of it", () => {
+  const rows = small.get("moon")!, top = rows.findIndex((r) => r.trim()), height = rows.length - 1 - [...rows].reverse().findIndex((r) => r.trim()) - top + 1;
+  const from = Number(/class="curtain__moon" style="--sk-from:([\d.]+)%/.exec(curtainHtml(small))![1]);
+  const shown = rows.length - top - (from / 100) * rows.length;   // rows of the moon over the horizon at the start
+  assert.ok(shown >= 0.2 * height && shown <= 0.6 * height, `${shown.toFixed(1)} of ${height} rows`);
 });
 
 test("the size of the scene is told to the CSS: its columns and its rows", () => {
