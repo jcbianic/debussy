@@ -3164,8 +3164,8 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   // a card whose orchestrator delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the orchestrator in the line: it may delegate to it
-  writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-orchestrator"\ninstructions = "Tu écris."\n');
+  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer: the orchestrator may delegate to any agent declared
+  writeFileSync(join(instance, "agents", "writer.toml"), 'instructions = "Tu écris."\n');
   const brief = "Livre.\nASSIGN to=writer name=cout-sous brief=Fais la partie.";
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue", board: "livraison", brief }) })).json();
   let cost;   // the card's cost has the delegate in it once its run ended

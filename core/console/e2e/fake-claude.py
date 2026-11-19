@@ -3,7 +3,7 @@
 reads a file, uses a skill, edits a file, writes one and runs a command that fails (with their tool results and the context usage),
 then the result with the context window. `claude auth …` plays Claude Code's account (the page Compte); every run reports the quota (`rate_limit_event`), the probe's too.
 A prompt with a line `DELEGATE name=<n> title=<t> role=<r> brief=<text>` also delegates, as an agent would: it runs `debussy session tell
---create --name <n> --title <t> --role <r> "<text>"`; it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates through the line of agents: `debussy agent delegate --to … --name … --brief …`. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
+--create --name <n> --title <t> --role <r> "<text>"`; it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
 import json
 import os
 import re

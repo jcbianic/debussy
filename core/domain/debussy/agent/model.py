@@ -1,8 +1,8 @@
 """model: the words and the pure rules of the Agent brick. Nothing here touches a file, a process or the ledger.
 
 An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **owner** is who it works for, given at its birth and never
-changed: the Director, another agent (it is then a **delegation**: a session of that agent asks it, to an agent below its own in the
-line, `under`), or something of a brick above, which Agent keeps as an opaque
+changed: the Director, another agent (it is then a **delegation**: a session of that agent asks it, of any agent declared that is not already in
+the chain of owners above it, ADR 0069), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `assignment:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
 when all its sessions are.
@@ -341,20 +341,6 @@ def reported(name: str, agent: str, n: int, status: str, result: str) -> str:
         lines += ["", result]
     lines += ["", f"Tout ce qu'elle a fait : `debussy session show --name {name}`."]
     return "\n".join(lines)
-
-
-def under(places: Mapping[str, Place], chief: str) -> list[str]:
-    """Every agent below `chief` in the line (`line`'s places), directly or further down, depth first and by id: those it may delegate
-    to (ADR 0042, D7). A broken link is not followed: an agent whose chief is unknown or loops heads its own line."""
-    found: list[str] = []
-
-    def walk(id: str) -> None:
-        for x in places[id].reports if id in places else ():
-            found.append(x)
-            walk(x)
-
-    walk(chief)
-    return found
 
 
 def _forest(ids: Sequence[str], chief: Mapping[str, str]) -> list[tuple[str, int]]:
