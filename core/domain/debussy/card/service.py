@@ -999,14 +999,19 @@ class Cards:
         query: str = "",
         archived: bool | None = False,
         ids: Sequence[int] | None = None,
+        agent: str = "",
         limit: int = 0,
         offset: int = 0,
     ) -> CardListing:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
-        default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none). A page:
+        default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none; `agent`: only the cards that agent serves on the `board`, what `served`
+        counts, which asks for a board). A page:
         `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
+        if agent and not board:
+            raise invalid("BOARD", "--agent demande un board : ce qu'un agent sert se compte board par board")
+        ids = self._only(board, ids, agent)
         with self._lock:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset)
             total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
@@ -1028,12 +1033,21 @@ class Cards:
             issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in found],
         )
 
-    def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None) -> CardsOnBoard:
+    def _only(self, board: str, ids: Sequence[int] | None, agent: str) -> Sequence[int] | None:
+        """`ids` narrowed to the cards `agent` serves on the board (the same `served` as its count); `ids` itself when no agent is named."""
+        if not agent:
+            return ids
+        mine = self.served(board).get(agent, ([], False))[0]
+        return mine if ids is None else [i for i in mine if i in set(ids)]
+
+    def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "") -> CardsOnBoard:
         """A board's cards not archived (the 500 newest; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's master puts back. Its board's cycles are asked once (`cycle_for`), from
-        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them)."""
+        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
+        `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count)."""
+        only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity, halted = self._boards.capacity(board), self._boards.paused(board)
         with self._lock:

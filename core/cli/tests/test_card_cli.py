@@ -793,3 +793,14 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert r.exit_code == 0 and "warning: DEBUSSY_SESSION_ID inconnue is not in the ledger: acting as the director" in r.output
     assert world.sessions.get("card-1").messages[-1].sender == "director"
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
+
+
+def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli):
+    world.define("self", '[board]\nname = "self"\n[[types]]\nid = "work"\norchestrator = "bach"\n[[states]]\nid = "draft"\n')
+    for t in ("Une", "Deux", "Trois"):
+        cli("card", "create", "--title", t, "--board", "self")
+    served = "bach"
+    r = cli("card", "list", "--board", "self", "--agent", served, "--limit", "2")
+    assert r.exit_code == 0 and r.output.splitlines()[-1] == "-- 2 of 3 card(s)"
+    assert cli("card", "list", "--board", "self", "--agent", "nobody").output.strip().endswith("-- 0 of 0 card(s)")
+    assert cli("card", "list", "--agent", served).exit_code == 2

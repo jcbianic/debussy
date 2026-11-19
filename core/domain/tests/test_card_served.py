@@ -1,10 +1,13 @@
 """The missions of an agent on a board (`Cards.served`, card 42): the live cards it serves, as the orchestrator of the card or by a
 delegation at any depth, and whether a session of them runs. Through the interface, on an in-memory ledger; the pure rule alone first."""
 
+import pytest
+
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.card import model as d
 from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.errors import DomainError
 
 BOARD = """
 [board]
@@ -70,3 +73,39 @@ def test_an_agent_serving_a_card_twice_counts_it_once_and_another_board_is_not_r
     assert world.cards.served("ms")["reviewer"][0] == [n]
     world.define("other", BOARD)
     assert world.cards.served("other") == {}
+
+
+def test_the_cards_of_an_agent_are_what_it_serves_and_the_total_follows_the_page(world):
+    a, b, c = (make(world, t) for t in "ABC")
+    _, key = delegate(world, f"card:{b}", "reviewer", "revue")
+    assert [x.id for x in world.cards.list(board="ms", agent="card-orchestrator").cards] == [c, b, a]
+    assert [x.id for x in world.cards.list(board="ms", agent="reviewer").cards] == [b]
+    page = world.cards.list(board="ms", agent="card-orchestrator", limit=2, offset=1)
+    assert ([x.id for x in page.cards], page.total) == ([b, a], 3)
+    assert world.cards.list(board="ms", agent="nobody").total == 0  # serving nothing is no card, not every card
+    assert [x.id for x in world.cards.list(board="ms", agent="card-orchestrator", query="B").cards] == [b]
+    assert [x.id for x in world.cards.list(board="ms", agent="card-orchestrator", ids=[a, c]).cards] == [c, a]
+    assert key
+
+
+def test_an_agent_asks_for_a_board(world):
+    make(world)
+    with pytest.raises(DomainError) as e:
+        world.cards.list(agent="card-orchestrator")
+    assert e.value.code == "BOARD"
+
+
+def titles(world, **kw):
+    on = world.cards.on_board("ms", **kw)
+    return sorted(x.card.title for col in on.columns for s in col.states for x in s.cards), on.total
+
+
+def test_the_board_narrows_to_the_cards_of_an_agent_and_to_a_search_within_them(world):
+    a, b = make(world, "Alpha"), make(world, "Beta")
+    delegate(world, f"card:{b}", "reviewer", "revue")
+    assert titles(world, agent="reviewer") == (["Beta"], 1)
+    assert titles(world, agent="card-orchestrator") == (["Alpha", "Beta"], 2)
+    assert titles(world, agent="reviewer", query="Alpha") == ([], 0)
+    assert titles(world, agent="nobody") == ([], 0)
+    assert titles(world) == (["Alpha", "Beta"], 2)
+    assert a

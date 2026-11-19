@@ -22,8 +22,8 @@
         what the card cost and how that splits, each way adding up to the total: by who worked (its orchestrator, each agent it
         delegated to; the masters of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
         not say which served it), and by phase of its timeline
-    debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
-        the cards not archived, newest first (-a: the archived ones too)
+    debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
+        the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
@@ -376,6 +376,7 @@ def row_text(r: TimelineRow) -> str:
 def list_(
     board: Annotated[str, typer.Option(help="Only this board.")] = "",
     state: Annotated[str, typer.Option(help="Only this state.")] = "",
+    agent: Annotated[str, typer.Option(help="With --board: only the cards this agent serves there.")] = "",
     query: Annotated[str, typer.Option("--query", "-q", help="Only the cards whose title or brief contains this text.")] = "",
     every: Annotated[bool, typer.Option("-a", "--all", help="Archived cards too.")] = False,
     limit: Annotated[int, typer.Option(min=0, help="At most N cards (0: all).")] = 0,
@@ -389,7 +390,7 @@ def list_(
         return "\n".join([*rows, f"-- {len(listing.cards)} of {listing.total} card(s)"])
 
     listing = wiring.debussy().cards.list(
-        board=board, state=state, query=query, archived=None if every else False, limit=limit, offset=offset
+        board=board, state=state, query=query, agent=agent, archived=None if every else False, limit=limit, offset=offset
     )
     output(listing, as_json, text)
 
