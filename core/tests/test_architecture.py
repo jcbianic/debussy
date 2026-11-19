@@ -78,7 +78,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "library", "context"},
+    "agent": {"service", "store", "templates", "library", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -435,7 +435,8 @@ INTERFACE = {
     # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
-    "agent": (47, 27),
+    # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
+    "agent": (49, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
