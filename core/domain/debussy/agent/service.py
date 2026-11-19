@@ -605,8 +605,10 @@ class Assignments:
     def _terms(self, a: Listed, current: SessionView | None) -> LaunchTerms:
         """The word of `a`'s sessions, its threshold read for the model of its current session (`Relief.of`), or of the assignment's."""
         e = a.entry
-        model = current.context.model if current is not None and current.context is not None and current.context.model else (
-            current.model if current is not None else e.model
+        model = (
+            current.context.model
+            if current is not None and current.context is not None and current.context.model
+            else (current.model if current is not None else e.model)
         )
         expects = Agent.from_kept(e.agent).expects(self._denied) if e.agent else ()
         return LaunchTerms(at=self._relief.of(model, e.threshold) / 100, instructions=e.brief, hold=e.relief, expects=expects)

@@ -89,14 +89,16 @@ class Agent:
         return json.dumps(asdict(self), ensure_ascii=False)
 
     @classmethod
-    def from_kept(cls, text: str) -> "Agent":
+    def from_kept(cls, text: str) -> Agent:
         """The agent `kept` wrote, read back. An assignment keeps the agent of its birth for good, whatever version wrote it: a key absent
         takes its default, a key since removed (`FORMER_KEYS`) is history and is dropped, never refused. Its version is never computed
         from this: the fingerprint is the one kept."""
         data = json.loads(text)
         names = {f.name for f in fields(cls)}
         kept = {k: tuple(v) if isinstance(v, list) else v for k, v in data.items() if k in names and k != "persona"}
-        return cls(**kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}}))
+        return cls(
+            **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
+        )
 
     def expects(self, denied: Sequence[str] = ()) -> tuple[str, ...]:
         """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
