@@ -25,6 +25,9 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         a new session of the instance on its extensions, or on one of them (`extension`: its name): told how they are
                         declared and their state now; the session edits `debussy.toml`, never the console. NOT_FOUND for a name the
                         instance does not declare
+    discuss(agent, text, caller, conversation=, new=)
+                        a message to the instance's master about an agent, in one of its threads (`agent-<id>`, `agent-<id>.2`…): a new
+                        thread is told the agent's fiche; the master edits nothing, an evolution is a card. The Director's alone
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
@@ -35,12 +38,12 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from pydantic import computed_field
 
-from debussy.agent import AgentPost
+from debussy.agent import AgentPost, Attachment
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import rename
@@ -172,6 +175,18 @@ class Keeper:
 
     def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
         return self._upkeep.start(text, caller)
+
+    def discuss(
+        self,
+        agent: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> Told:
+        return self._upkeep.discuss(agent, text, caller, conversation=conversation, new=new, files=files)
 
     def verify(self) -> Told:
         return self._upkeep.verify()

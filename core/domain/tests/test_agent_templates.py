@@ -105,7 +105,8 @@ def test_what_no_agent_runs_is_added_at_its_birth_and_makes_no_version(world):
     world.assignments.tell(AssignmentTell(name="lead-8", text="go", birth=Birth(role="lead", owner="ticket:8")), DIRECTOR)
     args = world.agent.launches[-1][0].args
     defined = json.loads(args[args.index("--agents") + 1])["lead"]
-    assert defined["disallowedTools"] == ["WebFetch", "Bash(debussy ticket close *)"]  # its own, then what none runs, once each
+    assert defined["disallowedTools"] == ["WebFetch"]  # its own, and what none runs once: a whole tool, in the definition
+    assert args.count("--disallowedTools=Bash(debussy ticket close *)") == 1  # a pattern, in an option (the definition would cost Bash)
     after = world.assignments.agent("lead")
     assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]  # the same agent, the same version
 
