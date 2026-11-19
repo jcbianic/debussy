@@ -40,8 +40,9 @@ function moonFrom(art: Art) {
   return rows.length ? ((rows.length - Math.max(top, 0)) / rows.length) * 100 : 100;
 }
 
-/** The whole curtain: the scene (hidden from assistive technology), the word, the status and the slow line. */
-export function curtainHtml(art: Art): string {
+/** The whole curtain: the scene (hidden from assistive technology), the word, the status (what is going on: a restart by default, a cold
+ *  start says « Debussy démarre… ») and the slow line. */
+export function curtainHtml(art: Art, status = "Debussy redémarre…"): string {
   const sky = art.get("stars")?.length ?? 0, lake = art.get("horizon")?.length ?? 0;
   const cols = Math.max(0, ...[...art.values()].flat().map((r) => r.length));
   const rise = (n: number) => (n ? eased((n - 0.5) / 8) : 0);
@@ -62,7 +63,7 @@ export function curtainHtml(art: Art): string {
     "</div>",
     "</div>",
     '<p class="curtain__word">debussy</p>',
-    '<p class="curtain__status" role="status">Debussy redémarre…</p>',
+    `<p class="curtain__status" role="status">${escape(status)}</p>`,
     "<p class=\"curtain__slow\">C'est plus long que d'habitude…</p>",
     "</div>",
   ].join("");
