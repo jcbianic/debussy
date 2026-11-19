@@ -116,3 +116,12 @@ bandeau « Redémarrage requis » de la page, avec le bouton de redémarrage de 
 L'accroche d'ESLint aux couches hors de `core/console/` ; une commande CLI
 fournie par une extension ; un hôte de service d'extension ; l'installation ou le retrait d'un paquet d'extension depuis la console
 (se dit à l'agent) ; l'état « à chaud » des extensions : la page dit celui du démarrage.
+
+## Amendement du 2026-11-19 (carte 60) : Voix est retirée
+
+L'extension Voix (ADR 0058, abandonné) est retirée de Debussy ; le modèle d'extension reste, pour VPN et Schedule. `ENGINES`, dans
+`test_architecture.py`, est vide, et la sentinelle de `test_the_core_names_no_extension_and_holds_none_of_their_code` lit `vpn` et `schedule`.
+
+Quatre choses ne sont plus prouvées par aucun test : une route d'extension servie de bout en bout, un job d'extension dans la file,
+`/limits.extensions` lue par une couche de la console, la garde d'import sur du vrai code (il ne reste que `debussy_template`). La prochaine
+extension qui aura du code reprendra ces preuves dans son ticket.
