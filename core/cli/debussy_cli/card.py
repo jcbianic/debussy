@@ -20,7 +20,7 @@
         decision only he takes, awaited) and system (the rest), what its runs cost, and what happened in each phase
     debussy card cost --id N [--json]
         what the card cost and how that splits, each way adding up to the total: by who worked (its handler, each agent it
-        delegated to; the masters of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
+        delegated to; the stewards of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
         not say which served it), and by phase of its timeline
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
@@ -257,7 +257,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         if d.outcome:
             lines.append(f"finished: {d.outcome}")
         if d.stray:
-            lines.append("stray: off its type's path; its board's master puts it back")
+            lines.append("stray: off its type's path; its board's steward puts it back")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
         for g in d.course:  # a line per stage (a column of the board), then its states with the visits

@@ -45,7 +45,7 @@ states = ["todo", "doing"]
 """
 
 
-def test_create_starts_the_board_master_and_check_reads_a_file(world, tmp_path, cli):
+def test_create_starts_the_board_steward_and_check_reads_a_file(world, tmp_path, cli):
     r = cli("board", "create", "--id", "flux", "--name", "Le flux", "--brief", "Deux états.")
     assert r.exit_code == 0 and r.output.strip() == "creating flux: started steward-flux run 1"
     assert "Deux états." in world.sessions.get("steward-flux").messages[0].body
@@ -74,7 +74,7 @@ def test_show_list_edit(world, tmp_path, cli, verb):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output
     assert "livraison  « Livraison »  by engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
-    assert "master: none yet" in shown and ": same" not in shown  # its file is a verb of its own
+    assert "steward: none yet" in shown and ": same" not in shown  # its file is a verb of its own
     assert "icon kanban, color blue" in shown  # its look, as its file declares it
     assert "    done             Fait  ← doing  (end: success)" in shown and "activity:" not in shown
     assert cli("board", "file", "--id", "livraison").output.strip() == f"file {world.folder / 'livraison.toml'}: same"
@@ -137,11 +137,11 @@ def test_tell_speaks_in_a_new_or_a_named_conversation_and_show_lists_them(world,
     assert "  steward-b (archived)" in cli("board", "show", "--id", "b").output
 
 
-def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
+def test_tell_starts_then_resumes_the_steward(world, tmp_path, cli):
     world.define("b", FLOW)
     r = cli("board", "tell", "--id", "b", "où", "en", "est-on")
     assert r.exit_code == 0 and r.output.strip() == "started steward-b run 1"
-    assert "master steward-b starting" in cli("board", "show", "--id", "b").output
+    assert "steward steward-b starting" in cli("board", "show", "--id", "b").output
     p = tmp_path / "msg.md"
     p.write_text("encore")
     assert cli("board", "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued steward-b")
@@ -149,7 +149,7 @@ def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
     assert cli("board", "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
 
 
-def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cli):
+def test_sync_says_the_steward_it_relieved_and_show_prints_its_handover(world, cli):
     world.define("b", FLOW)
     first = world.boards.tell("b", "Bonjour.")
     world.boards.tell("b", "Et ensuite ?")  # queued while it runs
@@ -164,8 +164,8 @@ def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cl
 def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):
     world.define("b", FLOW)
     cli("board", "tell", "--id", "b", "où en est-on ?")
-    master = {"DEBUSSY_SESSION_ID": world.sessions.get("steward-b").session.id}
-    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent", env=master)
+    steward = {"DEBUSSY_SESSION_ID": world.sessions.get("steward-b").session.id}
+    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent", env=steward)
     assert (
         r.exit_code == 0
         and r.output.startswith("noted ")
@@ -173,7 +173,7 @@ def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world,
     )
     p = tmp_path / "note.md"
     p.write_text("sur\ndeux lignes\n")
-    assert cli("board", "note", "--id", "b", "--file", str(p), env=master).exit_code == 0
+    assert cli("board", "note", "--id", "b", "--file", str(p), env=steward).exit_code == 0
     out = cli("board", "show", "--id", "b").output
     journal = out[out.index("journal:") :].splitlines()[1:]
     assert [line.split()[1:] for line in journal] == [
@@ -182,10 +182,10 @@ def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world,
         ["steward-b", "note", "deux", "cartes", "attendent"],
         ["steward-b", "note", "sur", "deux", "lignes"],
     ]
-    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json", env=master).output)
+    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json", env=steward).output)
     assert (noted["kind"], noted["actor_name"], noted["text"]) == ("note", "steward-b", "vu")
-    assert cli("board", "note", "--id", "b", env=master).exit_code == 2  # nothing to note
-    assert cli("board", "note", "--id", "z", "x", env=master).exit_code == 1
+    assert cli("board", "note", "--id", "b", env=steward).exit_code == 2  # nothing to note
+    assert cli("board", "note", "--id", "z", "x", env=steward).exit_code == 1
     assert cli("board", "note", "--id", "b", "vu").exit_code == 3  # the Director's lines are his acts' (ADR 0065)
 
 
@@ -203,7 +203,7 @@ def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_ref
     world.outdate("flux", FLOW + "[orchestrator]\n")  # ADR 0021's board-wide orchestrator, a card type's since
     shown = cli("board", "show", "--id", "flux").output
     assert "unreadable: its active definition no longer reads (" in shown
-    assert "states" not in shown and "master: none yet" in shown
+    assert "states" not in shown and "steward: none yet" in shown
     assert "flux                  unreadable  Flux" in cli("board", "list").output
     r = cli("card", "create", "--title", "T", "--board", "flux")
     assert r.exit_code == 3 and "UNREADABLE" in r.output
@@ -434,7 +434,7 @@ def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(wo
     assert cli("board", "capacity").exit_code == 2
 
 
-def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is_none(world, cli, tmp_path):
+def test_type_asks_the_boards_steward_for_a_card_type_and_show_says_when_there_is_none(world, cli, tmp_path):
     world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
     assert "no card type yet: the board takes no card" in cli("board", "show", "--id", "nu").output
     r = cli("board", "type", "--id", "nu", "--type", "analyse", "--label", "Analyse", "--brief", "Une question.")
@@ -508,7 +508,7 @@ ROUTINES = (
 
 
 def test_a_boards_watch_is_said_by_board_show(world, cli):
-    world.define("b", LIVRAISON + '[watch]\nmaster = "gardien"\nstalled = "90m"\n')
+    world.define("b", LIVRAISON + '[watch]\nsteward = "gardien"\nstalled = "90m"\n')
     assert "watch: gardien keep 5 card(s) each, told of one stalled for 90m" in cli("board", "show", "--id", "b").output
     world.define("plain", LIVRAISON)
     assert "watch:" not in cli("board", "show", "--id", "plain").output
@@ -563,9 +563,9 @@ def test_show_workflow_and_card_type_print_what_an_handler_reads(world, cli):
     assert cli("board", "show", "--id", "flux", "--workflow", "--definition").exit_code == 2
 
 
-def test_a_board_without_master_says_so_and_refuses_what_is_told_to_it(world, cli):
-    world.define("seul", '[board]\nname = "Seul"\nmaster = false\n[[states]]\nid = "todo"\n')
-    assert "master: no master" in cli("board", "show", "--id", "seul").output
+def test_a_board_without_steward_says_so_and_refuses_what_is_told_to_it(world, cli):
+    world.define("seul", '[board]\nname = "Seul"\nsteward = false\n[[states]]\nid = "todo"\n')
+    assert "steward: no steward" in cli("board", "show", "--id", "seul").output
     r = cli("board", "tell", "--id", "seul", "bonjour")
     assert r.exit_code == 3 and "NO_MASTER" in r.output
     assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
@@ -651,3 +651,9 @@ def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(worl
     assert cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
     assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
+
+
+def test_the_help_of_board_and_card_says_steward_never_master(cli):
+    shown = [cli("board", "--help").output, cli("card", "--help").output, cli("board", "tell", "--help").output]
+    assert all(h.strip() and "master" not in h.lower() for h in shown)
+    assert "steward" in shown[0].lower()

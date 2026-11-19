@@ -1,14 +1,14 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
     debussy board create --id ID [--name N] [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
-        a board initiated, in an instance only: its Board Master, the agent of the board, is born in the instance's repository and
+        a board initiated, in an instance only: its Board Steward, the agent of the board, is born in the instance's repository and
         writes `boards/<id>.toml` from the brief; the pass then registers the board. Its repository is the
         instance's Product unless --repository names another; --clone designates the path of its clone. Prints
         `creating <id>: <outcome> <session> run <n>`
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition | --workflow | --card-type TYPE] [--json]
-        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master, or
+        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its steward, or
         why its active definition no longer reads, and its journal (what happened to it, oldest first, each line signed);
         --definition prints the active definition's text; --workflow its states (whence each is entered, what it takes) and its card
         types, in words; --card-type TYPE one card type in words (what its cards carry, what their journal takes; "" the first):
@@ -23,11 +23,11 @@
         the board's definition becomes F's text: checked whole, written to its file and adopted; a mistake is refused (exit 2) with
         its place, and nothing changes
     debussy board type --id ID --type T [--label L] [--brief B | --brief-file F] [--json]
-        a card type asked of the board: its master is told to write it in the board's file, which the pass then adopts
+        a card type asked of the board: its steward is told to write it in the board's file, which the pass then adopts
     debussy board note --id ID (--file F | TEXT…) [--json]
-        a line of the board's journal, signed by the session that writes it: what its master sees or decides (never the Director)
+        a line of the board's journal, signed by the session that writes it: what its steward sees or decides (never the Director)
     debussy board tell --id ID (--prompt-file F | TEXT…)
-        say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
+        say TEXT to the board's steward, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--repository RID] [--json]
         the path of the clone of the board's repository (--repository: its id in the board; default: the default one) on this machine,
         absolute; without --path, none: Debussy's, in the instance's runtime
@@ -103,7 +103,7 @@ from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
+    help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its steward, note its journal, its clone, its issue groups, its capacity, its routines.",
     no_args_is_help=True,
 )
 
@@ -125,7 +125,7 @@ def state_line(s: StateView) -> str:
 def board_text(b: BoardView) -> str:
     lines = [f"{b.id}  « {b.name} »  by {b.requester_name}  updated {b.updated_at}"]
     if b.problem:
-        lines += [f"unreadable: its active definition no longer reads ({b.problem})", "repair its file; its master can help"]
+        lines += [f"unreadable: its active definition no longer reads ({b.problem})", "repair its file; its steward can help"]
         return "\n".join(lines)
     if b.description:
         lines.append(b.description)
@@ -140,7 +140,7 @@ def board_text(b: BoardView) -> str:
     for t in b.types:
         lines += type_lines(t)
     if not b.types:
-        lines.append("no card type yet: the board takes no card (debussy board type asks its master for one)")
+        lines.append("no card type yet: the board takes no card (debussy board type asks its steward for one)")
     if b.activity.first != AWAITS or b.activity.late:
         late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
         lines.append(f"activity: {b.activity.first} first{late}")
@@ -224,7 +224,7 @@ def create(
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Initiate a board: its Board Master, an agent of the board, is born and writes its file in the instance's repository."""
+    """Initiate a board: its Board Steward, an agent of the board, is born and writes its file in the instance's repository."""
     brief = read_text(brief_file) if brief_file else brief
     req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()
@@ -272,7 +272,7 @@ def show(
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """A board: its states, columns, clone, master and journal; or its workflow, or one card type, in words."""
+    """A board: its states, columns, clone, steward and journal; or its workflow, or one card type, in words."""
     if definition + workflow + (card_type is not None) > 1:
         raise invalid("SHOW", "give one of --definition, --workflow, --card-type")
     boards = wiring.debussy().boards
@@ -288,9 +288,9 @@ def show(
             return d.definition.rstrip()
         lines = [board_text(d.board), *(clone_text(c, len(d.clones) > 1) for c in d.clones)]
         if d.board.master is None:
-            lines.append("master: no master (master = false)")
+            lines.append("steward: no steward (steward = false)")
         else:
-            lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+            lines.append(f"steward {d.master.name} {d.master.status}" if d.master else "steward: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         if recruits := boards.recruits(d.board.id):
@@ -404,7 +404,7 @@ def type_(
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Ask the board for a card type: its master writes it in the board's file."""
+    """Ask the board for a card type: its steward writes it in the board's file."""
     req = NewType.model_validate({"id": type, "label": label, "brief": read_text(brief_file) if brief_file else brief})
     debussy = wiring.debussy()
     told = debussy.boards.ask_type(_needed(id), req, caller_of(debussy))
@@ -418,10 +418,10 @@ def tell(
     id: Id = "",
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
-    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the master.")] = False,
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the steward.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Say something to the board's master, an agent the board owns, in one of its conversations (by default the newest not archived;
+    """Say something to the board's steward, an agent the board owns, in one of its conversations (by default the newest not archived;
     the first message makes it born)."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
