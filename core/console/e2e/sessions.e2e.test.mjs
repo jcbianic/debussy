@@ -3545,7 +3545,7 @@ test("on an 800 px window the composer's area grows with the lines typed", async
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
-test("a # in a composer opens the cards as a dropdown under the word, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
+test("a # in a composer opens the cards as a dropdown above the composer, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
   assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: "self" }) })).status, 201);
   await page.goto(`${BASE}/instance`);
   await hydrated();
@@ -3557,8 +3557,8 @@ test("a # in a composer opens the cards as a dropdown under the word, and choosi
   const list = page.locator("[data-test=mentions]");
   await list.waitFor();
   const [box, drop] = [await area.boundingBox(), await list.boundingBox()];
-  assert.ok(drop.y > box.y + 20, "under the line of the word, not under the field's top");
-  assert.ok(drop.x >= box.x + 4 && drop.x < box.x + box.width / 2, "at the word, at the start of its line");
+  assert.ok(drop.y + drop.height <= box.y, "it opens upward, above the composer's card");
+  assert.ok(drop.x >= box.x - 8 && drop.x < box.x + box.width / 2, "at the start of the card");
   await page.keyboard.press("Enter");
   assert.match(await area.inputValue(), /^une première ligne\nvoir carte .+ \(id: \d+\) $/);
   await list.waitFor({ state: "detached" });
