@@ -1585,6 +1585,14 @@ by = "director"
 `;
 // A PNG of one pixel: an artifact the card's page draws.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+/** A real restart, with no rebuild, leaves the gateway and the console away for about a second and a half: less than two polls of the page.
+ *  So that the curtain has an outage to draw over, the browser too cannot reach `/api` for `ms` (a refused connection, as a server that is
+ *  down answers it): the restart really happens underneath. */
+async function blackout(ms) {
+  const refuse = (route) => route.abort("connectionrefused");
+  await page.route("**/api/**", refuse);
+  setTimeout(() => page.unroute("**/api/**", refuse).catch(() => {}), ms);
+}
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 
 test("a card's orchestrator deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
@@ -2131,6 +2139,7 @@ test("an icon sent from the page and a definition changed are announced, and the
   await page.click("[data-test=attention-act-restart]");
   assert.match(await page.locator("[data-test=attention-act-restart]").innerText(), /Confirmer le redémarrage/);   // a second click
   await page.click("[data-test=attention-act-restart]");
+  await blackout(5_000);   // once the request is on its way
   await page.locator("[data-test=transition]").waitFor();
   await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });   // the gateway and the console are away: the curtain
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
@@ -2162,6 +2171,7 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   await draft.fill("un brouillon du Directeur");
   const asked = debussy("instance", "restart");   // the checkout's CLI, as a terminal would
   assert.equal(asked.status, 0, asked.stderr);
+  await blackout(5_000);
   await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });
   assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Debussy redémarre…");
   await page.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 90_000 });   // back by itself
