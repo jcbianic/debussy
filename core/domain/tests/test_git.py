@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from debussy.git import PULL, Gh, Issue, IssueProject, Pull, branch_diff, head, is_pull, parse_diff, publish_pin, root, run, tags
+from debussy.git import PULL, BranchChanges, Gh, Issue, IssueProject, Pull, branch_changes, head, is_pull, publish_pin, root, run, tags
 from debussy.kernel.errors import DomainError, Kind
 
 
@@ -138,21 +138,73 @@ def test_the_root_of_a_tree_is_the_nearest_folder_that_holds_git_s_folder_or_fil
     assert PULL == ("git", "pull", "--ff-only")
 
 
-def test_a_branch_is_found_by_its_name_and_its_diff_read_against_origin_head(tmp_path):
+def a_clone(tmp_path):
+    """A clone of a repository with one commit on `main`, git's identity given: `(clone, git)` where `git(*args)` runs in the clone."""
     origin, clone = tmp_path / "origin", tmp_path / "clone"
-    g = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
+    ident = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
     subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
-    subprocess.run(["git", "-C", str(origin), *g, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+    subprocess.run(["git", "-C", str(origin), *ident, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
     subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
-    assert branch_diff(clone, "card-7") == ("", "")
-    subprocess.run(["git", "-C", str(clone), "checkout", "-q", "-b", "card-7-work"], check=True)
+
+    def in_clone(*args):
+        return subprocess.run(["git", "-C", str(clone), *ident, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    return clone, in_clone
+
+
+def test_a_branch_is_found_by_its_name_and_what_it_changed_read_against_origin_head(tmp_path):
+    clone, g = a_clone(tmp_path)
+    assert branch_changes(clone, "card-7") is None
+    g("checkout", "-q", "-b", "card-7-work")
     (clone / "a.py").write_text("print(1)\n")
-    subprocess.run(["git", "-C", str(clone), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(clone), *g, "commit", "-q", "-m", "work"], check=True)
-    branch, text = branch_diff(clone, "card-7")
-    assert branch == "card-7-work" and [f.path for f in parse_diff(text)] == ["a.py"]
-    assert head(clone, branch) and head(tmp_path / "nowhere", branch) == ""
-    assert branch_diff(clone, "card-70") == ("", "")  # `card-7` is not `card-70`'s
+    g("add", "-A")
+    g("commit", "-q", "-m", "work")
+    found = branch_changes(clone, "card-7")
+    assert isinstance(found, BranchChanges) and found.branch == "card-7-work"
+    assert [f.path for f in found.files] == ["a.py"] and found.commit == g("rev-parse", "--short", "card-7-work")
+    assert branch_changes(clone, "card-70") is None  # `card-7` is not `card-70`'s
+    assert branch_changes(tmp_path / "nowhere", "card-7") is None  # git that says nothing: no branch, and nothing raised
+
+
+def test_the_most_recent_branch_of_a_name_is_the_one_found(tmp_path, monkeypatch):
+    clone, g = a_clone(tmp_path)
+    for day, branch in enumerate(("card-7", "card-7-later"), 1):
+        monkeypatch.setenv("GIT_COMMITTER_DATE", f"2026-11-0{day}T10:00:00Z")
+        g("checkout", "-q", "-b", branch, "main")
+        g("commit", "-q", "--allow-empty", "-m", branch)
+    assert (found := branch_changes(clone, "card-7")) is not None and found.branch == "card-7-later"
+
+
+def test_a_branch_whose_diff_git_cannot_read_is_found_with_no_files_and_its_commit(tmp_path):
+    clone, g = a_clone(tmp_path)  # no `origin/HEAD` here: the diff fails, the branch is still the branch
+    g("remote", "remove", "origin")
+    g("checkout", "-q", "-b", "card-9")
+    found = branch_changes(clone, "card-9")
+    assert found is not None and found.files == () and found.commit
+
+
+def test_a_commit_is_its_short_id_and_none_when_git_cannot_say(tmp_path):
+    clone, g = a_clone(tmp_path)
+    assert head(clone) == g("rev-parse", "--short", "HEAD") and head(clone, "main") == head(clone)
+    assert head(clone, "no-such-ref") is None and head(tmp_path / "nowhere") is None  # None, where it used to be an empty string
+
+
+def test_git_that_cannot_run_is_no_commit_and_no_branch_and_raises_nothing(tmp_path, monkeypatch):
+    clone, _ = a_clone(tmp_path)
+    monkeypatch.setenv("PATH", "")
+    assert head(clone) is None and branch_changes(clone, "card-7") is None
+
+
+def test_git_is_never_left_to_ask_for_a_password(monkeypatch):
+    seen = {}
+
+    def run(argv, **kw):
+        seen.update(kw)
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    tags("u")
+    assert seen["env"]["GIT_TERMINAL_PROMPT"] == "0" and seen["timeout"] == 30.0
 
 
 def test_an_address_is_a_pull_request_s_by_the_one_rule():

@@ -22,3 +22,12 @@ test("without a face, or when its image does not load, the initial stands in", a
   await broken.set({});
   assert.equal(broken.find(".persona__initial")?.textContent?.trim(), "R");
 });
+
+test("without a persona, the provider's logo is drawn, its initial only if the logo does not load", async () => {
+  const { find, set } = await mount(PersonaFace, { persona: null });
+  assert.equal(find("img.persona__logo")?.getAttribute("src"), "/providers/claude.svg");
+  find("img")?.dispatchEvent(new Event("error"));
+  await set({});
+  assert.equal(find("img"), null);
+  assert.equal(find(".persona__initial")?.textContent?.trim(), "C");
+});
