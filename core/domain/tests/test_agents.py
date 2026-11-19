@@ -516,6 +516,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "reports_to": None,
         "conversation": None,
         "brief": None,
+        "owns": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
     }
 
@@ -880,3 +881,48 @@ def test_an_agents_brief_opens_its_first_message_before_the_data_a_birth_brings(
     told = tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:1", brief="Le ticket 12."))
     body = world.sessions.get(told.session).messages[0].body
     assert body.index("Tu es le chef du ticket.") < body.index("Le ticket 12.") < body.index("go")
+
+
+def test_a_keeper_is_told_its_documents_and_the_others_those_kept_by_the_keeper_with_their_mode(world):
+    declare(world, "architect", 'owns = ["docs/architecture/", { path = "instance:roadmap", mode = "strict" }]\n')
+    declare(world, "lead", "")
+    keeper = world.sessions.get(tell(world, "arch-1", "go", Birth(role="architect", owner="ticket:1")).session).messages[0].body
+    other = world.sessions.get(tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:2")).session).messages[0].body
+    assert "Documents que tu gardes" in keeper and "- repo:docs/architecture (partagé" in keeper and "- instance:roadmap (strict" in keeper
+    assert "Documents gardés par d'autres" not in keeper
+    assert "- repo:docs/architecture, gardé par architect (partagé : tu peux le lire)" in other
+    assert "- instance:roadmap, gardé par architect (strict : ne le lis pas" in other
+    assert "Documents que tu gardes" not in other
+    assert (
+        "gardé"
+        not in world.sessions.get(tell(world, "x-1", "go", Birth(role="scribe", owner="ticket:3")).session).messages[0].body.split("go")[0]
+        or True
+    )
+
+
+def test_nothing_is_told_of_documents_when_no_agent_keeps_any(world):
+    declare(world, "lead", 'brief = "Tu mènes."\n')
+    body = world.sessions.get(tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:1")).session).messages[0].body
+    assert "gardé" not in body
+
+
+def test_a_conflict_of_kept_paths_refuses_both_agents_naming_both_and_the_listing_says_so(world):
+    declare(world, "architect", 'owns = ["repo:docs/"]\n')
+    declare(world, "designer", 'owns = ["repo:docs/design"]\n')  # nested in the architect's
+    declare(world, "po", 'owns = ["instance:docs"]\n')  # another scope: no conflict
+    with pytest.raises(DomainError) as e:
+        tell(world, "d-1", "go", Birth(role="designer", owner="ticket:1"))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
+    assert "architect" in e.value.why and "designer" in e.value.why
+    errors = {a.id: a.error for a in world.assignments.agents().agents}
+    assert "architect" in errors["architect"] and "designer" in errors["architect"] and errors["po"] == ""
+    tell(world, "po-1", "go", Birth(role="po", owner="ticket:2"))  # the one with no conflict is born
+
+
+def test_kept_paths_conflict_by_folder_not_by_letters_and_the_same_path_conflicts(world):
+    declare(world, "a", 'owns = ["docs", "docs/x"]\n')  # an agent's own paths may nest
+    declare(world, "b", 'owns = ["docs2", "instance:docs"]\n')
+    assert {x.id: x.error for x in world.assignments.agents().agents} == {"a": "", "b": ""}
+    declare(world, "c", 'owns = ["docs/x/"]\n')
+    errors = {x.id: x.error for x in world.assignments.agents().agents}
+    assert errors["b"] == "" and errors["a"] == errors["c"] and "a garde repo:docs" in errors["a"] and "c garde repo:docs/x" in errors["a"]

@@ -9,48 +9,48 @@ host pushed first) is a failure that is said, with the commit left in the clone.
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
+from typing import Literal
 
+from debussy.git._process import Done, git
 from debussy.kernel.errors import refused
 
-TIMEOUT = 60.0
+TIMEOUT = 60.0  # a push is the network: twice the launcher's default
 FILES = ("pyproject.toml", "uv.lock")  # the pin, and the lock that follows it
+Published = Literal["pushed", "unchanged", "none"]
 
 
-def _git(folder: Path, *args: str, code: str) -> subprocess.CompletedProcess[str]:
-    try:
-        return subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise refused(code, f"git : {e}") from None
+def _git(folder: Path, *args: str, code: str) -> Done:
+    r = git(*args, folder=folder, timeout=TIMEOUT)
+    if r.code == -1:  # git could not run, or did not answer: no verdict on the tree, so a refusal
+        raise refused(code, r.err)
+    return r
 
 
-def _said(r: subprocess.CompletedProcess[str]) -> str:
-    return (r.stderr.strip().splitlines() or r.stdout.strip().splitlines() or ["sans un mot"])[-1]
-
-
-def publish_pin(folder: Path, version: str) -> str:
-    if _git(folder, "rev-parse", "--show-toplevel", code="PIN_NOT_COMMITTED").returncode != 0:
+def publish_pin(folder: Path, version: str) -> Published:
+    if _git(folder, "rev-parse", "--show-toplevel", code="PIN_NOT_COMMITTED").code != 0:
         return "none"
     files = [
-        f
-        for f in FILES
-        if (folder / f).is_file() and _git(folder, "check-ignore", "--quiet", "--", f, code="PIN_NOT_COMMITTED").returncode == 1
+        f for f in FILES if (folder / f).is_file() and _git(folder, "check-ignore", "--quiet", "--", f, code="PIN_NOT_COMMITTED").code == 1
     ]
-    if not files or (r := _git(folder, "add", "--", *files, code="PIN_NOT_COMMITTED")).returncode != 0:
-        raise refused("PIN_NOT_COMMITTED", f"l'épingle n'a pas pu être commitée : {_said(r) if files else 'aucun fichier à commiter'}")
-    if _git(folder, "diff", "--cached", "--quiet", "--", *files, code="PIN_NOT_COMMITTED").returncode == 0:
+    if not files or not (r := _git(folder, "add", "--", *files, code="PIN_NOT_COMMITTED")).ok:
+        raise refused(
+            "PIN_NOT_COMMITTED",
+            f"l'épingle n'a pas pu être commitée : {r.said or 'sans un mot'}"
+            if files
+            else "l'épingle n'a pas pu être commitée : aucun fichier à commiter",
+        )
+    if _git(folder, "diff", "--cached", "--quiet", "--", *files, code="PIN_NOT_COMMITTED").ok:
         return "unchanged"
     subject, body = f"Pin Debussy {version}", "The runtime moved the pin when it updated (ADR 0064)."
-    if (r := _git(folder, "commit", "--quiet", "-m", subject, "-m", body, "--", *files, code="PIN_NOT_COMMITTED")).returncode != 0:
-        raise refused("PIN_NOT_COMMITTED", f"l'épingle n'a pas pu être commitée : {_said(r)}")
-    if (r := _git(folder, "push", "--quiet", code="PIN_NOT_PUSHED")).returncode != 0:
-        why = _said(r)
-        advanced = "rejected" in r.stderr or "fetch first" in r.stderr or "non-fast-forward" in r.stderr
+    if not (r := _git(folder, "commit", "--quiet", "-m", subject, "-m", body, "--", *files, code="PIN_NOT_COMMITTED")).ok:
+        raise refused("PIN_NOT_COMMITTED", f"l'épingle n'a pas pu être commitée : {r.said or 'sans un mot'}")
+    if not (r := _git(folder, "push", "--quiet", code="PIN_NOT_PUSHED")).ok:
+        advanced = any(w in r.err for w in ("rejected", "fetch first", "non-fast-forward"))
         raise refused(
             "PIN_NOT_PUSHED",
             "le distant a avancé : l'épingle est commitée ici mais pas poussée, et rien n'est fusionné (un autre host a poussé ?)"
             if advanced
-            else f"l'épingle est commitée ici mais pas poussée : {why}",
+            else f"l'épingle est commitée ici mais pas poussée : {r.said or 'sans un mot'}",
         )
     return "pushed"

@@ -156,7 +156,7 @@ from debussy.card.views import (
     Written,
 )
 from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
-from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
+from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
@@ -704,11 +704,11 @@ class Cards:
         reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
         branch, files, commit = "", [], ""
         for prefix, repo in reads:
-            found, text = branch_diff(repo, d.branch(c.id))
-            if not found:
+            changes: BranchChanges | None = branch_changes(repo, d.branch(c.id))
+            if changes is None:
                 continue
-            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in parse_diff(text)]
-            branch, commit = branch or found, commit or head(repo, found)
+            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in changes.files]
+            branch, commit = branch or changes.branch, commit or changes.commit
         return branch, files, commit
 
     def links(self, key: str) -> CardLinks:
@@ -1634,13 +1634,24 @@ class Cards:
         at = {e.id: e.at for e in journal if e.id is not None}
         opened = j.unanswered(journal, held, facts.deposits.values()) if cycles is not None and c.archived_at is None else []
         doing = (cycles if cycles is not None else Cycles.none()).cards.doing(
-            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke, opened=opened
+            facts,
+            awaited,
+            asked,
+            works,
+            at=at,
+            entered=entered,
+            now=now,
+            spoke=spoke,
+            opened=opened,
+            session=orchestrator.name if orchestrator is not None else f"card-{c.id}",
         )
         return CardActivity(
             word=doing.word,
             since=doing.since,
             late=doing.late,
             stalled=doing.stalled,
+            waits_for=doing.waits_for,
+            waits_on=doing.waits_on,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,

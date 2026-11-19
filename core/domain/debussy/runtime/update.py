@@ -15,10 +15,10 @@ What a version is depends on the runtime's mode on this machine:
     tagged("0.2.0.dev3") # "0.2.0-nightly.3": a version of the package as its tag says it, the words every check speaks
     updates.last         # the last check that answered, kept (the gateway checks on its own, at start and then every few hours)
     updates.known()      # the last check, or one now when none is known
-    head(checkout)       # the commit the checkout is at (its short hash), or None: what `RuntimeView.commit` says
+    head(checkout)       # the commit the checkout is at (its short hash, `debussy.git.head`), or None: what `RuntimeView.commit` says
 
-The repository is read through one function: `tags(url) -> versions` (`remote_tags` on this machine) or `git(checkout, *args) -> output`
-(`run_git`, the module Git's); any other in the tests."""
+The repository is read through one function: `tags(url) -> versions` (`remote_tags` on this machine); a dev instance's commits, through
+`git(checkout, *args) -> output` (`run_git`, the module Git's: a debt that goes with the dev mode, ADR 0064 D2); any other in the tests."""
 
 from __future__ import annotations
 
@@ -29,10 +29,11 @@ from typing import Literal
 
 from pydantic import computed_field
 
+from debussy.git import head as git_head
 from debussy.git import run as run_git
 from debussy.git import tags as git_tags
 from debussy.kernel.clock import now
-from debussy.kernel.errors import DomainError, not_found
+from debussy.kernel.errors import not_found
 from debussy.kernel.instance import Channel, tagged
 from debussy.kernel.views import View
 
@@ -84,14 +85,9 @@ def remote_tags(url: str) -> list[str]:
     return versions(git_tags(url))
 
 
-def head(checkout: Path | None, *, git: Callable[..., str] = run_git) -> str | None:
+def head(checkout: Path | None) -> str | None:
     """The short hash of the commit the checkout is at; None: no checkout (installed), or git does not answer there."""
-    if checkout is None:
-        return None
-    try:
-        return git(checkout, "rev-parse", "--short", "HEAD")
-    except DomainError:
-        return None
+    return None if checkout is None else git_head(checkout)
 
 
 def releases(source: str, *, running: str, channel: Channel = "stable", tags: Callable[[str], Iterable[str]] = remote_tags) -> Look:
@@ -121,7 +117,9 @@ def commits(checkout: Path | None, *, channel: Channel = "stable", git: Callable
         branch = git(checkout, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
         git(checkout, "fetch", "--quiet")
         behind = git(checkout, "log", "--reverse", "--format=%h", "HEAD..@{upstream}").split()
-        running, latest = git(checkout, "rev-parse", "--short", "HEAD"), git(checkout, "rev-parse", "--short", "@{upstream}")
+        running, latest = git_head(checkout), git_head(checkout, "@{upstream}")
+        if running is None or latest is None:
+            raise not_found("UPSTREAM", f"{checkout}: git ne dit pas où en est le checkout")
         return UpdateCheck(by="commit", channel=channel, running=running, latest=latest, behind=behind, source=branch, checked_at=at)
 
     return look

@@ -356,6 +356,20 @@ Its words, and what the console shows for each: `instance-master` (Instance Mast
 `stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label.
 _Avoid_: Function (the former word, ADR 0067), type (a card's), role
 
+**Owns** (a path an agent *keeps*):
+A document the instance gives to one agent, its **keeper**, in `owns` of its file (`repo:<path>`, the Product's repository, by default,
+or `instance:<path>`): the keeper alone writes it, and no other agent keeps that path or one inside or around it (refused). Its **mode**,
+per path, says how the others stand to it: `shared` (default: they read it, and ask the keeper for a change by a request to its post) or
+`strict` (they neither read nor write it, and ask by a request). Told in the first message of each session; not yet enforced by the tools
+(ADR 0068). French: *garder*, *gardien*.
+
+**Document** (of an agent):
+A Markdown file under a path an agent keeps (`owns`): the file stays the truth (`repo:` in the Product's clone, `instance:` in the instance's repository). The
+Director reads it on the agent's page, edits it there (written straight in the file, traced, and the keeper told at its next assignment) and asks the
+agent about it (its text goes with the question, through the agent's conversation; ADR 0068). French: *document*.
+_Avoid_: Artifact (an artifact is deposited on a card)
+_Avoid_: Owner (an owner is what an assignment is held for), lock
+
 **Department**:
 A label an agent bears, which groups the organisation for the Director; the agents of a department report to its head, and the line
 of who **reports to** whom says to whom an agent may delegate. French: *département*.
