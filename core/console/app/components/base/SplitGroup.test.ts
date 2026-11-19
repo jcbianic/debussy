@@ -37,7 +37,9 @@ test("where the parent card is not, her ghost stands in her place: her title, ho
   const { find, findAll } = await mountGroup(group([41, 42]));
   const ghost = find("[data-test=split-ghost]")!;
   assert.equal(ghost.getAttribute("href"), "/boards/flux/cards/40");
-  assert.match(text(ghost)!, /Graphe de cartes/);
+  assert.equal(text(ghost.querySelector(".splitgroup__ghost-label")), "Carte mère n° 40");   // no title cut short: it is in the band above
+  assert.equal(ghost.getAttribute("title"), "Graphe de cartes");
+  assert.equal(ghost.getAttribute("aria-label"), "Carte mère n° 40 : Graphe de cartes, 1 terminée sur 4");
   assert.equal(text(ghost.querySelector("[data-test=split-ghost-count]")), "1/4");
   assert.deepEqual(findAll("[data-test=slot-card]").map(text), ["41", "42"]);
 });
@@ -46,4 +48,5 @@ test("a split the page does not know still draws, with the group's own count", a
   const { find } = await mountGroup(group([41, 42]), { split: undefined });
   assert.equal(text(find("[data-test=split-here]")), "2 sur 2 ici");
   assert.equal(find("[data-test=split-ghost]")!.getAttribute("href"), "/boards/flux/cards/40");
+  assert.equal(find("[data-test=split-ghost]")!.getAttribute("aria-label"), "Carte mère n° 40");
 });

@@ -282,7 +282,6 @@
 .splitgroup__ghost:hover { background: color-mix(in oklab, var(--sk-band) 10%, transparent); color: var(--sk-ink); }
 .splitgroup__ghost-label { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .splitgroup__ghost-label .icon-s { flex: none; color: var(--sk-band); }
-.splitgroup__ghost-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .splitgroup__ghost-count { flex: none; padding: 0 7px; border: 1.5px solid var(--sk-band); border-radius: 99px; color: var(--sk-band); font: 600 11px var(--sk-font-mono); }
 .splitbar { display: inline-flex; gap: 3px; }
 .splitbar i { width: 14px; height: 7px; border-radius: 2px; background: var(--sk-line2); }
