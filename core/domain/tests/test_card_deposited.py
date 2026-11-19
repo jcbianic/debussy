@@ -106,12 +106,15 @@ def test_the_files_are_read_with_the_lock_released(auto, tmp_path, monkeypatch):
     free = []
     real = Path.read_text
 
+    def other_thread_takes_the_lock():
+        if auto.ledger.lock.acquire(timeout=1):
+            free.append(True)
+            auto.ledger.lock.release()
+
     def reading(self, *args, **kw):
-        got = []
-        t = threading.Thread(target=lambda: got.append(auto.ledger.lock.acquire(timeout=1)) or auto.ledger.lock.release())
+        t = threading.Thread(target=other_thread_takes_the_lock)
         t.start()
         t.join()
-        free.append(bool(got and got[0]))
         return real(self, *args, **kw)
 
     monkeypatch.setattr(Path, "read_text", reading)
