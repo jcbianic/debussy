@@ -22,7 +22,7 @@ const restart = computed(() => instanceExtensionsRestart(upkeep.value));
     <template #meta>
       <BaseMeta data-test="extensions-meta">
         <span>{{ instanceExtensionsSaid(e.extensions.value ?? []) }}</span><span class="mono">debussy.toml · [extensions.&lt;nom&gt;]</span>
-        <InstanceAgentPill :persona="master.persona.value" post="instance-master" />
+        <InstanceAgentPill :persona="master.persona.value" post="instance-steward" />
       </BaseMeta>
     </template>
     <BaseNotice v-if="!about?.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>

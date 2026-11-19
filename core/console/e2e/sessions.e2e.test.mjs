@@ -2186,7 +2186,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.getByText("Aucune instruction : Claude Code tel qu'il est.").waitFor();   // no file: a generic agent, until the instance pulls its template
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
-  assert.match(await crumbs().innerText(), /Organisation\s+Board-master/);
+  assert.match(await crumbs().innerText(), /Organisation\s+Board-steward/);
   await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no handler post
   await page.waitForURL(/view=comparison/);
   await page.getByText("Rien à comparer").waitFor();

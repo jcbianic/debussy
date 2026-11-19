@@ -29,7 +29,7 @@ export type Change = Schemas["Change"];
 export type Phase = Required<Schemas["Phase"]>;
 /** A session of the instance. */
 export type InstanceSession = Schemas["SessionView"];
-/** The instance's master as the assignments say it (GET /assignments/instance-master): its key names its persona. */
+/** The instance's master as the assignments say it (GET /assignments/instance-steward): its key names its persona. */
 export type InstanceMaster = Schemas["AssignmentDetail"];
 /** What starting a session of the instance returns (POST /instance/sessions). */
 export type InstanceTold = Schemas["Told"];
