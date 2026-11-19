@@ -26,7 +26,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
   <article v-if="meta" class="cardtile" data-activity="meta" data-meta data-test="board-card">
     <div class="cardtile__band" data-test="board-card-band">
       <UIcon name="i-lucide-git-fork" class="icon-s" />
-      <b>Carte mère · {{ meta.total }} {{ meta.total > 1 ? "sous-cartes" : "sous-carte" }}</b>
+      <b>Carte mère</b>
     </div>
     <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
     <p class="cardtile__meta">
@@ -34,9 +34,6 @@ const message = computed(() => tileMessage(props.placed, props.now));
       <span class="num" data-test="split-count">{{ meta.done }} {{ meta.done > 1 ? "terminées" : "terminée" }} sur {{ meta.total }}</span>
       <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ meta.waiting }} {{ meta.waiting > 1 ? "vous attendent" : "vous attend" }}</span>
     </p>
-    <div class="cardtile__foot">
-      <NuxtLink :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
-    </div>
   </article>
   <article v-else class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">

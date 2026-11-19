@@ -162,13 +162,13 @@ test("a parent card is a compact meta tile at home: her title, her sub-cards' ba
   const { find } = await mount(CardTile, props(placed(), { meta: SPLIT() }));
   const tile = find("[data-test=board-card]")!;
   assert.equal(tile.hasAttribute("data-meta"), true);
-  assert.equal(text(find("[data-test=board-card-band]")), "Carte mère · 3 sous-cartes");
+  assert.equal(text(find("[data-test=board-card-band]")), "Carte mère");
   assert.equal(find(".cardtile__title")!.getAttribute("href"), "/boards/self/cards/12");
   assert.equal(find("[data-test=split-bar]")!.querySelectorAll("[data-test=split-box]").length, 3);
   assert.equal(text(find("[data-test=split-count]")), "1 terminée sur 3");
   assert.equal(find("[data-test=board-card-message]"), null);
   assert.equal(find("[data-test=board-card-deposits]"), null);
-  assert.equal(text(find(".cardtile__cell")), "Ouvrir");
+  assert.equal(find(".cardtile__foot") === null, true);   // her title is the link: no foot repeats the band above
 });
 
 test("a meta tile says how many sub-cards wait for the Director", async () => {

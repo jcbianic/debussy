@@ -268,7 +268,6 @@
 
 /* A parent card's meta tile, at home: compact, the split's bar and counts under her title. */
 .cardtile[data-meta] .cardtile__band { color: var(--sk-band, var(--sk-family)); }
-.cardtile[data-meta] .cardtile__band b { min-width: 0; white-space: normal; }
 .cardtile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
 .cardtile__meta-waiting { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
 
