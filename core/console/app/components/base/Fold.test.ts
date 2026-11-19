@@ -18,6 +18,16 @@ test("a section draws its icon, its title and its count, open; its head folds it
   assert.equal((find(".fold__body") as HTMLElement).style.display, "none");
 });
 
+test("a count has a tone and a label of its own when given, and none is drawn without a count", async () => {
+  const { find } = await mount(Fold, { title: "En attente", icon: "i-lucide-clock", count: 2, tone: "warn", countLabel: "2 cartes vous attendent" });
+  const n = find(".fold__head .num")!;
+  assert.deepEqual([n.getAttribute("data-tone"), n.getAttribute("title"), n.getAttribute("aria-label")], ["warn", "2 cartes vous attendent", "2 cartes vous attendent"]);
+  const plain = await mount(Fold, { title: "Stats", icon: "i-lucide-chart-column", count: 3 });
+  assert.deepEqual([plain.find(".fold__head .num")!.getAttribute("data-tone"), plain.find(".fold__head .num")!.getAttribute("title")], [null, null]);
+  const none = await mount(Fold, { title: "En attente", icon: "i-lucide-clock", tone: "warn" });
+  assert.equal(none.find(".fold__head .num"), null);
+});
+
 // A rail of three sections, the middle one drawn only when `middle` is set.
 let sections: ComputedRef<RailSection[]>;
 const Rail = defineComponent({
