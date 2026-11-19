@@ -47,6 +47,8 @@ its verbs:
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
   run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
   switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
+  switch_master(board, post, on, caller)  a master's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
+                                told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its orchestrator, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
@@ -1171,6 +1173,7 @@ class Cards:
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", (c.id for c, _, _ in candidates))
             stage_told = self._store.told("stage", (c.id for c in live))
+            off = self._store.off(board)
         out = []
         for m in declared:
             key = f"stage:{m.state}" if m.state else "watch"
@@ -1208,7 +1211,8 @@ class Cards:
                     stalled=m.stalled,
                     pool=m.pool,
                     agents=agents,
-                    status=d.master_status(agents),
+                    status="off" if key in off else d.master_status(agents),
+                    off_since=off.get(key, ""),
                     in_charge=sum(x.told for x in found),
                     cards=found,
                     next_card=due.card if due else 0,
@@ -1216,6 +1220,18 @@ class Cards:
                 )
             )
         return Masters(board=board, masters=out)
+
+    def switch_master(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Masters:
+        """A master's post (`watch`: all the guard's task masters, `stage:<state>`: a state's stage master, the archivist's among them)
+        switched on or off on this machine, and what watches the board as it is now (card 56): off, the pass tells it nothing, a session
+        at work goes on, and what is due is told once it is back on. The board's file is not touched. Not the Director's alone (as
+        `switch`), and not written to any journal."""
+        board = checked_id(board)
+        if post not in {m.id for m in self.masters(board).masters}:
+            raise not_found("MASTER", f"le board n'a pas de master {post!r}")
+        with self._lock:
+            self._store.set_off(board, post, None if on else self._clock())
+        return self.masters(board)
 
     def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
         """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its
@@ -1230,7 +1246,7 @@ class Cards:
         board = checked_id(board)
         r = self._declared(self._boards.rules(board), id)
         with self._lock:
-            self._store.set_routine_off(board, r.id, None if on else self._clock())
+            self._store.set_off(board, f"routine:{r.id}", None if on else self._clock())
         return self._pass.routine(board, r, self._cycle_for(board))
 
     def counts(self) -> CardCounts:
