@@ -514,7 +514,6 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "effort": None,
         "department": None,
         "reports_to": None,
-        "conversation": None,
         "brief": None,
         "owns": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
