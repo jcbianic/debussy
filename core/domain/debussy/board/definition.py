@@ -119,10 +119,10 @@ class Definition:
 
     def posts(self) -> list[tuple[str, Post]]:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
-        found = [("Board Master", self.master)] if self.master else []
+        found = [("Board Steward", self.master)] if self.master else []
         found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
         found += [(self.cards.post(t), t.handler) for t in self.cards.types if t.handler]
-        found += [("Task Master", self.watch.master)] if self.watch else []
+        found += [("Task Steward", self.watch.master)] if self.watch else []
         return found
 
 
@@ -132,8 +132,8 @@ def repositories_of(x: Definition, product: str) -> tuple[Repository, ...]:
 
 
 def stage_post(label: str) -> str:
-    """What a person reads of the Stage Master's post of a state, by its label (`Definition.posts`)."""
-    return f"Stage Master de l'état « {label} »"
+    """What a person reads of the Stage Steward's post of a state, by its label (`Definition.posts`)."""
+    return f"Stage Steward de l'état « {label} »"
 
 
 def changed(before: Definition | None, after: Definition) -> str:

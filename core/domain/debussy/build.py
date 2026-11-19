@@ -66,7 +66,7 @@ class Debussy:
 
         def function(role: str) -> str:
             nonlocal kinds
-            if not priority.functions:
+            if not priority.posts:
                 return ""
             if kinds is None:
                 kinds = self.assignments.kinds()

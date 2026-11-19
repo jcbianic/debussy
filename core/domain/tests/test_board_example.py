@@ -20,7 +20,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     assert [s.id for s in b.states] == ["framing", "build", "validation", "landing", "delivered", "closed"]
     assert b.types[0].handler is not None and [x.id for x in b.types[0].decisions] == ["framing", "validation"]
     assert [s.id for s in b.states if s.end] == ["delivered", "closed"] and b.activity.late == 60
-    assert b.watch is not None and (b.watch.master.function, b.watch.stalled, b.watch.pool) == ("task-master", 30, 5)
+    assert b.watch is not None and (b.watch.master.function, b.watch.stalled, b.watch.pool) == ("task-steward", 30, 5)
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
     assert world.cards.get(c).handler is not None
 
@@ -58,6 +58,16 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     assert move("landing") == "landing" and move("delivered") == "delivered"
     with pytest.raises(DomainError):
         move("closed")  # a card delivered is not closed afterwards
+
+
+def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
+    from debussy.board import poste
+
+    shipped = [*EXAMPLES.glob("*.toml"), Path(grammar.__file__).parents[1] / "instance" / "meta.toml"]
+    assert len(shipped) == 3
+    for file in shipped:
+        assert grammar.parse(file.read_text(encoding="utf-8")).former == (), file.name
+    assert grammar.parse(poste.TEXT).former == ()
 
 
 def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by_naming_it(world):

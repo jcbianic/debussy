@@ -37,7 +37,7 @@ def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(c
         {
             "agent": "board-master",
             "agent_name": r.json()[0]["agent_name"],
-            "posts": ["Board Master"],
+            "posts": ["Board Steward"],
             "on_duty": False,
             "conversation": False,
             "has_face": False,
@@ -318,11 +318,11 @@ def test_the_recruitable_are_listed_and_recruiting_edits_the_board_file(client, 
         {
             "agent": "chopin",
             "agent_name": "Chopin",
-            "posts": ["Board Master"],
+            "posts": ["Board Steward"],
             "has_face": False,
         }
     ]
-    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Master"}).status_code == 200
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Steward"}).status_code == 200
     assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-master", "chopin"]
     assert client.get("/boards/livraison/recruitable").json() == []
     assert client.post("/boards/livraison/recruits", json={"agent": "chopin"}).status_code == 409  # already holds a post

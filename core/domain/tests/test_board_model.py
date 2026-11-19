@@ -159,7 +159,7 @@ def test_a_full_board_is_read_whole():
     [change] = d.cards.types
     assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
-    assert d.master == c.Post(m.BOARD_MASTER, ((m.MASTER_ROLE, 1),))
+    assert d.master == c.Post(m.BOARD_STEWARD, ((m.MASTER_ROLE, 1),))
     assert d.cards.state("nowhere") is None
 
 
@@ -334,9 +334,9 @@ def test_issue_groups_are_no_part_of_a_boards_file():
 
 
 def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core():
-    text = minimal(TYPE + 'handler = "dev-lead"\n').replace('name = "B"\n', 'name = "B"\nmaster = "chef"\n', 1)
+    text = minimal(TYPE + 'handler = "dev-lead"\n').replace('name = "B"\n', 'name = "B"\nsteward = "chef"\n', 1)
     d = grammar.parse(text, agents=["dev-lead", "chef"])  # the instance's (agents/dev-lead.toml): the board declares none
-    assert (d.master, d.cards.types[0].handler) == (c.Post("board-master", (("chef", 1),)), c.Post("handler", (("dev-lead", 1),)))
+    assert (d.master, d.cards.types[0].handler) == (c.Post("board-steward", (("chef", 1),)), c.Post("handler", (("dev-lead", 1),)))
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
@@ -365,9 +365,9 @@ def test_a_post_says_its_brief_in_its_long_form_with_or_without_its_threshold():
 
 
 def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_their_weights():
-    text = minimal(TYPE + "handler = {post}\n").replace('name = "B"\n', 'name = "B"\nmaster = {{ ravel = 2, messiaen = 1 }}\n', 1)
+    text = minimal(TYPE + "handler = {post}\n").replace('name = "B"\n', 'name = "B"\nsteward = {{ ravel = 2, messiaen = 1 }}\n', 1)
     d = grammar.parse(text.format(post='["satie", "poulenc"]'))
-    assert d.master == c.Post("board-master", (("ravel", 2), ("messiaen", 1)))
+    assert d.master == c.Post("board-steward", (("ravel", 2), ("messiaen", 1)))
     assert d.cards.types[0].handler == c.Post("handler", (("satie", 1), ("poulenc", 1)))
     for post, why in (
         ("[]", "types[0].handler : un poste prend un agent"),
@@ -409,9 +409,9 @@ def test_a_post_takes_any_agent_the_instance_declares_whatever_the_post():
     assert grammar.parse(text, agents=["board-master", "satie", "ravel"]).cards.types[0].handler == c.Post(
         "handler", (("satie", 1), ("ravel", 1))
     )
-    stage = minimal().replace('id = "todo"\n', 'id = "todo"\nmaster = "satie"\n', 1)
-    assert grammar.parse(stage, agents=["board-master", "satie"]).cards.states[0].master == c.Post("stage-master", (("satie", 1),))
-    assert "states[0].master : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-master"])
+    stage = minimal().replace('id = "todo"\n', 'id = "todo"\nsteward = "satie"\n', 1)
+    assert grammar.parse(stage, agents=["board-master", "satie"]).cards.states[0].master == c.Post("stage-steward", (("satie", 1),))
+    assert "states[0].steward : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-master"])
 
 
 def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_assignment():
@@ -493,10 +493,10 @@ def test_the_starter_is_a_valid_board_with_its_name():
             "types[0].journal[0].answers : a ne peut pas se répondre à lui-même",
         ),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = 3\n'), "types[0].journal[1].answers : un mot"),
-        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : master = "<id>", déclaré dans [agents.<id>]'),
-        ('master = "x"\n' + minimal(), 'master : nommez un agent : master = "<id>"'),
-        ('[board]\nname = "B"\nmaster = "Deux mots"\n[[states]]\nid = "a"\n', "board.master : le nom d'un agent, un mot en minuscules"),
-        ('[board]\nname = "B"\nmaster = 3\n[[states]]\nid = "a"\n', "board.master : un poste prend un agent"),
+        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : steward = "<id>", déclaré dans [agents.<id>]'),
+        ('master = "x"\n' + minimal(), 'master : nommez un agent : steward = "<id>"'),
+        ('[board]\nname = "B"\nsteward = "Deux mots"\n[[states]]\nid = "a"\n', "board.steward : le nom d'un agent, un mot en minuscules"),
+        ('[board]\nname = "B"\nsteward = 3\n[[states]]\nid = "a"\n', "board.steward : un poste prend un agent"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
@@ -1350,11 +1350,11 @@ def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_app
 def test_a_board_lists_its_posts_its_master_its_stage_masters_and_its_handlers():
     text = minimal(
         TYPE + 'label = "Idée"\nhandler = ["satie", "poulenc"]\n',
-        states='[[states]]\nid = "todo"\nlabel = "À faire"\nmaster = "veilleur"\n',
+        states='[[states]]\nid = "todo"\nlabel = "À faire"\nsteward = "veilleur"\n',
     )
     assert [(label, p.function, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()] == [
-        ("Board Master", "board-master", [m.MASTER_ROLE]),
-        ("Stage Master de l'état « À faire »", "stage-master", ["veilleur"]),
+        ("Board Steward", "board-steward", [m.MASTER_ROLE]),
+        ("Stage Steward de l'état « À faire »", "stage-steward", ["veilleur"]),
         ("Handler des cartes « Idée »", "handler", ["satie", "poulenc"]),
     ]
 
@@ -1422,3 +1422,71 @@ def test_a_recruit_is_written_at_the_key_the_file_says():
         d = grammar.parse(text)
         assert d.posts()[1][0].startswith("Handler")  # after the Board Master's
         assert f'{key} = ["satie", "ravel"]' in grammar.recruit(text, d, 1, "ravel")
+
+
+# ---- the steward: the key of the four posts that watch over a scope (ADR 0070), its former key read for a version and said
+
+STEWARDED = (
+    '[board]\nname = "B"\nsteward = "chef"\n[[states]]\nid = "todo"\nsteward = "veilleur"\nsteward_after = "7d"\n'
+    '[watch]\nsteward = "gardien"\nstalled = "30m"\n'
+)
+
+
+def test_a_board_says_its_stewards_at_each_scope_and_no_former_form():
+    d = grammar.parse(STEWARDED)
+    assert [(label, p.function, [a for a, _ in p.agents]) for label, p in d.posts()] == [
+        ("Board Steward", "board-steward", ["chef"]),
+        ("Stage Steward de l'état « todo »", "stage-steward", ["veilleur"]),
+        ("Task Steward", "task-steward", ["gardien"]),
+    ]
+    assert d.cards.states[0].master_after == 7 * 24 * 60 and d.former == ()
+    assert {k: v for k, v in m.FUNCTIONS.items() if "steward" in k} == {
+        "board-steward": "Board Steward",
+        "stage-steward": "Stage Steward",
+        "task-steward": "Task Steward",
+    }
+
+
+def test_the_former_master_keys_read_as_the_steward_and_say_where_they_are():
+    old = STEWARDED.replace("steward", "master")
+    assert grammar.parse(old).posts() == grammar.parse(STEWARDED).posts()  # the same posts, whose functions are the stewards'
+    assert grammar.parse(old).cards.states[0].master_after == 7 * 24 * 60
+    assert grammar.parse(old).former == (
+        Former("board.master", "steward"),
+        Former("states[0].master", "steward"),
+        Former("states[0].master_after", "steward_after"),
+        Former("watch.master", "steward"),
+    )
+
+
+def test_a_board_that_says_steward_false_has_none_and_so_does_the_former_master_false():
+    plain = '[board]\nname = "B"\n{key} = false\n[[states]]\nid = "todo"\n'
+    assert grammar.parse(plain.format(key="steward")).master is None and grammar.parse(plain.format(key="steward")).former == ()
+    old = grammar.parse(plain.format(key="master"))
+    assert old.master is None and old.former == (Former("board.master", "steward"),)
+
+
+@pytest.mark.parametrize(
+    ("text", "at"),
+    [
+        ('[board]\nname = "B"\nsteward = "a"\nmaster = "a"\n[[states]]\nid = "todo"\n', "board"),
+        ('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward = "a"\nmaster = "a"\n', "states[0]"),
+        ('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward = "a"\nsteward_after = "1d"\nmaster_after = "1d"\n', "states[0]"),
+        ('[board]\nname = "B"\n[[states]]\nid = "todo"\n[watch]\nsteward = "a"\nmaster = "a"\nstalled = "1h"\n', "watch"),
+    ],
+)
+def test_both_the_steward_and_the_former_master_at_once_are_refused_keeping_the_steward(text, at):
+    why = refused(text)
+    assert why.startswith(f"{at} : ") and "garde `steward" in why
+
+
+def test_a_board_whose_posts_name_an_agent_the_instance_lacks_says_the_key_it_writes():
+    assert refused(STEWARDED, agents=["veilleur", "gardien"]).startswith("board.steward : l'agent 'chef' n'est déclaré ni")
+    assert refused(STEWARDED, agents=["chef", "gardien"]).startswith("states[0].steward : l'agent 'veilleur'")
+    assert refused(STEWARDED, agents=["chef", "veilleur"]).startswith("watch.steward : l'agent 'gardien'")
+    assert refused(STEWARDED.replace("steward", "master"), agents=["veilleur", "gardien"]).startswith("board.master : l'agent 'chef'")
+
+
+def test_a_steward_delay_without_a_stage_steward_says_to_add_the_steward_key():
+    why = refused('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward_after = "1d"\n')
+    assert "steward_after" in why and 'steward = "<agent>"' in why

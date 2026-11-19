@@ -223,11 +223,11 @@ def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept)
 # ---- its Instance Master's post (ADR 0042)
 
 
-def defined(world, tmp_path, master, chance=None):
-    """An instance whose `[instance] master` is `master` (a TOML value), ravel and satie declared Instance Masters, faure declared too."""
+def defined(world, tmp_path, master, chance=None, key="steward"):
+    """An instance whose `[instance] steward` (or its former `master`, `key`) is `master` (a TOML value), ravel and satie declared, faure too."""
     folder = tmp_path / "posted"
     folder.mkdir()
-    (folder / FILE).write_text(TOML + f"master = {master}\n")
+    (folder / FILE).write_text(TOML + f"{key} = {master}\n")
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     for id in ("ravel", "satie"):
@@ -251,8 +251,8 @@ def test_the_master_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_ag
     assert (master.name, master.role, master.owner) == (MASTER, "ravel", "instance:demo") and asked[0] == (["ravel", "satie"], [2, 1])
     assert [a.owner_name for a in world.assignments.list(role=ROLE, archived=None).assignments] == [MASTER, MASTER]
     assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share, p.on_duty) for p in kept.posts()] == [
-        ("ravel", "instance:demo", "Démo", "Instance Master", "instance-master", 2, 67, True),  # its master, born of ravel
-        ("satie", "instance:demo", "Démo", "Instance Master", "instance-master", 1, 33, False),
+        ("ravel", "instance:demo", "Démo", "Instance Steward", "instance-steward", 2, 67, True),  # its master, born of ravel
+        ("satie", "instance:demo", "Démo", "Instance Steward", "instance-steward", 1, 33, False),
     ]
 
 
@@ -260,30 +260,40 @@ def test_without_a_post_the_master_is_the_cores_agent_and_holds_it_whole(world, 
     assert [p.on_duty for p in kept.posts()] == [False]  # no master born yet: nobody on duty
     kept.start("x")
     assert world.assignments.get(MASTER).assignment.role == MASTER
-    assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(MASTER, "Instance Master", 100)]
+    assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(MASTER, "Instance Steward", 100)]
 
 
 def test_a_post_that_takes_an_agent_nobody_declares_does_not_read_and_says_why(world, tmp_path):
     kept = defined(world, tmp_path, '["ravel", "nadia"]')
     why = kept.state().problem
-    assert "instance.master : l'agent 'nadia' n'est déclaré ni par l'instance (agents/nadia.toml)" in why
+    assert "instance.steward : l'agent 'nadia' n'est déclaré ni par l'instance (agents/nadia.toml)" in why
     for act in (lambda: kept.start("x"), kept.restart):
         with pytest.raises(DomainError) as e:
             act()
-        assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "instance.master" in e.value.why
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "instance.steward" in e.value.why
     assert kept.posts() == []  # what runs does not read: it shows no post
 
 
 @pytest.mark.parametrize(
     ("master", "why"),
     [
-        ('"debussy"', "instance.master : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)"),
-        ("{ ravel = 0 }", "instance.master.ravel : le poids d'un agent"),
-        ("3", "instance.master : un poste prend un agent"),
+        ('"debussy"', "instance.steward : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)"),
+        ("{ ravel = 0 }", "instance.steward.ravel : le poids d'un agent"),
+        ("3", "instance.steward : un poste prend un agent"),
     ],
 )
 def test_a_post_is_read_in_the_grammar_of_a_board_s(world, tmp_path, master, why):
     assert why in defined(world, tmp_path, master).state().problem
+
+
+def test_the_former_master_key_of_the_instance_gives_the_same_post_and_names_itself_when_it_does_not_read(world, tmp_path):
+    for key, wanted in (("steward", ""), ("master", "")):
+        folder = tmp_path / key
+        folder.mkdir()
+        assert defined(world, folder, "{ ravel = 2, satie = 1 }", key=key).state().problem == wanted
+    folder = tmp_path / "bad"
+    folder.mkdir()
+    assert "instance.master : l'agent 'nadia' n'est déclaré ni" in defined(world, folder, '"nadia"', key="master").state().problem
 
 
 def archived(world, tmp_path, agent):

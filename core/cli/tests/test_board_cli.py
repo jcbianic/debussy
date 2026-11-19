@@ -66,7 +66,7 @@ def test_create_starts_the_board_master_and_check_reads_a_file(world, tmp_path, 
 def test_show_says_the_recruits_of_a_board_and_the_posts_each_holds(world, cli):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output
-    assert "recruits:\n  board-master (board-master): Board Master\n" in shown
+    assert "recruits:\n  board-master (board-master): Board Steward\n" in shown
     assert "recruits:" not in cli("board", "show", "--id", "livraison", "--definition").output
 
 
@@ -303,6 +303,41 @@ def test_board_check_of_both_keys_is_invalid(tmp_path, cli):
     f.write_text(HANDLER_BOARD.format(key="handler").replace("[[states]]", 'orchestrator = "x"\n[[states]]'))
     out = cli("board", "check", "--file", str(f))
     assert out.exit_code == 2 and "garde `handler`" in out.output
+
+
+STEWARD_BOARD = '[board]\nname = "B"\n{key} = "board-master"\n[[states]]\nid = "todo"\n{key} = "board-master"\n{after} = "1d"\n[watch]\n{key} = "board-master"\nstalled = "1h"\n'
+
+
+def test_board_check_of_a_board_that_says_steward_says_no_former_form(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(STEWARD_BOARD.format(key="steward", after="steward_after"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and "to migrate" not in out.output
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == []
+
+
+def test_board_check_of_the_former_master_keys_reads_them_and_names_the_steward_each_time(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(STEWARD_BOARD.format(key="master", after="master_after"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0
+    assert out.output.endswith(
+        "to migrate: board.master is now `steward`\nto migrate: states[0].master is now `steward`\n"
+        "to migrate: states[0].master_after is now `steward_after`\nto migrate: watch.master is now `steward`\n"
+    )
+    assert [x["now"] for x in json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"]] == [
+        "steward",
+        "steward",
+        "steward_after",
+        "steward",
+    ]
+
+
+def test_board_check_of_both_the_steward_and_the_former_master_is_invalid(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(STEWARD_BOARD.format(key="steward", after="steward_after").replace("[watch]", 'master = "x"\n[watch]', 1))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 2 and "garde `steward`" in out.output
 
 
 def test_board_check_of_a_decision_that_still_says_by_says_to_remove_it(tmp_path, cli):
@@ -604,14 +639,14 @@ def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(worl
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
     world.define("livraison", LIVRAISON + '[[types]]\nid = "carte"\n')
     assert cli("board", "recruit", "--id", "livraison").output.splitlines() == [
-        "chopin  Board Master",
-        "debussy  Board Master",
-        "satie  Board Master",
+        "chopin  Board Steward",
+        "debussy  Board Steward",
+        "satie  Board Steward",
     ]
     r = cli("board", "recruit", "--id", "livraison", "--agent", "debussy")
     assert r.exit_code == 0 and r.output.strip() == "recruited debussy into livraison"
-    assert 'master = ["board-master", "debussy"]' in (world.folder / "livraison.toml").read_text()
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin  Board Master", "satie  Board Master"]
+    assert 'steward = ["board-master", "debussy"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin  Board Steward", "satie  Board Steward"]
     assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # already holds a post
     assert cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1

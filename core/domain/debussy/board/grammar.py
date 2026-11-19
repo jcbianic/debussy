@@ -6,7 +6,7 @@ A **board** says what its cards' states mean: which states exist and in what ord
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **handler** it is given,
 the agent that makes it move forward), the **repositories** its cards move forward (one by default: the instance's Product unless it names others), its look
-(an icon and a colour, to tell it apart at a glance), the post of its **master**, the agent it owns that watches over it as a whole, the
+(an icon and a colour, to tell it apart at a glance), the post of its **steward**, the agent it owns that watches over it as a whole, the
 which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023), and its **routines** (ADR 0041), the cards it opens
 by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
@@ -18,15 +18,18 @@ whose grammar is this module's:
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
                                         # one board at most in an instance
-    master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the instance's); a post is an agent
+    steward = { chef = 2, sous-chef = 1 } # optional: its Board Steward's post (default: board-master, the instance's); a post is an agent
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60, brief = "…" }:
                                         # the threshold in percent of its sessions' context window, over its model's and the instance's
                                         # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
-                                        # `master = false` says it has none: `board tell` is refused, nobody is woken for it
+                                        # `steward = false` says it has none: `board tell` is refused, nobody is woken for it
+                                        # `master` is the former key of `steward` here, at a state's and at the watch's (and `master_after`
+                                        # of `steward_after`): read for one more version and said (`Definition.former`); both at once
+                                        # are refused: keep `steward` (ADR 0070)
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
-                                        # type `requete`, no master. The file then says only name, description, icon and color; any other
+                                        # type `requete`, no steward. The file then says only name, description, icon and color; any other
                                         # key or table is the model's, refused (the models: poste)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
@@ -44,8 +47,8 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
-    master = "promoter"                 # optional: its Stage Master's post, an agent the board owns, told each card that enters (ADR 0040)
-    master_after = "7d"                 # optional, with master: told a card only once it has stayed that long (1m to 7d), not on entry
+    steward = "promoter"                # optional: its Stage Steward's post, an agent the board owns, told each card that enters (ADR 0040)
+    steward_after = "7d"                # optional, with steward: told a card only once it has stayed that long (1m to 7d), not on entry
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -118,10 +121,10 @@ whose grammar is this module's:
                                         # and its handler failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
-    [watch]                             # optional: the task masters, who are told of a card that stopped without a word (ADR 0046)
-    master = "gardien"                  # required: their post (like a state's `master`)
+    [watch]                             # optional: the task stewards, who are told of a card that stopped without a word (ADR 0046)
+    steward = "gardien"                 # required: their post (like a state's `steward`)
     stalled = "30m"                     # required: how long a card must have stood still, unexplained, to be told (1m to 7d)
-    pool = 5                            # optional: the cards each task master keeps at most (1 to 20; default 5)
+    pool = 5                            # optional: the cards each task steward keeps at most (1 to 20; default 5)
 
     [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
     id = "architecture"                 # a word, unique among the routines
@@ -168,9 +171,9 @@ board does not declare (a **stray**, after the board was edited or its type chan
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
-An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `handler`) is declared by the instance
-(`agents/<id>.toml`; the board declares none, ADR 0067), and the kind of the post is the key that declares it: a Board Master, a Stage Master, a
-Task Master or a Handler; checked when the file is checked, edited or adopted, given what the instance declares
+An agent a post takes (its `steward`, a state's `steward`, the watch's `steward`, a type's `handler`) is declared by the instance
+(`agents/<id>.toml`; the board declares none, ADR 0067), and the kind of the post is the key that declares it: a Board Steward, a Stage Steward, a
+Task Steward or a Handler; checked when the file is checked, edited or adopted, given what the instance declares
 (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
@@ -207,7 +210,7 @@ from debussy.board.definition import (
     TestStep,
 )
 from debussy.board.model import (
-    BOARD_MASTER,
+    BOARD_STEWARD,
     CAPACITY_MAX,
     COLORS,
     CORE_KINDS,
@@ -216,6 +219,8 @@ from debussy.board.model import (
     EVERY,
     EVERY_MAX,
     EVERY_UNIT,
+    FORMER_MASTER,
+    FORMER_MASTER_AFTER,
     FORMER_ORCHESTRATOR,
     HANDLER,
     ICONS,
@@ -228,8 +233,10 @@ from debussy.board.model import (
     ROLE,
     ROUTINE_QUOTAS,
     SHELL_OPERATORS,
-    STAGE_MASTER,
-    TASK_MASTER,
+    STAGE_STEWARD,
+    STEWARD,
+    STEWARD_AFTER,
+    TASK_STEWARD,
     TEST_STEPS_MAX,
     WEIGHT_MAX,
     WORD,
@@ -278,16 +285,18 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
     x = _Reader().board(data)
     if agents is not None:
         old = {f.place for f in x.former}
-        posts = [("board.master", x.master)] + [(_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)]
-        posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
-        posts += [("watch.master", x.watch.master)] if x.watch else []
+        posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.master)] + [
+            (_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)
+        ]
+        posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.master) for i, s in enumerate(x.cards.states)]
+        posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.master)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
             _held(at, post, agents)
     return x
 
 
 def post(value: Any, at: str, function: str, agents: Collection[str] | None = None) -> Post:
-    """A post declared outside a board's file (the instance's Instance Master, ADR 0042), in the grammar of a board's: an agent, a list
+    """A post declared outside a board's file (the instance's Instance Steward, ADR 0042), in the grammar of a board's: an agent, a list
     of agents or their weights, refused with its place `at`; `agents`: the ids of the agents the instance
     declares, those it takes checked declared; None: not checked."""
     p = _Reader().post(value, at, function)
@@ -347,6 +356,11 @@ def describe(text: str, changes: Mapping[str, str]) -> str:
     return "".join(out)
 
 
+def _said(place: str, new: str, old: str, former: set[str]) -> str:
+    """Where the file says a post of `place`: its key `new`, or the former key `old` it still says (`former`: their places)."""
+    return f"{place}.{old if f'{place}.{old}' in former else new}"
+
+
 def _key_at(i: int, former: set[str]) -> str:
     """Where the file says the post of the `i`th card type: its `handler`, or the former key it still says (`former`: their places)."""
     return f"types[{i}].{FORMER_ORCHESTRATOR if f'types[{i}].{FORMER_ORCHESTRATOR}' in former else HANDLER_KEY}"
@@ -354,11 +368,15 @@ def _key_at(i: int, former: set[str]) -> str:
 
 def _places(x: Definition) -> list[tuple[str, int, str]]:
     """Where the file says each post of `x.posts()`, in that order: its table's header, which one of that header (from 0) and its key."""
-    found = [("[board]", 0, "master")] if x.master else []
-    found += [("[[states]]", i, "master") for i, s in enumerate(x.cards.states) if s.master]
     old = {f.place for f in x.former}
+    found = [("[board]", 0, _said("board", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.master else []
+    found += [
+        ("[[states]]", i, _said(f"states[{i}]", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])
+        for i, s in enumerate(x.cards.states)
+        if s.master
+    ]
     found += [("[[types]]", i, _key_at(i, old).rsplit(".", 1)[1]) for i, t in enumerate(x.cards.types) if t.handler]
-    return [*found, ("[watch]", 0, "master")] if x.watch else found
+    return [*found, ("[watch]", 0, _said("watch", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.watch else found
 
 
 def _value(chunk: str, key: str) -> Any:
@@ -414,7 +432,7 @@ def recruit(text: str, x: Definition, n: int, agent: str) -> str:
     if start is None:
         raise invalid("DEFINITION", f"le fichier n'a pas le tableau {header} d'où vient ce poste")
     first = next((i for i in body if re.match(rf"\s*{key}\s*=", lines[i])), None)
-    if first is None:  # the default Board Master's post, which the file does not say: its agents, then the new one
+    if first is None:  # the default Board Steward's post, which the file does not say: its agents, then the new one
         post = x.master
         held = [a for a, _ in post.agents] if post else []
         end = max((i for i in body if lines[i].strip() and not lines[i].lstrip().startswith("#")), default=start - 1) + 1
@@ -517,7 +535,7 @@ class _Reader:
                 ' (handler = { agents = "<id>", brief = "…" })',
             )
         if "master" in data:  # its inline instructions, before ADR 0032
-            raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
+            raise self.bad("master", NAME_AN_AGENT.format(key=STEWARD) + ", dans [board]")
         self.keys(
             data,
             "",
@@ -527,7 +545,8 @@ class _Reader:
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
             data, head = self.modeled(data, head)
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", STEWARD, FORMER_MASTER})
+        steward = self.former_key(head, "board", STEWARD, FORMER_MASTER)
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         former = self.repository(head.get("repository", ""), "board.repository")  # empty: the key is absent or says nothing
@@ -539,7 +558,7 @@ class _Reader:
             raise self.bad("board.self", f"true ou false, pas {is_self!r}")
         cards = self.cycle(name, data)
         columns = self.columns(data.get("columns"), cards.states)
-        master = None if head.get("master") is False else self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
+        master = None if head.get(steward) is False else self.post(head.get(steward, MASTER_ROLE), f"board.{steward}", BOARD_STEWARD)
         activity = self.activity(data.get("activity", {}))
         routines = self.routines(data.get("routines", []), cards)
         presets = self.presets(data.get("presets", []), cards)
@@ -725,7 +744,26 @@ class _Reader:
                 raise self.bad(where, f"{k.answers!r} n'est pas un genre de ce type de carte ([[types.journal]])")
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start", "end", "fold", "master", "master_after", "demandable"})
+        self.keys(
+            s,
+            at,
+            {
+                "id",
+                "label",
+                "from",
+                "when",
+                "start",
+                "end",
+                "fold",
+                STEWARD,
+                STEWARD_AFTER,
+                FORMER_MASTER,
+                FORMER_MASTER_AFTER,
+                "demandable",
+            },
+        )
+        steward = self.former_key(s, at, STEWARD, FORMER_MASTER)
+        delay = self.former_key(s, at, STEWARD_AFTER, FORMER_MASTER_AFTER)
         id = s["id"]
         sources = None
         if "from" in s:
@@ -737,10 +775,10 @@ class _Reader:
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une carte y finit : "success" ou "failure", pas {end!r}')
-        master = self.post(s["master"], f"{at}.master", STAGE_MASTER) if "master" in s else None
-        after = self.minutes(s["master_after"], f"{at}.master_after") if "master_after" in s else 0
+        master = self.post(s[steward], f"{at}.{steward}", STAGE_STEWARD) if steward in s else None
+        after = self.minutes(s[delay], f"{at}.{delay}") if delay in s else 0
         if after and not master:
-            raise self.bad(f"{at}.master_after", "un délai n'a de sens qu'avec un stage master : ajoutez master = \"<agent>\"")
+            raise self.bad(f"{at}.{delay}", "un délai n'a de sens qu'avec un stage steward : ajoutez steward = \"<agent>\"")
         return State(
             id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master, after, demandable
         )
@@ -864,18 +902,19 @@ class _Reader:
         return Activity(first, late)
 
     def watch(self, value: Any) -> Watch:
-        """The board's watch (ADR 0046): its task masters' post and its threshold, both required, and its pool."""
+        """The board's watch (ADR 0046): its task stewards' post and its threshold, both required, and its pool."""
         w = self.table(value, "watch")
-        self.keys(w, "watch", {"master", "pool", "stalled"})
-        if "master" not in w:
-            raise self.bad("watch.master", NAME_AN_AGENT.format(key="master") + ", dans [watch]")
-        master = self.post(w["master"], "watch.master", TASK_MASTER)
+        self.keys(w, "watch", {STEWARD, FORMER_MASTER, "pool", "stalled"})
+        steward = self.former_key(w, "watch", STEWARD, FORMER_MASTER)
+        if steward not in w:
+            raise self.bad(f"watch.{steward}", NAME_AN_AGENT.format(key=STEWARD) + ", dans [watch]")
+        master = self.post(w[steward], f"watch.{steward}", TASK_STEWARD)
         if "stalled" not in w:
             raise self.bad("watch.stalled", 'depuis combien de temps une carte arrêtée est signalée : stalled = "30m" (de 1m à 7d)')
         stalled = self.minutes(w["stalled"], "watch.stalled")
         pool = w.get("pool", WATCH_POOL)
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
-            raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
+            raise self.bad("watch.pool", f"le nombre de cartes d'un task steward, un entier de 1 à {POOL_MAX}, pas {pool!r}")
         return Watch(master, stalled, pool)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
@@ -1066,6 +1105,16 @@ class _Reader:
 
     def bad(self, at: str, why: str) -> Exception:
         return invalid("DEFINITION", f"{at} : {why}" if at else why)
+
+    def former_key(self, t: dict[str, Any], at: str, new: str, old: str) -> str:
+        """The key table `t` (at `at`) says a post or a delay at: `new`, or `old`, its former key, read as it and said (ADR 0070); both at
+        once are refused, the new one to keep."""
+        if new in t and old in t:
+            raise self.bad(at, f"`{new}` et `{old}` à la fois : {old} est l'ancienne clé de {new}, garde `{new}`")
+        if old in t:
+            self.former.append(Former(f"{at}.{old}", new))
+            return old
+        return new
 
     def keys(self, t: dict[str, Any], at: str, known: set[str]) -> None:
         if unknown := sorted(set(t) - known):
