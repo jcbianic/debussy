@@ -810,8 +810,9 @@ def names_read_in(source: str) -> list[int]:
     for n in ast.walk(ast.parse(source)):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in NAME_SPLITTERS and _is_a_name(n.func.value):
             found.append(n.lineno)
-        elif isinstance(n, ast.Compare) and any(_is_a_name(x) for x in (n.left, *n.comparators)):
-            if any(isinstance(x, ast.JoinedStr) for x in (n.left, *n.comparators)):
+        elif isinstance(n, ast.Compare):
+            sides = (n.left, *n.comparators)
+            if any(_is_a_name(x) for x in sides) and any(isinstance(x, ast.JoinedStr) for x in sides):
                 found.append(n.lineno)
     return sorted(found)
 

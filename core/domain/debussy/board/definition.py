@@ -101,7 +101,9 @@ class Definition:
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
     legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
     decided_by: tuple[str, ...] = ()  # where a decision of its file still says `by`, the former form (ADR 0065, D6): to remove
-    requests_for: str = ""  # a post's board: whose requests it holds, `for` ("instance" or "master:<board>", card 58); empty: it says nothing
+    requests_for: str = (
+        ""  # a post's board: whose requests it holds, `for` ("instance" or "master:<board>", card 58); empty: it says nothing
+    )
 
     @property
     def addressee(self) -> tuple[str, str] | None:

@@ -519,7 +519,7 @@ class _Reader:
             requests_for = self.requests_for(head["for"], "board.for") if "for" in head else ""
             data, head = self.modeled(data, head)
         elif "for" in head:
-            raise self.bad("board.for", f"ne se dit que dans un board qui prend le modèle {poste.NAME} (`model = \"{poste.NAME}\"`)")
+            raise self.bad("board.for", f'ne se dit que dans un board qui prend le modèle {poste.NAME} (`model = "{poste.NAME}"`)')
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)

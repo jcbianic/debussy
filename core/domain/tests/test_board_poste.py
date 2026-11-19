@@ -249,6 +249,7 @@ def test_a_post_s_board_whose_definition_no_longer_reads_is_still_known_by_its_m
 
 # ---- `for`: the board of post says whose requests it holds (card 58); its id says nothing
 
+
 def test_a_board_of_post_says_whose_requests_it_holds_in_for():
     for value in ("instance", "master:livraison"):
         assert grammar.parse(poste.stub("Requêtes", value)).addressee == poste.addressed(value)
@@ -293,10 +294,7 @@ def test_a_request_made_in_such_a_board_wakes_the_master_it_names(world):
 
 def test_a_board_of_post_with_the_old_id_and_no_for_is_given_its_for_line_and_nothing_else(world):
     world.folder.mkdir(parents=True, exist_ok=True)
-    old = (
-        '# le courrier du chef\n[board]\nmodel = "poste"  # le modèle\nname = "Courrier du chef"\ncolor = "teal"\n'
-        "\n# fin du fichier\n"
-    )
+    old = '# le courrier du chef\n[board]\nmodel = "poste"  # le modèle\nname = "Courrier du chef"\ncolor = "teal"\n\n# fin du fichier\n'
     (world.folder / "poste-master-livraison.toml").write_text(old)
     (world.folder / "poste-instance.toml").write_text(poste.stub("Requêtes de l'Instance Master"))
     world.define("livraison", TWO)
