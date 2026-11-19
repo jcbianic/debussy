@@ -87,7 +87,7 @@ before(async () => {
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
-  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url}, on ${page.url()})` : m.text()));
 });
 
 after(async () => {
@@ -1600,6 +1600,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator(`[data-test=rail-agent-card-orchestrator]`).waitFor();   // started with the card: among the agents that intervened
+  if (process.env.E2E_SHOTS) await page.locator("[data-test=page-rail]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-carte-rail-agents.png") });   // for a demo, not a check
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
   // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
@@ -3203,6 +3204,7 @@ test("the Director converses with an agent from its page: a message and its answ
   await open.waitFor();
   await hydrated();
   await shot("1-page.png");
+  if (process.env.E2E_SHOTS) await page.locator("[data-test=app-header], header").first().screenshot({ path: join(process.env.E2E_SHOTS, "card-23-agent-page-entete.png") });   // for a demo, not a check
   await open.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
@@ -3236,6 +3238,17 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await hydrated();
   const row = (id) => page.locator("[data-test=org-tree-row]", { has: page.locator(`a[href='/organisation/${id}']`) });
   await row("air").waitFor();
+  const demo = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `card-23-${name}.png`) });   // for a demo, not a check
+  await demo("organisation-arbre");
+  for (const view of ["posts", "departments"]) {
+    await page.goto(`${BASE}/organisation?view=${view}`);
+    await page.locator("[data-test=talk-button]").first().waitFor();
+    await hydrated();
+    await demo(`organisation-${view}`);
+  }
+  await page.goto(`${BASE}/organisation?view=tree`);
+  await hydrated();
+  await row("air").waitFor();
   assert.equal(await row("air").locator("a.agent-name").getAttribute("href"), "/organisation/air");   // the name keeps leading to the page
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
@@ -3245,6 +3258,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis l'arbre").first().waitFor({ timeout: 20000 });
+  await demo("organisation-arbre-conversation-ouverte");
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   // an agent whose file says nothing of it converses too
@@ -3278,8 +3292,19 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
   assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
   await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie's face leads to her page, as every face does
+  if (process.env.E2E_SHOTS) await page.locator("[data-test=board-recruit-pills]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-entete-pile.png") });   // for a demo, not a check
   const satie = pills.locator("[data-test=board-recruit-item]").filter({ has: page.locator("[aria-label='Voir SATIE : sa page']") });
   await satie.hover();   // its action shows on hover and focus
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-entete.png"), clip: { x: 330, y: 60, width: 520, height: 150 } });   // for a demo, not a check
+  if (process.env.E2E_SHOTS) {
+    await pills.locator("[data-test=board-recruit-more]").click();
+    await page.locator("[data-test=board-recruit-more-list]").waitFor();
+    await page.waitForTimeout(500);   // the popover has finished opening
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-plus-n.png"), clip: { x: 330, y: 60, width: 520, height: 260 } });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-test=board-master-pill]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-master-pill.png") });
+    await page.locator("[data-test=board-recruits]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-rail-recrues.png") });
+  }
   await satie.locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
