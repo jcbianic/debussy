@@ -9,7 +9,7 @@ test("the head says whether it is open and which body it controls; the body carr
   assert.equal(head.getAttribute("aria-expanded"), "false");
   const controls = head.getAttribute("aria-controls");
   assert.ok(controls);
-  head.click();
+  (head as HTMLElement).click();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(head.getAttribute("aria-expanded"), "true");
   assert.equal(find(".disclosure__body")!.id, controls);
