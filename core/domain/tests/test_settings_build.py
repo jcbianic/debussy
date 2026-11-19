@@ -278,6 +278,8 @@ def test_the_root_hands_card_the_jobs_waiting_or_running_for_the_sessions_it_ask
     d.queue.submit(["make"], str(tmp_path), Caller("session", "id-2"))
     d.queue.submit(["make"], str(tmp_path), Caller("session", "id-3"))
     assert dict(jobs({"id-1", "id-2"})) == {"id-1": 2, "id-2": 1}
-    ex.finish(first.id, 0)
-    d.queue.sweep()
-    assert dict(jobs({"id-1", "id-2"})) == {"id-1": 1, "id-2": 1}  # the one that ended no longer counts
+    # whether the first job already runs or still waits (the cap, the machine's load) is the queue's: either way it counts, and
+    # once it ends (here cancelled: it ends from either state, a finish needs a started process) it counts no more
+    d.queue.cancel(first.id, DIRECTOR)
+    assert d.queue.get(first.id).state == "cancelled"
+    assert dict(jobs({"id-1", "id-2"})) == {"id-1": 1, "id-2": 1}
