@@ -66,7 +66,7 @@ export const tileCost = (a: PlacedActivity) => (a.orchestrator || a.cost_usd ? u
 
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
- * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
+ * it, what an idle orchestrator owes (a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
@@ -79,6 +79,7 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son orchestrateur part dès qu'une place se libère (n° ${a.turn}).`);
   if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
   if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
+  if (a.word === "idle" && a.waits_for === "orchestrator" && a.waits_on) return say("quiet", `Son orchestrateur doit ${a.waits_on}`);   // a deposit it owes, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
   const awaited = tileAwaitedText(p);
   return awaited ? say("quiet", awaited) : null;

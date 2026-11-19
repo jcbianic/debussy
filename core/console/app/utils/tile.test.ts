@@ -79,6 +79,16 @@ test("a tile says one thing under its title, by the card's activity", () => {
   assert.equal(tileMessage(on({ word: "manual" }), NOW), null);
 });
 
+test("an idle card that owes a deposit says what its orchestrator must deposit, before any progress", () => {
+  const owes = { word: "idle" as const, waits_for: "orchestrator", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" };
+  assert.deepEqual(tileMessage(on(owes), NOW), { kind: "quiet", text: "Son orchestrateur doit redéposer « Le cadrage » (antérieur aux réponses)", when: "" });
+  assert.equal(tileMessage(on({ ...owes, progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW)?.kind, "quiet");   // the debt comes before the last progress
+  assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW)?.kind, "stale");   // idle without a wait: as before
+  assert.equal(tileMessage(on({ word: "idle" }), NOW), null);
+  const verdict = { id: "framing", label: "Verdict de cadrage", on: [], by: "director", options: [] };
+  assert.equal(tileMessage(on({ word: "awaits", waits_for: "director", waits_on: "x" }, [verdict]), NOW)?.text, "attend : Verdict de cadrage");
+});
+
 test("a card in its board's line says its place in its band and under its title", () => {
   assert.equal(tileBand({ ...QUIET, word: "queued", turn: 2 }), "En file · n° 2");
   assert.equal(tileBand({ ...QUIET, word: "running" }), "En cours");
