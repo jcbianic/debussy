@@ -30,7 +30,8 @@ ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fe
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
-MASTER_ROLE = "board-master"
+STEWARD_ROLE = "board-steward"
+STEWARD_TALK = "steward"  # the head of the names of a board steward's conversations: `steward-<board>`, `steward-<board>.2`…
 HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
 FORMER_ORCHESTRATOR = (
@@ -101,8 +102,8 @@ def handed_over(result: str) -> str:
     return said or "(son dernier run n'a rien dit)"
 
 
-MASTER_POST = Post(
-    BOARD_STEWARD, ((MASTER_ROLE, 1),)
+STEWARD_POST = Post(
+    BOARD_STEWARD, ((STEWARD_ROLE, 1),)
 )  # a board's Board Steward when its file names none: the agent of that name, the instance's
 
 

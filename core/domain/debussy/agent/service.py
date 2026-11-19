@@ -35,7 +35,7 @@
   face(id)                   the image its persona names, in the instance's repository (a file)
   report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
                              current session of its owner, in the name of the delegation's session; an owner with no session (one
-                             that owns before it speaks: the Instance Master) is told nothing
+                             that owns before it speaks: the Instance Steward) is told nothing
   renewal(owner, role)       when the sessions of an assignment (`assignment:<id>`) give way to a new one: its threshold, its post's
                              else its model's else the instance's (`Relief.of`), and its brief, what the new one is told first; the
                              pass's word to Session (`Sessions.sweep`), as `tell` gives it to its own (ADR 0042, D5, D6)
@@ -181,7 +181,7 @@ class Assignments:
         """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
         the text), working in the folder the caller's works in. The line bounds it (ADR 0042, D7): only an agent below the caller's,
         directly or further down, as the agents' files say it now; a declared right, never a security boundary (ADR 0018). What
-        a brick above gives an assignment (the Instance Master's subjects) is no delegation through the line and goes through `tell`."""
+        a brick above gives an assignment (the Instance Steward's subjects) is no delegation through the line and goes through `tell`."""
         if caller.kind != "session":
             raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID), à un agent sous le sien")
         session = self._sessions.get(caller.ref).session
@@ -216,7 +216,7 @@ class Assignments:
         """The brick's pass (ADR 0028, « Ce qui suit », 2; ADR 0016, D2): each run of a delegation that ended since the last pass
         (`Sessions.ended`, from the cursor kept in its table), told to its owner's current session, which goes on; the sender is the
         delegation's session (the end of its run is its last word). Its first pass reads from then on. An owner that has no session is
-        told nothing: it never spoke (the Instance Master, whose subjects the Director opens and reads). The cursor moves before the
+        told nothing: it never spoke (the Instance Steward, whose subjects the Director opens and reads). The cursor moves before the
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. How many were told."""
         if self._sessions.capacity().paused:
@@ -309,7 +309,7 @@ class Assignments:
         new: bool = False,
         files: Sequence[Attachment] = (),
     ) -> Told:
-        """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
+        """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the steward's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
         one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. The Director's act alone, refused while Debussy is paused."""
@@ -500,7 +500,7 @@ class Assignments:
         )
 
     def _discussions(self, id: str, names: Mapping[str, str]) -> list[AssignmentView]:
-        """The threads about the agent `id` with a master above (`agent-<id>`, `agent-<id>.2`…, owned by an assignment), newest first."""
+        """The threads about the agent `id` with a steward above (`agent-<id>`, `agent-<id>.2`…, owned by an assignment), newest first."""
         with self._lock:
             found = [
                 a

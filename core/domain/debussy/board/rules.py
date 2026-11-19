@@ -1,5 +1,5 @@
 """rules: what `Boards.rules` returns, what is a board's own on its active definition read once, in the views that cross the brick's
-interface: its name and icon, its routines, and what its posts give (`Posts`: a handler, a stage master, a task master, an agent
+interface: its name and icon, its routines, and what its posts give (`Posts`: a handler, a stage steward, a task steward, an agent
 drawn and its brief). The judgement of its cycles is the module Cycle's, which `cycles` reads from its definition (`Boards.cycles`, what
 a card reads through `cycle_for`, ADR 0065 D10). This module builds the brick's views, which name its prompts, so it stays
 outside the pure rules' import contract."""
@@ -32,7 +32,7 @@ class Posts:
         archive: Archive | None = None,
     ):
         """`board`: the board's id; `x`: its definition, which a handler's brief describes; `cycle`: the cycle whose posts these are; `chance`: how a post draws the agent of an assignment; `archive`:
-        the instance's `[archive]`, whose archivist holds the stage master's post at the final states that name none (ADR 0055)."""
+        the instance's `[archive]`, whose archivist holds the stage steward's post at the final states that name none (ADR 0055)."""
         self._board, self._x, self._cycle, self._chance = board, x, cycle, chance
         self._archive = archive
 
@@ -47,7 +47,7 @@ class Posts:
         return Posting(role=role, brief=brief, threshold=t.handler.threshold)
 
     def stage(self, state: str) -> Posting | None:
-        """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
+        """What the stage steward of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
         or is not the board's (ADR 0040). A final state that names none has the instance's archivist, when it declares one, told after
         `[archive] after` (ADR 0055); a state that names its own keeps it. Where it works is no rule: the board's `workdir`."""
         s = next((s for s in self._cycle.states if s.id == state), None)
@@ -72,7 +72,7 @@ class Posts:
         )
 
     def watch(self) -> Posting | None:
-        """What a task master is given (its agent, drawn by the watch's post, its brief, its pool and its threshold), or None when the
+        """What a task steward is given (its agent, drawn by the watch's post, its brief, its pool and its threshold), or None when the
         board has no watch (ADR 0046). Where it works is no rule: the board's `workdir`."""
         w = self._x.watch
         if w is None:
@@ -80,7 +80,7 @@ class Posts:
         role = w.master.draw(self._chance)
         return Posting(
             role=role,
-            brief=_told(w.master, prompts.task_master(self._board, self._x, w.pool)),
+            brief=_told(w.master, prompts.task_steward(self._board, self._x, w.pool)),
             threshold=w.master.threshold,
             pool=w.pool,
             stalled=w.stalled,

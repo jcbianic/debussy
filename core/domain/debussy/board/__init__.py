@@ -1,7 +1,7 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
 kinds, a handler), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0056), its look (an icon and a colour,
-to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
+to tell it apart), and its steward, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for the **clone** of each of its repositories, its folder
 on this machine (in the instance's runtime when none is designated, made there by whoever works on its cards), its **issue groups**, the issues of its repository on GitHub,
@@ -12,14 +12,14 @@ Its interface is this package, and nothing else may be imported from outside the
 another brick, an extension):
 
     from debussy.board import Boards, NewBoard
-    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its Board Master, an agent, writes boards/livraison.toml
+    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its Board Steward, an agent, writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that hold no post of it and have one of their function; boards.recruit("livraison", NewRecruit(agent="ravel", post=""))
-    boards.recruits("livraison")                 # (`Recruit`) the agents that hold its posts, each once, its master's holder first: a read of the agents' files, of its own
+    boards.recruits("livraison")                 # (`Recruit`) the agents that hold its posts, each once, its steward's holder first: a read of the agents' files, of its own
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
-    boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
+    boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.set_queue_share("livraison", SetQueueShare(value=1), caller); boards.queue_share("livraison")   # how many of its jobs the queue runs at once (0: none)
     boards.test_steps("livraison")               # [TestStepView]: the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052)
@@ -27,14 +27,14 @@ another brick, an extension):
     boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
     boards.apply_preset("livraison", ApplyPreset(preset="cadrage"))   # a preset of its file applied at once (ADR 0054)
     boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
-    boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
+    boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its steward writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal, a session's (never the Director's)
     boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
     rules = boards.rules("livraison")            # what is its own, its active definition read once (`Rules`): its name, its icon, its routines
     rules.cards.handler("idea"); rules.cards.stage("review"); rules.cards.watch()    # (`Posts`) what its posts give: a handler,
-                                                 # a stage master, a task master, each an agent drawn and its brief
+                                                 # a stage steward, a task steward, each an agent drawn and its brief
     rules.routines                               # (`RoutineView`) the routines it declares: every, type, title, brief, when quota and places
     cycles = boards.cycles("livraison")          # (`debussy.cycle.Cycles`) its cycles, read the same way: the module Cycle's judgement of its
                                                  # cards, what `build.py` hands Card as `cycle_for` (ADR 0065, D10)
@@ -53,7 +53,7 @@ another brick, an extension):
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
-    FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, handler), the words of
+    FUNCTIONS                           the posts a board gives (board-steward, stage-steward, task-steward, handler), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Agent: it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
@@ -79,7 +79,7 @@ from debussy.board.model import (
     FUNCTIONS,
     HANDLER_ROLE,
     ICONS,
-    MASTER_ROLE,
+    STEWARD_ROLE,
     checked_id,
     checked_state,
 )
@@ -193,7 +193,6 @@ __all__ = [
     "FUNCTIONS",
     "HANDLER_ROLE",
     "ICONS",
-    "MASTER_ROLE",
     "POSTE_INSTANCE",
     "REQUEST_ENTRY",
     "SCHEMA_V1",
@@ -211,6 +210,7 @@ __all__ = [
     "SCHEMA_V13",
     "SCHEMA_V14",
     "SCHEMA_V15",
+    "STEWARD_ROLE",
     "ApplyPreset",
     "BoardDetail",
     "BoardFiles",

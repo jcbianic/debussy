@@ -159,7 +159,7 @@ def test_a_full_board_is_read_whole():
     [change] = d.cards.types
     assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
-    assert d.master == c.Post(m.BOARD_STEWARD, ((m.MASTER_ROLE, 1),))
+    assert d.steward == c.Post(m.BOARD_STEWARD, ((m.STEWARD_ROLE, 1),))
     assert d.cards.state("nowhere") is None
 
 
@@ -167,8 +167,8 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = grammar.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
     assert (
-        d.master is not None
-        and d.master.agents == ((m.MASTER_ROLE, 1),)
+        d.steward is not None
+        and d.steward.agents == ((m.STEWARD_ROLE, 1),)
         and (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
         and d.cards.states[0].when == ()
     )
@@ -336,18 +336,18 @@ def test_issue_groups_are_no_part_of_a_boards_file():
 def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core():
     text = minimal(TYPE + 'handler = "dev-lead"\n').replace('name = "B"\n', 'name = "B"\nsteward = "chef"\n', 1)
     d = grammar.parse(text, agents=["dev-lead", "chef"])  # the instance's (agents/dev-lead.toml): the board declares none
-    assert (d.master, d.cards.types[0].handler) == (c.Post("board-steward", (("chef", 1),)), c.Post("handler", (("dev-lead", 1),)))
+    assert (d.steward, d.cards.types[0].handler) == (c.Post("board-steward", (("chef", 1),)), c.Post("handler", (("dev-lead", 1),)))
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (master := grammar.parse(text).master) is not None and master.agents == (
+    assert (master := grammar.parse(text).steward) is not None and master.agents == (
         ("chef", 1),
     )  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'handler = "card-handler"\n')
     with pytest.raises(DomainError) as e:  # the core declares no agent: the default roles are the instance's, from its templates
-        grammar.parse(core, agents=["board-master"])
+        grammar.parse(core, agents=["board-steward"])
     assert "l'agent 'card-handler' n'est déclaré ni par l'instance (agents/card-handler.toml)" in e.value.why
-    assert grammar.parse(core, agents=["board-master", "card-handler"]).cards.types[0].handler == c.Post(m.HANDLER, ((m.HANDLER_ROLE, 1),))
+    assert grammar.parse(core, agents=["board-steward", "card-handler"]).cards.types[0].handler == c.Post(m.HANDLER, ((m.HANDLER_ROLE, 1),))
 
 
 def test_a_post_says_its_brief_in_its_long_form_with_or_without_its_threshold():
@@ -367,7 +367,7 @@ def test_a_post_says_its_brief_in_its_long_form_with_or_without_its_threshold():
 def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_their_weights():
     text = minimal(TYPE + "handler = {post}\n").replace('name = "B"\n', 'name = "B"\nsteward = {{ ravel = 2, messiaen = 1 }}\n', 1)
     d = grammar.parse(text.format(post='["satie", "poulenc"]'))
-    assert d.master == c.Post("board-steward", (("ravel", 2), ("messiaen", 1)))
+    assert d.steward == c.Post("board-steward", (("ravel", 2), ("messiaen", 1)))
     assert d.cards.types[0].handler == c.Post("handler", (("satie", 1), ("poulenc", 1)))
     for post, why in (
         ("[]", "types[0].handler : un poste prend un agent"),
@@ -406,12 +406,12 @@ def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any
 
 def test_a_post_takes_any_agent_the_instance_declares_whatever_the_post():
     text = minimal(TYPE + 'handler = ["satie", "ravel"]\n')
-    assert grammar.parse(text, agents=["board-master", "satie", "ravel"]).cards.types[0].handler == c.Post(
+    assert grammar.parse(text, agents=["board-steward", "satie", "ravel"]).cards.types[0].handler == c.Post(
         "handler", (("satie", 1), ("ravel", 1))
     )
     stage = minimal().replace('id = "todo"\n', 'id = "todo"\nsteward = "satie"\n', 1)
-    assert grammar.parse(stage, agents=["board-master", "satie"]).cards.states[0].master == c.Post("stage-steward", (("satie", 1),))
-    assert "states[0].steward : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-master"])
+    assert grammar.parse(stage, agents=["board-steward", "satie"]).cards.states[0].master == c.Post("stage-steward", (("satie", 1),))
+    assert "states[0].steward : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-steward"])
 
 
 def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_assignment():
@@ -723,7 +723,7 @@ def test_the_brief_of_a_board_not_to_migrate_is_what_it_was_before_the_repositor
     assert prompts.brief("b", declared) == BRIEF_BEFORE_ADR_0056
 
 
-def test_the_master_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
+def test_the_steward_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
     text = prompts.brief("livraison", grammar.parse(FULL))
     assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
@@ -1125,7 +1125,7 @@ def test_a_path_out_of_the_grammar_is_refused_with_its_place(types, where):
     assert where in refused(minimal(types, states=states))
 
 
-def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_one():
+def test_a_board_without_a_type_tells_its_sessions_and_the_steward_is_asked_for_one():
     text = prompts.type_prompt("livraison", "analyse", "Analyse", "Une question, une réponse.")
     assert text.startswith("Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)")
     assert "Une question, une réponse." in text and "à la fin de `boards/livraison.toml`" in text
@@ -1347,13 +1347,13 @@ def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_app
     assert c.ask_steps(Facts("gone", type="t")) == ()  # a stray has no step to come
 
 
-def test_a_board_lists_its_posts_its_master_its_stage_masters_and_its_handlers():
+def test_a_board_lists_its_posts_its_steward_its_stage_stewards_and_its_handlers():
     text = minimal(
         TYPE + 'label = "Idée"\nhandler = ["satie", "poulenc"]\n',
         states='[[states]]\nid = "todo"\nlabel = "À faire"\nsteward = "veilleur"\n',
     )
     assert [(label, p.function, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()] == [
-        ("Board Steward", "board-steward", [m.MASTER_ROLE]),
+        ("Board Steward", "board-steward", [m.STEWARD_ROLE]),
         ("Stage Steward de l'état « À faire »", "stage-steward", ["veilleur"]),
         ("Handler des cartes « Idée »", "handler", ["satie", "poulenc"]),
     ]
@@ -1461,9 +1461,9 @@ def test_the_former_master_keys_read_as_the_steward_and_say_where_they_are():
 
 def test_a_board_that_says_steward_false_has_none_and_so_does_the_former_master_false():
     plain = '[board]\nname = "B"\n{key} = false\n[[states]]\nid = "todo"\n'
-    assert grammar.parse(plain.format(key="steward")).master is None and grammar.parse(plain.format(key="steward")).former == ()
+    assert grammar.parse(plain.format(key="steward")).steward is None and grammar.parse(plain.format(key="steward")).former == ()
     old = grammar.parse(plain.format(key="master"))
-    assert old.master is None and old.former == (Former("board.master", "steward"),)
+    assert old.steward is None and old.former == (Former("board.master", "steward"),)
 
 
 @pytest.mark.parametrize(

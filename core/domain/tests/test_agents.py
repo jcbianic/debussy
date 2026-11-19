@@ -142,7 +142,7 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     )
     declare(world, "a", "")
     declare(world, "b", 'effort = "low"\n')
-    assert {"a", "b", "task-master"} <= set(world.assignments.declared())  # the files, and the templates of the package
+    assert {"a", "b", "task-steward"} <= set(world.assignments.declared())  # the files, and the templates of the package
     assert world.assignments.kinds() == {"a": "chief"}  # the first post it holds; none for the agent holding none
     [box, *_] = world.assignments.agents().posts
     assert (box.function, box.function_name) == ("chief", "Chef")  # the post's kind, labelled

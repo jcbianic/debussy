@@ -1,5 +1,5 @@
 """A request born in (or reopened to) `cadrage` on a post's board wakes the post, once per entry (ADR 0051): a message from the engine,
-the Board Master's in its conversation, the Instance Master's as a new subject; a refusal (the pause) leaves it to a later pass.
+the Board Steward's in its conversation, the Instance Steward's as a new subject; a refusal (the pause) leaves it to a later pass.
 Through the interface, on an in-memory ledger."""
 
 import re
@@ -24,14 +24,14 @@ def request(w, board="poste-master-livraison", title="Un état des lieux"):
 
 def master_said(w):
     try:
-        return [m.body for m in w.sessions.get("master-livraison").messages if "t'attend" in m.body]
-    except DomainError:  # the master is born with its first message
+        return [m.body for m in w.sessions.get("steward-livraison").messages if "t'attend" in m.body]
+    except DomainError:  # the steward is born with its first message
         return []
 
 
-def test_a_request_born_in_cadrage_is_told_to_the_board_master_by_the_pass(post):
+def test_a_request_born_in_cadrage_is_told_to_the_board_steward_by_the_pass(post):
     n = request(post)
-    assert master_said(post) == []  # a pass tells, as for a stage master
+    assert master_said(post) == []  # a pass tells, as for a stage steward
     post.cards.sweep()
     (said,) = master_said(post)
     assert f"La requête {n} « Un état des lieux » t'attend" in said and f"`debussy card show --id {n}`" in said
@@ -74,7 +74,7 @@ def test_two_requests_are_told_in_the_order_they_entered(post):
     assert [a, b] == [int(n) for s in master_said(post) for n in re.findall(r"La requête (\d+)", s)]
 
 
-def test_the_request_of_the_instance_is_told_to_the_instance_master(post):
+def test_the_request_of_the_instance_is_told_to_the_instance_steward(post):
     n = request(post, "poste-instance")
     post.cards.sweep()
     (said,) = post.instance_subjects

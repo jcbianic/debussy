@@ -1,10 +1,10 @@
 """prompts: what the Board brick tells its agents first (the data of their birth, where to read it again and, for now, the grammars pushed to
-the masters that write a board's file; never what to do, which is their agent's instructions, written in the instance's agent from a
-template: ADR 0017, A12), pure: the master of a board (`brief`; when its board is initiated, `founding`; when its file no longer reads,
+the stewards that write a board's file; never what to do, which is their agent's instructions, written in the instance's agent from a
+template: ADR 0017, A12), pure: the steward of a board (`brief`; when its board is initiated, `founding`; when its file no longer reads,
 `unreadable` and `repair`; when it is asked a card type, `type_prompt`), the handler of a card (`handler`, which sends it to
-`workflow` and `card_type`, the board's two reads), the stage master of a state (`stage`) and a task
-master (`task_master`). In French, as the Director reads them. The board is described in a few lines from its definition
-(`definition.Definition`); the grammar given to a master is `grammar`'s docstring."""
+`workflow` and `card_type`, the board's two reads), the stage steward of a state (`stage`) and a task
+steward (`task_steward`). In French, as the Director reads them. The board is described in a few lines from its definition
+(`definition.Definition`); the grammar given to a steward is `grammar`'s docstring."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ CAPTURES = (
 
 
 def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = ()) -> str:
-    """What a board's master is told first, its opening message (ADR 0032, D7 bis): the board in a few lines (and its issue groups, which
+    """What a board's steward is told first, its opening message (ADR 0032, D7 bis): the board in a few lines (and its issue groups, which
     the ledger keeps) and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
     return "\n".join(
         [
@@ -100,12 +100,12 @@ def card_type(t: CardType) -> str:
 
 
 def stage(id: str, d: Definition, state: str) -> str:
-    """What the stage master of a state is told first, before its first card (ADR 0040): the board in a few lines and the state it watches."""
+    """What the stage steward of a state is told first, before its first card (ADR 0040): the board in a few lines and the state it watches."""
     return "\n".join([*_described(id, d), "", f"Ton état : `{state}`."])
 
 
-def task_master(id: str, d: Definition, pool: int) -> str:
-    """What a task master is told first, before its first card (ADR 0046): the board in a few lines and how many cards it keeps at most.
+def task_steward(id: str, d: Definition, pool: int) -> str:
+    """What a task steward is told first, before its first card (ADR 0046): the board in a few lines and how many cards it keeps at most.
     Its role is its agent's instructions."""
     return "\n".join([*_described(id, d), "", f"Tu gardes au plus {pool} cartes."])
 
@@ -156,7 +156,7 @@ def _described(id: str, d: Definition) -> list[str]:
         line += " (ses cartes s'affichent repliées)" if s.fold else ""
         if s.master:
             held = ", ".join(a for a, _ in s.master.agents)
-            line += f" (son stage master, {held}, est prévenu de chaque carte qui y entre"
+            line += f" (son stage steward, {held}, est prévenu de chaque carte qui y entre"
             line += f", une fois qu'elle y est restée {s.master_after} min)" if s.master_after else ")"
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
@@ -173,7 +173,7 @@ def _described(id: str, d: Definition) -> list[str]:
 
 
 def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
-    """A board's issue groups for its master: each with its filters in words."""
+    """A board's issue groups for its steward: each with its filters in words."""
     if not groups:
         return []
     return [
@@ -236,7 +236,7 @@ def _typed(t: CardType) -> list[str]:
 
 
 def unreadable(id: str, problem: str) -> str:
-    """Why a board's active definition no longer reads, and how to see and check it: what its master is told before each message
+    """Why a board's active definition no longer reads, and how to see and check it: what its steward is told before each message
     while it does not read."""
     path = f"boards/{id}.toml"
     return (
@@ -247,7 +247,7 @@ def unreadable(id: str, problem: str) -> str:
 
 
 def repair(id: str, problem: str) -> str:
-    """What the master of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
+    """What the steward of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
     module's), and how to repair the file with the Director, check it and commit it. Its file's instructions no longer read either:
     its role is the core's."""
     path = f"boards/{id}.toml"
@@ -268,7 +268,7 @@ def repair(id: str, problem: str) -> str:
 
 
 def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
-    """What a board's master is told when the Director asks for a card type: the entry to write in the board's file (the first type is
+    """What a board's steward is told when the Director asks for a card type: the entry to write in the board's file (the first type is
     the home type, and stays so), what the Director wants, the grammar, how to check the file and to commit it."""
     path = f"boards/{id}.toml"
     return "\n".join(
@@ -300,7 +300,7 @@ def _grammar() -> str:
 
 
 def founding(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
-    """What the Board Master of a board just initiated is told first (ADR 0065, D9): the file to write in the instance's repository, what
+    """What the Board Steward of a board just initiated is told first (ADR 0065, D9): the file to write in the instance's repository, what
     the Director wants (its repository, when it is not the instance's Product), the looks to choose from, the grammar (`grammar`'s) with
     the starter as an example. How to write, check and keep the file is its agent's instructions (ADR 0017, A12)."""
     path = f"boards/{id}.toml"

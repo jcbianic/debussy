@@ -323,7 +323,7 @@ FOR_TESTS = {
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
-        "MASTER_ROLE",
+        "STEWARD_ROLE",
         "HANDLER_ROLE",
         "ICONS",
         "COLORS",

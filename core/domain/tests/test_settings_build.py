@@ -145,7 +145,7 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
     b = d.cards.create(NewCard(title="y", board="b")).id
     d.cards.set_state(str(b), "landing")
     on = {card: d.assignments.birth(f"agent-{card}", Birth(role="card-handler", owner=f"card:{card}")).key for card in (a, b)}
-    assert rank("board:a", "board-master") == (0, 1, 2)  # a master: its board, no state
+    assert rank("board:a", "board-steward") == (0, 1, 2)  # a steward: its board, no state
     assert rank(on[b], "card-handler") == (1, 0, 0)  # through its agent to its card: board b, at landing
     assert rank(on[a], "card-handler") == (1, 1, 1)
     assert rank("director", "x") == (1, 2, 2)  # a role no agent declares: no function
@@ -172,7 +172,7 @@ def test_a_priority_that_says_the_former_functions_and_master_words_ranks_the_sa
         d = _instance(tmp_path / name, f"[priority]\n{table}\n")
         rank = d.ranking()
         assert rank is not None
-        ranks.append((rank("board:a", "instance-master"), rank("board:a", "board-master"), rank("board:a", "ravel")))
+        ranks.append((rank("board:a", "instance-steward"), rank("board:a", "board-steward"), rank("board:a", "ravel")))
     assert ranks[0] == ranks[1] == ((0, 0, 0), (1, 0, 0), (2, 0, 0))
 
 
@@ -189,8 +189,8 @@ def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_r
     object.__setattr__(d.assignments, "kinds", counted)
     rank = d.ranking()
     assert rank is not None and reads == 0  # nothing read until something waits
-    assert rank("board:a", "instance-master") == (0, 0, 0)  # the post the instance gives
-    assert rank("board:a", "board-master") == (1, 0, 0)  # the post a board gives
+    assert rank("board:a", "instance-steward") == (0, 0, 0)  # the post the instance gives
+    assert rank("board:a", "board-steward") == (1, 0, 0)  # the post a board gives
     assert rank("board:a", "ravel") == (2, 0, 0)  # an agent holding no post comes after those the list names
     assert reads == 1  # the posts, read once for the pass
     assert d.ranking() is not None and reads == 1  # a new pass reads nothing until it ranks
@@ -200,7 +200,7 @@ def test_a_priority_that_names_no_kind_of_post_reads_no_post(tmp_path):
     d = _instance(tmp_path, '[priority]\nboards = ["b"]\n')
     object.__setattr__(d.assignments, "kinds", lambda: pytest.fail("the posts were read"))
     rank = d.ranking()
-    assert rank is not None and rank("board:b", "board-master") == (0, 0, 0)
+    assert rank is not None and rank("board:b", "board-steward") == (0, 0, 0)
 
 
 def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_root_wires_in(tmp_path):
@@ -215,9 +215,9 @@ def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_ro
 
 def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp_path):
     d = _instance(tmp_path, "")
-    held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-master").posts]
+    held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-steward").posts]
     assert held == [("board:a", "Board Steward", 100), ("board:b", "Board Steward", 100)]
-    assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Steward")]
+    assert [(p.scope, p.post) for p in d.assignments.agent("instance-steward").posts] == [("instance:acme", "Instance Steward")]
 
 
 def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):
@@ -229,8 +229,8 @@ def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(t
     d.cards.sweep()
     told = [(s.name, m.body) for s in d.sessions.list().sessions for m in d.sessions.get(s.name).messages if "t'attend" in m.body]
     assert len(told) == 2
-    assert any(f"La requête {one}" in body and name != "master-a" for name, body in told)  # the instance's master, a new subject
-    assert any(f"La requête {two}" in body and name == "master-a" for name, body in told)
+    assert any(f"La requête {one}" in body and name != "steward-a" for name, body in told)  # the instance's steward, a new subject
+    assert any(f"La requête {two}" in body and name == "steward-a" for name, body in told)
 
 
 def _acme(tmp_path: Path, local: str | None = None, toml_extra: str = "") -> Path:

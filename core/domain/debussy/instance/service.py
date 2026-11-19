@@ -14,7 +14,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
     set_name(name)      the instance's new name, written in `debussy.toml` (its `id` stays): what the console shows after a restart
     start(text, caller) a new session of the instance, its first message the brief and the text
-    posts()             the Instance Master's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
+    posts()             the Instance Steward's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show
     shortcuts()         the console's shortcuts the instance chooses, as its file says them now (read at each ask: no restart)
     set_shortcuts(chosen)
@@ -26,8 +26,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         declared and their state now; the session edits `debussy.toml`, never the console. NOT_FOUND for a name the
                         instance does not declare
     discuss(agent, text, caller, conversation=, new=)
-                        a message to the instance's master about an agent, in one of its threads (`agent-<id>`, `agent-<id>.2`…): a new
-                        thread is told the agent's fiche; the master edits nothing, an evolution is a card. The Director's alone
+                        a message to the instance's steward about an agent, in one of its threads (`agent-<id>`, `agent-<id>.2`…): a new
+                        thread is told the agent's fiche; the steward edits nothing, an evolution is a card. The Director's alone
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart

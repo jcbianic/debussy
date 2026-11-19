@@ -10,7 +10,7 @@ from typing import Literal, get_args
 from debussy.kernel.caller import DIRECTOR, Caller
 
 # What the core writes in a board's journal: the board's name (`created`), what its new definition did to its states (`defined`, `+review
-# -qa`; empty: they stayed), what was told to its master (`told`), a note (`note`), what a relief that leaves hands over (`handover`).
+# -qa`; empty: they stayed), what was told to its steward (`told`), a note (`note`), what a relief that leaves hands over (`handover`).
 type LineKind = Literal["created", "defined", "told", "note", "handover"]
 
 LINE_KINDS: tuple[LineKind, ...] = get_args(LineKind.__value__)

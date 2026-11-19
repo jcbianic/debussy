@@ -9,8 +9,8 @@ FLOW = (
 
 def test_a_board_asked_for_starts_its_board_master_and_is_listed_as_pending(client, world):
     r = client.post("/boards", json={"id": "livraison", "name": "Livraison", "brief": "Trois états."})
-    assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "master-livraison")
-    assert world.sessions.get("master-livraison").messages[0].sender == "director"
+    assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "steward-livraison")
+    assert world.sessions.get("steward-livraison").messages[0].sender == "director"
     assert [p["id"] for p in client.get("/boards").json()["pending"]] == ["livraison"]
 
 
@@ -35,7 +35,7 @@ def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(c
     r = client.get("/boards/livraison/recruits")
     assert r.status_code == 200 and r.json() == [
         {
-            "agent": "board-master",
+            "agent": "board-steward",
             "agent_name": r.json()[0]["agent_name"],
             "posts": ["Board Steward"],
             "on_duty": False,
@@ -82,19 +82,19 @@ def test_the_master_has_conversations_told_by_name_or_a_new_one(client, world):
     world.define("b", FLOW)
     client.post("/boards/b/master", json={"text": "un"})
     new = client.post("/boards/b/master", json={"text": "deux", "new": True}).json()
-    assert new["name"] == "master-b.2"
+    assert new["name"] == "steward-b.2"
     d = client.get("/boards/b").json()
-    assert [c["name"] for c in d["conversations"]] == ["master-b.2", "master-b"] and d["master"]["name"] == "master-b.2"
-    assert client.post("/boards/b/master", json={"text": "x", "conversation": "master-b"}).json()["name"] == "master-b"
+    assert [c["name"] for c in d["conversations"]] == ["steward-b.2", "steward-b"] and d["master"]["name"] == "steward-b.2"
+    assert client.post("/boards/b/master", json={"text": "x", "conversation": "steward-b"}).json()["name"] == "steward-b"
     assert client.post("/boards/b/master", json={"text": "x", "conversation": "zz"}).status_code == 404
 
 
 def test_the_master_is_told_through_its_board_as_the_director(client, world):
     world.define("b", FLOW)
     told = client.post("/boards/b/master", json={"text": "Où en est-on ?"}).json()
-    assert (told["outcome"], told["name"]) == ("started", "master-b")
-    assert world.sessions.get("master-b").messages[0].sender == "director"
-    assert client.get("/boards/b").json()["master"]["name"] == "master-b"
+    assert (told["outcome"], told["name"]) == ("started", "steward-b")
+    assert world.sessions.get("steward-b").messages[0].sender == "director"
+    assert client.get("/boards/b").json()["master"]["name"] == "steward-b"
 
 
 def test_the_journal_is_read_with_the_board_and_the_director_writes_no_note_in_it(client, world):
@@ -212,7 +212,7 @@ def test_a_card_type_is_asked_of_the_boards_master(client, world):
     board = client.get("/boards/flux").json()["board"]
     assert [(t["id"], t["states"], t["birth"]) for t in board["types"]] == [("card", ["todo", "doing", "done"], "todo")]
     told = client.post("/boards/flux/types", json={"id": "analyse", "label": "Analyse", "brief": "Une question."})
-    assert told.status_code == 200 and told.json()["name"] == "master-flux"
+    assert told.status_code == 200 and told.json()["name"] == "steward-flux"
     exists = client.post("/boards/flux/types", json={"id": "card"})
     assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
     assert client.post("/boards/flux/types", json={"id": ""}).status_code == 422
@@ -323,7 +323,7 @@ def test_the_recruitable_are_listed_and_recruiting_edits_the_board_file(client, 
         }
     ]
     assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Steward"}).status_code == 200
-    assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-master", "chopin"]
+    assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-steward", "chopin"]
     assert client.get("/boards/livraison/recruitable").json() == []
     assert client.post("/boards/livraison/recruits", json={"agent": "chopin"}).status_code == 409  # already holds a post
     assert client.post("/boards/livraison/recruits", json={"agent": "ghost"}).status_code == 404

@@ -36,7 +36,9 @@ def test_the_migration_gives_the_four_roles_and_the_composed_names_their_new_wor
     path = tmp_path / "l.sqlite"
     seeded(path)
     ledger = open_ledger(path)
-    assert [tuple(r) for r in ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, threshold FROM assignments ORDER BY id")] == [
+    assert [
+        tuple(r) for r in ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, threshold FROM assignments ORDER BY id")
+    ] == [
         (1, "steward-b", "board-steward", "board", "b", 80),
         (2, "steward-b.2", "board-steward", "board", "b", 80),
         (3, "instance-steward", "instance-steward", "instance", "i", 80),
@@ -58,4 +60,7 @@ def test_the_migration_gives_the_four_roles_and_the_composed_names_their_new_wor
         ("s8", "master-x", "developer", "8", 8.5, "Master du board b"),
         ("s9", "agent-hr", "instance", "9", 9.5, "Master du board b"),
     ]
-    assert ledger.db.execute("SELECT agent, assignment FROM agent_proposals").fetchone()[:] == ("board-master", 1)  # a proposal keeps its file
+    assert ledger.db.execute("SELECT agent, assignment FROM agent_proposals").fetchone()[:] == (
+        "board-master",
+        1,
+    )  # a proposal keeps its file

@@ -1,4 +1,4 @@
-"""A board's watch (ADR 0046): `[watch]` in its file, the post of its task masters, checked whole when it is read, shown by its view and
+"""A board's watch (ADR 0046): `[watch]` in its file, the post of its task stewards, checked whole when it is read, shown by its view and
 its rules. Pure grammar, then through the interface."""
 
 import pytest
@@ -34,7 +34,7 @@ def parse(watch=WATCH, board=BOARD):
 
 def refusal(watch, board=BOARD):
     with pytest.raises(DomainError) as e:
-        grammar.parse(board + watch, agents=["board-master"])
+        grammar.parse(board + watch, agents=["board-steward"])
     assert e.value.kind is Kind.INVALID and e.value.code == "DEFINITION"
     return e.value.why
 
@@ -70,12 +70,12 @@ def test_a_watch_out_of_the_grammar_is_refused_with_its_place(watch, place):
     assert place in refusal(watch)
 
 
-def test_a_task_master_is_an_agent_the_instance_declares():
+def test_a_task_steward_is_an_agent_the_instance_declares():
     assert "watch.steward : l'agent 'gardien' n'est déclaré ni par l'instance" in refusal(WATCH)
     assert m.TASK_STEWARD in m.FUNCTIONS
 
 
-def test_a_board_lists_the_post_of_its_task_masters():
+def test_a_board_lists_the_post_of_its_task_stewards():
     assert [(label, p.function, [a for a, _ in p.agents]) for label, p in parse().posts()][-1] == (
         "Task Steward",
         "task-steward",
@@ -84,8 +84,8 @@ def test_a_board_lists_the_post_of_its_task_masters():
     assert "Task Steward" not in [label for label, _ in parse("").posts()]
 
 
-def test_a_task_master_is_told_first_what_it_watches_and_how_to_reach_an_handler():
-    said = prompts.task_master("veille", parse(), pool=3)
+def test_a_task_steward_is_told_first_what_it_watches_and_how_to_reach_an_handler():
+    said = prompts.task_steward("veille", parse(), pool=3)
     assert (
         "Veille" in said and "3 cartes" in said and "dire pourquoi" not in said and "debussy card" not in said
     )  # data: its role is its agent's
