@@ -125,3 +125,6 @@ L'extension Voix (ADR 0058, abandonné) est retirée de Debussy ; le modèle d'e
 Quatre choses ne sont plus prouvées par aucun test : une route d'extension servie de bout en bout, un job d'extension dans la file,
 `/limits.extensions` lue par une couche de la console, la garde d'import sur du vrai code (il ne reste que `debussy_template`). La prochaine
 extension qui aura du code reprendra ces preuves dans son ticket.
+
+La marque de D11 et D12 s'appelle désormais `data-no-extension` (et `NO_EXTENSION` dans `fields.ts`) : elle dit qu'un champ ne prend rien
+d'une extension, et non plus le nom de la dictée. Cela règle le « à confirmer » de D12.
