@@ -443,7 +443,8 @@ _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at on
 
 **Job**:
 One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
-`expired`), when it was asked, started and ended, its return code. French: *travail*.
+`expired`), when it was asked, started and ended, its return code. It is born with a memory limit (the instance's ceiling, copied), keeps the **peak** its tree weighed
+(the sum of the RSS of its processes, those that left its group included) and, when the queue killed the tree for passing the limit, `stopped_by` `memory` (return code 137). French: *travail*.
 _Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
 
 ### Test step
