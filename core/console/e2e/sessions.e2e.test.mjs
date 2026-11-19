@@ -2331,6 +2331,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
   await text("Capacité : aucune").waitFor();
   await page.locator("[data-test=board-awaiting-none]").waitFor();   // the fold is there with no limit and nothing waiting
+  assert.equal(await page.locator("[data-test=board-line]").count(), 0);   // the machine holds nothing: no part for it
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
   // A card holds a place only while its orchestrator works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
@@ -2345,7 +2346,8 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.match(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]").innerText(), /en file · n° 1/i);   // the band is drawn in capitals
   await gateway(`/cards/${first.id}/archive`, { method: "POST", headers: json, body: "{}" });   // a place frees up: the pass starts the next
   await text("1 / 1 actives").waitFor();
-  await page.locator("[data-test=board-awaiting-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
 });
 
@@ -2372,7 +2374,8 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board-pause-1-paused-card-in-line.png") });   // for a demo, not a check
   await page.click("[data-test=board-capacity-pause]");
   await text("1 / 2 actives").waitFor();   // resumed: the pass starts the card, the capacity is the one before
-  await page.locator("[data-test=board-awaiting-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Mettre le board en pause");
 });
 
