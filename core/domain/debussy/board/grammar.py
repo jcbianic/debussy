@@ -377,6 +377,43 @@ def _toml(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _span(chunk: str, key: str) -> tuple[int, int] | None:
+    """Where the value of `key` sits in an inline table's text `chunk`: its start and end offsets, the text of long strings skipped."""
+    i, depth = 0, 0
+    while i < len(chunk):
+        c = chunk[i]
+        if c == "#" and depth == 0:
+            return None
+        if c in "\"'":
+            mark = c * 3 if chunk.startswith(c * 3, i) else c
+            end = i + len(mark)
+            while end < len(chunk) and not chunk.startswith(mark, end):
+                end += 2 if mark == '"' and chunk[end] == "\\" else 1
+            i = end + len(mark)
+        elif c in "[{":
+            depth, i = depth + 1, i + 1
+        elif c in "]}":
+            depth, i = depth - 1, i + 1
+        elif depth == 1 and (m := re.compile(rf"{key}\s*=\s*").match(chunk, i)) and not chunk[i - 1].isalnum() and chunk[i - 1] not in "-_":
+            start, j, d = m.end(), m.end(), 0
+            while j < len(chunk):
+                if chunk[j] == '"':
+                    j = chunk.index('"', j + 1) + 1
+                    continue
+                d += (chunk[j] in "[{") - (chunk[j] in "]}")
+                if d < 0 or (d == 0 and chunk[j] == ","):
+                    break
+                j += 1
+                if d == 0 and chunk[j - 1] in "]}":
+                    break
+            while chunk[j - 1].isspace():
+                j -= 1
+            return start, j
+        else:
+            i += 1
+    return None
+
+
 def recruit(text: str, x: Definition, n: int, agent: str) -> str:
     """The file `text`, which says `x`, with `agent` added to its `n`th post (`x.posts()`), the rest of the file as it was: a post held by one
     agent becomes a list, equal weights; a list grows; a table of weights gives the agent 1. A comment after the post's value is kept."""
@@ -415,6 +452,19 @@ def recruit(text: str, x: Definition, n: int, agent: str) -> str:
     comment = next(
         (lines[first][i:].rstrip() for i, c in enumerate(lines[first]) if c == "#" and _value(lines[first][:i], key) is not None), ""
     )
+    if (
+        isinstance(value, dict) and "agents" in value
+    ):  # a long form: only the agents' value is written, the brief's text stays byte for byte
+        chunk = "".join(lines[first : last + 1])
+        at = _span(chunk, "agents")
+        if at:
+            return (
+                "".join(lines[:first])
+                + chunk[: at[0]]
+                + _toml(_added(value["agents"], agent))
+                + chunk[at[1] :]
+                + "".join(lines[last + 1 :])
+            )
     indent = lines[first][: len(lines[first]) - len(lines[first].lstrip())]
     said = f"{indent}{key} = {_toml(_added(value, agent))}" + (f"  {comment}" if comment else "") + "\n"
     return "".join([*lines[:first], said, *lines[last + 1 :]])
