@@ -3175,6 +3175,14 @@ test("a card whose orchestrator rested without a word is stalled after the board
   await veille.locator("[data-test=masters-told]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // told, the panel still open
   await page.keyboard.press("Escape");
   await veille.waitFor({ state: "detached" });
+  // the tile says who keeps it once told (kept_by), and leads to the task master's panel, on Cartes, the card lit
+  const keeper = tile.locator("[data-test=board-card-keeper]");
+  await keeper.waitFor({ timeout: 20_000 });
+  assert.match(await keeper.innerText(), /gardée par task-veille-1/);
+  await keeper.click();
+  await veille.locator("[data-lit]", { hasText: "Une carte qui se tait" }).waitFor();
+  await page.keyboard.press("Escape");
+  await veille.waitFor({ state: "detached" });
   const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
   assert.match(JSON.stringify(said), new RegExp(`La carte ${id} « Une carte qui se tait » est arrêtée depuis`));
   await page.goto(`${BASE}/observability/assignments`);
