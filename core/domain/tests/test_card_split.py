@@ -308,23 +308,30 @@ def test_a_board_with_no_split_is_drawn_as_before(world):
     assert [c.count for c in on.columns] == [1, 1, 0]
 
 
-def test_the_sub_cards_are_grouped_in_their_columns_and_the_mother_stays_where_she_is(drawn):
+def test_the_mother_opens_her_group_in_her_column_and_the_sub_cards_follow_where_they_stand(drawn):
     drawn.cards.set_state("3", "build")
     drawn.cards.set_state("4", "review")
     on = drawn.cards.on_board("cut")
     assert sorted(placed(on)) == [
-        (1, "before", "framing", "at"),
+        (1, "before", "framing", "group"),
         (2, "before", "framing", "group"),
         (3, "during", "build", "group"),
         (4, "during", "review", "group"),
         (5, "before", "framing", "at"),
     ]
     before, during, after = on.columns
-    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in before.groups] == [(1, 1, [2])]
-    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in during.groups] == [(1, 2, [4, 3])]  # newest first, as the cards are
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in before.groups] == [
+        (1, 1, [1, 2])
+    ]  # the mother first: she is not counted in `here`
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in during.groups] == [(1, 2, [3, 4])]  # by number, not by recency
     assert after.groups == []
     assert [[s.grouped for s in c.states] for c in on.columns] == [[1], [1, 1], [0, 0]]
-    assert [c.count for c in on.columns] == [3, 2, 0]  # a column counts the cards at its states, grouped or not
+    assert [c.count for c in on.columns] == [3, 2, 0]  # a column counts the cards at its states, grouped or not, the mother's among them
+    assert [[len(s.cards) for s in c.states] for c in on.columns] == [
+        [1],
+        [0, 0],
+        [0, 0],
+    ]  # only card 5 is left to its state; the mother is in her group
 
 
 def test_the_split_says_its_counts_and_the_columns_it_spans(drawn):
@@ -342,7 +349,7 @@ def test_a_sub_card_at_an_end_state_is_not_grouped_but_is_counted(drawn):
     drawn.cards.set_state("4", "closed")
     on = drawn.cards.on_board("cut")
     assert sorted(placed(on)) == [
-        (1, "before", "framing", "at"),
+        (1, "before", "framing", "group"),
         (2, "before", "framing", "group"),
         (3, "after", "done", "at"),
         (4, "after", "closed", "at"),
@@ -402,6 +409,32 @@ def test_two_splits_are_drawn_each_with_its_own_group_and_no_card_twice(drawn):
     drawn.cards.split("5", pieces("Un", "Deux"))
     on = drawn.cards.on_board("cut")
     assert [s.parent for s in on.splits] == [1, 5]
-    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(1, 3, [4, 3, 2]), (5, 2, [7, 6])]
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(1, 3, [1, 2, 3, 4]), (5, 2, [5, 6, 7])]
     ids = [p[0] for p in placed(on)]
     assert sorted(ids) == [1, 2, 3, 4, 5, 6, 7] and len(ids) == len(set(ids))
+
+
+def test_the_mother_alone_read_opens_a_group_of_her_own_and_is_counted(drawn):
+    drawn.cards.set_state("3", "build")
+    on = drawn.cards.on_board("cut", only=[1, 3])  # a sub-card is read elsewhere: the split is drawn
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(1, 2, [1])]
+    assert on.columns[0].states[0].cards == [] and on.columns[0].count == 3 and [p.card.id for p in on.columns[1].groups[0].cards] == [3]
+    assert [s.parent for s in on.splits] == [1] and on.splits[0].columns == ["before", "during"]
+    assert drawn.cards.on_board("cut", only=[1]).splits == []  # the mother alone read draws nothing: no member is read
+
+
+def test_the_mother_is_where_she_stands_and_not_with_her_sub_cards(drawn):
+    drawn.cards.set_state("1", "build")
+    drawn.cards.set_state("3", "build")
+    on = drawn.cards.on_board("cut")
+    assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(2, [2, 4])]
+    assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[1].groups] == [(1, [1, 3])]
+    assert on.columns[1].count == 2 and on.splits[0].columns == ["before", "during"]
+
+
+def test_a_mother_off_her_path_stays_an_ordinary_card(drawn):
+    drawn.cards.set_state("1", "review")
+    drawn.define("cut", COLUMNS.replace('"build", "review"', '"build"').replace('[[states]]\nid = "review"\n', ""))
+    on = drawn.cards.on_board("cut")
+    assert [p for p in placed(on) if p[0] == 1] == [(1, "", "review", "stray")]
+    assert [g.parent for g in on.columns[0].groups] == [1] and [p.card.id for p in on.columns[0].groups[0].cards] == [2, 3, 4]

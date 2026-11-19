@@ -590,8 +590,8 @@ def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(cl
     assert (split["parent"], split["title"], split["done"], split["total"], split["waiting"]) == (1, "Mère", 0, 2, 0)
     assert [x["id"] for x in split["cards"]] == [3, 4] and split["columns"] == ["todo", "draft"]
     todo, draft = on["columns"]
-    assert [c["card"]["id"] for c in todo["states"][0]["cards"]] == [2, 1] and todo["states"][0]["grouped"] == 1
-    assert [(g["parent"], g["here"], [c["card"]["id"] for c in g["cards"]]) for g in todo["groups"]] == [(1, 1, [3])]
+    assert [c["card"]["id"] for c in todo["states"][0]["cards"]] == [2] and todo["states"][0]["grouped"] == 1
+    assert [(g["parent"], g["here"], [c["card"]["id"] for c in g["cards"]]) for g in todo["groups"]] == [(1, 1, [1, 3])]
     assert [(g["here"], [c["card"]["id"] for c in g["cards"]]) for g in draft["groups"]] == [(1, [4])] and draft["states"][0]["cards"] == []
     narrowed = client.get("/cards/board/self", params={"query": "B"}).json()
     assert narrowed["splits"][0]["total"] == 2 and narrowed["columns"][0]["groups"] == []
