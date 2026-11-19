@@ -14,7 +14,135 @@
       "minutesSeconds": "{m} min {s} s",
       "hoursMinutes": "{h} h {m}",
       "days": "{n} j",
-      "daysHours": "{d} j {h} h"
+      "daysHours": "{d} j {h} h",
+      "hours": "{n} h"
+    },
+    "appearance": {
+      "palettes": {
+        "strip": {
+          "hint": "vert-de-gris sobre, vif la nuit"
+        },
+        "partition": {
+          "hint": "violet doux sur gris bleuté"
+        },
+        "orbite": {
+          "hint": "cyan, violet et rose sur nuit profonde"
+        },
+        "estampe": {
+          "hint": "papier crème, encre bleue, rose fluo"
+        },
+        "contraste": {
+          "hint": "noir, blanc et jaune, contraste fort (AAA)"
+        },
+        "clavier": {
+          "hint": "couleurs franches : crème, anthracite, une touche orange"
+        }
+      },
+      "styles": {
+        "strip": {
+          "hint": "bandes de progression, dense"
+        },
+        "partition": {
+          "hint": "éditorial, calme"
+        },
+        "orbite": {
+          "hint": "futuriste : verre, lueurs, grille"
+        },
+        "estampe": {
+          "hint": "affiche sérigraphiée : angles droits, grain, ombre décalée"
+        },
+        "contraste": {
+          "hint": "néo-brutaliste : traits épais, ombre dure, pois"
+        },
+        "clavier": {
+          "hint": "des touches pour boutons, des sous-verres épais pour cartes"
+        }
+      },
+      "modes": {
+        "system": {
+          "label": "Auto",
+          "hint": "celui du système"
+        },
+        "light": {
+          "label": "Clair"
+        },
+        "dark": {
+          "label": "Sombre"
+        }
+      }
+    },
+    "palette": {
+      "groups": {
+        "page": "Cette page",
+        "go": "Aller à",
+        "console": "Console"
+      }
+    },
+    "observability": {
+      "label": "Observabilité"
+    },
+    "tile": {
+      "band": "{label} · n° {turn}",
+      "since": "depuis {span}",
+      "progress": "avancement · {ago}",
+      "awaited": "attend : {labels}",
+      "awaitedQuestionnaire": "attend : les réponses à un questionnaire",
+      "activities": {
+        "paused": "En pause",
+        "asks": "Réponse attendue",
+        "awaits": "Verdict attendu",
+        "failed": "En échec",
+        "running": "En cours",
+        "queued": "En file",
+        "unstarted": "Sans orchestrateur",
+        "idle": "À l'arrêt",
+        "manual": "À la main"
+      },
+      "say": {
+        "pausedWhy": "Mise de côté : {why}",
+        "paused": "Mise de côté par le Directeur : rien ne démarre pour elle.",
+        "failed": "Son orchestrateur a échoué :",
+        "queuedPaused": "Son état est en pause : elle attend, en file, la reprise (n° {turn}).",
+        "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
+        "queuedBoard": "Le board est plein : son orchestrateur part dès qu'une place se libère (n° {turn}).",
+        "queued": "Son orchestrateur attend un créneau : la capacité est pleine.",
+        "unstarted": "Son type lui donne un orchestrateur ; il n'a pas démarré."
+      }
+    },
+    "home": {
+      "answer": "Répondre",
+      "decide": "Trancher",
+      "healthOk": "Ça tourne.",
+      "healthUnknown": "État inconnu : {part}, {said}.",
+      "healthBad": "Ça coince : {part}, {said}.",
+      "healthWarn": "À surveiller : {part}, {said}.",
+      "parts": {
+        "capacity": "Sessions",
+        "host": "Machine",
+        "quota": "Quota",
+        "queue": "File"
+      },
+      "unreadable": "lecture impossible",
+      "running": "{running}/{cap} en cours",
+      "waiting": "{count}, {n} en attente",
+      "budget": "budget atteint : {count}",
+      "pausedCount": "en pause : {count}",
+      "hostOk": "machine au calme",
+      "hostWarn": "machine à surveiller",
+      "hostBad": "machine saturée",
+      "quotaNone": "pas encore mesuré",
+      "quotaOk": "quota tenu",
+      "quotaWarn": "quota à surveiller",
+      "quotaBad": "quota atteint",
+      "queueHeld": "file retenue par la machine",
+      "queueFree": "file libre"
+    },
+    "keys": {
+      "page": "Page {page}"
+    },
+    "errors": {
+      "invalid": "requête invalide",
+      "generic": "erreur"
     }
   }
 }

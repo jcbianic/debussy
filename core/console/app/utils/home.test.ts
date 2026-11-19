@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { tongueOf } from "../../test/i18n.ts";
 import { homeBoardOf, homeGesture, homeGroups, homeHealth } from "./home.ts";
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -102,4 +103,13 @@ test("the board of a path is the one it opens, or none", () => {
   assert.equal(homeBoardOf("/boards/a%20b"), "a b");
   assert.equal(homeBoardOf("/instance/boards/debussy"), "");
   assert.equal(homeBoardOf("/"), "");
+});
+
+test("in English, the light and its parts speak English", () => {
+  const en = tongueOf("en");
+  assert.equal(homeGesture({ word: "asks" }, en), "Answer");
+  assert.equal(homeHealth({ capacity: calm, host: host("ok"), quota: quota("ok"), held: false } as never, en).headline, "It runs.");
+  const h = homeHealth({ capacity: { running: 3, cap: 3, waiting: 2, paused: false, budget_held: false } as never, host: host("ok"), quota: quota("bad"), held: false } as never, en);
+  assert.equal(h.headline, "It is stuck: quota, quota reached.");
+  assert.equal(h.parts[0]!.said, "3/3 running, 2 waiting");
 });

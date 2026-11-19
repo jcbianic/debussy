@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { tongueOf } from "../../test/i18n.ts";
 import { CONSOLE_COMMANDS, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
 
 const ran: string[] = [];
@@ -154,4 +155,10 @@ test("the Instance Master's destination names its command, and its keys collide 
   assert.deepEqual(went, ["/instance#instance-sessions"]);
   const others = ["g i", "g o", "g a", "g b", "g c", "g s"];
   assert.ok(!others.includes(master.keys[0]!));
+});
+
+test("in English, the palette's groups and the catalogue's sections are named in English", () => {
+  const en = tongueOf("en");
+  assert.equal(paletteGroups(keymap([command("session.tree", ["a"], "page")]), en)[0]!.label, "This page");
+  assert.deepEqual(catalogueSections([{ id: "a", label: "A", group: "go", page: "", own: [], keys: [], chosen: false }, { id: "b", label: "B", group: "page", page: "Card", own: [], keys: [], chosen: false }], en).map((s) => s.title), ["Go to", "Card page"]);
 });

@@ -76,24 +76,29 @@ const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
  *  exists, as the palette and the style of its name, and written as the two (appearanceFrom); it then expires on its own. */
 export function useAppearance() {
   const old = useCookie<string | null>("debussy-skin", { default: () => null });
-  const palettes = useCookie<string | null>("debussy-palette", { default: () => null, maxAge: A_YEAR });
-  const styles = useCookie<string | null>("debussy-style", { default: () => null, maxAge: A_YEAR });
-  const first = appearanceFrom({ skin: old.value, palette: palettes.value, style: styles.value });
+  const paletteCookie = useCookie<string | null>("debussy-palette", { default: () => null, maxAge: A_YEAR });
+  const styleCookie = useCookie<string | null>("debussy-style", { default: () => null, maxAge: A_YEAR });
+  const first = appearanceFrom({ skin: old.value, palette: paletteCookie.value, style: styleCookie.value });
   if (first.migrated) {
-    palettes.value = first.palette;
-    styles.value = first.style;
+    paletteCookie.value = first.palette;
+    styleCookie.value = first.style;
   }
-  const palette = computed<PaletteId>({ get: () => paletteOr(palettes.value), set: (v) => (palettes.value = paletteOr(v)) });
-  const style = computed<StyleId>({ get: () => styleOr(styles.value), set: (v) => (styles.value = styleOr(v)) });
+  const palette = computed<PaletteId>({ get: () => paletteOr(paletteCookie.value), set: (v) => (paletteCookie.value = paletteOr(v)) });
+  const style = computed<StyleId>({ get: () => styleOr(styleCookie.value), set: (v) => (styleCookie.value = styleOr(v)) });
   useHead({ htmlAttrs: { "data-palette": palette, "data-style": style } });
-  return { palette, palettes: PALETTES, style, styles: STYLES };
+  const label = useLabel();   // the names of the palettes and styles are theirs; what they say of themselves is the reader's language
+  const palettes = computed(() => PALETTES.map((p) => ({ id: p.id, label: p.label, hint: label(p.hint) })));
+  const styleList = computed(() => STYLES.map((s) => ({ id: s.id, label: s.label, hint: label(s.hint) })));
+  return { palette, palettes, style, styles: styleList };
 }
 
 /** The light or dark mode, or the system's: @nuxtjs/color-mode remembers it and sets it on <html>. */
 export function useMode() {
   const colorMode = useColorMode();
   const mode = computed<ModeId>({ get: () => modeOr(colorMode.preference), set: (v) => (colorMode.preference = v) });
-  return { mode, modes: MODES };
+  const label = useLabel();
+  const modes = computed(() => MODES.map((m) => ({ id: m.id, label: label(m.label), hint: "hint" in m ? label(m.hint) : undefined })));
+  return { mode, modes };
 }
 
 /** The names pages give the values of their route's parameters, which the layout shows in the crumbs (utils/nav.ts). */

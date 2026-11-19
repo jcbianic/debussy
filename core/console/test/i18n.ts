@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createI18n } from "vue-i18n";
+import type { Tongue } from "../app/utils/format.ts";
 import { pluralRules, type Language } from "../app/utils/locale.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,4 +68,11 @@ export function assertNoMissingKey() {
 export async function inLanguage<T>(language: Language, fn: () => T | Promise<T>): Promise<T> {
   i18n.global.locale.value = language;
   try { return await fn(); } finally { i18n.global.locale.value = "fr"; }
+}
+
+/** The tongue the pure utils take (utils/format.ts), saying the catalogues' messages in `language`. */
+export function tongueOf(language: Language): Tongue {
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- the harness says any key of the catalogue
+  const say: Tongue["t"] = (key, params) => i18n.global.t(key, params ?? {}, { locale: language });
+  return { language, t: say, label: say };
 }

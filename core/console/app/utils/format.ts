@@ -3,14 +3,22 @@
 // durations and relative times through messages (`shell.time.*`): `Intl.RelativeTimeFormat`'s CLDR tables may differ between Node and the
 // browser, and would break the hydration.
 import fr from "../../i18n/locales/fr.json" with { type: "json" };
+import type { MessageKey } from "./i18n";
 import type { Language } from "./locale";
 
-/** What a function that writes text needs of the reader: their language, and how to turn a message key into its text. */
-export interface Tongue { language: Language; t: (key: TimeKey, params?: Record<string, unknown>) => string }
-type TimeKey = `shell.time.${keyof typeof fr.shell.time}`;
+/** What a function that writes text needs of the reader: their language, and how to turn a message key into its text: `t` for a literal
+ * key, `label` for a key a table carries (`tk`), the one dynamic call (composables/useLabel.ts builds both). */
+export interface Tongue { language: Language; t: (key: MessageKey, params?: Record<string, unknown>) => string; label: (key: MessageKey, params?: Record<string, unknown>) => string }
 
 /** French, from the reference catalogue. TRANSITION: the default of every function below while the bricks are not migrated (T16 removes it). */
-export const FRENCH: Tongue = { language: "fr", t: (key, params = {}) => fr.shell.time[key.slice("shell.time.".length) as keyof typeof fr.shell.time].replace(/\{(\w+)\}/g, (_, k) => String(params[k])) };
+const inFrench = (key: MessageKey, params: Record<string, unknown> = {}): string =>
+  String(key.split(".").reduce<unknown>((messages, part) => (messages as Record<string, unknown>)[part], fr)).replace(/\{(\w+)\}/g, (_, k) => String(params[k]));
+let french: Tongue["t"] = inFrench;
+/** In the browser the locale files are compiled into message functions (the module above is no longer plain text): the console then lends
+ * its own French messages (composables/useLabel.ts, `provideFrench`). TRANSITION, like FRENCH itself. */
+export const speakFrenchWith = (t: Tongue["t"]): void => { french = t; };
+const sayInFrench: Tongue["t"] = (key, params) => french(key, params);
+export const FRENCH: Tongue = { language: "fr", t: sayInFrench, label: sayInFrench };
 
 /** The first 8 characters of an identifier: enough to recognise it, and to address it (4 are enough for the CLI). */
 export const shortId = (id: string) => id.slice(0, 8);

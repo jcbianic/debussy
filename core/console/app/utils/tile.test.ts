@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
 import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileSince, tileSpan, tileTime } from "./tile.ts";
 
@@ -86,4 +87,13 @@ test("a card in its board's line says its place in its band and under its title"
   assert.match(tileMessage(on({ word: "queued", turn: 1 }), NOW)!.text, /plein.*n° 1/);
   assert.match(tileMessage(on({ word: "queued", turn: 2, orchestrator: "card-9" }), NOW)!.text, /état est plein.*n° 2/);
   assert.match(tileMessage(on({ word: "queued", turn: 1, orchestrator: "card-9", paused: true }), NOW)!.text, /état est en pause.*reprise.*n° 1/);   // in line at a state, already at work
+});
+
+test("in English, the band, the message and the time say it in English", () => {
+  const en = tongueOf("en");
+  assert.equal(tileActivity("asks", en).label, "Answer expected");
+  assert.equal(tileBand(on({ word: "queued", turn: 2 }).activity, "", en), "Queued · no. 2");
+  assert.equal(tileMessage(on({ word: "failed" }), NOW, en)?.text, "Its orchestrator failed:");
+  assert.equal(tileSince(on({ word: "running", since: "2026-11-09T11:48:00Z" }).activity, NOW, en), "for 12 min");
+  assert.equal(tileSince(on({ word: "done", since: "2026-11-06T12:00:00Z" }).activity, NOW, en), "3 d ago");
 });

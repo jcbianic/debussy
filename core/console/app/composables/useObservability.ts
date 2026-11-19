@@ -3,9 +3,10 @@
 import { OBSERVABILITY_NAV, observabilityTabs } from "~/utils/observability";
 
 export function useObservabilityTabs(): ReturnType<typeof observabilityTabs> {
-  return observabilityTabs(useRouter().getRoutes());
+  return observabilityTabs(useRouter().getRoutes(), useTongue().value.language);
 }
 
 export function useObservabilityNav(): ComputedRef<NavItem> {
-  return computed(() => OBSERVABILITY_NAV);
+  const { t } = useI18n();
+  return computed(() => ({ ...OBSERVABILITY_NAV, label: t("shell.observability.label") }));
 }

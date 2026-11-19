@@ -14,7 +14,135 @@
       "minutesSeconds": "{m} min {s} s",
       "hoursMinutes": "{h} h {m}",
       "days": "{n} d",
-      "daysHours": "{d} d {h} h"
+      "daysHours": "{d} d {h} h",
+      "hours": "{n} h"
+    },
+    "appearance": {
+      "palettes": {
+        "strip": {
+          "hint": "muted verdigris, vivid at night"
+        },
+        "partition": {
+          "hint": "soft violet on blue-grey"
+        },
+        "orbite": {
+          "hint": "cyan, violet and pink on deep night"
+        },
+        "estampe": {
+          "hint": "cream paper, blue ink, fluorescent pink"
+        },
+        "contraste": {
+          "hint": "black, white and yellow, strong contrast (AAA)"
+        },
+        "clavier": {
+          "hint": "bold colours: cream, charcoal, a touch of orange"
+        }
+      },
+      "styles": {
+        "strip": {
+          "hint": "progress strips, dense"
+        },
+        "partition": {
+          "hint": "editorial, calm"
+        },
+        "orbite": {
+          "hint": "futuristic: glass, glows, grid"
+        },
+        "estampe": {
+          "hint": "screen-printed poster: right angles, grain, offset shadow"
+        },
+        "contraste": {
+          "hint": "neo-brutalist: thick strokes, hard shadow, dots"
+        },
+        "clavier": {
+          "hint": "keys for buttons, thick coasters for cards"
+        }
+      },
+      "modes": {
+        "system": {
+          "label": "Auto",
+          "hint": "the system's"
+        },
+        "light": {
+          "label": "Light"
+        },
+        "dark": {
+          "label": "Dark"
+        }
+      }
+    },
+    "palette": {
+      "groups": {
+        "page": "This page",
+        "go": "Go to",
+        "console": "Console"
+      }
+    },
+    "observability": {
+      "label": "Observability"
+    },
+    "tile": {
+      "band": "{label} · no. {turn}",
+      "since": "for {span}",
+      "progress": "progress · {ago}",
+      "awaited": "waiting for: {labels}",
+      "awaitedQuestionnaire": "waiting for: the answers to a questionnaire",
+      "activities": {
+        "paused": "Paused",
+        "asks": "Answer expected",
+        "awaits": "Verdict expected",
+        "failed": "Failed",
+        "running": "In progress",
+        "queued": "Queued",
+        "unstarted": "No orchestrator",
+        "idle": "Stopped",
+        "manual": "By hand"
+      },
+      "say": {
+        "pausedWhy": "Set aside: {why}",
+        "paused": "Set aside by the Director: nothing starts for it.",
+        "failed": "Its orchestrator failed:",
+        "queuedPaused": "Its state is paused: it waits, queued, for the resumption (no. {turn}).",
+        "queuedFull": "Its state is full: it waits, queued, for the card that holds it to leave (no. {turn}).",
+        "queuedBoard": "The board is full: its orchestrator starts as soon as a place frees up (no. {turn}).",
+        "queued": "Its orchestrator waits for a slot: the capacity is full.",
+        "unstarted": "Its type gives it an orchestrator; it has not started."
+      }
+    },
+    "home": {
+      "answer": "Answer",
+      "decide": "Decide",
+      "healthOk": "It runs.",
+      "healthUnknown": "Unknown state: {part}, {said}.",
+      "healthBad": "It is stuck: {part}, {said}.",
+      "healthWarn": "To watch: {part}, {said}.",
+      "parts": {
+        "capacity": "Sessions",
+        "host": "Machine",
+        "quota": "Quota",
+        "queue": "Queue"
+      },
+      "unreadable": "cannot be read",
+      "running": "{running}/{cap} running",
+      "waiting": "{count}, {n} waiting",
+      "budget": "budget reached: {count}",
+      "pausedCount": "paused: {count}",
+      "hostOk": "machine calm",
+      "hostWarn": "machine to watch",
+      "hostBad": "machine saturated",
+      "quotaNone": "not measured yet",
+      "quotaOk": "quota held",
+      "quotaWarn": "quota to watch",
+      "quotaBad": "quota reached",
+      "queueHeld": "queue held by the machine",
+      "queueFree": "queue free"
+    },
+    "keys": {
+      "page": "{page} page"
+    },
+    "errors": {
+      "invalid": "invalid request",
+      "generic": "error"
     }
   }
 }

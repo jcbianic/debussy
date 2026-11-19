@@ -6,6 +6,8 @@
 // A shortcut, as the domain normalizes it: a key and its modifiers (`meta+k`, `?`, `ctrl+alt+b`; meta is ⌘ on macOS, Ctrl elsewhere)
 // or two plain keys one after the other (`g s`).
 
+import { FRENCH, type Tongue } from "./format.ts";
+import { tk, type MessageKey } from "./i18n.ts";
 /** Where a command is shown in the palette: a view or a step of the page shown, going to a page, a gesture of the console. */
 export type CommandGroup = "page" | "go" | "console";
 
@@ -103,12 +105,12 @@ export function keyCatalogue(global: readonly (CommandSpec & { group: CommandGro
 }
 
 /** The catalogue in sections, as the Raccourcis page shows it: where to go, the console's gestures, then each page's commands. */
-export function catalogueSections(entries: readonly CatalogueEntry[]): { title: string; entries: CatalogueEntry[] }[] {
+export function catalogueSections(entries: readonly CatalogueEntry[], { t }: Tongue = FRENCH): { title: string; entries: CatalogueEntry[] }[] {
   const pages = [...new Set(entries.filter((e) => e.page).map((e) => e.page))];
   return [
-    { title: "Aller à", entries: entries.filter((e) => e.group === "go") },
-    { title: "Console", entries: entries.filter((e) => e.group === "console") },
-    ...pages.map((p) => ({ title: `Page ${p}`, entries: entries.filter((e) => e.page === p) })),
+    { title: t("shell.palette.groups.go"), entries: entries.filter((e) => e.group === "go") },
+    { title: t("shell.palette.groups.console"), entries: entries.filter((e) => e.group === "console") },
+    ...pages.map((p) => ({ title: t("shell.keys.page", { page: p }), entries: entries.filter((e) => e.page === p) })),
   ].filter((s) => s.entries.length);
 }
 
@@ -129,9 +131,9 @@ export const kbds = (k: string | undefined): string[] => (k ? k.split(/[+ ]/).ma
 export const commandKbds = (bound: readonly BoundCommand[], id: string): string[] => kbds(bound.find((c) => c.id === id)?.keys[0]);
 
 /** The palette's groups, in this order, without the empty ones; each command with its first shortcut. */
-export const PALETTE_GROUPS: Record<CommandGroup, string> = { page: "Cette page", go: "Aller à", console: "Console" };
+export const PALETTE_GROUPS: Record<CommandGroup, MessageKey> = { page: tk("shell.palette.groups.page"), go: tk("shell.palette.groups.go"), console: tk("shell.palette.groups.console") };
 export interface PaletteItem { id: string; label: string; icon?: string; kbds: string[] }
-export const paletteGroups = (bound: readonly BoundCommand[]): { id: CommandGroup; label: string; items: PaletteItem[] }[] =>
+export const paletteGroups = (bound: readonly BoundCommand[], { label }: Tongue = FRENCH): { id: CommandGroup; label: string; items: PaletteItem[] }[] =>
   (Object.keys(PALETTE_GROUPS) as CommandGroup[])
-    .map((g) => ({ id: g, label: PALETTE_GROUPS[g], items: bound.filter((c) => c.group === g).map((c) => ({ id: c.id, label: c.label, icon: c.icon, kbds: kbds(c.keys[0]) })) }))
+    .map((g) => ({ id: g, label: label(PALETTE_GROUPS[g]), items: bound.filter((c) => c.group === g).map((c) => ({ id: c.id, label: c.label, icon: c.icon, kbds: kbds(c.keys[0]) })) }))
     .filter((g) => g.items.length);
