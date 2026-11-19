@@ -594,6 +594,17 @@ question may follow an option of an earlier one (`after`): it is **asked** only 
 open, and an answer to it is refused (ADR 0025, D2 bis). French: *questionnaire*.
 _Avoid_: Form, survey, poll
 
+**Box** (of a DAG):
+The unit of a **DAG**, an artifact whose type's form is `dag` (`node` in the file and the code; ADR 0025, D2 ter): a small group of
+questions (6 at most; the questionnaire's format) with a `label`, the boxes it **needs** (`needs`, 3 asked at most, not checked) and a
+`context`. A DAG has 16 boxes at most. The Director **sends** a box whole, one at a time (a note alone is an answer): it is **done**,
+and the orchestrator, woken once, deposits the whole file again. A box's **print** is its questions' `(id, text, options, after)`,
+sorted by id: an answer counts only if given while the box had the same print, and a box whose print changes needs `reopen = true`
+(or `dropped = ["id"]`) on a done one. Its **state**, computed once by the core: `dashed` (no question; the console says "To clarify"),
+then `done`, then `blocked` (a need is not done), then `reopened` (sent already, not done any more), then `ready`. A done box stays done when a
+need is reopened: no cascade. French: *boîte*, *en pointillé*, *bloquée*, *prête*, *traitée*, *rouverte*, *envoi*, *besoin*.
+_Avoid_: Node (in prose), step, validated (said of a box: it is *done*)
+
 **Course**:
 A card's way through its board, read from its journal: by **column** (a big step), in the board's order, each with its states (small steps), and for each state the
 card's visits to it, the time spent there, and whether the card is there, was there, or never went; a column is as much as its states
