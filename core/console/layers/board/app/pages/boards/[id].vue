@@ -43,7 +43,7 @@ const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
 // Its recruits (the agents that hold its posts): the pills that follow its master in the header, all of them in the rail; each one whose
 // file lets the Director converse with it opens the same panel, SessionTalk, the agent's page draws too. The master's own panel is above.
-const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
+const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true);
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 const talkTo = (agent: string) => { if (agent === head.value) talk.open.value = true; else recruited.show(agent); };
@@ -97,8 +97,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #rail>
       <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
-                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" />
+      <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :added="recruited.added.value"
+                     :written="recruited.written.value" :warned="recruited.warned.value" :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value"
+                     @open="talkTo" @toggle="recruited.toggle" @recruit="recruited.recruit" @dismiss="recruited.dismiss" />
       <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>

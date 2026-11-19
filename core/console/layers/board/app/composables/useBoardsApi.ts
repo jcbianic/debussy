@@ -37,10 +37,12 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   masterTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
   /** The agents that hold a post of the board, its head first: their files are read, so it is read once, never polled. */
   recruits: (id: string) => gateway<BoardRecruit[]>(`${at(id)}/recruits`),
-  /** The agents the board could recruit, each with the posts of its function: read when the Director opens the list. */
+  /** The agents the board could recruit (declared by the instance, not of its team): read when the Director opens the list. */
   recruitable: (id: string) => gateway<BoardRecruitable[]>(`${at(id)}/recruitable`),
-  /** An agent added to a post of the board's file (`post` may be empty when only one fits): the board's file is edited. */
-  recruitInto: (id: string, agent: string, post: string) => gateway<BoardView>(`${at(id)}/recruits`, { method: "POST", body: { agent, post } }),
+  /** An agent recruited into the team (`[board] recruits` of its file), or with `post` to hold that post of the board. */
+  recruitInto: (id: string, agent: string, post = "") => gateway<BoardView>(`${at(id)}/recruits`, { method: "POST", body: post ? { agent, post } : { agent } }),
+  /** A recruit sent away from the team; a holder is refused (409) with the reason. */
+  dismiss: (id: string, agent: string) => gateway<BoardView>(`${at(id)}/recruits/${encodeURIComponent(agent)}`, { method: "DELETE" }),
   /** A recruit as the Agent brick reads it, with its conversations: read when its panel is opened. */
   recruit: (agent: string) => gateway<BoardRecruitAgent>(`/api/agents/${encodeURIComponent(agent)}`),
   /** A message from the Director to a recruit, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */

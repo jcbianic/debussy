@@ -245,6 +245,13 @@
 .board-recruits__option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 4px; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .board-recruits__option:hover:not(:disabled), .board-recruits__option:focus-visible { background: var(--sk-surface); }
 .board-recruits__option:disabled { cursor: progress; }
+.board-recruit__more { position: relative; flex: none; }
+.board-recruit__menu { position: absolute; z-index: 5; top: 28px; right: 0; display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: 4px; border: 1px solid var(--sk-line); border-radius: 8px; background: var(--sk-surface); }
+.board-recruit__menu > a, .board-recruit__menu > button { padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; }
+.board-recruit__menu > a:hover, .board-recruit__menu > button:hover:not(:disabled) { background: var(--sk-sunk); }
+.board-recruit__menu > button[data-danger] { color: var(--sk-bad); }
+.board-recruit__menu > button:disabled { color: var(--sk-ink3); cursor: not-allowed; }
+.board-recruits__written { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 .board-recruit[data-new] { background: var(--sk-sunk); }
 .board-recruit { display: flex; align-items: center; gap: 10px; }
 .board-recruit__face { position: relative; display: inline-flex; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }

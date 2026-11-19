@@ -95,6 +95,13 @@ export function boardRecruitPills(recruits: readonly BoardRecruit[], head: strin
 /** What a recruit's line says under its name: the posts it holds, or its department when it holds none (empty when it says neither). */
 export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): string => r.posts.join(", ") || r.department || "";
 
+/** Where a recruit's own page is (the Agent layer's, reached by its address: a layer calls no other's utils). */
+export const boardRecruitPage = (agent: string): string => `/organisation/${encodeURIComponent(agent)}`;
+
+/** Why a recruit cannot be sent away, or "" when it can: a holder is freed from the Configurer page, never from the team's list. */
+export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">): string =>
+  r.posts.length ? `${r.agent_name} tient le poste ${r.posts[0]} : il se libère depuis la page Configurer.` : "";
+
 /** Who the board's master is: the first holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.master?.agents[0]?.agent;
 

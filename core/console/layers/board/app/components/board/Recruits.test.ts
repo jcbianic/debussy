@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { nextTick } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
@@ -88,40 +89,70 @@ test("the header draws nothing for a master alone, and no +N when everything fit
   assert.equal((await mount(RecruitPills, { shown: [recruit("satie")], more: [] })).find("[data-test=board-recruit-more]"), null);
 });
 
-const option = (agent: string, posts: string[] = ["Board Master"]) => ({ agent, agent_name: agent.toUpperCase(), posts, has_face: false });
+const option = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false });
 
-test("the + beside the title asks to open the list, which shows each agent's name and the posts it could enter, and says so when none is left", async () => {
-  const { find, findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: false });
+test("the + beside the title asks to open the list of the agents to recruit into the team, and says so when none is left", async () => {
+  const { find, emitted } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: false });
   assert.equal(find("[data-test=board-recruit-pick]"), null);
   (find("[data-test=board-recruit-add]") as HTMLElement).click();
   assert.equal(emitted.toggle?.length, 1);
-  const open = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [option("farrenc"), option("chopin", ["A", "B"])] });
+  const open = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [option("farrenc"), option("chopin")] });
+  assert.match(open.find("[data-test=board-recruit-pick]")!.textContent!, /Recruter dans l'équipe/);
   const rows = open.findAll("[data-test=board-recruit-option]");
-  assert.match(rows[0]!.textContent!, /FARRENC\s*Board Master$/);
-  assert.match(rows[1]!.textContent!, /CHOPIN\s*A · B/);
-  assert.equal(findAll("[data-test=board-recruit-none]").length, 0);
+  assert.deepEqual(rows.map((r) => r.querySelector(".board-recruit__name")!.textContent), ["FARRENC", "CHOPIN"]);
   const none = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [] });
   assert.ok(none.find("[data-test=board-recruit-none]"));
 });
 
-test("choosing an agent emits it; for several posts a second step lists them, asks which, and goes back", async () => {
-  const many = option("chopin", ["Stage Master A", "Stage Master B"]);
-  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [many] });
+test("one click on an agent recruits it: no second step", async () => {
+  const farrenc = option("farrenc");
+  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [farrenc] });
   (findAll("[data-test=board-recruit-option]")[0] as HTMLElement).click();
-  assert.deepEqual(emitted.choose, [[many]]);
-  const second = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [many], step: many });
-  assert.equal(second.findAll("[data-test=board-recruit-option]").length, 0);
-  const posts = second.findAll("[data-test=board-recruit-post]");
-  assert.deepEqual(posts.map((p) => p.textContent!.trim()), ["Stage Master A", "Stage Master B"]);
-  (posts[1] as HTMLElement).click();
-  assert.deepEqual(second.emitted.recruit, [[many, "Stage Master B"]]);
-  (second.find("[data-test=board-recruit-back]") as HTMLElement).click();
-  assert.equal(second.emitted.back?.length, 1);
+  assert.deepEqual(emitted.recruit, [[farrenc]]);
+  assert.equal(findAll("[data-test=board-recruit-post]").length, 0);
 });
 
-test("a refusal is shown in the list, and the recruit just added is marked", async () => {
+test("a refusal is shown, and the recruit just added is marked", async () => {
   const { find } = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [option("a")], failure: "déjà recruté" });
   assert.equal(find("[data-test=board-recruit-failure]")!.textContent!.trim(), "déjà recruté");
   const marked = await mount(Recruits, { recruits: [recruit("ravel"), recruit("satie")], head: "ravel", added: "satie" });
   assert.equal(marked.findAll("[data-test=board-recruit]")[1]!.getAttribute("data-new"), "true");
+});
+
+test("each line's ⋯ menu offers its page and a dismissal that asks to be confirmed in the menu", async () => {
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("ravel"), recruit("farrenc", { posts: [], department: "Tech" })], head: "ravel" });
+  assert.equal(find("[data-test=board-recruit-menu]"), null);
+  (findAll("[data-test=board-recruit-more]")[1] as HTMLElement).click();
+  await nextTick();
+  assert.equal(find("[data-test=board-recruit-page]")!.getAttribute("href"), "/organisation/farrenc");
+  const dismiss = find("[data-test=board-recruit-dismiss]") as HTMLButtonElement;
+  assert.equal(dismiss.textContent!.trim(), "Renvoyer du board");
+  dismiss.click();
+  await nextTick();
+  assert.deepEqual(emitted.dismiss ?? [], []);   // not yet: it asks
+  assert.equal(dismiss.textContent!.trim(), "Confirmer le renvoi");
+  dismiss.click();
+  await nextTick();
+  assert.deepEqual(emitted.dismiss, [["farrenc"]]);
+  assert.equal(find("[data-test=board-recruit-menu]"), null);
+});
+
+test("a holder cannot be dismissed: the button is greyed and the reason is in the menu", async () => {
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("ravel", { posts: ["Board Master"] })], head: "ravel" });
+  (findAll("[data-test=board-recruit-more]")[0] as HTMLElement).click();
+  await nextTick();
+  const dismiss = find("[data-test=board-recruit-dismiss]") as HTMLButtonElement;
+  assert.equal(dismiss.disabled, true);
+  assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient le poste Board Master : il se libère depuis la page Configurer/);
+  dismiss.click();
+  assert.equal(emitted.dismiss, undefined);
+});
+
+test("after an edit one line says where it was written, and a first recruitment warns that the team bounds the delegations", async () => {
+  const quiet = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel" });
+  assert.equal(quiet.find("[data-test=board-recruit-written]"), null);
+  assert.equal(quiet.find("[data-test=board-recruit-bound]"), null);
+  const done = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", written: "boards/flux.toml", warned: true });
+  assert.equal(done.find("[data-test=board-recruit-written]")!.textContent!.trim(), "Écrit dans boards/flux.toml, pas encore commité.");
+  assert.equal(done.find("[data-test=board-recruit-bound]")!.textContent!.trim(), "L'équipe borne désormais les délégations.");
 });

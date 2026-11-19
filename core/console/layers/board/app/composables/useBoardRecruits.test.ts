@@ -84,43 +84,73 @@ test("a run that ended before the conversation was first read still has its trac
   await unmount();
 });
 
-const option = (agent: string, posts: string[]) => ({ agent, agent_name: agent.toUpperCase(), function: "stage-master", function_name: "Stage Master", posts, has_face: false });
+const option = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false });
+const view = { id: "flux", file: "boards/flux.toml", bounded: true };
 
-test("the + reads the agents the board could recruit; one that fits a single post is recruited at once and the recruits are read again", async () => {
+test("the + reads the agents the board could recruit; one click recruits into the team, no post, and the recruits are read again", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
-  gateway.on("GET /api/boards/flux/recruitable", [option("farrenc", ["Stage Master"])]);
-  gateway.on("POST /api/boards/flux/recruits", { id: "flux" });
+  gateway.on("GET /api/boards/flux/recruitable", [option("farrenc")]);
+  gateway.on("POST /api/boards/flux/recruits", view);
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   await result.ready;
   await result.toggle();
   assert.equal(result.adding.value, true);
   assert.deepEqual(result.options.value.map((o) => o.agent), ["farrenc"]);
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), recruit("farrenc")]);
-  await result.choose(result.options.value[0]!);
-  assert.deepEqual(gateway.to("POST /api/boards/flux/recruits")[0]!.body, { agent: "farrenc", post: "Stage Master" });
+  assert.equal(await result.recruit(result.options.value[0]!), true);
+  assert.deepEqual(gateway.to("POST /api/boards/flux/recruits")[0]!.body, { agent: "farrenc" });
   assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel", "farrenc"]);
   assert.equal(result.adding.value, false);
   assert.equal(result.added.value, "farrenc");
+  assert.equal(result.written.value, "boards/flux.toml");   // the brick's path, not built here
   await unmount();
 });
 
-test("an agent that fits several posts waits for the choice of one; a refusal is kept and nothing changes", async () => {
+test("the first recruitment on a board whose file has no team warns that the team bounds; one on a bounded board does not", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
-  gateway.on("GET /api/boards/flux/recruitable", [option("chopin", ["A", "B"])]);
+  gateway.on("GET /api/boards/flux/recruitable", [option("farrenc")]);
+  gateway.on("POST /api/boards/flux/recruits", { ...view, bounded: true });
+  const open = await mountComposable(() => useBoardRecruits("flux", "t1", false));
+  await open.result.ready;
+  await open.result.toggle();
+  await open.result.recruit(open.result.options.value[0]!);
+  assert.equal(open.result.warned.value, true);
+  await open.unmount();
+  const bounded = await mountComposable(() => useBoardRecruits("flux", "t1", true));
+  await bounded.result.ready;
+  await bounded.result.toggle();
+  await bounded.result.recruit(bounded.result.options.value[0]!);
+  assert.equal(bounded.result.warned.value, false);
+  await bounded.unmount();
+});
+
+test("a refused recruitment is kept and nothing changes; the + again closes the list", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
+  gateway.on("GET /api/boards/flux/recruitable", [option("chopin")]);
+  gateway.on("POST /api/boards/flux/recruits", () => { throw gateway.failure(409, "déjà recruté"); });
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   await result.ready;
   await result.toggle();
-  await result.choose(result.options.value[0]!);
-  assert.equal(result.step.value?.agent, "chopin");
-  assert.equal(gateway.to("POST /api/boards/flux/recruits").length, 0);
-  result.back();
-  assert.equal(result.step.value, null);
-  await result.choose(result.options.value[0]!);
-  gateway.on("POST /api/boards/flux/recruits", () => { throw gateway.failure(409, "déjà recruté"); });
-  assert.equal(await result.recruit(result.step.value!, "B"), false);
+  assert.equal(await result.recruit(result.options.value[0]!), false);
   assert.ok(result.recruiting.failure.value);
   assert.equal(result.adding.value, true);
-  await result.toggle();   // the + again closes it
+  assert.equal(result.written.value, "");
+  await result.toggle();
   assert.equal(result.adding.value, false);
+  await unmount();
+});
+
+test("dismissing deletes the recruit's route, reads the team again and says where it wrote; a holder's refusal is kept", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), recruit("farrenc")]);
+  gateway.on("DELETE /api/boards/flux/recruits/farrenc", view);
+  gateway.on("DELETE /api/boards/flux/recruits/ravel", () => { throw gateway.failure(409, "ravel tient le poste Board Master"); });
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  await result.ready;
+  assert.equal(await result.dismiss("ravel"), false);
+  assert.match(result.recruiting.failure.value, /tient le poste/);
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
+  assert.equal(await result.dismiss("farrenc"), true);
+  assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel"]);
+  assert.equal(result.written.value, "boards/flux.toml");
   await unmount();
 });

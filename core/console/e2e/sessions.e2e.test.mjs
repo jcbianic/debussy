@@ -3266,13 +3266,14 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   await page.keyboard.press("Escape");
 });
 
-test("the + of a board's recruits lists the agents it could recruit; one that fits two posts is asked which, then enters the file and the rail", async () => {
+test("the + of a board's recruits lists the agents it could recruit; one click puts one in the team (not in a post), the menu sends it away, a holder stays", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   for (const [id, name] of [["dukas", "DUKAS"], ["vivaldi", "VIVALDI"]]) {
     writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${name}"\n`);
   }
   const file = join(instance, "boards", "renfort.toml");
-  writeFileSync(file, '[board]\nname = "Renfort"\nmaster = false\n[[states]]\nid = "todo"\nmaster = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nmaster = "dukas"\n[[types]]\nid = "carte"\n');
+  const said = '[board]\nname = "Renfort"\nmaster = false\n[[states]]\nid = "todo"\nmaster = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nmaster = "dukas"\n[[types]]\nid = "carte"\n';
+  writeFileSync(file, said);
   for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/renfort`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
   await page.goto(`${BASE}/boards/renfort`);
   await hydrated();
@@ -3283,16 +3284,26 @@ test("the + of a board's recruits lists the agents it could recruit; one that fi
   const options = page.locator("[data-test=board-recruit-option]");
   await options.first().waitFor();
   assert.ok(!(await options.allInnerTexts()).some((t) => t.includes("DUKAS")));   // dukas holds a post already
-  await options.filter({ hasText: "VIVALDI" }).click();
-  const posts = page.locator("[data-test=board-recruit-post]");
-  assert.equal(await posts.count(), 2);   // two stage masters' posts: the second step asks which
-  await posts.nth(1).click();
+  await options.filter({ hasText: "VIVALDI" }).click();   // one click: no post to choose
   await page.locator("[data-test=board-recruit]", { hasText: "VIVALDI" }).waitFor();
   assert.equal(await rows.count(), before + 1);
   assert.equal(await page.locator("[data-test=board-recruit-pick]").count(), 0);
+  assert.match(await page.locator("[data-test=board-recruit-written]").innerText(), /Écrit dans boards\/renfort\.toml, pas encore commité\./);
+  assert.match(await page.locator("[data-test=board-recruit-bound]").innerText(), /borne désormais les délégations/);   // the file had no `recruits`
   const text = readFileSync(file, "utf8");
-  assert.match(text, /master = "dukas" {2}# le premier/);   // the other post and its comment are as they were
-  assert.match(text, /master = \["dukas", "vivaldi"\]/);
+  assert.equal(text, said.replace('master = false\n', 'master = false\nrecruits = ["vivaldi"]\n'));   // the posts and their comments are as they were
+  const vivaldi = rows.filter({ hasText: "VIVALDI" });
+  await vivaldi.locator("[data-test=board-recruit-more]").click();
+  await vivaldi.locator("[data-test=board-recruit-dismiss]").click();   // asks first
+  assert.equal(await rows.count(), before + 1);
+  await vivaldi.locator("[data-test=board-recruit-dismiss]").click();
+  await rows.filter({ hasText: "VIVALDI" }).waitFor({ state: "detached" });
+  assert.equal(await rows.count(), before);
+  assert.match(readFileSync(file, "utf8"), /recruits = \[\]/);
+  const holder = rows.filter({ hasText: "DUKAS" });
+  await holder.locator("[data-test=board-recruit-more]").click();
+  assert.equal(await holder.locator("[data-test=board-recruit-dismiss]").isDisabled(), true);   // a holder is freed from the Configurer page
+  assert.match(await holder.locator("[data-test=board-recruit-kept]").innerText(), /page Configurer/);
 });
 
 test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
