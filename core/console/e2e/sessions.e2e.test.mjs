@@ -3680,6 +3680,12 @@ test("a split is read on its board: its band above the columns, a halo with « k
   assert.equal(await page.locator("[data-test=board-column-scope] [data-test=board-state-scope] > [data-test=board-card]", { hasText: "Une carte ordinaire" }).count(), 1);   // under the halo
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Le modèle" }).count(), 1);   // never twice
   assert.equal(await page.locator("[data-test=split-fold], [data-test=split-flatten]").count(), 0);   // no fold, no flatten button (Q4)
+  // the halo leaves a tile its width: no card's fold button is cut by the column's edge
+  const edge = (await page.locator("[data-test=board-column-build]").boundingBox());
+  for (const b of await halo("build").locator("[data-test=board-card] .cardtile__fold").all()) {
+    const x = await b.boundingBox();
+    assert.ok(x.x + x.width <= edge.x + edge.width - 10, `the fold button stays inside the column: ${x.x + x.width} > ${edge.x + edge.width}`);
+  }
   await shot("decoupe-1-bureau");
   assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/boards\/decoupe\/cards\/\d+$/);   // linked to her page
   move(render, "done");   // a sub-card that ended is a card like any other, with no halo
