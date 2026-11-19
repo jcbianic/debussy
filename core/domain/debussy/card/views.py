@@ -456,6 +456,8 @@ class CardActivity(View):
     since: str = ""
     late: bool = False
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
+    waits_for: str = ""  # who it waits for (`director`, `orchestrator`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
+    waits_on: str = ""
     orchestrator: str = ""
     orchestrator_name: str = ""
     active: int = 0

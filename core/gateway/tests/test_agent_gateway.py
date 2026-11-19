@@ -145,7 +145,7 @@ def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignm
 
 def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\nconversation = true\n')
+    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\n')
     r = client.post("/agents/air/conversations", json={"text": "Crée un agent"})
     assert (r.status_code, r.json()["name"]) == (201, "talk-air")
     assert client.post("/agents/air/conversations", json={"text": "bis", "new": True}).json()["name"] == "talk-air.2"
@@ -217,6 +217,27 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).status_code == 404
     assert client.post("/skills/sources/remove", json={"source": str(tmp_path / "lib")}).status_code == 204
     assert client.get("/skills/sources").json() == []
+
+
+def test_an_agents_documents_are_listed_read_edited_by_the_director_and_asked_about(world, client):
+    repository = world.folder.parent
+    (repository / "agents").mkdir(exist_ok=True)
+    (repository / "agents" / "architect.toml").write_text('owns = ["instance:notes/"]\n')
+    (repository / "notes").mkdir()
+    (repository / "notes" / "a.md").write_text("Un arbitrage\n")
+    listing = client.get("/agents/architect/documents").json()
+    assert [d["path"] for d in listing["documents"]] == ["instance:notes/a.md"] and listing["owns"][0]["present"] is True
+    assert client.get("/agents/architect").json()["agent"]["owns"] == [{"path": "instance:notes", "mode": "shared"}]
+    one = client.get("/agents/architect/documents/read", params={"path": "instance:notes/a.md"}).json()
+    assert one["text"] == "Un arbitrage\n" and one["edits"] == []
+    edited = client.put("/agents/architect/documents", json={"path": "instance:notes/a.md", "text": "Revu\n"}).json()
+    assert edited["text"] == "Revu\n" and edited["edits"][0]["by"] == "director"
+    assert (repository / "notes" / "a.md").read_text() == "Revu\n"
+    r = client.post("/agents/architect/conversations", json={"text": "Pourquoi ?", "document": "instance:notes/a.md"})
+    assert r.status_code == 201
+    assert client.get("/agents/architect/documents/read", params={"path": "repo:docs/x.md"}).status_code == 404
+    assert client.get("/agents/architect/documents/read", params={"path": "instance:notes/a.txt"}).status_code == 422
+    assert client.post("/agents/architect/conversations", json={"text": "?", "document": "instance:other/x.md"}).status_code == 404
 
 
 def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_shown_on_its_page(world, instance_of):

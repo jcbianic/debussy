@@ -166,7 +166,7 @@ def activity_lines(a: CardActivity) -> list[str]:
     working = f"  {a.active} session(s) at work" if a.active else ""
     waiting = f"  in line, n° {a.turn}" if a.turn else ""
     lines = [
-        f"activity {a.word} since {a.since}"
+        (f"waiting for {a.waits_for} : {a.waits_on}   since {a.since}" if a.waits_for else f"activity {a.word} since {a.since}")
         + waiting
         + ("  late" if a.late else "")
         + ("  stalled" if a.stalled else "")

@@ -97,6 +97,7 @@ class CycleRules:
         now: str,
         spoke: str = "",
         opened: Sequence[int] = (),
+        session: str = "",
     ) -> d.Doing:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
@@ -118,8 +119,27 @@ class CycleRules:
             entered=entered,
             now=now,
         )
+        who, what = self._waits(doing.word, facts, awaited, asked, opened, session)
+        doing = replace(doing, waits_for=who, waits_on=what)
         watch = self._watch
         return replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now)) if watch else doing
+
+    def _waits(
+        self, word: str, facts: d.Facts, awaited: Sequence[DecisionView], asked: Sequence[WaitingView], opened: Sequence[int], session: str
+    ) -> tuple[str, str]:
+        """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
+        line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
+        name); its orchestrator, once it rests, for the artifacts it still owes its next state (`judge.Cycle.owed`)."""
+        lines = [w.id for w in asked if w.answerable]
+        if word == "asks":
+            return "director", f"réponse à la question {lines[0]}" if lines else f"réponse au questionnaire {opened[0]}"
+        if word == "awaits" and awaited:
+            return "director", awaited[0].label
+        if word == "queued":
+            return "queue", f"session {session}"
+        if word == "idle" and (owed := self._cycle.owed(facts)):
+            return "orchestrator", f"déposer {', '.join(f'« {x} »' for x in owed)}"
+        return "", ""
 
     @property
     def watched(self) -> bool:

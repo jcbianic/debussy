@@ -131,10 +131,31 @@ def test_the_tools_an_agent_expects_at_launch_are_those_it_names_less_those_it_n
 
 
 def test_an_agent_kept_reads_back_whole():
-    for a in (Agent("lead"), parse_agent("lead", FULL, "agents/lead.toml"), Agent("x", brief="Bonjour", conversation=True, skills=())):
+    owning = parse_agent("lead", {"owns": ["docs/a/", {"path": "instance:b", "mode": "strict"}]}, "x")
+    for a in (Agent("lead"), parse_agent("lead", FULL, "agents/lead.toml"), Agent("x", brief="Bonjour", skills=()), owning):
         assert Agent.from_kept(a.kept()) == a
 
 
 def test_an_agent_kept_by_an_earlier_version_reads_with_defaults_and_drops_the_keys_since_removed():
     old = json.dumps({"id": "lead", "model": "opus", "function": "orchestrator", "template": "lead", "persona": {"name": "Ravel"}})
     assert Agent.from_kept(old) == Agent("lead", model="opus", persona=Persona(name="Ravel"))
+
+
+def test_an_agent_keeps_paths_by_a_string_or_a_path_and_a_mode_the_repository_and_shared_unwritten():
+    a = parse_agent("architect", {"owns": ["docs/a/", "instance:notes", {"path": "repo:./b//c/", "mode": "strict"}]}, "x")
+    assert [(o.path, o.mode) for o in a.owns or ()] == [("repo:docs/a", "shared"), ("instance:notes", "shared"), ("repo:b/c", "strict")]
+
+
+def test_what_a_kept_path_cannot_be_is_refused():
+    for bad in (
+        "docs",
+        ["../x"],
+        ["/etc"],
+        ["wiki:x"],
+        [""],
+        ["repo:"],
+        [3],
+        [{"path": "x", "mode": "private"}],
+        [{"path": "x", "also": 1}],
+    ):
+        assert why({"owns": bad}).startswith("agents/lead.toml.owns")
