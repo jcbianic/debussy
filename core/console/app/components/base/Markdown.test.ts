@@ -38,25 +38,31 @@ test("without `outlined`, the headings carry no id and an internal link stays te
 test("with `outlined`, the headings carry their id, and an internal link leads to one, in place, keeping the query", async () => {
   reset();
   nuxt.route.query = { f: "2" };
-  const { find, findAll } = await mount(Markdown, { text: HEADINGS, outlined: true });
+  const { find, findAll, unmount } = await mount(Markdown, { text: HEADINGS, outlined: true });
   assert.deepEqual(findAll("h4").map((h) => [h.getAttribute("id"), h.getAttribute("tabindex")]), [["md-a", "-1"], ["md-b", "-1"]]);
   const a = find("p a");
   assert.deepEqual([a?.getAttribute("href"), a?.getAttribute("target"), a?.hasAttribute("data-replace")], ["?f=2#md-a", null, true]);
+  unmount();   // it would otherwise follow the next test's address
 });
 
-test("the section the address names is brought up once the text is there, and only once", async () => {
+test("the section the address names is brought up once the text is there, only once, and put back while the page settles", async () => {
   reset();
   const brought: Element[] = [];
-  const was = Element.prototype.scrollIntoView;
+  const was = { scroll: Element.prototype.scrollIntoView, resize: globalThis.ResizeObserver };
   Element.prototype.scrollIntoView = function (this: Element) { brought.push(this); };
+  let settle = () => {};
+  globalThis.ResizeObserver = class { constructor(notify: () => void) { settle = notify; } observe() { /* the test says when */ } disconnect() { /* nothing is kept */ } } as never;
   try {
     nuxt.route.hash = "#md-b";
-    const { set } = await mount(Markdown, { text: "…", outlined: true });
+    const { set, unmount } = await mount(Markdown, { text: "…", outlined: true });
     assert.equal(brought.length, 0);
     await set({ text: HEADINGS });
     assert.deepEqual(brought.map((el) => el.id), ["md-b"]);
     assert.equal(document.activeElement?.id, "md-b");
     await set({ text: HEADINGS });
     assert.equal(brought.length, 1);
-  } finally { Element.prototype.scrollIntoView = was; }
+    settle();   // the header shrank: the heading is back on its line
+    assert.deepEqual(brought.map((el) => el.id), ["md-b", "md-b"]);
+    unmount();
+  } finally { Element.prototype.scrollIntoView = was.scroll; globalThis.ResizeObserver = was.resize; }
 });

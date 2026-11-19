@@ -7,14 +7,22 @@ const props = defineProps<{ text: string; outlined?: boolean }>();
 const route = useRoute();
 const blocks = computed(() => parseMarkdown(props.text));
 provide("mdOutlined", toRef(props, "outlined"));
+let settling: ResizeObserver | undefined;
 function reach() {
+  settling?.disconnect();
   if (!props.outlined) return;
   const id = route.hash.slice(1);
   if (!id || !blocks.value.some((b) => b.kind === "heading" && b.id === id)) return;
   const heading = document.getElementById(id);
   heading?.scrollIntoView({ block: "start" });
   heading?.focus({ preventScroll: true });
+  // The page's header shrinks once the page is scrolled, and what is under it moves up: the heading is put back on its line while the page settles.
+  if (!heading || typeof ResizeObserver === "undefined") return;
+  settling = new ResizeObserver(() => heading.scrollIntoView({ block: "start", behavior: "instant" }));
+  settling.observe(document.documentElement);
+  setTimeout(() => settling?.disconnect(), 500);
 }
+onBeforeUnmount(() => settling?.disconnect());
 onMounted(reach);
 watch([() => route.hash, blocks], reach, { flush: "post" });
 </script>
