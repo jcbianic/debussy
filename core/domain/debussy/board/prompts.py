@@ -154,10 +154,10 @@ def _described(id: str, d: Definition) -> list[str]:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
         line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
         line += " (ses cartes s'affichent repliées)" if s.fold else ""
-        if s.master:
-            held = ", ".join(a for a, _ in s.master.agents)
+        if s.steward:
+            held = ", ".join(a for a, _ in s.steward.agents)
             line += f" (son stage steward, {held}, est prévenu de chaque carte qui y entre"
-            line += f", une fois qu'elle y est restée {s.master_after} min)" if s.master_after else ")"
+            line += f", une fois qu'elle y est restée {s.steward_after} min)" if s.steward_after else ")"
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:

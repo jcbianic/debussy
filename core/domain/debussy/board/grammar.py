@@ -288,8 +288,8 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
         posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.steward)] + [
             (_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)
         ]
-        posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.master) for i, s in enumerate(x.cards.states)]
-        posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.master)] if x.watch else []
+        posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.steward) for i, s in enumerate(x.cards.states)]
+        posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.steward)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
             _held(at, post, agents)
     return x
@@ -373,7 +373,7 @@ def _places(x: Definition) -> list[tuple[str, int, str]]:
     found += [
         ("[[states]]", i, _said(f"states[{i}]", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])
         for i, s in enumerate(x.cards.states)
-        if s.master
+        if s.steward
     ]
     found += [("[[types]]", i, _key_at(i, old).rsplit(".", 1)[1]) for i, t in enumerate(x.cards.types) if t.handler]
     return [*found, ("[watch]", 0, _said("watch", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.watch else found
@@ -764,7 +764,7 @@ class _Reader:
                 "demandable",
             },
         )
-        steward = self.former_key(s, at, STEWARD, FORMER_MASTER)
+        key = self.former_key(s, at, STEWARD, FORMER_MASTER)
         delay = self.former_key(s, at, STEWARD_AFTER, FORMER_MASTER_AFTER)
         id = s["id"]
         sources = None
@@ -777,12 +777,12 @@ class _Reader:
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une carte y finit : "success" ou "failure", pas {end!r}')
-        master = self.post(s[steward], f"{at}.{steward}", STAGE_STEWARD) if steward in s else None
+        steward = self.post(s[key], f"{at}.{key}", STAGE_STEWARD) if key in s else None
         after = self.minutes(s[delay], f"{at}.{delay}") if delay in s else 0
-        if after and not master:
+        if after and not steward:
             raise self.bad(f"{at}.{delay}", "un délai n'a de sens qu'avec un stage steward : ajoutez steward = \"<agent>\"")
         return State(
-            id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master, after, demandable
+            id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), steward, after, demandable
         )
 
     def demandable(self, value: Any, at: str) -> tuple[str, ...]:
@@ -907,17 +907,17 @@ class _Reader:
         """The board's watch (ADR 0046): its task stewards' post and its threshold, both required, and its pool."""
         w = self.table(value, "watch")
         self.keys(w, "watch", {STEWARD, FORMER_MASTER, "pool", "stalled"})
-        steward = self.former_key(w, "watch", STEWARD, FORMER_MASTER)
-        if steward not in w:
-            raise self.bad(f"watch.{steward}", NAME_AN_AGENT.format(key=STEWARD) + ", dans [watch]")
-        master = self.post(w[steward], f"watch.{steward}", TASK_STEWARD)
+        key = self.former_key(w, "watch", STEWARD, FORMER_MASTER)
+        if key not in w:
+            raise self.bad(f"watch.{key}", NAME_AN_AGENT.format(key=STEWARD) + ", dans [watch]")
+        steward = self.post(w[key], f"watch.{key}", TASK_STEWARD)
         if "stalled" not in w:
             raise self.bad("watch.stalled", 'depuis combien de temps une carte arrêtée est signalée : stalled = "30m" (de 1m à 7d)')
         stalled = self.minutes(w["stalled"], "watch.stalled")
         pool = w.get("pool", WATCH_POOL)
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
             raise self.bad("watch.pool", f"le nombre de cartes d'un task steward, un entier de 1 à {POOL_MAX}, pas {pool!r}")
-        return Watch(master, stalled, pool)
+        return Watch(steward, stalled, pool)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
         raw = self.tables(value, "test")

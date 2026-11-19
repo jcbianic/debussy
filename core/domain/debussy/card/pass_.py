@@ -251,7 +251,7 @@ class Pass:
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def stage(self, board: str, caller: Caller, archivable: int) -> int:
-        """Each card that entered a state naming a stage master is told to it once per entry (the master is an agent the board owns,
+        """Each card that entered a state naming a stage steward is told to it once per entry (the steward is an agent the board owns,
         born on the first, in the board's workdir), and a final state that names none has the instance's archivist (ADR 0056), told at
         most `archivable` cards; how many it was told. A message, never a barrier."""
         try:
@@ -286,7 +286,7 @@ class Pass:
     def _told(self, s: Summons, caller: Caller) -> bool:
         if s.wake is not None:
             return s.wake(s.text, caller)
-        m = s.master
+        m = s.steward
         return self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller) if m else bool(self.tell_handler(s.card, s.text, caller)[0])
 
     def _proved(self, card: int, proof: Proof) -> None:
@@ -303,7 +303,7 @@ class Pass:
         self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
 
     def watch(self, board: str, caller: Caller) -> None:
-        """Each card stalled (ADR 0046) is told to a task master of the board, once per stop. A card finished or archived frees its
+        """Each card stalled (ADR 0046) is told to a task steward of the board, once per stop. A card finished or archived frees its
         place. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
             rules, cycles = self._boards.rules(board), self._cycle_for(board)

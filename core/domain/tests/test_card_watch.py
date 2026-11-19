@@ -1,4 +1,4 @@
-"""A board's watch (ADR 0046, D3, D4): the pass tells the task masters, once per stop, of each card stalled; each keeps `pool` cards
+"""A board's watch (ADR 0046, D3, D4): the pass tells the task stewards, once per stop, of each card stalled; each keeps `pool` cards
 at most, a new one is born when all are full, a card finished or archived frees its place. A message, never a barrier; one the pause
 refused is told by a later pass. Through the interface, on an in-memory ledger."""
 
@@ -17,7 +17,7 @@ id = "idea"
 handler = "card-handler"
 
 [watch]
-master = "gardien"
+steward = "gardien"
 stalled = "1m"
 pool = 5
 
@@ -34,7 +34,7 @@ HANDLER = Caller("session", "id-0001")
 
 @pytest.fixture
 def watched(tmp_path):
-    w = World(cap=40, folder=tmp_path / "boards")  # room for the handlers and the task masters
+    w = World(cap=40, folder=tmp_path / "boards")  # room for the handlers and the task stewards
     w.define("veille", WATCHED)
     return w
 
@@ -58,8 +58,8 @@ def tick(w, minutes):
         w.clock()
 
 
-def masters(w):
-    """Each task master born, by name, with the cards it was told, in order."""
+def stewards(w):
+    """Each task steward born, by name, with the cards it was told, in order."""
     found = {}
     for a in w.assignments.list(owner="board:veille").assignments:
         if a.role == "gardien" and a.current is not None:  # one the pause refused has no session yet
@@ -69,10 +69,10 @@ def masters(w):
     return found
 
 
-def test_seven_stalled_cards_with_a_pool_of_five_are_kept_by_two_task_masters(watched):
+def test_seven_stalled_cards_with_a_pool_of_five_are_kept_by_two_task_stewards(watched):
     cards = stall(watched, 7)
     watched.cards.sweep()
-    kept = masters(watched)
+    kept = stewards(watched)
     assert {name: len(told) for name, told in kept.items()} == {"task-veille-1": 5, "task-veille-2": 2}
     assert sorted(c for told in kept.values() for c in told) == sorted(int(c) for c in cards)
     (first, *_) = watched.assignments.list(owner="board:veille").assignments
@@ -88,20 +88,20 @@ def test_the_message_names_the_card_since_when_and_where_to_read_it_not_what_to_
     assert f"La carte {c} « Carte 0 » est arrêtée depuis {since} (il y a 1 min), sans explication" in said
     assert (
         f"debussy card show --id {c}" in said and "relaunch" not in said and "dire pourquoi" not in said
-    )  # the task master's template says
+    )  # the task steward's template says
     assert "Tu gardes au plus" in watched.agent.launches[-1][0].prompt  # its opening: the data of its post
 
 
 def test_the_pass_replayed_tells_nothing_twice(watched):
     stall(watched, 3)
     watched.cards.sweep()
-    before = masters(watched)
+    before = stewards(watched)
     watched.cards.sweep()
     watched.cards.sweep()
-    assert masters(watched) == before
+    assert stewards(watched) == before
 
 
-def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_master(watched):
+def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_steward(watched):
     (c,) = stall(watched)
     watched.cards.sweep()
     watched.cards.relaunch(c)
@@ -109,25 +109,25 @@ def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_mast
     watched.sessions.sweep()
     tick(watched, 1)
     watched.cards.sweep()
-    assert masters(watched) == {"task-veille-1": [int(c), int(c)]}
+    assert stewards(watched) == {"task-veille-1": [int(c), int(c)]}
 
 
 def test_a_card_that_said_why_is_not_told(watched):
     (c,) = stall(watched)
     watched.cards.progress(c, "J'attends la CI.", HANDLER)
     watched.cards.sweep()
-    assert masters(watched) == {}
+    assert stewards(watched) == {}
 
 
-def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_task_master(watched):
+def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_task_steward(watched):
     cards = stall(watched, 5)
     watched.cards.sweep()
     watched.cards.set_state(cards[0], "done")  # its place is free
     watched.cards.sweep()
     (late,) = stall(watched)
     watched.cards.sweep()
-    kept = masters(watched)
-    assert list(kept) == ["task-veille-1"] and kept["task-veille-1"][-1] == int(late)  # no second task master
+    kept = stewards(watched)
+    assert list(kept) == ["task-veille-1"] and kept["task-veille-1"][-1] == int(late)  # no second task steward
 
 
 def test_a_card_archived_frees_its_place_too(watched):
@@ -137,22 +137,22 @@ def test_a_card_archived_frees_its_place_too(watched):
     watched.cards.sweep()
     (late,) = stall(watched)
     watched.cards.sweep()
-    assert list(masters(watched)) == ["task-veille-1"]
-    assert masters(watched)["task-veille-1"][-1] == int(late)
+    assert list(stewards(watched)) == ["task-veille-1"]
+    assert stewards(watched)["task-veille-1"][-1] == int(late)
 
 
 def test_a_message_the_pause_refused_is_told_by_a_later_pass(watched):
     (c,) = stall(watched)
     watched.paused = True
     watched.cards.sweep()
-    assert masters(watched) == {}
+    assert stewards(watched) == {}
     watched.paused = False
     watched.cards.sweep()
-    assert masters(watched) == {"task-veille-1": [int(c)]}
+    assert stewards(watched) == {"task-veille-1": [int(c)]}
 
 
 def test_a_board_without_a_watch_tells_no_one(watched):
-    watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\npool = 5\n', ""))
+    watched.define("libre", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\npool = 5\n', ""))
     c = watched.cards.create(NewCard(title="Libre", board="libre")).id
     watched.agent.finish(watched.sessions.get(watched.cards.get(str(c)).handler.name).runs[-1].id)
     watched.sessions.sweep()
@@ -171,4 +171,4 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
         w.cards.create(NewCard(title=f"Pleine {i}", board="veille", type="plain"))
     (second,) = stall(w)
     w.cards.sweep()
-    assert masters(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}
+    assert stewards(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}

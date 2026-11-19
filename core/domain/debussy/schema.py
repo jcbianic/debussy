@@ -74,7 +74,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
     board.SCHEMA_V7,  # 26. board_state_pause: a state paused, since when, this machine's
     account.SCHEMA_V3,  # 27. quota_probe: the probe's last reading and how it went, once in <runtime>/quota.json
-    card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage master of the state it entered, once per entry
+    card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage steward of the state it entered, once per entry
     board.SCHEMA_V8,  # 29. board_issue_groups.status: the status on a GitHub Project an arming dialog first shows
     card.SCHEMA_V10,  # 30. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
     _LANES_V1,  # 31. lanes, lane_journal
@@ -89,7 +89,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
     agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
     board.SCHEMA_V9,  # 42. board_pause: a board paused, since when, this machine's
-    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
+    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task steward that keeps a stalled card, and the stop it was last told of (ADR 0046)
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
     _LANES_V4,  # 46. lanes.seen: the last state of a lane settled toward the handler of the lane it lands in
@@ -115,7 +115,7 @@ MIGRATIONS: tuple[str, ...] = (
     LANES_DROPPED,  # 66. lanes, lane_journal, lane_cards dropped: the lanes are gone
     session.SCHEMA_V12,  # 67. messages.lead: how much of a body is the instructions its start put before the text
     card.SCHEMA_V17,  # 68. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0069)
-    board.SCHEMA_V15,  # 69. the masters are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0070)
+    board.SCHEMA_V15,  # 69. the stewards are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0070)
 )
 
 

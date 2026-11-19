@@ -473,7 +473,7 @@ class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
     it has a face to fetch (`Assignments.face`), its newest session on the
     card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
-    agent whose session wrote on the card, a master or an archivist among them)."""
+    agent whose session wrote on the card, a steward or an archivist among them)."""
 
     id: str
     name: str
@@ -500,7 +500,7 @@ class CardDetail(View):
     handler: SessionView | None = None
     type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
     outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
-    stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
+    stray: bool = False  # off its type's path (or its type no longer declared): its board's steward puts it back
     retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
     writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal on his own (not an answer: `waiting`)
     artifacts: list[ArtifactView] = []
@@ -568,7 +568,7 @@ class CardDiff(View):
 
 class SessionHome(View):
     """Where a session belongs (`Cards.home`): the card whose work it is part of, and that card's board (`card` 0 and an empty
-    title: none, the board's master is the board's own, so only the board), or nothing at all: a session of no card or board."""
+    title: none, the board's steward is the board's own, so only the board), or nothing at all: a session of no card or board."""
 
     card: int = 0
     card_title: str = ""
@@ -925,7 +925,7 @@ class CostPhase(View):
 
 class CardCost(View):
     """What a card cost (USD) and how it splits, three ways that each add up to `total_usd` (the handler and the delegations below it,
-    the sessions given to the card by hand: the masters of its board are not imputed to it): by who worked (`parts`: one line per
+    the sessions given to the card by hand: the stewards of its board are not imputed to it): by who worked (`parts`: one line per
     agent, delegations to each agent delegated to apart), by model (`models`, and `families` of them), and by phase of its timeline."""
 
     card: int

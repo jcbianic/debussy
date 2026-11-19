@@ -208,7 +208,7 @@ def test_progress_and_relaunch(world, cli):
 
 
 def test_a_card_stalled_says_so(world, cli):
-    watch = '[watch]\nmaster = "gardien"\nstalled = "10m"\n'
+    watch = '[watch]\nsteward = "gardien"\nstalled = "10m"\n'
     world.define("auto", AUTO + watch)
     cli("card", "create", "--title", "T", "--board", "auto")
     world.at = "2026-11-08T10:00:00Z"

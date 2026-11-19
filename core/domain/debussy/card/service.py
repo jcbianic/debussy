@@ -65,8 +65,8 @@ active definition, read once a verb, which the composition root hands Card: ADR 
 first state and enters another only when its board admits it (`cycles.cards.admit`: a state it declares, from where the card is, what
 it takes to enter holding on what the card gathered from its journal, its deposits and its decisions); the moves a card is shown are its
 board's judgement of each state (`cycles.cards.moves`), the same rule; its activity is weighed by its board's cycle
-(`cycles.cards.doing`: its end states, how the board weighs it). What the board's posts give (a handler, a stage master, a task
-master) and its routines are its own (`Boards.rules`). A board's capacity is how many of its
+(`cycles.cards.doing`: its end states, how the board weighs it). What the board's posts give (a handler, a stage steward, a task
+steward) and its routines are its own (`Boards.rules`). A board's capacity is how many of its
 cards work at once: a card whose handler works (a run, a gate, a sub-session, a message to read) holds a place; one whose handler rests holds none; a card born when the board is
 full is written whole but its handler waits, in the order of the cards' numbers, for the pass to start it (`Turns`); a board paused waits all of them (ADR 0048). Its
 handler works where its board says (`Boards.workdir`). The core moves no card of itself: its handler does (ADR 0021). Every
@@ -1012,7 +1012,7 @@ class Cards:
         """A board's cards not archived (the 500 newest; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
-        are `strays`, which the board's master puts back. Its board's cycles are asked once (`cycle_for`), from
+        are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
         the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them)."""
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity, halted = self._boards.capacity(board), self._boards.paused(board)
@@ -1285,7 +1285,7 @@ class Cards:
         if board:
             try:
                 name = self._boards.get(board).board.name
-            except DomainError:  # a board not registered (yet): its master's session belongs to nothing shown
+            except DomainError:  # a board not registered (yet): its steward's session belongs to nothing shown
                 board = ""
         return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
 
@@ -1309,7 +1309,7 @@ class Cards:
 
     def cost(self, key: str) -> CardCost:
         """What the card cost and how it splits (`CardCost`): by who worked (its handler, the delegations below it one line per
-        agent delegated to, the sessions given it by hand; the masters of its board and states are not imputed to it), by model (what a
+        agent delegated to, the sessions given it by hand; the stewards of its board and states are not imputed to it), by model (what a
         run says each model served, else the model asked for, estimated; and by family), and by phase of its timeline (read there, not
         computed again). Each adds up to the total. From the ledger alone: no file, no process."""
         with self._lock:
@@ -1384,7 +1384,7 @@ class Cards:
 
     def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
         """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations
-        below them) and those whose session wrote a line of its journal (a master, an archivist). A session of no agent is none."""
+        below them) and those whose session wrote a line of its journal (a steward, an archivist). A session of no agent is none."""
         seen = {s.id: s for s in self._reach(card).sessions}
         for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
             try:

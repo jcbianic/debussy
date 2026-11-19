@@ -120,9 +120,9 @@ class Definition:
     def posts(self) -> list[tuple[str, Post]]:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
         found = [("Board Steward", self.steward)] if self.steward else []
-        found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
+        found += [(stage_post(s.label), s.steward) for s in self.cards.states if s.steward]
         found += [(self.cards.post(t), t.handler) for t in self.cards.types if t.handler]
-        found += [("Task Steward", self.watch.master)] if self.watch else []
+        found += [("Task Steward", self.watch.steward)] if self.watch else []
         return found
 
 

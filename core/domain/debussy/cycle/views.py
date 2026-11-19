@@ -53,7 +53,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
-            master=PostView.of(s.master) if s.master else None,
+            master=PostView.of(s.steward) if s.steward else None,
             demandable=list(s.demandable),
         )
 

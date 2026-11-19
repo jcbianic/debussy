@@ -47,7 +47,7 @@ def test_a_board_declares_its_watch_and_a_board_without_watches_nothing():
 
 def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
     w = parse('[watch]\nsteward = { agents = "gardien", threshold = 60 }\nstalled = "2h"\n').watch
-    assert w is not None and (w.pool, w.stalled, w.master.threshold) == (c.WATCH_POOL, 120, 60)
+    assert w is not None and (w.pool, w.stalled, w.steward.threshold) == (c.WATCH_POOL, 120, 60)
 
 
 @pytest.mark.parametrize(

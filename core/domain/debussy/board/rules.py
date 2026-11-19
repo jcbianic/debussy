@@ -53,7 +53,7 @@ class Posts:
         s = next((s for s in self._cycle.states if s.id == state), None)
         if s is None:
             return None
-        if s.master is None:
+        if s.steward is None:
             if not (self._archive and s.end):
                 return None
             return Posting(
@@ -63,12 +63,12 @@ class Posts:
                 archiving=True,
                 pruning=self._archive.prune,
             )
-        brief, role = _told(s.master, prompts.stage(self._board, self._x, state)), s.master.draw(self._chance)
+        brief, role = _told(s.steward, prompts.stage(self._board, self._x, state)), s.steward.draw(self._chance)
         return Posting(
             role=role,
             brief=brief,
-            after=s.master_after,
-            threshold=s.master.threshold,
+            after=s.steward_after,
+            threshold=s.steward.threshold,
         )
 
     def watch(self) -> Posting | None:
@@ -77,11 +77,11 @@ class Posts:
         w = self._x.watch
         if w is None:
             return None
-        role = w.master.draw(self._chance)
+        role = w.steward.draw(self._chance)
         return Posting(
             role=role,
-            brief=_told(w.master, prompts.task_steward(self._board, self._x, w.pool)),
-            threshold=w.master.threshold,
+            brief=_told(w.steward, prompts.task_steward(self._board, self._x, w.pool)),
+            threshold=w.steward.threshold,
             pool=w.pool,
             stalled=w.stalled,
         )

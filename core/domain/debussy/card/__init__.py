@@ -32,7 +32,7 @@ another brick, an extension):
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
-    cards.home("card-12")                          # where a session belongs: its card and board, or its board (a master), or nothing
+    cards.home("card-12")                          # where a session belongs: its card and board, or its board (a steward), or nothing
     cards.write("12", Write(kind="answer", text="…", to=9), caller)    # a kind that answers another names the line it answers
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)

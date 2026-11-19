@@ -1,4 +1,4 @@
-"""A state's stage master (ADR 0040): the agent a board's state names by its role, owned by the board, told each card that enters the
+"""A state's stage steward (ADR 0040): the agent a board's state names by its role, owned by the board, told each card that enters the
 state. A message, never a barrier; one the pause refused is told by the engine's pass, once. Through the interface, on an in-memory ledger."""
 
 import pytest
@@ -19,7 +19,7 @@ id = "build"
 
 [[states]]
 id = "staging"
-master = "promoter"
+steward = "promoter"
 
 [[states]]
 id = "prod"
@@ -46,7 +46,7 @@ def said(w):
     return [m.body for m in w.sessions.get(promoter(w)[0].current.id).messages]
 
 
-def test_a_card_entering_the_state_births_its_master_and_tells_it_the_card(tempo):
+def test_a_card_entering_the_state_births_its_steward_and_tells_it_the_card(tempo):
     c = new(tempo)
     assert promoter(tempo) == []  # the state is not entered yet
     tempo.cards.set_state(str(c), "staging")
@@ -55,7 +55,7 @@ def test_a_card_entering_the_state_births_its_master_and_tells_it_the_card(tempo
     assert f"carte {c}" in said(tempo)[-1] and "build" in said(tempo)[-1]
 
 
-def test_the_next_card_wakes_the_same_master_and_names_the_cards_already_there(tempo):
+def test_the_next_card_wakes_the_same_steward_and_names_the_cards_already_there(tempo):
     a, b = new(tempo), new(tempo)
     tempo.cards.set_state(str(a), "staging")
     tempo.cards.set_state(str(b), "staging")
@@ -63,20 +63,20 @@ def test_the_next_card_wakes_the_same_master_and_names_the_cards_already_there(t
     assert f"carte {b}" in said(tempo)[-1] and f"{a}" in said(tempo)[-1]
 
 
-def test_a_post_of_two_draws_the_master_once_born_and_the_next_cards_wake_it_whatever_is_drawn(tempo):
-    two = TEMPO.replace('master = "promoter"', "master = { promoter = 1, releaser = 1 }") + ""
+def test_a_post_of_two_draws_the_steward_once_born_and_the_next_cards_wake_it_whatever_is_drawn(tempo):
+    two = TEMPO.replace('steward = "promoter"', "steward = { promoter = 1, releaser = 1 }") + ""
     tempo.define("tempo", two)
     a, b = new(tempo), new(tempo)
     tempo.chance = lambda ids, weights: "releaser"
     tempo.cards.set_state(str(a), "staging")
     tempo.chance = lambda ids, weights: "promoter"
     tempo.cards.set_state(str(b), "staging")  # promoter is drawn, the releaser already holds the relief: it is told
-    (master,) = tempo.assignments.list(owner="board:tempo").assignments
-    assert (master.name, master.role) == ("stage-tempo-staging", "releaser")
-    assert f"carte {b}" in tempo.sessions.get(master.current.id).messages[-1].body
+    (steward,) = tempo.assignments.list(owner="board:tempo").assignments
+    assert (steward.name, steward.role) == ("stage-tempo-staging", "releaser")
+    assert f"carte {b}" in tempo.sessions.get(steward.current.id).messages[-1].body
 
 
-def test_a_state_without_a_master_tells_no_one(tempo):
+def test_a_state_without_a_steward_tells_no_one(tempo):
     c = new(tempo)
     tempo.cards.set_state(str(c), "prod")
     assert promoter(tempo) == []
@@ -108,11 +108,11 @@ def test_a_card_that_comes_back_to_the_state_is_told_again(tempo):
 
 def test_a_board_whose_state_names_an_undeclared_role_does_not_read(world):
     with pytest.raises(DomainError) as e:
-        world.boards.check(TEMPO.replace('master = "promoter"', 'master = "inconnu"'))
-    assert "states[1].master" in e.value.why
+        world.boards.check(TEMPO.replace('steward = "promoter"', 'steward = "inconnu"'))
+    assert "states[1].steward" in e.value.why
 
 
-ARCHIVIST = TEMPO.replace('master = "promoter"', 'master = "promoter"\nmaster_after = "7d"')
+ARCHIVIST = TEMPO.replace('steward = "promoter"', 'steward = "promoter"\nsteward_after = "7d"')
 DAY = "2026-11-{:02d}T10:00:00Z"
 
 
@@ -122,7 +122,7 @@ def slow(world):
     return world
 
 
-def test_a_master_with_a_delay_is_told_a_card_only_once_it_has_stayed_that_long(slow):
+def test_a_steward_with_a_delay_is_told_a_card_only_once_it_has_stayed_that_long(slow):
     c = new(slow)
     slow.at = DAY.format(1)
     slow.cards.set_state(str(c), "staging")
@@ -150,18 +150,18 @@ def test_a_card_that_leaves_and_comes_back_starts_its_delay_again(slow):
     assert promoter(slow) == []
 
 
-def test_a_delay_without_a_master_or_out_of_range_does_not_read(world):
+def test_a_delay_without_a_steward_or_out_of_range_does_not_read(world):
     for text, why in (
-        (TEMPO.replace('master = "promoter"', 'master_after = "7d"'), "states[1].master_after"),
-        (ARCHIVIST.replace('"7d"', '"8d"'), "states[1].master_after"),
-        (ARCHIVIST.replace('"7d"', "7"), "states[1].master_after"),
+        (TEMPO.replace('steward = "promoter"', 'steward_after = "7d"'), "states[1].steward_after"),
+        (ARCHIVIST.replace('"7d"', '"8d"'), "states[1].steward_after"),
+        (ARCHIVIST.replace('"7d"', "7"), "states[1].steward_after"),
     ):
         with pytest.raises(DomainError) as e:
             world.boards.check(text)
         assert why in e.value.why
 
 
-def test_a_stage_master_past_its_threshold_is_relieved_by_the_pass_and_the_next_card_goes_to_its_relief(tempo):
+def test_a_stage_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_card_goes_to_its_relief(tempo):
     a, b = new(tempo), new(tempo)
     tempo.cards.set_state(str(a), "staging")
     (first,) = promoter(tempo)
@@ -170,7 +170,7 @@ def test_a_stage_master_past_its_threshold_is_relieved_by_the_pass_and_the_next_
     tempo.agent.finish(run, result="La PR de promotion est ouverte.")
     tempo.sessions.sweep()
     tempo.cards.set_state(str(b), "staging")  # told while it is full: held for its relief
-    assert len(tempo.agent.launches) == 1  # the first stage master's run, nothing more: the second card waits for its relief
+    assert len(tempo.agent.launches) == 1  # the first stage steward's run, nothing more: the second card waits for its relief
     tempo.debussy.sweep()
 
     found = tempo.assignments.list(owner="board:tempo", archived=None).assignments
