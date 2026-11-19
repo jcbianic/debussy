@@ -8,7 +8,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "" },
   board_name: "",
   board_icon: "",
-  activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" },
+  activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "" },
   journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "",
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
@@ -80,7 +80,7 @@ test("the kinds the Director may write are offered, and a line is written from t
   assert.deepEqual(emitted.write, [[]]);
   await set({ detail: { ...detail(null, "flux"), writable: [kinds[0]!] } });
   assert.equal(find("[data-test=card-line-kind]"), null); // one kind: no choice, its label on the button
-  assert.match(find(".card-line, [data-test=card-line]")!.closest("form")!.textContent!, /Écrire : Réponse/);
+  assert.equal(find(".card-line, [data-test=card-line]")!.closest("form")!.querySelector("button[type=submit]")!.getAttribute("aria-label"), "Écrire : Réponse");
 });
 
 test("on a board, the rail says the card's type and where it stands, and offers the types its board admits", async () => {

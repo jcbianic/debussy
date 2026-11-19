@@ -24,7 +24,7 @@ defineEmits<{ open: [name: string | null]; close: []; ask: [] }>();
           <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-message-square" label="Discuter" :data-test="`extension-${e.name}-talk`" @click="$emit('open', e.name)" />
         </div>
         <div v-if="talking === e.name" class="instance-extension__ask">
-          <BaseComposer v-model="draft" :busy="busy" :failure="failure" :rows="2" icon="i-lucide-message-square-plus" label="Ouvrir la conversation" optional
+          <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Ouvrir la conversation" optional
                         placeholder="Que voulez-vous en faire ? (facultatif)" :aria-label="`Ce que vous voulez dire à l'agent de l'extension ${e.name}`" data-test="extension-ask" @submit="$emit('ask')" />
           <div class="instance-extension__sugg">
             <UButton v-for="s in extensionSuggestions(e)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />
@@ -36,7 +36,7 @@ defineEmits<{ open: [name: string | null]; close: []; ask: [] }>();
     <div class="instance-extension instance-extension--general" :data-current="talking === null || undefined" data-test="extensions-general">
       <UButton v-if="talking !== null" color="neutral" variant="outline" icon="i-lucide-plus" label="Discuter des extensions (installer, comparer, dépanner…)" data-test="extensions-general-talk" @click="$emit('open', null)" />
       <div v-else class="instance-extension__ask">
-        <BaseComposer v-model="draft" :busy="busy" :failure="failure" :rows="2" icon="i-lucide-message-square-plus" label="Ouvrir la conversation" optional
+        <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Ouvrir la conversation" optional
                       placeholder="De quoi voulez-vous parler ? (facultatif)" aria-label="Ce que vous voulez dire à l'agent des extensions" data-test="extension-ask" @submit="$emit('ask')" />
         <div class="instance-extension__sugg">
           <UButton v-for="s in extensionSuggestions(null)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />
