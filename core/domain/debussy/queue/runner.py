@@ -5,8 +5,9 @@
 last, `<jobs>/<job>.rc` (its return code). Every `every` seconds the supervisor weighs the job's tree: the command's descendants (by parent),
 its process group, and every process it has seen (a pid and its start time) even once handed to init, by the sum of their RSS read with `ps`;
 past the job's `mem_mib` it SIGKILLs the whole tree (a failed read kills nothing) and writes 137. A process that was never seen and left the
-group escapes it: this is a line, not a sandbox. `stop` sends SIGTERM to the group, then SIGKILL after `grace` seconds if any member is left, and
-checks that the group is gone (a zombie of ours is reaped first). The job runs in the environment it was asked in (its caller's), else the sweeping process's, plus DEBUSSY_JOB_ID."""
+group escapes it: this is a line, not a sandbox; one that left it is stopped with the job once the supervisor has seen it. `stop` sends SIGTERM to
+the group; the supervisor, told by it, stops the tree it knows (SIGTERM, `grace` seconds, SIGKILL), and `stop` waits up to `grace` + 2 seconds for the group
+to be gone (a zombie of ours is reaped first). Only if it is not (a supervisor dead or stuck) does `stop` SIGKILL the group itself. The job runs in the environment it was asked in (its caller's), else the sweeping process's, plus DEBUSSY_JOB_ID."""
 
 from __future__ import annotations
 
@@ -75,6 +76,7 @@ class Local:
             "mem": str(self._jobs / f"{job}.mem"),
             "mem_mib": mem_mib,
             "every": self._every,
+            "grace": self._grace,
         }
         proc = subprocess.Popen(
             [sys.executable, str(SUPERVISOR), json.dumps(cfg)],
@@ -120,7 +122,7 @@ class Local:
         return data.decode(errors="replace"), offset + len(data)
 
     def stop(self, pid: int) -> bool:
-        for sig, within in ((signal.SIGTERM, self._grace), (signal.SIGKILL, 2.0)):
+        for sig, within in ((signal.SIGTERM, self._grace + 2.0), (signal.SIGKILL, 2.0)):
             try:
                 os.killpg(pid, sig)
             except ProcessLookupError:

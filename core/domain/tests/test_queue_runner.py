@@ -115,13 +115,15 @@ def survivors(pids):
     return [p for p in pids if not gone(p)]
 
 
-def stopped(tmp_path, how):
-    q = Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", grace=0.5))
-    job = q.submit([sys.executable, "-c", TREE], str(tmp_path), DIRECTOR, timeout_s=1 if how == "expire" else None)
-    pids = pids_of(q, job)
+def stopped(tmp_path, how, script=TREE, names=("parent", "child", "grandchild"), settle=0.5):
+    """Cancel (or let expire) a job running `script`; the ended job, and the pids of `names` still alive. `settle`: seconds for the supervisor to have read the tree."""
+    q = Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", grace=0.5, every=0.1))
+    job = q.submit([sys.executable, "-c", script], str(tmp_path), DIRECTOR, timeout_s=3 if how == "expire" else None)
+    pids = pids_said(q, job, *names)
     try:
         if how == "cancel":
             assert all(not gone(p) for p in pids)
+            time.sleep(settle)
             ended = q.cancel(job.id)
         else:
             ended = q.wait(job.id, timeout=30)
@@ -140,6 +142,38 @@ def test_a_cancelled_job_leaves_no_survivor_not_even_the_one_that_ignores_sigter
 def test_a_job_past_its_timeout_expires_with_its_whole_tree_gone(tmp_path):
     ended, left = stopped(tmp_path, "expire")
     assert (ended.state, left) == ("expired", [])
+
+
+# The Playwright case: a child in a session of its own (outside the job's group) that ignores SIGTERM, with a grandchild
+OUTSIDE = TREE.replace("child = subprocess.Popen([sys.executable, \"-c\", '''", "child = subprocess.Popen(start_new_session=True, args=[sys.executable, \"-c\", '''")
+
+
+def test_a_cancelled_job_leaves_no_survivor_even_outside_its_group(tmp_path):
+    ended, left = stopped(tmp_path, "cancel", OUTSIDE)
+    assert (ended.state, left) == ("cancelled", [])
+
+
+def test_an_expired_job_leaves_no_survivor_even_outside_its_group(tmp_path):
+    ended, left = stopped(tmp_path, "expire", OUTSIDE)
+    assert (ended.state, left) == ("expired", [])
+
+
+def test_an_orphan_seen_once_is_stopped_with_its_job(tmp_path):
+    """The command starts B in a session of its own; B starts C (deaf to SIGTERM) in another and dies; C is init's, but was seen."""
+    deaf = "import os, signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('orphan', os.getpid(), flush=True)\ntime.sleep(60)\n"
+    middle = f"""
+import subprocess, sys, time
+subprocess.Popen([sys.executable, "-c", {deaf!r}], start_new_session=True)
+time.sleep(1)
+"""
+    script = f"""
+import os, subprocess, sys, time
+subprocess.Popen([sys.executable, "-c", {middle!r}], start_new_session=True)
+print('job', os.getpid(), flush=True)
+time.sleep(60)
+"""
+    ended, left = stopped(tmp_path, "cancel", script, ("job", "orphan"), settle=1.5)
+    assert (ended.state, left) == ("cancelled", [])
 
 
 # --- the memory of a job's tree (ADR 0052, D9): weighed by its supervisor, killed whole past the limit. Sober: 256 MiB at most, under a 64 MiB limit
