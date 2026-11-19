@@ -6,7 +6,8 @@ import pytest
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Write
 from debussy.cycle import Facts
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.queue import SetQueueCeilings
 from debussy.session import Start, Tell
 
 WATCHED = """
@@ -258,9 +259,8 @@ def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
 
 def test_a_test_run_waiting_in_line_counts_as_well(watched):
     c = new(watched)
-    watched.executor.stay = True
-    for _ in range(4):  # the line is full: this one is queued
-        submit(watched, "director")
+    watched.queue.set_ceilings(SetQueueCeilings(cap=1), DIRECTOR)  # one place: the first job takes it, the next one waits
+    submit(watched, "director")
     job = submit(watched, "id-0001")
     assert job.state == "queued"
     at_rest_for_a_minute(watched, c)
