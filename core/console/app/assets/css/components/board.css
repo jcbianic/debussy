@@ -298,12 +298,14 @@
 .stage-mark[data-ping], .stage-none[data-ping] { animation: stage-ping 1.8s 1; }
 @keyframes stage-ping { 0%, 100% { box-shadow: none; } 25%, 60% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 28%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .stage-mark[data-ping], .stage-none[data-ping] { animation: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 24%, transparent); } }
-.columns__head-end, .columns__state-head { flex-wrap: wrap; row-gap: 4px; }
+.columns__head, .columns__head-end, .columns__state-head { flex-wrap: wrap; row-gap: 4px; }
+.columns__head-end { justify-content: flex-end; max-width: 100%; }
 
 /* BoardMastersPanel: the panel of a master or a routine, the same slide-over as the Master's, 480 px, the whole screen on a phone. */
 .masters-panel { max-width: min(480px, 100vw); }
 .masters-panel__body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 .masters-panel__head { display: flex; flex-direction: column; gap: 10px; }
+.masters-panel__head > .pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .masters-panel__does { margin: 0; font-size: 13.5px; }
 .masters-panel__holders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .masters-panel__holders li { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); font-size: 12.5px; }
