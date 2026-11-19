@@ -12,7 +12,7 @@ defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitabl
 </script>
 
 <template>
-  <BaseFold v-if="recruits.length" title="Recrues" icon="i-lucide-users" :count="recruits.length">
+  <BaseFold title="Recrues" icon="i-lucide-users" :count="recruits.length">
     <template #actions>
       <button type="button" class="board-recruits__add" :aria-expanded="!!adding" aria-label="Recruter un agent" title="Recruter un agent" data-test="board-recruit-add" @click="$emit('toggle')">
         <UIcon name="i-lucide-plus" class="icon-s" />
@@ -39,7 +39,8 @@ defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitabl
         <p v-if="!options?.length" class="board-recruits__none" data-test="board-recruit-none">Aucun agent à recruter : ils tiennent tous un poste, ou aucun poste ne convient à leur fonction.</p>
       </template>
     </div>
-    <ul class="board-recruits" data-test="board-recruits">
+    <p v-if="!recruits.length" class="board-recruits__none" data-test="board-recruits-empty">Aucune recrue</p>
+    <ul v-else class="board-recruits" data-test="board-recruits">
       <li v-for="r in recruits" :key="r.agent" class="board-recruit" :data-duty="r.on_duty || undefined" :data-new="r.agent === added || undefined" data-test="board-recruit">
         <button v-if="r.conversation || r.agent === head" type="button" class="board-recruit__face" :aria-label="boardRecruitText({ ...r, conversation: true })" :title="boardRecruitText({ ...r, conversation: true })" data-test="board-recruit-talk" @click="$emit('open', r.agent)">
           <BasePersonaFace :persona="{ id: r.agent, name: r.agent_name, has_face: r.has_face }" />
