@@ -278,3 +278,29 @@ def test_a_limit_of_zero_kills_nothing(tmp_path):
     ended = q.wait(q.submit(command(tmp_path, "free", body), str(tmp_path), DIRECTOR).id, timeout=30)
     assert (ended.state, ended.returncode, ended.stopped_by, ended.mem_limit_mib) == ("done", 0, "", 0)
     assert ended.peak_mib is not None and ended.peak_mib > 0
+
+
+NICE_BODY = "print('job', os.nice(0), flush=True)\nsubprocess.run([sys.executable, '-c', \"import os; print('child', os.nice(0))\"])\nprint('pid', os.getpid(), flush=True)\n"
+
+
+def test_a_job_and_its_children_run_ten_steps_nicer_than_who_queued_it(tmp_path):
+    q = guarded(tmp_path, mem="0")
+    ended = q.wait(q.submit(command(tmp_path, "nicer", NICE_BODY), str(tmp_path), DIRECTOR).id, timeout=30)
+    words = q.output(ended.id).text.split()
+    ours = os.nice(0)
+    want = min(ours + 10, 19 if sys.platform != "darwin" else 20)
+    assert (ended.returncode, int(words[words.index("job") + 1]), int(words[words.index("child") + 1])) == (0, want, want)
+
+
+def test_the_supervisor_keeps_its_priority(tmp_path):
+    q = guarded(tmp_path, mem="0")
+    job = q.submit(command(tmp_path, "slow", "print('up', flush=True)\ntime.sleep(60)\n"), str(tmp_path), DIRECTOR)
+    try:
+        deadline = time.monotonic() + 30
+        while "up" not in q.output(job.id).text and time.monotonic() < deadline:
+            time.sleep(0.05)
+        shown = subprocess.run(["ps", "-o", "nice=", "-p", str(job.pid)], capture_output=True, text=True).stdout
+        assert int(shown) == os.nice(0)
+    finally:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(job.pid, signal.SIGKILL)

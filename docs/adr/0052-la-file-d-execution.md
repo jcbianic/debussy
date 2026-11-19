@@ -113,7 +113,7 @@ passerelle) et le Directeur les règle ou rend la main à l'environnement ; une 
 sans acte) quand la machine retient la file, c'est-à-dire qu'un job attend et que la dernière passe a vu la machine au niveau qui retient (`Queue.held`, la mémoire et le grand livre, rien d'extérieur :
 la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'instance ne nomme pas Queue.
 
-**D9. Un plafond mémoire par job, gardé par son superviseur** (carte 54). *Livré, tranche 1 : le garde-fou, le pic et la cause. Livré, tranche 2 : le réglage au grand livre (`run ceilings --mem`) et la console. Livré, tranche 3 : l'arrêt de l'arbre à l'annulation et à l'expiration. Reste : `nice 10` (tranche 4).*
+**D9. Un plafond mémoire par job, gardé par son superviseur** (carte 54). *Livré, tranche 1 : le garde-fou, le pic et la cause. Livré, tranche 2 : le réglage au grand livre (`run ceilings --mem`) et la console. Livré, tranche 3 : l'arrêt de l'arbre à l'annulation et à l'expiration. Livré, tranche 4 : `nice 10`.*
 
 - **Le pourquoi.** Un test qui lisait la mémoire a fait plier la machine du Directeur. Une consigne ne suffit pas : une instance écrira un jour un test qui la contourne. macOS refuse `RLIMIT_AS` et
   `RLIMIT_DATA` (EINVAL, vérifié sur la machine du Directeur) et n'a pas de cgroups : le suivi est la seule voie sans privilèges.
@@ -130,7 +130,7 @@ la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'
 - **Le réglage.** Précédence : grand livre (livré, tranche 2 : `queue_ceilings.mem_mib`, `run ceilings --mem 8G`, le rail de la console, `--reset mem`), puis `DEBUSSY_QUEUE_MEM` (`8G`, `512M`, ou des Mio), puis le quart de la RAM. `0` désactive ; bornes de 64 Mio à 1 Tio, sans comparaison à la
   RAM. Copié sur le job à son dépôt (`mem_limit_mib`, `SCHEMA_V5`). Pas de demande par job ni par board.
 - **L'annulation et l'expiration** (livré, tranche 3). `Local.stop` envoie SIGTERM au groupe ; le superviseur lève un drapeau que sa boucle lit, envoie SIGTERM à chaque membre de l'arbre, attend `grace`, relit l'arbre et SIGKILL les survivants, écrit `<job>.mem` puis `<job>.rc` (143) : la fin normale ne passe pas avant l'arrêt de l'arbre. `stop` attend jusqu'à `grace` + 2 s que le groupe disparaisse ; le SIGKILL du groupe n'est plus qu'un repli (superviseur mort ou bloqué). Un processus né et parti entre deux lectures, jamais vu, échappe : une limite assumée.
-- **Le CPU** : `nice 10`, sans arrêt (tranche 4).
+- **Le CPU** (livré, tranche 4) : la commande du job, et tout ce qu'elle lance, tournent à `nice 10` (`os.nice` dans l'enfant, avant l'exec : `preexec_fn`, sûr, le superviseur n'ayant pas de fil) ; la priorité est celle de l'appelant plus 10, bornée par le système (19 sous Linux, 20 sous macOS). Le superviseur garde celle de son lanceur : en basse priorité, le garde serait affamé quand la machine sature, c'est-à-dire quand il sert. Sans arrêt, rien de réglable.
 - **Ce que la file ne garde pas** : une commande lancée hors de la file (ADR 0018).
 
 Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`

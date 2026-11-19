@@ -7,7 +7,8 @@ Every `every` seconds it reads the processes (`ps`) and weighs the job's tree, b
 process group (the command's, once Local started it as a leader), and every process it has already seen, a pid and its start time, even once
 a parent's death handed it to init. The most it weighed is the peak, kept in `<job>.mem` (JSON, replaced atomically at each rise and at the
 end) with `stopped_by`. Past `mem_mib` (0: no limit) the whole tree is SIGKILLed, pid by pid (a group kill would take the supervisor too),
-and the job ends with 137 and `stopped_by` `memory`. A failed read kills nothing: that turn is skipped, a mute guard being better than a
+and the job ends with 137 and `stopped_by` `memory`. The command, and so all it starts, runs `nice` steps nicer (`cfg["nice"]`, `os.nice` in the child before it execs: no thread here, so `preexec_fn` is
+safe); the supervisor keeps the priority of whoever started it, so the guard is not starved when the machine is saturated. A failed read kills nothing: that turn is skipped, a mute guard being better than a
 false stop. `<job>.rc` is written last.
 
 On SIGTERM (the queue cancels or expires the job) it stops the tree it knows, whatever the command does: SIGTERM to each member, `grace`
@@ -137,7 +138,12 @@ def supervise(cfg: dict[str, Any]) -> int:
     with open(cfg["out"], "wb") as out:
         try:
             proc = subprocess.Popen(
-                shlex.split(cfg["command"]), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=cfg["cwd"] or None
+                shlex.split(cfg["command"]),
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                cwd=cfg["cwd"] or None,
+                preexec_fn=lambda: os.nice(cfg["nice"]),  # in the child only: it and all it starts run nicer, the supervisor does not
             )
         except OSError as e:
             out.write(f"{e}\n".encode())
