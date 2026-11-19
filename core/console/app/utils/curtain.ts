@@ -6,7 +6,7 @@
 
 export type Art = Map<string, string[]>;
 
-export const RISE_S = 10;   // the moon's rise
+export const RISE_S = 2.5;   // the moon's rise: a soft ease-out, from a moon already part risen
 export const SWAY_S = 19;   // the reflection's turn: 8 images, one every 2.4 s, then again
 
 /** The images of a drawing, by name. */
@@ -22,7 +22,10 @@ export function curtainArt(text: string): Art {
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const seconds = (s: number) => `${Number(s.toFixed(3))}s`;
-const eased = (p: number) => (Math.acos(1 - 2 * p) / Math.PI) * RISE_S;   // when the moon's eased rise (cosine) has climbed to p
+// The rise eases out (curtain.css: cubic-bezier(0.33, 1, 0.68, 1), a cubic ease-out): `y = 1 - (1 - x)^3`, whose inverse tells when it has reached y.
+const easedAt = (y: number) => (y <= 0 ? 0 : (1 - (1 - Math.min(y, 1)) ** (1 / 3)) * RISE_S);
+// The moon starts with this share of its height over the horizon.
+const START_SHOWN = 0.35;
 
 /** A row of the veil: each run of characters in a span, which the CSS gives an opaque ground, so that the clouds hide the moon. */
 const veil = (row: string) => escape(row).replace(/[^ ]+/g, (run) => `<span>${run}</span>`);
@@ -33,11 +36,24 @@ function pre(art: Art, name: string, style = "") {
   return `<pre class="curtain__art curtain__art--${kind}" data-image="${name}"${style ? ` style="${style}"` : ""}>${rows.map((r) => (kind === "veil" ? veil(r) : escape(r))).join("\n")}</pre>`;
 }
 
-/** Where the moon starts, below the sky: its top row on the horizon (a share of the sky's height, to climb back). */
-function moonFrom(art: Art) {
+/** The moon's extent in its image: the first row it draws on, how many rows it covers. */
+function moonRows(art: Art) {
   const rows = art.get("moon") ?? [];
-  const top = rows.findIndex((r) => r.trim());
-  return rows.length ? ((rows.length - Math.max(top, 0)) / rows.length) * 100 : 100;
+  const top = Math.max(0, rows.findIndex((r) => r.trim()));
+  const last = rows.length - 1 - [...rows].reverse().findIndex((r) => r.trim());
+  return { rows: rows.length, top, height: Math.max(1, last - top + 1) };
+}
+
+/** Where the moon starts, below its place (a share of the sky's height, to climb back): already part risen, START_SHOWN of it over the horizon. */
+function moonFrom(art: Art) {
+  const { rows, top, height } = moonRows(art);
+  return rows ? ((rows - top - START_SHOWN * height) / rows) * 100 : 100;
+}
+
+/** The share of the moon's climb done at the start, as the reflection counts it (the moon over the horizon, of the moon up). */
+function moonStart(art: Art) {
+  const { rows, top, height } = moonRows(art);
+  return rows > top ? (START_SHOWN * height) / (rows - top) : 0;
 }
 
 /** The whole curtain: the scene (hidden from assistive technology), the word, the status (what is going on: a restart by default, a cold
@@ -45,7 +61,8 @@ function moonFrom(art: Art) {
 export function curtainHtml(art: Art, status = "Debussy redémarre…"): string {
   const sky = art.get("stars")?.length ?? 0, lake = art.get("horizon")?.length ?? 0;
   const cols = Math.max(0, ...[...art.values()].flat().map((r) => r.length));
-  const rise = (n: number) => (n ? eased((n - 0.5) / 8) : 0);
+  const p0 = moonStart(art);
+  const rise = (n: number) => (n ? easedAt(((n - 0.5) / 8 - p0) / (1 - p0)) : 0);   // when the moon has climbed to n eighths of its height
   const images = (family: string, n: number, style: (k: number) => string) => Array.from({ length: n }, (_, k) => pre(art, `${family}.${k}`, style(k))).join("");
   return [
     '<div class="curtain" data-test="curtain">',
