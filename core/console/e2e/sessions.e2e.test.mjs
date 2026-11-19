@@ -2169,6 +2169,7 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   await page.click("[data-test=master-pill]");
   const draft = page.locator("textarea[data-test=master-new], [data-test=master-new] textarea").first();
   await draft.fill("un brouillon du Directeur");
+  const before = errors.length;
   const asked = debussy("instance", "restart");   // the checkout's CLI, as a terminal would
   assert.equal(asked.status, 0, asked.stderr);
   await blackout(5_000);
@@ -2178,6 +2179,8 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   assert.equal(await page.evaluate(() => window.__curtainMark), "still here");
   assert.equal(await draft.inputValue(), "un brouillon du Directeur");
   await page.locator("[data-test=tab-Sessions]").waitFor();   // and the page is there again
+  // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
+  errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
 // The cold start: `/` is drawn in the browser behind the curtain (routeRules `ssr: false`, the template of nuxt.config.ts), the other pages on the server.

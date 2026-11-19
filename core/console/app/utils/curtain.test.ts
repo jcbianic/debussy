@@ -67,3 +67,11 @@ test("the lake's images appear in turn: each rise when the moon has climbed to i
 test("the size of the scene is told to the CSS: its columns and its rows", () => {
   assert.match(curtainHtml(small), /class="curtain__scene"[^>]*style="--sk-cols:100;--sk-rows:28"/);
 });
+
+test("the status says what is going on: a restart by default, what the caller names otherwise, escaped", () => {
+  assert.match(curtainHtml(small), /role="status">Debussy redémarre…</);
+  const html = curtainHtml(small, "Debussy démarre…");
+  assert.match(html, /<p class="curtain__status" role="status">Debussy démarre…<\/p>/);
+  assert.ok(!html.includes("redémarre"));
+  assert.match(curtainHtml(small, "a <b> & c"), /role="status">a &lt;b&gt; &amp; c</);
+});
