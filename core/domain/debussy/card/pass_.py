@@ -39,15 +39,15 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board stalled, each with
-        the stamp since it stands still (`Cards`', who reads their activity)."""
+        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board that may be stalled, each with
+        the stamp since it stands still and the instant it is stalled (`Cards`', who reads their activity)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
@@ -313,14 +313,16 @@ class Pass:
             return
         if (o := rules.cards.watch()) is None:
             return
-        stalled = self._stalled(board, cycles)
+        candidates = self._stalled(board, cycles)
+        now = self._clock()  # read once: what is due and what is told are judged on the same instant
+        stalled = [(c, since) for c, since, at in candidates if at <= now]
         with self._lock:
             kept = self._store.watched(board)
             ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
             self._store.clear_watch(ending)
             told = self._store.told("watch", (c.id for c, _ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
-        self.deliver(watched(board, stalled, told, kept, o, self._clock()), caller)
+        self.deliver(watched(board, stalled, told, kept, o, now), caller)
 
     def tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:
         """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),

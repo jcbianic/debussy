@@ -37,6 +37,7 @@ another brick, an extension):
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
+    cards.masters("self")                          # what watches a board: its task masters and stage masters, each with its post, its cards told and to tell, the next due (card 56)
     cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
     cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
@@ -109,6 +110,7 @@ from debussy.card.views import (
     Decide,
     Decided,
     JournalPage,
+    Masters,
     NewCard,
     Pruned,
     RecapView,
@@ -211,6 +213,7 @@ __all__ = [
     "Decide",
     "Decided",
     "JournalPage",
+    "Masters",
     "NewCard",
     "Pruned",
     "RecapView",
