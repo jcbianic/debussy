@@ -2641,6 +2641,52 @@ test("opened alone, the address of an artifact runs no script in the console's o
   blocked(before);
 });
 
+// An SVG that tries what a hostile one would: its handler, its script, and a request out. Drawn as an image, none of it runs or leaves.
+const PIEGE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" onload="fetch('/api/svg-a-couru')">
+  <script>fetch('/api/svg-a-couru')</script>
+  <image href="https://diagramme.invalid/x.png" width="10" height="10"/>
+  <rect width="40" height="20" fill="teal"/>
+</svg>`;
+
+test("a trapped SVG is drawn in the tab, the viewer and the page of its artifact, and opened alone: no script runs, no request leaves", async () => {
+  const id = await prototypeCard("Un SVG piégé");
+  const piege = join(tmp, "piege.svg");
+  writeFileSync(piege, PIEGE);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", piege).status, 0);
+  const { artifacts } = await (await gateway(`/cards/${id}`)).json();
+  const raw = `${BASE}/api/cards/${id}/artifacts/${artifacts.find((a) => a.type === "notes").id}`;
+  const before = errors.length;
+  // A request the CSP refuses is still announced by the browser, then fails: what must not happen is one that is answered.
+  const asked = [], left = [];
+  const trap = (req) => /svg-a-couru|diagramme\.invalid/.test(req.url());
+  const spy = (req) => { if (trap(req)) asked.push(req); };
+  const answered = (res) => { if (trap(res.request())) left.push(res.url()); };
+  page.on("request", spy);
+  page.on("response", answered);
+  const drawn = (selector) => page.locator(selector).evaluate((img) => img.complete && img.naturalWidth > 0);
+  try {
+    await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+    await page.locator("[data-test=card-versions] img[alt='piege.svg']").waitFor();
+    assert.ok(await page.waitForFunction(() => { const i = document.querySelector("[data-test=card-versions] img[alt='piege.svg']"); return i?.complete && i.naturalWidth > 0; }), "the thumbnail is drawn");
+    await page.click("[data-test=card-image-open]");
+    await page.locator("[data-test=card-viewer] img[alt='piege.svg']").waitFor();
+    await page.waitForFunction(() => { const i = document.querySelector("[data-test=card-viewer] img"); return i?.complete && i.naturalWidth > 0; });
+    assert.ok(await drawn("[data-test=card-viewer] img"), "the viewer draws it");
+    await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);
+    await page.locator("[data-test=artifact-page] img[alt='piege.svg']").waitFor();
+    await page.waitForFunction(() => { const i = document.querySelector("[data-test=artifact-page] img"); return i?.complete && i.naturalWidth > 0; });
+    assert.ok(await drawn("[data-test=artifact-page] img"), "its page draws it");
+    await page.goto(raw);   // alone, as a document: the root is the svg, and nothing of it ran
+    await page.waitForLoadState("load");
+    assert.equal(await page.evaluate(() => document.documentElement.localName), "svg");
+    await page.waitForTimeout(500);   // a script that ran would have asked by now
+  } finally { page.off("request", spy); page.off("response", answered); }
+  assert.deepEqual(left, [], "no request to svg-a-couru nor diagramme.invalid was answered");
+  for (const req of asked) assert.match(req.failure()?.errorText ?? "", /csp/i, `${req.url()} was stopped by the CSP`);
+  assert.ok(!asked.some((r) => /svg-a-couru/.test(r.url())), "the script and the handler never ran");
+  blocked(before);
+});
+
 test("a text artifact opens on a page of its own, from its version's button or by its address, and u leads back to its tab", async () => {
   const id = await prototypeCard("Une note à lire en pleine page");
   const note = join(tmp, "lecture.md");
