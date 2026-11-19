@@ -219,6 +219,9 @@
 .recruit-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--sk-line); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
 .recruit-pill:hover, .recruit-pill:focus-visible { background: var(--sk-sunk); }
 .recruit-pill[data-duty]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sk-accent); }
+.recruit-item { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+.recruit-item:not([data-named]) .talk-button { position: absolute; right: -4px; bottom: -4px; z-index: 3; padding: 2px; border: 1px solid var(--sk-line); border-radius: 50%; background: var(--sk-raised); opacity: 0; }
+.recruit-item:not([data-named]):hover .talk-button, .recruit-item:not([data-named]):focus-within .talk-button { opacity: 1; }
 .recruit-more { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 8px; list-style: none; }
 
 /* BoardMore: the board's rare actions in a menu under a « ⋯ » button, out of the header's flow. */
