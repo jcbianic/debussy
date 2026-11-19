@@ -162,6 +162,15 @@ class Owned(View):
         return a.current if a is not None else None
 
 
+class Conversations(View):
+    """The conversations an owner holds for an id, newest first, and where a message goes: `held`, the one it reaches, else `name`,
+    the conversation to be born."""
+
+    threads: list[AssignmentView] = []
+    held: AssignmentView | None = None
+    name: str = ""
+
+
 class AssignmentListing(View):
     assignments: list[AssignmentView]
     total: int

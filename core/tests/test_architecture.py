@@ -436,7 +436,9 @@ INTERFACE = {
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
-    "agent": (49, 27),
+    # - free_conversation, live_conversation, pick_conversation, + conversations: a thread found and named in the brick, which alone
+    # sees the names another owner holds (a board `b.2`'s first thread is a board `b`'s second)
+    "agent": (46, 28),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
