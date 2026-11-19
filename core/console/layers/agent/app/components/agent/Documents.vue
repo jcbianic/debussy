@@ -59,7 +59,7 @@ const ask = () => { if (question.value.trim()) { emit("ask", question.value.trim
     </div>
     <form v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask" @submit.prevent="ask">
       <label class="agent-costs__head" for="agent-documents-question">{{ askLabel(doc) }}</label>
-      <UTextarea id="agent-documents-question" v-model="question" :rows="2" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" />
+      <UTextarea id="agent-documents-question" v-model="question" :rows="2" class="agent-documents__question" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" />
       <UButton type="submit" icon="i-lucide-message-square" label="Demander" :disabled="busy || !question.trim()" data-test="agent-documents-send" />
     </form>
     <BaseNotice v-else tone="info" icon="i-lucide-info">Le fichier de cet agent n'écrit pas <code>conversation = true</code> : on ne peut pas lui poser de question d'ici.</BaseNotice>

@@ -104,11 +104,12 @@
 /* The documents an agent keeps (ADR 0067): the paths and their files beside the document open, then the question to the agent */
 .agent-documents { display: flex; flex-direction: column; gap: 20px; }
 .agent-documents__layout { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr); gap: 24px; align-items: start; }
-.agent-documents__list { display: flex; flex-direction: column; gap: 16px; }
+.agent-documents__list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .agent-documents__list .agent-costs__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .agent-documents__reader { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .agent-documents__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .agent-documents__acts { margin-left: auto; display: flex; gap: 8px; }
 .agent-documents__editor { width: 100%; font-family: var(--sk-font-mono); }
 .agent-documents__ask { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 72ch; }
-.agent-documents__ask textarea { width: 100%; }
+.agent-documents__question { width: 100%; }
+.agent-documents__list .agent-skill-name { text-align: left; overflow-wrap: anywhere; }
