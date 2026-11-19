@@ -1,5 +1,5 @@
 """What an assignment says at each launch: the tools its run must have, read from the agent it keeps (never from the file now), with the
-tools this instance never gives (ADR 0042, D9; card 41). Through `Assignments`, the ledger's world and a FakeAgent."""
+tools this instance never gives (ADR 0042, D9). Through `Assignments`, the ledger's world and a FakeAgent."""
 
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.session import LaunchTerms
@@ -33,7 +33,7 @@ def test_an_assignment_expects_the_tools_its_agent_names_and_answers_before_its_
 
 def test_what_the_instance_denies_in_part_makes_the_assignment_expect_the_tool(world):
     write(world, 'model = "opus"\n')
-    a = assignments(world, denied=("Bash(debussy card decide *)",))
+    a = assignments(world, denied=("Bash(debussy decide *)",))
     tell(a)
     assert a.terms("assignment:1", "lead").expects == ("Bash",)
 

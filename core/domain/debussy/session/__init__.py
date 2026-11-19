@@ -155,7 +155,6 @@ __all__ = [
     "Stopped",
     "Swept",
     "Tell",
-    "TermsFor",
     "Told",
     "Trace",
     "TrailLine",
