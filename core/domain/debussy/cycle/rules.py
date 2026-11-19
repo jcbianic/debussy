@@ -124,24 +124,37 @@ class CycleRules:
             entered=entered,
             now=now,
         )
-        who, what = self._waits(doing.word, facts, awaited, asked, opened, session)
+        who, what = self._waits(doing.word, facts, awaited, asked, opened, session, works)
         doing = replace(doing, waits_for=who, waits_on=what)
         watch = self._watch
         return replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now)) if watch else doing
 
     def _waits(
-        self, word: str, facts: d.Facts, awaited: Sequence[DecisionView], asked: Sequence[WaitingView], opened: Sequence[int], session: str
+        self,
+        word: str,
+        facts: d.Facts,
+        awaited: Sequence[DecisionView],
+        asked: Sequence[WaitingView],
+        opened: Sequence[int],
+        session: str,
+        works: d.Works,
     ) -> tuple[str, str]:
         """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
         line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
-        name); its orchestrator, once it rests, for the pieces it still owes (`judge.Cycle.owed`)."""
+        name, or what the card says of what waits (`works.wait`); its orchestrator, once it rests, for the pieces it still owes
+        (`judge.Cycle.owed`). A card in line by its rank (`works.turn`) waits for its own session's place."""
+        wait = works.wait
         lines = [w.id for w in asked if w.answerable]
         if word == "asks":
             return "director", f"réponse à la question {lines[0]}" if lines else f"réponse au questionnaire {opened[0]}"
         if word == "awaits" and awaited:
             return "director", awaited[0].label
+        if word == "running":
+            return (wait.who, wait.what) if wait else ("", "")
         if word == "queued":
-            return "queue", f"session {session}"
+            if works.turn or not (wait or works.sub_waiting):
+                return "queue", f"session {session}"
+            return (wait.who, wait.what) if wait else ("queue", f"message à une sous-session de {session}, attend une place")
         if word == "idle" and (owed := self._cycle.owed(facts)):
             return "orchestrator", ", ".join(
                 f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed

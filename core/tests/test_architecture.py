@@ -473,7 +473,10 @@ INTERFACE = {
         20,
         0,
     ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
-    "cycle": (42, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    "cycle": (
+        43,
+        0,
+    ),  # + Wait: what moves for a card outside its orchestrator's run (card 50); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
 }
 
