@@ -225,6 +225,7 @@ _LISTED = (
     "SELECT s.*,"
     " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
     " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
+    " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS pending_since,"
     " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
     " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
 )
@@ -420,6 +421,7 @@ class SessionStore:
                 _load(SessionEntry, r),
                 runs=r["n_runs"],
                 pending=r["n_pending"],
+                pending_since=r["pending_since"],
                 sub_sessions=r["n_sub_sessions"],
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],

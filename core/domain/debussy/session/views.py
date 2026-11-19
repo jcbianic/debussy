@@ -240,6 +240,7 @@ class SessionView(View):
     cost_usd: float = 0.0
     runs: int = 0
     pending: int = 0
+    pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
     sub_sessions: int = 0  # its sub-sessions not archived
     tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
     tree_pending: int = 0  # the sessions below it, at any depth, with a message waiting (archived ones too)
@@ -275,6 +276,7 @@ class SessionView(View):
             cost_usd=s.cost_usd,
             runs=x.runs,
             pending=x.pending,
+            pending_since=x.pending_since,
             sub_sessions=x.sub_sessions,
             tree_active=x.tree_active,
             tree_pending=x.tree_pending,
