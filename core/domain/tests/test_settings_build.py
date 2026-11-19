@@ -4,6 +4,7 @@ import json
 import sqlite3
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -267,7 +268,7 @@ def test_the_root_hands_card_the_jobs_waiting_or_running_for_the_sessions_it_ask
     ex = FakeExecutor()
     ex.stay = True
     monkeypatch.setattr(queue, "Local", lambda path: ex)
-    handed = {}
+    handed: dict[str, Any] = {}
     wire = card.wire
     monkeypatch.setattr(card, "wire", lambda *a, **kw: wire(*a, **{**kw, "jobs": handed.setdefault("jobs", kw["jobs"])}))
     d = _instance(tmp_path, "")
