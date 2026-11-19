@@ -53,7 +53,6 @@ from debussy.artifact import (
     proofs,
     shelves,
 )
-from debussy.artifact.model import Given
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
@@ -346,7 +345,7 @@ def _states(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping
     given = _answers(lines, held, names)
     out: dict[int, Mapping[str, NodeState]] = {}
     for places in versions.values():
-        replies = {q: Given(p, a.option, a) for p, q, a in given if p in places}
+        replies = {q: (p, a.option, a) for p, q, a in given if p in places}
         out[places[-1]] = dag_states([(p, held[p].deposit.nodes) for p in places], replies)
     return out
 

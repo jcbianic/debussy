@@ -18,7 +18,7 @@ import re
 import tomllib
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
 from urllib.parse import urlsplit
 
 from debussy.kernel.caller import Caller
@@ -547,10 +547,9 @@ def _digest(x: Any) -> str:
     return hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
 
 
-@dataclass(frozen=True)
-class Given:
+class Given(NamedTuple):
     """What was answered to a question: the `place` of the deposit it was answered on, the option chosen (empty: a note alone), and
-    `answer`, whatever the owner shows of it."""
+    `answer`, whatever the owner shows of it. An owner hands it in as a plain tuple."""
 
     place: int
     option: str
@@ -570,7 +569,7 @@ class NodeState:
     answers: Mapping[str, Any]
 
 
-def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[str, Given]) -> dict[str, NodeState]:
+def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[str, tuple[int, str, Any]]) -> dict[str, NodeState]:
     """The state of each box of a dag's last version, by id and in the order of its file. `history`: its versions, oldest first, each
     its place and its boxes; `replies`: the last answer to each question, whichever version it was given on (by question id).
 
@@ -579,6 +578,7 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
     reopened (answered once, no longer done), ready. A done box stays done when a need is reopened: no cascade."""
     if not history:
         return {}
+    given = {q: Given(*g) for q, g in replies.items()}
     current = history[-1][1]
     levels = graph([(n.id, n.needs) for n in current])
     boxes = {place: {n.id: n for n in nodes} for place, nodes in history}
@@ -588,20 +588,18 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
         for n in nodes:
             for q in n.questions:
                 homes.setdefault(q.id, set()).add(n.id)
-    counted: dict[str, dict[str, Given]] = {}
     done: set[str] = set()
     for n in current:
         then = {
             q.id: g
             for q in n.questions
-            if (g := replies.get(q.id)) and (b := boxes.get(g.place, {}).get(n.id)) and fingerprint(b) == fingerprint(n)
+            if (g := given.get(q.id)) and (b := boxes.get(g.place, {}).get(n.id)) and fingerprint(b) == fingerprint(n)
         }
-        counted[n.id] = then
         if n.questions and all(q.id in then for q in applicable(n.questions, {k: g.option for k, g in then.items()})):
             done.add(n.id)
     found: dict[str, NodeState] = {}
     for n in current:
-        sent = any(g.place in boxes and n.id in homes.get(q, ()) for q, g in replies.items())
+        sent = any(g.place in boxes and n.id in homes.get(q, ()) for q, g in given.items())
         if not n.questions:
             state: Literal["dashed", "blocked", "ready", "done", "reopened"] = "dashed"
         elif n.id in done:
@@ -611,7 +609,7 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
         else:
             state = "reopened" if sent else "ready"
         now = {q.id: question_print(q) for q in n.questions}
-        kept = {q: g.answer for q in now if (g := replies.get(q)) and prints.get(g.place, {}).get(q) == now[q]}
+        kept = {q: g.answer for q in now if (g := given.get(q)) and prints.get(g.place, {}).get(q) == now[q]}
         found[n.id] = NodeState(n.id, state, levels[n.id], tuple(x.id for x in current if n.id in x.needs), tuple(now.items()), kept)
     return found
 

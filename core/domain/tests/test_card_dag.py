@@ -160,7 +160,7 @@ def test_the_answers_to_the_questions_that_did_not_change_are_carried_to_the_nex
     a, b, c = last.nodes
     assert (a.state, b.state, c.state) == ("reopened", "done", "dashed")  # a: q2 was rewritten; b is untouched, so is done
     assert [(q.id, q.answer.option if q.answer else None) for q in a.questions] == [("q1", "x"), ("q2", None)]
-    assert [(q.id, q.answer.label) for q in b.questions] == [("q3", "X")]
+    assert [(q.id, q.answer and q.answer.label) for q in b.questions] == [("q3", "X")]
     assert last.tally == {"dashed": 1, "blocked": 0, "ready": 0, "done": 1, "reopened": 1}
 
 
