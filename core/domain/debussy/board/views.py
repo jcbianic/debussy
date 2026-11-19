@@ -190,15 +190,17 @@ class TestStepView(View):
 
 class WatchView(View):
     """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
-    card must have stood still, unexplained, to be told to one."""
+    card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
+    Director is asked."""
 
     master: PostView
     pool: int
     stalled: int
+    tries: int
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled)
+        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
 class IssueGroupView(View):
@@ -260,6 +262,7 @@ class Orchestration(View):
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task master's: the cards it keeps at most
     stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
+    tries: int = 0  # a task master's: the times a card is told to it for one entry in a state; at the last, the Director is asked
 
 
 class RepositoryView(View):

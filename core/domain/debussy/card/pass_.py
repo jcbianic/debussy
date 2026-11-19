@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
 from debussy.board import Boards, Orchestration, RoutineView, Rules
+from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, staged, watched, woken
 from debussy.card.store import CardStore
@@ -276,9 +277,12 @@ class Pass:
         for s in summons:
             if s.archiving and budget is not None and spent >= budget:
                 continue
-            if not self._told(s, caller):
+            if s.tell and not self._told(s, caller):
                 continue
-            with self._lock:
+            with self._lock, self._store.transaction():
+                if s.ask:  # the Director's question is the core's own line, written with its proof: both or neither
+                    kind, text = s.ask
+                    self._journals.write(j.written(s.card.id, self._clock(), caller, kind, text, 0, s.card.state))
                 self._proved(s.card.id, s.proof)
             spent += s.archiving
         return spent
@@ -320,7 +324,8 @@ class Pass:
             self._store.clear_watch(ending)
             told = self._store.told("watch", (c.id for c, _ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
-        self.deliver(watched(board, stalled, told, kept, o, self._clock()), caller)
+        kinds = {c.id: q for c, _ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
+        self.deliver(watched(board, stalled, told, kept, o, self._clock(), kinds), caller)
 
     def tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:
         """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),

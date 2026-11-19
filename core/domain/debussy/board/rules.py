@@ -84,6 +84,7 @@ class Posts:
             threshold=w.master.threshold,
             pool=w.pool,
             stalled=w.stalled,
+            tries=w.tries,
         )
 
 

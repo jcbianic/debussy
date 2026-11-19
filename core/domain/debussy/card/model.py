@@ -441,6 +441,8 @@ class Summons:
     master: Master | None = None
     archiving: bool = False
     wake: Wake | None = None
+    ask: tuple[str, str] | None = None  # (kind, text): the line the core writes to the Director's journal with the proof, as `engine`
+    tell: bool = True  # False: nobody is told (a task master past its tries), only `ask` is written
 
 
 def announced(
@@ -535,22 +537,47 @@ def watched(
     kept: Mapping[int, str],
     o: Orchestration,
     now: str,
+    questions: Mapping[int, str] = {},
 ) -> list[Summons]:
     """What each card stalled (`stalled`: each with the stamp since it stands still) is told to a task master of the board, once per
     stop: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its
-    first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass."""
+    first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass.
+
+    A try (ADR 0046, D5) counts the stops of one entry in a state: its key is (`state_at`, n, `since`), a key of the old form (`since`)
+    standing for none before. From the first to the last of `o.tries` the task master is told, « essai n/N »; at the last the core also
+    asks the Director, a line of the kind `questions` gives for the card (the kind his answer answers; none: no question, and the
+    message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
     keepers = Counter(kept.values())
     out: list[Summons] = []
     for c, since in sorted(stalled, key=lambda x: x[0].id):
-        if told.get(c.id) == (since,):
+        before = told.get(c.id, ())
+        if before[-1:] == (since,):
             continue
-        name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
+        n = int(before[1]) + 1 if len(before) == 3 and before[0] == c.state_at else 1
+        key = (c.state_at, str(n), since)
+        kind = questions.get(c.id, "")
+        ask = (kind, _stopped(c, since, now)) if kind and n >= o.tries else None
+        if n > o.tries:
+            out.append(Summons(c, "", Proof("watch", key, kept.get(c.id, "")), ask=ask, tell=False))
+            continue
+        name = kept.get(c.id) or next(k for k in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
         ago = round(seconds(since, now) / 60)
         text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
+        last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
+        text = f"{text} Essai {n}/{o.tries}.{last}"
         master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)
-        out.append(Summons(c, text, Proof("watch", (since,), name), master))
+        out.append(Summons(c, text, Proof("watch", key, name), master, ask=ask))
         keepers[name] += c.id not in kept
     return out
+
+
+def _stopped(c: CardEntry, since: str, now: str) -> str:
+    """The question the core asks the Director of a card stalled for good: that it stopped, and what he may do."""
+    ago = round(seconds(since, now) / 60)
+    return (
+        f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min) et le task master n'a pas pu la relancer. "
+        "Que faire : la relancer, la déplacer, ou la fermer ?"
+    )
 
 
 def archiving(c: CardEntry, outcome: str, pruning: bool) -> str:

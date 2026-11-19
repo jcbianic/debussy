@@ -25,6 +25,7 @@ AWAITS, FAILED = (
     "failed",
 )  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
 STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose orchestrator stopped without a word, a watch's matter (ADR 0046)
+WATCH_TRIES = 2  # the times a card stalled is told to a task master before the Director is asked, when `[watch]` says no `tries`
 WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
@@ -195,11 +196,13 @@ class State:
 @dataclass(frozen=True)
 class Watch:
     """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
-    told to one of them, and `pool` the cards each keeps at most."""
+    told to one of them, `pool` the cards each keeps at most and `tries` the times a card is told to one for the same entry in a state
+    (at the last, the core asks the Director)."""
 
     master: Post
     stalled: int
     pool: int = WATCH_POOL
+    tries: int = WATCH_TRIES
 
     def stalls(self, word: str, since: str, spoke: str, now: str, active: int = 0) -> bool:
         """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
@@ -274,6 +277,11 @@ class CardType:
     def answering(self, id: str) -> tuple[JournalKind, ...]:
         """The kinds that answer the kind `id`, in the order the type declares them."""
         return tuple(k for k in self.journal if k.answers == id)
+
+    def question(self) -> JournalKind | None:
+        """The kind of line the Director answers (a kind of the type, `by` the Director, that answers another): the kind to ask him with;
+        None when the type has none."""
+        return next((q for k in self.journal if k.by == DIRECTOR_ONLY and k.answers and (q := self.kind(k.answers)) is not None), None)
 
     def answered(self, f: Facts) -> set[tuple[int, str]]:
         """The lines of the card already answered, each as (its place, its kind): those a line of a kind that answers it names (`to`)."""

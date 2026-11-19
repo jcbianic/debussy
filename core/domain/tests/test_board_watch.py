@@ -63,6 +63,10 @@ def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = 21\n', "watch.pool"),
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = "5"\n', "watch.pool"),
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = true\n', "watch.pool"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = 0\n', "watch.tries"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = 6\n', "watch.tries"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = "2"\n', "watch.tries"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = true\n', "watch.tries"),
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\nafter = 1\n', "watch.after : clé inconnue"),
     ],
 )
@@ -100,3 +104,17 @@ def test_a_boards_view_and_its_rules_carry_its_watch(world):
     assert "Veille" in o.brief
     world.define("plain", BOARD)
     assert world.boards.get("plain").board.watch is None and world.boards.rules("plain").cards.watch() is None
+
+
+def test_tries_default_to_two_and_are_read_from_one_to_five():
+    assert parse().watch.tries == 2
+    for n in (1, 5):
+        assert parse(WATCH + f"tries = {n}\n").watch.tries == n
+
+
+def test_a_boards_view_and_its_rules_carry_its_tries(world):
+    world.define("veille", BOARD + WATCH + "tries = 3\n")
+    assert world.boards.get("veille").board.watch.tries == 3
+    assert world.boards.rules("veille").cards.watch().tries == 3
+    world.define("autre", BOARD + WATCH)
+    assert world.boards.get("autre").board.watch.tries == 2
