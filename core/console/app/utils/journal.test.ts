@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { journalDayLabel, journalDays, journalLineHour, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery } from "./journal.ts";
+import { journalDayLabel, journalDays, journalEpisodes, journalEpisodeTone, journalFold, journalLineHour, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
 import type { JournalLine } from "./journal.ts";
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
@@ -66,14 +66,93 @@ test("a line's owner is read from its place: its kind and its reference", () => 
   assert.deepEqual(journalOwner(line(1, "", { owner: "board:self" })), { kind: "board", ref: "self" });
 });
 
-test("a journal is read by day, the newest day and the newest line first", () => {
+test("a journal is read by day, the newest day first, each day made of episodes, the newest first", () => {
   const now = Date.parse("2026-11-09T10:17:00Z");
   const days = journalDays([line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-08T10:40:00Z"), line(3, "2026-11-09T09:05:00Z"), line(4, "2026-11-09T09:06:00Z")], now);
-  assert.deepEqual(days.map((d) => [d.label, d.lines.map((l) => l.id)]), [["Aujourd'hui", [4, 3]], ["Hier", [2]], ["samedi 7 novembre", [1]]]);
+  assert.deepEqual(days.map((d) => [d.label, d.episodes.map((e) => e.lines.map((l) => l.id))]), [["Aujourd'hui", [[3, 4]]], ["Hier", [[2]]], ["samedi 7 novembre", [[1]]]]);
   assert.deepEqual(journalDays([], now), []);
   assert.equal(journalDayLabel("pas une date", now), "pas une date");
   assert.equal(journalLineHour("2026-11-07T14:02:00Z"), "14:02");
   assert.equal(journalLineHour(""), "—");
+});
+
+const ids = (episodes: { lines: JournalLine[] }[]) => episodes.map((e) => e.lines.map((l) => l.id));
+
+test("an episode is the lines of one owner and one side written 25 minutes apart at most, the same day", () => {
+  const a = (id: number, at: string, more: Partial<JournalLine> = {}) => line(id, at, { actor: "id-1", actor_name: "card-1", ...more });
+  // exactly 25 minutes joins; 26 starts another
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:51:00Z")])), [[3], [1, 2]]);
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:50:00Z")])), [[1, 2, 3]]);   // each follows the last line
+  // the Director's side and the others' are two episodes; the agent's lines go on across the Director's
+  const mixed = journalEpisodes([a(1, "2026-11-09T10:00:00Z"), line(2, "2026-11-09T10:01:00Z"), a(3, "2026-11-09T10:02:00Z")]);
+  assert.deepEqual(ids(mixed), [[1, 3], [2]]);   // by their last line, the newest first
+  assert.deepEqual(mixed.map((e) => e.side), ["others", "director"]);
+  // another owner is another episode; the day cuts one that goes across midnight
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:01:00Z", { owner: "card:2" })])), [[2], [1]]);
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-08T23:50:00Z"), a(2, "2026-11-09T00:10:00Z")])), [[2], [1]]);
+  assert.deepEqual(journalEpisodes([]), []);
+});
+
+test("a line of a board is an episode of its own", () => {
+  const b = (id: number, at: string) => line(id, at, { owner: "board:b", kind: "told", role: "says" });
+  assert.deepEqual(ids(journalEpisodes([b(1, "2026-11-09T10:00:00Z"), b(2, "2026-11-09T10:01:00Z")])), [[2], [1]]);
+});
+
+const trace = (id: number, more: Partial<JournalLine>) => line(id, `2026-11-09T10:0${id}:00Z`, { weight: "trace", ...more });
+const deposit = (id: number, name: string, image = false) => trace(id, { kind: "artifact", role: "attaches", text: name, file: { name, label: "Capture", image } });
+const progress = (id: number) => trace(id, { kind: "progress", role: "reports", text: "Plan validé." });
+const episode = (lines: JournalLine[]) => journalEpisodes(lines)[0]!;
+
+test("a fold says its traces: the deposits and the « où en est la carte », the files put together by name with their versions", () => {
+  const fold = journalFold(episode([deposit(1, "a.png", true), deposit(2, "b.md"), deposit(3, "a.png", true), progress(4), line(5, "2026-11-09T10:05:00Z", { kind: "decision", role: "judges" })]));
+  assert.equal(fold.summary, "3 dépôts · 1 « où en est la carte »");
+  assert.deepEqual(fold.files.map((f) => [f.name, f.image, f.versions.map((l) => l.id)]), [["a.png", true, [1, 3]], ["b.md", false, [2]]]);
+  assert.equal(fold.files[0]!.latest.id, 3);
+  assert.deepEqual(fold.progress.map((l) => l.id), [4]);
+  assert.deepEqual(fold.items.map((i) => (i.type === "line" ? i.line.id : "replies")), [5]);   // the facts stay out of the fold
+  assert.equal(fold.thin, false);
+  assert.equal(journalFold(episode([deposit(1, "a.png")])).summary, "1 dépôt");
+  assert.equal(journalFold(episode([progress(1), progress(2)])).summary, "2 « où en est la carte »");
+  assert.equal(journalFold(episode([trace(1, { kind: "recap", role: "keeps" })])).summary, "1 autre trace");
+});
+
+test("an episode that holds only traces is a thin line; one with a fact is not", () => {
+  assert.equal(journalFold(episode([deposit(1, "a.png"), progress(2)])).thin, true);
+  assert.equal(journalFold(episode([deposit(1, "a.png"), line(2, "2026-11-09T10:02:00Z")])).thin, false);
+  assert.equal(journalFold(episode([line(1, "2026-11-09T10:01:00Z")])).summary, "");
+});
+
+test("the replies of an episode are grouped: the first three, then « et N autres »", () => {
+  const reply = (id: number) => line(id, `2026-11-09T10:0${id}:00Z`, { kind: "reply", role: "answers", text: `r${id}` });
+  const fold = journalFold(episode([line(1, "2026-11-09T10:01:00Z", { kind: "question", role: "asks" }), reply(2), reply(3), reply(4), reply(5), reply(6)]));
+  assert.equal(fold.items.length, 2);
+  const group = fold.items[1]!;
+  assert.equal(group.type, "replies");
+  if (group.type === "replies") { assert.deepEqual(group.shown.map((l) => l.id), [2, 3, 4]); assert.equal(group.rest, 2); }
+  const few = journalFold(episode([reply(1), reply(2)])).items[0]!;
+  assert.ok(few.type === "replies" && few.rest === 0 && few.shown.length === 2);
+});
+
+test("an episode's pastille: green for a verdict, red for a return, dark for an end, rose for the Director, dashed for a board", () => {
+  const tone = (l: JournalLine) => journalEpisodeTone(episode([l]));
+  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { role: "judges", tone: "green" })), "ok");   // before the Director: a verdict is a verdict
+  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { role: "judges", tone: "not_green" })), "bad");
+  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { actor: "id-1", role: "closes", kind: "closing" })), "end");
+  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { role: "says" })), "director");
+  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { actor: "id-1", owner: "board:b", role: "says" })), "board");
+  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { actor: "id-1", role: "moves" })), "");
+});
+
+test("a state's step runs 0 to 5 along its owner's course; an end state and a failure have their own", () => {
+  const step = (rank: number, ranks: number, end: JournalLine["state_end"] = "") => journalStateStep({ state_rank: rank, state_ranks: ranks, state_end: end });
+  assert.equal(step(0, 6), 0);
+  assert.equal(step(5, 6), 5);
+  assert.equal(step(2, 4), 3);   // 2 of 3 gaps, on a scale of 5
+  assert.equal(step(0, 1), 0);
+  assert.equal(step(-1, 6), null);   // no state
+  assert.equal(step(0, 0), null);
+  assert.equal(step(5, 6, "success"), "end");
+  assert.equal(step(5, 6, "failure"), "closed");
 });
 
 test("pages merge by place: each line once, in the order of the places", () => {

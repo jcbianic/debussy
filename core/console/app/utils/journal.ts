@@ -101,14 +101,103 @@ export function journalDayLabel(day: string, now: number): string {
   return Number.isNaN(t) ? day : DAY.format(t);
 }
 
-/** A journal's lines (given oldest first) as they are read: by day, the newest day first, the newest line first in it. */
-export function journalDays(lines: readonly JournalLine[], now: number): { day: string; label: string; lines: JournalLine[] }[] {
-  const days: { day: string; label: string; lines: JournalLine[] }[] = [];
-  for (const l of [...lines].reverse()) {
+/** The most that separates two lines of one episode. */
+const EPISODE_GAP = 25 * 60_000;
+
+/** An episode: the lines of one owner and one side (the Director's, or the others') written close together, in the order they came. */
+export type JournalEpisode = { id: number; owner: string; side: "director" | "others"; day: string; lines: JournalLine[] };
+
+/** Lines (given oldest first) as episodes, the newest first (by their last line). A line joins the episode of its owner and side when it
+ *  follows that episode's last line by 25 minutes at most, the same UTC day; a line of a board is an episode alone. */
+export function journalEpisodes(lines: readonly JournalLine[]): JournalEpisode[] {
+  const all: JournalEpisode[] = [];
+  const open = new Map<string, JournalEpisode>();   // the last episode of each owner and side
+  for (const l of lines) {
+    const side = l.actor === "director" ? "director" : "others";
     const day = l.at.slice(0, 10);
+    const key = `${l.owner}|${side}`;
+    const last = open.get(key);
+    const prev = last?.lines[last.lines.length - 1];
+    if (last && prev && journalOwner(l).kind !== "board" && last.day === day && Date.parse(l.at) - Date.parse(prev.at) <= EPISODE_GAP) last.lines.push(l);
+    else {
+      const fresh: JournalEpisode = { id: l.id, owner: l.owner, side, day, lines: [l] };
+      all.push(fresh);
+      open.set(key, fresh);
+    }
+  }
+  const lastId = (e: JournalEpisode) => e.lines[e.lines.length - 1]!.id;
+  return all.sort((a, b) => lastId(b) - lastId(a));
+}
+
+/** What an episode is, for its pastille: a verdict (`ok`), a return (`bad`), an end, the Director's act, a board's line; else none. */
+export function journalEpisodeTone(e: JournalEpisode): "ok" | "bad" | "end" | "director" | "board" | "" {
+  const judged = e.lines.filter((l) => l.role === "judges");
+  if (judged.some((l) => l.tone === "not_green")) return "bad";
+  if (judged.length) return "ok";
+  if (e.lines.some((l) => l.role === "closes")) return "end";
+  if (journalOwner({ owner: e.owner }).kind === "board") return "board";
+  return e.side === "director" ? "director" : "";
+}
+
+/** What an episode shows at once: a fact, or the replies grouped (the first three, and how many more). */
+export type JournalItem = { type: "line"; line: JournalLine } | { type: "replies"; shown: JournalLine[]; rest: number };
+/** A file a fold holds: its versions (each a deposit), the latest one last. */
+export type JournalFile = { name: string; label: string; image: boolean; versions: JournalLine[]; latest: JournalLine };
+/** An episode split in facts (`items`) and traces (its fold): `summary` says the traces, `thin` that there is nothing else. */
+export type JournalFold = { items: JournalItem[]; files: JournalFile[]; progress: JournalLine[]; others: JournalLine[]; summary: string; thin: boolean };
+
+const REPLIES_SHOWN = 3;
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** An episode's lines split: the facts as they come (its replies grouped), and the traces (deposits put together by file name with their
+ *  versions, progress notes, the others) in a fold the summary names. */
+export function journalFold(e: JournalEpisode): JournalFold {
+  const items: JournalItem[] = [];
+  let replies: Extract<JournalItem, { type: "replies" }> | undefined;
+  const files = new Map<string, JournalFile>();
+  const progress: JournalLine[] = [];
+  const others: JournalLine[] = [];
+  let deposits = 0;
+  for (const l of e.lines) {
+    if (l.weight === "trace") {
+      if (l.role === "attaches" && l.file) {
+        deposits++;
+        const f = files.get(l.file.name);
+        if (f) { f.versions.push(l); f.latest = l; }
+        else files.set(l.file.name, { name: l.file.name, label: l.file.label, image: l.file.image, versions: [l], latest: l });
+      } else if (l.role === "reports") progress.push(l);
+      else others.push(l);
+    } else if (l.kind === "reply") {
+      if (!replies) { replies = { type: "replies", shown: [], rest: 0 }; items.push(replies); }
+      if (replies.shown.length < REPLIES_SHOWN) replies.shown.push(l);
+      else replies.rest++;
+    } else items.push({ type: "line", line: l });
+  }
+  const summary = [
+    deposits && plural(deposits, "dépôt", "dépôts"),
+    progress.length && `${progress.length} « où en est la carte »`,
+    others.length && `${others.length} ${others.length > 1 ? "autres traces" : "autre trace"}`,
+  ].filter(Boolean).join(" · ");
+  return { items, files: [...files.values()], progress, others, summary, thin: !items.length && !!summary };
+}
+
+/** A state's step on the colour ramp: 0 to 5 along its owner's course; `end` for an end state that succeeded, `closed` for a failure;
+ *  none for a line with no state. */
+export type JournalStep = 0 | 1 | 2 | 3 | 4 | 5 | "end" | "closed" | null;
+export function journalStateStep(l: Pick<JournalLine, "state_rank" | "state_ranks" | "state_end">): JournalStep {
+  if (l.state_end === "success") return "end";
+  if (l.state_end === "failure") return "closed";
+  if (l.state_rank < 0 || l.state_ranks < 1) return null;
+  return l.state_ranks === 1 ? 0 : (Math.round((l.state_rank / (l.state_ranks - 1)) * 5) as JournalStep);
+}
+
+/** A journal's lines (given oldest first) as they are read: by day, the newest day first, each day its episodes, the newest first. */
+export function journalDays(lines: readonly JournalLine[], now: number): { day: string; label: string; episodes: JournalEpisode[] }[] {
+  const days: { day: string; label: string; episodes: JournalEpisode[] }[] = [];
+  for (const e of journalEpisodes(lines)) {
     const last = days[days.length - 1];
-    if (last && last.day === day) last.lines.push(l);
-    else days.push({ day, label: journalDayLabel(day, now), lines: [l] });
+    if (last && last.day === e.day) last.episodes.push(e);
+    else days.push({ day: e.day, label: journalDayLabel(e.day, now), episodes: [e] });
   }
   return days;
 }

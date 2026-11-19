@@ -110,9 +110,10 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseFold>
       <BoardRail :detail="data" />
       <BaseFold title="Journal" icon="i-lucide-scroll-text">
-        <BoardJournalState v-model="at" :states="data.board.states" />
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :line-to="(l) => (journalOwner(l).kind === 'card' ? boardCardPath(id, Number(journalOwner(l).ref)) : '')" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)"
-                     empty="Rien n'est écrit ici." @older="older" />
+                     empty="Rien n'est écrit ici." @older="older">
+          <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
+        </BaseJournal>
       </BaseFold>
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
