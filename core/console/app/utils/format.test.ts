@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ago, dayTime, duration, lasting, shortId, shortPath, shortTime, tokens, usd, type Tongue } from "./format.ts";
 import { i18n } from "../../test/i18n.ts";
 
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- the harness says any key of the catalogue, in English
 const english: Tongue = { language: "en", t: (key, params) => i18n.global.t(key, params ?? {}, { locale: "en" }) };
 
 test("usd prints two decimals", () => assert.equal(usd(0.034), "$0.03"));
