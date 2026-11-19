@@ -31,6 +31,9 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
   talk: (id: string, text: string, talk: AgentTalk = {}, files: { name: string; data: string }[] = []) =>
     gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/conversations`, { method: "POST", body: { text, files, ...talk } }),
+  /** A message from the Director to the instance's master ABOUT the agent, in the thread `talk` names (`agent-<id>…`), a new one, or by default the newest not archived. */
+  discuss: (id: string, text: string, talk: AgentTalk = {}, files: { name: string; data: string }[] = []) =>
+    gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/discuss`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation, by its session's id (the Session brick's route): its runs and its messages, light, read again while its panel is open. */
   conversation: (session: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(session)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */

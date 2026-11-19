@@ -580,6 +580,9 @@ class AgentDetail(View):
     proposals: list[AgentProposal] = []  # what they proposed, newest first
     conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
+    discussions: list[AssignmentView] = []  # the Director's threads with the instance's master about it, newest first
+    discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
+    file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
 
 
 class TemplateView(View):
