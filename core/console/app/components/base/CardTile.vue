@@ -6,7 +6,7 @@
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
 // orchestrator's (`orchestratorTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
 // emits a relaunch, a fold. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
-// that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0068) is a compact meta tile: no
+// that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
 // activity of her own, her sub-cards' bar and what ended; the brick computes the counts.
 import type { PlacedCard } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";

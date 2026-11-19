@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The halo of a split in a column (ADR 0068): a frame, a tinted ground and a rail on the left in the colour of the split's row (`tone`, as her
+// The halo of a split in a column (ADR 0069): a frame, a tinted ground and a rail on the left in the colour of the split's row (`tone`, as her
 // band's), « k sur M ici » (k: the sub-cards of the split in this column, `group.here`; M: all of them, `split.total`). Her parent card comes first
 // when she stands in this column (the page draws her as a meta tile); anywhere else her ghost stands in her place: a dashed line, « carte mère n° »
 // and how many sub-cards ended (her title is in the band above: here it is the link's `title` and its label), linked to her page (`to`, the page's). The page draws each card in the slot. Nothing folds: a halo is always open.

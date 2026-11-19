@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A parent card's band, above the columns, from the first column of her split to the last (ADR 0068; its place is the board's, utils/split.ts's
+// A parent card's band, above the columns, from the first column of her split to the last (ADR 0069; its place is the board's, utils/split.ts's
 // `splitRows`): « carte mère n », her title linked to her page (`to`, the page's), the bar of her sub-cards, how many ended, and a pill
 // when some wait for the Director. `tone` is the colour its row gives (`family`, `family-2`). The brick computes the counts.
 import type { CardSplit } from "../../utils/split";

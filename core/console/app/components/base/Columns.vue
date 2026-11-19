@@ -4,7 +4,7 @@
 // does (ADR 0065). The state a card is born in
 // offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. A card is
 // folded to a line when the page says so (`dense`, or one by one), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
-// `sessionTo` a session's, by its id. The splits of the board (ADR 0068) are bands above the columns (BaseSplitBand), each from its first
+// `sessionTo` a session's, by its id. The splits of the board (ADR 0069) are bands above the columns (BaseSplitBand), each from its first
 // to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`. In a column,
 // the sub-cards of a split stand together in a halo above the column's own cards (`CardColumn.groups`, BaseSplitGroup), the parent card
 // first in a meta tile when she is there, else her ghost; a state whose sub-cards are in a halo (`grouped`) points up to it. Nothing folds.

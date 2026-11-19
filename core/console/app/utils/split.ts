@@ -1,4 +1,4 @@
-// A split on the board, without Vue or Nuxt (ADR 0068): the rows its bands take above the columns, and the kind of each box of its bar.
+// A split on the board, without Vue or Nuxt (ADR 0069): the rows its bands take above the columns, and the kind of each box of its bar.
 // The brick computes the split and its counts (`CardsOnBoard.splits`); the console only places and colours them. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 
