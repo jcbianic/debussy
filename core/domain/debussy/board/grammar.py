@@ -240,6 +240,7 @@ from debussy.cycle import (
     OUTCOMES,
     SESSION_ONLY,
     WATCH_POOL,
+    WATCH_TRIES,
     Activity,
     CardType,
     Column,
@@ -255,7 +256,6 @@ from debussy.cycle import (
     State,
     Watch,
 )
-from debussy.cycle.model import WATCH_TRIES
 from debussy.kernel.errors import invalid
 
 

@@ -13,8 +13,7 @@ from debussy.agent import AssignmentView, SessionView
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
-from debussy.cycle import AWAITS, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
-from debussy.cycle.model import WATCH_TRIES
+from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
