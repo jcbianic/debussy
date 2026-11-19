@@ -3192,9 +3192,9 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
 });
 
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
-  // last of the file: the agent it plays stays listed on the Organisation page; only an agent whose file writes `conversation = true` is conversed with (ADR 0050)
+  // last of the file: the agent it plays stays listed on the Organisation page; any agent is conversed with, the key `conversation` gone (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\nconversation = true\n[persona]\nname = "AIR"\n');
+  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n[persona]\nname = "AIR"\n');
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
   await page.goto(`${BASE}/organisation/air`);
   const open = page.locator("[data-test=talk-open]");
@@ -3229,9 +3229,9 @@ test("the Director converses with an agent from its page: a message and its answ
 });
 
 test("a board lists its recruits: the master and two pills in its header, +N for the others, all in the rail; a recruit is conversed with from its pill", async () => {
-  // the agents that hold its posts; only those whose file writes `conversation = true` are conversed with (ADR 0050), the others lead to their page
+  // the agents that hold its posts; every one is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  const agent = (name) => `conversation = true\n[persona]\nname = "${name}"\n`;
+  const agent = (name) => `[persona]\nname = "${name}"\n`;
   writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
   writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
   for (const id of ["lucie", "faure"]) writeFileSync(join(instance, "agents", `${id}.toml`), "");
@@ -3247,10 +3247,10 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   const pills = page.locator("[data-test=board-recruit-pills]");
   await pills.waitFor();
   // four recruits: the master's pill (the first), then the faces of two others, then « +1 »
-  assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Converser avec SATIE", "Voir lucie : sa page"]);
+  assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Converser avec SATIE", "Converser avec lucie"]);
   assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
   assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
-  await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie may not converse: her face leads to her page
+  await page.locator("[data-test=board-recruit-talk][aria-label='Converser avec lucie']").waitFor();   // lucie's file writes nothing: she is conversed with all the same
   await pills.locator("[data-test=board-recruit-pill][aria-label='Converser avec SATIE']").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();

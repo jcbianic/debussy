@@ -148,9 +148,13 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     assert (box.function, box.function_name) == ("chief", "Chef")  # the post's kind, labelled
 
 
-def test_a_file_that_still_says_function_or_template_is_refused_saying_what_replaced_it(world):
-    for key, why in (("function", "se lit à la clé qui le déclare"), ("template", "n'est qu'un modèle")):
-        declare(world, "lead", f'{key} = "x"\n')
+def test_a_file_that_still_says_function_template_or_conversation_is_refused_saying_what_replaced_it(world):
+    for key, why in (
+        ("function", "se lit à la clé qui le déclare"),
+        ("template", "n'est qu'un modèle"),
+        ("conversation", "retirez la clé `conversation`"),
+    ):
+        declare(world, "lead", f'{key} = "x"\n' if key != "conversation" else "conversation = true\n")
         [lead] = [a for a in world.assignments.agents().agents if a.id == "lead"]
         assert lead.declared_by == [] and why in lead.error
 
@@ -514,7 +518,6 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "effort": None,
         "department": None,
         "reports_to": None,
-        "conversation": None,
         "brief": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
     }

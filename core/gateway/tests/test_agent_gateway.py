@@ -145,7 +145,7 @@ def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignm
 
 def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\nconversation = true\n')
+    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\n')
     r = client.post("/agents/air/conversations", json={"text": "Crée un agent"})
     assert (r.status_code, r.json()["name"]) == (201, "talk-air")
     assert client.post("/agents/air/conversations", json={"text": "bis", "new": True}).json()["name"] == "talk-air.2"

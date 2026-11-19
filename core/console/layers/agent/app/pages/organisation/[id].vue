@@ -43,7 +43,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
-      <UButton v-if="data.agent.conversation" color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @click="talk.open.value = true" />
+      <UButton color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @click="talk.open.value = true" />
       <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" label="Discuter" data-test="discuss-open" title="Parler au master de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part" @click="discuss.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>

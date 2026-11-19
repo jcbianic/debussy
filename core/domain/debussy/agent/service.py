@@ -309,7 +309,7 @@ class Assignments:
         new: bool = False,
         files: Sequence[Attachment] = (),
     ) -> Told:
-        """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
+        """A message from the Director to any agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
         one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. The Director's act alone, refused while Debussy is paused."""
@@ -322,8 +322,6 @@ class Assignments:
         talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if d.is_talk(a.name, id)]
         if mine is None and not error and not self.list(role=id, archived=None).total:
             raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
-        if not (mine or Agent(id)).conversation:
-            raise refused("CONVERSATION", f"l'agent {id!r} ne se converse pas : son fichier n'écrit pas conversation = true (ADR 0050)")
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
         held = None

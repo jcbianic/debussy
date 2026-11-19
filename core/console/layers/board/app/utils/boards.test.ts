@@ -391,7 +391,7 @@ test("« Gérer les boards » closes the boards' section: the page of the boards
   assert.deepEqual([...boardNavItems([]), BOARDS_NAV].map((i) => i.label), ["Gérer les boards"]);
 });
 
-const recruit = (agent: string, conversation = true) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], on_duty: false, conversation, has_face: false, assignments: 0 });
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], on_duty: false, has_face: false, assignments: 0 });
 
 test("the header draws the master and two other recruits, then folds the rest into +N; without a master, three recruits", () => {
   const all = ["ravel", "satie", "lucie", "faure", "debussy"].map((a) => recruit(a));
@@ -408,7 +408,6 @@ test("the head of a board is the first holder of its master's post, none without
   assert.equal(boardHeadOf({ ...BOARD, master: held("ravel", "satie") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, master: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel")), "Converser avec RAVEL");
-  assert.equal(boardRecruitText(recruit("ravel", false)), "Voir RAVEL : sa page");
 });
 
 test("a board is deleted only once its name is typed exactly", () => {

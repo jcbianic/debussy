@@ -766,7 +766,7 @@ def test_talk_to_an_agent_about_a_card(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\nconversation = true\n')
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\n')
     r = cli("card", "talk", "--id", "1", "--with", "reviewer", "Alors", "?")
     assert r.exit_code == 0 and r.output.startswith("started talk-reviewer")
     [talk] = world.assignments.agent("reviewer").conversations
