@@ -66,10 +66,10 @@ def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a
     assert client.post("/boards/check", json={"text": "[board]\n"}).status_code == 422
 
 
-def test_a_card_moved_by_its_orchestrator_is_read_on_its_board_and_the_director_has_no_route_to_move_it(client, world):
+def test_a_card_moved_by_its_handler_is_read_on_its_board_and_the_director_has_no_route_to_move_it(client, world):
     world.define("flux", FLOW)
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
-    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404  # its orchestrator moves it (ADR 0065)
+    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404  # its handler moves it (ADR 0065)
     world.cards.set_state(str(card["id"]), "doing")
     on = client.get("/cards/board/flux").json()
     assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]

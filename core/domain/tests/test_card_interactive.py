@@ -68,7 +68,7 @@ options = [{ id = "activity", label = "Activité" }, { id = "created", label = "
 """
 
 PAGE = "<!doctype html><title>Trois variantes</title>"
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ def card(world):
 def put(w, type, tmp_path, name, body="x", **kw):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit("1", type, f, ORCHESTRATOR, **kw)
+    return w.cards.deposit("1", type, f, HANDLER, **kw)
 
 
 def awaited(w):

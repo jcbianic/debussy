@@ -209,7 +209,7 @@ def test_an_arming_request_names_a_board_and_an_issue_number():
 
 def test_the_handler_of_an_armed_card_is_told_the_issue_it_comes_from(armed):
     armed.cards.arm(Arm(board="p", issue=12))
-    o = armed.cards.get("1").orchestrator
+    o = armed.cards.get("1").handler
     assert o is not None and o.role == HANDLER_ROLE
     first = armed.sessions.get(o.name).messages[0].body
     assert "## Ta carte : 1 « Le tableau »\nUne page qui liste les cartes.\n\nElle est armée depuis l'issue acme/produit#12" in first

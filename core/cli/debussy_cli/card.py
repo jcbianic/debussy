@@ -269,8 +269,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
         for w in d.waiting:
             who = {"director": "the Director", "session": "a session"}.get(w.by, "the Director or a session")
             lines.append(f"waits for an answer to the line {w.id} « {w.label} » from {who}: {w.text}")
-        if d.orchestrator:
-            lines.append(f"handler {d.orchestrator.name} {d.orchestrator.status}")
+        if d.handler:
+            lines.append(f"handler {d.handler.name} {d.handler.status}")
         if d.type and d.type.journal:
             kinds = ", ".join(
                 k.id

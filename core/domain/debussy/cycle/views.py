@@ -179,7 +179,7 @@ class WaitingView(View):
 
 class CardTypeView(View):
     """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
-    orchestrator it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
+    handler it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
     gives some of them in place of the board's."""
 
     id: str
@@ -190,7 +190,7 @@ class CardTypeView(View):
     artifacts: list[ArtifactTypeView] = []
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
-    orchestrator: PostView | None = None
+    handler: PostView | None = None
 
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
@@ -204,7 +204,7 @@ class CardTypeView(View):
             artifacts=[ArtifactTypeView.of(a) for a in x.staged(t)],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
-            orchestrator=PostView.of(o) if o else None,
+            handler=PostView.of(o) if o else None,
         )
 
 

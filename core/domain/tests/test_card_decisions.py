@@ -114,10 +114,10 @@ def test_a_cards_handler_is_of_the_role_its_type_names_and_keeps_it_when_the_boa
     (world.folder.parent / "agents" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
     world.define("dev", AUTO.replace('handler = "card-handler"', 'handler = "dev-lead"'))
     c = new(world, board="dev")
-    o = world.cards.get(c).orchestrator
+    o = world.cards.get(c).handler
     assert o is not None and (o.role, o.model) == ("dev-lead", "opus")
     world.define("dev", AUTO)  # the board names another role: the card's handler keeps its own
-    assert world.cards.tell(c, "Où en es-tu ?").session == o.id and world.cards.get(c).orchestrator.role == "dev-lead"
+    assert world.cards.tell(c, "Où en es-tu ?").session == o.id and world.cards.get(c).handler.role == "dev-lead"
 
 
 def test_each_card_draws_its_handler_among_the_agents_of_its_types_post_by_their_weights(world):
@@ -135,11 +135,11 @@ def test_each_card_draws_its_handler_among_the_agents_of_its_types_post_by_their
     first = new(world, board="dev")
     world.chance = lambda ids, weights: "satie"
     second = new(world, board="dev")
-    assert [world.cards.get(c).orchestrator.role for c in (first, second)] == ["poulenc", "satie"]
+    assert [world.cards.get(c).handler.role for c in (first, second)] == ["poulenc", "satie"]
     assert asked[0] == (["satie", "poulenc"], [3, 1])
     world.chance = lambda ids, weights: "satie"
     world.cards.tell(first, "Où en es-tu ?")  # born: it keeps its agent, whatever is drawn now
-    assert world.cards.get(first).orchestrator.role == "poulenc"
+    assert world.cards.get(first).handler.role == "poulenc"
 
 
 BRIEF_BEFORE_ADR_0056 = (
@@ -197,7 +197,7 @@ def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_
     (world.folder.parent / "agents" / "satie.toml").write_text("")  # no instructions, no brief
     world.define("dev", AUTO.replace('handler = "card-handler"', 'handler = "satie"'))
     c = new(world, board="dev")
-    o = world.cards.get(c).orchestrator
+    o = world.cards.get(c).handler
     assert o is not None and o.role == "satie"  # born, its first session started
     [first] = world.sessions.get(o.id).messages
     assert (
@@ -209,7 +209,7 @@ def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_
 def test_a_card_is_given_its_boards_handler_an_agent_it_owns_born_with_it(auto):
     c = new(auto)
     d = auto.cards.get(c)
-    o = d.orchestrator
+    o = d.handler
     assert o is not None and (o.name, o.role, o.cwd) == ("card-1", HANDLER_ROLE, str(auto.folder.parent))
     agent = auto.assignments.get(o.owner).assignment
     assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", HANDLER_ROLE, o.id)
@@ -229,7 +229,7 @@ def test_a_card_is_given_its_boards_handler_an_agent_it_owns_born_with_it(auto):
 def test_a_board_without_an_handler_gives_none_and_a_card_on_no_board_has_none(auto):
     auto.add_board("plain", "todo", "done")
     c, loose = new(auto, board="plain"), new(auto, board="")
-    assert auto.cards.get(c).orchestrator is None and auto.sessions.list().total == 0
+    assert auto.cards.get(c).handler is None and auto.sessions.list().total == 0
     assert kind_of(lambda: auto.cards.tell(c, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_HANDLER")
     assert kind_of(lambda: auto.cards.tell(loose, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_HANDLER")
 
@@ -237,7 +237,7 @@ def test_a_board_without_an_handler_gives_none_and_a_card_on_no_board_has_none(a
 def test_a_card_created_during_the_pause_stays_and_the_first_message_starts_its_handler(auto):
     auto.paused = True
     c = new(auto)
-    assert auto.cards.get(c).orchestrator is None  # the pause refused it: the card stays
+    assert auto.cards.get(c).handler is None  # the pause refused it: the card stays
     auto.paused = False
     told = auto.cards.tell(c, "Commence.")
     assert (told.outcome, told.name) == ("started", "card-1")
@@ -254,8 +254,8 @@ def test_a_session_of_another_owner_under_the_handlers_name_does_not_block_it(au
     told = auto.cards.tell(c, "Commence.")
     assert told.outcome == "started" and told.name != "card-1"  # started under a name the brick chose
     d = auto.cards.get(c)
-    assert d.orchestrator is not None and d.orchestrator.name == told.name
-    assert auto.assignments.get(d.orchestrator.owner).assignment.owner == "card:1"
+    assert d.handler is not None and d.handler.name == told.name
+    assert auto.assignments.get(d.handler.owner).assignment.owner == "card:1"
     assert [m.body for m in auto.sessions.get("card-1").messages] == ["x"]  # the squatter was not told
 
 
@@ -477,7 +477,7 @@ def test_a_card_has_its_boards_first_type_or_the_one_it_is_given_and_is_carried_
     c, fix = new(auto), str(auto.cards.create(NewCard(title="Un bug", board="auto", type="fix")).id)
     assert auto.cards.get(c).card.type == "work" and auto.cards.get(fix).card.type == "fix"
     d = auto.cards.get(fix)
-    assert d.type is not None and (d.type.id, d.type.label) == ("fix", "Correction") and d.orchestrator is None  # its type gives none
+    assert d.type is not None and (d.type.id, d.type.label) == ("fix", "Correction") and d.handler is None  # its type gives none
     assert kind_of(lambda: deposit(auto, fix, "demo", tmp_path)) == (Kind.INVALID, "ARTIFACT")
     assert auto.cards.set_state(fix, "build").state == "build"  # the framing decision is not a correction's: it does not concern it
     assert kind_of(lambda: auto.cards.create(NewCard(title="T", board="auto", type="bug"))) == (Kind.INVALID, "TYPE")
@@ -538,12 +538,12 @@ def test_files_alone_go_to_the_handler_and_the_text_is_not_asked(auto):
 
 def test_the_handler_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
     c = new(auto)
-    before = auto.cards.get(c).orchestrator
+    before = auto.cards.get(c).handler
     assert before is not None
     auto.cards.rename(c, "Un tableau précis", Caller("session", before.id))  # by itself: not told
     assert not any("renommée" in m.body for m in auto.sessions.get("card-1").messages)
     auto.cards.rename(c, "Un autre titre")  # by the Director: told
     assert "Ta carte 1 a été renommée : « Un tableau précis » devient « Un autre titre »." in auto.sessions.get("card-1").messages[-1].body
-    after = auto.cards.get(c).orchestrator
+    after = auto.cards.get(c).handler
     assert after is not None and (after.name, after.id) == (before.name, before.id)
     assert [s.id for s in auto.cards.get(c).sessions] == [before.id]

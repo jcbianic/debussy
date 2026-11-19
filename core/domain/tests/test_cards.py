@@ -620,13 +620,13 @@ def test_a_card_s_handler_is_born_with_its_post_s_threshold_and_changes_session_
         'handler = { agents = "card-handler", threshold = 50 }\n',
     )
     c = card(world, board="self")
-    first = world.cards.get(str(c.id)).orchestrator
+    first = world.cards.get(str(c.id)).handler
     world.agent.usage(world.sessions.get(first.id).runs[-1].id, used=110_000, window=200_000)  # 55 %: under 70, past its post's 50
     world.agent.finish(world.sessions.get(first.id).runs[-1].id, result="Cadrage écrit.")
     world.sessions.sweep()
     world.cards.tell(str(c.id), "Et la suite ?")
     d = world.cards.get(str(c.id))
-    assert d.orchestrator.id != first.id and d.orchestrator.name == first.name
+    assert d.handler.id != first.id and d.handler.name == first.name
     assert len(world.assignments.owned(f"card:{c.id}").assignments) == 1  # the card stays one agent's
-    assert world.assignments.renewal(d.orchestrator.owner, d.orchestrator.role).at == 0.5
+    assert world.assignments.renewal(d.handler.owner, d.handler.role).at == 0.5
     assert "Cadrage écrit." in world.agent.launches[-1][0].prompt

@@ -29,12 +29,12 @@ id = "done"
 end = "success"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
 def watched(tmp_path):
-    w = World(cap=40, folder=tmp_path / "boards")  # room for the orchestrators and the task masters
+    w = World(cap=40, folder=tmp_path / "boards")  # room for the handlers and the task masters
     w.define("veille", WATCHED)
     return w
 
@@ -44,10 +44,10 @@ def new(w, title="Une carte"):
 
 
 def stall(w, n=1):
-    """`n` new cards, whose orchestrators rest, a minute ago: stalled."""
+    """`n` new cards, whose handlers rest, a minute ago: stalled."""
     cards = [new(w, f"Carte {i}") for i in range(n)]
     for c in cards:
-        w.agent.finish(w.sessions.get(w.cards.get(c).orchestrator.name).runs[-1].id)
+        w.agent.finish(w.sessions.get(w.cards.get(c).handler.name).runs[-1].id)
     w.sessions.sweep()
     tick(w, 1)
     return cards
@@ -114,7 +114,7 @@ def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_mast
 
 def test_a_card_that_said_why_is_not_told(watched):
     (c,) = stall(watched)
-    watched.cards.progress(c, "J'attends la CI.", ORCHESTRATOR)
+    watched.cards.progress(c, "J'attends la CI.", HANDLER)
     watched.cards.sweep()
     assert masters(watched) == {}
 
@@ -154,7 +154,7 @@ def test_a_message_the_pause_refused_is_told_by_a_later_pass(watched):
 def test_a_board_without_a_watch_tells_no_one(watched):
     watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\npool = 5\n', ""))
     c = watched.cards.create(NewCard(title="Libre", board="libre")).id
-    watched.agent.finish(watched.sessions.get(watched.cards.get(str(c)).orchestrator.name).runs[-1].id)
+    watched.agent.finish(watched.sessions.get(watched.cards.get(str(c)).handler.name).runs[-1].id)
     watched.sessions.sweep()
     tick(watched, 60)
     watched.cards.sweep()
@@ -167,7 +167,7 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
     w.define("veille", WATCHED.replace("pool = 5", "pool = 1") + '\n[[types]]\nid = "plain"\n')
     (first,) = stall(w)
     w.cards.sweep()
-    for i in range(500):  # newer cards, which give no orchestrator: the first is now out of the page's 500
+    for i in range(500):  # newer cards, which give no handler: the first is now out of the page's 500
         w.cards.create(NewCard(title=f"Pleine {i}", board="veille", type="plain"))
     (second,) = stall(w)
     w.cards.sweep()

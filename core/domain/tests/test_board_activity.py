@@ -1,5 +1,5 @@
 """What a card is doing now, as its board says it (ADR 0023): the word, since when and whether it is
-late, from what the owner tells of itself (`Works`: its orchestrator, its sessions' runs, its place in line), what it awaits from the
+late, from what the owner tells of itself (`Works`: its handler, its sessions' runs, its place in line), what it awaits from the
 Director and the board's end states and `[activity]` (`first`, `late`). Through `Boards.rules`, on an in-memory ledger; the card's own
 inputs are made by hand."""
 
@@ -47,7 +47,7 @@ end = "success"
 
 ENTERED = "2026-11-09T10:00:00Z"
 AT = {3: "2026-11-09T10:03:00Z", 5: "2026-11-09T10:05:00Z", 8: "2026-11-09T10:08:00Z"}  # when the lines of the journal were written
-RAN = ("2026-11-09T10:10:00Z", "2026-11-09T10:20:00Z")  # when the last run of its orchestrator started and ended
+RAN = ("2026-11-09T10:10:00Z", "2026-11-09T10:20:00Z")  # when the last run of its handler started and ended
 NOW = "2026-11-09T10:40:00Z"
 
 AWAITING = Facts(state="building", type="idea", deposits={"framing": 5})  # the Director alone takes « framing », on the deposit at 5
@@ -68,7 +68,7 @@ def rules(world) -> Cycles:
     return rules
 
 
-RESTING = Works(handled=True, handler_status="idle", started_at=RAN[0])  # an orchestrator at rest, the card's own to say
+RESTING = Works(handled=True, handler_status="idle", started_at=RAN[0])  # a handler at rest, the card's own to say
 
 
 def doing(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
@@ -89,10 +89,10 @@ def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
     ("works", "word"),
     [
         (Works(handled=True, handler_status="running", active=1), "running"),
-        (Works(handled=True, handler_status="idle", active=1), "running"),  # what its orchestrator delegated works
+        (Works(handled=True, handler_status="idle", active=1), "running"),  # what its handler delegated works
         (Works(handled=True, handler_status="held"), "queued"),  # a soft gate holds it
         (Works(handled=True, turn=2), "queued"),  # its board is full and it waits its turn
-        (Works(handled=True), "unstarted"),  # its type gives it an orchestrator it does not have
+        (Works(handled=True), "unstarted"),  # its type gives it a handler it does not have
         (Works(handled=True, handler_status="idle"), "idle"),
         (Works(handled=True, handler_status="failed"), "failed"),
         (Works(handled=True, handler_status="lost"), "failed"),
@@ -100,7 +100,7 @@ def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
         (Works(active=1), "running"),  # a session it was given by hand
     ],
 )
-def test_a_card_is_doing_what_its_sessions_and_its_orchestrator_say(rules, works, word):
+def test_a_card_is_doing_what_its_sessions_and_its_handler_say(rules, works, word):
     assert doing(rules, CALM, works).word == word
 
 
@@ -113,12 +113,12 @@ def test_a_card_awaits_a_verdict_he_takes_and_asks_an_answer_for_a_line_he_may_a
     assert doing(rules, taken_by_anyone).word == "idle"  # an answered line waits for no one
 
 
-def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors_wait(world, rules):
+def test_the_board_says_whether_a_failed_handler_comes_before_the_directors_wait(world, rules):
     failed = Works(handled=True, handler_status="failed", started_at=RAN[0], ended_at=RAN[1])
     assert doing(rules, AWAITING, failed).word == "awaits"  # `first = "awaits"`, the default
     world.define("failing", DOING + '\n[activity]\nfirst = "failed"\n')
     assert doing(world.boards.cycles("failing"), AWAITING, failed).word == "failed"
-    assert doing(world.boards.cycles("failing"), AWAITING).word == "awaits"  # its orchestrator did not fail
+    assert doing(world.boards.cycles("failing"), AWAITING).word == "awaits"  # its handler did not fail
 
 
 def test_a_card_never_awaits_both_asks_comes_before_awaits(rules):
@@ -128,7 +128,7 @@ def test_a_card_never_awaits_both_asks_comes_before_awaits(rules):
     assert doing(rules, answered).word == "awaits"  # the answer came: the verdict is awaited
 
 
-def test_the_board_s_order_puts_a_failed_orchestrator_against_asks_as_against_awaits(world):
+def test_the_board_s_order_puts_a_failed_handler_against_asks_as_against_awaits(world):
     failed = Works(handled=True, handler_status="failed", started_at=RAN[0], ended_at=RAN[1])
     assert doing(_rules(world, DOING), ASKING, failed).word == "asks"
     assert doing(_rules(world, DOING + '\n[activity]\nfirst = "failed"\n'), ASKING, failed).word == "failed"
@@ -185,7 +185,7 @@ def test_a_card_asks_since_its_earliest_waiting_line_and_awaits_since_its_decisi
     )  # a line not in `at`: left out
 
 
-def test_the_other_words_say_since_when_by_the_run_of_the_orchestrator_or_the_card_s_entry(rules):
+def test_the_other_words_say_since_when_by_the_run_of_the_handler_or_the_card_s_entry(rules):
     started, ended = RAN
     since = lambda **works: doing(rules, CALM, Works(**works)).since  # noqa: E731
     assert since(handled=True, handler_status="failed", started_at=started, ended_at=ended) == ended  # since its run ended
@@ -250,7 +250,7 @@ def test_since_when_a_card_asks_is_its_earliest_waiting_line():
 
 @pytest.mark.parametrize("failed_first", [False, True])
 def test_a_card_put_aside_says_paused_before_anything_but_done(failed_first):
-    """ADR 0059: `paused` comes right after `done`, whatever the card asks or awaits and whatever its orchestrator did."""
+    """ADR 0059: `paused` comes right after `done`, whatever the card asks or awaits and whatever its handler did."""
     held = {
         **{"asks": True, "awaits": True, "failed_first": failed_first, "handled": True},
         **{"handler_status": "failed", "active": 1, "turn": 2, "paused": True},

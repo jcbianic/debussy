@@ -162,7 +162,7 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "demo.gif"
     f.write_text("gif")
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} demo « demo.gif »"
     g = tmp_path / "capture.png"
@@ -194,7 +194,7 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
 def test_progress_and_relaunch(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     r = cli("card", "progress", "--id", "1", "Plan", "validé.", env=handler)
     assert r.exit_code == 0 and r.output.strip() == "progress 1: Plan validé."
     shown = cli("card", "show", "--id", "1").output
@@ -224,7 +224,7 @@ def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     cli("card", "create", "--title", "T", "--board", "auto")
     base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
     url = "https://github.com/acme/produit/pull/12"
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     r = cli("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau", env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} pr « Le tableau »"
     assert f"artifact {base + 2}  La PR: Le tableau  {url}  by card-1" in cli("card", "show", "--id", "1").output
@@ -270,7 +270,7 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli
     cli("card", "create", "--title", "Une idée", "--board", "auto")
     shown = cli("card", "show", "--id", "1").output
     assert "board auto  type fix  state review" in shown and "its journal takes" not in shown
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("2").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("2").handler.id}
     r = cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"written {base + 4} question"
     f = tmp_path / "answer.md"
@@ -309,7 +309,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     world.define("qa", QA)
     cli("card", "create", "--title", "T", "--board", "qa")
     base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert (
         cli("card", "write", "--id", "1", "--kind", "question", "Une", "page", "?", env=handler).output.strip()
         == f"written {base + 2} question"
@@ -330,7 +330,7 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     world.define("qa", QA)
     cli("card", "create", "--title", "T", "--board", "qa")
     base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     cli("card", "write", "--id", "1", "--kind", "question", "Une page ?", env=handler)
     answer = ("card", "write", "--id", "1", "--kind", "answer", "Une seule.")
     assert cli(*answer).exit_code == 2  # it names no line
@@ -416,7 +416,7 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=handler).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
     assert "activity asks since" in cli("card", "show", "--id", "1").output  # a reply is due, though its handler works
@@ -442,7 +442,7 @@ def test_answers_go_in_a_batch_or_free_and_the_handler_is_told_once(world, tmp_p
         "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
         "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
     )
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=handler).exit_code == 0
     free = cli(
         "card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--note", "Un tri à moi."
@@ -670,7 +670,7 @@ def test_a_described_artifact_type_is_read_on_the_card_and_in_the_board_s_card_t
 def test_a_demand_refused_is_an_exit_code(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
-    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert cli("card", "demand", "--id", "1").exit_code == 2  # nothing asked
     assert cli("card", "demand", "--id", "1", "--ask", "plan").exit_code == 2  # a type the card does not carry
     assert cli("card", "demand", "--id", "1", "--ask", "demo:required").exit_code == 2  # only `:optional` is a suffix
@@ -727,7 +727,7 @@ def test_the_handler_of_another_card_cannot_review(world, cli):
     cli("card", "create", "--title", "T", "--board", "ask")
     cli("card", "create", "--title", "U", "--board", "ask")
     card_branch(world, "2")
-    mine = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    mine = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert cli("card", "review", "--id", "2", "--path", "a.py", "--line", "2", "x", env=mine).exit_code == 3
 
 

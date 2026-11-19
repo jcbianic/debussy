@@ -336,7 +336,7 @@ def interventions(journal: Sequence[Entry]) -> int:
     return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
 
 
-type Part = Literal["orchestrator", "delegation", "direct"]
+type Part = Literal["handler", "delegation", "direct"]
 PARTS: tuple[Part, ...] = get_args(Part.__value__)
 
 
@@ -364,7 +364,7 @@ class Intervener:
 def part_of(depth: int | None) -> Part:
     """The part a spend plays on a card: its handler (the assignments it owns), a delegation (those below them, at any depth: the
     masters of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
-    return "direct" if depth is None else "orchestrator" if depth == 0 else "delegation"
+    return "direct" if depth is None else "handler" if depth == 0 else "delegation"
 
 
 def interveners(spends: Iterable[Spend]) -> list[Intervener]:

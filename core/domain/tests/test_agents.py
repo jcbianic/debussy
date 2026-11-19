@@ -545,7 +545,7 @@ def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_versio
 
 
 def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world):
-    for n in range(1001):  # an orchestrator's, one per owner: more owners than one expression of SQLite may name (1000)
+    for n in range(1001):  # a handler's, one per owner: more owners than one expression of SQLite may name (1000)
         world.assignments.birth(f"lead-{n}", Birth(role="lead", owner=f"ticket:{n}"))
     tell(world, "lead-1000", "x")
     d = world.assignments.agent("lead")

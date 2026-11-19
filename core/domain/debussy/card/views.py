@@ -208,7 +208,7 @@ class Write(BaseModel):
 
 
 class Written(View):
-    """A line written, and what telling the card's orchestrator came to (as for a decision, `Decided`)."""
+    """A line written, and what telling the card's handler came to (as for a decision, `Decided`)."""
 
     entry: JournalLine
     told: str = ""
@@ -226,7 +226,7 @@ class Comment(BaseModel):
 
 
 class Commented(View):
-    """Comments written in the journal (one line each: what each says, per capture), and what telling the card's orchestrator came to (as `Answered`)."""
+    """Comments written in the journal (one line each: what each says, per capture), and what telling the card's handler came to (as `Answered`)."""
 
     text: str
     count: int = 1
@@ -245,7 +245,7 @@ class ReviewComment(BaseModel):
 
 
 class Reviewed(View):
-    """A review written in the journal (`count` comments), and what telling the card's orchestrator came to, once for all of them
+    """A review written in the journal (`count` comments), and what telling the card's handler came to, once for all of them
     (as `Answered`)."""
 
     count: int
@@ -381,7 +381,7 @@ class Answer(BaseModel):
 
 
 class Answers(BaseModel):
-    """A batch of answers with a closing word for the card's orchestrator, said once for all of them (empty: none)."""
+    """A batch of answers with a closing word for the card's handler, said once for all of them (empty: none)."""
 
     answers: list[Answer]
     closing: str = ""
@@ -389,7 +389,7 @@ class Answers(BaseModel):
 
 class Answered(View):
     """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
-    telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
+    telling the card's handler came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
 
     text: str
     count: int = 1
@@ -398,8 +398,8 @@ class Answered(View):
 
 
 class Decided(View):
-    """A decision taken, and what its telling the card's orchestrator came to (`told`: started, resumed, queued, held; empty: not told,
-    no orchestrator or it took the decision itself, or refused, `why` says why)."""
+    """A decision taken, and what its telling the card's handler came to (`told`: started, resumed, queued, held; empty: not told,
+    no handler or it took the decision itself, or refused, `why` says why)."""
 
     taken: DecisionTaken
     told: str = ""
@@ -448,16 +448,16 @@ class DepositCount(View):
 
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
-    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its orchestrator (its session's id, what a link
+    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its handler (its session's id, what a link
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
     word: ActivityWord
     since: str = ""
     late: bool = False
-    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
-    orchestrator: str = ""
-    orchestrator_name: str = ""
+    stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046)
+    handler: str = ""
+    handler_name: str = ""
     active: int = 0
     cost_usd: float = 0.0
     deposited: list[DepositCount] = []
@@ -472,7 +472,7 @@ class CardActivity(View):
 class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
     it has a face to fetch (`Assignments.face`), its newest session on the
-    card and that session's status, and its interventions: how many of its sessions worked there (orchestrator, delegations, and any
+    card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
     agent whose session wrote on the card, a master or an archivist among them)."""
 
     id: str
@@ -485,7 +485,7 @@ class CardAgent(View):
 
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
-    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
+    handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
     state of it with why the board refuses it now (empty on no board: any word is a state), the decisions it awaits (since when, on
     which deposits) and the lines of its journal that wait for an answer (`waiting`). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
@@ -497,7 +497,7 @@ class CardDetail(View):
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]
-    orchestrator: SessionView | None = None
+    handler: SessionView | None = None
     type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
     outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
     stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
@@ -616,8 +616,8 @@ WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
-    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
+    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its handler will be started by the
+    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its handler
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
     card: int
@@ -890,7 +890,7 @@ class Timeline(View):
 
 
 class CostPart(View):
-    """What an agent cost a card in one part (`orchestrator`, `delegation`, or `direct`: a session given to the card by hand, no agent):
+    """What an agent cost a card in one part (`handler`, `delegation`, or `direct`: a session given to the card by hand, no agent):
     how many assignments of it, and their cost with their sub-sessions' (USD)."""
 
     part: Part
@@ -924,7 +924,7 @@ class CostPhase(View):
 
 
 class CardCost(View):
-    """What a card cost (USD) and how it splits, three ways that each add up to `total_usd` (the orchestrator and the delegations below it,
+    """What a card cost (USD) and how it splits, three ways that each add up to `total_usd` (the handler and the delegations below it,
     the sessions given to the card by hand: the masters of its board are not imputed to it): by who worked (`parts`: one line per
     agent, delegations to each agent delegated to apart), by model (`models`, and `families` of them), and by phase of its timeline."""
 
