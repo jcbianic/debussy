@@ -582,21 +582,32 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     assert "the instance's own board (self)" in shown and "group" not in shown
 
 
-def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(world, cli):
+def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team_or_to_a_post(world, cli):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     for id in ("debussy", "chopin", "satie"):
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
     world.define("livraison", LIVRAISON + '[[types]]\nid = "carte"\n')
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == [
-        "chopin  Board Master",
-        "debussy  Board Master",
-        "satie  Board Master",
-    ]
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "debussy", "satie"]
     r = cli("board", "recruit", "--id", "livraison", "--agent", "debussy")
     assert r.exit_code == 0 and r.output.strip() == "recruited debussy into livraison"
-    assert 'master = ["board-master", "debussy"]' in (world.folder / "livraison.toml").read_text()
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin  Board Master", "satie  Board Master"]
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # already holds a post
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "nope").exit_code == 2  # not a post of the board
+    assert 'recruits = ["debussy"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "satie"]
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # of the team already
+    r = cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "Board Master")
+    assert r.exit_code == 0 and 'master = ["board-master", "satie"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "chopin", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
-    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
+    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin"]
+
+
+def test_dismiss_removes_a_recruit_from_the_team_and_refuses_a_holder(world, cli):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    for id in ("debussy", "chopin"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "debussy"\nrecruits = ["chopin"]'))
+    r = cli("board", "dismiss", "--id", "livraison", "--agent", "chopin")
+    assert r.exit_code == 0 and r.output.strip() == "dismissed chopin from livraison"
+    assert "recruits = []" in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "dismiss", "--id", "livraison", "--agent", "chopin").exit_code == 1  # no longer of the team
+    r = cli("board", "dismiss", "--id", "livraison", "--agent", "debussy")
+    assert r.exit_code == 3 and "Board Master" in r.output and "Configurer" in r.output  # a holder

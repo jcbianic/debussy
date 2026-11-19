@@ -195,7 +195,7 @@ import posixpath
 import re
 import shlex
 import tomllib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -311,24 +311,37 @@ def _declared(at: str, ids: Collection[str], known: Collection[str]) -> None:
 def describe(text: str, changes: Mapping[str, str]) -> str:
     """The file `text` with the keys of its `[board]` table set to `changes` (a key to its text; an empty text removes the key, which
     goes back to its default), the rest of the file as it was. A key the table lacks is added at its end."""
+    return _board_keys(text, {k: v or None for k, v in changes.items()})
+
+
+def team(text: str, recruits: Sequence[str]) -> str:
+    """The file `text` with its `[board] recruits` set to `recruits` (an empty list is written: the key present and empty bounds the team
+    to its holders, which is not the key absent), the rest of the file as it was. The key a file lacks is added at the table's end."""
+    return _board_keys(text, {"recruits": list(recruits)})
+
+
+def _board_keys(text: str, changes: Mapping[str, Any]) -> str:
+    """The keys of the `[board]` table set to `changes` (a key to its value, written as JSON, which TOML reads as it does; None removes it)."""
     lines = text.splitlines(keepends=True)
     keys: dict[str, tuple[int, int]] = {}  # each key of the table: its first line, past its last
     start = end = quote = None
-    key = ""
+    key, depth = "", 0  # `depth`: the brackets a value written over several lines has left open
     for n, line in enumerate(lines):
         head = line.strip()
-        if quote is None and head.startswith("["):
+        if quote is None and not depth and head.startswith("["):
             if start is not None:
                 break
             start = n + 1 if head.split("#")[0].strip() == "[board]" else None
             continue
         if start is None:
             continue
-        if quote is None and "=" in head and not head.startswith("#"):
+        if quote is None and not depth and "=" in head and not head.startswith("#"):
             key = head.split("=", 1)[0].strip()
             keys[key] = (n, n + 1)
-        elif key and (quote is not None):
+            depth = _depth(head.split("=", 1)[1])
+        elif key and (quote is not None or depth):
             keys[key] = (keys[key][0], n + 1)
+            depth = max(depth + _depth(head), 0) if quote is None else depth
         for mark in ('"""', "'''"):
             if line.count(mark) % 2:
                 quote = None if quote == mark else quote or mark
@@ -341,13 +354,19 @@ def describe(text: str, changes: Mapping[str, str]) -> str:
     skipping = {n for k in changes if k in keys for n in range(*keys[k])}
     for n, line in enumerate(lines):
         for k in changes:
-            if k in keys and keys[k][0] == n and changes[k]:
+            if k in keys and keys[k][0] == n and changes[k] is not None:
                 out.append(f"{k} = {json.dumps(changes[k], ensure_ascii=False)}\n")
         if n not in skipping:
             out.append(line)
         if n + 1 == at:
-            out += [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in changes.items() if k not in keys and v]
+            out += [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in changes.items() if k not in keys and v is not None]
     return "".join(out)
+
+
+def _depth(text: str) -> int:
+    """The brackets and braces `text` opens and does not close, its strings and its comment left out."""
+    bare = re.sub(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'", "", text).split("#")[0]
+    return sum((c in "[{") - (c in "]}") for c in bare)
 
 
 def _places(x: Definition) -> list[tuple[str, int, str]]:

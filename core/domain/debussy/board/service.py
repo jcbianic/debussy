@@ -85,7 +85,7 @@ from debussy.agent import (
 )
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
-from debussy.board.files import BoardFiles
+from debussy.board.files import FOLDER, SUFFIX, BoardFiles
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
@@ -255,11 +255,14 @@ class Boards:
                 self._store.state_pause(b.id),
                 bool(self._store.board_paused(b.id)),
                 self._place(b.id),
+                file=f"{FOLDER}/{b.id}{SUFFIX}",
             )
 
     def recruit(self, key: str, req: NewRecruit, caller: Caller = DIRECTOR) -> BoardView:
-        """An agent added to a post of the board's file, as an edit is (checked whole, journalled; a refusal changes nothing): the one post
-        or the one `req.post` names when it has several. Refused when it already holds a post of the board."""
+        """An agent recruited into the board's team (ADR 0068), as an edit is (the file checked whole, journalled; a refusal changes
+        nothing): without `req.post` it is added to the end of `[board] recruits`, a key a file without it gets, so that the team is bounded
+        from then on, and it draws for no post; with one, to the posts' agents of that post, which `req.post` must name. Refused when it
+        is of the team already (without a post) or holds a post already (with one)."""
         with self._lock:
             b = self._need(key)
         files = self._folder()
@@ -269,17 +272,32 @@ class Boards:
         known = {a.id: a for a in self._agents.agents().agents}
         if req.agent not in known or not known[req.agent].declared_by:
             raise not_found("AGENT", f"agent {req.agent} : l'instance n'en déclare aucun de ce nom (agents/{req.agent}.toml)")
-        if any(req.agent == id for _, p in x.posts() for id, _ in p.agents):
+        held = any(req.agent == id for _, p in x.posts() for id, _ in p.agents)
+        if not req.post:
+            if held or req.agent in (x.recruits or ()):
+                raise refused("RECRUITED", f"l'agent {req.agent} est déjà de l'équipe du board {b.id}")
+            return self.edit(b.id, grammar.team(text, [*(x.recruits or ()), req.agent]), caller)
+        if held:
             raise refused("RECRUITED", f"l'agent {req.agent} tient déjà un poste du board {b.id}")
-        fits = [(n, label) for n, (label, _) in enumerate(x.posts())]
-        if not fits:
-            raise invalid("POST", f"le board {b.id} n'a aucun poste où {req.agent} puisse entrer")
-        named = [n for n, label in fits if label == req.post]
-        if req.post and not named:
-            raise invalid("POST", f"le poste {req.post!r} n'est pas un de ceux du board : {', '.join(label for _, label in fits)}")
-        if not req.post and len(fits) > 1:
-            raise invalid("POST", f"le board a plusieurs postes, dites lequel : {', '.join(label for _, label in fits)}")
-        return self.edit(b.id, grammar.recruit(text, x, (named or [fits[0][0]])[0], req.agent), caller)
+        labels = [label for label, _ in x.posts()]
+        if req.post not in labels:
+            raise invalid("POST", f"le poste {req.post!r} n'est pas un de ceux du board : {', '.join(labels) or 'aucun'}")
+        return self.edit(b.id, grammar.recruit(text, x, labels.index(req.post), req.agent), caller)
+
+    def dismiss(self, key: str, agent: str, caller: Caller = DIRECTOR) -> BoardView:
+        """An agent removed from `[board] recruits`, as an edit is: the list stays, empty if it was the last (the team is bounded still).
+        Refused for a holder, who is freed from the posts' page, and not found when it is no recruit of the file."""
+        with self._lock:
+            b = self._need(key)
+        files = self._folder()
+        text = files.read(b.id)
+        text = b.definition if text is None else text
+        x = _parsed(text)
+        if post := next((label for label, p in x.posts() if any(agent == id for id, _ in p.agents)), None):
+            raise refused("HOLDER", f"{agent} tient le poste {post} : il se libère depuis la page Configurer")
+        if agent not in (x.recruits or ()):
+            raise not_found("RECRUIT", f"{agent} n'est pas de l'équipe du board {b.id}")
+        return self.edit(b.id, grammar.team(text, [r for r in x.recruits or () if r != agent]), caller)
 
     def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
         """Its name, description, icon or colour (what `req` gives) changed in the `[board]` table of its file, the rest of the file as
@@ -623,25 +641,19 @@ class Boards:
         ]
 
     def recruitable(self, key: str) -> builtins.list[Recruitable]:
-        """The agents the instance declares that hold no post of the board's file, each with the posts of the board it could enter, in
-        the order of the file: none when the definition no longer reads. The agents' files are read, the lock is not held for it."""
+        """The agents the instance declares that are not of the board's team (no post held, none listed in `recruits`), in the
+        instance's order: none when the definition no longer reads. The agents' files are read, the lock is not held for it."""
         with self._lock:
             b = self._need(key)
         try:
             x = _read(b)
         except DomainError:
             return []
-        posts = x.posts()
-        held = {id for _, p in posts for id, _ in p.agents}
+        team = {id for _, p in x.posts() for id, _ in p.agents} | set(x.recruits or ())
         return [
-            Recruitable(
-                agent=a.id,
-                agent_name=a.name or a.id,
-                posts=[label for label, _ in posts],
-                has_face=bool(a.face),
-            )
+            Recruitable(agent=a.id, agent_name=a.name or a.id, has_face=bool(a.face))
             for a in self._agents.agents().agents
-            if a.declared_by and not a.error and a.id not in held and posts
+            if a.declared_by and not a.error and a.id not in team
         ]
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
@@ -1006,7 +1018,20 @@ class Boards:
         problem = _problem(b.definition)
         if problem:
             return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place)
-        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused, halted, place, applied)
+        return BoardView.of(
+            b,
+            _parsed(b.definition),
+            names,
+            self._product,
+            groups,
+            capacity,
+            by_state,
+            paused,
+            halted,
+            place,
+            applied,
+            f"{FOLDER}/{b.id}{SUFFIX}",
+        )
 
     def _places(self) -> Callable[[str], tuple[str, int]]:
         """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group

@@ -365,23 +365,45 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
 def recruit(
     id: Id = "",
     agent: Annotated[
-        str, typer.Option(help="An agent the instance declares that holds no post of the board (without: list those it could.)")
+        str, typer.Option(help="An agent the instance declares that is not of the team (without: list those it could recruit.)")
     ] = "",
-    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when the board has several posts.")] = "",
+    post: Annotated[
+        str, typer.Option(help="A post of the board to hold, as `board show` says it (without: it joins the team, holds none).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
-    """List the agents a board could recruit, or with `--agent` add one to a post of its file (checked whole: a refusal changes nothing)."""
+    """List the agents a board could recruit, or with `--agent` add one to its team (`[board] recruits`) or, with `--post`, to a post of its file (checked whole: a refusal changes nothing)."""
     debussy = wiring.debussy()
     key = _needed(id)
     if not agent:
         found = debussy.boards.recruitable(key)
-        text = "\n".join(f"{r.agent}  {', '.join(r.posts)}" for r in found)
+        text = "\n".join(r.agent for r in found)
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(
         debussy.boards.recruit(key, NewRecruit(agent=agent, post=post), caller_of(debussy)),
         as_json,
         lambda b: f"recruited {agent} into {b.id}",
+    )
+
+
+@app.command()
+@guarded
+def dismiss(
+    id: Id = "",
+    agent: Annotated[
+        str, typer.Option(help="A recruit of the team, listed in `[board] recruits` (a holder of a post is not dismissed.)")
+    ] = "",
+    as_json: Json = False,
+) -> None:
+    """Remove an agent from a board's team (`[board] recruits`), as an edit is: checked whole, a refusal changes nothing."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    output(
+        debussy.boards.dismiss(_needed(id), agent, caller_of(debussy)),
+        as_json,
+        lambda b: f"dismissed {agent} from {b.id}",
     )
 
 

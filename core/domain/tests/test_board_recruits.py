@@ -156,12 +156,13 @@ def file_of(world, id="b"):
     return (world.folder / f"{id}.toml").read_text()
 
 
-def test_the_recruitable_are_the_declared_agents_with_no_post_of_the_board_each_with_every_post_it_could_enter(world):
+def test_the_recruitable_are_the_declared_agents_that_are_not_of_the_team(world):
     roster(world, "debussy", "satie", "faure")
     world.define("b", TWO + '[watch]\nmaster = "gardien"\nstalled = "30m"\n')
     got = {r.agent: r for r in world.boards.recruitable("b")}
-    assert set(got) == {"debussy", "satie", "faure"}  # an agent holds no kind of post: any may enter any post
-    assert got["debussy"].posts == ["Board Master", "Task Master"] and got["debussy"].agent_name == "Debussy"
+    assert set(got) == {"debussy", "satie", "faure"} and got["debussy"].agent_name == "Debussy"
+    world.define("b", with_recruits(TWO, ["satie"]))
+    assert {r.agent for r in world.boards.recruitable("b")} == {"debussy", "faure", "gardien"}  # a listed recruit is of the team already
 
 
 def test_a_held_agent_is_not_recruitable_and_an_unreadable_board_has_none(world):
@@ -188,7 +189,7 @@ def test_recruiting_into_the_one_post_of_a_board_makes_a_list_and_keeps_the_rest
 def test_the_default_board_master_post_is_written_out_when_a_second_agent_joins_it(world):
     roster(world, "debussy")
     world.define("b", TWO)
-    world.boards.recruit("b", NewRecruit(agent="debussy"))  # the board's only post: no need to name it
+    world.boards.recruit("b", NewRecruit(agent="debussy", post="Board Master"))
     assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = ["board-master", "debussy"]\n')
 
 
@@ -212,18 +213,82 @@ def test_a_post_written_on_several_lines_is_replaced_whole(world):
     assert file_of(world) == text.replace('master = [\n  "faure",\n  "ravel",\n]', 'master = ["faure", "ravel", "chopin"]')
 
 
-def test_when_a_board_has_several_posts_the_agent_is_told_which_and_goes_to_the_one_named(world):
+def test_a_post_is_named_to_be_held_and_an_unknown_one_is_refused(world):
     roster(world, "vivaldi")
     world.define("b", STAFFED)
     with pytest.raises(DomainError) as e:
-        world.boards.recruit("b", NewRecruit(agent="vivaldi"))
-    assert e.value.kind is Kind.INVALID and "plusieurs postes" in e.value.why
-    posts = world.boards.recruitable("b")[0].posts
-    assert len(posts) == 5  # the master, two stage masters, a type, the watch: the file's order
+        world.boards.recruit("b", NewRecruit(agent="vivaldi", post="nope"))
+    assert e.value.kind is Kind.INVALID
     before = file_of(world)
-    world.boards.recruit("b", NewRecruit(agent="vivaldi", post=posts[1]))
-    after = file_of(world)
-    assert after.count('["satie", "vivaldi"]') == 1 and after.replace('["satie", "vivaldi"]', '"satie"') == before
+    world.boards.recruit("b", NewRecruit(agent="vivaldi", post="Task Master"))
+    assert file_of(world).count('["faure", "vivaldi"]') == 1 and file_of(world).replace('["faure", "vivaldi"]', '"faure"') == before
+
+
+def test_a_recruitment_without_post_lists_the_agent_in_the_team_and_only_that_line_changes(world):
+    roster(world, "chopin", "cage")
+    text = with_recruits(STAFFED, ["cage"])
+    world.define("b", text)
+    held = [(label, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()]
+    world.boards.recruit("b", NewRecruit(agent="chopin"))
+    assert file_of(world) == text.replace('recruits = ["cage"]', 'recruits = ["cage", "chopin"]')
+    after = grammar.parse(file_of(world))
+    assert [(label, [a for a, _ in p.agents]) for label, p in after.posts()] == held  # no post draws from it
+    assert [r.agent for r in world.boards.recruits("b")][-2:] == ["cage", "chopin"]
+    assert "chopin" not in [r.agent for r in world.boards.recruitable("b")]
+
+
+def test_a_second_recruitment_of_the_same_agent_is_refused_and_so_is_a_holder(world):
+    roster(world, "chopin", "ravel")
+    world.define("b", with_recruits(STAFFED, ["chopin"]))
+    before = file_of(world)
+    for agent in ("chopin", "ravel"):
+        with pytest.raises(DomainError) as e:
+            world.boards.recruit("b", NewRecruit(agent=agent))
+        assert e.value.kind is Kind.REFUSED and e.value.code == "RECRUITED"
+    assert file_of(world) == before
+
+
+def test_the_first_recruitment_of_a_board_without_the_key_writes_it_and_the_board_says_its_team_is_bounded(world):
+    roster(world, "chopin")
+    world.define("b", TWO)
+    assert not world.boards.get("b").board.bounded
+    view = world.boards.recruit("b", NewRecruit(agent="chopin"))
+    assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nrecruits = ["chopin"]\n')
+    assert view.bounded and view.file == "boards/b.toml"  # the brick says where it wrote: the console never builds the path
+
+
+def test_dismissing_removes_the_recruit_from_the_list_and_the_last_one_leaves_an_empty_list(world):
+    roster(world, "chopin", "cage")
+    text = with_recruits(TWO, ["chopin", "cage"])
+    world.define("b", text)
+    world.boards.dismiss("b", "chopin")
+    assert file_of(world) == text.replace('["chopin", "cage"]', '["cage"]')
+    world.boards.dismiss("b", "cage")
+    assert file_of(world) == text.replace('["chopin", "cage"]', "[]")
+    assert grammar.parse(file_of(world)).recruits == ()  # not None: the team is still bounded, to its holders
+
+
+def test_a_holder_cannot_be_dismissed_and_the_reason_names_its_post_and_where_to_free_it(world):
+    roster(world, "ravel", "chopin")
+    world.define("b", with_recruits(STAFFED, ["ravel", "chopin"]))  # a holder may be listed too
+    before = file_of(world)
+    with pytest.raises(DomainError) as e:
+        world.boards.dismiss("b", "ravel")
+    assert e.value.kind is Kind.REFUSED and e.value.code == "HOLDER"
+    assert "ravel" in e.value.why and "Board Master" in e.value.why and "page Configurer" in e.value.why
+    assert file_of(world) == before
+
+
+def test_dismissing_one_who_is_not_a_recruit_is_not_found(world):
+    roster(world, "chopin")
+    world.define("b", TWO)
+    for agent in ("chopin", "ghost"):
+        with pytest.raises(DomainError) as e:
+            world.boards.dismiss("b", agent)
+        assert e.value.kind is Kind.NOT_FOUND
+    with pytest.raises(DomainError) as e:
+        world.boards.dismiss("nope", "chopin")
+    assert e.value.kind is Kind.NOT_FOUND
 
 
 def test_a_refused_recruitment_changes_nothing(world):
@@ -234,7 +299,6 @@ def test_a_refused_recruitment_changes_nothing(world):
         (NewRecruit(agent="ravel"), Kind.REFUSED),  # holds a post already
         (NewRecruit(agent="ghost"), Kind.NOT_FOUND),
         (NewRecruit(agent="vivaldi", post="nope"), Kind.INVALID),
-        (NewRecruit(agent="vivaldi"), Kind.INVALID),  # several posts: which?
     ]:
         with pytest.raises(DomainError) as e:
             world.boards.recruit("b", req)
@@ -281,3 +345,10 @@ def test_a_long_form_keeps_its_brief_whatever_the_order_of_its_keys_and_the_form
         text = f'[board]\nname = "N"\nmaster = {table}\n[[states]]\nid = "todo"\n'
         after = grammar.recruit(text, grammar.parse(text), 0, "chopin")
         assert after == text.replace(f"agents = {said}", f"agents = {grown}")
+
+
+def test_a_team_written_on_several_lines_is_replaced_whole_and_what_follows_it_is_kept():
+    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nrecruits = [\n  "a", # un\n  "b",\n]\nicon = "kanban"\n')
+    after = grammar.team(text, ["a", "b", "c"])
+    assert after == TWO.replace('name = "Deux"\n', 'name = "Deux"\nrecruits = ["a", "b", "c"]\nicon = "kanban"\n')
+    assert grammar.parse(after).recruits == ("a", "b", "c")

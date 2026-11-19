@@ -317,6 +317,10 @@ class BoardView(View):
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
+    bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0068)
+    file: str = (
+        ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
+    )
 
     @classmethod
     def unreadable(
@@ -364,8 +368,9 @@ class BoardView(View):
         paused: bool = False,
         place: tuple[str, int] = ("", 0),
         applied: str = "",
+        file: str = "",
     ) -> BoardView:
-        """`names`: the names of the sessions among its parties (`Assignments.names`); `product`: the instance's; `groups`: its issue
+        """`file`: where its file is in the instance's repository, which the service knows; `names`: the names of the sessions among its parties (`Assignments.names`); `product`: the instance's; `groups`: its issue
         groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
         too; `place`: the name and the rank of its group, from the instance's file; `applied`: the last preset applied, which the ledger keeps too."""
         last = next((p for p in x.presets if p.id == applied), None)
@@ -397,6 +402,8 @@ class BoardView(View):
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
             decided_by=list(x.decided_by),
+            bounded=x.recruits is not None,
+            file=file,
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -489,17 +496,16 @@ class Recruit(View):
 
 
 class Recruitable(View):
-    """An agent the instance declares that holds no post of a board, and could hold one: `posts`, the posts of the board, in the order
-    of the file (never none: a board with no post has nothing to recruit for)."""
+    """An agent the instance declares that is not of a board's team: it may be recruited."""
 
     agent: str
     agent_name: str
-    posts: list[str]
     has_face: bool  # its file gives it an image to fetch
 
 
 class NewRecruit(BaseModel):
-    """An agent to recruit into a board: `post` is one of its `Recruitable.posts`, which it may leave empty when there is only one."""
+    """An agent to recruit into a board: into its team (`[board] recruits`) when `post` is empty, else to that post of the board, one of
+    the labels its posts have."""
 
     agent: str = Field(min_length=1)
     post: str = ""

@@ -141,6 +141,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def recruit(id: str, body: NewRecruit) -> BoardView:
         return bricks().boards.recruit(id, body, DIRECTOR)
 
+    @r.delete("/{id}/recruits/{agent}", response_model=BoardView)
+    def dismiss(id: str, agent: str) -> BoardView:
+        return bricks().boards.dismiss(id, agent, DIRECTOR)
+
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:
         return bricks().boards.file(id)
