@@ -25,11 +25,10 @@ test("without a face, or when its image does not load, the initial of its name s
   assert.equal(broken.find(".persona__face")?.textContent?.trim(), "R");
 });
 
-test("nobody known is drawn as a generic agent", async () => {
+test("nobody known is drawn as its provider: its logo and its name, Claude by default", async () => {
   const { find } = await mount(Persona, { persona: null }, body);
-  assert.match(find(".persona__head")?.textContent ?? "", /Agent/);
-  assert.equal(find("img"), null);
-  assert.equal(find(".persona__face")?.textContent?.trim(), "A");
+  assert.match(find(".persona__head")?.textContent ?? "", /Claude/);
+  assert.equal(find("img.persona__face")?.getAttribute("src"), "/providers/claude.svg");
   assert.equal(find(".persona__body [data-test=said]")?.textContent, "Voilà.");
 });
 
