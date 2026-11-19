@@ -100,6 +100,9 @@ class Definition:
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
     legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
     decided_by: tuple[str, ...] = ()  # where a decision of its file still says `by`, the former form (ADR 0065, D6): to remove
+    recruits: tuple[str, ...] | None = (
+        None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0068); None: the key is absent
+    )
 
     @property
     def default_repository(self) -> str:

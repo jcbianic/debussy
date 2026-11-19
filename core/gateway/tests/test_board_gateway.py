@@ -38,6 +38,7 @@ def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(c
             "agent": "board-master",
             "agent_name": r.json()[0]["agent_name"],
             "posts": ["Board Master"],
+            "department": "",
             "on_duty": False,
             "has_face": False,
             "assignments": 0,

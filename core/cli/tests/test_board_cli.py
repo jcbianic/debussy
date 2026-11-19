@@ -70,6 +70,22 @@ def test_show_says_the_recruits_of_a_board_and_the_posts_each_holds(world, cli):
     assert "recruits:" not in cli("board", "show", "--id", "livraison", "--definition").output
 
 
+def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_department_of_the_others_and_check_names_the_unknown(
+    world, tmp_path, cli
+):
+    agents = world.folder.parent / "agents"
+    agents.mkdir()
+    for id, name, department in [("ravel", "Ravel", ""), ("farrenc", "Farrenc", "Tech"), ("chopin", "Chopin", "")]:
+        (agents / f"{id}.toml").write_text((f'department = "{department}"\n' if department else "") + f'[persona]\nname = "{name}"\n')
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "recruits:\n  Ravel (ravel): Board Master\n  Farrenc (farrenc): Tech\n  Chopin (chopin)\n" in shown
+    f = tmp_path / "b.toml"
+    f.write_text(LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["ghost"]'))
+    r = cli("board", "check", "--file", str(f))
+    assert r.exit_code == 2 and "ghost" in r.output and "board.recruits" in r.output
+
+
 def test_show_list_edit(world, tmp_path, cli, verb):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output

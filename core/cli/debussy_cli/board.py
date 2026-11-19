@@ -90,6 +90,7 @@ from debussy.board import (
     NewType,
     PresetView,
     QueueShareView,
+    Recruit,
     Removal,
     SetCapacity,
     SetPause,
@@ -237,6 +238,12 @@ def migration_text(migration: str) -> str:
     return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
 
 
+def recruit_text(r: Recruit) -> str:
+    """A line of the team `board show` lists: the agent, then its posts, or its department when it holds none (nothing if it says none)."""
+    what = "; ".join(r.posts) or r.department
+    return f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}{f': {what}' if what else ''}"
+
+
 def decided_by_text(places: list[str]) -> str:
     """Where a file still says `by` on a decision, which is always the Director's now (ADR 0065)."""
     return f"to migrate: remove {', '.join(places)} (a decision is always the Director's)"
@@ -296,7 +303,7 @@ def show(
         if recruits := boards.recruits(d.board.id):
             lines += [
                 "recruits:",
-                *(f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}: {'; '.join(r.posts)}" for r in recruits),
+                *(recruit_text(r) for r in recruits),
             ]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)

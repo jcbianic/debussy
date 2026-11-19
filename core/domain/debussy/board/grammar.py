@@ -25,6 +25,9 @@ whose grammar is this module's:
                                         # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
                                         # `master = false` says it has none: `board tell` is refused, nobody is woken for it
+    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0068), each declared by the
+                                        # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
+                                        # of the team; an empty list says the holders alone
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
                                         # type `requete`, no master. The file then says only name, description, icon and color; any other
                                         # key or table is the model's, refused (the models: poste)
@@ -277,6 +280,7 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
         posts += [("watch.master", x.watch.master)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
             _held(at, post, agents)
+        _declared("board.recruits", x.recruits or (), agents)
     return x
 
 
@@ -292,7 +296,12 @@ def post(value: Any, at: str, function: str, agents: Collection[str] | None = No
 
 def _held(at: str, post: Post, known: Collection[str]) -> None:
     """Each agent `post` takes is declared by the instance (`known`); else refused, saying where to declare it."""
-    for id, _ in post.agents:
+    _declared(at, [id for id, _ in post.agents], known)
+
+
+def _declared(at: str, ids: Collection[str], known: Collection[str]) -> None:
+    """Each of `ids`, the agents named at `at`, is declared by the instance (`known`); else refused, saying where to declare it."""
+    for id in ids:
         if id not in known:
             raise invalid(
                 "DEFINITION", f"{at} : l'agent {id!r} n'est déclaré ni par l'instance (agents/{id}.toml) ni par un template du core"
@@ -565,7 +574,7 @@ class _Reader:
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
             data, head = self.modeled(data, head)
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master", "recruits"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         former = self.repository(head.get("repository", ""), "board.repository")  # empty: the key is absent or says nothing
@@ -583,6 +592,7 @@ class _Reader:
         presets = self.presets(data.get("presets", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
         tests = self.tests(data.get("test", []))
+        recruits = self.recruits(head["recruits"]) if "recruits" in head else None
         return Definition(
             name,
             cards,
@@ -601,7 +611,16 @@ class _Reader:
             tests,
             bool(former),
             tuple(self.decided_by),
+            recruits,
         )
+
+    def recruits(self, value: Any) -> tuple[str, ...]:
+        """The agents `[board] recruits` lists: a list of words, none twice."""
+        if not isinstance(value, list):
+            raise self.bad("board.recruits", 'une liste d\'agents est attendue : recruits = ["<agent>", …]')
+        found = [self.word(x, f"board.recruits[{i}]") for i, x in enumerate(value)]
+        self.unique(found, "board.recruits")
+        return tuple(found)
 
     def repository(self, value: Any, at: str) -> str:
         text = self.text(value, at)

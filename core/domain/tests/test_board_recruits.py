@@ -1,5 +1,6 @@
-"""The recruits of a board (card 75): the agents that hold its posts, each once, with every post it holds, the Board Master first.
-Read from its active definition and from the agents' files, through `Boards.recruits`."""
+"""The recruits of a board (card 75, card 42): its team, the agents that hold its posts, each once, with every post it holds, the Board
+Master first, then the agents its `[board] recruits` lists that hold no post, with their department. Read from its active definition
+and from the agents' files, through `Boards.recruits`."""
 
 import difflib
 from pathlib import Path
@@ -76,6 +77,72 @@ def test_a_board_that_does_not_read_has_no_recruits_and_an_unknown_one_is_not_fo
     with pytest.raises(DomainError) as e:
         world.boards.recruits("nope")
     assert e.value.kind is Kind.NOT_FOUND
+
+
+# ---------------------------------------------------------------------------------------------------------------- the team
+
+
+def with_recruits(text, ids):
+    return text.replace('name = "Deux"\n', f'name = "Deux"\nrecruits = {ids!r}\n'.replace("'", '"'))
+
+
+def test_the_team_is_the_holders_then_the_listed_recruits_in_the_list_s_order_each_once_with_its_department(world):
+    agents(
+        world,
+        ravel='[persona]\nname = "Ravel"\n',
+        satie='[persona]\nname = "Satie"\n',
+        chopin='department = "Design"\n[persona]\nname = "Chopin"\n',
+        cage='department = "Tech"\n[persona]\nname = "Cage"\n',
+    )
+    world.define("b", with_recruits(STAFFED, ["cage", "satie", "chopin"]))  # satie holds posts: listed, still once
+    recruits = world.boards.recruits("b")
+    assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure", "cage", "chopin"]  # the list's order, not sorted
+    by = {r.agent: r for r in recruits}
+    assert (by["cage"].posts, by["cage"].department, by["chopin"].department) == ([], "Tech", "Design")
+    assert by["satie"].posts and by["ravel"].department == ""  # a holder says its posts; it has no department here
+
+
+def test_a_listed_recruit_with_no_file_still_reads_by_its_id_and_a_board_with_an_empty_list_has_only_its_holders(world):
+    world.define("b", with_recruits(TWO, ["ghost"]).replace("ghost", "ghost"))
+    assert [(r.agent, r.agent_name, r.posts) for r in world.boards.recruits("b")] == [
+        ("board-master", "board-master", ["Board Master"]),
+        ("ghost", "ghost", []),
+    ]
+    world.define("b", with_recruits(TWO, []))
+    assert [r.agent for r in world.boards.recruits("b")] == ["board-master"]
+
+
+def test_a_recruit_listed_but_not_holding_is_on_duty_never_and_counts_no_relief(world):
+    roster(world, "cage")
+    world.define("b", with_recruits(TWO, ["cage"]))
+    world.boards.tell("b", "Bonjour.")
+    by = {r.agent: r for r in world.boards.recruits("b")}
+    assert (by["cage"].on_duty, by["cage"].assignments) == (False, 0) and by["board-master"].on_duty
+
+
+def test_the_definition_tells_a_missing_list_from_an_empty_one_and_refuses_a_twice_listed_or_unknown_agent():
+    assert grammar.parse(TWO).recruits is None  # no key: nothing bounds the team
+    assert grammar.parse(with_recruits(TWO, [])).recruits == ()  # an empty list: the holders alone
+    assert grammar.parse(with_recruits(TWO, ["a", "b"])).recruits == ("a", "b")
+    for text, why in [
+        (with_recruits(TWO, ["a", "a"]), "board.recruits"),
+        (TWO.replace('name = "Deux"\n', 'name = "Deux"\nrecruits = "a"\n'), "board.recruits"),
+        (TWO.replace('name = "Deux"\n', 'name = "Deux"\nrecruits = [1]\n'), "board.recruits"),
+    ]:
+        with pytest.raises(DomainError) as e:
+            grammar.parse(text)
+        assert e.value.kind is Kind.INVALID and why in e.value.why
+    with pytest.raises(DomainError) as e:
+        grammar.parse(with_recruits(TWO, ["a", "ghost"]), ["a", "board-master"])
+    assert e.value.kind is Kind.INVALID and "board.recruits" in e.value.why and "ghost" in e.value.why
+
+
+def test_a_board_listing_an_agent_the_instance_does_not_declare_does_not_check(world):
+    with pytest.raises(DomainError) as e:
+        world.boards.check(with_recruits(TWO, ["ghost"]))
+    assert e.value.kind is Kind.INVALID and "ghost" in e.value.why
+    roster(world, "ghost")
+    assert world.boards.check(with_recruits(TWO, ["ghost"])).name == "Deux"
 
 
 # ---------------------------------------------------------------------------------------------------------------- recruiting

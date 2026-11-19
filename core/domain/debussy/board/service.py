@@ -587,8 +587,9 @@ class Boards:
         return held
 
     def recruits(self, key: str) -> builtins.list[Recruit]:
-        """The agents that hold the posts of the board's active definition, each once with all its posts, in the order of the file (the
-        Board Master's holder first, its head): none when the definition no longer reads. The agents' files are read, the lock is not
+        """The board's team (ADR 0068): the agents that hold the posts of its active definition, each once with all its posts, in the
+        order of the file (the Board Master's holder first, its head), then those `[board] recruits` lists that hold none, in the list's
+        order: none when the definition no longer reads. The agents' files are read, the lock is not
         held for it: a read of its own, dearer than `get`."""
         with self._lock:
             b = self._need(key)
@@ -606,11 +607,14 @@ class Boards:
                 posts.setdefault(id, []).append(label)
                 if id in on:
                     duty.add(id)
+        for id in x.recruits or ():
+            posts.setdefault(id, [])
         return [
             Recruit(
                 agent=id,
                 agent_name=(a.name if (a := known.get(id)) else "") or id,
                 posts=held,
+                department=(a.department if (a := known.get(id)) else "") or "",
                 on_duty=id in duty,
                 has_face=bool(a and a.face),
                 assignments=sum(1 for r in live if r.role == id),
