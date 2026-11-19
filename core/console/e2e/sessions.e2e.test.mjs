@@ -3334,7 +3334,7 @@ test("the number of a recruit filters the board to its cards: the chip says how 
   await hydrated();
   await chip.waitFor();   // it survives a reload
   assert.equal(await cards.count(), 3);
-  await page.locator("[data-test=board-search] input").fill("Beta");
+  await page.locator("[data-test=board-search]").fill("Beta");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 1);
   await chip.locator("[data-test=board-agent-clear]").click();   // the cross
   await chip.waitFor({ state: "detached" });
