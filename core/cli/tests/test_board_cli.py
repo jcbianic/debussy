@@ -654,7 +654,12 @@ def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(worl
 
 
 def test_the_help_of_the_instance_steward_says_steward_never_master(cli):
-    shown = [cli("agent", "--help").output, cli("agent", "tell", "--help").output, cli("instance", "--help").output, cli("instance", "reload", "--help").output]
+    shown = [
+        cli("agent", "--help").output,
+        cli("agent", "tell", "--help").output,
+        cli("instance", "--help").output,
+        cli("instance", "reload", "--help").output,
+    ]
     assert all(h.strip() and "master" not in h.lower() for h in shown)
     assert "instance's steward" in shown[1]
 
