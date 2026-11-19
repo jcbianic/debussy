@@ -14,7 +14,6 @@ refused:
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
     reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
-    conversation = true                      # optional: the Director may converse with it from its page (ADR 0050); unwritten: no
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
     [persona]                                # optional: who the agent presents itself as
@@ -49,6 +48,7 @@ LINE = ("department", "reports_to")  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
     "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
     "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
+    "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
 }
 NAME_MAX = 60
 SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
@@ -100,7 +100,6 @@ class Agent:
     department: str | None = None
     reports_to: str | None = None  # the id of the agent it reports to
     owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
-    conversation: bool | None = None  # whether the Director may converse with it from its page (ADR 0050)
     brief: str | None = None  # what its session is told first, before the data of its birth
     persona: Persona = Persona()
 
@@ -184,7 +183,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         raise bad("", "une table est attendue")
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
-    known = {"instructions", "brief", "model", "effort", "conversation", "owns", "persona", *LISTS, *LINE}
+    known = {"instructions", "brief", "model", "effort", "owns", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 
@@ -202,9 +201,6 @@ def parse(id: str, table: Any, where: str) -> Agent:
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
-    conversation = table.get("conversation")
-    if conversation is not None and not isinstance(conversation, bool):
-        raise bad(".conversation", "true ou false est attendu")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -225,7 +221,6 @@ def parse(id: str, table: Any, where: str) -> Agent:
         effort=effort,
         department=department,
         reports_to=chief,
-        conversation=conversation,
         owns=owns,
         persona=_persona(table.get("persona", {}), bad),
     )
