@@ -1,0 +1,72 @@
+"""The missions of an agent on a board (`Cards.served`, card 42): the live cards it serves, as the orchestrator of the card or by a
+delegation at any depth, and whether a session of them runs. Through the interface, on an in-memory ledger; the pure rule alone first."""
+
+from debussy.agent import AssignmentTell, Birth
+from debussy.card import NewCard
+from debussy.card import model as d
+from debussy.kernel.caller import DIRECTOR
+
+BOARD = """
+[board]
+name = "Missions"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+def test_an_agent_serves_each_card_once_and_works_when_any_of_its_links_does():
+    links = [(2, "bach", False), (1, "bach", True), (2, "bach", False), (3, "satie", False)]
+    assert d.served(links) == {"bach": ([1, 2], True), "satie": ([3], False)}
+    assert d.served([]) == {}
+
+
+def delegate(world, owner, role, name):
+    key = world.assignments.owned(owner).assignments[0].key if owner.startswith("card:") else owner
+    told = world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=role, owner=key, cwd="/w")), DIRECTOR)
+    return told, next(a.key for a in world.assignments.owned(key).assignments if a.name == name)
+
+
+def make(world, title="Une carte"):
+    world.define("ms", BOARD)
+    return world.cards.create(NewCard(title=title, board="ms")).id
+
+
+def test_the_orchestrator_serves_its_card_and_works_while_its_session_runs(world):
+    n = make(world)
+    assert world.cards.served("ms") == {"card-orchestrator": ([n], True)}
+
+
+def test_a_delegation_two_levels_down_serves_the_card_too(world):
+    n = make(world)
+    _, key = delegate(world, f"card:{n}", "reviewer", "revue")
+    delegate(world, key, "satie", "sous-revue")
+    got = world.cards.served("ms")
+    assert got["reviewer"] == ([n], True) and got["satie"] == ([n], True)
+
+
+def test_a_card_at_an_end_state_or_archived_serves_nobody_even_with_a_delegation_open(world):
+    n = make(world)
+    m = world.cards.create(NewCard(title="Autre", board="ms")).id
+    delegate(world, f"card:{n}", "reviewer", "revue")
+    delegate(world, f"card:{m}", "satie", "relecture")
+    world.cards.set_state(str(n), "done")
+    world.cards.archive(str(m))
+    assert world.cards.served("ms") == {}
+
+
+def test_an_agent_serving_a_card_twice_counts_it_once_and_another_board_is_not_read(world):
+    n = make(world)
+    _, key = delegate(world, f"card:{n}", "reviewer", "revue")
+    delegate(world, key, "reviewer", "encore")
+    assert world.cards.served("ms")["reviewer"][0] == [n]
+    world.define("other", BOARD)
+    assert world.cards.served("other") == {}

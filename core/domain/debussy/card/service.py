@@ -180,6 +180,11 @@ Awake = Callable[
 ]  # (board, state) -> whom a card entering it is told to: text, caller -> told
 
 
+def _busy(session: SessionView | None) -> bool:
+    """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
+    return session is not None and bool(session.status in ("held", "starting", "running") or session.tree_active or session.tree_pending)
+
+
 class Cards:
     def __init__(
         self,
@@ -336,6 +341,21 @@ class Cards:
                 self._store.archive(c.id, None, at)
                 self._journals.write(Entry(d.owner(c.id), at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
+
+    def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
+        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it orchestrates (its
+        assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
+        session of those assignments runs. One grouped read of the cards' assignments, then one per level of delegations."""
+        ends = [s.id for s in self._cycle_for(board).cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+        owners = [d.owner(c.id) for c in live]
+        owned = self._agents.owned_by(owners) if owners else {}
+        card = {d.owner(c.id): c.id for c in live}
+        below = self._pass.delegations({o: owned[o] for o in owners})
+        links = [(card[o], a.role, _busy(a.current)) for o in owners for a in owned[o].assignments]
+        links += [(card[o], a.role, any(_busy(s) for s in mine)) for o in owners for _, a, mine in below[o]]
+        return d.served(links)
 
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""

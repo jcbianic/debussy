@@ -86,6 +86,19 @@ def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_departm
     assert r.exit_code == 2 and "ghost" in r.output and "board.recruits" in r.output
 
 
+def test_show_says_the_cards_in_progress_of_a_recruit_and_when_it_is_at_work(world, cli):
+    agents = world.folder.parent / "agents"
+    agents.mkdir()
+    for id, name in [("ravel", "Ravel"), ("farrenc", "Farrenc"), ("chopin", "Chopin")]:
+        (agents / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    world.missions = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "  Ravel (ravel): Board Master\n" in shown  # no card, at rest: nothing said
+    assert "  Farrenc (farrenc), at work, 2 cards in progress\n" in shown
+    assert "  Chopin (chopin), 1 card in progress\n" in shown
+
+
 def test_show_list_edit(world, tmp_path, cli, verb):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output

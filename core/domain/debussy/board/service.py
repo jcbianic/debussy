@@ -181,6 +181,7 @@ class Boards:
         archive: Callable[[], Archive | None] = lambda: None,
         held: Callable[[str], int] = lambda id: 0,
         purge: Callable[[str], int] = lambda id: 0,
+        missions: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
@@ -189,8 +190,9 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none)."""
-        self._held, self._purge = held, purge
+        (default: it has none); `missions`: what each agent serves on a board, handed the same way (for Board names no Card): its live
+        cards, and whether a session of them runs (default: none)."""
+        self._held, self._purge, self._missions = held, purge, missions
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
@@ -618,24 +620,22 @@ class Boards:
         live = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived]
         known = {a.id: a for a in self._agents.agents().agents}
         posts: dict[str, builtins.list[str]] = {}
-        duty: set[str] = set()
         for label, post in x.posts():
-            on = _on_duty(b.id, x, label, live)
             for id, _ in post.agents:
                 posts.setdefault(id, []).append(label)
-                if id in on:
-                    duty.add(id)
         for id in x.recruits or ():
             posts.setdefault(id, [])
+        served = self._missions(b.id)
         return [
             Recruit(
                 agent=id,
                 agent_name=(a.name if (a := known.get(id)) else "") or id,
                 posts=held,
                 department=(a.department if (a := known.get(id)) else "") or "",
-                on_duty=id in duty,
+                missions=len(served.get(id, ((), False))[0]),
+                reliefs=sum(1 for r in live if r.role == id),
+                working=served.get(id, ((), False))[1] or any(_busy(r) for r in live if r.role == id),
                 has_face=bool(a and a.face),
-                assignments=sum(1 for r in live if r.role == id),
             )
             for id, held in posts.items()
         ]
@@ -1196,6 +1196,12 @@ def _checked_path(text: str) -> str:
 def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
     """The board's conversations with its master, newest first: its assignments named `master-<id>`, `master-<id>.2`…"""
     return [a for a in assignments if is_conversation_of(a.name, "master", board)]
+
+
+def _busy(a: AssignmentView) -> bool:
+    """Whether its current session runs, or has a sub-session that does or a message waiting."""
+    s = a.current
+    return s is not None and bool(s.status in ("held", "starting", "running") or s.tree_active or s.tree_pending)
 
 
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:

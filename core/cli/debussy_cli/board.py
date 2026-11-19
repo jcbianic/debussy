@@ -239,9 +239,11 @@ def migration_text(migration: str) -> str:
 
 
 def recruit_text(r: Recruit) -> str:
-    """A line of the team `board show` lists: the agent, then its posts, or its department when it holds none (nothing if it says none)."""
+    """A line of the team `board show` lists: the agent, whether it is at work, its cards in progress (the reliefs it holds are not said),
+    then its posts, or its department when it holds none (nothing if it says none)."""
     what = "; ".join(r.posts) or r.department
-    return f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}{f': {what}' if what else ''}"
+    progress = f", {r.missions} card{'s' if r.missions > 1 else ''} in progress" if r.missions else ""
+    return f"  {r.agent_name} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
 
 
 def decided_by_text(places: list[str]) -> str:

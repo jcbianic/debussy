@@ -48,26 +48,47 @@ def test_a_board_without_master_nor_agent_has_no_recruit(world):
     assert world.boards.recruits("b") == []
 
 
-def test_the_master_that_wrote_a_board_s_file_is_its_head_on_duty(world):
+def test_the_master_that_wrote_a_board_s_file_is_its_head_at_work_while_its_session_runs(world):
     world.boards.create(NewBoard(id="b", name="Deux", brief="x"))
     world.define("b", TWO)
-    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits("b")] == [("board-master", ["Board Master"], True)]
+    assert [(r.agent, r.posts, r.working) for r in world.boards.recruits("b")] == [("board-master", ["Board Master"], True)]
 
 
-def test_a_recruit_is_on_duty_when_a_relief_of_its_post_lives(world):
+def test_a_recruit_is_at_work_only_while_a_session_of_its_relief_runs(world):
     world.define("b", TWO)
-    assert [r.on_duty for r in world.boards.recruits("b")] == [False]
+    assert [r.working for r in world.boards.recruits("b")] == [False]
+    told = world.boards.tell("b", "Bonjour.")
+    assert [r.working for r in world.boards.recruits("b")] == [True]
+    world.agent.finish(world.sessions.get(told.session).runs[-1].id)
+    world.sessions.sweep()
+    assert [r.working for r in world.boards.recruits("b")] == [False]  # the relief lives on, at rest
+
+
+def test_the_missions_of_a_recruit_are_the_cards_the_port_says_it_serves_and_its_reliefs_are_apart(world):
+    world.define("b", STAFFED)
+    world.missions = lambda id: {"lucie": ([3, 7], False), "ravel": ([4], True)}
+    by = lambda: {r.agent: r for r in world.boards.recruits("b")}  # noqa: E731
+    assert [(by()[a].missions, by()[a].reliefs, by()[a].working) for a in ("lucie", "ravel", "satie")] == [
+        (2, 0, False),
+        (1, 0, True),
+        (0, 0, False),
+    ]
     world.boards.tell("b", "Bonjour.")
-    assert [r.on_duty for r in world.boards.recruits("b")] == [True]
+    assert (by()["ravel"].missions, by()["ravel"].reliefs) == (1, 1)  # the card; and its relief as the Board Master, not a mission
 
 
-def test_a_recruit_counts_its_live_assignments_of_the_board_and_says_whether_it_has_a_face(world):
+def test_a_card_at_work_makes_its_agent_at_work_without_any_relief(world):
+    world.define("b", STAFFED)
+    world.missions = lambda id: {"lucie": ([3], True)}
+    by = {r.agent: r for r in world.boards.recruits("b")}
+    assert (by["lucie"].working, by["satie"].working) == (True, False)
+
+
+def test_a_recruit_says_whether_it_has_a_face(world):
     agents(world, ravel='[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
     world.define("b", STAFFED)
-    by = lambda: {r.agent: r for r in world.boards.recruits("b")}  # noqa: E731
-    assert (by()["ravel"].assignments, by()["ravel"].has_face, by()["satie"].has_face) == (0, True, False)
-    world.boards.tell("b", "Bonjour.")
-    assert by()["ravel"].assignments == 1 and by()["satie"].assignments == 0
+    by = {r.agent: r for r in world.boards.recruits("b")}
+    assert (by["ravel"].has_face, by["satie"].has_face) == (True, False)
 
 
 def test_a_board_that_does_not_read_has_no_recruits_and_an_unknown_one_is_not_found(world):
@@ -112,12 +133,12 @@ def test_a_listed_recruit_with_no_file_still_reads_by_its_id_and_a_board_with_an
     assert [r.agent for r in world.boards.recruits("b")] == ["board-master"]
 
 
-def test_a_recruit_listed_but_not_holding_is_on_duty_never_and_counts_no_relief(world):
+def test_a_recruit_listed_but_not_holding_counts_no_relief(world):
     roster(world, "cage")
     world.define("b", with_recruits(TWO, ["cage"]))
     world.boards.tell("b", "Bonjour.")
     by = {r.agent: r for r in world.boards.recruits("b")}
-    assert (by["cage"].on_duty, by["cage"].assignments) == (False, 0) and by["board-master"].on_duty
+    assert (by["cage"].working, by["cage"].missions, by["cage"].reliefs) == (False, 0, 0) and by["board-master"].working
 
 
 def test_the_definition_tells_a_missing_list_from_an_empty_one_and_refuses_a_twice_listed_or_unknown_agent():

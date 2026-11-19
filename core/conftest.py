@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
@@ -260,6 +260,9 @@ class World:
             clock=clock,
         )
         self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
+        self.missions: Callable[[str], Any] = lambda id: self.cards.served(
+            id
+        )  # what the agents serve on a board: Card's, a test may hand a made-up port
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
@@ -286,6 +289,7 @@ class World:
             groups=lambda: self.groups,
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
+            missions=lambda id: self.missions(id),
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept

@@ -406,6 +406,18 @@ def workers(served: Iterable[Served]) -> list[Worker]:
     return [Worker(agent, mine[-1].session, mine[-1].status, len(mine)) for agent, mine in by.items()]
 
 
+def served(links: Iterable[tuple[int, str, bool]]) -> dict[str, tuple[list[int], bool]]:
+    """What each agent serves, from the links `(card, agent, working)` of live cards: its cards, each once and in order, and whether any
+    of its links works (a session of it runs). An agent that serves nothing is not there."""
+    cards: dict[str, set[int]] = {}
+    at_work: set[str] = set()
+    for card, agent, working in links:
+        cards.setdefault(agent, set()).add(card)
+        if working:
+            at_work.add(agent)
+    return {agent: (sorted(found), agent in at_work) for agent, found in cards.items()}
+
+
 @dataclass(frozen=True)
 class Master:
     """A board's agent a card is told to (a stage master, the archivist, a task master): its name, its title, and the post's `o`."""
