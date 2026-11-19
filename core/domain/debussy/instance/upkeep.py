@@ -56,9 +56,6 @@ from debussy.agent import (
     Birth,
     Unfilled,
     agent_fiche,
-    free_conversation,
-    is_conversation_of,
-    pick_conversation,
 )
 from debussy.board import POSTE_INSTANCE, Boards, Synced, read_post
 from debussy.cycle import Post
@@ -256,17 +253,16 @@ class Upkeep:
         if self._paused():
             raise refused("PAUSED", "Debussy est en pause : la discussion reprendra avec lui")
         master = self._master(i, caller)
-        threads = [
-            a for a in self._agents.list(owner=master, role=ROLE, archived=None).assignments if is_conversation_of(a.name, "agent", agent)
-        ]
-        if (held := pick_conversation(threads, conversation, new, f"le master à propos de l'agent {agent!r}")) is not None:
-            return self._agents.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
+        threads = self._agents.conversations(
+            master, "agent", agent, role=ROLE, conversation=conversation, new=new, whom=f"le master à propos de l'agent {agent!r}"
+        )
+        if threads.held is not None:
+            return self._agents.tell(AssignmentTell(name=threads.held.key, text=text, files=list(files)), caller)
         told = "\n\n---\n\n".join((brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail)))
         born = Birth(
             role=ROLE, owner=master, title=clipped_title(f"À propos de {detail.agent.name or agent}"), cwd=str(i.folder), brief=told
         )
-        name = free_conversation("agent", agent, threads)
-        return self._agents.tell(AssignmentTell(name=name, text=text, birth=born, files=list(files)), caller)
+        return self._agents.tell(AssignmentTell(name=threads.name, text=text, birth=born, files=list(files)), caller)
 
     def verify(self) -> Told:
         """The check after an update: a subject of the master, started by the Director's own act (the update they asked)."""
