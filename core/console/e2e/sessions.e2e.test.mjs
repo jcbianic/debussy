@@ -1684,7 +1684,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.waitForFunction(() => /bg-primary/.test(document.querySelector("[data-test=card-option-validation-fix]")?.className ?? ""));   // a note: « Corriger » takes over
   if (process.env.E2E_SHOTS) { await page.mouse.move(0, 0); await page.waitForTimeout(500); await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-2-note.png") }); }   // for a demo, not a check
   await page.click("[data-test=card-option-validation-fix]");
-  await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
+  await page.locator("[data-test=card-version-1] [data-test=card-version-meta]", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
@@ -1817,7 +1817,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
   assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
-  await page.locator("[data-test=card-journal], [data-test=card-version-1] summary", { hasText: /Validation : Validé/ }).first().waitFor();
+  await page.locator("[data-test=card-journal], [data-test=card-version-1] [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/boards/livraison/cards/${first}`));
   assert.deepEqual(awaiting(), []);
 });
@@ -2651,6 +2651,30 @@ test("a text artifact opens on a page of its own, from its version's button or b
   await page.goto(`${BASE}/cards/${id}/artifacts/notes/1`);   // with no board in the address: led to the one on its board
   await page.waitForURL(`**/boards/proto/cards/${id}/artifacts/notes/1`);
   await page.locator("[data-test=artifact-page]", { hasText: "Le corps de la note." }).waitFor();
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("a type with two versions shows one at a time: a chip chooses it, the address keeps it, and another tab comes back to the newest", async () => {
+  const id = await prototypeCard("Deux versions d'une note");
+  for (const [i, text] of ["Premier jet.", "Second jet."].entries()) {
+    const note = join(tmp, `deux-${i}.md`);
+    writeFileSync(note, `# Note\n\n${text}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  }
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+  await page.locator("[data-test=card-versions] .md", { hasText: "Second jet." }).waitFor();   // the newest, with no ?v=
+  assert.equal(await page.locator("[data-test=card-version-tab-2]").getAttribute("aria-selected"), "true");
+  assert.equal(await page.locator("details.card-version").count(), 0);
+  await page.click("[data-test=card-version-tab-1]");
+  await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).waitFor();
+  await page.waitForURL(/[?&]v=1/);
+  await page.reload();
+  await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).waitFor();   // kept on a reload, server render included
+  await page.click("[data-test=card-tab-journal]");
+  await page.click("[data-test=card-tab-notes]");
+  await page.locator("[data-test=card-versions] .md", { hasText: "Second jet." }).waitFor();
+  assert.ok(!page.url().includes("v="));
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 

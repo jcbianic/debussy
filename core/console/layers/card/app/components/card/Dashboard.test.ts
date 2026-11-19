@@ -208,3 +208,12 @@ test("a card with no description draws no line for it", async () => {
   assert.equal(find("[data-test=card-brief-toggle]"), null);
   assert.equal(find("[data-test=card-brief]"), null);
 });
+
+test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {
+  const framing = answered({ awaited: [] });
+  const { find, emitted } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, texts: { 3: "# v1", 5: "# v2" } }));
+  assert.equal(find("[data-test=card-version-tab-1]")!.getAttribute("aria-selected"), "true");
+  assert.equal(find("[data-test=card-versions] .md h3")!.textContent, "v1");
+  (find("[data-test=card-version-tab-2]") as HTMLElement).click();
+  assert.deepEqual(emitted.version, [[2]]);
+});
