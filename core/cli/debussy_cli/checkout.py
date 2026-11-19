@@ -236,7 +236,7 @@ def run_tests(
 
 
 def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
-    """The board a session works for, through Card's home (its card's, or the board whose master it is): empty when it has none."""
+    """The board a session works for, through Card's home (its card's, or the board whose steward it is): empty when it has none."""
     try:
         return str(d.cards.home(session).board)
     except DomainError:

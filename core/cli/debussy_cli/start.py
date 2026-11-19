@@ -293,7 +293,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
 
 
 def _verify() -> None:
-    """After an update that went through: the instance's master is asked to check that the boards came up. It never stops Debussy."""
+    """After an update that went through: the instance's steward is asked to check that the boards came up. It never stops Debussy."""
     try:
         told = wiring.debussy().instance.verify()
     except DomainError as e:
