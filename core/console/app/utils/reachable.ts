@@ -5,11 +5,13 @@
 
 export type Reach = { state: "up" | "down" | "failed"; misses: number; since: number };
 
-export const DOWN_AFTER = 2;           // failed reads in a row
-export const FAILED_AFTER_MS = 180_000;   // down for 3 minutes
-export const CURTAIN_DELAY_MS = 300;      // the curtain shows after this (assets/css/components/curtain.css): a blink shows nothing
-export const MIN_SHOWN_MS = 600;          // and, once shown, stays this long: it does not flash
-export const CURTAIN_SHOWN_MS = CURTAIN_DELAY_MS + MIN_SHOWN_MS;   // from the moment the page went down
+/* The thresholds: failed reads in a row to be down; 3 minutes down to be failed; the curtain shows after 300 ms (assets/css/components/curtain.css),
+   so that a blink shows nothing, and stays 600 ms at least, so that it does not flash: it may leave 900 ms after the page went down. */
+export const DOWN_AFTER = 2;
+export const FAILED_AFTER_MS = 180_000;
+export const CURTAIN_DELAY_MS = 300;
+export const MIN_SHOWN_MS = 600;
+export const CURTAIN_SHOWN_MS = CURTAIN_DELAY_MS + MIN_SHOWN_MS;
 
 export const REACHABLE: Reach = { state: "up", misses: 0, since: 0 };
 
