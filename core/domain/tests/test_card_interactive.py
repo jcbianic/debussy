@@ -248,3 +248,34 @@ def test_the_same_with_a_prototype_and_its_answer(card, tmp_path):
     assert [m.refused != "" for m in card.cards.get("1").moves if m.state == "build"] == [True]
     card.cards.decide("1", Decide(decision="framing", option="go"), DIRECTOR)
     assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]  # the Go opens `build`
+
+
+def told(w):
+    return w.sessions.get("card-1").messages[-1].body
+
+
+LINE = "Le « Verdict de cadrage » se prendra sur « Le cadrage » déposé après ces réponses."
+
+
+def test_the_answers_message_ends_with_what_the_verdict_will_be_taken_on(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    assert LINE not in told(card)  # a question is still open: nothing is due yet
+    answer(card, q.id, "sort")
+    assert LINE in told(card)
+    assert LINE + "\nRelis-la" in told(card)
+
+
+def test_a_prototype_answer_says_it_too(card, tmp_path):
+    put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
+    put(card, "framing", tmp_path, "cadrage.md")
+    card.cards.write("1", Write(kind="prototype-answer", text="Plutôt la variante B."), DIRECTOR)
+    assert LINE in told(card)
+
+
+def test_an_answer_on_a_card_with_no_decision_on_pieces_says_nothing_more(card, tmp_path):
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)  # the framing was never deposited: nothing was made stale
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    assert "se prendra" not in told(card)

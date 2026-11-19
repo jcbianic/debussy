@@ -733,10 +733,13 @@ class Cards:
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
             cycles = self._cycle_for(c.board)
-            k = cycles.cards.allow_write(self._facts(c, *self._journal(c.id)), req.kind, caller.kind, req.to)
+            before = self._facts(c, *self._journal(c.id))
+            k = cycles.cards.allow_write(before, req.kind, caller.kind, req.to)
             e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
+            after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
         to = f" (à la ligne {req.to})" if req.to else ""
-        told, why = self._pass.tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
+        body = f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}" + (f"\n{after}" if after else "")
+        told, why = self._pass.tell_orchestrator(c, body, caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
@@ -768,16 +771,36 @@ class Cards:
                 entries.append(j.closing(c.id, self._clock(), caller, word, c.state))
             for e in entries:
                 self._journals.write(e)
+            after = self._after_answers(c)
         texts = [t for t, _ in said]
         if len(said) == 1:
             body = f"Réponse sur ta carte {c.id} « {c.title} » : {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
         else:
             lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
             body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
+        if after:
+            body += f"\n{after}"
         if word:
             body += f"\nMessage du Directeur : {word}"
         told, why = self._pass.tell_orchestrator(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
+
+    def _after_answers(self, c: CardEntry) -> str:
+        """What the card's decisions will be taken on, read after an answer was written (the lock held): for each decision it is due
+        whose pieces are all deposited, hence before the answers, the line that says they will be taken on those pieces deposited after
+        them. A fact, not an order. Empty while an interactive deposit still waits (nothing is due) or when no decision is on such pieces."""
+        if not c.board:
+            return ""
+        cycle = self._cycle_for(c.board).cards
+        facts = self._facts(c, *self._journal(c.id))
+        labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
+        lines = []
+        for x in cycle.due(facts):
+            if x.on and all(a in facts.deposits for a in x.on):
+                pieces = [f"« {labels.get(a, a)} »" for a in x.on]
+                what = pieces[0] if len(pieces) == 1 else f"{', '.join(pieces[:-1])} et {pieces[-1]}"
+                lines.append(f"Le « {x.label} » se prendra sur {what} déposé{'s' if len(pieces) > 1 else ''} après ces réponses.")
+        return "\n".join(lines)
 
     def _answered(self, c: CardEntry, req: Answer, chosen: dict[str, str], held: Mapping[int, Artifact]) -> tuple[str, str]:
         """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
