@@ -256,3 +256,13 @@ test("only a board with a split is marked as one, for the mobile layout that sna
   assert.equal(columns((await mount(Columns, props({ board: "flux" }))).find), false);
   assert.equal(columns((await mount(Columns, props({ board: "flux", splits: [SPLIT40] }))).find), true);
 });
+
+test("the halos of a column follow the rows of the bands, not the parents' numbers", async () => {
+  const narrow: CardSplit = { ...SPLIT40, parent: 40, columns: ["work"] };
+  const wide: CardSplit = { ...SPLIT40, parent: 41, columns: ["todo", "work"] };   // the widest band is on top, whatever its number
+  const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(42, "doing")] }, { parent: 41, here: 1, cards: [inState(43, "doing")] }] });
+  const { findAll } = await mount(Columns, props({ columns, board: "flux", splits: [narrow, wide] }));
+  assert.deepEqual(findAll("[data-test=split-band] [data-test=split-tag]").map(text), ["Carte mère 41", "Carte mère 40"]);
+  assert.deepEqual(findAll("[data-test=split-group-parent]").map(text), ["n° 41", "n° 40"]);
+  assert.deepEqual(findAll("[data-test=split-group]").map((g) => g.getAttribute("data-tone")), ["family", "family-2"]);
+});

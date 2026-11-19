@@ -17,6 +17,11 @@ const props = withDefaults(defineProps<{
 }>(), { now: 0, dense: false, folded: () => ({}), splits: () => [], board: "" });
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
+/** A column's groups in the order of the bands' rows (a group with no band last, by parent), so the top halo answers the top band. */
+const groupsOf = (col: CardColumn) => {
+  const row = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.row ?? Infinity;
+  return [...col.groups].sort((a, b) => row(a.parent) - row(b.parent) || a.parent - b.parent);
+};
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean] }>();
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
@@ -34,7 +39,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         <b>{{ col.label }}</b>
         <span class="columns__head-end"><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><span class="num">{{ col.count }}</span></span>
       </header>
-      <BaseSplitGroup v-for="g in col.groups" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">
+      <BaseSplitGroup v-for="g in groupsOf(col)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">
         <template #default="{ placed: p }">
           <BaseCardTile :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
                         :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
