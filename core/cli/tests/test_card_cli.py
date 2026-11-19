@@ -795,3 +795,15 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert r.exit_code == 0 and "warning: DEBUSSY_SESSION_ID inconnue is not in the ledger: acting as the director" in r.output
     assert world.sessions.get("card-1").messages[-1].sender == "director"
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
+
+
+def test_relieve_hands_a_card_to_a_new_orchestrator_and_says_so_in_the_journal(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its orchestrator is at work: stop it first
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    r = cli("card", "relieve", "--id", "1", "--reason", "new agent")
+    assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
+    assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
+    assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card
