@@ -2,6 +2,7 @@
 // given in memory, under a path that says where they would live (the rules' scope depends on it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
@@ -179,4 +180,56 @@ test("a .vue file of an extension's console layer is held to the console's look:
   const path = "e2e/probe/debussy_probe/console/app/components/Bad.vue";
   assert.ok((await eslintRules(path, vue("", "<p>x</p>", "<style>p { color: red; }</style>\n"))).includes("vue/no-restricted-block"));
   assert.ok((await eslintRules(path, vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
+});
+
+/** The reports of ESLint on `code` at `path`: the rule and its message. */
+async function reports(path, code) {
+  const [r] = await eslint.lintText(code, { filePath: resolve(ROOT, path) });
+  return r.messages.map((m) => ({ rule: m.ruleId, text: m.message }));
+}
+const RAW = "@intlify/vue-i18n/no-raw-text";
+
+test("a text written in a template is refused outside the folders not migrated yet, and passes inside them", async () => {
+  const bad = await reports("app/components/fresh/Bad.vue", vue("", "<p>Bonjour</p>"));
+  assert.deepEqual(bad.map((r) => r.rule), [RAW]);
+  assert.match(bad[0].text, /raw text/i);   // « raw text (Bonjour) is used »
+  for (const template of ['<UButton label="Valider" />', '<input aria-label="Nom">', '<img alt="Logo">', '<UInput placeholder="Chercher" />', '<p title="Aide">{{ n }}</p>'])
+    assert.ok((await eslintRules("app/components/fresh/Bad.vue", vue("", template))).includes(RAW), template);
+  for (const path of ["app/components/base/Bad.vue", "layers/session/app/components/session/Bad.vue", "app/pages/observability/Bad.vue"])
+    assert.ok(!(await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
+});
+
+test("a template of a migrated folder says its text through the catalogue; a symbol or a figure alone is not text", async () => {
+  assert.deepEqual(await eslintRules("app/components/fresh/Good.vue", vue("const { t } = useI18n();", '<p :title="t(\'shell.ask.optional\', 1)">{{ $t("shell.ask.required", 2) }} · → 3 (…)</p>')), []);
+});
+
+test("the folders not migrated yet are listed one per line and sorted, each of them a folder that exists", async () => {
+  const { I18N_PENDING } = await import("./debussy.mjs");
+  assert.deepEqual([...I18N_PENDING].sort(), I18N_PENDING);
+  assert.equal(new Set(I18N_PENDING).size, I18N_PENDING.length);
+  for (const dir of I18N_PENDING) assert.ok(existsSync(resolve(ROOT, dir)), `${dir} is pending and does not exist: remove it from the list`);
+});
+
+test("an unescaped @ in a catalogue is refused, an escaped one passes", async () => {
+  const bad = await reports("i18n/locales/fr.json", '{ "shell": { "mention": "Écrire @agent" } }\n');
+  assert.ok(bad.length > 0 && bad.every((r) => r.rule === "@intlify/vue-i18n/valid-message-syntax"), JSON.stringify(bad));   // « Invalid linked format »: @ opens a link
+  assert.deepEqual(await reports("i18n/locales/fr.json", `{ "shell": { "mention": "Écrire {'@'}agent" } }\n`), []);
+});
+
+test("a key that is not a literal is refused, except in useLabel, where a key carried by data is translated", async () => {
+  const dynamic = "const { t } = useI18n();\nconst name = 'x';\nconst text = t(name);\ndefineExpose({ text });";
+  const bad = (await reports("app/components/fresh/Bad.vue", vue(dynamic, "<p>{{ text }}</p>"))).filter((r) => r.rule?.startsWith("@intlify"));
+  assert.deepEqual(bad.map((r) => r.rule), ["@intlify/vue-i18n/no-dynamic-keys"]);
+  assert.match(bad[0].text, /dynamic/i);
+  assert.ok((await eslintRules("app/composables/useOther.ts", dynamic)).includes("@intlify/vue-i18n/no-dynamic-keys"));
+  assert.deepEqual(await eslintRules("app/composables/useLabel.ts", `export const useLabel = () => {\n  const { t } = useI18n();\n  return (key: string) => t(key);\n};\n`), []);
+});
+
+test("a layer uses no message of another layer: its own, or the shell's", async () => {
+  const foreign = ["const { t } = useI18n();\nconst a = t('session.title');", "const b = tk('session.title');"];
+  for (const script of foreign) assert.ok((await eslintRules("layers/agent/app/components/agent/Bad.vue", vue(script))).includes("debussy/layer-calls"), script);
+  assert.ok((await eslintRules("layers/agent/app/components/agent/Bad.vue", vue("", '<p>{{ $t("session.title") }}</p>'))).includes("debussy/layer-calls"));
+  assert.ok((await eslintRules("layers/agent/app/components/agent/Bad.vue", vue("", '<i18n-t keypath="session.title" />'))).includes("debussy/layer-calls"));
+  const own = await reports("layers/agent/app/components/agent/Good.vue", vue("const { t } = useI18n();\nconst a = t('agent.title');\nconst b = t('shell.ask.optional', 1);"));
+  assert.ok(!own.some((r) => r.rule === "debussy/layer-calls"));
 });

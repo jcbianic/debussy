@@ -1,9 +1,36 @@
 // The console's ESLint: Nuxt's recommended rules (Vue, TypeScript), without formatting, and the project's architecture rules
 // (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
+import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, SESSION_PATH_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, I18N_PENDING, SESSION_PATH_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+
+/** What a template says that is text: its content, and the attributes that carry some. Punctuation, figures and symbols alone are not text. */
+const RAW_TEXT = {
+  attributes: { "/.+/": ["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext", "label", "placeholder", "description", "alt"] },
+  ignorePattern: "^[\\s\\d\\p{P}\\p{S}]+$",
+};
+const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
 
 export default withNuxt(
+  ...vueI18n.configs["flat/base"],
+  {
+    name: "debussy/i18n-no-raw-text",
+    files: ["**/*.vue"],
+    ignores: I18N_PENDING.map((dir) => `${dir}/**`),
+    rules: { "@intlify/vue-i18n/no-raw-text": ["error", RAW_TEXT] },
+  },
+  {
+    name: "debussy/i18n-keys",
+    files: ["**/*.{ts,vue}"],
+    ignores: ["app/composables/useLabel.ts"],   // the one place a key is dynamic: it translates the key a `tk(…)` carries
+    rules: { "@intlify/vue-i18n/no-dynamic-keys": "error" },
+  },
+  {
+    name: "debussy/i18n-catalogues",
+    files: CATALOGUES,
+    settings: { "vue-i18n": { localeDir: CATALOGUES.map((pattern) => ({ pattern, localeKey: "file" })), messageSyntaxVersion: "^11.0.0" } },
+    rules: { "@intlify/vue-i18n/valid-message-syntax": "error" },
+  },
   {
     name: "debussy/look",
     files: ["**/*.vue"],
