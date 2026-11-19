@@ -280,6 +280,15 @@
     "errors": {
       "invalid": "requête invalide",
       "generic": "erreur"
-    }
+    },
+    "commands": {
+      "palette": "Palette des commandes et des raccourcis",
+      "search": "Chercher dans la page",
+      "newCard": "Nouvelle carte, sur n'importe quel board",
+      "up": "Remonter d'un niveau",
+      "sidebar": "Barre latérale : replier, déplier",
+      "rail": "Panneau de la page : replier, déplier"
+    },
+    "titleIn": "{page} · {section}"
   }
 }

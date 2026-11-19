@@ -6,7 +6,7 @@
 // present.
 import { SESSION_COMMANDS, type SessionTab } from "../../../utils/sessions";
 
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Sessions", to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title"), to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
 const route = useRoute();
 const router = useRouter();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix

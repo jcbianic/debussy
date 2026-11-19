@@ -3,6 +3,7 @@
 // Tested by `pnpm test`. The utilities shared by every brick are in app/utils/ (format, gateway, tone).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
+import { tk } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
 export type RunStatus = Schemas["RunStatus"];
@@ -129,11 +130,11 @@ export const sessionTabs = (sessions: number): { id: SessionTab; label: string; 
 
 /** A session page's commands (ADR 0031): a tab each (c, the conversation; a, the tree) and, in the tree, the next and the previous link
  * (j, k). The page declares them in its meta and gives them their acts (`sessionActs`). */
-export const SESSION_COMMANDS: PageCommands = { page: "Session", list: [
-  { id: "session.chat", label: "Conversation", icon: "i-lucide-messages-square", keys: ["c"] },
-  { id: "session.tree", label: "Arbre", icon: "i-lucide-network", keys: ["a"] },
-  { id: "session.link.next", label: "Lien suivant, dans l'arbre", icon: "i-lucide-chevron-down", keys: ["j"] },
-  { id: "session.link.previous", label: "Lien précédent, dans l'arbre", icon: "i-lucide-chevron-up", keys: ["k"] },
+export const SESSION_COMMANDS: PageCommands = { page: tk("session.one"), list: [
+  { id: "session.chat", label: tk("session.commands.chat"), icon: "i-lucide-messages-square", keys: ["c"] },
+  { id: "session.tree", label: tk("session.commands.tree"), icon: "i-lucide-network", keys: ["a"] },
+  { id: "session.link.next", label: tk("session.commands.linkNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
+  { id: "session.link.previous", label: tk("session.commands.linkPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
 ] };
 
 /** Their acts: a tab each, and the links' steps when there is one to take (`step`, given in the tree with two links or more). */
@@ -143,10 +144,10 @@ export const sessionActs = (show: (t: SessionTab) => void, step?: (by: number) =
 });
 
 /** The sessions' table's commands: the next page (n) and the previous one (p), and the ceilings, which the rail shows. */
-export const SESSIONS_COMMANDS: PageCommands = { page: "Sessions", list: [
-  { id: "sessions.page.next", label: "Page suivante", icon: "i-lucide-chevron-right", keys: ["n"] },
-  { id: "sessions.page.previous", label: "Page précédente", icon: "i-lucide-chevron-left", keys: ["p"] },
-  { id: "session.ceilings", label: "Plafonds de sessions", icon: "i-lucide-gauge" },   // no key of its own: the instance may choose one (ADR 0031)
+export const SESSIONS_COMMANDS: PageCommands = { page: tk("session.title"), list: [
+  { id: "sessions.page.next", label: tk("session.commands.pageNext"), icon: "i-lucide-chevron-right", keys: ["n"] },
+  { id: "sessions.page.previous", label: tk("session.commands.pagePrevious"), icon: "i-lucide-chevron-left", keys: ["p"] },
+  { id: "session.ceilings", label: tk("session.commands.ceilings"), icon: "i-lucide-gauge" },   // no key of its own: the instance may choose one (ADR 0031)
 ] };
 
 /** Their acts, when there is such a page (the page gives `session.ceilings` its own: it opens the rail's section). */

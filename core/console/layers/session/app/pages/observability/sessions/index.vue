@@ -6,11 +6,12 @@
 import { SESSIONS_COMMANDS } from "../../../utils/sessions";
 
 definePageMeta({
-  crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Sessions" }],
+  crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title") }],
   commands: SESSIONS_COMMANDS,
-  observability: { label: "Sessions", order: 0, command: "go.sessions", keys: ["g s"] },   // `go.sessions`, `g s`: what the instance's [shortcuts] already name
+  observability: { label: tk("session.title"), order: 0, command: "go.sessions", keys: ["g s"] },   // `go.sessions`, `g s`: what the instance's [shortcuts] already name
 });
-useHead({ title: "Sessions · Observabilité" });
+const { t } = useI18n();
+useHead({ title: () => t("shell.titleIn", { page: t("session.title"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 

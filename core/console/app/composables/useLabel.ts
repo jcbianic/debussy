@@ -8,6 +8,12 @@ export function useLabel() {
   return (key: MessageKey, params?: Record<string, unknown>) => (params ? t(key, params) : t(key));
 }
 
+/** Whether `key` is in the catalogues, in the reader's language (`te`). TRANSITION: an extension's command whose label is not a key (voice, probe) is shown as it is. */
+export function useHasKey() {
+  const { te } = useI18n();
+  return (key: string) => te(key);
+}
+
 /** Lends the utils' French default (FRENCH, utils/format.ts) the console's French messages: called by the language plugin. */
 export function provideFrench(i18n: { t: (key: MessageKey, params: Record<string, unknown>, options: { locale: string }) => string }) {
   speakFrenchWith((key, params) => i18n.t(key, params ?? {}, { locale: "fr" }));
@@ -17,5 +23,6 @@ export function provideFrench(i18n: { t: (key: MessageKey, params: Record<string
 export function useTongue() {
   const { locale } = useI18n();
   const label = useLabel();
-  return computed<Tongue>(() => ({ language: locale.value === "en" ? "en" : "fr", t: label, label }));
+  const has = useHasKey();
+  return computed<Tongue>(() => ({ language: locale.value === "en" ? "en" : "fr", t: label, label, has }));
 }

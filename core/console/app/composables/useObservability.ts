@@ -3,7 +3,7 @@
 import { OBSERVABILITY_NAV, observabilityTabs } from "~/utils/observability";
 
 export function useObservabilityTabs(): ReturnType<typeof observabilityTabs> {
-  return observabilityTabs(useRouter().getRoutes(), useTongue().value.language);
+  return observabilityTabs(useRouter().getRoutes(), useTongue().value);
 }
 
 export function useObservabilityNav(): ComputedRef<NavItem> {

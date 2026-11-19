@@ -74,5 +74,5 @@ export async function inLanguage<T>(language: Language, fn: () => T | Promise<T>
 export function tongueOf(language: Language): Tongue {
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- the harness says any key of the catalogue
   const say: Tongue["t"] = (key, params) => i18n.global.t(key, params ?? {}, { locale: language });
-  return { language, t: say, label: say };
+  return { language, t: say, label: say, has: (key) => i18n.global.te(key, language) };
 }

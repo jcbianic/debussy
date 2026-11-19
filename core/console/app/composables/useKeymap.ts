@@ -40,20 +40,21 @@ export function useKeymap(o: { destinations: () => readonly Destination[]; acts:
   const routes = useRouter().getRoutes();
   const page = usePageActs();
   const extension = useExtensionActs();
-  const declared = (useAppConfig().extensionCommands ?? []) as CommandSpec[];
+  const tongue = useTongue();
+  const declared = (useAppConfig().extensionCommands ?? []) as ExtensionCommandSpec[];
   const go = (to: string) => void navigateTo(to);
   const bound = computed(() => keymap([
-    ...pageCommands(route.meta.commands, Object.assign({}, ...page.value.map((a) => a()))),
+    ...pageCommands(route.meta.commands, Object.assign({}, ...page.value.map((a) => a())), tongue.value),
     ...o.destinations().map((d) => goCommand(d, go)),
-    ...consoleCommands(o.acts()),
-    ...extensionCommands(declared, Object.assign({}, ...extension.value.map((a) => a()))),
+    ...consoleCommands(o.acts(), tongue.value),
+    ...extensionCommands(declared, Object.assign({}, ...extension.value.map((a) => a())), tongue.value),
   ], o.chosen() ?? {}));
   const pages = [...new Set(routes.flatMap((r) => (r.meta.commands ? [r.meta.commands] : [])))];
   const catalogue = computed(() => keyCatalogue([
     ...o.destinations().map((d) => goCommand(d, go)),
-    ...consoleSpecs(),
-    ...extensionSpecs(declared),
-  ], pages, o.chosen() ?? {}));
+    ...consoleSpecs(tongue.value),
+    ...extensionSpecs(declared, tongue.value),
+  ], pages, o.chosen() ?? {}, tongue.value));
   defineShortcuts(computed(() => shortcuts(bound.value)));
   provide(KEYBOARD, { bound, catalogue });
   return bound;

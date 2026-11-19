@@ -1,0 +1,15 @@
+{
+  "session": {
+    "title": "Sessions",
+    "one": "Session",
+    "commands": {
+      "chat": "Conversation",
+      "tree": "Arbre",
+      "linkNext": "Lien suivant, dans l'arbre",
+      "linkPrevious": "Lien précédent, dans l'arbre",
+      "pageNext": "Page suivante",
+      "pagePrevious": "Page précédente",
+      "ceilings": "Plafonds de sessions"
+    }
+  }
+}
