@@ -106,3 +106,23 @@ def test_a_file_that_still_says_function_or_template_is_refused_saying_what_repl
 def test_an_agent_declares_its_brief_as_text():
     assert parse_agent("lead", {"brief": "Tu es le chef.\n"}, "agents/lead.toml").brief == "Tu es le chef.\n"
     assert why({"brief": " "}).startswith("agents/lead.toml.brief")
+
+
+def test_an_agent_keeps_paths_by_a_string_or_a_path_and_a_mode_the_repository_and_shared_unwritten():
+    a = parse_agent("architect", {"owns": ["docs/a/", "instance:notes", {"path": "repo:./b//c/", "mode": "strict"}]}, "x")
+    assert [(o.path, o.mode) for o in a.owns or ()] == [("repo:docs/a", "shared"), ("instance:notes", "shared"), ("repo:b/c", "strict")]
+
+
+def test_what_a_kept_path_cannot_be_is_refused():
+    for bad in (
+        "docs",
+        ["../x"],
+        ["/etc"],
+        ["wiki:x"],
+        [""],
+        ["repo:"],
+        [3],
+        [{"path": "x", "mode": "private"}],
+        [{"path": "x", "also": 1}],
+    ):
+        assert why({"owns": bad}).startswith("agents/lead.toml.owns")
