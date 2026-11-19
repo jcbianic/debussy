@@ -29,6 +29,7 @@ from debussy.cycle.model import (
     holds,
     lacking,
     may_write,
+    pieces,
 )
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
@@ -274,10 +275,11 @@ class Cycle:
         }
         found: list[Decision] = []
         for x in t.decisions:
-            if x.id not in asked or any(f.deposits.get(a, 0) < f.interactive_at or a not in f.deposits for a in x.on):
+            on = pieces(t, x, f)
+            if x.id not in asked or any(f.deposits.get(a, 0) < f.interactive_at or a not in f.deposits for a in on):
                 continue
             last = f.decisions.get(x.id)
-            if last is None or last[1] < max((f.deposits[a] for a in x.on), default=0):
+            if last is None or last[1] < max((f.deposits[a] for a in on), default=0):
                 found.append(x)
         return tuple(found)
 
@@ -294,7 +296,7 @@ class Cycle:
             raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
         if o.note and not note.strip():
             raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
-        if missing := [a for a in x.on if a not in f.deposits]:
+        if missing := [a for a in pieces(t, x, f) if a not in f.deposits]:
             labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
         return x, o

@@ -212,7 +212,7 @@ def _typed(t: CardType) -> list[str]:
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:
-            on = ", ".join(a.label for a in t.artifacts if a.id in x.on)
+            on = ", ".join(a.label + (" (s'il est déposé)" if a.optional else "") for a in t.artifacts if a.id in x.on)
             options = ", ".join(
                 f"`{o.id}` {o.label}" + (" (verte)" if o.green else "") + (" (avec une note)" if o.note else "") for o in x.options
             )

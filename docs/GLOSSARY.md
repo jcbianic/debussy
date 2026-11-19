@@ -543,8 +543,9 @@ _Avoid_: Attachment, deliverable, proof
 
 **Optional artifact**:
 An artifact type its board declares with `optional = true`: a card may never carry it (screenshots, for a change with no screen). Its
-page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`) or
-a decision (`on`) asks for it, since it would be hidden and blocking at once. French: *artefact optionnel*.
+page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`)
+asks for it, since it would be hidden and blocking at once. A decision's `on` may name it: the decision covers it once deposited (a deposit
+after the verdict makes the verdict stale, the first one too) and ignores it while it is not. French: *artefact optionnel*.
 _Avoid_: Facultative artifact, hidden artifact
 
 **Link**:

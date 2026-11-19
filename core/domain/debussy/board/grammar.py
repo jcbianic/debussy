@@ -68,12 +68,13 @@ whose grammar is this module's:
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
                                         # prototype (one self-contained HTML page the console plays in an isolated frame)
                                         # or link (an https address, a PR, a ticket); see the Card brick
-    optional = false                    # optional: true: a card may never carry it, and no entry or decision may ask for it
+    optional = false                    # optional: true: a card may never carry it, and no entry may ask for it (a decision's `on` may
+                                        # name it: it covers it when deposited, and ignores it when not)
     description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
                                         # orchestrator reads it under the artifact in `board show --card-type`, with a demand and
                                         # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
-                                        # and no `when` or `on` may ask for it
+                                        # and no `when` may ask for it; a decision's `on` may name it (ADR 0021, card 67)
     interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
@@ -91,7 +92,8 @@ whose grammar is this module's:
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
     label = "Verdict de cadrage"        # optional (default: the id)
-    on = ["diff"]                       # optional: the artifacts it is taken on (each deposited before it may be taken)
+    on = ["diff"]                       # optional: the artifacts it is taken on (each required one deposited before it may be taken; an
+                                        # optional one is covered when deposited, ignored when not)
                                         # (always the Director's: an agent asks for it, never takes it, ADR 0065; the former `by` is
                                         # still read, and said to be removed)
     options = [                         # one or more, at least one green
@@ -634,8 +636,7 @@ class _Reader:
         self.unique([a.id for a in artifacts], f"{at}.artifacts")
         own = {a.id for a in artifacts}
         decisions = tuple(
-            self.decision(y, f"{at}.decisions[{i}]", own, {a.id for a in artifacts if a.optional})
-            for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
+            self.decision(y, f"{at}.decisions[{i}]", own) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
         )
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
@@ -766,15 +767,11 @@ class _Reader:
         what = "une décision d'un type de carte ([[types.decisions]])"
         return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, what))
 
-    def decision(self, x: dict[str, Any], at: str, artifacts: set[str], optional: set[str]) -> Decision:
+    def decision(self, x: dict[str, Any], at: str, artifacts: set[str]) -> Decision:
         self.keys(x, at, {"id", "label", "on", "by", "options"})
         id = self.word(x.get("id"), f"{at}.id")
         on = tuple(
-            self.not_optional(
-                self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])"),
-                f"{at}.on",
-                optional,
-            )
+            self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])")
             for a in self.items(x.get("on", []), f"{at}.on")
         )
         if "by" in x:  # the former form: a decision is always the Director's now (ADR 0065, D6)
@@ -1035,9 +1032,9 @@ class _Reader:
         return tuple(axes)
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
-        """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the
-        types its own card type declares optional; an entry (`when`), which names a type for every card type, to those any type of the
-        cycle declares optional: an id optional in one type and not in another is refused there."""
+        """A type an entry asks for: never an optional one, which a card may go without. An entry (`when`), which names a type for every
+        card type, is held to those any type of the cycle declares optional: an id optional in one type and not in another is refused
+        there. A decision's `on` may name an optional type (ADR 0021, card 67)."""
         if type in optional:
             raise self.bad(at, f"un artefact optionnel ne peut pas être exigé : {type!r} est optional = true")
         return type

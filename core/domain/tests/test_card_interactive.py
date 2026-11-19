@@ -202,3 +202,22 @@ def test_a_framing_deposited_after_a_prototype_is_not_awaited_once_it_is_answere
     assert awaited(card) == []
     put(card, "framing", tmp_path, "cadrage-v2.md")
     assert awaited(card) == ["framing"]
+
+
+def test_a_plan_deposited_before_the_questionnaire_must_be_deposited_again_to_be_covered(world, tmp_path):
+    world.define(
+        "self",
+        BOARD.replace('on = ["framing"]', 'on = ["framing", "notes"]').replace(
+            'id = "notes"\nlabel = "Les notes"', 'id = "notes"\nlabel = "Les notes"\noptional = true'
+        ),
+    )
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    put(world, "framing", tmp_path, "cadrage.md")
+    put(world, "notes", tmp_path, "notes.md")
+    q = put(world, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(world, q.id, "mobile")
+    answer(world, q.id, "sort")
+    put(world, "framing", tmp_path, "cadrage-v2.md")
+    assert awaited(world) == []  # the notes predate the questionnaire: the verdict waits for them again
+    put(world, "notes", tmp_path, "notes-v2.md")
+    assert awaited(world) == ["framing"]
