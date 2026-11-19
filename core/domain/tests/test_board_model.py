@@ -1417,7 +1417,7 @@ def test_the_former_forms_of_a_board_are_the_orchestrator_keys_and_the_by_of_its
 
 
 def test_a_recruit_is_written_at_the_key_the_file_says():
-    for key in ("handler", "handler"):
+    for key in ("handler", "orchestrator"):
         text = minimal(TYPE + f'{key} = "satie"\n')
         d = grammar.parse(text)
         assert d.posts()[1][0].startswith("Handler")  # after the Board Master's

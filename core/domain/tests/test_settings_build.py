@@ -153,7 +153,7 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
 
 def test_a_handlers_session_is_ranked_the_same_by_the_former_word_of_its_function(tmp_path):
     ranks = []
-    for word in ("handler", "handler"):
+    for word in ("handler", "orchestrator"):
         d = _instance(tmp_path / word, f'[priority]\nfunctions = ["board-master", "{word}"]\n')
         card = d.cards.create(NewCard(title="x", board="a")).id
         key = d.assignments.birth("agent-1", Birth(role="card-handler", owner=f"card:{card}")).key
