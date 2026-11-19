@@ -1335,11 +1335,12 @@ test("the board's master, born with the board, is told in its panel opened from 
   await said("Où en est le flux ?").first().waitFor();
 });
 
-test("a board's master has its pill in its page's header, not the app's: its panel shows the talk and tells it", async () => {
+test("a board's master has its pill in the Veille band of its page, not in a header: its panel shows the talk and tells it", async () => {
   await page.goto(`${BASE}/boards/flux`);
-  const pill = page.locator("[data-test=board-master-pill]");
+  const pill = page.locator("[data-test=board-masters] [data-test=board-master-pill]");
   await pill.locator("[data-test=status]").waitFor();   // its master, started from the rail of its configuration above
   assert.equal(await page.locator("header.topbar [data-test=board-master-pill]").count(), 0);   // the app's header carries none
+  assert.equal(await page.locator(".page-head [data-test=board-master-pill]").count(), 0);   // nor the page's: the band has it
   await pill.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
@@ -3119,6 +3120,10 @@ orchestrator = "card-orchestrator"
 [[states]]
 id = "build"
 label = "En cours"
+[[states]]
+id = "landing"
+label = "Atterrissage"
+master = "watcher"
 [watch]
 master = { agents = "watcher", brief = "Relance les cartes arrêtées." }
 stalled = "1m"
@@ -3137,6 +3142,25 @@ test("a card whose orchestrator rested without a word is stalled after the board
   await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.getAttribute("data-activity") === "idle", null, { timeout: 60_000 });   // the run ended
   assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
+  // the Veille (card 56): the band reads its task master, « Atterrissage » carries its stage master's pill (not yet born), « En cours » says
+  // « sans veille » and is no button; the panel, open on Cartes, sees the card arrive, then be told
+  const band = page.locator("[data-test=board-masters]");
+  await band.locator("[data-test=board-masters-task]", { hasText: "Task master" }).waitFor();
+  assert.match(await band.locator("[data-test=board-masters-states]").innerText(), /1 état veillé sur 2/);
+  const mark = page.locator("[data-test=board-stage-mark]");
+  await mark.waitFor();
+  assert.equal(await mark.count(), 1);
+  assert.match(await mark.innerText(), /watcher/);
+  await mark.locator("[data-status=unborn]").waitFor();
+  const none = page.locator("[data-test=board-stage-none]");
+  assert.equal(await none.count(), 1);
+  assert.equal(await none.evaluate((e) => e.tagName), "SPAN");
+  await none.click();
+  assert.equal(await page.locator("[role=dialog]").count(), 0);   // nothing opens: nobody is told of what enters « En cours »
+  await band.locator("[data-test=board-masters-task]").click();
+  const veille = page.locator("[role=dialog]");
+  await veille.getByRole("button", { name: /^Cartes/ }).click();
+  await veille.locator("[data-test=masters-due]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // a candidate, not yet told
   await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
   assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /sans un mot/i);
   assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
@@ -3148,6 +3172,9 @@ test("a card whose orchestrator rested without a word is stalled after the board
     if (!told) await new Promise((r) => setTimeout(r, 200));
   }
   assert.equal(told?.name, "task-veille-1");
+  await veille.locator("[data-test=masters-told]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // told, the panel still open
+  await page.keyboard.press("Escape");
+  await veille.waitFor({ state: "detached" });
   const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
   assert.match(JSON.stringify(said), new RegExp(`La carte ${id} « Une carte qui se tait » est arrêtée depuis`));
   await page.goto(`${BASE}/observability/assignments`);
