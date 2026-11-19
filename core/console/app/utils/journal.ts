@@ -168,7 +168,7 @@ export type JournalItem = { type: "line"; line: JournalLine } | { type: "replies
 /** A file a fold holds: its versions (each a deposit), the latest one last. */
 export type JournalFile = { name: string; label: string; image: boolean; versions: JournalLine[]; latest: JournalLine };
 /** An episode split in facts (`items`) and traces (its fold): `summary` says the traces, `thin` that there is nothing else. */
-export type JournalFold = { items: JournalItem[]; files: JournalFile[]; progress: JournalLine[]; others: JournalLine[]; summary: string; thin: boolean };
+export type JournalFold = { items: JournalItem[]; files: JournalFile[]; progress: JournalLine[]; others: JournalLine[]; summary: string; parts: string[]; thin: boolean };
 
 const REPLIES_SHOWN = 3;
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -197,12 +197,13 @@ export function journalFold(e: JournalEpisode): JournalFold {
       else { replies.rest++; replies.more.push(l); }
     } else items.push({ type: "line", line: l });
   }
-  const summary = [
+  const parts = [
     deposits && plural(deposits, "dépôt", "dépôts"),
     progress.length && `${progress.length} « où en est la carte »`,
     others.length && `${others.length} ${others.length > 1 ? "autres traces" : "autre trace"}`,
-  ].filter(Boolean).join(" · ");
-  return { items, files: [...files.values()], progress, others, summary, thin: !items.length && !!summary };
+  ].filter((p): p is string => !!p);
+  const summary = parts.join(" · ");
+  return { items, files: [...files.values()], progress, others, summary, parts, thin: !items.length && !!summary };
 }
 
 /** A state's step on the colour ramp: 0 to 5 along its owner's course; `end` for an end state that succeeded, `closed` for a failure;

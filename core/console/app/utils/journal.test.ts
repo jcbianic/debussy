@@ -106,6 +106,7 @@ const episode = (lines: JournalLine[]) => journalEpisodes(lines)[0]!;
 test("a fold says its traces: the deposits and the « où en est la carte », the files put together by name with their versions", () => {
   const fold = journalFold(episode([deposit(1, "a.png", true), deposit(2, "b.md"), deposit(3, "a.png", true), progress(4), line(5, "2026-11-09T10:05:00Z", { kind: "decision", role: "judges" })]));
   assert.equal(fold.summary, "3 dépôts · 1 « où en est la carte »");
+  assert.deepEqual(fold.parts, ["3 dépôts", "1 « où en est la carte »"]);   // what a narrow line may break between, never inside
   assert.deepEqual(fold.files.map((f) => [f.name, f.image, f.versions.map((l) => l.id)]), [["a.png", true, [1, 3]], ["b.md", false, [2]]]);
   assert.equal(fold.files[0]!.latest.id, 3);
   assert.deepEqual(fold.progress.map((l) => l.id), [4]);

@@ -56,7 +56,7 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
           </ol>
           <div v-if="fold.summary" class="journal-fold" data-test="journal-fold">
             <button type="button" class="journal-fold__toggle" :aria-expanded="opened.has(e.id)" @click="toggle(e)">
-              <UIcon :name="opened.has(e.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />{{ fold.summary }}
+              <UIcon :name="opened.has(e.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" /><span class="journal-fold__summary"><template v-for="(part, i) in fold.parts" :key="part"><template v-if="i"> · </template><span class="journal-fold__part">{{ part }}</span></template></span>
               <time class="num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}</time>
             </button>
             <div v-if="opened.has(e.id)" class="journal-fold__open">

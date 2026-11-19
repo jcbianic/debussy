@@ -148,3 +148,10 @@ test("the replies past the first three are one click away", async () => {
   assert.equal(findAll("li.journal-line").length, 5);
   assert.ok(!findAll("button").some((b) => /et 2 autres/.test(b.textContent!)));
 });
+
+test("a fold's summary is drawn in parts that never break inside, so a narrow line cuts between them", async () => {
+  const progress = line(6, "2026-11-08T10:45:00Z", { kind: "progress", role: "reports", weight: "trace", text: "Plan validé." });
+  const { find, findAll } = await mount(Journal, { lines: [LINES[0]!, progress], now: NOW, scope: "card:42", owner: false });
+  assert.deepEqual(findAll("[data-test=journal-fold] .journal-fold__part").map((p) => p.textContent), ["1 dépôt", "1 « où en est la carte »"]);
+  assert.match(find1(find, "[data-test=journal-fold] button").textContent!, /1 dépôt\s*·\s*1 « où en est la carte »/);
+});
