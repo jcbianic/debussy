@@ -183,6 +183,6 @@ test("the number is a button, pressed while its agent's cards are the ones shown
   await set({ agent: "farrenc" });
   const [on, off] = findAll("[data-test=board-recruit-missions]");
   assert.deepEqual([on!.getAttribute("aria-pressed"), off!.getAttribute("aria-pressed")], ["true", "false"]);
-  on!.click();
+  (on as HTMLButtonElement).click();
   assert.deepEqual(emitted.filter, [["farrenc"], ["farrenc"]]);   // the page reads the second click: same agent, filter off
 });
