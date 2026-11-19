@@ -368,14 +368,22 @@ agent among them at weighted random; it takes any agent the instance declares. T
 its Board Master's, the Board Masters under the Instance Master's (ADR 0042). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
+**Recruit**:
+An agent of a board's team (ADR 0068): a **holder** of one of its posts, or an agent its file lists in `[board] recruits`, which holds none and
+says its department instead. The board's file declares it, the instance's agents' files say who it is. Recruiting writes the list, it fills no post;
+a post is filled from the board's configuration. Its **head** is the holder of the Board Master's post, the first recruit. A recruit gives no right: the post does. French: *recrue*, *tête*.
+_Avoid_: Assigned, member
+
+**Holder**:
+A recruit that holds a post of its board. French: *titulaire*.
+
+**Team**:
+The recruits of a board, the Board Master's holder first, then the other holders in the file's order, then the others in the order of `recruits`. It is
+unbounded (`None`) when the file has no `recruits` key, the holders alone when the list is empty. French: *équipe*.
+
 **Brief** (a post's):
 The work to do at a post, in the board's words: the text of the post's long form (`orchestrator = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
 _Avoid_: Complement (the former `[agents.<id>]` of a board), guide, instructions (the agent's)
-
-**Recruit**:
-An agent that holds a post of a board (its Board Master, a Stage Master, an Orchestrator, its Task Master), once, with
-every post it holds there. Its **head** is the holder of the Board Master's post, the first recruit. A recruit gives no right: the post does. French: *recruté*, *tête*.
-_Avoid_: Assigned, member
 
 **Assignment**:
 An agent given to an owner, played by sessions: a card's orchestrator, a **relief** of a master, a delegation. Every session is an
