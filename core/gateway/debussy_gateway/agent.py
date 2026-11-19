@@ -3,7 +3,7 @@
 GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments not archived (by default), newest first, a page of them and
                                                             how many match
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
-GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key` (`assignment:<id>`, not a name): its agent's name, face and function,
+GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key` (`assignment:<id>`, not a name): its agent's name and face,
                                                             a read of its file, which the console reads once; null when no agent owns it (the Director, a
                                                             session), 404 when it names an assignment there is none of
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
@@ -22,7 +22,7 @@ GET  /skills/sources                                        the libraries of ski
                                                             it holds no skill), POST /skills/sources/remove unplugs it, POST /skills/sources/update
                                                             brings the Git ones up to date
 GET  /skills?agent=                                         the catalogue, the skills of `agent` marked installed; GET /skills/{name} a skill to read
-GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0067) and the Markdown documents under them: files are read, so the
+GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
@@ -76,7 +76,7 @@ class Talk(BaseModel):
     files: list[Upload] = []
     conversation: str = ""
     new: bool = False
-    document: str = ""  # a document the agent keeps, which the question is about (ADR 0067)
+    document: str = ""  # a document the agent keeps, which the question is about (ADR 0068)
 
 
 class Edit(BaseModel):
@@ -188,6 +188,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
             new=body.new,
             files=[f.attachment() for f in body.files],
             about=body.document,
+        )
+
+    @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)
+    def discuss(id: str, body: Talk) -> Told:
+        """A message to the instance's master ABOUT the agent (`conversations` speaks to the agent itself), in one of its threads."""
+        return bricks().instance.discuss(
+            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
         )
 
     @r.post("/agents/{id}/proposals/{n}/accept", response_model=AgentProposal)

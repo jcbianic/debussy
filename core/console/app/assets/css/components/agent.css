@@ -101,7 +101,7 @@
 .agent-skill-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .agent-skill-plug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-/* The documents an agent keeps (ADR 0067): the paths and their files beside the document open, then the question to the agent */
+/* The documents an agent keeps (ADR 0068): the paths and their files beside the document open, then the question to the agent */
 .agent-documents { display: flex; flex-direction: column; gap: 20px; }
 .agent-documents__layout { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr); gap: 24px; align-items: start; }
 .agent-documents__list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

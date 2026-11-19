@@ -1,4 +1,4 @@
-// The documents an agent keeps (`owns`, ADR 0067), from its page: the paths and the Markdown files under them, read on demand while its
+// The documents an agent keeps (`owns`, ADR 0068), from its page: the paths and the Markdown files under them, read on demand while its
 // tab is shown (files are read, never polled), the document open, and the Director's edit written straight in its file. A refusal of the
 // brick stays in `failure`. The question to the agent goes through the conversation (useAgentConversation, `tell(id, about)`).
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";

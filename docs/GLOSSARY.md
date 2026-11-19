@@ -286,20 +286,20 @@ _Avoid_: Quota (the account's, Claude Code's), limit, spend cap
 
 **Priority**:
 The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
-the **function** of the agent a session plays, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
+the **kind of post** the agent a session plays holds, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
 _Avoid_: Rank (what a brick above computes from it), preemption
 
 ### Agents
 
 **Agent**:
 An identity the instance declares, one file each in its repository: a name, a face (an image of the repository) and a personality,
-its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its **function**, its
-**department** and the agent it **reports to**. The core declares none: the instance writes them, from the **templates** the core
-offers; a board may complete one for itself: each thing it says replaces what was said below, the rest stays (ADR 0032). A post
-whose agent has no file is served by the **generic agent**. An agent plays **assignments**; it keeps no memory from
+its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its
+**department** and the agent it **reports to**. The core declares none: the instance writes them, copying the **templates** the core
+offers. The file is the whole of the agent: no board completes it, and it knows no template, no post and no board; a **post** names
+it, and what is particular to a post is that post's **brief** (ADR 0067). A post whose agent has no file is served by the **generic agent**. An agent plays **assignments**; it keeps no memory from
 one to another, and learns only when the Director asks it to read its assignments and to propose a new version of itself (ADR 0042).
 French: *agent*.
-_Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
+_Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
 **Skill library**:
 A source of skills the instance plugs in: a Git repository (`owner/repo`) or a folder, written in `skills.toml`; every `SKILL.md` it holds is
@@ -307,20 +307,20 @@ a skill of the catalogue. An agent has no access to the skills of the repository
 its file), taken from the catalogue (ADR 0066). French: *bibliothèque de skills*.
 
 **Agent template**:
-An agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the role
-the core used to declare (`hr`, `instance-master`, `instance`, `board-master`, `card-orchestrator`,
-`stage-master`, `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
-not an agent, has no post, and copies no grammar (ADR 0032, 0042). French: *template d'agent*.
+A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
+agent it makes (`hr`, `instance-master`, `instance`, `board-master`, `card-orchestrator`, `stage-master`,
+`archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
+not an agent, is no layer of one and has no post: once copied, the agent keeps no link to it, no field and no resolution at loading
+(ADR 0032, 0042, 0067). French: *template d'agent*.
 _Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint
 
 **Pull** (a template):
-Copy an agent template into `agents/<id>.toml` of the instance, noting its version (`template = "<id>@<n>"`): the Director's act, refused
-if the file exists, never done by `init` or at start. From then on the file is the agent's; `diff` shows what the package changed since the
-version pulled. French: *tirer*.
+Copy an agent template into `agents/<id>.toml` of the instance: the Director's act, refused if the file exists, never done by `init` or at
+start. From then on the file is the agent's alone; `diff` shows its gap with the template today. French: *tirer*.
 _Avoid_: Install, apply, import
 
 **Generic agent**:
-The agent a post gets when no file declares its role: no instruction, every tool Claude Code has (`hr` included). The instance's
+The agent a post gets when no file declares its id: no instruction, every tool Claude Code has (`hr` included). The instance's
 attention says which posts are served by it and which template to pull. French: *agent générique*.
 _Avoid_: Bare agent, default agent
 
@@ -347,25 +347,26 @@ read. Transitional: the computed documentation of follow-up #536 replaces it, an
 French: *grammaire poussée*.
 _Avoid_: Schema, format (the grammar's file)
 
-**Function**:
-The kind of **post** an agent may hold, one at most: Instance Master, Board Master, Stage Master, Task Master or Orchestrator. An agent
-without one holds no post and takes only delegations. French: *fonction*.
+**Kind of post**:
+What a post is: Instance Master, Board Master, Stage Master, Task Master or Orchestrator. It is read from the key of the
+board's file (or of `debussy.toml`) that declares the post (`master`, `orchestrator`, a state's `master`, the watch's `master`), never written on
+an agent: any agent may be named by any post. French: *type de poste*. In the code the word is still `function` (`Post.function`, `function_name`); its
+rename is a follow-up.
 Its words, and what the console shows for each: `instance-master` (Instance Master), `board-master` (Board Master),
-`stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label, which
-the Agent brick serves as `function_name` beside `function`.
-_Avoid_: Type (a card's), kind, role
+`stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label.
+_Avoid_: Function (the former word, ADR 0067), type (a card's), role
 
 **Owns** (a path an agent *keeps*):
 A document the instance gives to one agent, its **keeper**, in `owns` of its file (`repo:<path>`, the Product's repository, by default,
 or `instance:<path>`): the keeper alone writes it, and no other agent keeps that path or one inside or around it (refused). Its **mode**,
 per path, says how the others stand to it: `shared` (default: they read it, and ask the keeper for a change by a request to its post) or
 `strict` (they neither read nor write it, and ask by a request). Told in the first message of each session; not yet enforced by the tools
-(ADR 0067). French: *garder*, *gardien*.
+(ADR 0068). French: *garder*, *gardien*.
 
 **Document** (of an agent):
 A Markdown file under a path an agent keeps (`owns`): the file stays the truth (`repo:` in the Product's clone, `instance:` in the instance's repository). The
 Director reads it on the agent's page, edits it there (written straight in the file, traced, and the keeper told at its next assignment) and asks the
-agent about it (its text goes with the question, through the agent's conversation; ADR 0067). French: *document*.
+agent about it (its text goes with the question, through the agent's conversation; ADR 0068). French: *document*.
 _Avoid_: Artifact (an artifact is deposited on a card)
 _Avoid_: Owner (an owner is what an assignment is held for), lock
 
@@ -375,11 +376,15 @@ of who **reports to** whom says to whom an agent may delegate. French: *départe
 _Avoid_: Team, division, board (a board is a line of work, a department a group of agents)
 
 **Post**:
-A function held for a scope by one agent or more, each with its **weight**: the instance (its Instance Master), a board (its Board
+A kind of post held for a scope by one agent or more, each with its **weight**, and the **brief** of the post: the instance (its Instance Master), a board (its Board
 Master), a state (its Stage Master), a board's watch (its Task Master), a card type (its Orchestrator). Each assignment it gives draws its
-agent among them at weighted random; it takes only agents of its function. The posts are the organisation of the work: a board's under
+agent among them at weighted random; it takes any agent the instance declares. The posts are the organisation of the work: a board's under
 its Board Master's, the Board Masters under the Instance Master's (ADR 0042). French: *poste*.
 _Avoid_: Role, seat, slot, position
+
+**Brief** (a post's):
+The work to do at a post, in the board's words: the text of the post's long form (`orchestrator = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
+_Avoid_: Complement (the former `[agents.<id>]` of a board), guide, instructions (the agent's)
 
 **Recruit**:
 An agent that holds a post of a board (its Board Master, a Stage Master, an Orchestrator, its Task Master), once, with
@@ -632,8 +637,7 @@ _Avoid_: Result, resolution, status
 _Avoid_: Template, kind (a journal line's), category, label
 
 **Orchestrator**:
-The assignment a card owns (`card:<id>`) to make it move forward, given by the post its card type declares, to an agent whose function
-is Orchestrator: it delegates the work, deposits the artifacts, asks for the decisions, says the card's progress and moves the card.
+The assignment a card owns (`card:<id>`) to make it move forward, given by the post its card type declares, to an agent the post names: it delegates the work, deposits the artifacts, asks for the decisions, says the card's progress and moves the card.
 Started when the card is created, if its card type has such a post; each decision taken and each journal line written by another is told
 to it. It is never relieved: at its threshold, the same agent starts a new session (ADR 0042).
 French: *orchestrateur*.

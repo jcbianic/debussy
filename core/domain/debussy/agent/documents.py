@@ -1,4 +1,4 @@
-"""documents: the documents an agent keeps (`owns`, ADR 0067), read and edited from its page. A document is a Markdown file under a path
+"""documents: the documents an agent keeps (`owns`, ADR 0068), read and edited from its page. A document is a Markdown file under a path
 the agent keeps; the file stays the truth (`repo:` the Product's clone, `instance:` the instance's repository), this reads and writes it.
 The Director's edit is written straight in the file and traced in the runtime (`<runtime>/documents/<agent>.jsonl`), so that the keeper
 is told of it at its next session (`since`).
@@ -135,7 +135,7 @@ class Documents:
         if caller.kind != "director":
             raise refused(
                 "DIRECTOR",
-                "seul le Directeur édite un document depuis la page de l'agent ; les autres agents passent par le gardien (ADR 0067)",
+                "seul le Directeur édite un document depuis la page de l'agent ; les autres agents passent par le gardien (ADR 0068)",
             )
         if len(text.encode()) > LIMIT:
             raise invalid("DOCUMENT", f"plus de {LIMIT // 1024} Ko : un document de la page tient dans cette taille")

@@ -1,4 +1,4 @@
-// The documents an agent keeps (`owns`, ADR 0067) in the console, without Vue or Nuxt: the gateway's shapes, how the paths are grouped
+// The documents an agent keeps (`owns`, ADR 0068) in the console, without Vue or Nuxt: the gateway's shapes, how the paths are grouped
 // and how a mode, a path and an edit are said.
 import type { Schemas } from "~/utils/gateway.gen";
 

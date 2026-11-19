@@ -8,8 +8,8 @@ test("an agent's face is served by the gateway, from its id", () => {
 });
 
 test("who speaks is named by its persona, or generically while nobody is known", () => {
-  assert.equal(personaName({ id: "lead", name: "Ravel", has_face: false, function: "", function_name: "" }), "Ravel");
-  assert.equal(personaName(null), "Agent");
-  assert.equal(personaInitial({ id: "lead", name: "ravel", has_face: false, function: "", function_name: "" }), "R");
-  assert.equal(personaInitial(null), "A");
+  assert.equal(personaName({ id: "lead", name: "Ravel", has_face: false }), "Ravel");
+  assert.equal(personaName(null), "Claude");
+  assert.equal(personaInitial({ id: "lead", name: "ravel", has_face: false }), "R");
+  assert.equal(personaInitial(null), "C");
 });

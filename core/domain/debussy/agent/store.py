@@ -205,6 +205,7 @@ class AssignmentStore:
         *,
         id: int | None = None,
         name: str = "",
+        name_from: str = "",
         owner: Owner | None = None,
         owners: Sequence[Owner] = (),
         role: str = "",
@@ -212,7 +213,7 @@ class AssignmentStore:
         limit: int = 0,
         offset: int = 0,
     ) -> list[Listed]:
-        sql, args = self._where(id=id, name=name, owner=owner, owners=owners, role=role, archived=archived)
+        sql, args = self._where(id=id, name=name, name_from=name_from, owner=owner, owners=owners, role=role, archived=archived)
         sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
         if limit:
             sql += " LIMIT ? OFFSET ?"
@@ -290,6 +291,7 @@ class AssignmentStore:
         *,
         id: int | None = None,
         name: str = "",
+        name_from: str = "",
         owner: Owner | None = None,
         owners: Sequence[Owner] = (),
         role: str = "",
@@ -303,6 +305,9 @@ class AssignmentStore:
         if name:
             terms.append("x.name = ?")
             args.append(name)
+        if name_from:
+            terms.append("substr(x.name, 1, ?) = ?")  # the names that begin with it
+            args += [len(name_from), name_from]
         if owner is not None:
             terms.append("x.owner_kind = ? AND x.owner_ref = ?")
             args += [owner.kind, owner.ref]

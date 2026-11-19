@@ -54,23 +54,23 @@ class Debussy:
     extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
 
     def ranking(self) -> session.Rank | None:
-        """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by the function of the agent
-        that plays it (its role is the agent's id), the board and the state of the card it works for, found through its agent (Session
-        names none of them). None: the instance orders nothing. The agents' functions are their files': read once for the pass, when
+        """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by the kind of post the agent
+        that plays it holds (its role is the agent's id), the board and the state of the card it works for, found through its agent (Session
+        names none of them). None: the instance orders nothing. The kinds of post are the boards' and the instance's: read once for the pass, when
         it first ranks (Session ranks only when two sessions or more wait), never for a session."""
         priority = self.instance.definition.priority if self.instance.definition else Priority()
         if priority == Priority():
             return None
         places: dict[str, tuple[str, str]] = {}
-        functions: dict[str, str] | None = None
+        kinds: dict[str, str] | None = None
 
         def function(role: str) -> str:
-            nonlocal functions
+            nonlocal kinds
             if not priority.functions:
                 return ""
-            if functions is None:
-                functions = self.assignments.functions()
-            return functions.get(role, "")
+            if kinds is None:
+                kinds = self.assignments.kinds()
+            return kinds.get(role, "")
 
         def place(owner: str) -> tuple[str, str]:
             if owner not in places:
@@ -151,7 +151,6 @@ def build(settings: Settings | None = None) -> Debussy:
         ledger,
         s,
         sessions,
-        functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
         labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),

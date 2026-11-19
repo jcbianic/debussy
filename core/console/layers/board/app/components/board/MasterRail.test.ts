@@ -41,9 +41,9 @@ test("without a master, the rail says so, and still offers a new conversation: i
 
 test("when an agent plays the master, its persona is above its session", async () => {
   const master = session("m1", "master-flux");
-  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
+  const ravel = { id: "lead", name: "Ravel", has_face: false };
   const withOne = await mount(MasterRail, { detail: detail(master, []), now: NOW, persona: ravel });
-  assert.match(withOne.find(".persona__head")!.textContent!, /Ravel\s*·\s*orchestrator/);
+  assert.match(withOne.find(".persona__head")!.textContent!, /Ravel/);
   assert.equal(withOne.find(".persona__body [data-test=board-master] a")!.getAttribute("href"), "/observability/sessions/m1");
   const without = await mount(MasterRail, { detail: detail(master, []), now: NOW, persona: null });
   assert.equal(without.find("[data-test=persona]"), null);

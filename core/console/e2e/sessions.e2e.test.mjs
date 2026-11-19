@@ -99,6 +99,7 @@ after(async () => {
   else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
+const unfold = async () => { await page.locator("[data-test=preamble] summary").first().click(); };   // what a start told before the text is folded above it
 // The answer is also in the rail ("Résultat"): look for it in the thread.
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
 /** Wait for the page of the session named `name`: its link follows its id, never its name (sessionPath), and it is read by its name. */
@@ -230,8 +231,9 @@ test("creating a session lands on its page and the answer comes", async () => {
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
-  // the Director's session has no agent: it is drawn generic
-  assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Agent/);
+  // the Director's session has no agent: its provider speaks, by its logo and name
+  assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Claude/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "persona-provider.png") });   // for a demo, not a check
   // what the Director said is theirs, at the right
   assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
@@ -1580,8 +1582,6 @@ when = { decision = "validation" }
 id = "answer"
 label = "Réponse"
 by = "director"
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 `;
 // A PNG of one pixel: an artifact the card's page draws.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -1836,8 +1836,6 @@ axes = { device = ["mobile", "desktop"] }
 [[states]]
 id = "review"
 label = "En revue"
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
 `;
 /** A plain PNG of the size and colour given (a stripe across it, so that a zoom is seen). */
 function solid(w, h, [r, g, b]) {
@@ -2002,7 +2000,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.reload();
   const master = page.locator("[data-test=master-name]");
   await master.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
-  assert.notEqual((await master.textContent())?.trim(), "Agent");
+  assert.notEqual((await master.textContent())?.trim(), "Claude");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
@@ -2033,6 +2031,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
   await page.locator("[data-test=shortcuts-ask]").press("Enter");   // Enter sends a brief too
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await unfold();
   await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
   await said("g p pour le board produit").first().waitFor();
 });
@@ -2056,6 +2055,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   assert.equal(await page.locator("[data-test=extension-ask]").inputValue(), "Pourquoi est-elle dans cet état ?");
   await page.locator("[data-test=extension-ask]").press("Enter");
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await unfold();
   await said("La conversation porte sur l'extension `ghost` : absente").first().waitFor({ timeout: 20000 });
   await said("- `probe` : chargée").first().waitFor();
   await said("La console n'écrit jamais `debussy.toml`").first().waitFor();
@@ -2068,6 +2068,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await page.locator("[data-test=extensions-general] [data-test=extension-ask]").fill("Installer une extension");
   await page.locator("[data-test=extensions-general] [data-test=extension-ask]").press("Enter");
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  await unfold();
   await said("L'état des extensions de l'instance maintenant").first().waitFor({ timeout: 20000 });
   assert.equal(await page.locator("[data-test=chat]").getByText("La conversation porte sur l'extension").count(), 0);
   // The agent edits debussy.toml (the console never does; the fake `claude` writes nothing: here, the file, as it would): the page says a restart is required
@@ -2324,7 +2325,7 @@ test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, 
 
 test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
-    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
@@ -2350,7 +2351,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
 
 test("a board is paused from the button beside its pill: a card put on it waits in the rail's line with no session, and starts when it is resumed, its capacity as it was", async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
-    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/pause`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
@@ -2397,7 +2398,7 @@ test("a paused board is folded in the sidebar, dimmed and with no pipeline, and 
 
 test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
   writeFileSync(join(instance, "boards", "atterrissage.toml"),
-    '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "atterrissage" }) }).then((r) => r.json());
   const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0);   // as its orchestrator would
@@ -2457,7 +2458,7 @@ test("a board's preset is applied from its page: Construction then Cadrage chang
 
 test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
-    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "pause" }) }).then((r) => r.json());
   await put("Déjà là");   // born at build, its board's first state
@@ -3112,18 +3113,15 @@ orchestrator = "card-orchestrator"
 [[states]]
 id = "build"
 label = "En cours"
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-[agents.watcher]
-function = "task-master"
-instructions = "Relance les cartes arrêtées."
 [watch]
-master = "watcher"
+master = { agents = "watcher", brief = "Relance les cartes arrêtées." }
 stalled = "1m"
 pool = 2
 `;
 
 test("a card whose orchestrator rested without a word is stalled after the board's threshold, told to its task master, and a progress line lifts it", async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  writeFileSync(join(instance, "agents", "watcher.toml"), "");
   writeFileSync(join(instance, "boards", "veille.toml"), VEILLE);
   for (let i = 0; i < 100 && (await gateway(`/boards/veille`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui se tait", board: "veille" }) });
@@ -3236,12 +3234,12 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   const agent = (name) => `conversation = true\n[persona]\nname = "${name}"\n`;
   writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
   writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
+  for (const id of ["lucie", "faure"]) writeFileSync(join(instance, "agents", `${id}.toml`), "");
   writeFileSync(join(instance, "boards", "equipe.toml"), [
     '[board]\nname = "Équipe"\nmaster = "ravel"',
     '[[states]]\nid = "todo"\nmaster = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]',
     '[[types]]\nid = "carte"\norchestrator = "lucie"',
     '[watch]\nmaster = "faure"\nstalled = "30m"',
-    ...[["ravel", "board-master"], ["satie", "stage-master"], ["lucie", "orchestrator"], ["faure", "task-master"]].map(([id, f]) => `[agents.${id}]\nfunction = "${f}"`),
   ].join("\n") + "\n");
   for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again
   await page.goto(`${BASE}/boards/equipe`);
@@ -3271,7 +3269,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
 test("the + of a board's recruits lists the agents it could recruit; one that fits two posts is asked which, then enters the file and the rail", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   for (const [id, name] of [["dukas", "DUKAS"], ["vivaldi", "VIVALDI"]]) {
-    writeFileSync(join(instance, "agents", `${id}.toml`), `function = "stage-master"\n[persona]\nname = "${name}"\n`);
+    writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${name}"\n`);
   }
   const file = join(instance, "boards", "renfort.toml");
   writeFileSync(file, '[board]\nname = "Renfort"\nmaster = false\n[[states]]\nid = "todo"\nmaster = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nmaster = "dukas"\n[[types]]\nid = "carte"\n');
@@ -3635,6 +3633,24 @@ test("a video deposited on a card is played in the console, in its versions and 
   await full.waitFor();
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
   await shot("apres-page");
+});
+
+test("the instructions a session was started with are folded above the Director's message, which alone fills its bubble", async () => {
+  const body = { name: "cadre", text: "Mon message au premier tour.", start: { cwd: tmp, instructions: "## Le board\nTu fais ceci.\n\n---\n\nEt cela." } };
+  const r = await gateway(`/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal(r.status, 201);
+  await page.goto(`${BASE}/observability/sessions/cadre`);
+  const fold = page.locator("[data-test=preamble]");
+  await fold.waitFor();
+  assert.equal(await fold.evaluate((d) => d.open), false, "folded by default");
+  assert.match(await fold.locator("summary").innerText(), /Instructions système · 6 lignes/);
+  assert.equal(await page.locator(".chat__said [data-test=bubble]").first().innerText(), "Mon message au premier tour.");
+  const [f, b] = await Promise.all([fold.boundingBox(), page.locator(".chat__said [data-test=bubble]").first().boundingBox()]);
+  assert.ok(f.y + f.height <= b.y + 1 && Math.abs(f.x + f.width - (b.x + b.width)) < 2, "above the bubble, aligned to its right edge");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-plie.png") });   // for a demo, not a check
+  await fold.locator("summary").click();
+  await fold.locator(".chat__preamble-text").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-deplie.png") });
 });
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

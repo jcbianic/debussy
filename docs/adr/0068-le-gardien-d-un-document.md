@@ -1,4 +1,4 @@
-# ADR 0067 — Le gardien d'un document : `owns`, un agent seul à écrire ses chemins
+# ADR 0068 — Le gardien d'un document : `owns`, un agent seul à écrire ses chemins
 
 **Statut** : accepté (2026-11-17), carte 28 (volet B de la carte 24), avec le Directeur. Le cadrage (artefact 586) proposait deux modes de
 lecture après le doute du Directeur sur la lecture des documents gardés ; l'emplacement par défaut est `repo:`.

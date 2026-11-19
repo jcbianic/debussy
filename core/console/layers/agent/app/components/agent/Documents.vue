@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The documents an agent keeps (`owns`, ADR 0067): each path it keeps with its mode, the Markdown documents under it, the document open
+// The documents an agent keeps (`owns`, ADR 0068): each path it keeps with its mode, the Markdown documents under it, the document open
 // (read as Markdown, or edited: the Director's edit is written straight in the file, and the agent is told at its next assignment), and
 // a question to the agent, in general or about the document open (its text goes with it). Presenter: the page acts (useAgentDocuments,
 // useAgentConversation).

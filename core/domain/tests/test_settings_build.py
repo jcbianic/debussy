@@ -81,15 +81,10 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
     assert swept["quota"] == account.QuotaSampled()  # no quota read yet: nothing kept
 
 
-def test_the_labels_of_the_functions_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
+def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
     d = _instance(tmp_path, "")
-    for role in ("board-master", "card-orchestrator"):
-        d.assignments.templates.pull(role, DIRECTOR)  # the core declares no agent: the instance's files do
-    shown = {a.function: a.function_name for a in d.assignments.agents().agents if a.function}
-    assert shown == {
-        "board-master": "Board Master",
-        "orchestrator": "Orchestrateur",
-    }  # the instance declares no agent: its master's function is a template's (instance-master)
+    shown = {b.function: b.function_name for b in d.assignments.agents().posts}
+    assert shown == {"board-master": "Board Master", "instance-master": "Instance Master"}
     assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-master", "task-master"}  # the six words, each with its label
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
 
@@ -156,32 +151,29 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
     assert rank("director", "x") == (1, 2, 2)  # a role no agent declares: no function
 
 
-def test_a_session_is_ranked_by_the_function_of_the_agent_that_plays_it_read_once_a_pass(tmp_path):
-    d = _instance(tmp_path, '[priority]\nfunctions = ["orchestrator", "board-master"]\n')
-    (tmp_path / "agents").mkdir()
-    (tmp_path / "agents" / "satie.toml").write_text('function = "board-master"\n')
-    (tmp_path / "agents" / "ravel.toml").write_text('name = "Ravel"\n')
+def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_read_once_a_pass(tmp_path):
+    d = _instance(tmp_path, '[priority]\nfunctions = ["instance-master", "board-master"]\n')
     reads = 0
-    functions = d.assignments.functions
+    kinds = d.assignments.kinds
 
     def counted() -> dict[str, str]:
         nonlocal reads
         reads += 1
-        return functions()
+        return kinds()
 
-    object.__setattr__(d.assignments, "functions", counted)
+    object.__setattr__(d.assignments, "kinds", counted)
     rank = d.ranking()
     assert rank is not None and reads == 0  # nothing read until something waits
-    assert rank("board:a", "satie") == (1, 0, 0)  # the instance's agent, by its function
-    assert rank("board:a", "card-orchestrator") == (0, 0, 0)  # the core's
-    assert rank("board:a", "ravel") == (2, 0, 0)  # an agent without a function comes after those the list names
-    assert reads == 1  # the agents' files, read once for the pass
+    assert rank("board:a", "instance-master") == (0, 0, 0)  # the post the instance gives
+    assert rank("board:a", "board-master") == (1, 0, 0)  # the post a board gives
+    assert rank("board:a", "ravel") == (2, 0, 0)  # an agent holding no post comes after those the list names
+    assert reads == 1  # the posts, read once for the pass
     assert d.ranking() is not None and reads == 1  # a new pass reads nothing until it ranks
 
 
-def test_a_priority_that_names_no_function_reads_no_agent(tmp_path):
+def test_a_priority_that_names_no_kind_of_post_reads_no_post(tmp_path):
     d = _instance(tmp_path, '[priority]\nboards = ["b"]\n')
-    object.__setattr__(d.assignments, "functions", lambda: pytest.fail("the agents' files were read"))
+    object.__setattr__(d.assignments, "kinds", lambda: pytest.fail("the posts were read"))
     rank = d.ranking()
     assert rank is not None and rank("board:b", "board-master") == (0, 0, 0)
 
@@ -201,7 +193,6 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
     held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-master").posts]
     assert held == [("board:a", "Board Master", 100), ("board:b", "Board Master", 100)]
     assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Master")]
-    assert d.assignments.functions()["instance-master"] == "instance-master"  # no file: its template's function
 
 
 def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):
@@ -266,4 +257,5 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
-    assert json.loads(args[args.index("--agents") + 1]).popitem()[1]["disallowedTools"] == ["Bash(debussy card decide *)"]
+    assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
+    assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]

@@ -151,7 +151,7 @@ from debussy.card.views import (
     Written,
 )
 from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
-from debussy.git import FilePatch, Gh, Issue, Pull, branch_diff, head, is_pull, locate, parse_diff
+from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
@@ -648,11 +648,11 @@ class Cards:
         reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
         branch, files, commit = "", [], ""
         for prefix, repo in reads:
-            found, text = branch_diff(repo, d.branch(c.id))
-            if not found:
+            changes: BranchChanges | None = branch_changes(repo, d.branch(c.id))
+            if changes is None:
                 continue
-            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in parse_diff(text)]
-            branch, commit = branch or found, commit or head(repo, found)
+            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in changes.files]
+            branch, commit = branch or changes.branch, commit or changes.commit
         return branch, files, commit
 
     def links(self, key: str) -> CardLinks:
@@ -1406,7 +1406,6 @@ class Cards:
                 id=w.agent,
                 name=by[w.agent].name,
                 has_face=by[w.agent].has_face,
-                function_name=by[w.agent].function_name,
                 session=w.session,
                 status=w.status,
                 interventions=w.interventions,

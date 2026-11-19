@@ -88,7 +88,7 @@ ADAPTERS = {
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
-    "git": {"github", "branch", "repository", "pin"},
+    "git": {"github", "branch", "repository", "pin", "_process"},
     "cycle": set(),  # pure, all of it
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
@@ -314,7 +314,12 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
 # tests use is listed below, with why: the lists only shrink.
 FOR_TESTS = {
     "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
-    "agent": {"Persona", "Library"},  # a role's persona a test declares; a library of skills a test plugs a played source into
+    "agent": {
+        "Agent",
+        "parse_agent",
+        "Persona",
+        "Library",
+    },  # an agent and its persona a test declares or reads (Board no longer reads the grammar: ADR 0067); a library of skills a test plugs a played source into
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
@@ -423,13 +428,15 @@ def test_the_interface_guard_bites():
 # names its package exports (`__all__`) and the public verbs of its service, and pinned here. A count that moves fails: lower the pin
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
-    "session": (38, 22),  # + retire: the sessions of an owner that goes, stopped and archived (card 15)
+    "session": (39, 22),  # + SCHEMA_V12: messages.lead, so a message shows its instructions apart from its text (card 32)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
-    # assignments and delegations (card 15)
-    # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0067)
-    "agent": (44, 26),
+    # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
+    # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
+    # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
+    # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
+    "agent": (49, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -445,15 +452,15 @@ INTERFACE = {
     "account": (12, 10),
     "instance": (
         13,
-        16,
-    ),  # + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        17,
+    ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
     "git": (
         18,
         0,
-    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066)
+    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
     "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
 }
 
@@ -497,7 +504,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
-    "board": {"definition", "grammar", "model", "poste", "prompts", "rules", "store"},
+    "board": {"definition", "grammar", "model", "poste", "prompts", "store"},
     "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
@@ -810,6 +817,10 @@ GIT_TOLD = re.compile(
     r"|merge|mv|pull|push|rebase|remote|reset|restore|rev-parse|rm|show|stash|status|switch|tag|worktree)"
     r"|gh (?:api|auth|issue|pr|repo|release|run|workflow))\b"
 )
+# The arguments of the verbs the module has taken, composed by a caller: a commit's short id (`head`) and a remote's tags (`tags`). Narrow
+# on purpose: `commits` of the dev mode (runtime/update.py) still composes `--abbrev-ref`, `fetch` and `log` through `run`, a debt that
+# goes with the dev mode (ADR 0064 D2); the guard widens when it does, and takes no exception meanwhile.
+GIT_ARGS = re.compile(r"""["']rev-parse["']\s*,\s*["']--short["']|["']ls-remote["']""")
 CONSOLE = CORE / "console"
 
 
@@ -862,6 +873,26 @@ def test_the_core_runs_git_only_in_its_module():
     leaks = runs_git(outside_the_git_module()) + runs_git(console, CONSOLE_GIT)
     assert not leaks, "git or gh run outside the module Git (ADR 0063: the core does not know git):\n" + "\n".join(leaks)
     assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")})  # the module itself does
+
+
+def test_the_core_composes_no_argument_of_a_verb_the_module_git_has():
+    leaks = runs_git(outside_the_git_module(), GIT_ARGS)
+    assert not leaks, "a git argument composed outside the module Git, which has a verb for it (`head`, `tags`):\n" + "\n".join(leaks)
+
+
+def test_the_git_arguments_guard_bites():
+    composed = {
+        "a.py": 'git(checkout, "rev-parse", "--short", "HEAD")\nsubprocess.run(["git", "ls-remote", "--tags", url])\n'
+        'x = ("rev-parse",  "--short", ref)\ny = "ls-remote"',
+    }
+    assert runs_git(composed, GIT_ARGS) == [
+        'a.py:1: git(checkout, "rev-parse", "--short", "HEAD")',
+        'a.py:2: subprocess.run(["git", "ls-remote", "--tags", url])',
+        'a.py:3: x = ("rev-parse",  "--short", ref)',
+        'a.py:4: y = "ls-remote"',
+    ]
+    assert runs_git({"a.py": 'git(c, "fetch", "--quiet")\n# a rev-parse, an ls-remote in a comment\nhead(checkout)'}, GIT_ARGS) == []
+    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")}, GIT_ARGS)  # the module itself does
 
 
 def test_the_core_tells_no_agent_a_git_command():
@@ -1140,6 +1171,7 @@ REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
     "agent/service.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
+    "agent/fiche.py": {"debussy agent show"},  # the fiche ends on the pointer to the rest of the agent
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
