@@ -100,3 +100,31 @@ def test_a_boards_view_and_its_rules_carry_its_watch(world):
     assert "Veille" in o.brief
     world.define("plain", BOARD)
     assert world.boards.get("plain").board.watch is None and world.boards.rules("plain").cards.watch() is None
+
+
+def test_silent_is_a_second_threshold_off_unless_the_board_says_it():
+    assert parse().watch.silent == 0
+    w = parse(WATCH + 'silent = "45m"\n').watch
+    assert w is not None and (w.stalled, w.silent) == (30, 45)
+    assert parse(WATCH + 'silent = "2h"\n').watch.silent == 120
+
+
+@pytest.mark.parametrize("value", ['"0m"', '"8d"', "45", '""', "0", '"45"'])
+def test_a_silent_out_of_the_grammar_is_refused_with_an_example(value):
+    why = refusal(f'[watch]\nmaster = "gardien"\nstalled = "30m"\nsilent = {value}\n')
+    assert "watch.silent" in why and '"45m"' in why  # no 0: leave the key out to switch it off
+
+
+def test_a_card_is_silent_when_it_runs_and_no_line_came_for_silent_minutes():
+    w = c.Watch(c.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30, silent=45)
+    t0 = "2026-11-19T10:00:00Z"
+    assert not w.silences("running", t0, "2026-11-19T10:44:59Z")
+    assert w.silences("running", t0, "2026-11-19T10:45:00Z")
+    assert not w.silences("running", "2026-11-19T10:30:00Z", "2026-11-19T10:45:00Z")  # a line came later
+    for word in ("idle", "failed", "unstarted", "awaits", "asks", "queued", "paused", "done", "manual"):
+        assert not w.silences(word, t0, "2026-11-20T10:00:00Z")  # only a card at work, and no state's name
+
+
+def test_a_watch_without_silent_never_silences():
+    w = c.Watch(c.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30)
+    assert not w.silences("running", "2026-11-19T10:00:00Z", "2026-12-19T10:00:00Z")

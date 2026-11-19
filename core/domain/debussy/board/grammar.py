@@ -120,6 +120,8 @@ whose grammar is this module's:
     [watch]                             # optional: the task masters, who are told of a card that stopped without a word (ADR 0046)
     master = "gardien"                  # required: their post (like a state's `master`)
     stalled = "30m"                     # required: how long a card must have stood still, unexplained, to be told (1m to 7d)
+    silent = "45m"                      # optional: how long a card at work may go without a line in its journal, of anyone, before it is
+                                        # told (1m to 7d; no key: the board does not watch for it; there is no 0)
     pool = 5                            # optional: the cards each task master keeps at most (1 to 20; default 5)
 
     [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
@@ -734,12 +736,12 @@ class _Reader:
         self.unique(list(found), at)
         return found
 
-    def minutes(self, value: Any, at: str) -> int:
-        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week."""
+    def minutes(self, value: Any, at: str, example: str = '"30m"') -> int:
+        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week (`example`: the one the refusal quotes)."""
         found = EVERY.fullmatch(value) if isinstance(value, str) else None
         minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
         if not 1 <= minutes <= EVERY_MAX:
-            raise self.bad(at, f'une durée de 1m à 7d ("30m", "2h", "1d"), pas {value!r}')
+            raise self.bad(at, f'une durée de 1m à 7d ({example}, "2h", "1d"), pas {value!r}')
         return minutes
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
@@ -844,19 +846,21 @@ class _Reader:
         return Activity(first, late)
 
     def watch(self, value: Any) -> Watch:
-        """The board's watch (ADR 0046): its task masters' post and its threshold, both required, and its pool."""
+        """The board's watch (ADR 0046): its task masters' post and its threshold, both required, its pool, and `silent`, a second threshold
+        for a card at work that says nothing, which it may leave out (ADR 0046, D2 bis)."""
         w = self.table(value, "watch")
-        self.keys(w, "watch", {"master", "pool", "stalled"})
+        self.keys(w, "watch", {"master", "pool", "stalled", "silent"})
         if "master" not in w:
             raise self.bad("watch.master", NAME_AN_AGENT.format(key="master") + ", dans [watch]")
         master = self.post(w["master"], "watch.master", TASK_MASTER)
         if "stalled" not in w:
             raise self.bad("watch.stalled", 'depuis combien de temps une carte arrêtée est signalée : stalled = "30m" (de 1m à 7d)')
         stalled = self.minutes(w["stalled"], "watch.stalled")
+        silent = self.minutes(w["silent"], "watch.silent", '"45m"') if "silent" in w else 0
         pool = w.get("pool", WATCH_POOL)
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
             raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
-        return Watch(master, stalled, pool)
+        return Watch(master, stalled, pool, silent)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
         raw = self.tables(value, "test")

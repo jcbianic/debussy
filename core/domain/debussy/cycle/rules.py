@@ -141,6 +141,11 @@ class CycleRules:
             return "orchestrator", f"déposer {', '.join(f'« {x} »' for x in owed)}"
         return "", ""
 
+    def silent(self, word: str, last: str, now: str) -> bool:
+        """Whether a card doing `word` is silent (ADR 0046, D2 bis): at work, with no line in its journal since `last`, for longer than its
+        board's watch allows (`Watch.silences`)."""
+        return self._watch is not None and self._watch.silences(word, last, now)
+
     @property
     def watched(self) -> bool:
         """Whether the board watches its cards (ADR 0046): it has task masters, and a card's `stalled` is worth computing."""
