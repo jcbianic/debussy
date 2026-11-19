@@ -14,9 +14,11 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
-const look = computed(() => tileActivity(a.value.word));
-const label = computed(() => tileBand(a.value, props.state));
-const message = computed(() => tileMessage(props.placed, props.now));
+const { t } = useI18n();
+const tongue = useTongue();
+const look = computed(() => tileActivity(a.value.word, tongue.value));
+const label = computed(() => tileBand(a.value, props.state, tongue.value));
+const message = computed(() => tileMessage(props.placed, props.now, tongue.value));
 </script>
 
 <template>
@@ -27,10 +29,10 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active }}</span>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
-        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
+        <span v-if="a.stalled" class="cardtile__stalled" :title="t('shell.tile.stalledTitle')" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
         <span class="num">{{ tileCost(a) }}</span>
       </span>
-      <button type="button" class="cardtile__fold" aria-expanded="false" :aria-label="`Déplier la carte ${card.id}`" @click="emit('fold', card.id)">
+      <button type="button" class="cardtile__fold" aria-expanded="false" :aria-label="t('shell.tile.unfold', { id: card.id })" @click="emit('fold', card.id)">
         <UIcon name="i-lucide-chevron-down" class="icon-m" />
       </button>
     </div>
@@ -39,25 +41,25 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <span v-if="a.word === 'running'" class="cardtile__led" />
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
-        <span v-if="a.late" class="cardtile__late">en retard</span>
-        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
-        <span class="cardtile__since num">{{ tileSince(a, now) }}</span>
-        <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="`Replier la carte ${card.id}`" @click="emit('fold', card.id)">
+        <span v-if="a.late" class="cardtile__late">{{ t('shell.tile.late') }}</span>
+        <span v-if="a.stalled" class="cardtile__stalled" :title="t('shell.tile.stalledTitle')" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
+        <span class="cardtile__since num">{{ tileSince(a, now, tongue) }}</span>
+        <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="t('shell.tile.fold', { id: card.id })" @click="emit('fold', card.id)">
           <UIcon name="i-lucide-chevron-up" class="icon-m" />
         </button>
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
       <p v-if="message" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
         {{ message.text }}
-        <NuxtLink v-if="a.word === 'failed' && a.orchestrator" :to="orchestratorTo" class="cardtile__link">voir {{ a.orchestrator_name }}</NuxtLink>
+        <NuxtLink v-if="a.word === 'failed' && a.orchestrator" :to="orchestratorTo" class="cardtile__link">{{ t('shell.tile.see', { name: a.orchestrator_name }) }}</NuxtLink>
         <small v-if="message.when">{{ message.when }}</small>
       </p>
       <p class="cardtile__skeleton" data-test="board-card-skeleton">
-        <span class="num">n° {{ card.id }}</span>
+        <span class="num">{{ t('shell.tile.number', { n: card.id }) }}</span>
         <span v-if="stray" class="num" data-test="board-card-state">{{ state }}</span>
-        <span class="num" title="Temps de la carte"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ tileTime(placed, now) }}</span>
-        <span class="num" title="Coût de ses sessions, sous-sessions comprises"><UIcon name="i-lucide-coins" class="icon-s" />{{ tileCost(a) }}</span>
-        <span class="num" title="Ses sessions au travail"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
+        <span class="num" :title="t('shell.tile.timeTitle')"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ tileTime(placed, now, tongue) }}</span>
+        <span class="num" :title="t('shell.tile.costTitle')"><UIcon name="i-lucide-coins" class="icon-s" />{{ tileCost(a) }}</span>
+        <span class="num" :title="t('shell.tile.sessionsTitle')"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
       </p>
       <p v-if="a.deposited.length" class="cardtile__deposits" data-test="board-card-deposits">
         <span v-for="x in a.deposited" :key="x.id" class="cardtile__deposit" :data-none="!x.count || undefined">
@@ -66,11 +68,11 @@ const message = computed(() => tileMessage(props.placed, props.now));
       </p>
       <div class="cardtile__foot">
         <button v-if="look.act === 'relaunch' || look.act === 'start'" type="button" class="cardtile__cell" data-kind="relaunch" :disabled="busy" data-test="board-relaunch" @click="emit('relaunch', card.id)">
-          <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === "start" ? "Démarrer" : "Relancer" }}
+          <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === 'start' ? t('shell.tile.start') : t('shell.tile.relaunch') }}
         </button>
-        <NuxtLink v-else-if="look.act === 'open'" :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
-        <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-answer"><UIcon name="i-lucide-message-circle-reply" class="icon-s" />Répondre</NuxtLink>
-        <NuxtLink v-if="look.act === 'decide'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-decide"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</NuxtLink>
+        <NuxtLink v-else-if="look.act === 'open'" :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />{{ t('shell.tile.open') }}</NuxtLink>
+        <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-answer"><UIcon name="i-lucide-message-circle-reply" class="icon-s" />{{ t('shell.tile.answer') }}</NuxtLink>
+        <NuxtLink v-if="look.act === 'decide'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-decide"><UIcon name="i-lucide-gavel" class="icon-s" />{{ t('shell.tile.decide') }}</NuxtLink>
       </div>
     </template>
   </article>

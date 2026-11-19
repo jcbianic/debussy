@@ -30,7 +30,7 @@ test("a .vue file with a <style> block is refused", async () => {
 test("a Tailwind utility class in a template is refused, the project's own classes are not", async () => {
   assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
   assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", '<p class="md:hidden">x</p>'))).includes("vue/no-restricted-class"));
-  assert.deepEqual(await eslintRules("app/components/base/Good.vue", vue("", '<p class="page-head__main table num sr-only icon-s field-wide">x</p>')), []);
+  assert.deepEqual(await eslintRules("app/components/base/Good.vue", vue("", '<p class="page-head__main table num sr-only icon-s field-wide">{{ n }}</p>')), []);
 });
 
 test("a component that fetches, navigates or calls a brick's composable is refused: the page orchestrates", async () => {
@@ -195,12 +195,17 @@ test("a text written in a template is refused outside the folders not migrated y
   assert.match(bad[0].text, /raw text/i);   // « raw text (Bonjour) is used »
   for (const template of ['<UButton label="Valider" />', '<input aria-label="Nom">', '<img alt="Logo">', '<UInput placeholder="Chercher" />', '<p title="Aide">{{ n }}</p>'])
     assert.ok((await eslintRules("app/components/fresh/Bad.vue", vue("", template))).includes(RAW), template);
-  for (const path of ["app/components/base/Bad.vue", "layers/session/app/components/session/Bad.vue", "app/pages/observability/Bad.vue"])
+  for (const path of ["layers/session/app/components/session/Bad.vue", "app/pages/observability/Bad.vue"])
     assert.ok(!(await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
 });
 
+test("the shell's folders are migrated: a text written in a template of app/components or the layout is refused", async () => {
+  for (const path of ["app/components/app/Bad.vue", "app/components/base/Bad.vue", "app/components/home/Bad.vue", "app/layouts/Bad.vue"])
+    assert.ok((await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
+});
+
 test("a template of a migrated folder says its text through the catalogue; a symbol or a figure alone is not text", async () => {
-  assert.deepEqual(await eslintRules("app/components/fresh/Good.vue", vue("const { t } = useI18n();", '<p :title="t(\'shell.ask.optional\', 1)">{{ $t("shell.ask.required", 2) }} · → 3 (…)</p>')), []);
+  assert.deepEqual(await eslintRules("app/components/fresh/Good.vue", vue("const { t } = useI18n();", '<p :title="t(\'shell.ask.optional\', 1)">{{ $t("shell.ask.required", 2) }} · → 3 (…)</p><img alt="">')), []);   // alt="": a decorative image has no text
 });
 
 test("the folders not migrated yet are listed one per line and sorted, each of them a folder that exists", async () => {

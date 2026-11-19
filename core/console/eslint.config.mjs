@@ -7,7 +7,7 @@ import { BRICKS, I18N_PENDING, SESSION_PATH_HOME, UTILITY_CLASSES, keymapSyntax,
 /** What a template says that is text: its content, and the attributes that carry some. Punctuation, figures and symbols alone are not text. */
 const RAW_TEXT = {
   attributes: { "/.+/": ["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext", "label", "placeholder", "description", "alt"] },
-  ignorePattern: "^[\\s\\d\\p{P}\\p{S}]+$",
+  ignorePattern: "^[\\s\\d\\p{P}\\p{S}]*$",
 };
 const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
 

@@ -2,7 +2,15 @@
   "shell": {
     "ask": {
       "optional": "{n} facultatif | {n} facultatifs",
-      "required": "{n} obligatoire | {n} obligatoires"
+      "required": "{n} obligatoire | {n} obligatoires",
+      "title": "Pour une étape à venir",
+      "nothing": "rien",
+      "step": "Étape visée",
+      "remove": "Retirer",
+      "askOptional": "Demander, facultatif",
+      "makeRequired": "Rendre obligatoire",
+      "requiredFor": "{kind} : obligatoire",
+      "requiredTitle": "Obligatoire"
     },
     "time": {
       "now": "à l'instant",
@@ -18,6 +26,10 @@
       "hours": "{n} h"
     },
     "appearance": {
+      "title": "Apparence",
+      "palette": "Palette",
+      "style": "Style",
+      "mode": "Mode",
       "palettes": {
         "strip": {
           "hint": "vert-de-gris sobre, vif la nuit"
@@ -71,17 +83,126 @@
         }
       }
     },
+    "door": {
+      "title": "Debussy",
+      "hintKey": "La console ne s'ouvre qu'au Directeur, qui présente sa clé pour une journée : le lien que {start} affiche la donne, ou collez-la ici. Un identifiant et un mot de passe la remplacent : {password}",
+      "hintLogin": "La console ne s'ouvre qu'au Directeur, pour une journée.",
+      "name": "Identifiant",
+      "password": "Mot de passe",
+      "key": "Clé du Directeur",
+      "open": "Ouvrir la console"
+    },
+    "header": {
+      "openNavigation": "Ouvrir la navigation",
+      "breadcrumbs": "Fil d'Ariane",
+      "commands": "Commandes et raccourcis clavier",
+      "openPanel": "Ouvrir le panneau"
+    },
+    "rail": {
+      "details": "Détails",
+      "closePanel": "Fermer le panneau",
+      "foldPanel": "Replier le panneau",
+      "unfoldPanel": "Déplier le panneau",
+      "sections": "Sections : {label}"
+    },
     "palette": {
+      "title": "Commandes",
+      "description": "Aller à une page, agir sur celle-ci, et les raccourcis de chaque commande.",
+      "placeholder": "Aller à, faire…",
+      "empty": "Aucune commande de ce nom.",
       "groups": {
         "page": "Cette page",
         "go": "Aller à",
         "console": "Console"
       }
     },
+    "sidebar": {
+      "navigation": "Navigation",
+      "closeNavigation": "Fermer la navigation",
+      "fold": "Replier la barre",
+      "unfold": "Déplier la barre",
+      "home": "{name}, accueil",
+      "boards": "Boards",
+      "operation": "Opération"
+    },
+    "link": {
+      "paused": "{label} (en pause)",
+      "resume": "Reprendre {label}",
+      "pipeline": "Cartes par état : {states}",
+      "state": "{label} {n}",
+      "stateTitle": "{label} : {n}"
+    },
+    "skip": "Aller au contenu",
+    "observabilityTab": "Observabilité · {tab}",
     "observability": {
+      "title": "Observabilité",
+      "empty": "Rien à observer pour l'instant.",
       "label": "Observabilité"
     },
+    "pager": {
+      "navigation": "Pagination",
+      "range": "{from}–{to} sur {total}",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "page": "Page {n}",
+      "size": "Par page"
+    },
+    "archive": {
+      "archive": "Archiver",
+      "reason": "Raison de l'archivage",
+      "confirm": "Confirmer l'archivage",
+      "cancel": "Annuler"
+    },
+    "bubble": {
+      "copy": "Copier le message",
+      "copied": "Copié",
+      "working": "En cours"
+    },
+    "clamp": {
+      "less": "Réduire",
+      "more": "Tout afficher"
+    },
+    "columns": {
+      "birth": "naissance",
+      "strays": "Hors de leur chemin",
+      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.",
+      "noState": "sans état"
+    },
+    "composer": {
+      "send": "Envoyer",
+      "attach": "Joindre un fichier",
+      "hint": "Entrée envoie · Maj+Entrée : nouvelle ligne",
+      "remove": "Retirer {name}"
+    },
+    "moves": {
+      "label": "Nouvel état",
+      "placeholder": "déplacer vers…",
+      "submit": "Changer"
+    },
+    "viewer": {
+      "previous": "Image précédente",
+      "next": "Image suivante",
+      "zoom": "Zoom",
+      "zoomOut": "Dézoomer",
+      "zoomReset": "Zoom à 100 %",
+      "zoomIn": "Zoomer"
+    },
     "tile": {
+      "stalledTitle": "Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalled": "sans un mot",
+      "late": "en retard",
+      "see": "voir {name}",
+      "number": "n° {n}",
+      "timeTitle": "Temps de la carte",
+      "costTitle": "Coût de ses sessions, sous-sessions comprises",
+      "sessionsTitle": "Ses sessions au travail",
+      "unfold": "Déplier la carte {id}",
+      "fold": "Replier la carte {id}",
+      "start": "Démarrer",
+      "relaunch": "Relancer",
+      "open": "Ouvrir",
+      "answer": "Répondre",
+      "decide": "Trancher",
       "band": "{label} · n° {turn}",
       "since": "depuis {span}",
       "progress": "avancement · {ago}",
@@ -110,8 +231,24 @@
       }
     },
     "home": {
+      "title": "Accueil",
+      "total": "{n} à traiter",
+      "awaiting": "À traiter",
+      "cardsFailed": "Les cartes qui attendent n'ont pas pu être lues : ce qui est listé ici peut être périmé, et l'absence d'une carte ne dit rien.",
+      "attentionFailed": "Ce qui attend l'instance n'a pas pu être lu : l'absence d'une ligne ne dit rien.",
+      "loading": "Lecture en cours…",
+      "late": "{n} en retard",
+      "since": "#{id} · depuis {span}",
+      "instance": "Instance",
+      "seeSession": "Voir la session",
+      "seeInstance": "Voir sur la page Instance",
       "answer": "Répondre",
       "decide": "Trancher",
+      "calm": "Rien à traiter",
+      "calmSaid": "Rien n'attend votre décision.",
+      "resume": "Reprendre le board {name}",
+      "noBoard": "Aucun board : en définir un sur la page Instance",
+      "health": "Ça tourne ?",
       "healthOk": "Ça tourne.",
       "healthUnknown": "État inconnu : {part}, {said}.",
       "healthBad": "Ça coince : {part}, {said}.",

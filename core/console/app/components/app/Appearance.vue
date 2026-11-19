@@ -9,18 +9,18 @@ const mode = defineModel<ModeId>("mode", { required: true });
 
 <template>
   <UPopover :content="{ side: 'top', align: 'start' }">
-    <button type="button" class="rail__link" aria-label="Apparence" data-test="appearance">
+    <button type="button" class="rail__link" :aria-label="$t('shell.appearance.title')" data-test="appearance">
       <UIcon name="i-lucide-palette" class="icon-l" />
-      <span v-if="!collapsed" class="rail__text"><b>Apparence</b></span>
+      <span v-if="!collapsed" class="rail__text"><b>{{ $t('shell.appearance.title') }}</b></span>
     </button>
     <template #content>
       <div class="appearance">
-        <span class="appearance__label">Palette</span>
-        <BaseSegmented v-model="palette" :options="palettes" label="Palette" data-test="appearance-palette" />
-        <span class="appearance__label">Style</span>
-        <BaseSegmented v-model="style" :options="styles" label="Style" data-test="appearance-style" />
-        <span class="appearance__label">Mode</span>
-        <BaseSegmented v-model="mode" :options="modes" label="Mode" data-test="appearance-mode" />
+        <span class="appearance__label">{{ $t('shell.appearance.palette') }}</span>
+        <BaseSegmented v-model="palette" :options="palettes" :label="$t('shell.appearance.palette')" data-test="appearance-palette" />
+        <span class="appearance__label">{{ $t('shell.appearance.style') }}</span>
+        <BaseSegmented v-model="style" :options="styles" :label="$t('shell.appearance.style')" data-test="appearance-style" />
+        <span class="appearance__label">{{ $t('shell.appearance.mode') }}</span>
+        <BaseSegmented v-model="mode" :options="modes" :label="$t('shell.appearance.mode')" data-test="appearance-mode" />
       </div>
     </template>
   </UPopover>

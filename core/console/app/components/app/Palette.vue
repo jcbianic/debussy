@@ -4,7 +4,8 @@
 const props = defineProps<{ commands: readonly BoundCommand[] }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ run: [id: string] }>();
-const groups = computed(() => paletteGroups(props.commands));
+const tongue = useTongue();
+const groups = computed(() => paletteGroups(props.commands, tongue.value));
 // A command chosen keeps the focus where it puts it (the page's search), instead of the focus going back where it was before.
 let ran = false;
 const content = { onCloseAutoFocus: (e: Event) => { if (ran) e.preventDefault(); ran = false; } };
@@ -19,10 +20,10 @@ function choose(item: Record<string, unknown> | undefined) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :content="content" title="Commandes" description="Aller à une page, agir sur celle-ci, et les raccourcis de chaque commande.">
+  <UModal v-model:open="open" :content="content" :title="$t('shell.palette.title')" :description="$t('shell.palette.description')">
     <template #content>
-      <UCommandPalette :groups="groups" placeholder="Aller à, faire…" close data-test="palette" @update:model-value="choose" @update:open="open = $event">
-        <template #empty>Aucune commande de ce nom.</template>
+      <UCommandPalette :groups="groups" :placeholder="$t('shell.palette.placeholder')" close data-test="palette" @update:model-value="choose" @update:open="open = $event">
+        <template #empty>{{ $t('shell.palette.empty') }}</template>
       </UCommandPalette>
     </template>
   </UModal>

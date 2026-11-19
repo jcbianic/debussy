@@ -11,11 +11,11 @@ function cancel() { confirming.value = false; reason.value = ""; }
 
 <template>
   <div class="archive">
-    <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-archive" label="Archiver" data-test="archive" @click="confirming = true" />
+    <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-archive" :label="$t('shell.archive.archive')" data-test="archive" @click="confirming = true" />
     <template v-else>
-      <UInput v-if="askReason" v-model="reason" size="sm" class="archive__reason" :placeholder="askReason" aria-label="Raison de l'archivage" data-test="archive-reason" />
-      <UButton size="sm" color="neutral" icon="i-lucide-archive" label="Confirmer l'archivage" :loading="busy" data-test="archive-confirm" @click="emit('archive', reason)" />
-      <UButton size="sm" color="neutral" variant="ghost" label="Annuler" data-test="archive-cancel" @click="cancel" />
+      <UInput v-if="askReason" v-model="reason" size="sm" class="archive__reason" :placeholder="askReason" :aria-label="$t('shell.archive.reason')" data-test="archive-reason" />
+      <UButton size="sm" color="neutral" icon="i-lucide-archive" :label="$t('shell.archive.confirm')" :loading="busy" data-test="archive-confirm" @click="emit('archive', reason)" />
+      <UButton size="sm" color="neutral" variant="ghost" :label="$t('shell.archive.cancel')" data-test="archive-cancel" @click="cancel" />
     </template>
   </div>
 </template>

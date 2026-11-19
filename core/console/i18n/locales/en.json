@@ -2,7 +2,15 @@
   "shell": {
     "ask": {
       "optional": "{n} optional | {n} optional",
-      "required": "{n} required | {n} required"
+      "required": "{n} required | {n} required",
+      "title": "For an upcoming step",
+      "nothing": "nothing",
+      "step": "Target step",
+      "remove": "Remove",
+      "askOptional": "Ask, optional",
+      "makeRequired": "Make required",
+      "requiredFor": "{kind}: required",
+      "requiredTitle": "Required"
     },
     "time": {
       "now": "just now",
@@ -18,6 +26,10 @@
       "hours": "{n} h"
     },
     "appearance": {
+      "title": "Appearance",
+      "palette": "Palette",
+      "style": "Style",
+      "mode": "Mode",
       "palettes": {
         "strip": {
           "hint": "muted verdigris, vivid at night"
@@ -71,17 +83,126 @@
         }
       }
     },
+    "door": {
+      "title": "Debussy",
+      "hintKey": "The console opens only to the Director, who presents their key for a day: the link that {start} prints gives it, or paste it here. A username and a password replace it: {password}",
+      "hintLogin": "The console opens only to the Director, for a day.",
+      "name": "Username",
+      "password": "Password",
+      "key": "Director's key",
+      "open": "Open the console"
+    },
+    "header": {
+      "openNavigation": "Open the navigation",
+      "breadcrumbs": "Breadcrumbs",
+      "commands": "Commands and keyboard shortcuts",
+      "openPanel": "Open the panel"
+    },
+    "rail": {
+      "details": "Details",
+      "closePanel": "Close the panel",
+      "foldPanel": "Fold the panel",
+      "unfoldPanel": "Unfold the panel",
+      "sections": "Sections: {label}"
+    },
     "palette": {
+      "title": "Commands",
+      "description": "Go to a page, act on this one, and each command's shortcut.",
+      "placeholder": "Go to, do…",
+      "empty": "No command by that name.",
       "groups": {
         "page": "This page",
         "go": "Go to",
         "console": "Console"
       }
     },
+    "sidebar": {
+      "navigation": "Navigation",
+      "closeNavigation": "Close the navigation",
+      "fold": "Fold the sidebar",
+      "unfold": "Unfold the sidebar",
+      "home": "{name}, home",
+      "boards": "Boards",
+      "operation": "Operations"
+    },
+    "link": {
+      "paused": "{label} (paused)",
+      "resume": "Resume {label}",
+      "pipeline": "Cards by state: {states}",
+      "state": "{label} {n}",
+      "stateTitle": "{label}: {n}"
+    },
+    "skip": "Skip to content",
+    "observabilityTab": "Observability · {tab}",
     "observability": {
+      "title": "Observability",
+      "empty": "Nothing to observe yet.",
       "label": "Observability"
     },
+    "pager": {
+      "navigation": "Pagination",
+      "range": "{from}–{to} of {total}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {n}",
+      "size": "Per page"
+    },
+    "archive": {
+      "archive": "Archive",
+      "reason": "Reason for archiving",
+      "confirm": "Confirm archiving",
+      "cancel": "Cancel"
+    },
+    "bubble": {
+      "copy": "Copy the message",
+      "copied": "Copied",
+      "working": "In progress"
+    },
+    "clamp": {
+      "less": "Show less",
+      "more": "Show all"
+    },
+    "columns": {
+      "birth": "birth",
+      "strays": "Off their path",
+      "straysText": "These cards are at a state their type does not go through (or that the board no longer declares), or their type is no longer declared: the board's master puts them back, or change their type from their page.",
+      "noState": "no state"
+    },
+    "composer": {
+      "send": "Send",
+      "attach": "Attach a file",
+      "hint": "Enter sends · Shift+Enter: new line",
+      "remove": "Remove {name}"
+    },
+    "moves": {
+      "label": "New state",
+      "placeholder": "move to…",
+      "submit": "Change"
+    },
+    "viewer": {
+      "previous": "Previous image",
+      "next": "Next image",
+      "zoom": "Zoom",
+      "zoomOut": "Zoom out",
+      "zoomReset": "Zoom to 100%",
+      "zoomIn": "Zoom in"
+    },
     "tile": {
+      "stalledTitle": "Its orchestrator has stopped without a word for longer than the board's watch allows.",
+      "stalled": "silent",
+      "late": "late",
+      "see": "see {name}",
+      "number": "no. {n}",
+      "timeTitle": "The card's time",
+      "costTitle": "Cost of its sessions, sub-sessions included",
+      "sessionsTitle": "Its sessions at work",
+      "unfold": "Unfold card {id}",
+      "fold": "Fold card {id}",
+      "start": "Start",
+      "relaunch": "Relaunch",
+      "open": "Open",
+      "answer": "Answer",
+      "decide": "Decide",
       "band": "{label} · no. {turn}",
       "since": "for {span}",
       "progress": "progress · {ago}",
@@ -110,8 +231,24 @@
       }
     },
     "home": {
+      "title": "Home",
+      "total": "{n} to deal with",
+      "awaiting": "To deal with",
+      "cardsFailed": "The cards that wait could not be read: what is listed here may be stale, and the absence of a card says nothing.",
+      "attentionFailed": "What the instance waits for could not be read: the absence of a line says nothing.",
+      "loading": "Reading…",
+      "late": "{n} late",
+      "since": "#{id} · for {span}",
+      "instance": "Instance",
+      "seeSession": "See the session",
+      "seeInstance": "See on the Instance page",
       "answer": "Answer",
       "decide": "Decide",
+      "calm": "Nothing to deal with",
+      "calmSaid": "Nothing waits for your decision.",
+      "resume": "Resume the board {name}",
+      "noBoard": "No board: define one on the Instance page",
+      "health": "Is it running?",
       "healthOk": "It runs.",
       "healthUnknown": "Unknown state: {part}, {said}.",
       "healthBad": "It is stuck: {part}, {said}.",

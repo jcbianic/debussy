@@ -25,7 +25,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
       </header>
       <div v-for="s in col.states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
         <div v-if="col.states.length > 1 || s.label !== col.label" class="columns__state-head">
-          <span>{{ s.label }}</span><small v-if="s.start">naissance</small>
+          <span>{{ s.label }}</span><small v-if="s.start">{{ $t('shell.columns.birth') }}</small>
           <slot v-if="col.states.length > 1" name="limit" :state="s.state" />
         </div>
         <slot v-if="s.start" name="start" />
@@ -37,9 +37,9 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
     </section>
   </div>
   <section v-if="strays.length" class="columns__strays" data-test="board-strays">
-    <h2>Hors de leur chemin</h2>
-    <p>Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.</p>
-    <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || 'sans état'" stray :now="now" :busy="busy" :folded="isFolded(p)"
+    <h2>{{ $t('shell.columns.strays') }}</h2>
+    <p>{{ $t('shell.columns.straysText') }}</p>
+    <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :now="now" :busy="busy" :folded="isFolded(p)"
                   :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
                   @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>

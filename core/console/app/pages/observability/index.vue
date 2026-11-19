@@ -8,7 +8,7 @@ if (first) await navigateTo(first.to, { replace: true });
 
 <template>
   <AppPage>
-    <template #title>Observabilité</template>
-    <BaseEmpty>Rien à observer pour l'instant.</BaseEmpty>
+    <template #title>{{ $t('shell.observability.title') }}</template>
+    <BaseEmpty>{{ $t('shell.observability.empty') }}</BaseEmpty>
   </AppPage>
 </template>

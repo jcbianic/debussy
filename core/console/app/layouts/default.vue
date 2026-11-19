@@ -6,11 +6,12 @@
 // (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
+const { t } = useI18n();
 const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Master closes it)
-  { id: "boards", label: "Boards", items: [...boardsNav.value, BOARDS_NAV] },
-  { id: "operation", label: "Opération", items: [...operationNav.map((b) => b.value), INSTANCE_MASTER_NAV] },
+  { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, BOARDS_NAV] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), INSTANCE_MASTER_NAV] },
 ]);
 
 provide(MENTIONS, useMentions());   // what every composer suggests after `@` (agents) and `#` (cards)
@@ -52,7 +53,7 @@ const palette = usePalette();
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
-const observability = useObservabilityTabs().map((t) => ({ ...t, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
+const observability = useObservabilityTabs().map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon }));
 const parent = computed(() => parentPath(crumbs.value));
 const bound = useKeymap({
   destinations: () => [...navItems(sections.value), ...observability, instanceLink.value, EXTENSIONS_NAV, SHORTCUTS_PAGE, ACCOUNT_PAGE],
@@ -73,7 +74,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
 
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
-    <a href="#main" class="shell__skip">Aller au contenu</a>
+    <a href="#main" class="shell__skip">{{ t('shell.skip') }}</a>
     <AppSidebar :sections="sections.map((s) => ({ ...s, items: navWithKeys(s.items, bound) }))" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>

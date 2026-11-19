@@ -10,8 +10,8 @@ const now = useNow();
 
 <template>
   <AppPage>
-    <template #title>Accueil</template>
-    <template #meta><span v-if="home.total.value" class="num" data-test="home-total">{{ home.total.value }} à traiter</span></template>
+    <template #title>{{ $t('shell.home.title') }}</template>
+    <template #meta><span v-if="home.total.value" class="num" data-test="home-total">{{ $t('shell.home.total', { n: home.total.value }) }}</span></template>
     <div class="home">
       <HomeHealth :health="home.health.value" />
       <HomeCalm v-if="home.calm.value" :resume="home.resume.value" />

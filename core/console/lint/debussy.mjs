@@ -21,10 +21,6 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** The folders whose templates `no-raw-text` does not read yet, one per line, sorted: the console is migrated a folder at a time (ADR 0069),
  * each ticket takes its folder off this list, and the last one empties it. It only shrinks. A path under one of them is exempt. */
 export const I18N_PENDING = [
-  "app/components/app",
-  "app/components/base",
-  "app/components/home",
-  "app/layouts",
   "app/pages",
   "e2e/probe/debussy_probe/console",
   "layers/account",

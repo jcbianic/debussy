@@ -26,15 +26,15 @@ function onKey(e: KeyboardEvent) {
   <div ref="root" class="viewer" tabindex="0" :data-zoom="zoom" data-test="viewer" @keydown="onKey">
     <div class="viewer__bar">
       <template v-if="props.count > 1">
-        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" aria-label="Image précédente" data-test="viewer-prev" @click="emit('step', -1)" />
+        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="$t('shell.viewer.previous')" data-test="viewer-prev" @click="emit('step', -1)" />
         <span class="num" data-test="viewer-count">{{ props.index + 1 }} / {{ props.count }}</span>
-        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-right" aria-label="Image suivante" data-test="viewer-next" @click="emit('step', 1)" />
+        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-right" :aria-label="$t('shell.viewer.next')" data-test="viewer-next" @click="emit('step', 1)" />
       </template>
       <slot name="bar" />
-      <span class="viewer__zoom" role="group" aria-label="Zoom">
-        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-out" aria-label="Dézoomer" :disabled="zoom === VIEWER_ZOOMS[0]" data-test="viewer-zoom-out" @click="zoom = viewerZoomed(zoom, -1)" />
-        <button type="button" class="viewer__level num" aria-label="Zoom à 100 %" data-test="viewer-zoom-level" @click="zoom = viewerZoomed(zoom, 0)">{{ zoom }} %</button>
-        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-in" aria-label="Zoomer" :disabled="zoom === VIEWER_ZOOMS[VIEWER_ZOOMS.length - 1]" data-test="viewer-zoom-in" @click="zoom = viewerZoomed(zoom, 1)" />
+      <span class="viewer__zoom" role="group" :aria-label="$t('shell.viewer.zoom')">
+        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-out" :aria-label="$t('shell.viewer.zoomOut')" :disabled="zoom === VIEWER_ZOOMS[0]" data-test="viewer-zoom-out" @click="zoom = viewerZoomed(zoom, -1)" />
+        <button type="button" class="viewer__level num" :aria-label="$t('shell.viewer.zoomReset')" data-test="viewer-zoom-level" @click="zoom = viewerZoomed(zoom, 0)">{{ zoom }} %</button>
+        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-in" :aria-label="$t('shell.viewer.zoomIn')" :disabled="zoom === VIEWER_ZOOMS[VIEWER_ZOOMS.length - 1]" data-test="viewer-zoom-in" @click="zoom = viewerZoomed(zoom, 1)" />
       </span>
     </div>
     <slot :zoom="zoom" />

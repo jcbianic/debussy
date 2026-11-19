@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inLanguage } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import Header from "./Header.vue";
 
@@ -29,4 +30,14 @@ test("the home step is an icon that says « Accueil » to a screen reader and le
   const home = find("nav.crumbs [data-test=crumb-home]");
   assert.equal(home?.getAttribute("aria-label"), "Accueil");
   assert.equal(home?.textContent?.trim(), "");
+});
+
+test("in English, the labels the screen reader hears are in English", async () => {
+  await inLanguage("en", async () => {
+    const { find } = await mount(Header, props({ narrow: true, aside: true }));
+    assert.equal(find("#nav-menu")!.getAttribute("aria-label"), "Open the navigation");
+    assert.equal(find("nav.crumbs")!.getAttribute("aria-label"), "Breadcrumbs");
+    assert.equal(find("[data-test=palette-open]")!.getAttribute("title"), "Commands and keyboard shortcuts");
+    assert.equal(find("[data-test=aside-open]")!.getAttribute("aria-label"), "Open the panel");
+  });
 });

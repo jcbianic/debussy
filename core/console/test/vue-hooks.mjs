@@ -15,6 +15,9 @@ function generated(file) {
   catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
 }
 
+/** The shell's composables with no effect (they only read the locale): a presenter may use them, and a test loads them with it. */
+const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat"]);
+
 let maps;
 /** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's
  * compiler. Read on the first .vue only: the other tests do not pay for it. */
@@ -25,7 +28,10 @@ async function autoImports() {
   for (const [, names, src] of generated("imports.d.ts").matchAll(/^export \{ (.+) \} from '(.+)';$/gm)) {
     if (/^\.\.\/(app|layers\/\w+\/app)\/composables\//.test(src)) {
       // A composable is not imported here (loading it would ask for these very maps): its names are taken as they stand.
-      for (const name of names.split(", ")) composables.set(name, pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href);
+      for (const name of names.split(", ")) {
+        composables.set(name, pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href);
+        if (PURE_COMPOSABLES.has(name)) values.set(name, composables.get(name));   // a presenter may bind them: they read the locale, nothing else
+      }
       continue;
     }
     const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href : null;
