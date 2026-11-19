@@ -21,7 +21,7 @@ Its interface is this package:
     rules.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`)
     rules.writable(facts, "director"); rules.waiting(facts); rules.weighed    # the kinds it may write; the lines that wait
     rules.demand(facts, "", ["shots"], ["proto"]); rules.ask_steps(facts); rules.demands(facts)    # a demand, its steps, what was demanded
-    rules.doing(facts, awaited, asked, Works(orchestrator_status="idle"), at=stamps, entered=t, now=now)    # what a card is doing
+    rules.doing(facts, awaited, asked, Works(orchestrator_status="idle", waits=(Wait(...),)), at=stamps, entered=t, now=now)    # what a card is doing
                                                    # now (`Doing`: its activity, since when, late, stalled)
     fold(lines)                                    # what a cycle reads of a journal (any brick's lines): the last deposit of each type,
                                                    # the last decision of each, the last demand for each state (`Facts`)
@@ -56,6 +56,7 @@ from debussy.cycle.model import (
     Option,
     Post,
     State,
+    Wait,
     Watch,
     Works,
     fold,
@@ -114,6 +115,7 @@ __all__ = [
     "State",
     "StateView",
     "StepView",
+    "Wait",
     "WaitingView",
     "Watch",
     "Works",
