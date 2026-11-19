@@ -7,9 +7,8 @@ import pytest
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.queue import FakeExecutor, Queue
+from debussy.queue import FakeExecutor, JobView, Queue
 from debussy.queue.model import STATES
-from debussy.queue.views import JobView
 from debussy.schema import open_ledger
 
 
