@@ -14,6 +14,7 @@ from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
 from debussy.cycle import AWAITS, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
+from debussy.cycle.model import WATCH_TRIES
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
@@ -262,7 +263,7 @@ class Orchestration(View):
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task master's: the cards it keeps at most
     stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
-    tries: int = 0  # a task master's: the times a card is told to it for one entry in a state; at the last, the Director is asked
+    tries: int = WATCH_TRIES  # a task master's: the times a card is told to it for one entry in a state; at the last, the Director is asked
 
 
 class RepositoryView(View):
