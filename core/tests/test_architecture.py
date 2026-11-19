@@ -791,6 +791,53 @@ def test_the_clock_guard_bites():
     ]
 
 
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE CORE READS NO NAME IT MADE (card 58). An id is issued and opaque; a name is composed (`master-<board>.2`, `stage-<id>-<state>`)
+# for an address and is never read back: what a name was made of is recorded where it is born (an assignment's `thread`, a post
+# board's `for`). The guard reads the domain's AST and refuses a split or a prefix test called on a `.name`, and a `.name` compared
+# with a composed name (an f-string). No list of exceptions: a legitimate use that trips it is rewritten, or the pattern tightened.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+NAME_SPLITTERS = {"startswith", "endswith", "removeprefix", "removesuffix", "split", "rsplit", "partition", "rpartition"}
+
+
+def _is_a_name(node: ast.AST) -> bool:
+    return isinstance(node, ast.Attribute) and node.attr == "name"
+
+
+def names_read_in(source: str) -> list[int]:
+    """The lines of a Python `source` that split or prefix-test a `.name`, or compare one with an f-string."""
+    found = []
+    for n in ast.walk(ast.parse(source)):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in NAME_SPLITTERS and _is_a_name(n.func.value):
+            found.append(n.lineno)
+        elif isinstance(n, ast.Compare) and any(_is_a_name(x) for x in (n.left, *n.comparators)):
+            if any(isinstance(x, ast.JoinedStr) for x in (n.left, *n.comparators)):
+                found.append(n.lineno)
+    return sorted(found)
+
+
+def test_the_core_reads_no_name_it_made():
+    read = {
+        str(p.relative_to(CORE)): lines
+        for root in (DOMAIN, CLI, GATEWAY)
+        for p in root.rglob("*.py")
+        if (lines := names_read_in(p.read_text(encoding="utf-8")))
+    }
+    assert not read, "the core reads a name back (card 58: record what a name is made of where it is born, and read that): " + str(read)
+
+
+def test_the_name_guard_bites():
+    source = (
+        'ok = a.name.startswith(f"master-{b}")\n'  # 1
+        'at = a.name.rsplit("-", 1)[1]\n'  # 2
+        'same = a.name == f"talk-{x}"\n'  # 3
+        'also = f"stage-{x}" != a.name\n'  # 4
+        'fine = a.name == name and a.name in names and f"{a.name}.2"\n'
+        'path = "x".startswith("y") and p.stem.split("-")\n'
+    )
+    assert names_read_in(source) == [1, 2, 3, 4]
+
+
 def adr_numbers(names: list[str]) -> list[str]:
     """The numbers carried by more than one ADR file."""
     numbers = [n[:4] for n in names]

@@ -26,8 +26,9 @@ whose grammar is this module's:
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
                                         # `master = false` says it has none: `board tell` is refused, nobody is woken for it
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
-                                        # type `requete`, no master. The file then says only name, description, icon and color; any other
-                                        # key or table is the model's, refused (the models: poste)
+                                        # type `requete`, no master. The file then says only name, description, icon and color (and `for`,
+                                        # whose requests it holds, which only the core writes); any other key or table is the model's,
+                                        # refused (the models: poste)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -513,8 +514,12 @@ class _Reader:
         )
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
+        requests_for = ""
         if "model" in head:
+            requests_for = self.requests_for(head["for"], "board.for") if "for" in head else ""
             data, head = self.modeled(data, head)
+        elif "for" in head:
+            raise self.bad("board.for", f"ne se dit que dans un board qui prend le modèle {poste.NAME} (`model = \"{poste.NAME}\"`)")
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
@@ -551,7 +556,14 @@ class _Reader:
             tests,
             bool(former),
             tuple(self.decided_by),
+            requests_for,
         )
+
+    def requests_for(self, value: Any, at: str) -> str:
+        """`for` of a post's board (card 58), whose requests it holds: `"instance"`, or `"master:<id of a board>"`."""
+        if poste.addressed(value) is None:
+            raise self.bad(at, f'"instance", ou "master:<id du board>" (le board dont le Board Master reçoit ces requêtes), pas {value!r}')
+        return str(value)
 
     def repository(self, value: Any, at: str) -> str:
         text = self.text(value, at)
@@ -590,7 +602,7 @@ class _Reader:
             raise self.bad("board.model", f"le nom d'un modèle, un texte : {', '.join(poste.MODELS)}")
         if model not in poste.MODELS:
             raise self.bad("board.model", f"modèle inconnu {model!r} (connus : {', '.join(poste.MODELS)})")
-        own = {"model", *poste.OWN}
+        own = {"model", "for", *poste.OWN}
         for at, found in [*(("board." + k, k) for k in head if k not in own), *((k, k) for k in data if k != "board")]:
             raise self.bad(at, f"ce board prend le modèle {model} : {found} est celle du modèle, rien à y dire")
         if "name" not in head:

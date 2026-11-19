@@ -346,7 +346,7 @@ class BoardView(View):
             paused=paused,
             group=place[0],
             group_rank=place[1],
-            post=poste.addressee(b.id) is not None,
+            post=poste.takes_model(b.definition),
             problem=problem,
         )
 

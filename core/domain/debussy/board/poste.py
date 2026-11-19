@@ -1,13 +1,22 @@
 """poste: the model of a post's board (ADR 0051), pure. A board whose file says `model = "poste"` takes its whole definition from `TEXT`,
-the core's, the same for every post; its cards are the **requests** made of the post. `stub(name)` is the three-line file such a board
-starts from; `INSTANCE` and `master_of(board)` are the ids of the boards the core gives the posts, and `MODELS` the models a file may take."""
+the core's, the same for every post; its cards are the **requests** made of the post, and its `for` says whose: `"instance"` or
+`"master:<board>"` (card 58: the id of such a board says nothing, `for` does). `stub(name, for)` is the file such a board starts from;
+`addressee_of(text)` reads whose requests a file holds, even a file that no longer reads. `INSTANCE` and `master_of(board)` are the ids
+the core composed for these boards before `for`, kept for the transition that gives their files a `for` (`fresh` names a new one), and
+`MODELS` the models a file may take."""
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import tomllib
+
+from debussy.board.model import ID, ID_MAX
 
 NAME = "poste"
 INSTANCE = "poste-instance"  # the board of the Instance Master's requests
+MODEL_LINE = re.compile(rf'^model\s*=\s*"{NAME}"[ \t]*(?:#[^\n]*)?$', re.MULTILINE)  # the line of `[board]` that takes the model
 PREFIX = "poste-"  # what no board of the instance's own may begin with: the core's
 
 TEXT = """[board]
@@ -69,14 +78,48 @@ def master_of(board: str) -> str:
     return f"{PREFIX}master-{board}"
 
 
-def stub(name: str) -> str:
-    """The file of a post's board: the model it takes and the name it is shown by."""
-    return f'[board]\nmodel = "{NAME}"\nname = {json.dumps(name, ensure_ascii=False)}\n'
+def fresh(board: str | None, taken: set[str]) -> str:
+    """The id of a new board of post, for the Instance Master's (`board` None) or `board`'s Board Master's: the id the core composed
+    before `for`, or, when that is taken or too long, one made of a digest. It is an address, never read back."""
+    composed = INSTANCE if board is None else master_of(board)
+    if composed not in taken and len(composed) <= ID_MAX:
+        return composed
+    return f"{PREFIX}{hashlib.sha1((board or '').encode()).hexdigest()[:12]}"
 
 
-def addressee(board: str) -> tuple[str, str] | None:
-    """Whose requests the core's board `board` holds: `("instance", "")`, or `("master", <board>)` for a Board Master's; None for another id."""
-    if board == INSTANCE:
+def stub(name: str, requests_for: str = "") -> str:
+    """The file of a post's board: the model it takes, the name it is shown by and, unless empty, whose requests it holds (`for`)."""
+    text = f'[board]\nmodel = "{NAME}"\nname = {json.dumps(name, ensure_ascii=False)}\n'
+    return text + (f'for = "{requests_for}"\n' if requests_for else "")
+
+
+def addressed(value: object) -> tuple[str, str] | None:
+    """What a `for` says: `("instance", "")`, or `("master", <board>)` for `"master:<board>"`; None for any other value."""
+    if value == "instance":
         return ("instance", "")
-    head = master_of("")
-    return ("master", board.removeprefix(head)) if board.startswith(head) and len(board) > len(head) else None
+    if isinstance(value, str) and value.startswith("master:") and ID.fullmatch(board := value[len("master:") :]):
+        return ("master", board)
+    return None
+
+
+def _board_table(text: str) -> dict[str, object]:
+    try:
+        head = tomllib.loads(text).get("board")
+    except tomllib.TOMLDecodeError:
+        return {}
+    return head if isinstance(head, dict) else {}
+
+
+def takes_model(text: str) -> bool:
+    """A file says `model = "poste"`: read as TOML alone, so a file whose definition no longer reads is still a post's board."""
+    return _board_table(text).get("model") == NAME
+
+
+def addressee_of(text: str) -> tuple[str, str] | None:
+    """Whose requests the file `text` holds, by its `for`; None for a file that is no post's board or says nothing yet."""
+    return addressed(_board_table(text).get("for")) if takes_model(text) else None
+
+
+def with_for(text: str, requests_for: str) -> str | None:
+    """`text`, a file that takes the model, with the line `for` after its `model` line and nothing else touched; None when there is no such line."""
+    return found.sub(lambda m: f'{m[0]}\nfor = "{requests_for}"', text, count=1) if (found := MODEL_LINE).search(text) else None

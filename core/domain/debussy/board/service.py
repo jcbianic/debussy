@@ -332,12 +332,13 @@ class Boards:
         with self._lock:
             b = self._need(key)
             groups = tuple(self._store.groups(b.id))
+            requests = self._requests_of(b.id)
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         if x is not None and x.master is None:
             raise refused("NO_MASTER", f"le board {b.id} n'a pas de master (master = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
-        brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
+        brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := pick_conversation(talks, conversation, new, "le master de ce board")) is not None:
@@ -415,7 +416,8 @@ class Boards:
                 return None
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
-            brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
+                requests = self._requests_of(b.id)
+            brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
             return self._master_birth(b.id, x, brief, a.title)
         state = a.thread.removeprefix("stage:")
         o = self.rules(b.id).cards.stage(state) if x is not None and state != a.thread else None
@@ -501,7 +503,7 @@ class Boards:
         files = self._folder()
         with self._lock:
             b = self._need(key)
-            if b.id == poste.INSTANCE or ((to := poste.addressee(b.id)) is not None and self._store.board(to[1]) is not None):
+            if (to := poste.addressee_of(b.definition)) is not None and (to[0] == "instance" or self._store.board(to[1]) is not None):
                 raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
         gone = self.removal(b.id)
         self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
@@ -510,16 +512,15 @@ class Boards:
         with self._lock, self._store.transaction():
             self._journals.purge([f"board:{b.id}"])
             self._store.purge(b.id)
-        requests = poste.master_of(b.id)  # its Board Master's requests have no board to be made of: they go with it
         with self._lock:
-            there = self._store.board(requests) is not None
-        if there:
-            self._agents.retire([f"board:{requests}"], caller, f"le board {b.id} est supprimé")
-            self._purge(requests)
-            files.delete(requests)
+            requests = [x.id for x in self._store.listed() if poste.addressee_of(x.definition) == ("master", b.id)]
+        for id in requests:  # its Board Master's requests, the boards whose `for` names it, have no board to be made of: they go with it
+            self._agents.retire([f"board:{id}"], caller, f"le board {b.id} est supprimé")
+            self._purge(id)
+            files.delete(id)
             with self._lock, self._store.transaction():
-                self._journals.purge([f"board:{requests}"])
-                self._store.purge(requests)
+                self._journals.purge([f"board:{id}"])
+                self._store.purge(id)
         return gone
 
     def queue_share(self, key: str) -> int:
@@ -559,7 +560,7 @@ class Boards:
         with self._lock:
             found = self._store.listed()
         owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
-        ids = {b.id for b in found}
+        asked = {to[1]: b.id for b in found if (to := poste.addressee_of(b.definition)) is not None and to[0] == "master"}
         held = []
         for b in found:
             try:
@@ -569,8 +570,7 @@ class Boards:
             live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
             for n, (label, post) in enumerate(x.posts()):
                 shares, duty = post.shares(), _on_duty(b.id, x, label, live)
-                asked = poste.master_of(b.id)
-                requests = asked if x.master is not None and n == 0 and asked in ids else ""  # the Board Master's, the first post
+                requests = asked.get(b.id, "") if x.master is not None and n == 0 else ""  # the Board Master's, the first post
                 held += [
                     AgentPost(
                         agent=id,
@@ -765,23 +765,35 @@ class Boards:
         return registered, adopted
 
     def _write_posts(self) -> bool:
-        """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's of
-        each board that has one and whose id leaves room for it. A file that is there is never written over, whatever it says."""
+        """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's
+        of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
+        A file at the id the core composed before `for`, that takes the model and says none, is given the line `for` and left as it is
+        (the transition, to remove once every instance has gone through it). A file that is there is never written over."""
         assert self._files is not None
         with self._lock:
             boards = self._store.listed()
-        wanted = {poste.INSTANCE: "Requêtes de l'Instance Master"}
+        wanted: dict[tuple[str, str], str] = {("instance", ""): "Requêtes de l'Instance Master"}
         for b in boards:
             try:
                 x = _read(b)
             except DomainError:
                 continue
-            if x.master is not None and len(poste.master_of(b.id)) <= d.ID_MAX:
-                wanted[poste.master_of(b.id)] = f"Requêtes du Board Master de {x.name}"
-        there = set(self._files.ids())
-        for id in wanted.keys() - there:
-            self._files.write(id, poste.stub(wanted[id]))
-        return bool(wanted.keys() - there)
+            if x.master is not None:
+                wanted[("master", b.id)] = f"Requêtes du Board Master de {x.name}"
+        texts = {id: self._readable(id) for id in self._files.ids()}
+        held = {to: id for id, text in texts.items() if text is not None and (to := poste.addressee_of(text)) is not None}
+        old = {("instance", ""): poste.INSTANCE, **{("master", b.id): poste.master_of(b.id) for b in boards}}
+        written = False
+        for to in wanted.keys() - held.keys():
+            text = texts.get(old[to]) if to in old else None
+            if text is not None and poste.takes_model(text) and (given := poste.with_for(text, _for(to))) is not None:
+                self._files.write(old[to], given)
+            else:
+                id = poste.fresh(to[1] or None, set(texts))
+                self._files.write(id, poste.stub(wanted[to], _for(to)))
+                texts[id] = ""
+            written = True
+        return written
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -943,10 +955,10 @@ class Boards:
 
     def addressee(self, board: str) -> tuple[str, str] | None:
         """Whose requests a post's board holds (ADR 0051): `("instance", "")`, or `("master", <board>)` for a Board Master's; None for a
-        board that is no post's (its definition does not take the post model, or its id is not the core's)."""
+        board that is no post's (its definition does not take the post model, or says no `for`)."""
         with self._lock:
             b = self._need(board)
-        return poste.addressee(b.id) if not _problem(b.definition) and _parsed(b.definition).model == poste.NAME else None
+        return poste.addressee_of(b.definition)
 
     def repositories(self, key: str) -> builtins.list[RepositoryClone]:
         """The board's repositories, the default one first, each with where its clone is and whether it is there (a `stat`, with the lock
@@ -1070,6 +1082,10 @@ class Boards:
         """The conversations of the Board Master of `id`, not archived: of a board not registered, those writing its file."""
         return _conversations(self._agents.list(owner=f"board:{id}").assignments, id)
 
+    def _requests_of(self, board: str) -> str:
+        """The id of the board of post that holds the requests of `board`'s Board Master, by its `for`; empty when there is none yet."""
+        return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("master", board)), "")
+
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
         assert self._files is not None
@@ -1163,6 +1179,11 @@ def _checked_path(text: str) -> str:
     if not path.is_absolute():
         raise invalid("PATH", f"le chemin d'un clone est absolu, pas {text!r}")
     return str(path)
+
+
+def _for(to: tuple[str, str]) -> str:
+    """What a post's board says in `for` to hold the requests of `to`."""
+    return "instance" if to[0] == "instance" else f"master:{to[1]}"
 
 
 def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:

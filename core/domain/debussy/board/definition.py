@@ -9,6 +9,7 @@ import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
+from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, MASTER_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Watch
 
@@ -100,6 +101,12 @@ class Definition:
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
     legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
     decided_by: tuple[str, ...] = ()  # where a decision of its file still says `by`, the former form (ADR 0065, D6): to remove
+    requests_for: str = ""  # a post's board: whose requests it holds, `for` ("instance" or "master:<board>", card 58); empty: it says nothing
+
+    @property
+    def addressee(self) -> tuple[str, str] | None:
+        """Whose requests a post's board holds: `("instance", "")`, or `("master", <board>)`; None when its file says nothing."""
+        return poste.addressed(self.requests_for)
 
     @property
     def default_repository(self) -> str:
