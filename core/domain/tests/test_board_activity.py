@@ -341,5 +341,94 @@ def test_a_card_that_lacks_a_decision_does_not_wait_for_its_orchestrator(world):
 
 
 def test_an_idle_card_that_lacks_nothing_waits_for_no_one(rules):
-    d = doing(rules, CALM)
+    taken = Facts(state="review", type="idea", deposits={"framing": 5}, decisions={"framing": ("go", 6)})
+    d = doing(rules, taken)
     assert (d.word, d.waits_for, d.waits_on) == ("idle", "", "")
+
+
+# ---- a decision asked and not taken: awaited (the Director's) or due (its orchestrator's)
+
+CHAIN = """
+[board]
+name = "Chain"
+
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+form = "questionnaire"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+when = { decision = "framing" }
+"""
+STALE = "redéposer « Le cadrage » (antérieur aux réponses)"
+
+
+def _chain(world):
+    cards = _rules(world, CHAIN).cards
+    return cards, lambda f, works=RESTING, **kw: cards.doing(
+        f, cards.awaited(f), cards.waiting(f), works, at=AT, entered=ENTERED, now=NOW, **kw
+    )
+
+
+def test_a_framing_older_than_the_answers_is_due_and_its_orchestrator_is_to_deposit_it_again(world):
+    cards, doing_ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 3, "questions": 4}, interactive_at=5)
+    d = doing_(f)
+    assert (d.word, d.waits_for, d.waits_on) == ("idle", "orchestrator", STALE)
+    assert cards.awaited(f) == []
+    assert [x.id for x in cards.due(f)] == ["framing"]
+
+
+def test_the_framing_deposited_again_after_the_answers_is_awaited_by_the_director(world):
+    cards, doing_ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 8, "questions": 4}, interactive_at=5)
+    d = doing_(f)
+    assert (d.word, d.waits_for, d.waits_on) == ("awaits", "director", "Verdict de cadrage")
+    assert [x.id for x in cards.awaited(f)] == ["framing"] and cards.due(f) == []
+
+
+def test_a_framing_never_deposited_is_due_as_absent(world):
+    _, doing_ = _chain(world)
+    d = doing_(Facts(state="framing", type="idea"))
+    assert (d.word, d.waits_for, d.waits_on) == ("idle", "orchestrator", "déposer « Le cadrage »")
+
+
+def test_an_open_questionnaire_asks_and_nothing_is_due(world):
+    cards, doing_ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 3, "questions": 4}, interactive_at=4, unresolved=("questions",))
+    d = doing_(f, opened=[4])
+    assert (d.word, d.waits_for) == ("asks", "director")
+    assert cards.due(f) == [] and cards.awaited(f) == []
+
+
+def test_a_card_whose_orchestrator_runs_is_running_whatever_is_due(world):
+    _, doing_ = _chain(world)
+    d = doing_(
+        Facts(state="framing", type="idea", deposits={"framing": 3}, interactive_at=5),
+        Works(orchestrated=True, orchestrator_status="running", active=1),
+    )
+    assert (d.word, d.waits_for) == ("running", "")
+
+
+def test_a_decision_taken_after_its_pieces_is_neither_awaited_nor_due(world):
+    cards, _ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 3}, decisions={"framing": ("go", 4)}, interactive_at=5)
+    assert cards.awaited(f) == [] and cards.due(f) == []

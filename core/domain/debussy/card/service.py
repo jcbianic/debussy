@@ -1053,7 +1053,7 @@ class Cards:
         from the ledger alone; with their facts, the board's turns and the lines of its states."""
         with self._lock:
             owners = [d.owner(c.id) for c in found]
-            weighed = self._journals.of_each(owners, (*j.WEIGHED, *cycles.cards.weighed))
+            weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed))
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
             aside = self._store.paused(c.id for c in found)

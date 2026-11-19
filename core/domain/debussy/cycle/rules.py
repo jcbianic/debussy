@@ -66,6 +66,10 @@ class CycleRules:
         """The decisions the card awaits (`judge.Cycle.awaited`)."""
         return [DecisionView.of(x) for x in self._cycle.awaited(facts)]
 
+    def due(self, facts: d.Facts) -> list[DecisionView]:
+        """The decisions the card is due: its orchestrator must deposit their pieces first (`judge.Cycle.due`)."""
+        return [DecisionView.of(x) for x in self._cycle.due(facts)]
+
     def allow(self, facts: d.Facts, decision: str, option: str, note: str) -> Allowed:
         """A decision the card may be given, or refused (`judge.Cycle.allow`)."""
         x, o = self._cycle.allow(facts, decision, option, note)
@@ -129,7 +133,7 @@ class CycleRules:
     ) -> tuple[str, str]:
         """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
         line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
-        name); its orchestrator, once it rests, for the artifacts it still owes its next state (`judge.Cycle.owed`)."""
+        name); its orchestrator, once it rests, for the pieces it still owes (`judge.Cycle.owed`)."""
         lines = [w.id for w in asked if w.answerable]
         if word == "asks":
             return "director", f"réponse à la question {lines[0]}" if lines else f"réponse au questionnaire {opened[0]}"
@@ -138,7 +142,9 @@ class CycleRules:
         if word == "queued":
             return "queue", f"session {session}"
         if word == "idle" and (owed := self._cycle.owed(facts)):
-            return "orchestrator", f"déposer {', '.join(f'« {x} »' for x in owed)}"
+            return "orchestrator", ", ".join(
+                f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed
+            )
         return "", ""
 
     @property

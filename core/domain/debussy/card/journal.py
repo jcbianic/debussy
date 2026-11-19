@@ -67,6 +67,7 @@ OFF_BOARD = (
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply")
+PROTOTYPE_ANSWER = "prototype-answer"  # a kind its type declares, which `_interactive` reads like a reply: a board's page must weigh it too
 
 
 @dataclass(frozen=True)
@@ -237,7 +238,7 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
     answers (an answer to a question, a `prototype-answer`) comes after it."""
     placed = {e.id for e in lines if e.kind == "artifact"}
     flagged = {n: a for n, a in held.items() if n in placed and a.deposit.interactive}
-    replies = [e.id for e in lines if e.id is not None and e.kind in ("reply", "prototype-answer")]
+    replies = [e.id for e in lines if e.id is not None and e.kind in ("reply", PROTOTYPE_ANSWER)]
     chosen = {n: options_chosen(lines, n) for n in flagged}
     open_: list[str] = []
     for type, n in deposits.items():
