@@ -11,7 +11,8 @@ Debussy builds a brick.
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
 `queue_pressure(host)`: how loaded the machine is, as the queue reads it (Host's strain). `queue_terms(cards, boards)`: what
-an owner's board asks of its jobs (its id, its share of the queue).
+an owner's board asks of its jobs (its id, its share of the queue). `card_jobs(line)`: the live jobs of the queue, as Card is handed them
+(each a wait of the card its session belongs to).
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
@@ -130,6 +131,25 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
+def card_jobs(line: queue.Queue) -> Callable[[], list[card.Job]]:
+    """The jobs that wait or run, for Card (which names no Queue): read at each ask, by the queue's own list, none that ended."""
+
+    def jobs() -> list[card.Job]:
+        return [
+            card.Job(
+                j.id,
+                j.owner,
+                j.command,
+                j.state == "running",
+                (j.started_at if j.state == "running" else j.requested_at) or "",
+                j.place or 0,
+            )
+            for j in line.list(history=0)
+        ]
+
+    return jobs
+
+
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
@@ -161,7 +181,8 @@ def build(settings: Settings | None = None) -> Debussy:
         cycle_for=lambda b: boards.cycles(b),
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
-    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
+        jobs=lambda: card_jobs(line)(),
+    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
     machine = host.wire(ledger, s)
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)

@@ -644,8 +644,8 @@ state. The cards that *await* the Director are those whose activity is *awaits* 
 _Avoid_: Status (a session's), state, stage, health
 
 **Wait**:
-What moves for a card outside its orchestrator's run, which the card tells its cycle (`cycle.Wait`, card 50): a delegation at work, or a
-message that waits a place for one of its sessions. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it
+What moves for a card outside its orchestrator's run, which the card tells its cycle (`cycle.Wait`, card 50): a delegation at work, a
+job of the queue one of its sessions asked for (running, or in line), or a message that waits a place for one of its sessions. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it
 says who is awaited (`waits_for`), what (`waits_on`) and since when. It does not outrank *failed*. French: *attente*.
 _Avoid_: Pending (a message's state), blocked
 
