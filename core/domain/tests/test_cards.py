@@ -1,7 +1,6 @@
 """`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive, unarchive."""
 
 import pytest
-from pydantic import ValidationError
 
 from conftest import touching
 from debussy import card as card_brick

@@ -840,9 +840,7 @@ class Cards:
         return self._agents.tell(
             self._pass.address(
                 c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c), self._pass.provisional(c)
-            ).model_copy(
-                update={"files": files or []}
-            ),
+            ).model_copy(update={"files": files or []}),
             caller,
         )
 

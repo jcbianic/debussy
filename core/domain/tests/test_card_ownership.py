@@ -341,7 +341,10 @@ def test_a_card_renamed_by_the_director_while_it_waited_is_not_said_provisional_
 
 def test_an_orchestrator_renaming_tells_nobody_and_changes_nothing_it_awaits(two):
     c = provisional_card(two)
-    sessions = lambda: [(s.id, len(two.sessions.get(s.id).messages)) for s in two.cards.get(c).sessions]
+
+    def sessions():
+        return [(s.id, len(two.sessions.get(s.id).messages)) for s in two.cards.get(c).sessions]
+
     before, awaited = sessions(), two.cards.get(c).awaited
     two.cards.rename(c, "Liste des sessions", session_of(two, c))
     assert sessions() == before and two.cards.get(c).awaited == awaited

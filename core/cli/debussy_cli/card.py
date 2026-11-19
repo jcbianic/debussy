@@ -181,7 +181,9 @@ def activity_lines(a: CardActivity) -> list[str]:
 @app.command()
 @guarded
 def create(
-    title: Annotated[str, typer.Option(help="What is to be done, in a few words on one line (default: the first line of the brief, provisional).")] = "",
+    title: Annotated[
+        str, typer.Option(help="What is to be done, in a few words on one line (default: the first line of the brief, provisional).")
+    ] = "",
     brief: Annotated[str, typer.Option(help="What is asked, in free text.")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
