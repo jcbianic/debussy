@@ -145,7 +145,10 @@ def test_a_job_past_its_timeout_expires_with_its_whole_tree_gone(tmp_path):
 
 
 # The Playwright case: a child in a session of its own (outside the job's group) that ignores SIGTERM, with a grandchild
-OUTSIDE = TREE.replace("child = subprocess.Popen([sys.executable, \"-c\", '''", "child = subprocess.Popen(start_new_session=True, args=[sys.executable, \"-c\", '''")
+OUTSIDE = TREE.replace(
+    "child = subprocess.Popen([sys.executable, \"-c\", '''",
+    "child = subprocess.Popen(start_new_session=True, args=[sys.executable, \"-c\", '''",
+)
 
 
 def test_a_cancelled_job_leaves_no_survivor_even_outside_its_group(tmp_path):
@@ -160,7 +163,9 @@ def test_an_expired_job_leaves_no_survivor_even_outside_its_group(tmp_path):
 
 def test_an_orphan_seen_once_is_stopped_with_its_job(tmp_path):
     """The command starts B in a session of its own; B starts C (deaf to SIGTERM) in another and dies; C is init's, but was seen."""
-    deaf = "import os, signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('orphan', os.getpid(), flush=True)\ntime.sleep(60)\n"
+    deaf = (
+        "import os, signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('orphan', os.getpid(), flush=True)\ntime.sleep(60)\n"
+    )
     middle = f"""
 import subprocess, sys, time
 subprocess.Popen([sys.executable, "-c", {deaf!r}], start_new_session=True)
