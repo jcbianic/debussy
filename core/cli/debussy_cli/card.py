@@ -777,20 +777,28 @@ def comment(
     validate: Annotated[
         bool, typer.Option("--validate", help="Validate the capture's key and config at its commit (the Director alone).")
     ] = False,
+    box: Annotated[
+        str, typer.Option("--box", help="The id of a box of a dag the comment is on: it sends nothing and settles nothing.")
+    ] = "",
     batch: Annotated[
-        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated, line}.")
+        Path | None,
+        typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated, line, box}."),
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line of a file's text (--line); one, or a --batch; the orchestrator is told once, and nothing moves."""
+    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line of a file's text (--line), or a box of a dag (--box); one, or a --batch; the orchestrator is told once, and nothing moves."""
     req: Comment | list[Comment]
     if batch is not None:
         try:
             req = TypeAdapter(list[Comment]).validate_json(read_text(batch))
         except ValidationError as e:
-            raise invalid("BATCH", f"--batch : une liste JSON de {{artifact, text, validated, line}} : {e.errors()[0]['msg']}") from None
+            raise invalid(
+                "BATCH", f"--batch : une liste JSON de {{artifact, text, validated, line, box}} : {e.errors()[0]['msg']}"
+            ) from None
     else:
-        req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or []), "validated": validate, "line": on_line})
+        req = Comment.model_validate(
+            {"artifact": artifact, "text": " ".join(text or []), "validated": validate, "line": on_line, "box": box}
+        )
     debussy = wiring.debussy()
 
     def line(x: Commented) -> str:

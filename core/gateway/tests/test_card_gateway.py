@@ -602,5 +602,7 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     assert answer("q1", "q3").status_code == 422  # two boxes
     sent = answer("q1", "q2")
     assert sent.status_code == 200 and sent.json()["count"] == 2
+    assert client.post("/cards/1/comments", json={"artifact": place, "box": "b", "text": "Et le cache ?"}).status_code == 200
     plan = next(a for a in client.get("/cards/1").json()["artifacts"] if a["type"] == "plan")
     assert {n["id"]: n["state"] for n in plan["nodes"]} == {"a": "done", "b": "ready"}
+    assert plan["nodes"][1]["comments"][0]["text"] == "Et le cache ?"

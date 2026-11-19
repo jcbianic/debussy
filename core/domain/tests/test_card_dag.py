@@ -1,5 +1,5 @@
 """A dag on a card, through `Cards`: deposited and checked whole, read as boxes each in its state (ADR 0025, D2 quater), sent a box at a
-time by the Director (`answer`), followed from sent to taken, rewritten under the rules of `reopen` and `dropped`."""
+time by the Director (`answer`), rewritten by its orchestrator under the rules of `reopen` and `dropped`, commented box by box."""
 
 from contextlib import contextmanager
 
@@ -7,7 +7,7 @@ import pytest
 
 from debussy.artifact import Artifact
 from debussy.artifact.model import Deposit, dag
-from debussy.card import Answer, NewCard
+from debussy.card import Answer, Comment, NewCard
 from debussy.card import journal as j
 from debussy.card.model import Reply
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -482,3 +482,36 @@ def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_t
     put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes."))
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("taken", 2)
     assert box(auto, "b").progress == ""
+
+
+# ---- commenting a box: said to the orchestrator, nothing else moves
+
+
+def test_a_comment_on_a_blocked_box_is_told_to_the_orchestrator_and_changes_no_state(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    before = [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes]
+    told = auto.cards.comment("1", Comment(artifact=place, box="b", text="Pense au cache."), DIRECTOR)
+    assert told.count == 1
+    assert mail(auto)[-1].startswith("Commentaire du Directeur sur la boîte `b` « Données » de ta carte 1 « Le DAG » : Pense au cache.")
+    assert [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == before
+    assert [c.text for c in box(auto, "b").comments] == ["Pense au cache."]
+    assert open_types(auto) == ["plan"]
+
+
+def test_the_comments_of_a_box_come_from_every_version(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.comment("1", Comment(artifact=place, box="b", text="Un."), DIRECTOR)
+    v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre")).id
+    auto.cards.comment("1", Comment(artifact=v2, box="b", text="Deux."), DIRECTOR)
+    assert [c.text for c in box(auto, "b").comments] == ["Un.", "Deux."]
+    assert box(auto, "a").comments == []
+
+
+def test_a_box_comment_is_refused_on_another_artifact_an_unknown_box_a_line_or_a_verdict(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    note = put(auto, "notes", tmp_path, "n.md", "x").id
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=note, box="b", text="x"), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="zz", text="x"), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", line=3), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", validated=True), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text=" "), DIRECTOR))[0] == Kind.INVALID

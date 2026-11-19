@@ -4,7 +4,7 @@ events of the owner's journal, ADR 0060 D2) is handed in as these views, built b
 
     ArtifactView.of(artifact, label, names, answers, comments, states, follow)   an artifact, each question with its answer, its comments; a
                                                                   dag's boxes as `dag_states` reads them, by level then in the file's order,
-                                                                  each with how far its last send went
+                                                                  each with its comments and how far its last send went
     proofs(version, deposits)                                     what a version's captures prove, key by key and config by config"""
 
 from __future__ import annotations
@@ -54,26 +54,6 @@ class QuestionView(View):
     answer: AnswerView | None = None
 
 
-class NodeView(View):
-    """A box of a dag as its owner shows it: its id, label, the boxes it needs and those that need it (`unblocks`), what it decides
-    (`context`), its level (0 with no need), its state (`dashed`, `blocked`, `ready`, `done` or `reopened`), its questions each with the
-    answer kept on it, and the print of each question (`prints`: what makes it the same question from one version to the next). What its
-    owner says of it: how far its last send went (`progress`: empty never sent, `sent`, `working` its owner has someone on it, `taken` a
-    version came after) and that version's number (`taken`, 0: none)."""
-
-    id: str
-    label: str
-    needs: list[str] = []
-    unblocks: list[str] = []
-    context: str = ""
-    level: int = 0
-    state: str
-    questions: list[QuestionView] = []
-    prints: dict[str, str] = {}
-    progress: str = ""
-    taken: int = 0
-
-
 class CommentView(View):
     """A comment on an artifact: its text (empty on a bare verdict), whether it validates the capture's key and config, the line of the
     file it is made on and that line's text when it was (`line` 0: the artifact as a whole), when and by whom."""
@@ -85,6 +65,27 @@ class CommentView(View):
     at: str
     actor: str
     actor_name: str
+
+
+class NodeView(View):
+    """A box of a dag as its owner shows it: its id, label, the boxes it needs and those that need it (`unblocks`), what it decides
+    (`context`), its level (0 with no need), its state (`dashed`, `blocked`, `ready`, `done` or `reopened`), its questions each with the
+    answer kept on it, and the print of each question (`prints`: what makes it the same question from one version to the next). What its
+    owner says of it: the comments made on the box in every version (`comments`), how far its last send went (`progress`: empty never sent,
+    `sent`, `working` its owner has someone on it, `taken` a version came after) and that version's number (`taken`, 0: none)."""
+
+    id: str
+    label: str
+    needs: list[str] = []
+    unblocks: list[str] = []
+    context: str = ""
+    level: int = 0
+    state: str
+    questions: list[QuestionView] = []
+    prints: dict[str, str] = {}
+    comments: list[CommentView] = []
+    progress: str = ""
+    taken: int = 0
 
 
 class ArtifactView(View):
@@ -127,11 +128,12 @@ class ArtifactView(View):
         answers: Mapping[str, AnswerView],
         comments: Sequence[CommentView],
         states: Mapping[str, NodeState] | None = None,
-        follow: Mapping[str, tuple[str, int]] | None = None,
+        follow: Mapping[str, tuple[Sequence[CommentView], str, int]] | None = None,
     ) -> ArtifactView:
         """`a` as its owner shows it: `label`, its type's; `answers`, the last answer to each of its questions (by question id);
         `comments`, those made on it; a question is asked as `applicable` says, given the options chosen in `answers`; `states`, what
-        `dag_states` says of the boxes of a dag, which are shown by level and counted by state; `follow`, by box, its progress and the version that took it."""
+        `dag_states` says of the boxes of a dag, which are shown by level and counted by state; `follow`, by box, the comments on it, its
+        progress and the version that took it."""
         d = a.deposit
         questions = question_views(d.questions, answers)
         nodes = node_views(d.nodes, states, follow or {}) if states else []
@@ -183,7 +185,9 @@ def question_views(questions: Sequence[Question], answers: Mapping[str, AnswerVi
     ]
 
 
-def node_views(nodes: Sequence[Node], states: Mapping[str, NodeState], follow: Mapping[str, tuple[str, int]]) -> list[NodeView]:
+def node_views(
+    nodes: Sequence[Node], states: Mapping[str, NodeState], follow: Mapping[str, tuple[Sequence[CommentView], str, int]]
+) -> list[NodeView]:
     """The boxes of a dag as `dag_states` read them: by level, then in the order of the file; each question with the answer kept on it."""
     return sorted(
         (
@@ -197,8 +201,9 @@ def node_views(nodes: Sequence[Node], states: Mapping[str, NodeState], follow: M
                 state=s.state,
                 questions=question_views(n.questions, s.answers),
                 prints=dict(s.prints),
-                progress=follow.get(n.id, ("", 0))[0],
-                taken=follow.get(n.id, ("", 0))[1],
+                comments=list(follow.get(n.id, ((), "", 0))[0]),
+                progress=follow.get(n.id, ((), "", 0))[1],
+                taken=follow.get(n.id, ((), "", 0))[2],
             )
             for n in nodes
             if (s := states.get(n.id))

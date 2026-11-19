@@ -559,15 +559,28 @@ class Cards:
                 raise refused("NOT_YOURS", "seul le Directeur valide une clé et sa config")
             if r.validated and r.line:
                 raise invalid("COMMENT", "on ne valide pas une ligne : un verdict porte sur une capture")
+            if r.box and (r.validated or r.line or not r.text.strip()):
+                raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni verdict, ni ligne")
         sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
         with self._lock, self._store.transaction():
             c = self._live(key)
             said: list[str] = []
             entries = []
             held = self._held(c.id)
+            boxed = 0
             for r in batch:
                 a = held.get(r.artifact)
                 text = r.text.strip()
+                if r.box:
+                    node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
+                    if node is None:
+                        raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
+                    said.append(
+                        f"Commentaire du Directeur sur la boîte `{node.id}` « {node.label} » de ta carte {c.id} « {c.title} » : {text}"
+                    )
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id))
+                    boxed += 1
+                    continue
                 if r.line:
                     lines = sources[r.artifact]
                     if r.line > len(lines):
@@ -588,6 +601,8 @@ class Cards:
             for e in entries:
                 self._journals.write(e)
         body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
+        if boxed == len(said):  # boxes only: each line already says whose it is and where
+            body = "\n".join(said)
         told, why = self._pass.tell_orchestrator(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 

@@ -7,6 +7,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
+from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration
@@ -913,3 +914,18 @@ def test_show_gives_a_dag_box_by_box_with_its_state_its_needs_and_its_questions(
     assert not any(line.startswith("  box") for line in out[first:second])  # the older version keeps its line alone
     shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")  # a dag is read back as it was deposited
     assert shown.exit_code == 0 and shown.output.rstrip("\n") == PLAN.replace("Périmètre", "Cadre").rstrip("\n")
+
+
+def test_a_box_of_a_dag_is_commented_with_box(world, tmp_path, cli):
+    world.define("dag", DAG)
+    cli("card", "create", "--title", "T", "--board", "dag")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    f = tmp_path / "plan.toml"
+    f.write_text(PLAN)
+    n = str(world.cards.deposit("1", "plan", f, Caller("session", orchestrator["DEBUSSY_SESSION_ID"])).id)
+    r = cli("card", "comment", "--id", "1", "--artifact", n, "--box", "b", "Pense", "au", "cache.")
+    assert r.exit_code == 0 and "boîte `b` « Données »" in r.output and "Pense au cache." in r.output
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--box", "zz", "x").exit_code == 2  # no such box
+    batch = tmp_path / "batch.json"
+    batch.write_text(f'[{{"artifact": {n}, "box": "a", "text": "un"}}, {{"artifact": {n}, "box": "b", "text": "deux"}}]')
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
