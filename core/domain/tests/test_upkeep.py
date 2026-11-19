@@ -421,3 +421,14 @@ def test_a_discussion_needs_an_instance(world):
     with pytest.raises(DomainError) as e:
         world.instance.discuss("lead", "x", DIRECTOR)
     assert e.value.code == "NO_INSTANCE"
+
+
+def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a_card_of_the_conservatorium_board(world, lead):
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
+    assert "Tu ne modifies rien" in told and "agents/lead.toml" in told and "ni un autre fichier du dépôt" in told
+    assert "une carte du board conservatorium" in told and "diff voulu de `agents/lead.toml`" in told
+    assert "pas par toi" in told  # the card is carried out later, by another
+    assert "debussy " not in told  # the core names no command to an agent: it says what, not how
+    assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche
