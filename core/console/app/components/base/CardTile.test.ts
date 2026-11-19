@@ -19,6 +19,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   awaited: [],
   waiting: [],
   outcome: "",
+  title_provisional: false,
   ...more,
 });
 /** A tile as a page draws it: the card's page and its orchestrator's are the page's to name (props), not the tile's. */
@@ -151,4 +152,13 @@ test("its links are the page's to name: every link to the card goes where `to` s
   assert.deepEqual([text(open.find(".cardtile__cell")), open.find(".cardtile__cell")!.getAttribute("href")], ["Ouvrir", "/elsewhere/cards/12"]);
   const decide = await mount(CardTile, props(placed({ word: "awaits" }), named));
   assert.deepEqual([text(decide.find("[data-test=board-decide]")), decide.find("[data-test=board-decide]")!.getAttribute("href")], ["Trancher", "/elsewhere/cards/12"]);
+});
+
+test("a card whose title is provisional says so for the style to dim it, and a titled one does not", async () => {
+  const m = await mount(CardTile, props(placed({}, { title_provisional: true })));
+  assert.equal(m.find("[data-test=board-card]")!.hasAttribute("data-provisional"), true);
+  m.unmount();
+  const titled = await mount(CardTile, props(placed({}, { title_provisional: false })));
+  assert.equal(titled.find("[data-test=board-card]")!.hasAttribute("data-provisional"), false);
+  titled.unmount();
 });
