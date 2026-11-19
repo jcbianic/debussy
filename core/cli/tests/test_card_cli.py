@@ -788,7 +788,7 @@ def test_a_card_shows_the_sessions_at_work_below_its_orchestrator_s_assignments(
     key = world.assignments.owned("card:1").assignments[0].key
     world.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     shown = cli("card", "show", "--id", "1").output
-    assert "activity running since " in shown and "1 session(s) at work" in shown
+    assert "waiting for delegation : rapport de reviewer (session relecture)   since " in shown and "1 session(s) at work" in shown
 
 
 def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_director(world, cli):
