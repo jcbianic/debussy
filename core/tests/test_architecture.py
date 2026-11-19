@@ -448,7 +448,10 @@ INTERFACE = {
         47,
     ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
     "host": (8, 3),
-    "queue": (17, 10),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54)
+    "queue": (
+        19,
+        10,
+    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54)
     "account": (12, 10),
     "instance": (
         13,
