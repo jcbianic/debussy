@@ -1,5 +1,5 @@
 """The Director's title of a session is his: once he gave it, nothing else retitles the session, and it follows the session that takes
-over (card 57). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
+over. Through `Sessions`, on a FakeAgent and an in-memory ledger."""
 
 import pytest
 
