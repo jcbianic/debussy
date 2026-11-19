@@ -391,7 +391,7 @@ test("« Gérer les boards » closes the boards' section: the page of the boards
   assert.deepEqual([...boardNavItems([]), BOARDS_NAV].map((i) => i.label), ["Gérer les boards"]);
 });
 
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", on_duty: false, has_face: false, assignments: 0 });
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", working: false, has_face: false, missions: 0, reliefs: 0 });
 
 test("the header draws the master and two other recruits, then folds the rest into +N; without a master, three recruits", () => {
   const all = ["ravel", "satie", "lucie", "faure", "debussy"].map((a) => recruit(a));

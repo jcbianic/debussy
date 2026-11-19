@@ -5,11 +5,11 @@ import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[]; department: string; assignments: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", on_duty: false, has_face: false, assignments: 0, ...o });
+const recruit = (agent: string, o: Partial<{ conversation: boolean; working: boolean; posts: string[]; department: string; missions: number; reliefs: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", working: false, has_face: false, missions: 0, reliefs: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
-  const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], on_duty: true })];
+  const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], working: true })];
   const { find, findAll } = await mount(Recruits, { recruits, head: "ravel" });
   const rows = findAll("[data-test=board-recruit]");
   assert.equal(rows.length, 2);
@@ -17,8 +17,9 @@ test("the rail lists every recruit with its posts, the head crowned, its count i
   assert.match(rows[1]!.textContent!, /SATIE\s*Stage Master todo, Stage Master done/);
   assert.ok(rows[0]!.querySelector("[data-head]"));
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
-  assert.equal(rows[0]!.querySelector("[data-test=board-recruit-duty]"), null);
-  assert.ok(rows[1]!.querySelector("[data-test=board-recruit-duty]"));
+  assert.equal(rows[0]!.querySelector("[data-working]"), null);
+  assert.ok(rows[1]!.querySelector("[data-working]"));
+  assert.equal(rows[1]!.textContent!.includes("en service"), false);   // « au travail » is a dot, no more a pill
   assert.equal(find(".fold__head b")!.textContent, "2");   // the gutter's count
 });
 
@@ -47,14 +48,28 @@ test("a board without recruit still shows the Recrues fold with its + and an emp
   assert.match(find("[data-test=board-recruits-empty]")!.textContent!, /Aucune recrue/);
 });
 
-test("a recruit shows its face or its initial, and the number of its live assignments only when there is one", async () => {
-  const { findAll } = await mount(Recruits, { recruits: [recruit("ravel", { has_face: true, assignments: 3 }), recruit("satie")], head: "ravel" });
+test("a recruit shows its face or its initial", async () => {
+  const { findAll } = await mount(Recruits, { recruits: [recruit("ravel", { has_face: true }), recruit("satie")], head: "ravel" });
   const rows = findAll("[data-test=board-recruit]");
   assert.equal(rows[0]!.querySelector("img")!.getAttribute("src"), "/api/agents/ravel/face");
-  assert.equal(rows[0]!.querySelector("[data-test=board-recruit-assignments]")!.textContent, "3");
   assert.equal(rows[1]!.querySelector("img"), null);
   assert.equal(rows[1]!.querySelector(".persona__initial")!.textContent, "S");   // the name's initial
-  assert.equal(rows[1]!.querySelector("[data-test=board-recruit-assignments]"), null);
+});
+
+test("the number of its cards in progress is absent at zero, and the reliefs are in its tip, not in the number", async () => {
+  const { findAll } = await mount(Recruits, { recruits: [recruit("ravel", { missions: 3, reliefs: 2 }), recruit("satie", { reliefs: 1 })], head: "ravel" });
+  const [ravel, satie] = findAll("[data-test=board-recruit]");
+  const count = ravel!.querySelector("[data-test=board-recruit-missions]")!;
+  assert.equal(count.textContent, "3");
+  assert.equal(count.getAttribute("title"), "3 cartes en cours, 2 relèves");
+  assert.equal(satie!.querySelector("[data-test=board-recruit-missions]"), null);   // a relief alone is no card
+});
+
+test("a line says it all to a screen reader: the name, at work, the cards in progress", async () => {
+  const { findAll } = await mount(Recruits, { recruits: [recruit("farrenc", { missions: 2, working: true }), recruit("ravel", { missions: 1 }), recruit("satie", { working: true }), recruit("lucie")], head: "ravel" });
+  assert.deepEqual(findAll("[data-test=board-recruit]").map((r) => r.getAttribute("aria-label")), [
+    "FARRENC, au travail, 2 cartes en cours", "RAVEL, 1 carte en cours", "SATIE, au travail", "LUCIE",
+  ]);
 });
 
 test("every recruit's line asks for its panel", async () => {
@@ -67,12 +82,12 @@ test("every recruit's line asks for its panel", async () => {
 });
 
 test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover", async () => {
-  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { on_duty: true, posts: ["Stage Master todo"] }), recruit("lucie")], more: [recruit("faure"), recruit("debussy")] });
+  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { working: true, posts: ["Stage Master todo"] }), recruit("lucie")], more: [recruit("faure"), recruit("debussy")] });
   const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
   assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
   assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Converser avec SATIE", "Converser avec LUCIE"]);
   assert.equal(faces[0]!.tagName, "BUTTON");   // a real button: focusable, Enter and click alike
-  assert.equal(faces[0]!.getAttribute("data-duty"), "true");
+  assert.equal(faces[0]!.getAttribute("data-working"), "true");
   assert.equal(faces[0]!.querySelector("[data-test=board-recruit-tip]")!.textContent, "SATIEStage Master todo");   // the name and the posts, on hover and focus
   (faces[0] as HTMLElement).click();
   assert.deepEqual(emitted.open, [["satie"]]);

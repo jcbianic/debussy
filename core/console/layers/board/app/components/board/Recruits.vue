@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The team of a board in its rail: its recruits, all of them in the brick's order, the head (the master's holder, crowned) first,
-// each a face (its image, or its initial) with the posts it holds (or its department), a mark while a relief of it lives and the number of its live assignments; a click on the face
+// each a face (its image, or its initial) with the posts it holds (or its department), a dot while it is at work (a session of its cards or reliefs runs here) and the number of its cards in progress, the reliefs in the number's tip; a click on the face
 // reaches it: the panel of its conversation (the head's is the master's). Its number is in the gutter. The « + » opens the agents to recruit: one
 // click recruits. Each line has a « ⋯ » menu: its page, and « Renvoyer du board », confirmed in the menu, greyed with its reason for a holder.
 // After an edit, one line says where it was written (`written`, the brick's path), and `warned` says a first recruitment bounded the team. Presenter: it emits what is asked.
@@ -42,8 +42,8 @@ const dismiss = (agent: string) => {
     <BaseNotice v-if="warned" tone="warn" data-test="board-recruit-bound">L'équipe borne désormais les délégations.</BaseNotice>
     <p v-if="!recruits.length" class="board-recruits__none" data-test="board-recruits-empty">Aucune recrue</p>
     <ul v-else class="board-recruits" data-test="board-recruits">
-      <li v-for="r in recruits" :key="r.agent" class="board-recruit" :data-duty="r.on_duty || undefined" :data-new="r.agent === added || undefined" data-test="board-recruit">
-        <button type="button" class="board-recruit__face" :aria-label="boardRecruitText(r)" :title="boardRecruitText(r)" data-test="board-recruit-talk" @click="$emit('open', r.agent)">
+      <li v-for="r in recruits" :key="r.agent" class="board-recruit" :aria-label="boardRecruitState(r)" role="group" :data-new="r.agent === added || undefined" data-test="board-recruit">
+        <button type="button" class="board-recruit__face" :data-working="r.working || undefined" :aria-label="boardRecruitText(r)" :title="boardRecruitText(r)" data-test="board-recruit-talk" @click="$emit('open', r.agent)">
           <BasePersonaFace :persona="{ id: r.agent, name: r.agent_name, has_face: r.has_face }" />
           <UIcon v-if="r.agent === head" name="i-lucide-crown" class="icon-s board-recruit__crown" data-head />
         </button>
@@ -51,8 +51,7 @@ const dismiss = (agent: string) => {
           <span class="board-recruit__name">{{ r.agent_name }}</span>
           <small class="board-recruit__posts">{{ boardRecruitSub(r) }}</small>
         </span>
-        <BasePill v-if="r.on_duty" tone="ok" data-test="board-recruit-duty">en service</BasePill>
-        <span v-if="r.assignments" class="board-recruit__count num" :title="`${r.assignments} affectation${r.assignments > 1 ? 's' : ''} en cours`" data-test="board-recruit-assignments">{{ r.assignments }}</span>
+        <span v-if="r.missions" class="board-recruit__count num" :title="boardRecruitTip(r)" data-test="board-recruit-missions">{{ r.missions }}</span>
         <span class="board-recruit__more">
           <button type="button" class="board-recruits__add" :aria-expanded="menu === r.agent" :aria-label="`Actions de ${r.agent_name}`" aria-haspopup="menu" data-test="board-recruit-more" @click="toggleMenu(r.agent)">
             <UIcon name="i-lucide-ellipsis" class="icon-s" />

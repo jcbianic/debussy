@@ -69,7 +69,7 @@ export function boardAgents(board: BoardView): { agent: string; functions: strin
   return [...held].map(([agent, functions]) => ({ agent, functions }));
 }
 /** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0068): the posts it holds, or its department when it holds none,
- * whether a relief of it lives, whether its file lets the Director converse with it. The Board Master's holder is the first, the head;
+ * whether it is at work and how many cards it serves, whether its file lets the Director converse with it. The Board Master's holder is the first, the head;
  * the brick's order is the console's, never sorted. */
 export type BoardRecruit = Schemas["Recruit"];
 
@@ -104,6 +104,14 @@ export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">):
 
 /** Who the board's master is: the first holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.master?.agents[0]?.agent;
+
+/** What a recruit's line says to a screen reader: its name, « au travail » when a session of its missions or reliefs runs here, and its cards in progress. */
+export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "missions">): string =>
+  [r.agent_name, r.working ? "au travail" : "", r.missions ? `${r.missions} carte${r.missions > 1 ? "s" : ""} en cours` : ""].filter(Boolean).join(", ");
+
+/** The tip of the number on a recruit's line: its cards in progress, then the reliefs it holds, which the number does not count. */
+export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">): string =>
+  [`${r.missions} carte${r.missions > 1 ? "s" : ""} en cours`, r.reliefs ? `${r.reliefs} relève${r.reliefs > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
 
 /** What a recruit's button says: every recruit is conversed with. */
 export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">): string => `Converser avec ${r.agent_name}`;
