@@ -13,7 +13,7 @@ its verbs:
                                 changes nothing; refused on an archived card
   set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
-  split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0068): each has the
+  split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
@@ -303,7 +303,7 @@ class Cards:
         return self._view(c)
 
     def split(self, key: str, req: Split, caller: Caller = DIRECTOR) -> builtins.list[CardView]:
-        """The card cut into two to five sub-cards (ADR 0068), in one transaction, all or none: each is born on its board, of the type it
+        """The card cut into two to five sub-cards (ADR 0069), in one transaction, all or none: each is born on its board, of the type it
         names (else its board's first), at its type's birth state, with this card as its parent for good, and takes the next number, in
         order. The journal says `split` on this card and `created` on each sub-card. Refused: a card that has a parent (one level), that
         was cut already (archived sub-cards count), that is archived, on no board, or past its birth state; and any caller but the
@@ -992,7 +992,7 @@ class Cards:
         )
 
     def _split_of(self, c: CardEntry) -> CardSplit | None:
-        """The split `c` belongs to, as its parent card or as a sub-card (ADR 0068): her sub-cards not archived, each placed on the parent
+        """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): her sub-cards not archived, each placed on the parent
         card's board with what it is doing now, and the counts (`d.split_counts`); None for a card in none, or whose parent card is on
         no board (a sub-card is born on its parent's board)."""
         with self._lock:

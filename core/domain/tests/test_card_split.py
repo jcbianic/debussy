@@ -1,4 +1,4 @@
-"""The split (ADR 0068): a card still in its birth state is cut into two to five sub-cards, in one transaction, on its board. A sub-card keeps
+"""The split (ADR 0069): a card still in its birth state is cut into two to five sub-cards, in one transaction, on its board. A sub-card keeps
 its parent's number from its birth. Through the interface, on an in-memory ledger."""
 
 import pytest

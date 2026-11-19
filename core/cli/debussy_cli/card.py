@@ -4,7 +4,7 @@
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
-        the card cut into 2 to 5 sub-cards, born together on its board (ADR 0068): the n-th --brief and --type go with the n-th --title
+        the card cut into 2 to 5 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
         (none, or one per title; one --type is for all). Once, while the card is at its birth state; the Director's and its orchestrator's
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
@@ -169,7 +169,7 @@ def line(c: CardView) -> str:
 
 
 def split_lines(s: CardSplit, card: int) -> list[str]:
-    """A card's split as `card show` tells it (ADR 0068): the parent card says how many sub-cards ended and how many await the Director,
+    """A card's split as `card show` tells it (ADR 0069): the parent card says how many sub-cards ended and how many await the Director,
     then a line per sub-card; a sub-card says its parent card."""
     if card != s.parent:
         return [f"Parent: {s.parent} « {s.title} »"]
