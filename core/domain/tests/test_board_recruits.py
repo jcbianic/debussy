@@ -192,19 +192,22 @@ FIXTURES = Path(__file__).parent / "fixtures"
 @pytest.mark.parametrize("fixture", ["board_with_briefs_long.toml", "board_with_briefs_short.toml"])
 @pytest.mark.parametrize("which", ["master", "orchestrator"])
 def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(fixture, which):
+    def post_of(d):
+        post = d.master if which == "master" else d.cards.types[0].orchestrator
+        assert post is not None
+        return post
+
     text = (FIXTURES / fixture).read_text()
     x = grammar.parse(text)
-    n = next(i for i, (_, p) in enumerate(x.posts()) if p is (x.master if which == "master" else x.cards.types[0].orchestrator))
+    n = next(i for i, (_, p) in enumerate(x.posts()) if p is post_of(x))
     after = grammar.recruit(text, x, n, "chopin")
     changed = [d for d in difflib.ndiff(text.splitlines(), after.splitlines()) if d[0] in "+-"]
     assert len(changed) == 2 and changed[0].startswith("- ") and changed[1].startswith("+ ")
     assert "agents" in changed[0]
-    old = x.master.agents[0][0] if which == "master" else x.cards.types[0].orchestrator.agents[0][0]
+    old = post_of(x).agents[0][0]
     assert changed[1][2:] == changed[0][2:].replace(f'agents = "{old}"', f'agents = ["{old}", "chopin"]')
-    again = grammar.parse(after)
-    before_post = x.master if which == "master" else x.cards.types[0].orchestrator
-    after_post = again.master if which == "master" else again.cards.types[0].orchestrator
-    assert after_post.brief == before_post.brief
+    after_post = post_of(grammar.parse(after))
+    assert after_post.brief == post_of(x).brief
     assert [a for a, _ in after_post.agents][-1] == "chopin"
 
 
