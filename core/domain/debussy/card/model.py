@@ -38,6 +38,7 @@ type EntryKind = Literal[
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
@@ -88,6 +89,7 @@ class CardEntry:
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0068), fixed at birth; 0: none
 
 
 @dataclass(frozen=True)
