@@ -231,8 +231,9 @@ test("creating a session lands on its page and the answer comes", async () => {
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
-  // the Director's session has no agent: it is drawn generic
-  assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Agent/);
+  // the Director's session has no agent: its provider speaks, by its logo and name
+  assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Claude/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "persona-provider.png") });   // for a demo, not a check
   // what the Director said is theirs, at the right
   assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
@@ -2000,7 +2001,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.reload();
   const master = page.locator("[data-test=master-name]");
   await master.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
-  assert.notEqual((await master.textContent())?.trim(), "Agent");
+  assert.notEqual((await master.textContent())?.trim(), "Claude");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {

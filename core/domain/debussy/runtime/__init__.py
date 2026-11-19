@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Literal
 
 from debussy.git import publish_pin
 from debussy.git import run as run_git
@@ -54,11 +55,11 @@ def wire(
     git: Callable[..., str] = run_git,
     clock: Callable[[], str] = now,
     running: str = "",
-    publish: Callable[[Path, str], str] = publish_pin,
+    publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
 ) -> Runtime:
     """The runtime on the ledger (the mode on this machine) and the settings: the instance's channel, Debussy's repository (`tags`
-    reads its versions: `git ls-remote` here, any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a
-    dev instance the commits to take), the cycle's files in the runtime's folder. `running`: the version updates are counted from
+    reads its versions: `git ls-remote` here, any list in the tests; `git` reads the commits a dev instance's checkout has to take: a
+    debt that goes with the dev mode, ADR 0064 D2), the cycle's files in the runtime's folder. `running`: the version updates are counted from
     (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `publish` commits and pushes
     the pin of the instance's repository (the module Git's)."""
     channel = settings.instance.channel if settings.instance else "stable"
@@ -68,9 +69,7 @@ def wire(
     }
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
     cycle = Cycle(settings.runtime, clock=clock)
-    return Runtime(
-        ledger, settings.home, updates, cycle, pyproject=pyproject, git=git, backups=settings.runtime / "backups", publish=publish
-    )
+    return Runtime(ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", publish=publish)
 
 
 def runs_from(settings: Settings) -> Path | None:

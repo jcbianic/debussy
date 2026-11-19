@@ -61,12 +61,12 @@ test("the agent is its persona: its face, its name and function, the time its ru
   assert.equal(find(".persona__body [data-side=in] .md strong")?.textContent, "fait");
 });
 
-test("a run still going has no time yet; with no persona the agent stays generic", async () => {
+test("a run still going has no time yet; with no persona the provider speaks", async () => {
   const live = await mount(Run, { session: "s", run: run({ status: "running", live: true, end: null, cost: null, result: "" }), persona: ravel, now });
   assert.doesNotMatch(live.find(".chat__agent .persona__head")?.textContent ?? "", /\d\d:\d\d/);
   const none = await mount(Run, { session: "s", run: run(), now });
-  assert.match(none.find(".chat__agent .persona__head")?.textContent ?? "", /^\s*Agent/);
-  assert.equal(none.find(".chat__agent img"), null);
+  assert.match(none.find(".chat__agent .persona__head")?.textContent ?? "", /^\s*Claude/);
+  assert.equal(none.find(".chat__agent img")?.getAttribute("src"), "/providers/claude.svg");
 });
 
 test("what was asked is drawn by its sender: the Director to the right by their name and image, an agent to the left in a third bubble", async () => {

@@ -86,8 +86,12 @@ def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_
     }
     assert args[5] == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
     assert Agent("lead").args() == []
-    bare = Agent("lead").args(("Bash(debussy ticket close *)",))  # what no agent runs, which the bricks above give: a definition
-    assert json.loads(bare[1])["lead"]["disallowedTools"] == ["Bash(debussy ticket close *)"] and bare[2:] == ["--agent", "lead"]
+    # What no agent runs, which the bricks above give: an option, never the definition's `disallowedTools`, where Claude Code takes a
+    # `Bash(...)` pattern for the whole tool and the agent loses Bash.
+    assert Agent("lead").args(("Bash(debussy ticket close *)",)) == ["--disallowedTools=Bash(debussy ticket close *)"]
+    mixed = Agent("lead", disallowed_tools=("WebFetch", "Bash(rm *)")).args(("Bash(debussy ticket close *)", "WebFetch"))
+    assert mixed[:2] == ["--disallowedTools=Bash(rm *)", "--disallowedTools=Bash(debussy ticket close *)"]
+    assert json.loads(mixed[3])["lead"]["disallowedTools"] == ["WebFetch"] and mixed[4:] == ["--agent", "lead"]
     assert Agent("lead", instructions="Tu mènes.").args() == ["--append-system-prompt", "Tu mènes."]
 
 
