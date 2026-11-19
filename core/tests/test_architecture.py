@@ -444,9 +444,9 @@ INTERFACE = {
         39,
     ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
-        60,
-        47,
-    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
+        61,
+        48,
+    ),  # + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
     "host": (8, 3),
     "queue": (16, 10),
     "account": (12, 10),
@@ -505,7 +505,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
     "board": {"definition", "grammar", "model", "poste", "prompts", "store"},
-    "card": {"journal", "model", "prune", "recap", "store", "timeline"},  # its pure rules and its store, past the package
+    "card": {"journal", "model", "prune", "recap", "relations", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
