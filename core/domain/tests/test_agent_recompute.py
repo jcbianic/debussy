@@ -7,7 +7,7 @@ from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.session import Tell
 
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.")
-DECIDE = "Bash(debussy card decide *)"
+DECIDE = "Bash(debussy decide *)"
 
 
 def write(world, toml):
@@ -121,7 +121,7 @@ def test_the_same_translation_comes_after_a_renewal_an_archive_and_a_tell_by_nam
     ends(world, _told(world))
     world.sessions.archive(renewed.session)
     born_with(world, nightly_5())
-    tell(a, "Après l'archivage.")  # `card tell` after `session archive`: a new session
+    tell(a, "Après l'archivage.")  # a tell after `session archive`: a new session
     assert f"--disallowedTools={DECIDE}" in last(world) and "disallowedTools" not in definition(last(world))
 
 
