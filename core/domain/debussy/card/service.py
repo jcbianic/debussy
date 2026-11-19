@@ -6,6 +6,7 @@ its verbs:
   arm(req, caller)              a new card armed from an issue of one of its board's groups: its title and text the issue's, which
                                 it keeps; an issue arms one card not archived at most
   armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
+  deposited(key, type)          the last version of a type of artifact as it was deposited: the text of each file, a link's address (card 55)
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its orchestrator's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
@@ -84,7 +85,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, OwnerWork, PostHolder, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state
 from debussy.card import journal as j
 from debussy.card import model as d
@@ -127,6 +128,8 @@ from debussy.card.views import (
     Decide,
     Decided,
     DepositCount,
+    Deposited,
+    DepositedFile,
     IssueView,
     JournalLine,
     JournalPage,
@@ -963,6 +966,37 @@ class Cards:
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
         return ArtifactFile(path=str(path), name=a.name, form=self._form(c, a.deposit.type))
+
+    def deposited(self, key: str, type: str) -> Deposited:
+        """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept; a link:
+        its address). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
+        by hand), is not found."""
+        with self._lock:
+            c = self._need(key)
+            journal, held = self._journal(c.id)
+            words = self._words([c]).get((c.board, c.type), Words())
+        found = versions([a for a in held.values() if a.deposit.type == type], j.seals(journal, words)).get(type, [])
+        if not found:
+            raise not_found("ARTIFACT", f"carte {c.id} : rien n'est déposé sous le type {type!r}")
+        form = self._form(c, type)
+        files = []
+        for a in found[-1].artifacts:
+            if not a.deposit.file:
+                files.append(DepositedFile(name=a.name, url=a.deposit.url))
+                continue
+            path = self._artifacts.path(f"card:{c.id}", a)
+            if a.pruned or not path.is_file():
+                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} n'est plus là (élagué ou retiré)")
+            if form == "captures":
+                files.append(DepositedFile(name=a.name, path=str(path)))
+                continue
+            try:
+                files.append(DepositedFile(name=a.name, text=path.read_text(encoding="utf-8")))
+            except UnicodeDecodeError:
+                files.append(DepositedFile(name=a.name, path=str(path)))  # not text: where it is kept
+            except OSError as e:
+                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} ne se lit pas ({e.strerror})") from None
+        return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=len(found), files=files)
 
     def _form(self, c: CardEntry, artifact: str) -> str:
         """The form of an artifact's type on the card's board; a file when the board no longer declares it."""

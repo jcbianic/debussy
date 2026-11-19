@@ -387,6 +387,28 @@ class Answers(BaseModel):
     closing: str = ""
 
 
+class DepositedFile(View):
+    """A file of a deposit as it was deposited: its name and its text; a file that is not text (a capture) says where it is kept
+    (`path`); a link, its address (`url`)."""
+
+    name: str
+    text: str = ""
+    path: str = ""
+    url: str = ""
+
+
+class Deposited(View):
+    """The last version of a type of artifact as it was deposited: the type and its label as its board declares it, its form, the
+    version's number, and its files (a link, its address)."""
+
+    card: int
+    type: str
+    label: str
+    form: str
+    version: int
+    files: list[DepositedFile]
+
+
 class Answered(View):
     """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
     telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
