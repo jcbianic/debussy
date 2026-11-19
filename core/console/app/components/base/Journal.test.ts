@@ -124,3 +124,27 @@ test("a journal says when nothing is written, asks for older lines while there a
   await set({ lines: [], who: "director" });
   assert.match(find("[data-test=journal]")!.textContent!, /Le Directeur n'a rien écrit ici\./);
 });
+
+test("an episode has its time (its last line's, and « dès » its first when they are two minutes apart or more) and a pastille with an icon", async () => {
+  const two = [line(8, "2026-11-09T09:04:00Z", { actor: "id-1", text: "build" }), LINES[2]!];   // 09:04 and 09:06, one episode
+  const { find, findAll } = await mount(Journal, { lines: two, now: NOW, scope: "card:42" });
+  assert.equal(findAll("[data-test=journal-episode]").length, 1);
+  assert.match(find1(find, ".journal-episode__time").textContent!, /09:06\s*dès 09:04/);
+  const pastille = find1(find, ".journal-episode__pastille");
+  assert.equal(pastille.getAttribute("data-tone"), "state");
+  assert.equal(pastille.getAttribute("data-step"), "3");   // the colour of the state it reached
+  assert.ok(pastille.querySelector("[class*=i-lucide-milestone]") ?? pastille.innerHTML.includes("milestone"));
+  const { find: f2 } = await mount(Journal, { lines: [LINES[2]!], now: NOW, scope: "card:42" });
+  assert.doesNotMatch(f2(".journal-episode__time")!.textContent!, /dès/);
+});
+
+test("the replies past the first three are one click away", async () => {
+  const reply = (id: number) => line(id, `2026-11-09T09:1${id}:00Z`, { actor: "director", kind: "reply", role: "answers", text: `r${id}`, state: "", state_label: "" });
+  const { findAll } = await mount(Journal, { lines: [1, 2, 3, 4, 5].map(reply), now: NOW, scope: "card:42" });
+  assert.equal(findAll("li.journal-line").length, 3);
+  const more = findAll("button").find((b) => /et 2 autres/.test(b.textContent!)) as HTMLButtonElement;
+  more.click();
+  await nextTick();
+  assert.equal(findAll("li.journal-line").length, 5);
+  assert.ok(!findAll("button").some((b) => /et 2 autres/.test(b.textContent!)));
+});

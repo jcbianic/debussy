@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { journalDayLabel, journalDays, journalEpisodes, journalEpisodeTone, journalFold, journalLineHour, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
+import { journalDayLabel, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineHour, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
 import type { JournalLine } from "./journal.ts";
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
@@ -128,19 +128,38 @@ test("the replies of an episode are grouped: the first three, then « et N autre
   assert.equal(fold.items.length, 2);
   const group = fold.items[1]!;
   assert.equal(group.type, "replies");
-  if (group.type === "replies") { assert.deepEqual(group.shown.map((l) => l.id), [2, 3, 4]); assert.equal(group.rest, 2); }
+  if (group.type === "replies") { assert.deepEqual(group.shown.map((l) => l.id), [2, 3, 4]); assert.equal(group.rest, 2); assert.deepEqual(group.more.map((l) => l.id), [5, 6]); }   // the others, for a click
   const few = journalFold(episode([reply(1), reply(2)])).items[0]!;
-  assert.ok(few.type === "replies" && few.rest === 0 && few.shown.length === 2);
+  assert.ok(few.type === "replies" && few.rest === 0 && few.shown.length === 2 && few.more.length === 0);
 });
 
-test("an episode's pastille: green for a verdict, red for a return, dark for an end, rose for the Director, dashed for a board", () => {
+test("an episode's pastille: green for a verdict, red for a return, dark for an end, rose for the Director or a question, dashed for a board, the state's colour for a move", () => {
   const tone = (l: JournalLine) => journalEpisodeTone(episode([l]));
-  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { role: "judges", tone: "green" })), "ok");   // before the Director: a verdict is a verdict
-  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { role: "judges", tone: "not_green" })), "bad");
-  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { actor: "id-1", role: "closes", kind: "closing" })), "end");
-  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { role: "says" })), "director");
-  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { actor: "id-1", owner: "board:b", role: "says" })), "board");
-  assert.equal(tone(line(1, "2026-11-09T10:01:00Z", { actor: "id-1", role: "moves" })), "");
+  const at = "2026-11-09T10:01:00Z";
+  assert.equal(tone(line(1, at, { role: "judges", tone: "green" })), "ok");   // before the Director: a verdict is a verdict
+  assert.equal(tone(line(1, at, { role: "judges", tone: "not_green" })), "bad");
+  assert.equal(tone(line(1, at, { actor: "id-1", role: "closes", kind: "closing" })), "end");
+  assert.equal(tone(line(1, at, { actor: "id-1", role: "moves", state_rank: 4, state_ranks: 5, state_end: "success" })), "end");   // delivered
+  assert.equal(tone(line(1, at, { actor: "id-1", role: "asks", kind: "question" })), "director");   // a question waits for the Director
+  assert.equal(tone(line(1, at, { role: "says" })), "director");
+  assert.equal(tone(line(1, at, { actor: "id-1", owner: "board:b", role: "says" })), "board");
+  assert.equal(tone(line(1, at, { actor: "id-1", role: "moves" })), "state");
+  assert.equal(tone(line(1, at, { actor: "id-1", role: "edits" })), "");
+});
+
+test("an episode's pastille has an icon by what it is, and a step for the colour of the state it ends at", () => {
+  const at = "2026-11-09T10:01:00Z";
+  const ep = (l: JournalLine) => episode([l]);
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { role: "judges", tone: "green" }))), "i-lucide-check");
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { role: "judges", tone: "not_green" }))), "i-lucide-x");
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "closes" }))), "i-lucide-flag");
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "asks" }))), "i-lucide-message-circle-question");
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { role: "says" }))), "i-lucide-message-circle-reply");   // the Director's act
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "moves" }))), "i-lucide-milestone");
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "edits" }))), journalLineIcon({ role: "edits", kind: "x" }));
+  const moved = episode([line(1, "2026-11-09T10:01:00Z", { actor: "id-1", state_rank: 1, state_ranks: 6 }), line(2, "2026-11-09T10:02:00Z", { actor: "id-1", state_rank: 3, state_ranks: 6 })]);
+  assert.equal(journalEpisodeStep(moved), 3);   // the last state it reached
+  assert.equal(journalEpisodeStep(episode([line(1, at, { actor: "id-1", state_rank: -1, state_ranks: 0 })])), null);
 });
 
 test("a state's step runs 0 to 5 along its owner's course; an end state and a failure have their own", () => {

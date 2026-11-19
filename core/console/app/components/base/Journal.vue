@@ -15,9 +15,10 @@ const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: num
 const who = defineModel<JournalWho>("who", { default: "all" });
 defineEmits<{ older: [] }>();
 const WHO: { id: JournalWho; label: string }[] = [{ id: "all", label: "Tout" }, { id: "director", label: "Le Directeur" }];
-const days = computed(() => journalDays(props.lines, props.now).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e) })) })));
+const days = computed(() => journalDays(props.lines, props.now).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at) })) })));
 const folded = computed(() => days.value.flatMap((d) => d.episodes).filter((x) => x.fold.summary));
 const opened = reactive(new Set<number>());   // the folds open, by their episode
+const repliesOpen = reactive(new Set<number>());   // the episodes whose replies are all shown
 const allOpen = computed(() => folded.value.length > 0 && folded.value.every((x) => opened.has(x.e.id)));
 const toggle = (e: JournalEpisode) => { if (!opened.delete(e.id)) opened.add(e.id); };
 const toggleAll = () => { const close = allOpen.value; for (const x of folded.value) { if (close) opened.delete(x.e.id); else opened.add(x.e.id); } };
@@ -36,8 +37,9 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
     <BaseEmpty v-if="!lines.length">{{ who === "director" ? "Le Directeur n'a rien écrit ici." : empty }}</BaseEmpty>
     <section v-for="d in days" :key="d.day" class="journal__day" data-test="journal-day">
       <h3>{{ d.label }}</h3>
-      <article v-for="{ e, fold, tone } in d.episodes" :key="e.id" class="journal-episode" data-test="journal-episode" :data-tone="tone || undefined" :data-thin="fold.thin || undefined">
-        <span class="journal-episode__pastille" aria-hidden="true" />
+      <article v-for="{ e, fold, tone, icon, step, span } in d.episodes" :key="e.id" class="journal-episode" data-test="journal-episode" :data-tone="tone || undefined" :data-thin="fold.thin || undefined">
+        <time class="journal-episode__time num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}<small v-if="span >= 120_000">dès {{ journalLineHour(e.lines[0]!.at) }}</small></time>
+        <span class="journal-episode__pastille" :data-tone="tone || undefined" :data-step="step ?? undefined" aria-hidden="true"><UIcon :name="icon" /></span>
         <div class="journal-episode__body">
           <template v-if="named(e)">
             <NuxtLink v-if="lineTo?.(e.lines[0]!)" :to="lineTo(e.lines[0]!)" class="journal-episode__owner" data-test="journal-owner">{{ ownerText(e.lines[0]!) }}</NuxtLink>
@@ -47,8 +49,8 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
             <template v-for="(item, i) in fold.items" :key="i">
               <BaseJournalLine v-if="item.type === 'line'" :line="item.line" :file-to="fileTo" />
               <template v-else>
-                <BaseJournalLine v-for="r in item.shown" :key="r.id" :line="r" :file-to="fileTo" />
-                <li v-if="item.rest" class="journal-line__rest">et {{ item.rest }} {{ item.rest > 1 ? "autres" : "autre" }}</li>
+                <BaseJournalLine v-for="r in repliesOpen.has(e.id) ? [...item.shown, ...item.more] : item.shown" :key="r.id" :line="r" :file-to="fileTo" />
+                <li v-if="item.rest && !repliesOpen.has(e.id)" class="journal-line__rest"><button type="button" @click="repliesOpen.add(e.id)">et {{ item.rest }} {{ item.rest > 1 ? "autres" : "autre" }}</button></li>
               </template>
             </template>
           </ol>

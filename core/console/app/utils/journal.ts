@@ -129,18 +129,42 @@ export function journalEpisodes(lines: readonly JournalLine[]): JournalEpisode[]
   return all.sort((a, b) => lastId(b) - lastId(a));
 }
 
-/** What an episode is, for its pastille: a verdict (`ok`), a return (`bad`), an end, the Director's act, a board's line; else none. */
-export function journalEpisodeTone(e: JournalEpisode): "ok" | "bad" | "end" | "director" | "board" | "" {
+/** What an episode is, for its pastille: a verdict (`ok`), a return (`bad`), an end (the card closed or delivered), the Director's act or a
+ *  question that waits for him, a board's line, a move of state (`state`, coloured by the state it reached); else none. */
+export function journalEpisodeTone(e: JournalEpisode): "ok" | "bad" | "end" | "director" | "board" | "state" | "" {
   const judged = e.lines.filter((l) => l.role === "judges");
   if (judged.some((l) => l.tone === "not_green")) return "bad";
   if (judged.length) return "ok";
-  if (e.lines.some((l) => l.role === "closes")) return "end";
+  if (e.lines.some((l) => l.role === "closes" || (l.role === "moves" && l.state_end === "success"))) return "end";
+  if (e.lines.some((l) => l.role === "asks")) return "director";
   if (journalOwner({ owner: e.owner }).kind === "board") return "board";
-  return e.side === "director" ? "director" : "";
+  if (e.side === "director") return "director";
+  return e.lines.some((l) => l.role === "moves") ? "state" : "";
+}
+
+/** The icon of an episode's pastille, by what it is. */
+export function journalEpisodeIcon(e: JournalEpisode): string {
+  const tone = journalEpisodeTone(e);
+  const last = e.lines[e.lines.length - 1]!;
+  if (tone === "ok") return "i-lucide-check";
+  if (tone === "bad") return "i-lucide-x";
+  if (tone === "end") return "i-lucide-flag";
+  if (tone === "state") return "i-lucide-milestone";
+  if (tone === "director") return e.lines.some((l) => l.role === "asks") ? "i-lucide-message-circle-question" : "i-lucide-message-circle-reply";
+  return journalLineIcon(last);
+}
+
+/** The step of the last state an episode's lines were written at (none: they were at none). */
+export function journalEpisodeStep(e: JournalEpisode): JournalStep {
+  for (let i = e.lines.length - 1; i >= 0; i--) {
+    const step = journalStateStep(e.lines[i]!);
+    if (step !== null) return step;
+  }
+  return null;
 }
 
 /** What an episode shows at once: a fact, or the replies grouped (the first three, and how many more). */
-export type JournalItem = { type: "line"; line: JournalLine } | { type: "replies"; shown: JournalLine[]; rest: number };
+export type JournalItem = { type: "line"; line: JournalLine } | { type: "replies"; shown: JournalLine[]; rest: number; more: JournalLine[] };
 /** A file a fold holds: its versions (each a deposit), the latest one last. */
 export type JournalFile = { name: string; label: string; image: boolean; versions: JournalLine[]; latest: JournalLine };
 /** An episode split in facts (`items`) and traces (its fold): `summary` says the traces, `thin` that there is nothing else. */
@@ -168,9 +192,9 @@ export function journalFold(e: JournalEpisode): JournalFold {
       } else if (l.role === "reports") progress.push(l);
       else others.push(l);
     } else if (l.kind === "reply") {
-      if (!replies) { replies = { type: "replies", shown: [], rest: 0 }; items.push(replies); }
+      if (!replies) { replies = { type: "replies", shown: [], rest: 0, more: [] }; items.push(replies); }
       if (replies.shown.length < REPLIES_SHOWN) replies.shown.push(l);
-      else replies.rest++;
+      else { replies.rest++; replies.more.push(l); }
     } else items.push({ type: "line", line: l });
   }
   const summary = [
