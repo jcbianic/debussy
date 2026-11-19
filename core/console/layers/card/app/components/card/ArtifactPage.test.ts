@@ -90,3 +90,12 @@ test("a video has its page: a player and its name", async () => {
   assert.equal(video.hasAttribute("controls"), true);
   assert.equal(find(".card-file figcaption")!.textContent, "parcours.webm");
 });
+
+test("a Mermaid source deposited as a file is read line by line, each with its comment margin", async () => {
+  const mmd = { ...FRAMING.versions[1]!.deposits[0]!, name: "archi.mmd" };
+  const shelf = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [mmd] }] };
+  const { find, findAll } = await mount(ArtifactPage, of(shelf, 2, { deposit: mmd, texts: { 5: "graph TD\n  A --> B" }, lines: ["graph TD", "  A --> B"] }));
+  assert.ok(find("[data-test=source]") !== null);
+  assert.equal(findAll("[data-test=source-row]").length, 2);
+  assert.equal(findAll("[data-test=source-add]").length, 2);
+});
