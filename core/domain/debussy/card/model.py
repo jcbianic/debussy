@@ -548,23 +548,25 @@ def woken(
 
 def watched(
     board: str,
-    stalled: Sequence[tuple[CardEntry, str]],
+    stalled: Sequence[tuple[CardEntry, str, bool]],
     told: Mapping[int, tuple[str, ...]],
     kept: Mapping[int, str],
     o: Orchestration,
     now: str,
 ) -> list[Summons]:
-    """What each card stalled (`stalled`: each with the stamp since it stands still) is told to a task master of the board, once per
-    stop: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its
-    first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass."""
+    """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
+    line, and whether it is silent, ADR 0046 D2 bis) is told to a task master of the board, once per stop or silence: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or
+    a new one, born at its first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass."""
     keepers = Counter(kept.values())
     out: list[Summons] = []
-    for c, since in sorted(stalled, key=lambda x: x[0].id):
+    for c, since, silent in sorted(stalled, key=lambda x: x[0].id):
         if told.get(c.id) == (since,):
             continue
         name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
         ago = round(seconds(since, now) / 60)
-        text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
+        what = "travaille sans un mot" if silent else "est arrêtée"
+        why = "" if silent else ", sans explication"
+        text = f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min){why}. Relis-la : `debussy card show --id {c.id}`."
         master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)
         out.append(Summons(c, text, Proof("watch", (since,), name), master))
         keepers[name] += c.id not in kept

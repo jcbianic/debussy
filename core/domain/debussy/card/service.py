@@ -1192,14 +1192,25 @@ class Cards:
         }
         return placed, facts, turns, lines
 
-    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str]]:
-        """The cards of the board stalled (ADR 0046), each with the stamp since it stands still: the live ones, read for their activity
-        alone, whatever the page of the board shows."""
+    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, bool]]:
+        """The cards of the board a task master is told of (ADR 0046), each with the stamp its signal is keyed by and whether it is
+        silent rather than stalled: the live ones, read for their activity alone, whatever the page of the board shows. A stalled card
+        is keyed by the stamp it stands still since; a silent one (D2 bis), by its journal's last line, which any line moves."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
         placed = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))[0]
-        return [(c, placed[c.id].activity.since) for c in live if placed[c.id].activity.stalled]
+        with self._lock:
+            last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
+        now = self._clock()
+        out: builtins.list[tuple[CardEntry, str, bool]] = []
+        for c in live:
+            a = placed[c.id].activity
+            if a.stalled:
+                out.append((c, a.since, False))
+            elif cycles.cards.silent(a.word, last.get(c.id, ""), now):
+                out.append((c, last[c.id], True))
+        return out
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""

@@ -43,8 +43,8 @@ class Journal:
         with self._lock:
             return self._store.of_each(owners, kinds)
 
-    def last(self, owners: Iterable[str], kinds: Iterable[str]) -> dict[str, Entry]:
-        """The last line of one of these kinds in each of these owners' journals (an owner that has none is left out)."""
+    def last(self, owners: Iterable[str], kinds: Iterable[str] | None = None) -> dict[str, Entry]:
+        """The last line of one of these kinds (None: of any kind) in each of these owners' journals (an owner that has none is left out)."""
         with self._lock:
             return self._store.last(owners, kinds)
 

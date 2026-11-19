@@ -39,15 +39,15 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, bool]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board stalled, each with
-        the stamp since it stands still (`Cards`', who reads their activity)."""
+        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task master is told
+        of, each with the stamp its signal is keyed by and whether it is silent, not stalled (`Cards`', who reads their activity)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
@@ -314,7 +314,7 @@ class Pass:
         self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
 
     def watch(self, board: str, caller: Caller) -> None:
-        """Each card stalled (ADR 0046) is told to a task master of the board, once per stop. A card finished or archived frees its
+        """Each card stalled or silent (ADR 0046) is told to a task master of the board, once per stop or silence. A card finished or archived frees its
         place. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
             rules, cycles = self._boards.rules(board), self._cycle_for(board)
@@ -327,7 +327,7 @@ class Pass:
             kept = self._store.watched(board)
             ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
             self._store.clear_watch(ending)
-            told = self._store.told("watch", (c.id for c, _ in stalled))
+            told = self._store.told("watch", (c.id for c, _, _ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
         self.deliver(watched(board, stalled, told, kept, o, self._clock()), caller)
 
