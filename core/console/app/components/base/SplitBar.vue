@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The progress of a split: one box for each sub-card, in order (ADR 0068). Green when it ended well, grey when it ended otherwise, orange
+// The progress of a split: one box for each sub-card, in order (ADR 0068). Green when it ended well, grey when it ended otherwise, the Director's colour (--sk-human)
 // when it waits for the Director, red when it failed, neutral in the rest. The brick computes the outcome and the activity; the kinds
 // are utils/split.ts's.
 import type { CardSplit } from "../../utils/split";

@@ -38,7 +38,7 @@ test("a column the order does not know leaves a split out: nothing to span", () 
   assert.deepEqual(splitRows([split(1, ["zz"]), split(2, [])], ORDER), []);
 });
 
-test("a sub-card's box: green at success, grey at failure, orange when it waits for the Director, red when it failed, neutral otherwise", () => {
+test("a sub-card's box: green at success, grey at failure, in the Director's colour when it waits for the Director, red when it failed, neutral otherwise", () => {
   const sub = (outcome: string, word: string) => ({ id: 1, title: "", state: "", column: "", outcome, word }) as CardSplit["cards"][number];
   assert.equal(subCardKind(sub("success", "done")), "done");
   assert.equal(subCardKind(sub("failure", "done")), "closed");

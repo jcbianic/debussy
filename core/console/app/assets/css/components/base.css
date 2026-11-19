@@ -288,7 +288,7 @@
 .splitbar i { width: 14px; height: 7px; border-radius: 2px; background: var(--sk-line2); }
 .splitbar i[data-kind="done"] { background: var(--sk-ok); }
 .splitbar i[data-kind="closed"] { background: var(--sk-ink3); }
-.splitbar i[data-kind="you"] { background: var(--sk-warn); }
+.splitbar i[data-kind="you"] { background: var(--sk-human); }
 .splitbar i[data-kind="bad"] { background: var(--sk-bad); }
 /* The cards at a state the board does not declare, apart under its columns. */
 .columns__strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }
