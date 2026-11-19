@@ -43,6 +43,7 @@ type EntryKind = Literal[
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -262,6 +263,12 @@ def lined(capacity: int, entered: Iterable[tuple[int, str]], paused_since: str =
     held = [n for n, at in order if paused_since and at >= paused_since]
     room = capacity or len(before)
     return StateLine(capacity, tuple(before[:room]), tuple(before[room:] + held), bool(paused_since))
+
+
+def relieving(c: CardEntry) -> str:
+    """What a card's new orchestrator is told first when the Director relieves the former one: whose place it takes (data, no order),
+    then what a relaunched orchestrator is told."""
+    return f"Tu prends la relève de l'orchestrateur précédent de la carte {c.id}. {relaunched(c)}"
 
 
 def relaunched(c: CardEntry) -> str:

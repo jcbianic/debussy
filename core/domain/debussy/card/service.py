@@ -393,6 +393,47 @@ class Cards:
             self._pass.tell_orchestrator(c, text, caller)
         return self._view(c)
 
+    def relieve(self, key: str, why: str, caller: Caller = DIRECTOR) -> Told:
+        """The card's orchestrator relieved by the Director (ADR 0042, D5): a new one is born of its type's orchestration as its board
+        gives it now (its agent's file as it is, not as the former one's was), under the same name; it is told whose place it takes, then
+        what waited for the former one, which is archived with `why`, and the journal says it in a line `relieved` (the Director's lever
+        to have a card at work adopt a new version of an agent: an intervention, not a line of life). Refused, and nothing born, when the
+        caller is not the Director, the card is archived, at an end or put aside, has no orchestrator its board still gives, or when the
+        orchestrator or one of its delegations is at work (the relief would archive a session whose run goes on, and wake the former
+        one when a delegation ends): the Director stops it first."""
+        self._director(caller, "relever l'orchestrateur d'une carte")
+        reason = why.strip()
+        if len(reason) > TEXT_MAX:
+            raise invalid("TEXT", f"une raison de relève : {TEXT_MAX} caractères au plus")
+        with self._lock:
+            c = self._live(key)
+            aside = c.id in self._store.paused([c.id])
+        if aside:
+            raise refused("PAUSED", f"carte {c.id} en pause : reprends la carte d'abord")
+        cycles = self._cycle_for(c.board) if c.board else None
+        if cycles and cycles.cards.outcome(c.state):
+            raise refused("FINISHED", f"carte {c.id} terminée : il n'y a plus d'orchestrateur à relever")
+        old = self._pass.orchestrator(c.id)
+        o = self._boards.rules(c.board).cards.orchestration(c.type) if c.board else None
+        if old is None or o is None:
+            where = (
+                "la carte n'a pas d'orchestrateur" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([orchestrator])"
+            )
+            raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : {where}")
+        owner = f"card:{c.id}"
+        below = [s for _, _, sessions in self._pass.delegations({owner: self._agents.owned(owner)})[owner] for s in sessions]
+        if (old.current is not None and (old.current.live or old.current.tree_active or old.current.tree_pending)) or any(
+            s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
+        ):  # a session of the orchestrator that waits for a place has no run to cut: the relief hands it over
+            raise refused("WORKING", f"carte {c.id} : son orchestrateur ou une de ses délégations travaille, arrête d'abord le run")
+        tell = self._pass.address(c, o, self._boards.workdir(c.board), d.relieving(c), self._pass.repositories_brief(c))
+        told = self._agents.relieve(old.key, tell, reason, caller)
+        new = self._pass.orchestrator(c.id)
+        with self._lock, self._store.transaction():
+            data = {"former": old.key, "new": new.key if new else ""}
+            self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "relieved", reason, data=data, state=c.state))
+        return told
+
     def recap(self, key: str, text: str, caller: Caller = DIRECTOR) -> RecapView:
         """The recap of a finished (or archived) card, written: `text`, then the figures Debussy computes (`card.recap`), kept in the
         media, which lives in the runtime and in no repository; a line `recap` of the journal says who and when, with its first line. Each
