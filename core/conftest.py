@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
@@ -240,9 +240,6 @@ class World:
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
         self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
-        self.terms_of = lambda owner, role: self.assignments.terms(
-            owner, role
-        )  # what the owner says at each launch, a test may say another
         self.sessions = Sessions(
             ledger,
             self.agent,
@@ -263,6 +260,9 @@ class World:
             works=lambda id: self.cards.works(id),
             clock=clock,
         )
+        self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
+            owner, role
+        )  # what an owner says at each launch
         self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>

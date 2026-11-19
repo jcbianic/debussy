@@ -95,7 +95,7 @@ class Agent:
         from this: the fingerprint is the one kept."""
         data = json.loads(text)
         names = {f.name for f in fields(cls)}
-        kept = {k: tuple(v) if isinstance(v, list) else v for k, v in data.items() if k in names and k != "persona"}
+        kept: dict[str, Any] = {k: tuple(v) if isinstance(v, list) else v for k, v in data.items() if k in names and k != "persona"}
         return cls(
             **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
         )
