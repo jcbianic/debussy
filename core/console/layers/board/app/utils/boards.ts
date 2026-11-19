@@ -4,6 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import { lasting, usd } from "../../../../app/utils/format.ts";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
+import type { TileWatch } from "../../../../app/utils/tile.ts";
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
 import type { PageCommands } from "~/utils/keys";
@@ -40,6 +41,16 @@ export function boardLimitedState(states: readonly BoardState[], id: string): Bo
 export function boardStateChip(l: BoardStateLine | undefined): string {
   if (!l) return "";
   return `${l.capacity ? `${l.placed.length}/${l.capacity}` : l.placed.length}${l.queue.length ? ` +${l.queue.length}` : ""}`;
+}
+
+/** A board's watch (`GET /boards/{id}/watch`, ADR 0046): its task masters, the cards each keeps (try n of N, since when), the cards stalled not told yet. */
+export type BoardWatch = Schemas["BoardWatch"];
+
+/** The watch's cards by number, each with its keeper and its round: what a card's tile needs for its badge. */
+export function boardWatchByCard(watch: BoardWatch | null | undefined): Record<number, TileWatch> {
+  const out: Record<number, TileWatch> = {};
+  for (const k of watch?.keepers ?? []) for (const c of k.cards) out[c.id] = { keeper: k.name, told_at: c.told_at, n: c.n, tries: c.tries };
+  return out;
 }
 
 /** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */

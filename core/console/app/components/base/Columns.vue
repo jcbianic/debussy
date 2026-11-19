@@ -5,12 +5,12 @@
 // offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. A card is
 // folded to a line when the page says so (`dense`, or one by one), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
 // `sessionTo` a session's, by its id.
-import type { CardColumn, PlacedCard } from "../../utils/tile";
+import type { CardColumn, PlacedCard, TileWatch } from "../../utils/tile";
 
 const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: PlacedCard["card"]) => string; sessionTo: (id: string) => string;
-  now?: number; dense?: boolean; folded?: Record<number, boolean>;
-}>(), { now: 0, dense: false, folded: () => ({}) });
+  now?: number; dense?: boolean; folded?: Record<number, boolean>; watched?: Record<number, TileWatch>;
+}>(), { now: 0, dense: false, folded: () => ({}), watched: () => ({}) });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean] }>();
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
 const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessionTo(p.activity.orchestrator) : "");
@@ -30,7 +30,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         </div>
         <slot v-if="s.start" name="start" />
         <BaseCardTile v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
-                      :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
+                      :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)" :watch="watched[p.card.id]"
                       @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
         <p v-if="!s.cards.length" class="columns__state-empty">—</p>
       </div>
@@ -40,7 +40,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
     <h2>Hors de leur chemin</h2>
     <p>Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.</p>
     <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || 'sans état'" stray :now="now" :busy="busy" :folded="isFolded(p)"
-                  :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
+                  :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)" :watch="watched[p.card.id]"
                   @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>
 </template>

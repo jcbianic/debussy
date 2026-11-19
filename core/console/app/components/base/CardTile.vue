@@ -5,18 +5,19 @@
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
 // orchestrator's (`orchestratorTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
-// emits a relaunch, a fold. A stray (at a state its board does not declare) shows its state, which no column names.
-import type { PlacedCard } from "../../utils/tile";
+// emits a relaunch, a fold. The badge's tooltip says who was told (`watch`, the task master's round, the page's read). A stray (at a state its board does not declare) shows its state, which no column names.
+import type { PlacedCard, TileWatch } from "../../utils/tile";
 
 const props = withDefaults(defineProps<{
-  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; orchestratorTo: string; stray?: boolean;
-}>(), { stray: false });
+  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; orchestratorTo: string; stray?: boolean; watch?: TileWatch | null;
+}>(), { stray: false, watch: null });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const look = computed(() => tileActivity(a.value.word));
 const label = computed(() => tileBand(a.value, props.state));
 const message = computed(() => tileMessage(props.placed, props.now));
+const stalledTip = computed(() => tileStalledTip(props.watch));
 </script>
 
 <template>
@@ -27,7 +28,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active }}</span>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
-        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
+        <span v-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">sans un mot</span>
         <span class="num">{{ tileCost(a) }}</span>
       </span>
       <button type="button" class="cardtile__fold" aria-expanded="false" :aria-label="`Déplier la carte ${card.id}`" @click="emit('fold', card.id)">
@@ -40,7 +41,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
         <span v-if="a.late" class="cardtile__late">en retard</span>
-        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
+        <span v-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">sans un mot</span>
         <span class="cardtile__since num">{{ tileSince(a, now) }}</span>
         <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="`Replier la carte ${card.id}`" @click="emit('fold', card.id)">
           <UIcon name="i-lucide-chevron-up" class="icon-m" />

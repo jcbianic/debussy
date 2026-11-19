@@ -80,7 +80,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son master.</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :columns="columns" :strays="strays" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+      <BaseColumns :columns="columns" :strays="strays" :watched="b.watchedByCard.value" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
                    :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @fold="fold">
         <template #limit="{ state }">
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
@@ -108,7 +108,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
-      <BoardRail :detail="data" />
+      <BoardRail :detail="data" :watch="b.watching.value" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide

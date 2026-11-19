@@ -231,6 +231,7 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-line__note { margin: 0; padding: 5px 10px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human-bg) 45%, transparent); color: var(--sk-ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
 .card-line__note::before { content: "« "; color: var(--sk-human); }
 .card-line__note::after { content: " »"; color: var(--sk-human); }
+.card-line[data-kind="watch"] .card-line__what p { color: var(--sk-ink2); }
 .card-line__state { justify-self: end; margin-top: 2px; }
 @container (width < 420px) {
   .card-line { grid-template-columns: 40px 22px minmax(0, 1fr); }

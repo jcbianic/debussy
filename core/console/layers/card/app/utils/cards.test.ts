@@ -14,6 +14,7 @@ test("a card is seen in its board, and among the cards when it has none", () => 
 test("a journal line says what happened", () => {
   assert.equal(cardLineText({ kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
   assert.equal(cardLineText({ kind: "state", text: "on-hold" }), "a passé la carte à on-hold");
+  assert.equal(cardLineText({ kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");   // the core's own line: no « a … »
   assert.equal(cardLineText({ kind: "state", text: "build", state_label: "Construction" }), "a passé la carte à Construction");
   assert.equal(cardLineText({ kind: "type", text: "analyse" }), "a changé le type de la carte : analyse");
   assert.equal(cardLineText({ kind: "renamed", text: "Un titre précis" }), "a renommé la carte : « Un titre précis »");
