@@ -33,6 +33,8 @@ from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 
+PROVISIONAL_MAX = 60  # a title derived from the brief is cut here, not at `TITLE_MAX`
+
 # what the core writes, by its verbs
 type EntryKind = Literal[
     "created",
@@ -304,7 +306,7 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
-def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
+def briefed(c: CardEntry, board: str, repositories: str = "", provisional: bool = False) -> str:
     """What a card's orchestrator is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `orchestration`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
     n = c.id
@@ -314,6 +316,7 @@ def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
             *(["", repositories] if repositories else []),
             "",
             f"## Ta carte : {n} « {c.title} »",
+            *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
             *_armed(c),
             "",
