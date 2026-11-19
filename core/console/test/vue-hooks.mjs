@@ -33,6 +33,7 @@ async function autoImports() {
     const runtime = await import(from);
     for (const name of names.split(", ")) if (name in runtime) values.set(name, from);
   }
+  values.set("useI18n", "vue-i18n");   // @nuxtjs/i18n's auto-import: the package itself (a composable gets it from test/nuxt.ts)
   const components = new Map();
   for (const [, name, path] of generated("components.d.ts").matchAll(/^export const (\w+): typeof import\("(\.\.\/(?:app|layers)\/[^"]+\.vue)"\)\['default'\]$/gm))
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);

@@ -11,9 +11,18 @@ export default defineNuxtConfig({
   // them over by the environment, never named here (ADR 0057, D10). None: the console is the one of Debussy alone.
   extends: (process.env.DEBUSSY_CONSOLE_LAYERS ?? "").split(delimiter).filter(Boolean),
   compatibilityDate: "2026-10-01",
-  modules: ["@nuxt/ui", "@nuxt/fonts", "@nuxt/eslint"],
+  modules: ["@nuxt/ui", "@nuxt/fonts", "@nuxt/eslint", "@nuxtjs/i18n"],
   // ESLint (eslint.config.mjs) thus knows the auto-imports and the layers; no formatting rule.
   eslint: { config: { stylistic: false } },
+  // The text of the console is in the catalogues of the layers (i18n/locales/{fr,en}.json, one per layer, each key under its layer's
+  // prefix): French is the reference. No language in the URLs; the plugin of the shell picks the language (ADR 0069), the module detects none.
+  i18n: {
+    strategy: "no_prefix",
+    detectBrowserLanguage: false,
+    defaultLocale: "fr",
+    locales: [{ code: "fr", language: "fr", name: "Français", file: "fr.json" }, { code: "en", language: "en", name: "English", file: "en.json" }],
+    experimental: { typedOptionsAndMessages: "default" },
+  },
   css: ["~/assets/css/main.css"],
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
   colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
@@ -41,6 +50,6 @@ export default defineNuxtConfig({
     ],
   },
   // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).
-  app: { head: { htmlAttrs: { lang: "fr" }, link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] } },
+  app: { head: { link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] } },
   devtools: { enabled: false },
 });

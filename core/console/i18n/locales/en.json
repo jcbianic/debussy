@@ -1,0 +1,8 @@
+{
+  "shell": {
+    "ask": {
+      "optional": "{n} optional | {n} optional",
+      "required": "{n} required | {n} required"
+    }
+  }
+}
