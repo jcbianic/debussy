@@ -1725,6 +1725,55 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
 });
 
+test("a question's wider context is folded, unfolds by a click or `c` on the card and on the artifact's page, and `c` is « Nouvelle carte » where there is none", async () => {
+  const card = async (title) => (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "livraison" }) })).json()).id;
+  const deposit = (id, file, text) => {
+    const path = join(tmp, file);
+    writeFileSync(path, text);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", path).status, 0);
+  };
+  const options = "options = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\n";
+  const id = await card("Des questions à contexte élargi");
+  deposit(id, "wide.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Le tri par défaut de la liste.'\nbackground = "# Détail\\n\\nLe **contexte** large."\n${options}[[questions]]\nid = 'nu'\ntext = 'Quel nom ?'\n${options}`);
+  const fold = page.locator("[data-test=card-context-tri] button");
+  const body = page.locator("[data-test=card-context-tri] .disclosure__body");
+  await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=questions`);
+  await page.locator("[data-test=card-question-tri]").waitFor();
+  assert.equal(await fold.getAttribute("aria-expanded"), "false");
+  assert.equal(await fold.getAttribute("aria-keyshortcuts"), "c");
+  assert.equal(await body.count(), 0);   // folded after a load
+  await fold.click();   // a click opens it at once
+  await page.locator("[data-test=card-context-tri] h4", { hasText: "Détail" }).waitFor();
+  await fold.click();
+  await body.waitFor({ state: "detached" });
+  await page.keyboard.press("c");   // the key unfolds, and folds at the second press
+  await body.waitFor();
+  const focused = await page.evaluate(() => document.activeElement?.tagName);
+  await page.keyboard.press("c");
+  await body.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), focused);   // the focus does not move
+  await page.click("[data-test=card-answer-note-tri]");   // in the note, the letter is typed
+  await page.keyboard.press("c");
+  assert.equal(await page.locator("[data-test=card-answer-note-tri]").inputValue(), "c");
+  assert.equal(await page.locator("[data-test=board-new-card-title]").count(), 0);
+  await page.click("[data-test=card-next]");   // the question with no wider context draws no fold
+  assert.equal(await page.locator("[data-test=card-question-nu] .disclosure").count(), 0);
+  // The artifact's page: `c` unfolds there, and creates no card.
+  await page.goto(`${BASE}/boards/livraison/cards/${id}/artifacts/questions/1`);
+  await page.locator("[data-test=card-context-tri]").waitFor();
+  await page.keyboard.press("c");
+  await body.waitFor();
+  assert.equal(await page.locator("[data-test=board-new-card-title]").count(), 0);
+  // A questionnaire with no wider context: `c` is « Nouvelle carte ».
+  const plain = await card("Des questions sans contexte élargi");
+  deposit(plain, "plain.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\n${options}`);
+  await page.goto(`${BASE}/boards/livraison/cards/${plain}?vue=questions`);
+  await page.locator("[data-test=card-question-tri]").waitFor();
+  await page.keyboard.press("c");
+  await page.locator("[data-test=board-new-card-title]").waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("a card whose orchestrator ran opens on its talk until it is read, when no verdict has anything to show", async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un message à lire", board: "livraison" }),

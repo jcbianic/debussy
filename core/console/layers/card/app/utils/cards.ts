@@ -396,19 +396,48 @@ export function cardDraftsRead(raw: string | null): CardDrafts {
   }
 }
 
-/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, and the page of the open tab's artifact (f). The page declares them in its meta and gives them their acts. */
+/** The command that unfolds, or folds, the wider contexts of the questionnaire's current deposit (`c`; card 61). The card's tab and the questionnaire's artifact page both declare it. */
+export const CARD_QUESTION_CONTEXT = { id: "card.question.context", label: "Contexte élargi : déplier, replier tout", icon: "i-lucide-chevrons-up-down", keys: ["c"] } as const;
+
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card and the wider contexts of its questionnaire (c). The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
   { id: "card.pause", label: "Mettre la carte en pause, ou la reprendre", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
+  CARD_QUESTION_CONTEXT,
 ] };
 
+/** The commands of a questionnaire's artifact page: the same `c`, which creates no card there. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT] };
+
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
- *  the open tab holds a version that has one (`open`), and `pause`, which puts the card aside or takes it back when it is not archived. */
-export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause,
+ *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
+ *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »). */
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context,
 });
+
+/** What a wider context is kept open by: the deposit and the question, so that two versions of one questionnaire never share a state. */
+export const cardContextKey = (deposit: { id: number }, question: { id: string }) => `${deposit.id}:${question.id}`;
+
+/** The keys of the questions of a deposit that have a wider context. */
+export const cardContextKeys = (deposit: { id: number; questions: readonly { id: string; background: string }[] }) =>
+  deposit.questions.filter((q) => q.background).map((q) => cardContextKey(deposit, q));
+
+/** The set once `c` is pressed: every one of `keys` unfolded when one of them is folded, else every one folded; the others stay as they were. */
+export function cardContextsToggled(open: ReadonlySet<string>, keys: readonly string[]): Set<string> {
+  const next = new Set(open);
+  const unfold = keys.some((k) => !open.has(k));
+  for (const k of keys) {
+    if (unfold) next.add(k); else next.delete(k);
+  }
+  return next;
+}
+
+/** The current deposit of a questionnaire: the last one of its last version (none: not a questionnaire, or nothing deposited). */
+export const cardContextDeposit = (shelf: Pick<CardShelf, "form" | "versions"> | undefined) =>
+  shelf?.form === "questionnaire" ? shelf.versions.at(-1)?.deposits.at(-1) : undefined;
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */
 export function cardFileName(path: string): { name: string; dir: string } {
