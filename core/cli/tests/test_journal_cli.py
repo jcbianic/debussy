@@ -68,3 +68,26 @@ def test_journal_refuses_what_does_not_exist_or_a_malformed_page(world, cli):
 
 def test_card_journal_is_gone(world, cli):
     assert cli("card", "journal", "--id", "1").exit_code == 2  # no such command
+
+
+def test_digest_prints_a_block_a_day_then_who_awaits_the_director_now(world, cli):
+    world.add_board("self", "draft", "done")
+    world.at = "2026-11-07T10:00:00Z"
+    cli("card", "create", "--title", "B", "--board", "self")
+    world.at = "2026-11-08T10:00:00Z"
+    cli("card", "state", "--id", "1", "--to", "done")
+    out = cli("journal", "--scope", "board:self", "--digest", "--days", "2").output
+    assert out.index("2026-11-08") < out.index("2026-11-07")
+    today, before = out.split("2026-11-07")[0], out.split("2026-11-07")[1]
+    assert "ont bougé : card:1" in today and "ont bougé : card:1" in before  # born at a state, then moved
+    assert "verts : -" in today and "renvoyés : -" in today and "attentes : 0" in today
+    assert "vous attend maintenant : -" in out
+    data = json.loads(cli("journal", "--scope", "card:1", "--digest", "--days", "1", "--json").output)
+    assert [x["day"] for x in data["days"]] == ["2026-11-08"] and data["days"][0]["moved"] == ["card:1"]
+
+
+def test_digest_refuses_what_does_not_exist_or_too_many_days(world, cli):
+    world.add_board("self", "draft")
+    assert cli("journal", "--scope", "card:9", "--digest").exit_code == 1
+    assert cli("journal", "--scope", "*", "--digest", "--days", "32").exit_code == 2
+    assert cli("journal", "--scope", "*", "--days", "3").exit_code == 2  # days belong to the digest

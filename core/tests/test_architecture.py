@@ -457,9 +457,9 @@ INTERFACE = {
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
     "journal": (
-        14,
-        7,
-    ),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
+        16,
+        8,
+    ),  # + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
         18,
         0,
@@ -651,7 +651,7 @@ def test_the_artifact_names_no_brick():
 OUTSIDE_THE_JOURNAL = re.compile(
     r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
 )
-JOURNAL_TESTS = ["test_journal_store.py", "test_journal_read.py"]
+JOURNAL_TESTS = ["test_journal_store.py", "test_journal_read.py", "test_journal_digest.py"]
 
 
 def journal_files() -> list[Path]:

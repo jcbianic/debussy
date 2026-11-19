@@ -36,3 +36,22 @@ def test_the_cards_journal_route_is_gone(client, world):
     client.post("/cards", json={"title": "Un", "board": "self"})
     assert client.get("/cards/journal", params={"card": "1"}).status_code == 404
     assert client.get("/cards/1").status_code == 200
+
+
+def test_a_digest_is_read_at_a_scope_over_some_days(client, world):
+    world.add_board("self", "todo", "done")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    world.cards.set_state("1", "done")
+    digest = client.get("/journal/digest", params={"scope": "board:self", "days": 2}).json()
+    assert [x["day"][:4] for x in digest["days"]] == ["2026", "2026"] and len(digest["days"][0]["hours"]) == 24
+    assert digest["days"][0]["moved"] == ["card:1"] and "card:1" in [o["owner"] for o in digest["owners"]]
+    assert digest["waiting_now"] == []
+    assert len(client.get("/journal/digest", params={"scope": "*"}).json()["days"]) == 7  # a week by default
+
+
+def test_a_digest_is_refused_on_a_bad_scope_or_days(client, world):
+    world.add_board("self", "todo")
+    assert client.get("/journal/digest").status_code == 422
+    assert client.get("/journal/digest", params={"scope": "card:9"}).status_code == 404
+    assert client.get("/journal/digest", params={"scope": "*", "days": 0}).status_code == 422
+    assert client.get("/journal/digest", params={"scope": "*", "days": 32}).status_code == 422
