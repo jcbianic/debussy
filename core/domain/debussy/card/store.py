@@ -169,17 +169,24 @@ SCHEMA_V16 = """
     DROP TABLE card_watch_told;
 """
 
+# The card a card was born of by a split (ADR 0069), fixed at birth and never changed; 0: none. No list of sub-cards is kept: they are
+# read by this column, in the order of their numbers.
+SCHEMA_V17 = """
+    ALTER TABLE cards ADD COLUMN parent INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX cards_parent ON cards(parent) WHERE parent != 0;
+"""
+
 # What this machine switched off, one row per board and what (card 56, ADR 0041 D5, ADR 0046 and 0040 amended): `what` is a routine
 # (`routine:<id>`), the guard's task masters (`watch`) or a state's stage master (`stage:<state>`, the archivist's among them); `since` the
 # instant it was switched off. The routines already off are copied; `card_routine_off` is left as it is, no longer read, a later migration
 # drops it.
-SCHEMA_V17 = """
+SCHEMA_V18 = """
     CREATE TABLE card_off (board TEXT NOT NULL, what TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, what));
     INSERT INTO card_off (board, what, since) SELECT board, 'routine:' || routine, since FROM card_routine_off;
 """
 
-# The table SCHEMA_V17 copied into `card_off`, dropped: nothing reads or writes it any more.
-SCHEMA_V18 = """
+# The table SCHEMA_V18 copied into `card_off`, dropped: nothing reads or writes it any more.
+SCHEMA_V19 = """
     DROP TABLE card_routine_off;
 """
 
@@ -232,8 +239,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -247,9 +254,14 @@ class CardStore:
                 c.type,
                 c.issue,
                 c.routine,
+                c.parent,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
+
+    def sub_cards(self, parent: int) -> list[int]:
+        """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
+        return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent=? ORDER BY id", (parent,))]
 
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
@@ -430,4 +442,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         type=r["type"],
         issue=r["issue"],
         routine=r["routine"],
+        parent=r["parent"],
     )

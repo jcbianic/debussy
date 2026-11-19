@@ -39,6 +39,7 @@ type EntryKind = Literal[
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
@@ -89,6 +90,7 @@ class CardEntry:
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
 
 @dataclass(frozen=True)
@@ -354,9 +356,11 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
-def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
+def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None) -> str:
     """What a card's orchestrator is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `orchestration`),
-    the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
+    the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
+    when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
+    with it is its agent's instructions, never here (ADR 0017, A12)."""
     n = c.id
     return "\n".join(
         [
@@ -366,10 +370,24 @@ def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
             f"## Ta carte : {n} « {c.title} »",
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
             *_armed(c),
+            *_mothered(mother),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
         ]
     )
+
+
+def _mothered(m: CardEntry | None) -> list[str]:
+    """The parent card of a sub-card, for its orchestrator: what she is and where to read her (what to do with it is the agent's)."""
+    if m is None:
+        return []
+    return [
+        "",
+        f"## Ta carte mère : {m.id} « {m.title} »",
+        "Ta carte est une sous-carte, née du découpage de cette carte mère.",
+        m.brief or "(pas de brief : le titre dit ce qui est demandé)",
+        f"Relis-la : `debussy card show --id {m.id}`.",
+    ]
 
 
 def _armed(c: CardEntry) -> list[str]:
@@ -611,3 +629,11 @@ def archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
     head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}."
     ask = " L'instance demande l'élagage de ses artefacts (`[archive] prune`)." if pruning else ""
     return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
+
+
+def split_counts(pieces: Iterable[tuple[str, str]]) -> tuple[int, int, int]:
+    """What a split's bar says (ADR 0069), from its sub-cards not archived, each as (its outcome, its activity word): how many are done
+    (at an end state, whatever its outcome: a closed card counts), how many in all, and how many wait for the Director (`asks` or
+    `awaits`). An archived sub-card is left out by the caller: it is out of the split's counts."""
+    seen = list(pieces)
+    return sum(1 for o, _ in seen if o), len(seen), sum(1 for _, w in seen if w in ("asks", "awaits"))

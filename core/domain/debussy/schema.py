@@ -114,8 +114,9 @@ MIGRATIONS: tuple[str, ...] = (
     journal.SCHEMA_V2,  # 65. a journal may be purged with its deleted owner, announced to the trigger by journal_purged
     LANES_DROPPED,  # 66. lanes, lane_journal, lane_cards dropped: the lanes are gone
     session.SCHEMA_V12,  # 67. messages.lead: how much of a body is the instructions its start put before the text
-    card.SCHEMA_V17,  # 68. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
-    card.SCHEMA_V18,  # 69. card_routine_off dropped: card_off holds what it held
+    card.SCHEMA_V17,  # 68. cards.parent: the card a card was born of by a split, fixed at birth (ADR 0069)
+    card.SCHEMA_V18,  # 69. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
+    card.SCHEMA_V19,  # 70. card_routine_off dropped: card_off holds what it held
 )
 
 
