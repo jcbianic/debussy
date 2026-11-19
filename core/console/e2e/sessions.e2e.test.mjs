@@ -998,7 +998,7 @@ test("the sessions a card owns are in its rail", async () => {
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
   await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
-  assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\s+En cours\s+self/);   // its state, what it is doing, its board
+  assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\t[^\t]+\tself/);   // its state, then what it is doing (any word: Table.test.ts says which), then its board
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.goto(`${BASE}/boards/self`);
