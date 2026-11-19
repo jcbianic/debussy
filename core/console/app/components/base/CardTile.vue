@@ -5,12 +5,15 @@
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
 // orchestrator's (`orchestratorTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
-// emits a relaunch, a fold. A stray (at a state its board does not declare) shows its state, which no column names.
+// emits a relaunch, a fold. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
+// that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0068) is a compact meta tile: no
+// activity of her own, her sub-cards' bar and what ended; the brick computes the counts.
 import type { PlacedCard } from "../../utils/tile";
+import type { CardSplit } from "../../utils/split";
 
 const props = withDefaults(defineProps<{
-  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; orchestratorTo: string; stray?: boolean;
-}>(), { stray: false });
+  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; orchestratorTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit;
+}>(), { stray: false, labelled: false, meta: undefined });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
@@ -20,7 +23,22 @@ const message = computed(() => tileMessage(props.placed, props.now));
 </script>
 
 <template>
-  <article class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
+  <article v-if="meta" class="cardtile" data-activity="meta" data-meta data-test="board-card">
+    <div class="cardtile__band" data-test="board-card-band">
+      <UIcon name="i-lucide-git-fork" class="icon-s" />
+      <b>Carte mère · {{ meta.total }} {{ meta.total > 1 ? "sous-cartes" : "sous-carte" }}</b>
+    </div>
+    <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
+    <p class="cardtile__meta">
+      <BaseSplitBar :cards="meta.cards" />
+      <span class="num" data-test="split-count">{{ meta.done }} {{ meta.done > 1 ? "terminées" : "terminée" }} sur {{ meta.total }}</span>
+      <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ meta.waiting }} {{ meta.waiting > 1 ? "vous attendent" : "vous attend" }}</span>
+    </p>
+    <div class="cardtile__foot">
+      <NuxtLink :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
+    </div>
+  </article>
+  <article v-else class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
@@ -54,7 +72,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
       </p>
       <p class="cardtile__skeleton" data-test="board-card-skeleton">
         <span class="num">n° {{ card.id }}</span>
-        <span v-if="stray" class="num" data-test="board-card-state">{{ state }}</span>
+        <span v-if="stray || labelled" class="num" data-test="board-card-state">{{ state }}</span>
         <span class="num" title="Temps de la carte"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ tileTime(placed, now) }}</span>
         <span class="num" title="Coût de ses sessions, sous-sessions comprises"><UIcon name="i-lucide-coins" class="icon-s" />{{ tileCost(a) }}</span>
         <span class="num" title="Ses sessions au travail"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>

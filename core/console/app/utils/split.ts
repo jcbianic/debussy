@@ -5,6 +5,8 @@ import type { Schemas } from "~/utils/gateway.gen";
 /** A card cut into sub-cards, as a board's page reads it: the parent card, her sub-cards in order, the counts and the columns it spans. */
 export type CardSplit = Schemas["CardSplit"];
 type SubCard = CardSplit["cards"][number];
+/** The sub-cards of one split that a column shows together, and her parent card when she stands there too (first among its cards). */
+export type SplitGroup = Schemas["SplitGroup"];
 
 /** A split placed above the columns: its `row`, the position (in the board's order) of its first and last column, and its colour,
  * the first of the palette (`--sk-family`) on even rows and the second (`--sk-family-2`) on odd ones. */

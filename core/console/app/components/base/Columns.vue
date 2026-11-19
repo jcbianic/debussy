@@ -5,7 +5,9 @@
 // offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. A card is
 // folded to a line when the page says so (`dense`, or one by one), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
 // `sessionTo` a session's, by its id. The splits of the board (ADR 0068) are bands above the columns (BaseSplitBand), each from its first
-// to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`.
+// to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`. In a column,
+// the sub-cards of a split stand together in a halo above the column's own cards (`CardColumn.groups`, BaseSplitGroup), the parent card
+// first in a meta tile when she is there, else her ghost; a state whose sub-cards are in a halo (`grouped`) points up to it. Nothing folds.
 import type { CardColumn, PlacedCard } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 
@@ -18,8 +20,12 @@ const bands = computed(() => {
   // Open below: no band lower than it spans one of its columns.
   return rows.map((r) => ({ ...r, open: !rows.some((o) => o.row > r.row && o.from <= r.to && o.to >= r.from) }));
 });
+const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
+const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean] }>();
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
+/** Whether the state of a halo's card is folded by its board by default, and the state's name when the column has several. */
+const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
 const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessionTo(p.activity.orchestrator) : "");
 </script>
 
@@ -32,6 +38,13 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         <b>{{ col.label }}</b>
         <span class="columns__head-end"><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><span class="num">{{ col.count }}</span></span>
       </header>
+      <BaseSplitGroup v-for="g in col.groups" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">
+        <template #default="{ placed: p }">
+          <BaseCardTile :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
+                        :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
+                        @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))" />
+        </template>
+      </BaseSplitGroup>
       <div v-for="s in col.states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
         <div v-if="col.states.length > 1 || s.label !== col.label" class="columns__state-head">
           <span>{{ s.label }}</span><small v-if="s.start">naissance</small>
@@ -41,7 +54,8 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         <BaseCardTile v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
                       @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
-        <p v-if="!s.cards.length" class="columns__state-empty">—</p>
+        <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ s.grouped }} plus haut, avec {{ s.grouped > 1 ? "leur mère" : "sa mère" }}</p>
+        <p v-else-if="!s.cards.length && !s.grouped" class="columns__state-empty">—</p>
       </div>
     </section>
   </div>
