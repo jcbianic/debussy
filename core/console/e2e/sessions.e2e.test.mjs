@@ -3236,7 +3236,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   // air.toml was written by the test above; instance-master's file says nothing about conversing: it does all the same
   await page.goto(`${BASE}/organisation?view=departments`);
   await hydrated();
-  const row = (id) => page.locator("[data-test=org-node]", { has: page.locator(`a[href='/organisation/${id}']`) });
+  const row = (id) => page.locator("[data-test=org-agent]", { has: page.locator(`a[href='/organisation/${id}']`) });
   await row("air").waitFor();
   const demo = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `card-23-${name}.png`) });   // for a demo, not a check
   await demo("organisation-arbre");

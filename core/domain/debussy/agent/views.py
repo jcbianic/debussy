@@ -311,18 +311,11 @@ class PostBox(View):
         return list(found.values())
 
 
-class Placed(View):
-    """An agent in a tree of the line of the agents: its id and its depth, 0 at the head of a line."""
-
-    id: str
-    depth: int
-
-
 class DepartmentView(View):
-    """A department and its agents, a tree of its own line: an agent whose chief is in another department heads it."""
+    """A department and its agents' ids, by shown name then by id."""
 
     department: str  # empty: the agents that bear none
-    agents: list[Placed]
+    agents: list[str]
 
 
 class AgentListing(View):
