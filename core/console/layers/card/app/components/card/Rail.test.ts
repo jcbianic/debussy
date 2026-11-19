@@ -80,7 +80,7 @@ test("the kinds the Director may write are offered, and a line is written from t
   assert.deepEqual(emitted.write, [[]]);
   await set({ detail: { ...detail(null, "flux"), writable: [kinds[0]!] } });
   assert.equal(find("[data-test=card-line-kind]"), null); // one kind: no choice, its label on the button
-  assert.match(find(".card-line, [data-test=card-line]")!.closest("form")!.textContent!, /Écrire : Réponse/);
+  assert.equal(find(".card-line, [data-test=card-line]")!.closest("form")!.querySelector("button[type=submit]")!.getAttribute("aria-label"), "Écrire : Réponse");
 });
 
 test("on a board, the rail says the card's type and where it stands, and offers the types its board admits", async () => {
