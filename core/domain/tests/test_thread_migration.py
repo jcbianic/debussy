@@ -31,7 +31,7 @@ def test_a_ledger_from_before_gets_each_assignment_the_thread_its_name_said(tmp_
             (i, name, kind, ref),
         )
     old.db.close()
-    new = open_ledger(tmp_path / "old.sqlite")
+    new = open_ledger(tmp_path / "old.sqlite", migrate=True)
     got = [r[0] for r in new.db.execute("SELECT thread FROM assignments ORDER BY id")]
     assert got == [thread for *_, thread in CASES]
 
