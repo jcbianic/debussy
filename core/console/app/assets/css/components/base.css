@@ -309,10 +309,9 @@
 .cardtile__band > .iconify { flex: none; }
 .cardtile__since { margin-left: auto; font-size: 11.5px; white-space: nowrap; opacity: .85; }
 .cardtile__late { padding: 1px 6px; border-radius: var(--sk-round); background: var(--sk-human-on); color: var(--sk-human); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.cardtile__stalled, .cardtile__keeper { padding: 0 6px; border: 1px solid currentColor; border-radius: var(--sk-round); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.cardtile__stalled { color: var(--sk-warn); }
-/* The keeper names an agent: longer than the tile's band lets it be, it takes a line of its own below the band's others and is cut there
-   (its title says all), never drawn past the tile, where it could not be clicked. */
+.cardtile__stalled { padding: 0 6px; border: 1px solid currentColor; border-radius: var(--sk-round); color: var(--sk-warn); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+/* The keeper of a stalled card names an assignment: longer than the tile's band lets it be, it takes a line of its own below the band's others and is cut there
+   (its title says all), never drawn past the tile, where it could not be clicked. A handed card's keeper is no badge: a link in its message, a flag once folded. */
 .cardtile__keeper { min-width: 0; max-width: 100%; overflow: hidden; background: none; cursor: pointer; text-overflow: ellipsis; }
 .cardtile__band:has(.cardtile__keeper) { flex-wrap: wrap; }
 .cardtile__band .cardtile__keeper { order: 1; }
@@ -323,6 +322,8 @@
 .cardtile[data-activity="failed"] .cardtile__band { border-bottom-color: transparent; background: var(--sk-bad-solid); color: var(--sk-bad-on); }
 .cardtile[data-activity="running"] { box-shadow: 0 0 0 1px var(--sk-ok); }
 .cardtile[data-activity="running"] .cardtile__band { border-bottom-color: color-mix(in oklab, var(--sk-ok) 35%, transparent); background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); }
+.cardtile[data-activity="handed"] .cardtile__band { border-bottom-color: color-mix(in oklab, var(--sk-accent) 30%, transparent); background: color-mix(in oklab, var(--sk-accent) 10%, transparent); color: var(--sk-accent); }
+.cardtile[data-activity="handed"] .cardtile__signals .iconify { color: var(--sk-accent); }
 .cardtile[data-activity="queued"] .cardtile__band, .cardtile[data-activity="unstarted"] .cardtile__band, .cardtile[data-activity="paused"] .cardtile__band { border-bottom: 1px dashed var(--sk-line2); }
 .cardtile[data-activity="idle"], .cardtile[data-activity="paused"] { opacity: .86; }
 .cardtile[data-activity="idle"] .cardtile__band { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 7%, transparent) 6px 12px); }
@@ -338,6 +339,9 @@
 .cardtile__message:is([data-kind="asks"], [data-kind="awaits"]) { border-left-color: var(--sk-human); background: color-mix(in oklab, var(--sk-human) 14%, transparent); font-weight: 600; }
 .cardtile__message[data-kind="failed"] { border-left-color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 11%, transparent); }
 .cardtile__message[data-kind="progress"] { border-left-color: var(--sk-ok); background: color-mix(in oklab, var(--sk-ok) 9%, transparent); }
+.cardtile__message[data-kind="kept"] { border-left-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 8%, transparent); color: var(--sk-ink2); }
+button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+.cardtile__message[data-kind="kept"] .cardtile__link { color: var(--sk-accent); }
 .cardtile__message[data-kind="stale"], .cardtile__message[data-kind="quiet"] { border-left-style: dashed; color: var(--sk-ink2); }
 .cardtile__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 11px; }
 .cardtile__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }

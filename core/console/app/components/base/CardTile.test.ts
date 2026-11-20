@@ -197,22 +197,28 @@ test("a card stalled and told says who keeps it, a button that emits the card an
   assert.equal(calm.find("[data-test=board-card-keeper]") === null, true);
 });
 
-test("a card handed to its stage steward offers its keeper without the alert colour; a card with no keeper offers none", async () => {
+test("a card handed to its stage steward offers its panel in its message, or as a flag once folded, never in the band; a card with no keeper offers none", async () => {
   const handed = placed({ word: "handed", kept_by: "stage-self-landing", waits_for: "stage" });
-  for (const folded of [false, true]) {
-    const { find, emitted } = await mount(CardTile, props(handed, { folded }));
-    const keeper = find("[data-test=board-card-keeper]") as HTMLButtonElement;
-    assert.equal(keeper.tagName, "BUTTON");
-    assert.equal(keeper.classList.contains("cardtile__stalled"), false);
-    assert.match(keeper.getAttribute("title")!, /^Prise en charge par stage-self-landing : ouvrir son panneau\.$/);
-    assert.equal(find("[data-test=board-card-stalled]"), null);
-    keeper.click();
-    assert.deepEqual(emitted.keeper, [[12, "stage-self-landing"]]);
-  }
-  const alone = await mount(CardTile, props(placed({ word: "handed" })));
-  assert.equal(alone.find("[data-test=board-card-keeper]"), null);
+  const open = await mount(CardTile, props(handed));
+  const link = open.find("[data-test=board-card-keeper]") as HTMLButtonElement;
+  assert.equal(link.tagName, "BUTTON");
+  assert.equal(link.closest("[data-test=board-card-message]") !== null, true);
+  assert.equal(link.closest("[data-test=board-card-band]"), null);
+  assert.equal(text(link), "ouvrir sa veille");
+  assert.equal(link.getAttribute("title"), "Ouvrir le panneau de son stage steward.");
+  assert.equal(text(open.find("[data-test=board-card-band]")!.querySelector("b")), "En charge");
+  assert.equal(open.find("[data-test=board-card-stalled]"), null);
+  link.click();
+  assert.deepEqual(open.emitted.keeper, [[12, "stage-self-landing"]]);
+  const folded = await mount(CardTile, props(handed, { folded: true }));
+  const flag = folded.find("[data-test=board-card-keeper]") as HTMLButtonElement;
+  assert.equal(flag.getAttribute("aria-label"), "Ouvrir la veille de la carte 12");
+  assert.equal(flag.textContent!.trim(), "");   // a flag, no identifier
+  flag.click();
+  assert.deepEqual(folded.emitted.keeper, [[12, "stage-self-landing"]]);
+  for (const folded of [false, true]) assert.equal((await mount(CardTile, props(placed({ word: "handed" }), { folded }))).find("[data-test=board-card-keeper]"), null);
   const stopped = await mount(CardTile, props(placed({ word: "idle", stalled: true, kept_by: "task-self-1" })));
-  assert.equal(stopped.find("[data-test=board-card-keeper]")!.classList.contains("cardtile__stalled"), true);
+  assert.equal(stopped.find("[data-test=board-card-band] [data-test=board-card-keeper]")!.classList.contains("cardtile__stalled"), true);
   assert.match(stopped.find("[data-test=board-card-keeper]")!.getAttribute("title")!, /^Arrêtée, dite à task-self-1/);
 });
 
