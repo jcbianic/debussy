@@ -1,4 +1,4 @@
-"""The Director's conversation with a recruit of a board (card 42, ADR 0075): `Boards.talk`, an assignment of the recruit owned by the
+"""The Director's conversation with a recruit of a board (card 42, ADR 0076): `Boards.talk`, an assignment of the recruit owned by the
 board, named `talk-<board>-<agent>`, working where the board's cards do, read-only (declared), told who it speaks to and where the board
 is, never the data of a card nor the brief of its post. A relief is not a conversation: the board's counts and its pass ignore it."""
 
@@ -13,7 +13,7 @@ from debussy.kernel.errors import DomainError
 TEAM = (
     '[board]\nname = "Deux"\ndescription = "Le board des tests."\nrecruits = ["dev"]\n'
     '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
-    '[[types]]\nid = "carte"\norchestrator = { agents = "lead", brief = """BRIEF-DU-POSTE""" }\n'
+    '[[types]]\nid = "carte"\nhandler = { agents = "lead", brief = """BRIEF-DU-POSTE""" }\n'
 )
 
 
@@ -90,14 +90,14 @@ def test_the_brief_says_whom_it_speaks_to_the_board_and_where_it_is_and_copies_n
 
 
 def test_a_conversation_is_no_relief_it_changes_neither_the_counts_nor_the_pass(board):
-    master = board.boards.tell("b", "Bonjour.")
+    steward = board.boards.tell("b", "Bonjour.")
     before = [(r.agent, r.reliefs, r.working) for r in board.boards.recruits("b")]
     board.boards.talk("b", "dev", "Bonjour", DIRECTOR)
     assert [(r.agent, r.reliefs, r.working) for r in board.boards.recruits("b")] == before
     assert board.boards.sync().relieved == []
     detail = board.boards.get("b")
-    assert [c.name for c in detail.conversations] == ["master-b"]  # the master's: nothing of the talk
-    assert {s.id for s in detail.sessions} == {master.session}
+    assert [c.name for c in detail.conversations] == ["steward-b"]  # the steward's: nothing of the talk
+    assert {s.id for s in detail.sessions} == {steward.session}
 
 
 def test_a_conversation_does_not_collide_with_the_directors_own_with_the_agent(board):

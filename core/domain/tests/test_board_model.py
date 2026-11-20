@@ -712,7 +712,7 @@ BRIEF_BEFORE_ADR_0056 = (
     "- `done` done (une carte y a fini, réussie) ; depuis todo\n\n"
     "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :\n"
     "- `t` Type : todo → done\n\n"
-    "L'équipe du board : `board-master`.\n\n"
+    "L'équipe du board : `board-steward`.\n\n"
     "Le board lui-même et son journal : `debussy board show --id b`."
 )
 

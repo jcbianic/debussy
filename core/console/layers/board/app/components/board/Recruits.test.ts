@@ -6,10 +6,10 @@ import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
 const recruit = (agent: string, o: Partial<{ working: boolean; awaits: boolean; posts: string[]; department: string; missions: number; reliefs: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0, ...o });
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Steward"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
-  const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], working: true })];
+  const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Steward todo", "Stage Steward done"], working: true })];
   const { find, findAll } = await mount(Recruits, { recruits, head: "ravel" });
   const rows = findAll("[data-test=board-recruit]");
   assert.equal(rows.length, 2);
@@ -82,7 +82,7 @@ test("every recruit leads to its page by its face and asks for its panel by « C
 });
 
 test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover; each has « Converser »", async () => {
-  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { working: true, posts: ["Stage Master todo"] }), recruit("lucie")], more: [recruit("faure"), recruit("debussy")] });
+  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { working: true, posts: ["Stage Steward todo"] }), recruit("lucie")], more: [recruit("faure"), recruit("debussy")] });
   const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-item] > [data-test=board-recruit-pill]");
   assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
   assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Voir SATIE : sa page", "Voir LUCIE : sa page"]);
@@ -160,12 +160,12 @@ test("each line's ⋯ menu offers its page and a dismissal that asks to be confi
 });
 
 test("a holder cannot be dismissed: the button is greyed and the reason is in the menu", async () => {
-  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("ravel", { posts: ["Board Master"] })], head: "ravel" });
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("ravel", { posts: ["Board Steward"] })], head: "ravel" });
   (findAll("[data-test=board-recruit-more]")[0] as HTMLElement).click();
   await nextTick();
   const dismiss = find("[data-test=board-recruit-dismiss]") as HTMLButtonElement;
   assert.equal(dismiss.disabled, true);
-  assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient le poste Board Master : il se libère depuis la page Configurer/);
+  assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient le poste Board Steward : il se libère depuis la page Configurer/);
   dismiss.click();
   assert.equal(emitted.dismiss, undefined);
 });

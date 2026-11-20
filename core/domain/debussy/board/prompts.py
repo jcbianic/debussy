@@ -119,7 +119,7 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
 
 
 def talk(id: str, d: Definition, workdir: str) -> str:
-    """What a recruit is told first when the Director talks to it about a board, after its own brief (card 42, ADR 0075): whom it speaks
+    """What a recruit is told first when the Director talks to it about a board, after its own brief (card 42, ADR 0076): whom it speaks
     to, the board (its name, a line of its description), where its clone is, and where to read the rest.
     Data and pointers: what the recruit may read and what it leaves alone is its agent's instructions (ADR 0017, A12); no card, no post's brief."""
     about = d.description.strip().splitlines()[0] if d.description.strip() else ""

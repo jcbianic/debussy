@@ -16,7 +16,7 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const telling = useAct();
 
   // The agent's page lists every conversation, with its place; the panel holds the Director's own (ADR 0050), the only ones a message by name reaches here.
-  const conversations = computed(() => (about === "master" ? detail.value?.discussions : detail.value?.conversations.filter((c) => c.owner === "director")) ?? []);
+  const conversations = computed(() => (about === "steward" ? detail.value?.discussions : detail.value?.conversations.filter((c) => c.owner === "director")) ?? []);
   const byDefault = computed(() => (about === "master" ? detail.value?.discussion : detail.value?.conversation) ?? null);
   const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : byDefault.value?.current ?? null));
   /** The name of the conversation shown ("": a new one, or none yet). */
