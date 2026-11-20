@@ -9,8 +9,6 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   list: (query: Record<string, string | number> = {}) => gateway<AssignmentListing>("/api/assignments", { query }),
   /** Every agent declared (the core's, the instance's), each with its assignments: files are read, so it is read once, never polled. */
   agents: () => gateway<AgentListing>("/api/agents"),
-  /** The boards defined, for their names: where an agent's conversations are held. */
-  boards: () => gateway<Schemas["BoardListing"]>("/api/boards", { query: { limit: 200 } }),
   /** One agent, its assignments and its versions: its file is read, so it is read once, never polled. */
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
   /** What a session of the agent costs over a window (`since`, `until`: days; none: its last 30 days): on demand, when its window changes. */

@@ -89,6 +89,16 @@ def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_t
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
 
 
+def test_the_names_of_the_boards_reach_the_agent_brick_to_say_where_a_conversation_is_held(tmp_path):
+    d = _instance(tmp_path, "")
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "dev.toml").write_text('instructions = "Tu codes."\n')
+    at = Birth(role="dev", owner="board:a", title="Dev · a")
+    d.assignments.converse("dev", "bonjour", DIRECTOR, at=at)
+    d.assignments.converse("dev", "ailleurs", DIRECTOR, at=at.model_copy(update={"owner": "board:gone"}))
+    assert d.assignments.agent("dev").places == {"board:a": "a"}  # a board that is no more is left out: the page keeps the owner's key
+
+
 def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
     sessions = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})).sessions
     t = sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))

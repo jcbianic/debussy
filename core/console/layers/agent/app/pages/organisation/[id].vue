@@ -5,7 +5,7 @@
 // delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
 // file now, and the learnings themselves), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
-// it. « Converser » opens the Director's conversations with it outside any board in a panel (ADR 0050); all its conversations, those of its boards too, are listed with their place (« Conversations »); « Discuter » opens, for any agent, his discussions about it with the instance's master. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
+// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »); « Discuter » opens, for any agent, his discussions about it with the instance's master. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, COST_WINDOWS, costWindow, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 definePageMeta({ crumbs: [{ label: "Organisation", to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
@@ -20,7 +20,6 @@ const { ready, data, error, refresh } = useAgent(id);
 const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
 const decision = useAgentDecision(id, refresh);
 const talk = useAgentConversation(data, refresh);
-const places = useAgentPlaces();
 const discuss = useAgentConversation(data, refresh, "master");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const source = ref("");
@@ -54,7 +53,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <BaseNotice v-if="data.agent.error" tone="bad" icon="i-lucide-file-warning">{{ data.agent.error }}</BaseNotice>
     <template v-if="tab === 'assignments'">
       <BaseFold v-if="data.conversations.length" title="Conversations" icon="i-lucide-message-square" :count="data.conversations.length" data-test="agent-conversations">
-        <AgentConversations :conversations="data.conversations" :boards="places" />
+        <AgentConversations :conversations="data.conversations" :places="data.places" />
       </BaseFold>
       <AgentTable v-if="data.assignments.length" :assignments="data.assignments" version />
       <BaseEmpty v-else>Aucune affectation ne l'a encore joué.</BaseEmpty>

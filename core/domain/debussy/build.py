@@ -143,6 +143,7 @@ def build(settings: Settings | None = None) -> Debussy:
         works=lambda id: cards.works(id),
         denied=card.DENIED,
         reads=git.READS,
+        places=lambda owners: {k: b.name for b in boards.list().boards if (k := f"board:{b.id}") in owners},
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
         ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id)

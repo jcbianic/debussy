@@ -137,3 +137,6 @@ def test_the_agents_page_lists_all_its_conversations_each_with_its_place_and_con
     assert sorted((c.name, c.owner) for c in detail.conversations) == [("talk-b-dev", "board:b"), ("talk-dev", "director")]
     assert detail.conversation is not None and detail.conversation.name == "talk-dev"  # « Converser » stays the ADR 0050's
     assert board.assignments.agent("lead").conversation.name == "talk-lead"
+    assert detail.places == {
+        "board:b": "Deux"
+    }  # what the owner of a conversation is called, from the brick above that names it; the Director's is no place

@@ -580,6 +580,9 @@ class AgentDetail(View):
     # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0068)
     conversations: list[AssignmentView] = []
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
+    places: dict[
+        str, str
+    ] = {}  # what the owners of the conversations held elsewhere than the instance are called, by owner (an unknown one is left out)
     discussions: list[AssignmentView] = []  # the Director's threads with the instance's master about it, newest first
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none

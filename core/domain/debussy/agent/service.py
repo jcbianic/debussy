@@ -132,17 +132,20 @@ class Assignments:
         relief: Relief | None = None,
         denied: Sequence[str] = (),
         reads: Sequence[str] = (),
+        places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
         skills: Library | None = None,
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
-        holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
+        holds that a brick above can compare (ADR 0042, D9), as it says it; `places`: what the owners of a conversation held elsewhere are called (an owner's key
+        to its name, none for one it does not know), by the brick above that names them; `relief`: the instance's thresholds (none: the default one's)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._relief = posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
+        self._places = places
         self._isolated = (
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
@@ -494,6 +497,7 @@ class Assignments:
         shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in (*mine_, *elsewhere)}
         talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
         every = [shown[a.entry.id] for a in held if a.entry.id in shown]  # the page lists them all, newest first, each at its owner
+        places = dict(self._places([k for k in {c.owner for c in every} if k != "director"])) if elsewhere else {}
         about = self._discussions(id, names)
         return AgentDetail(
             agent=known.view(id, held),
@@ -507,6 +511,7 @@ class Assignments:
             comparisons=self.compared(id).posts,
             learnings=learnings,
             conversations=every,
+            places=places,
             conversation=live(talks),
             discussions=about,
             discussion=live(about),

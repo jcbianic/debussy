@@ -107,9 +107,8 @@ test("the bars of the costs: a range each, with its sessions, and a day each, wi
   assert.deepEqual(costDays(c), [{ key: "2026-11-09", label: "2026-11-09", value: 2, text: "$2.00 · 2 session(s)" }]);
 });
 
-test("a conversation's place is « instance » for the Director's own, its board's name for a board's, the id when the name is unknown", () => {
+test("a conversation's place is « instance » for the Director's own, the name the brick gives its owner for another, the owner's key when none", () => {
   assert.equal(agentPlace("director", {}), "instance");
-  assert.equal(agentPlace("board:b", { b: "Deux" }), "Deux");
-  assert.equal(agentPlace("board:c", { b: "Deux" }), "c");
-  assert.equal(agentPlace("assignment:7", {}), "assignment:7");
+  assert.equal(agentPlace("site:b", { "site:b": "Deux" }), "Deux");
+  assert.equal(agentPlace("site:c", { "site:b": "Deux" }), "site:c");
 });

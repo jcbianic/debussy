@@ -160,8 +160,8 @@ test("a new discussion is begun with `new`, and its born name is then the one sh
   await unmount();
 });
 
-test("the panel holds the Director's own conversations only: a message by name reaches none of a board's, which the page lists apart", async () => {
-  const detail = agent([talk("talk-b-air", "s9", false, "board:b"), talk("talk-air", "s1")]);
+test("the panel holds the Director's own conversations only: a message by name reaches none of those held elsewhere, which the page lists apart", async () => {
+  const detail = agent([talk("talk-b-air", "s9", false, "site:b"), talk("talk-air", "s1")]);
   const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop));
   assert.deepEqual(result.conversations.value.map((c) => c.name), ["talk-air"]);
   await unmount();
