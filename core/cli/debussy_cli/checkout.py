@@ -18,7 +18,9 @@
                      Debussy's own in a checkout of Debussy: ruff (lint, format), lint-imports, mypy, pytest with its coverage floor, then the
                      console's lint, tests, types and its end-to-end run. A light step runs here; a heavy one is a job of the queue
                      (`debussy run`), one per step, waited for here, in line when this runs under a job. `--list` says what would run and runs
-                     nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`).
+                     nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`). When every step
+                     passed in the session of a card, its tree is measured: one line `measured` in the card's journal, which this prints;
+                     a measure that cannot be taken is said on stderr, and the tests still pass (ADR 0070).
 
 `apply` prints what it runs as it runs, `test` too; a failure exits 1. `update_steps`, `steps_for` and `default_steps` are pure: they say what runs."""
 
@@ -233,6 +235,8 @@ def run_tests(
             typer.echo(f"TEST: {failed}", err=True)
             raise typer.Exit(1)
     typer.echo(f"all {len(steps)} steps passed")
+    assert root is not None  # the steps came from it
+    _measure(d, who, root)
 
 
 def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
@@ -241,6 +245,19 @@ def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
         return str(d.cards.home(session).board)
     except DomainError:
         return ""
+
+
+def _measure(d, who, root: Path) -> None:  # type: ignore[no-untyped-def]
+    """Once every step passed in a card's session, the card's tree is measured (ADR 0070): a line of its journal, which this prints. A
+    caller who is no session of a card measures nothing. A measure that cannot be taken is said on stderr and never fails the tests."""
+    if who.kind != "session":
+        return
+    try:
+        card = d.cards.home(who.ref).card
+        if card:
+            typer.echo(d.cards.measure(str(card), root, who).text)
+    except DomainError as e:
+        typer.echo(f"TEST: the tree was not measured: {e.why}", err=True)
 
 
 def _line(s: Site, x: Step) -> str:

@@ -5,6 +5,8 @@ import subprocess
 
 import pytest
 
+from debussy.card import NewCard
+from debussy.journal import Journal
 from debussy.session import Start, Tell
 from debussy_cli import checkout, stack, wiring
 
@@ -209,3 +211,91 @@ def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world
     out = " ".join(cli("test", "--help").output.split())
     assert "board's" in out and "heavy" in out and "--list" in out and "--detach" in out and "debussy run wait --id N" in out
     assert "debussy run -- <command>" in out  # what is heavy and no step of the board goes through the line as well
+
+
+# --- the measure taken once every step passed in a card's session (ADR 0070)
+
+WORK = """
+[board]
+name = "Travail"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+
+[[states]]
+id = "build"
+
+[[test]]
+id = "lint"
+run = "uv run ruff check"
+cwd = "core"
+
+[[test]]
+id = "pytest"
+run = "uv run pytest --cov"
+cwd = "core"
+heavy = true
+"""
+
+
+@pytest.fixture
+def work(world):
+    """A card on a board that declares test steps, and the environment of its orchestrator's session."""
+    world.define("work", WORK)
+    world.cards.create(NewCard(title="Une", board="work"))
+    return {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+
+
+def measures(world):
+    return [e for e in Journal(world.ledger).of("card:1") if e.kind == "measured"]
+
+
+def committed(repo):
+    """The repository of `repo` with one commit holding a 2-line source file."""
+    (repo / "a.py").write_text("1\n2\n")
+    for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def test_when_every_step_passed_in_a_cards_session_its_tree_is_measured_once_and_said(world, cli, terminal, work, repo):
+    committed(repo)
+    r = cli("test", env=work)
+    [line] = measures(world)
+    assert r.exit_code == 0 and "all 2 steps passed" in r.output and line.text in r.output and line.text.startswith("mesure ")
+    assert line.actor.ref == work["DEBUSSY_SESSION_ID"]
+
+
+def test_a_step_that_fails_leaves_the_card_unmeasured(world, cli, terminal, work, repo):
+    committed(repo)
+    terminal.fail = "lint"
+    assert cli("test", env=work).exit_code == 1 and measures(world) == []
+
+
+def test_the_director_and_a_session_of_no_card_measure_nothing_and_the_tests_still_pass(world, cli, terminal, alpha, work, repo):
+    committed(repo)
+    assert cli("test", "--board", "work").exit_code == 0  # the Director's
+    assert cli("test", env={"DEBUSSY_SESSION_ID": alpha}).exit_code == 0  # a board master's: no card
+    assert measures(world) == []
+
+
+def test_listing_the_steps_or_detaching_the_suite_measures_nothing(world, cli, terminal, work, repo):
+    committed(repo)
+    world.executor.stay = True
+    assert cli("test", "--list", env=work).exit_code == 0 and cli("test", "--detach", env=work).exit_code == 0
+    assert measures(world) == []
+
+
+def test_a_job_that_runs_the_suite_measures_the_card_of_its_session(world, cli, terminal, work, repo):
+    committed(repo)
+    assert cli("test", env={**work, "DEBUSSY_JOB_ID": "9"}).exit_code == 0 and len(measures(world)) == 1
+
+
+def test_a_measure_that_cannot_be_taken_is_said_and_the_tests_still_pass(world, cli, terminal, work, repo):
+    r = cli("test", env=work)  # the repository has no commit: git says nothing of its tree
+    assert r.exit_code == 0 and "all 2 steps passed" in r.output and "the tree was not measured" in r.output
+    assert measures(world) == []
+    world.cards.archive("1")
+    committed(repo)
+    r = cli("test", env=work)
+    assert r.exit_code == 0 and "the tree was not measured" in r.output and measures(world) == []

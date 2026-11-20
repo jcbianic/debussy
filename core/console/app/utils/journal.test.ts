@@ -26,6 +26,7 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("relieved", "une version plus claire"), "a relevé l'orchestrateur : une version plus claire");
   assert.equal(says("recap", "Ce qui a été fait."), "a écrit le récap : Ce qui a été fait.");
   assert.equal(says("pruned", "2 fichiers retirés"), "a élagué les anciennes versions : 2 fichiers retirés");
+  assert.equal(says("measured", "mesure 3f2a1c : source +1 −0, test +0 −0 (commité)"), "a mesuré l'arbre : mesure 3f2a1c : source +1 −0, test +0 −0 (commité)");
   assert.equal(says("artifact", "demo.gif"), "a déposé « demo.gif »");
   assert.equal(says("decision", "Validation : Corriger"), "a décidé : Validation : Corriger");
   assert.equal(says("reply", "Quel tri ? : Activité"), "a répondu : Quel tri ? : Activité");

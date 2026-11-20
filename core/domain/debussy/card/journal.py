@@ -14,6 +14,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
                                                    for a step, of a question answered, of a kind its type declares (naming the line
                                                    it answers: `to`)
+    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0070) and the measure it holds, read back
     commented(…) / reviews(lines, files, names) / review_message(…)   the line of a comment (on a capture, or on a line of the diff),
                                                    the comments made on the lines of each file of the diff, what a review tells
     chosen(line) / replied(line) / answered(line)  what such a line holds, typed
@@ -38,12 +39,14 @@ decision closes it, the next deposit opens the next one. An answer is to a quest
 
 from __future__ import annotations
 
+import json
 import mimetypes
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, cast
 
 from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
+from debussy.card import measure as ms
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
@@ -202,6 +205,30 @@ def source_lines(text: str) -> list[str]:
 def line_said(name: str, line: int, anchor: str, text: str) -> str:
     """What the orchestrator is told of a comment on a line of a file."""
     return f"{name} ligne {line} (« {anchor} ») : « {text} »"
+
+
+def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> Entry:
+    """The line of the card's measure (its kind: `measured`), its text what `measure.said` says. Its data keeps the figures, the commit, the
+    tree's state, the base and the files touched, which the card's views and its board's trend read back with `measurement`."""
+    data = {"commit": m.commit, "dirty": "1" if m.dirty else "", "base": m.base}
+    for k in ms.KINDS:
+        data |= {f"{k}_lines": str(m.lines[k]), f"{k}_added": str(m.added[k]), f"{k}_removed": str(m.removed[k])}
+    data["files"] = json.dumps([[t.path, t.kind, t.lines, t.added, t.removed] for t in m.files], separators=(",", ":"))
+    return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
+
+
+def measurement(e: Entry) -> ms.Measure:
+    """The measure a `measured` line holds."""
+    x = e.data
+    return ms.Measure(
+        x["commit"],
+        x["dirty"] == "1",
+        x["base"],
+        tuple(ms.Touched(p, k, n, a, r) for p, k, n, a, r in json.loads(x["files"])),
+        {k: int(x[f"{k}_lines"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_added"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
+    )
 
 
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
