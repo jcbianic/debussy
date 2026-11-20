@@ -14,6 +14,7 @@ from debussy.card import journal as j
 from debussy.card.model import CardEntry, Choice
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.clock import shifted
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
@@ -465,3 +466,141 @@ def test_the_lines_of_a_card_whose_board_is_gone_show_its_words_as_they_are(ship
         Journal(ship.ledger).write(Entry(f"card:{c.id}", "2026-11-08T10:00:00Z", DIRECTOR, "state", "x", state="x"))
     [line] = ship.journal.page(f"card:{c.id}").lines
     assert (line.parent, line.state, line.state_label) == ("board:disparu", "x", "x")
+
+
+# ---- the digest: what the Director is waited on (one definition: the timeline's decisions, and the questions still open)
+
+ASKED = """
+[board]
+name = "Ask"
+
+[[types]]
+id = "idea"
+label = "Idée"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+when = { decision = "framing" }
+"""
+FIRST = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+DAY = "2026-11-14"
+
+
+@pytest.fixture
+def asked(world):
+    world.define("ask", ASKED)
+    world.define("advice", ASKED.replace('label = "Réponse du Directeur"\nby = "director"', 'label = "Avis"\nby = "session"'))
+    return world
+
+
+def at(w, hm, day=DAY):
+    w.at = f"{day}T{hm}:00Z"
+
+
+def frame(w, c, tmp_path, hm, day=DAY):
+    at(w, hm, day)
+    f = tmp_path / "cadrage.md"
+    f.write_text("le cadrage")
+    w.cards.deposit(c, "framing", f, FIRST)
+
+
+def waits(digest, owner):
+    return [(w.start, w.end, w.open, w.what) for x in digest.owners if x.owner == owner for w in x.waits]
+
+
+def test_the_digests_decision_waits_are_the_timelines_framing_included(asked, tmp_path):
+    at(asked, "10:00")
+    c = new(asked, "A", "ask")
+    frame(asked, c, tmp_path, "10:10")
+    at(asked, "10:40")
+    asked.cards.decide(c, Decide(decision="framing", option="go"))
+    at(asked, "11:00")
+    said = waits(asked.journal.digest(f"card:{c}", days=1), f"card:{c}")
+    rows = [r for p in asked.cards.timeline(c).phases for r in p.rows if r.kind == "wait"]
+    assert (
+        said
+        == [(r.at, shifted(r.at, r.seconds), r.open, [r.text]) for r in rows]
+        == [(f"{DAY}T10:10:00Z", f"{DAY}T10:40:00Z", False, ["Verdict de cadrage"])]
+    )
+    today = asked.journal.digest("*", days=1).days[0]
+    assert (today.waits, today.longest) == (1, 1800)
+
+
+def test_a_question_waits_from_its_line_to_its_answer_and_is_open_until_then(asked):
+    at(asked, "10:00")
+    c = new(asked, "A", "ask")
+    at(asked, "12:00")
+    asked.cards.write(c, Write(kind="question", text="Une page ou deux ?"), FIRST)
+    at(asked, "12:20")
+    now = asked.journal.digest("*", days=1)
+    assert waits(now, f"card:{c}") == [(f"{DAY}T12:00:00Z", f"{DAY}T12:20:00Z", True, ["Une page ou deux ?"])]
+    assert [(w.owner, w.owner_name, w.since, w.what) for w in now.waiting_now] == [
+        (f"card:{c}", "A", f"{DAY}T12:00:00Z", ["Une page ou deux ?"])
+    ]
+    assert (now.days[0].waits, now.days[0].longest) == (1, 1200)
+    asked_line = asked.journal.page(f"card:{c}").lines[-1]
+    at(asked, "12:30")
+    asked.cards.write(c, Write(kind="answer", text="Une.", to=asked_line.id), DIRECTOR)
+    at(asked, "13:00")
+    done = asked.journal.digest("*", days=1)
+    assert waits(done, f"card:{c}") == [(f"{DAY}T12:00:00Z", f"{DAY}T12:30:00Z", False, ["Une page ou deux ?"])]
+    assert done.waiting_now == []
+
+
+def test_a_question_only_a_session_may_answer_does_not_wait_on_the_director(asked):
+    at(asked, "10:00")
+    c = new(asked, "A", "advice")
+    asked.cards.write(c, Write(kind="question", text="Une page ou deux ?"), FIRST)
+    at(asked, "11:00")
+    digest = asked.journal.digest("*", days=1)
+    assert (waits(digest, f"card:{c}"), digest.waiting_now) == ([], [])
+
+
+def test_an_archived_card_has_no_open_wait_and_its_last_one_ends_when_it_was_archived(asked, tmp_path):
+    at(asked, "10:00")
+    c = new(asked, "A", "ask")
+    frame(asked, c, tmp_path, "10:10")
+    at(asked, "10:30")
+    asked.cards.archive(c)
+    at(asked, "11:00")
+    digest = asked.journal.digest("*", days=1)
+    assert waits(digest, f"card:{c}") == [(f"{DAY}T10:10:00Z", f"{DAY}T10:30:00Z", False, ["Verdict de cadrage"])]
+    assert digest.waiting_now == []
+
+
+def test_only_the_cards_with_a_line_in_the_window_or_waiting_now_are_read_for_waits(asked, tmp_path):
+    at(asked, "10:00", "2026-10-01")
+    quiet = new(asked, "Quiet", "ask")  # old lines, awaits nothing
+    long = new(asked, "Long", "ask")
+    frame(asked, long, tmp_path, "10:10", "2026-10-02")  # old lines, awaits the framing verdict still
+    at(asked, "11:00")
+    digest = asked.journal.digest("*", days=1)
+    assert [o.owner for o in digest.owners] == [f"card:{long}"] and f"card:{quiet}" not in {o.owner for o in digest.owners}
+    assert [(w.owner, w.owner_name, w.since, w.what) for w in digest.waiting_now] == [
+        (f"card:{long}", "Long", "2026-10-02T10:10:00Z", ["Verdict de cadrage"])
+    ]
+    assert digest.days[0].waits == 0  # it began long before the window

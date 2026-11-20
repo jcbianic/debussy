@@ -160,9 +160,9 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
-from debussy.journal import ALL, Entry, Every, Journal, Line, Reader
+from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
@@ -1856,6 +1856,7 @@ class Cards:
                 kinds={k.id: k.label for k in t.journal},
                 answers={k.id: k.answers for k in t.journal if k.answers},
                 ends={s.id: end for s in cycles.cards.states if (end := cycles.cards.outcome(s.id))},
+                director_asks=frozenset(k.answers for k in t.journal if k.answers and k.by in ("", DIRECTOR_ONLY)),
             )
         return found
 
@@ -1966,6 +1967,59 @@ class _Reader:
             cards = c._store.cards(map(d.number, entries))
             held = {p: a for held in c._artifacts.of_each({e.owner for e in entries}).values() for p, a in held.items()}
         return j.lines(entries, cards, c._names(e.actor for e in entries), c._words(cards.values()), held)
+
+    def waits(self, owners: Iterable[str] | Every, since: str, until: str) -> builtins.list[Wait]:
+        """The Director's waits on these cards (`ALL`: every card) that overlap [`since`, `until`) or are open now, the one definition of
+        them: the decisions the timeline counts, framing included (`timeline.waits`, replayed as `Cards.timeline` does), and the lines
+        of a kind the Director may answer, from the line to its answer (open until it has one). A card is read only when it has a line in
+        the window or is not archived (it may wait now). An archived card's waits end when it was archived."""
+        c, at = self._cards, self._cards._clock()
+        with c._lock:
+            around = c._journals.lines(
+                owners=None if isinstance(owners, Every) else owners,
+                of_kinds=["card"] if isinstance(owners, Every) else (),
+                since=since,
+                until=until,
+                limit=1 << 30,
+            )[0]
+            live = {d.owner(x.id) for x in c._store.listed(archived=False)}
+            wanted = {e.owner for e in around} | (live if isinstance(owners, Every) else live & set(owners))
+            cards = c._store.cards(int(o.removeprefix("card:")) for o in sorted(wanted))
+            read = {x.id: (x, *c._journal(x.id)) for x in cards.values()}
+        found: builtins.list[Wait] = []
+        for n, (card, journal, held) in sorted(read.items()):
+            cycles = c._cycles(card)
+            words = c._words([card], {card.board: cycles} if cycles else {}).get((card.board, card.type), Words())
+            end, going = card.archived_at or at, card.archived_at is None
+            found += [
+                Wait(owner=d.owner(n), owner_name=card.title, start=w.start, end=w.end, open=w.open, what=list(w.decisions))
+                for w in tl.waits(journal, c._awaits(card, journal, held, cycles), end, going)
+            ]
+            found += _asked(card, journal, words, end, going)
+        return sorted((w for w in found if w.start < until and (w.open or w.end > since)), key=lambda w: (w.start, w.owner))
+
+
+def _asked(card: CardEntry, journal: Sequence[Entry], words: Words, end: str, live: bool) -> builtins.list[Wait]:
+    """The lines of a kind the Director may answer, each waiting from its line to the line that answers it, else to `end` (open while the
+    card goes on)."""
+    replied = {j.answered(e): e for e in journal if e.kind in words.answers and j.answered(e)}
+    out: builtins.list[Wait] = []
+    for e in journal:
+        if e.kind in words.director_asks:
+            answer = replied.get(e.id or 0)
+            if answer is not None and words.answers[answer.kind] != e.kind:
+                answer = None
+            out.append(
+                Wait(
+                    owner=d.owner(card.id),
+                    owner_name=card.title,
+                    start=e.at,
+                    end=answer.at if answer else end,
+                    open=answer is None and live,
+                    what=[e.text],
+                )
+            )
+    return out
 
 
 def issues_by(gh: Gh) -> Callable[[str, IssueGroupView], tuple[Issue, ...]]:

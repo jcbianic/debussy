@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { journalDayLabel, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineHour, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
-import type { JournalLine } from "./journal.ts";
+import { journalDayLabel, journalDuration, journalEpisodeWaits, journalIntensity, journalToday, journalUtcDay, journalWaits, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineHour, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
+import type { JournalDigest, JournalLine } from "./journal.ts";
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", kind: "state", text: "x", note: "", to: 0,
@@ -191,4 +191,73 @@ test("a journal's read names its scope, whose lines, its state and the cursor", 
   assert.deepEqual(journalQuery("board:self", "all", {}, "build"), { scope: "board:self", state: "build" });
   assert.deepEqual(journalQuery("board:self", "director", { before: 40 }, "build"), { scope: "board:self", actor: "director", state: "build", before: 40 });
   assert.deepEqual(journalQuery("*", "all", { after: 7 }), { scope: "*", after: 7 });
+  assert.deepEqual(journalQuery("*", "all", { day: "2026-11-06" }), { scope: "*", day: "2026-11-06" });
+});
+
+const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
+  days: [
+    { day: "2026-11-09", hours: Array.from({ length: 24 }, (_, h) => (h === 9 ? 4 : 0)), facts: 3, traces: 1, roles: {}, moved: ["card:42", "card:7"], green: ["card:7"], not_green: ["card:42"],
+      ended: [{ owner: "card:7", owner_name: "Sept", end: "success" }, { owner: "card:9", owner_name: "Neuf", end: "failure" }], waits: 2, longest: 7800 },
+    { day: "2026-11-08", hours: Array(24).fill(0), facts: 0, traces: 0, roles: {}, moved: [], green: [], not_green: [], ended: [], waits: 0, longest: 0 },
+  ],
+  owners: [
+    { owner: "card:42", owner_name: "Le tri", parent: "board:b", course: [], waits: [{ owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:00:00Z", end: "2026-11-09T11:10:00Z", open: true, what: ["Validation"] }] },
+    { owner: "card:7", owner_name: "Sept", parent: "board:b", course: [], waits: [] },
+  ],
+  waiting_now: [{ owner: "card:42", owner_name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }],
+  ...more,
+});
+
+test("a day of the digest reads as the Director's glance: who moved, was judged, was delivered or closed, and where he was waited for", () => {
+  const t = journalToday(DIGEST(), "2026-11-09");
+  assert.deepEqual(t.moved, [{ owner: "card:42", name: "Le tri" }, { owner: "card:7", name: "Sept" }]);   // named from the owners the digest lists
+  assert.deepEqual(t.green, [{ owner: "card:7", name: "Sept" }]);
+  assert.deepEqual(t.notGreen, [{ owner: "card:42", name: "Le tri" }]);
+  assert.deepEqual(t.delivered, [{ owner: "card:7", name: "Sept" }]);
+  assert.deepEqual(t.closed, [{ owner: "card:9", name: "Neuf" }]);   // its own name, though it has no entry among the owners
+  assert.deepEqual(t.waiting, [{ owner: "card:42", name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }]);
+  assert.equal(t.waits, 2);
+  assert.equal(t.longest, 7800);
+  assert.equal(t.lines, 4);
+});
+
+test("a day the digest does not hold is an empty glance, and the waits open now stay", () => {
+  const t = journalToday(DIGEST(), "2026-11-10");
+  assert.deepEqual([t.moved, t.green, t.notGreen, t.delivered, t.closed, t.waits, t.longest, t.lines], [[], [], [], [], [], 0, 0, 0]);
+  assert.equal(t.waiting.length, 1);
+});
+
+test("a duration is said in days, hours and minutes, the two largest at most", () => {
+  assert.equal(journalDuration(20), "moins d'une minute");
+  assert.equal(journalDuration(40 * 60), "40 min");
+  assert.equal(journalDuration(2 * 3600 + 10 * 60), "2 h 10");
+  assert.equal(journalDuration(3 * 3600), "3 h");
+  assert.equal(journalDuration(26 * 3600), "1 j 2 h");
+  assert.equal(journalDuration(2 * 86_400), "2 j");
+});
+
+test("an hour's intensity is 0 for none, then 1 to 4 against the busiest hour", () => {
+  assert.equal(journalIntensity(0, 10), 0);
+  assert.equal(journalIntensity(1, 100), 1);
+  assert.equal(journalIntensity(10, 10), 4);
+  assert.ok(journalIntensity(4, 10) > journalIntensity(1, 10));
+  assert.equal(journalIntensity(3, 0), 0);
+});
+
+test("the waits of the digest are kept by owner, and an episode holds those that began on one of its lines", () => {
+  const waits = journalWaits(DIGEST());
+  assert.equal(waits.get("card:42")!.length, 1);
+  assert.equal(waits.get("card:7"), undefined);
+  const opens = line(5, "2026-11-09T09:00:00Z", { owner: "card:42", kind: "artifact", role: "attaches", weight: "trace" });
+  const other = line(6, "2026-11-09T09:20:00Z", { owner: "card:42" });
+  const [e] = journalEpisodes([opens, other]);
+  assert.deepEqual(journalEpisodeWaits(e!, waits.get("card:42")).map((w) => w.start), ["2026-11-09T09:00:00Z"]);
+  const [late] = journalEpisodes([line(9, "2026-11-09T10:00:00Z", { owner: "card:42" })]);
+  assert.deepEqual(journalEpisodeWaits(late!, waits.get("card:42")), []);
+  assert.deepEqual(journalEpisodeWaits(late!, undefined), []);
+});
+
+test("the day is the UTC one, whatever the machine's zone", () => {
+  assert.equal(journalUtcDay(Date.parse("2026-11-09T23:59:59Z")), "2026-11-09");
+  assert.equal(journalUtcDay(Date.parse("2026-11-10T00:00:00Z")), "2026-11-10");
 });

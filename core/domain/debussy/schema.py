@@ -116,7 +116,8 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V12,  # 67. messages.lead: how much of a body is the instructions its start put before the text
     card.SCHEMA_V17,  # 68. cards.parent: the card a card was born of by a split, fixed at birth (ADR 0069)
     queue.SCHEMA_V5,  # 69. jobs.mem_limit_mib, peak_mib, stopped_by: a job's memory limit, its peak and why the queue stopped it (ADR 0052, D9)
-    session.SCHEMA_V13,  # 70. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
+    queue.SCHEMA_V6,  # 70. queue_ceilings.mem_mib: the memory limit the Director sets for the jobs queued next (ADR 0052, D9)
+    session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
 )
 
 
