@@ -65,7 +65,7 @@ to adopt it is caught up by the pass."""
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -78,7 +78,10 @@ from debussy.agent import (
     Attachment,
     Birth,
     Told,
+    free_conversation,
     is_conversation_of,
+    live_conversation,
+    pick_conversation,
 )
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
@@ -122,13 +125,14 @@ from debussy.board.views import (
     WorkflowText,
 )
 from debussy.cycle import Cycles, Draw, weighted
-from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
+from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
+from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.kernel.text import checked_text, clipped_title
 
 
 @lru_cache(maxsize=64)
@@ -211,9 +215,8 @@ class Boards:
             if founding := self._founding(id):
                 raise refused("CREATING", f"le board {id} est déjà en création : agent {founding[0].name}")
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
-        birth = self._master_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Master du board {name}"))
-        born = self._agents.conversations(f"board:{id}", "master", id).name  # none live: `_founding` says so
-        told = self._agents.tell(AssignmentTell(name=born, birth=birth), caller)
+        birth = self._master_birth(id, None, brief, clipped_title(f"Master du board {name}"))
+        told = self._agents.tell(AssignmentTell(name=f"master-{id}", birth=birth), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return told
@@ -338,10 +341,8 @@ class Boards:
         name = x.name if x else b.name
         brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        talks = self._agents.conversations(
-            f"board:{b.id}", "master", b.id, conversation=conversation, new=new, whom="le master de ce board"
-        )
-        if (held := talks.held) is not None:
+        talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
+        if (held := pick_conversation(talks, conversation, new, "le master de ce board")) is not None:
             if held.due:  # its context reached its threshold: its post passes the hand before its next run
                 return self._relieve(
                     b.id,
@@ -354,8 +355,9 @@ class Boards:
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
-        birth = self._master_birth(b.id, x, brief, opening_title(text) or clipped_title(f"Master du board {name}"))
-        return self._agents.tell(AssignmentTell(name=talks.name, text=why + text, birth=birth, files=files or []), caller)
+        born = free_conversation("master", b.id, talks)
+        birth = self._master_birth(b.id, x, brief, clipped_title(f"Master du board {name}"))
+        return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
 
     def _master_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
         """A conversation of the board's master, a relief of its Board Master's post (ADR 0039, 0042): its agent drawn by the post
@@ -409,7 +411,7 @@ class Boards:
         for another or a post the board no longer gives."""
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        if is_conversation_of(a.name, "master", b.id):
+        if a.name == f"master-{b.id}" or a.name.startswith(f"master-{b.id}."):
             if x is not None and x.master is None:  # `master = false` since its conversations began: no post to relieve
                 return None
             with self._lock:
@@ -793,17 +795,22 @@ class Boards:
             applied = self._store.preset(b.id)
             journal = self._journals.of(f"board:{b.id}")
         owned = self._agents.owned(f"board:{b.id}")
-        talks = self._agents.conversations(f"board:{b.id}", "master", b.id)
+        talks = _conversations(owned.assignments, b.id)
         names = self._actors(journal)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
-            master=(talks.held.current if talks.held else None),
-            conversations=talks.threads,
+            master=(a.current if (a := live_conversation(talks)) else None),
+            conversations=talks,
             sessions=owned.sessions,
             journal=[BoardLineView.of(line, names) for line in journal],
         )
+
+    def reader(self) -> Reader:
+        """What the module Journal reads this brick's lines with (ADR 0070): the owners `board:<id>` a scope reaches, and their lines.
+        `build.py` hands it to the module."""
+        return _Reader(self)
 
     def file(self, key: str) -> FileView:
         """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
@@ -1066,7 +1073,7 @@ class Boards:
 
     def _founding(self, id: str) -> builtins.list[AssignmentView]:
         """The conversations of the Board Master of `id`, not archived: of a board not registered, those writing its file."""
-        return [a for a in self._agents.conversations(f"board:{id}", "master", id).threads if not a.archived]
+        return _conversations(self._agents.list(owner=f"board:{id}").assignments, id)
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
@@ -1163,10 +1170,58 @@ def _checked_path(text: str) -> str:
     return str(path)
 
 
+def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
+    """The board's conversations with its master, newest first: its assignments named `master-<id>`, `master-<id>.2`…"""
+    return [a for a in assignments if is_conversation_of(a.name, "master", board)]
+
+
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
     """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the names the board gives
     them (`_birth_of` reads them the same way): a conversation of its master, a state's stage master. Another post has no relief."""
     if label == "Board Master":
-        return {a.role for a in live if is_conversation_of(a.name, "master", board)}
+        return {a.role for a in live if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")}
     stage = next((s.id for s in x.cards.states if s.master and label == definition.stage_post(s.label)), None)
     return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}
+
+
+_ROLES: dict[str, Role] = {"created": "opens", "defined": "edits", "told": "says", "note": "says", "handover": "hands"}
+
+
+class _Reader:
+    """Board's reader for the module Journal: the lines of the owners `board:<id>`, as a person reads them (the board's name, who
+    signed them, their role). It never reads a board's definition."""
+
+    kind = "board"
+
+    def __init__(self, boards: Boards):
+        self._boards = boards
+
+    def owners(self, scope: str) -> Iterable[str] | Every:
+        """The boards a scope reaches: that one at `board:<id>` (refused when there is none), all of them at `*`; none at another."""
+        if scope == "*":
+            return ALL
+        kind, _, ref = scope.partition(":")
+        if kind != "board":
+            return []
+        with self._boards._lock:
+            return [f"board:{self._boards._need(ref).id}"]
+
+    def read(self, entries: Sequence[Entry]) -> builtins.list[Line]:
+        b = self._boards
+        with b._lock:
+            named = {e.owner: x.name for e in entries if (x := b._store.board(e.owner.partition(":")[2]))}
+        names = b._actors(builtins.list(entries))
+        return [
+            Line(
+                id=e.id or 0,
+                at=e.at,
+                actor=party_key(e.actor),
+                actor_name=shown(e.actor, names),
+                owner=e.owner,
+                owner_name=named.get(e.owner, e.owner.partition(":")[2]),
+                kind=e.kind,
+                text=e.text,
+                role=_ROLES.get(e.kind, "says"),
+            )
+            for e in entries
+        ]

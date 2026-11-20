@@ -1,43 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
-import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
+import { QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
+import type { CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
   assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
   assert.equal(cardHome({ board: "le flux" }), "/boards/le%20flux");
   assert.equal(cardPath({ id: 4, board: "" }), "/cards/4");
   assert.equal(cardHome({ board: "" }), "/observability/cards");
-});
-
-test("a journal line says what happened", () => {
-  assert.equal(cardLineText({ kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
-  assert.equal(cardLineText({ kind: "state", text: "on-hold" }), "a passé la carte à on-hold");
-  assert.equal(cardLineText({ kind: "state", text: "build", state_label: "Construction" }), "a passé la carte à Construction");
-  assert.equal(cardLineText({ kind: "split", text: "découpée en 2 sous-cartes : 2, 3" }), "a découpé la carte en sous-cartes : 2, 3");
-  assert.equal(cardLineText({ kind: "type", text: "analyse" }), "a changé le type de la carte : analyse");
-  assert.equal(cardLineText({ kind: "renamed", text: "Un titre précis" }), "a renommé la carte : « Un titre précis »");
-  assert.equal(cardLineIcon({ kind: "renamed" }), "i-lucide-pencil-line");
-  assert.equal(cardLineText({ kind: "archived", text: "" }), "a archivé la carte");
-  assert.equal(cardLineText({ kind: "archived", text: "en double" }), "a archivé la carte : en double");
-  assert.equal(cardLineText({ kind: "unarchived", text: "" }), "a désarchivé la carte");
-  assert.equal(cardLineText({ kind: "recap", text: "Ce qui a été fait." }), "a écrit le récap : Ce qui a été fait.");
-  assert.equal(cardLineIcon({ kind: "recap" }), "i-lucide-scroll-text");
-  assert.equal(cardLineText({ kind: "pruned", text: "2 fichiers retirés" }), "a élagué les anciennes versions : 2 fichiers retirés");
-  assert.equal(cardLineIcon({ kind: "pruned" }), "i-lucide-scissors");
-  assert.equal(cardLineText({ kind: "measured", text: "mesure 3f2a1c : source +1 −0, test +0 −0 (commité)" }), "a mesuré l'arbre : mesure 3f2a1c : source +1 −0, test +0 −0 (commité)");
-  assert.equal(cardLineIcon({ kind: "measured" }), "i-lucide-ruler");
-  assert.equal(cardLineText({ kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
-  assert.equal(cardLineText({ kind: "paused", text: "le temps de réfléchir" }), "a mis la carte en pause : le temps de réfléchir");
-  assert.equal(cardLineText({ kind: "paused", text: "" }), "a mis la carte en pause");
-  assert.equal(cardLineText({ kind: "resumed", text: "" }), "a repris la carte");
-  assert.equal(cardLineText({ kind: "artifact", text: "demo.gif" }), "a déposé « demo.gif »");
-  assert.equal(cardLineText({ kind: "decision", text: "Validation : Corriger" }), "a décidé : Validation : Corriger");
-  assert.equal(cardLineText({ kind: "reply", text: "Quel tri ? : Activité" }), "a répondu : Quel tri ? : Activité");
-  assert.equal(cardLineText({ kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");   // a kind its type declares
-  assert.equal(cardLineText({ kind: "phase", text: "On code." }), "phase : On code.");
-  assert.equal(cardLineText({ kind: "progress", text: "Plan validé." }), "a dit où en est la carte : Plan validé.");
 });
 
 test("an artifact is served by its line, and shown when it is an image", () => {
@@ -62,29 +34,6 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
   assert.deepEqual(cardsShownQuery("archived"), { archived: "1" });
   assert.deepEqual(cardsListQuery("current"), { limit: 200 });
   assert.deepEqual(cardsListQuery("archived"), { limit: 200, archived: "true" });
-});
-
-const line = (id: number, at: string, more: Partial<CardLine> = {}): CardLine => ({
-  id, at, actor: "director", actor_name: "director", kind: "state", text: "x", card: 1, card_title: "T", board: "", state: "x",
-  state_label: "x", artifact: "", label: "", decision: "", option: "", green: false, note: "", to: 0, ...more,
-});
-
-test("a journal is read by day, the newest day and the newest line first", () => {
-  const now = Date.parse("2026-11-09T10:17:00Z");
-  const days = cardJournalDays([line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-08T10:40:00Z"), line(3, "2026-11-09T09:05:00Z"), line(4, "2026-11-09T09:06:00Z")], now);
-  assert.deepEqual(days.map((d) => [d.label, d.lines.map((l) => l.id)]), [["Aujourd'hui", [4, 3]], ["Hier", [2]], ["samedi 7 novembre", [1]]]);
-  assert.deepEqual(cardJournalDays([], now), []);
-  assert.equal(cardDayLabel("pas une date", now), "pas une date");
-  assert.equal(cardLineHour("2026-11-07T14:02:00Z"), "14:02");
-  assert.equal(cardLineHour(""), "—");
-  assert.equal(cardLineIcon({ kind: "decision" }), "i-lucide-gavel");
-});
-
-test("a journal's read names its scope, whose lines and how many", () => {
-  assert.deepEqual(cardJournalQuery({ card: 12 }, "all"), { limit: 50, card: "12" });
-  assert.deepEqual(cardJournalQuery({ board: "self", state: "build" }, "director", 100), { limit: 100, board: "self", state: "build", actor: "director" });
-  assert.deepEqual(cardJournalQuery({ state: "build" }, "all", 900), { limit: 500 });   // a state alone names no board; 500 at most
-  assert.deepEqual(cardJournalQuery({ card: 12, state: "build" }, "all"), { limit: 50, card: "12", state: "build" });   // a card's state put forward
 });
 
 test("a time spent is said short", () => {
@@ -468,4 +417,38 @@ test("an artifact is a video by its name, never an image or a text", () => {
   assert.equal(cardArtifactIsVideo({ name: "parcours.webm" }), true);
   assert.equal(cardArtifactIsVideo({ name: "demo.gif" }), false);
   assert.equal(cardArtifactIsVideo({ name: "cadrage.md" }), false);
+});
+
+const wide = QUESTIONS_WIDE.versions[0]!.deposits[0]!;
+const keys = ["12:a", "12:b", "12:c"];
+
+test("a wider context is kept open by the deposit and the question it belongs to", () => {
+  assert.equal(cardContextKey({ id: 12 }, { id: "mobile" }), "12:mobile");
+  assert.deepEqual(cardContextKeys(wide), ["12:mobile"]);   // only the question that has a background
+  assert.deepEqual(cardContextKeys(QUESTIONS.versions[0]!.deposits[0]!), []);
+});
+
+test("the key unfolds every wider context when one is folded, and folds them all otherwise", () => {
+  assert.deepEqual([...cardContextsToggled(new Set(), keys)].sort(), keys);   // all folded
+  assert.deepEqual([...cardContextsToggled(new Set(["12:b"]), keys)].sort(), keys);   // mixed: unfold all
+  assert.deepEqual([...cardContextsToggled(new Set(keys), keys)], []);   // all unfolded
+  assert.deepEqual([...cardContextsToggled(new Set(["9:x", ...keys]), keys)], ["9:x"]);   // another deposit's stay as they were
+  assert.deepEqual([...cardContextsToggled(new Set(["9:x"]), [])], ["9:x"]);   // no key: nothing moves
+});
+
+test("the current deposit is the last one of the last version, of a questionnaire only", () => {
+  assert.equal(cardContextDeposit(QUESTIONS_WIDE)?.id, 12);
+  const more = { ...QUESTIONS_WIDE, versions: [...QUESTIONS_WIDE.versions, { ...QUESTIONS_WIDE.versions[0]!, n: 2, deposits: [{ ...wide, id: 15 }, { ...wide, id: 16 }] }] };
+  assert.equal(cardContextDeposit(more)?.id, 16);
+  assert.equal(cardContextDeposit({ ...QUESTIONS_WIDE, form: "file" }), undefined);
+  assert.equal(cardContextDeposit(undefined), undefined);
+});
+
+test("card.question.context is on the card and on the artifact page, given only with an act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.question.context")?.keys, ["c"]);
+  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id), ["card.question.context"]);
+  assert.equal(CARD_ARTIFACT_COMMANDS.page, "Artefact");
+  assert.equal(cardActs()["card.question.context"], undefined);   // no act: `c` stays « Nouvelle carte »
+  const toggle = () => {};
+  assert.equal(cardActs(undefined, undefined, undefined, toggle)["card.question.context"], toggle);
 });

@@ -539,7 +539,7 @@ def test_files_alone_go_to_the_orchestrator_and_the_text_is_not_asked(auto):
 
 
 def test_the_orchestrator_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
-    c = str(auto.cards.create(NewCard(title="", brief="Une page.", board="auto")).id)  # titled by no one yet: its own to rename
+    c = new(auto)
     before = auto.cards.get(c).orchestrator
     assert before is not None
     auto.cards.rename(c, "Un tableau précis", Caller("session", before.id))  # by itself: not told
@@ -549,3 +549,87 @@ def test_the_orchestrator_is_told_of_a_rename_unless_it_made_it_and_keeps_its_na
     after = auto.cards.get(c).orchestrator
     assert after is not None and (after.name, after.id) == (before.name, before.id)
     assert [s.id for s in auto.cards.get(c).sessions] == [before.id]
+
+
+# ---- a decision on an optional artifact (ADR 0021, card 67)
+
+PLANNED = """
+[board]
+name = "Planned"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "plan"
+label = "Le plan"
+optional = true
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing", "plan"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+from = ["framing"]
+when = { decision = "framing" }
+"""
+
+
+@pytest.fixture
+def planned(world):
+    world.define("planned", PLANNED)
+    return world
+
+
+def awaited_on(w, c):
+    return [(x.id, x.on) for x in w.cards.get(c).awaited]
+
+
+def test_a_decision_on_an_optional_artifact_is_awaited_and_taken_without_it(planned, tmp_path):
+    c = new(planned, board="planned")
+    deposit(planned, c, "framing", tmp_path)
+    assert awaited_on(planned, c) == [("framing", ["framing"])]  # the plan, not deposited, is ignored
+    decide(planned, c, "framing", "go")  # and does not refuse the verdict
+    assert planned.cards.set_state(c, "build", ORCHESTRATOR).state == "build"
+
+
+def test_an_optional_artifact_deposited_is_covered_by_the_decision_and_closed_by_it(planned, tmp_path):
+    c = new(planned, board="planned")
+    deposit(planned, c, "framing", tmp_path)
+    deposit(planned, c, "plan", tmp_path)
+    assert awaited_on(planned, c) == [("framing", ["framing", "plan"])]
+    decide(planned, c, "framing", "go")
+    shelf = {s.type: s for g in planned.cards.get(c).groups for s in g.types}["plan"]
+    assert [v.decision.option for v in shelf.versions] == ["go"]  # the version of the plan is closed by the verdict
+    assert planned.cards.get(c).awaited == []
+
+
+def test_an_optional_artifact_deposited_again_or_for_the_first_time_after_the_verdict_makes_it_stale(planned, tmp_path):
+    c = new(planned, board="planned")
+    deposit(planned, c, "framing", tmp_path)
+    decide(planned, c, "framing", "go")
+    deposit(planned, c, "plan", tmp_path)  # a first deposit, which the Director did not see
+    assert awaited_on(planned, c) == [("framing", ["framing", "plan"])]
+    assert kind_of(lambda: planned.cards.set_state(c, "build")) == (Kind.REFUSED, "CONDITION")
+    decide(planned, c, "framing", "go")
+    deposit(planned, c, "plan", tmp_path)  # deposited again
+    assert [x.id for x in planned.cards.get(c).awaited] == ["framing"]
+
+
+def test_a_card_gone_past_the_verdict_is_not_made_stray_by_a_later_plan(planned, tmp_path):
+    c = new(planned, board="planned")
+    deposit(planned, c, "framing", tmp_path)
+    decide(planned, c, "framing", "go")
+    planned.cards.set_state(c, "build")
+    deposit(planned, c, "plan", tmp_path)  # in build: freshness is judged at the entry only
+    assert planned.cards.get(c).card.state == "build" and planned.cards.on_board("planned").strays == []
