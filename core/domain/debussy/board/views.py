@@ -301,7 +301,7 @@ class BoardView(View):
     migration: str = (
         ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
     )
-    former: list[Former] = []  # where its file still says a former form, read for a version (ADR 0069): to write anew; empty: none
+    former: list[Former] = []  # where its file still says a former form, read for a version (ADR 0073): to write anew; empty: none
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -476,14 +476,12 @@ class BoardLineView(View):
 
 class Recruit(View):
     """An agent that holds a post of a board (card 75), once, with every post it holds there, in the order the board's file says them:
-    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts; `conversation`: whether its
-    file lets the Director converse with it (ADR 0050)."""
+    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts."""
 
     agent: str
     agent_name: str
     posts: list[str]
     on_duty: bool
-    conversation: bool
     has_face: bool  # its file gives it an image to fetch
     assignments: int  # its assignments of this board not archived: the reliefs it holds
 
@@ -642,7 +640,7 @@ class Checked(View):
     states: list[str]
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
-    former: list[Former] = []  # where the file still says a former form (ADR 0069): to write anew
+    former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
 
 
 class Synced(View):

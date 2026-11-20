@@ -220,8 +220,8 @@ def test_the_orchestrator_of_an_armed_card_is_told_the_issue_it_comes_from(armed
 
 def test_the_migration_that_brings_the_issue_keeps_every_card_armed_from_none(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V5)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V5)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
     del old
-    [c] = CardStore(open_ledger(path)).listed()
+    [c] = CardStore(open_ledger(path, migrate=True)).listed()
     assert (c.title, c.issue) == ("Ancienne", "")
