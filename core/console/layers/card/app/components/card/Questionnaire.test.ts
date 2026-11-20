@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { BRANCHING, BRANCHING_DONE, QUESTIONS, QUESTIONS_DONE } from "../../../test/fixtures.ts";
+import { BRANCHING, BRANCHING_DONE, QUESTIONS, QUESTIONS_DONE, QUESTIONS_WIDE } from "../../../test/fixtures.ts";
 import Questionnaire from "./Questionnaire.vue";
 
 const props = { shelf: QUESTIONS, busy: false, failure: "" };
@@ -245,4 +245,59 @@ test("reopening a finished questionnaire drops its drafts, to start again from t
   const { find, emitted } = await mount(Questionnaire, { ...props, shelf: QUESTIONS_DONE, drafts });
   await click(find("[data-test=card-edit]"));
   assert.deepEqual(emitted["update:drafts"]!.at(-1), [{}]);
+});
+
+/** What a question draws, in order: its head's title, description and fold, then the rest (a head is one block, its children are read in place). */
+const parts = (el: Element) => [...el.children].flatMap((c) => (c.classList.contains("card-question__head") ? [...c.children] : [c])).map((c) => (c.tagName === "H3" ? "title" : c.className.split(" ")[0]));
+const head = (find: (s: string) => Element | null, id: string) => parts(find(`[data-test=card-question-${id}]`)!);
+
+test("a question is drawn as its title, its description, its folded wider context, then its options", async () => {
+  const { find } = await mount(Questionnaire, { ...props, shelf: QUESTIONS_WIDE });
+  assert.deepEqual(head(find, "mobile").slice(0, 4), ["title", "card-question__context", "disclosure", "card-options"]);
+  assert.equal(find("[data-test=card-context-mobile] button")!.getAttribute("aria-expanded"), "false");
+  assert.equal(find("[data-test=card-context-mobile] .disclosure__body"), null);
+});
+
+test("a question with no wider context has no fold, and a description of an old line is shown as it was", async () => {
+  const { find } = await mount(Questionnaire, props);
+  assert.equal(find("[data-test=card-question-mobile] .disclosure"), null);
+  await click(find("[data-test=card-next]"));
+  assert.deepEqual(head(find, "tri").slice(0, 2), ["title", "card-options"]);   // an empty description draws nothing
+});
+
+test("the page keeps what is unfolded: a click says which question, and the keys it was given are open", async () => {
+  const { find, emitted, set } = await mount(Questionnaire, { ...props, shelf: QUESTIONS_WIDE, contexts: new Set<string>() });
+  await click(find("[data-test=card-context-mobile] button"));
+  assert.deepEqual([...(emitted["update:contexts"]!.at(-1)![0] as Set<string>)], ["12:mobile"]);
+  assert.equal(find("[data-test=card-context-mobile] .disclosure__body"), null);   // the page has not handed it back yet
+  await set({ contexts: new Set(["12:mobile"]) });
+  assert.equal(find("[data-test=card-context-mobile] h4")!.textContent, "Le détail");
+  await click(find("[data-test=card-context-mobile] button"));
+  assert.deepEqual([...(emitted["update:contexts"]!.at(-1)![0] as Set<string>)], []);   // the same click folds it
+});
+
+test("a finished questionnaire shows each answered question with its description and the same fold", async () => {
+  const done = { ...QUESTIONS_DONE, versions: [{ ...QUESTIONS_DONE.versions[0]!, deposits: [{ ...QUESTIONS_DONE.versions[0]!.deposits[0]!, questions: [QUESTIONS_WIDE.versions[0]!.deposits[0]!.questions[0]!, QUESTIONS_DONE.versions[0]!.deposits[0]!.questions[1]!] }] }] };
+  const { find } = await mount(Questionnaire, { ...props, shelf: done, contexts: new Set(["12:mobile"]) });
+  const answered = find("[data-test=card-answered-mobile]")!;
+  assert.deepEqual(parts(answered).slice(0, 3), ["title", "card-question__context", "disclosure"]);
+  assert.match(answered.querySelector(".card-question__context")!.textContent!, /Elle prend 30 %\./);
+  assert.equal(answered.querySelector("h4")!.textContent, "Le détail");   // unfolded by the page's set
+});
+
+test("the recap keeps the title alone", async () => {
+  const { find } = await mount(Questionnaire, { ...props, shelf: QUESTIONS_WIDE });
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-next]"));
+  const recap = find("[data-test=card-recap-mobile]")!;
+  assert.equal(recap.textContent!.includes("Elle prend"), false);
+  assert.equal(recap.querySelector(".disclosure"), null);
+});
+
+test("the key is named on the current deposit's folds only; an older deposit unfolds by click alone", async () => {
+  const older = QUESTIONS_WIDE.versions[0]!;
+  const shelf = { ...QUESTIONS_WIDE, versions: [older, { ...older, n: 2, deposits: [{ ...older.deposits[0]!, id: 20, questions: [{ ...older.deposits[0]!.questions[0]!, id: "x", answer: null }] }] }] };
+  const { find } = await mount(Questionnaire, { ...props, shelf });
+  assert.equal(find("[data-test=card-context-x] button")!.getAttribute("aria-keyshortcuts"), "c");
+  assert.equal(find("[data-test=card-past-12] [data-test=card-context-mobile] button")!.getAttribute("aria-keyshortcuts"), null);
 });
