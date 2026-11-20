@@ -118,6 +118,7 @@ from debussy.card import (
     Decided,
     Deposited,
     NewCard,
+    QualityTrend,
     ReviewComment,
     Reviewed,
     Split,
@@ -188,7 +189,10 @@ def measure_lines(d: CardDetail) -> list[str]:
     def reading(figures: list[Any] | None) -> str:
         return "  ".join(f"{f.name} {f.value}" for f in figures) if figures else "absent"
 
-    return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}  repo: {reading(r.repo)}" for r in d.measure)]
+    def named(files: list[str]) -> str:
+        return f" ({', '.join(files)})" if files else ""
+
+    return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in d.measure)]
 
 
 def activity_lines(a: CardActivity) -> list[str]:
@@ -466,6 +470,29 @@ def stats(board: Board = "", as_json: Json = False) -> None:
         )
 
     output(wiring.debussy().cards.stats(board), as_json, text)
+
+
+@app.command()
+@guarded
+def trend(board: Board = "", as_json: Json = False) -> None:
+    """What the board's repository did over its cards: for each card that ended in success and was measured, in the order of its end, the repository's figures (lines, concentration, coverage, tests, complexity, debts) as that card's last measure read them; then the five hot spots of the last one and their share, and the median seconds `debussy test` took over the last 7 d (`-` where there is nothing to draw it from)."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+
+    def text(t: QualityTrend) -> str:
+        rows = [f"{p.at}  card {p.card:>4}  {p.commit}  " + "  ".join(f"{n}={v}" for n, v in p.values.items()) for p in t.points]
+        spots = [f"  {h.path}  {h.cards} card(s) x {h.lines} lines" for h in t.hot]
+        median = "-" if t.time_median_s is None else f"{t.time_median_s:g} s"
+        return "\n".join(
+            [
+                *rows,
+                f"-- {len(t.points)} point(s) on {t.board}",
+                *([f"hot spots ({t.hot_share:.0%} of the weight)", *spots] if t.hot else []),
+                f"debussy test   {median} (median, 7 d)",
+            ]
+        )
+
+    output(wiring.debussy().cards.trend(board), as_json, text)
 
 
 @app.command()
