@@ -223,7 +223,7 @@ def source_lines(text: str) -> list[str]:
 
 
 def line_said(name: str, line: int, anchor: str, text: str) -> str:
-    """What the orchestrator is told of a comment on a line of a file."""
+    """What the handler is told of a comment on a line of a file."""
     return f"{name} ligne {line} (« {anchor} ») : « {text} »"
 
 
@@ -369,7 +369,7 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
 
 
 def review_message(card: int, title: str, branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
-    """What a review tells the card's orchestrator, in one message: each comment as `path:line` and its text, grouped by file in the
+    """What a review tells the card's handler, in one message: each comment as `path:line` and its text, grouped by file in the
     diff's order (`spots` come in it); a removed line says so."""
     lines = [f"Revue de ta carte {card} « {title} », sur la branche {branch} ({commit}) :"]
     lines += [f"- `{s.path}:{s.line}`{' (ligne supprimée)' if s.side == 'old' else ''} : {text}" for s, text in spots]
@@ -430,7 +430,7 @@ def artifacts(
     lines: Iterable[Entry], held: Mapping[int, Artifact], words: Words, names: Mapping[str, str] | None = None, working: bool = False
 ) -> list[ArtifactView]:
     """What a card holds (`held`, its rows by place), in the journal's order, each type as its board names it now, a questionnaire's
-    questions each with its last answer and the comments made on each, read from its lines. `working`: its orchestrator has a run."""
+    questions each with its last answer and the comments made on each, read from its lines. `working`: its handler has a run."""
     notes = _notes(lines, held, names or {}, working)
     return [_artifact(a, words, names or {}, notes) for _, a in sorted(held.items())]
 
@@ -562,7 +562,7 @@ def groups(
 ) -> list[ArtifactGroup]:
     """A card's artifacts by category and type, as its board declares them now (`artifact.shelves`, the rule), each type with its
     versions, whether a decision awaited is taken on it, and how many questions of its current version are asked, answered and open (a
-    dag's open are its boxes ready or reopened). `working`: the card's orchestrator has a run."""
+    dag's open are its boxes ready or reopened). `working`: the card's handler has a run."""
     found = list(lines)
     notes = _notes(found, held, names, working)
     asked = {t for x in awaited for t in x.on}

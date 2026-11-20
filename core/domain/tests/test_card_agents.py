@@ -47,7 +47,7 @@ def test_a_card_nobody_works_on_has_no_agent(world):
     assert world.cards.get(c).agents == []
 
 
-def test_its_orchestrator_is_an_agent_that_worked_once_and_works_now(card, world):
+def test_its_handler_is_an_agent_that_worked_once_and_works_now(card, world):
     [a] = world.cards.get(card).agents
     assert (a.id, a.name, a.interventions, a.status) == (
         "card-handler",
@@ -68,7 +68,7 @@ def test_an_agent_is_read_by_its_persona(card, world):
     assert (a.name, a.has_face) == ("Ravel", True)
 
 
-def test_what_its_orchestrator_delegates_to_an_agent_is_one_more_agent(card, world):
+def test_what_its_handler_delegates_to_an_agent_is_one_more_agent(card, world):
     play(world, "reviewer", f"assignment:{world.assignments.list(owner=f'card:{card}').assignments[0].id}", "revue")
     assert [a.id for a in world.cards.get(card).agents] == ["card-handler", "reviewer"]
 

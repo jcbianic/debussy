@@ -610,10 +610,10 @@ def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(w
     assert world.cards.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
 
 
-# ---- its orchestrator changes session at its post's threshold (ADR 0042, D5, D6)
+# ---- its handler changes session at its post's threshold (ADR 0042, D5, D6)
 
 
-def test_a_card_s_orchestrator_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
+def test_a_card_s_handler_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
     world.define(
         "self",
         '[board]\nname = "Self"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nlabel = "Carte"\n'

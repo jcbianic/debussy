@@ -1,5 +1,5 @@
 """boxes: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its answers, what may be
-sent and rewritten, how a box sent is followed, and the one message the orchestrator is told. Pure: the journal's lines are read by
+sent and rewritten, how a box sent is followed, and the one message the handler is told. Pure: the journal's lines are read by
 `journal.py`, which hands in what they say; `service.py` writes. The rule of a box's state is the module Artefact's (`dag_states`); this is
 what the card does with it.
 
@@ -150,7 +150,7 @@ def message(
     before: Mapping[str, NodeState],
     after: Mapping[str, NodeState],
 ) -> str:
-    """What the orchestrator is told of a box sent, once: the box (« renvoyée » when it was done already), each answer in words with its
+    """What the handler is told of a box sent, once: the box (« renvoyée » when it was done already), each answer in words with its
     note, the Director's word, then what the box unblocks, by comparing the states `before` and `after` (the boxes that need it and had
     a need still undone before it, none now)."""
     head = f"Boîte traitée sur ta carte {card} « {title} » : `{sent.id}` « {sent.label} »" + (" (renvoyée)" if sent.resent else "")
@@ -177,7 +177,7 @@ def follow(
 ) -> dict[int, dict[str, tuple[Sequence[CommentView], str, int]]]:
     """For the last deposit of each dag type (by its place), each of its boxes: the comments on it in every version, how far its last send
     went and the number of the version that took it. `sends`: each reply line `(its place, the place of the deposit it was written on, its
-    question)`. A box is `sent` from its last send, `working` while its orchestrator has a run (`working`), `taken` by the first version of
+    question)`. A box is `sent` from its last send, `working` while its handler has a run (`working`), `taken` by the first version of
     its type deposited after it (`taken`: its number)."""
     out: dict[int, dict[str, tuple[Sequence[CommentView], str, int]]] = {}
     for type, seen in places(held).items():

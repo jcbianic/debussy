@@ -173,4 +173,4 @@ def test_a_relief_is_refused_on_an_archived_card_and_on_one_at_an_end_state(reli
 
 def test_a_card_with_no_orchestrator_cannot_be_relieved(relief):
     c = relief.cards.create(NewCard(title="Sans board")).id
-    assert refused_with(lambda: relief.cards.relieve(str(c), "x")) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
+    assert refused_with(lambda: relief.cards.relieve(str(c), "x")) == (Kind.NOT_FOUND, "NO_HANDLER")
