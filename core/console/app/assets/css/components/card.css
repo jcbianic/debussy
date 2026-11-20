@@ -234,6 +234,8 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .rail-steps i[data-status="current"] { background: var(--sk-accent); }
 .rail-summary__cost { display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
 .rail-agents { display: flex; flex-direction: column; gap: 2px; }
+.rail-agent-row { display: flex; align-items: center; gap: 2px; }
+.rail-agent-row .rail-agent { flex: 1; min-width: 0; }
 .rail-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face name status" "face role status"; column-gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rail-agent:hover, .rail-agent[aria-pressed="true"] { border-color: var(--sk-line); background: var(--sk-sunk); }
 .rail-agent .persona__face { grid-area: face; }

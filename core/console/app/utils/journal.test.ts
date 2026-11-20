@@ -7,6 +7,7 @@ test("a journal line says what happened", () => {
   assert.equal(journalLineText({ kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
   assert.equal(journalLineText({ kind: "state", text: "on-hold" }), "a passé la carte à on-hold");
   assert.equal(journalLineText({ kind: "state", text: "build", state_label: "Construction" }), "a passé la carte à Construction");
+  assert.equal(journalLineText({ kind: "split", text: "découpée en 2 sous-cartes : 2, 3" }), "a découpé la carte en sous-cartes : 2, 3");
   assert.equal(journalLineText({ kind: "type", text: "analyse" }), "a changé le type de la carte : analyse");
   assert.equal(journalLineText({ kind: "renamed", text: "Un titre précis" }), "a renommé la carte : « Un titre précis »");
   assert.equal(journalLineIcon({ kind: "renamed" }), "i-lucide-pencil-line");

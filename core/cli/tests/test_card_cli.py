@@ -4,7 +4,7 @@ import json
 
 from conftest import card_branch
 from debussy.agent import AssignmentTell, Birth
-from debussy.board import GroupIssues
+from debussy.board import GroupIssues, SetPause
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
 from debussy.session import Start, Tell
@@ -315,7 +315,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
         == f"written {base + 2} question"
     )
     shown = cli("card", "show", "--id", "1").output
-    assert "activity asks since 2026-" in shown
+    assert "waiting for director : réponse à la question " in shown
     assert f"waits for an answer to the line {base + 2} « Question au Directeur » from the Director: Une page ?" in shown
     assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
     r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", str(base + 2), "Une seule.")
@@ -374,6 +374,31 @@ def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, c
     assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
 
 
+def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
+    world.define("auto", AUTO.replace('by = "director"', 'by = "director"\nanswers = "question"') + "\n[activity]\nlate = 1\n")
+    cli("card", "create", "--title", "Le verdict", "--board", "auto")
+    cli("card", "create", "--title", "La question", "--board", "auto")
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    orchestrator = lambda c: {"DEBUSSY_SESSION_ID": world.cards.get(c).orchestrator.id}  # noqa: E731
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator("1"))
+    cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=orchestrator("2"))
+    assert "late" not in cli("card", "waiting", "--board", "auto").output
+    for _ in range(61):
+        world.clock()
+    out = cli("card", "waiting", "--board", "auto").output
+    rows = out.splitlines()
+    assert "asks" in rows[0] and "La question" in rows[0] and rows[0].endswith("  late")
+    assert "awaits" in rows[1] and "late" in rows[1] and "Le verdict" in rows[1]
+    assert out.rstrip().endswith("-- 2 card(s) wait on auto, 2 for the Director")
+    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)
+    assert [(w["card"], w["reason"], w["late"]) for w in waits["cards"]] == [(2, "asks", True), (1, "awaits", True)] and not waits["paused"]
+    world.boards.set_pause("auto", SetPause(paused=True))
+    paused = cli("card", "waiting", "--board", "auto").output
+    assert paused.splitlines() == ["board paused: what waits for the Director is not listed", "-- 0 card(s) wait on auto"]
+    assert json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["paused"] is True
+
+
 def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
     world.define("auto", AUTO)
     assert cli("card", "stats").exit_code == 2
@@ -419,10 +444,12 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
-    assert "activity asks since" in cli("card", "show", "--id", "1").output  # a reply is due, though its orchestrator works
+    assert (
+        "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output
+    )  # a reply is due, though its orchestrator works
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    assert "activity asks since 2026-" in cli("card", "show", "--id", "1").output  # the answers he owes
+    assert "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output  # the answers he owes
     assert [(a["card"]["id"], a["word"]) for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [
         (1, "asks")
     ]  # his queue holds the answers he owes
@@ -766,7 +793,7 @@ def test_talk_to_an_agent_about_a_card(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\nconversation = true\n')
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\n')
     r = cli("card", "talk", "--id", "1", "--with", "reviewer", "Alors", "?")
     assert r.exit_code == 0 and r.output.startswith("started talk-reviewer")
     [talk] = world.assignments.agent("reviewer").conversations

@@ -30,6 +30,7 @@ export function journalQuery(scope: JournalScope, who: JournalWho, limit = JOURN
 export function journalLineText(l: Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "state_label" | "label">>): string {
   if (l.kind === "created") return `a créé la carte « ${l.text} »`;
   if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
+  if (l.kind === "split") return `a découpé la carte en sous-cartes : ${l.text.split(" : ").pop()}`;
   if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
   if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
@@ -48,7 +49,7 @@ export function journalLineText(l: Pick<JournalLine, "kind" | "text"> & Partial<
 const LINE_ICONS: Record<JournalLine["kind"], string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors",
+  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split",
 };
 /** A line's icon, by its kind. */
 export const journalLineIcon = (l: Pick<JournalLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";
