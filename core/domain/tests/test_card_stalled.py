@@ -253,7 +253,7 @@ def test_a_detached_job_of_one_of_the_card_s_sessions_keeps_it_from_being_stalle
     c = new(watched)
     submit(watched, "id-0001")  # the orchestrator's: it ends its run, the job goes on
     at_rest_for_a_minute(watched, c)
-    assert watched.cards.get(c).activity.word == "idle" and stalled(watched, c) is False
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
 
 
 def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
@@ -264,7 +264,7 @@ def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
     watched.sessions.sweep()
     submit(watched, watched.sessions.get("relecture").session.id)
     tick(watched, 1)
-    assert watched.cards.get(c).activity.word == "idle" and stalled(watched, c) is False
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
 
 
 def test_a_test_run_waiting_in_line_counts_as_well(watched):
