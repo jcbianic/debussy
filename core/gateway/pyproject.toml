@@ -1,6 +1,6 @@
 [project]
 name = "debussy-gateway"
-version = "0.2.0.dev6"
+version = "0.2.0.dev7"
 description = "Debussy's HTTP gateway: a router per brick, relayed by the console."
 requires-python = ">=3.14"
 dependencies = ["debussy", "fastapi>=0.115", "uvicorn>=0.34"]
