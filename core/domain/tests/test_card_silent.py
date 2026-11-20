@@ -1,5 +1,5 @@
 """A card that works without a word (ADR 0046, D2 bis): its board's `[watch] silent` is a second threshold; a card `running` whose
-journal got no line, of anyone, for that long is told to a task master, once per silence. Through the interface, on an in-memory ledger."""
+journal got no line, of anyone, for that long is told to a task steward, once per silence. Through the interface, on an in-memory ledger."""
 
 import pytest
 
@@ -14,10 +14,10 @@ name = "Veille"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [watch]
-master = "gardien"
+steward = "gardien"
 stalled = "1m"
 {silent}
 
@@ -29,7 +29,7 @@ id = "done"
 end = "success"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def tick(w, minutes):
 
 
 def told(w):
-    """What the task masters of the board were told, in order."""
+    """What the task stewards of the board were told, in order."""
     out = []
     for a in w.assignments.list(owner="board:veille").assignments:
         if a.current is not None:
@@ -57,7 +57,7 @@ def told(w):
     return out
 
 
-def test_a_card_that_works_without_a_line_for_longer_than_silent_is_told_to_a_task_master(silent):
+def test_a_card_that_works_without_a_line_for_longer_than_silent_is_told_to_a_task_steward(silent):
     c = new(silent)
     tick(silent, 11)
     assert silent.cards.get(c).activity.word == "running"
@@ -88,7 +88,7 @@ def test_a_line_from_anyone_resets_the_silence_and_a_new_silence_is_told_again(s
     c = new(silent)
     tick(silent, 11)
     silent.cards.sweep()
-    silent.cards.progress(c, "Je travaille.", ORCHESTRATOR)
+    silent.cards.progress(c, "Je travaille.", HANDLER)
     tick(silent, 5)
     silent.cards.sweep()
     assert len(told(silent)) == 1  # the line explained the silence
@@ -107,7 +107,7 @@ def test_a_board_without_silent_has_no_silence(silent):
 
 def test_a_delegation_at_work_makes_its_card_running_and_so_silent(silent):
     c = new(silent)
-    silent.agent.finish(silent.sessions.get("card-1").runs[-1].id)  # the orchestrator rests
+    silent.agent.finish(silent.sessions.get("card-1").runs[-1].id)  # the handler rests
     silent.sessions.sweep()
     key = silent.assignments.owned(f"card:{c}").assignments[0].key
     silent.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
@@ -125,7 +125,7 @@ def test_a_card_put_aside_by_the_director_is_not_told(silent):
     assert silent.cards.get(c).activity.word == "paused" and told(silent) == []
 
 
-def test_a_card_whose_orchestrator_stopped_is_told_as_stalled_alone(silent):
+def test_a_card_whose_handler_stopped_is_told_as_stalled_alone(silent):
     c = new(silent)
     silent.agent.finish(silent.sessions.get("card-1").runs[-1].id)
     silent.sessions.sweep()

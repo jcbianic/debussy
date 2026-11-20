@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: a card, at its one address `/cards/<n>` (its board, when it has one, is shown in its header and its trail). Under its
+// Handler: a card, at its one address `/cards/<n>` (its board, when it has one, is shown in its header and its trail). Under its
 // header, its dashboard: what is asked, its course on its board's states, its tabs by category (its types of artifact, then its
 // journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, what it is doing and what it cost, its agents (a
 // click talks to one about the card), what it holds, its figures, and its settings. It
