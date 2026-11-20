@@ -117,7 +117,6 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     BoardStats,
-    BoardWatch,
     CardActivity,
     CardAgent,
     CardChange,
@@ -1579,45 +1578,6 @@ class Cards:
                 out.append((c, last[c.id], at, True, a.waits_for, a.waits_on))
         return out
 
-    def watch(self, board: str) -> BoardWatch:
-        """The board's watch (ADR 0046, D6): each task steward and the cards it keeps, with the stop it was told of, when, the try it is at
-        (n of `tries`) and whether the Director is asked; and the cards stalled not yet told. Read from the pass's own keys and the
-        journal's `watch` lines, never told: a board with no `[watch]` shows none."""
-        board = checked_id(board)
-        rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        if (o := rules.cards.watch()) is None:
-            return BoardWatch(board=board)
-        live, activities, spoke = self._unfinished(board, cycles)
-        signalled = self._signalled(cycles, live, activities, spoke)
-        with self._lock:
-            kept = self._store.watched(board)
-            told = self._store.told("watch", (c.id for c in live))
-            lines = self._journals.last([d.owner(c.id) for c in live], ("watch",))
-        cards: dict[str, builtins.list[WatchedCard]] = {}
-        for c in sorted((c for c in live if c.id in kept), key=lambda c: c.id):
-            key, line = told.get(c.id, ()), lines.get(d.owner(c.id))
-            cards.setdefault(kept[c.id], []).append(
-                WatchedCard(
-                    id=c.id,
-                    title=c.title,
-                    state=c.state,
-                    since=key[-1] if key else "",
-                    told_at=line.at if line else "",
-                    n=int(key[1]) if len(key) == 3 and key[0] == c.state_at else (1 if key else 0),
-                    tries=o.tries,
-                    asks=activities[c.id].word == "asks",
-                )
-            )
-        owned = self._agents.owned(f"board:{board}")
-        keepers = []
-        for name in sorted(cards):
-            current = owned.current(name=name)
-            keepers.append(
-                Keeper(name=name, session=current.id if current else "", status=current.status if current else "", cards=cards[name])
-            )
-        unsaid = [c.id for c, since, *_ in sorted(signalled, key=lambda x: x[0].id) if (told.get(c.id) or ("",))[-1] != since]
-        return BoardWatch(board=board, keepers=keepers, unsaid=unsaid)
-
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
         by_kinds: dict[tuple[str, ...], list[int]] = {}
@@ -1651,13 +1611,31 @@ class Cards:
             if (post := d.post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         guarded = cycles.cards.watched
-        candidates = self._stalled(board, cycles) if guarded else []
+        unfinished, activities, spoke = self._unfinished(board, cycles) if guarded else ([], {}, {})
+        candidates = self._signalled(cycles, unfinished, activities, spoke) if guarded else []
+        tries = next((m.tries for m in declared if not m.state), 0)
         with self._lock:
             live = self._store.listed(board=board)
             kept = self._store.watched(board) if guarded else {}
-            watch_told = self._store.told("watch", (c.id for c, *_ in candidates))
+            watch_told = self._store.told("watch", {c.id for c in unfinished} | {c.id for c, *_ in candidates})
             stage_told = self._store.told("stage", (c.id for c in live))
             off = self._store.off(board)
+            lines = self._journals.last([d.owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
+        keeping: dict[str, builtins.list[WatchedCard]] = {}
+        for c in sorted((c for c in unfinished if c.id in kept), key=lambda c: c.id):
+            said, line = watch_told.get(c.id, ()), lines.get(d.owner(c.id))
+            keeping.setdefault(kept[c.id], []).append(
+                WatchedCard(
+                    id=c.id,
+                    title=c.title,
+                    state=c.state,
+                    since=said[-1] if said else "",
+                    told_at=line.at if line else "",
+                    n=int(said[1]) if len(said) == 3 and said[0] == c.state_at else (1 if said else 0),
+                    tries=tries,
+                    asks=activities[c.id].word == "asks",
+                )
+            )
         known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
         out = []
         for m in declared:
@@ -1684,6 +1662,7 @@ class Cards:
             found.sort(key=lambda x: (not x.told, x.since if x.told else x.at, x.card))
             agents = theirs.get(key, [])
             due = next((x for x in found if not x.told), None)
+            suspended = key in off
             out.append(
                 StewardState(
                     id=key,
@@ -1696,15 +1675,42 @@ class Cards:
                     stalled=m.stalled,
                     pool=m.pool,
                     agents=agents,
-                    status="off" if key in off else d.steward_status(agents),
+                    status="off" if suspended else d.steward_status(agents),
                     off_since=off.get(key, ""),
                     in_charge=sum(x.told for x in found),
+                    cost_usd=round(sum(a.cost_usd for a in agents), 4),
+                    held=sum(not x.told for x in found) if suspended else 0,
+                    keepers=self._keepers(agents, keeping if not m.state else {}),
                     cards=found,
                     next_card=due.card if due else 0,
                     next_at=due.at if due else "",
                 )
             )
         return Stewards(board=board, stewards=out)
+
+    def _keepers(self, agents: Sequence[AssignmentView], cards: Mapping[str, builtins.list[WatchedCard]]) -> builtins.list[Keeper]:
+        """A line per steward of a post: the assignments sharing a name (a relief keeps its name), by name, each with its current session,
+        what they cost together, what it said last and the card it was told of last. The newest assignment speaks (`agents`, newest first)."""
+        by_name: dict[str, builtins.list[AssignmentView]] = {}
+        for a in agents:
+            by_name.setdefault(a.name, []).append(a)
+        out = []
+        for name in sorted(by_name.keys() | cards.keys()):
+            mine = by_name.get(name, [])
+            current = next((a.current for a in mine if a.current is not None), None)
+            told = cards.get(name, [])
+            out.append(
+                Keeper(
+                    name=name,
+                    session=current.id if current else "",
+                    status=current.status if current else "",
+                    cost_usd=round(sum(a.cost_usd for a in mine), 4),
+                    last_said=self._agents.last_said(mine[0].key) if mine else "",
+                    last_card=max(told, key=lambda x: (x.told_at, x.id)).id if told else 0,
+                    cards=told,
+                )
+            )
+        return out
 
     def switch_steward(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Stewards:
         """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)

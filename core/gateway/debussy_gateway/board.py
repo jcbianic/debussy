@@ -23,11 +23,11 @@ POST   /boards/{id}/steward          {text, conversation?, new?}  a message to i
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
 GET    /boards/{id}/stewards         what watches it (card 56): its task stewards and stage stewards (the archivist among them), each with its post read
-                                     without drawing, its assignments, the cards told and to tell, the next due; the ledger alone
+                                     without drawing, its assignments, the cost of each and of each of its stewards (reliefs included), their last words, the cards each keeps
+                                     (the try n of N, since when, whether the Director is asked), the notices a suspended post holds, the cards told and
+                                     to tell, the next due; the ledger alone
 PUT    /boards/{id}/stewards/{post}  {on}  the steward's post (`watch`, or `stage:<state>`, encoded `stage%3A<state>`) switched on or off on
                                      this machine (the ledger's, never the file): what watches the board as it is; 404 STEWARD
-GET    /boards/{id}/watch           its task stewards and the cards each keeps: the try n of N, since when, whether the Director is asked, and
-                                     the cards stalled not told yet (ADR 0046, D6); empty with no `[watch]`
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
@@ -84,7 +84,7 @@ from debussy.board import (
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import BoardWatch, CardView, Routines, RoutineState, Stewards
+from debussy.card import CardView, Routines, RoutineState, Stewards
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload
@@ -181,10 +181,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/stewards/{post}", response_model=Stewards)
     def switch_steward(id: str, post: str, body: Switch) -> Stewards:
         return bricks().cards.switch_steward(id, post, body.on, DIRECTOR)
-
-    @r.get("/{id}/watch", response_model=BoardWatch)
-    def board_watch(id: str) -> BoardWatch:
-        return bricks().cards.watch(id)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

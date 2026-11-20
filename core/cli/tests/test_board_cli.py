@@ -748,21 +748,16 @@ def stall_one(world, title="Une carte"):
     return c.id
 
 
-def test_a_boards_watch_says_who_keeps_which_card_and_at_which_try(world, cli):
+def test_the_stewards_say_who_keeps_which_card_and_at_which_try(world, cli):
     world.define("b", WATCHING)
-    world.define("plain", LIVRAISON)
-    assert cli("board", "watch", "--id", "b").output.strip() == "b: no card kept"
     c = stall_one(world)
-    assert cli("board", "watch", "--id", "b").output.splitlines()[-1] == f"not told yet: {c}"
+    assert f"card {c} « Une carte » due at" in cli("board", "stewards", "--id", "b").output  # not told yet
     world.cards.sweep()
-    r = cli("board", "watch", "--id", "b")
-    lines = r.output.splitlines()
-    assert r.exit_code == 0 and lines[0].startswith("task-b-1 (")
-    assert lines[1].startswith(f"  card {c} « Une carte » at todo: try 1/2, told ") and "stopped since" in lines[1]
-    assert "asks the Director" not in r.output and "not told yet" not in r.output
-    got = json.loads(cli("board", "watch", "--id", "b", "--json").output)
-    assert got["board"] == "b" and got["unsaid"] == []
-    assert (got["keepers"][0]["name"], got["keepers"][0]["cards"][0]["n"], got["keepers"][0]["cards"][0]["tries"]) == ("task-b-1", 1, 2)
-    assert cli("board", "watch", "--id", "plain").output.strip() == "plain: no card kept"
-    assert cli("board", "watch", "--id", "zz").exit_code == 1
-    assert cli("board", "watch").exit_code == 2
+    r = cli("board", "stewards", "--id", "b")
+    assert r.exit_code == 0 and "  steward task-b-1 (" in r.output
+    assert f"    card {c} « Une carte » at todo: try 1/2, told " in r.output and "stopped since" in r.output
+    assert "asks the Director" not in r.output
+    got = json.loads(cli("board", "stewards", "--id", "b", "--json").output)
+    (k,) = got["stewards"][0]["keepers"]
+    assert (k["name"], k["cards"][0]["n"], k["cards"][0]["tries"]) == ("task-b-1", 1, 2)
+    assert cli("board", "watch", "--id", "b").exit_code == 2  # the command is gone

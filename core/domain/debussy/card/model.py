@@ -326,6 +326,7 @@ class Declared(Protocol):
     archiving: bool
     stalled: int
     pool: int
+    tries: int
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:

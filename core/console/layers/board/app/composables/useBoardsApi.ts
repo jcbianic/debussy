@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
-import type { BoardRecruit, BoardRecruitable, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardWatch, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitable, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -63,11 +63,9 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The repository's quality over the board's cards (ADR 0070): read from the ledger, when its section opens. */
   quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),
   stats: (id: string) => gateway<BoardStats>(`/api/cards/board/${encodeURIComponent(id)}/stats`),
-  /** The board's watch: its task stewards and the cards each keeps, try n of N (ledger only: read on a tick of its own, and only when the board declares a `[watch]`). */
-  watch: (id: string) => gateway<BoardWatch>(`${at(id)}/watch`),
   /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
-  /** What watches the board: its task stewards and its stage stewards, each with its post, its status, its cards and its next due card (the ledger alone). */
+  /** What watches the board: its task stewards and its stage stewards, each with its post, its status, its cost, its stewards and the cards each keeps (try n of N), its cards and its next due card (the ledger alone). */
   stewards: (id: string) => gateway<BoardStewards>(`${at(id)}/stewards`),
   /** A message said to a session, by its id (the Session brick's route): a steward's session, whose panel is open. */
   say: (session: string, text: string) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text } }),

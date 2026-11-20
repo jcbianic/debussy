@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
-import { boardWatchByCard, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
+import { boardWatchByCard, boardWatchOf, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, steward: null, demandable: [] });
 const BOARD: BoardView = {
@@ -435,8 +435,19 @@ test("what a deletion takes is said in words, in the plural when there are sever
 
 test("the watch's cards are found by number, each with its keeper and its round", () => {
   const w: BoardWatch = { board: "flux", unsaid: [], keepers: [
-    { name: "task-flux-1", session: "", status: "", cards: [{ id: 4, title: "A", state: "build", since: "", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false }] },
+    { name: "task-flux-1", session: "", status: "", cost_usd: 0, last_said: "", last_card: 4, cards: [{ id: 4, title: "A", state: "build", since: "", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false }] },
   ] };
   assert.deepEqual(boardWatchByCard(w), { 4: { keeper: "task-flux-1", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2 } });
   assert.deepEqual(boardWatchByCard(null), {});
+});
+
+test("the watch is read from the stewards: the post `watch`, its keepers and the cards not told yet", () => {
+  const keepers = [{ name: "task-flux-1", session: "", status: "", cost_usd: 0, last_said: "", last_card: 0, cards: [] }];
+  const stewards = { board: "flux", stewards: [
+    { id: "stage:landing", keepers: [], cards: [{ card: 2, told: false }] },
+    { id: "watch", keepers, cards: [{ card: 4, told: true }, { card: 9, told: false }] },
+  ] } as unknown as Parameters<typeof boardWatchOf>[0];
+  assert.deepEqual(boardWatchOf(stewards), { board: "flux", keepers, unsaid: [9] });
+  assert.equal(boardWatchOf({ board: "flux", stewards: [] }), null);
+  assert.equal(boardWatchOf(null), null);
 });

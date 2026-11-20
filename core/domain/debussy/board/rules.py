@@ -32,6 +32,7 @@ class StewardPost:
     archiving: bool = False
     stalled: int = 0
     pool: int = 0
+    tries: int = 0
 
 
 class Posts:
@@ -91,7 +92,7 @@ class Posts:
         each state of the cycle that has a stage steward, or, at a final state that names none, the instance's archivist (as `stage`
         has it). A post's brief is the file's own (`Post.brief`)."""
         w = self._x.watch
-        found = [StewardPost("", PostView.of(w.steward), w.steward.brief, stalled=w.stalled, pool=w.pool)] if w else []
+        found = [StewardPost("", PostView.of(w.steward), w.steward.brief, stalled=w.stalled, pool=w.pool, tries=w.tries)] if w else []
         for s in self._cycle.states:
             if s.steward is not None:
                 found.append(StewardPost(s.id, PostView.of(s.steward), s.steward.brief, after=s.steward_after))

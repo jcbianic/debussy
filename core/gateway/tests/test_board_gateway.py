@@ -383,22 +383,22 @@ def test_a_steward_is_switched_off_and_on(client, world):
     assert client.put("/boards/zz/stewards/watch", json={"on": True}).status_code == 404
 
 
-def test_a_boards_watch_is_read_with_its_keepers_and_their_cards(client, world):
+def test_the_stewards_are_read_with_their_keepers_and_their_cards(client, world):
     world.define(
         "b",
         FLOW.replace('[[types]]\nid = "card"\n', "")
         + '[[types]]\nid = "card"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n',
     )
-    assert client.get("/boards/b/watch").json() == {"board": "b", "keepers": [], "unsaid": []}
+    assert client.get("/boards/b/stewards").json()["stewards"][0]["keepers"] == []
     card = world.cards.create(NewCard(title="Une carte", board="b"))
     world.agent.finish(world.sessions.get(world.cards.get(str(card.id)).handler.name).runs[-1].id)
     world.sessions.sweep()
     for _ in range(60):
         world.clock()
-    assert client.get("/boards/b/watch").json()["unsaid"] == [card.id]
+    assert [x["card"] for x in client.get("/boards/b/stewards").json()["stewards"][0]["cards"] if not x["told"]] == [card.id]
     world.cards.sweep()
-    got = client.get("/boards/b/watch").json()
-    (keeper,) = got["keepers"]
-    assert (keeper["name"], got["unsaid"]) == ("task-b-1", [])
+    watch = client.get("/boards/b/stewards").json()["stewards"][0]
+    (keeper,) = watch["keepers"]
+    assert (keeper["name"], watch["held"], watch["cost_usd"]) == ("task-b-1", 0, 0.0)
     assert (keeper["cards"][0]["id"], keeper["cards"][0]["n"], keeper["cards"][0]["tries"]) == (card.id, 1, 2)
-    assert client.get("/boards/zz/watch").status_code == 404
+    assert client.get("/boards/b/watch").status_code in (404, 405)
