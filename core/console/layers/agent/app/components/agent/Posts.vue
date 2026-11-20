@@ -14,17 +14,17 @@ const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
   <div v-if="posts.length" class="org-posts" data-test="org-posts">
     <section v-for="p in posts" :key="`${p.scope} ${p.post}`" class="org-post" data-test="org-post">
       <header class="org-post-head"><b>{{ p.post }}</b><span>{{ p.scope_name }}</span></header>
-      <NuxtLink v-if="p.requests" :to="boardPath(p.requests)" class="agent-link" data-test="org-post-requests">Ses requêtes</NuxtLink>
+      <NuxtLink v-if="p.requests" :to="boardPath(p.requests)" class="agent-link" data-test="org-post-requests">{{ $t('agent.posts.requests') }}</NuxtLink>
       <span class="agent-title" :title="p.function">{{ p.function_name }}</span>
       <ul class="org-post-agents">
         <li v-for="h in p.agents" :key="h.id" data-test="org-post-agent">
           <AgentBadge v-if="byId.get(h.id)" :agent="byId.get(h.id)!" @talk="$emit('talk', $event)" />
           <NuxtLink v-else :to="agentPath(h.id)" class="agent-link">{{ h.name }}</NuxtLink>
-          <span v-if="h.on_duty" class="org-post-duty" data-test="org-post-duty">de garde</span>
-          <span class="num">poids {{ h.weight }} · {{ h.share }} %</span>
+          <span v-if="h.on_duty" class="org-post-duty" data-test="org-post-duty">{{ $t('agent.posts.onDuty') }}</span>
+          <span class="num">{{ $t('agent.posts.weight', { weight: h.weight, share: h.share }) }}</span>
         </li>
       </ul>
     </section>
   </div>
-  <BaseEmpty v-else>Aucun poste ne prend encore d'agent.</BaseEmpty>
+  <BaseEmpty v-else>{{ $t('agent.posts.empty') }}</BaseEmpty>
 </template>

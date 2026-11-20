@@ -24,7 +24,6 @@ export const I18N_PENDING = [
   "app/pages",
   "e2e/probe/debussy_probe/console",
   "layers/account",
-  "layers/agent",
   "layers/board",
   "layers/card",
   "layers/host",

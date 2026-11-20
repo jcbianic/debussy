@@ -6,6 +6,7 @@
 import type { AgentProposal } from "../../utils/assignments";
 
 defineProps<{ proposals: AgentProposal[]; busy?: boolean; error?: string }>();
+const tongue = useTongue();
 defineEmits<{ decide: [proposal: number, accept: boolean] }>();
 </script>
 
@@ -14,19 +15,19 @@ defineEmits<{ decide: [proposal: number, accept: boolean] }>();
   <ul class="agent-proposals" role="list" data-test="agent-proposals">
     <li v-for="p in proposals" :key="p.id" class="agent-proposal" data-test="agent-proposal">
       <header class="agent-proposal-head">
-        <b>Proposition {{ p.id }}</b>
+        <b>{{ $t('agent.proposal.title', { id: p.id }) }}</b>
         <span class="agent-title">{{ shortTime(p.proposed_at) }} · <SessionLink v-if="p.session" :session="p.session" /><template v-else>{{ p.assignment_name }}</template></span>
-        <BasePill :tone="p.version ? 'active' : 'neutral'" data-test="agent-proposal-makes">{{ agentProposalMakes(p) }}</BasePill>
-        <BasePill :tone="agentProposalDecision(p.decision).tone" outline>{{ agentProposalDecision(p.decision).label }}</BasePill>
+        <BasePill :tone="p.version ? 'active' : 'neutral'" data-test="agent-proposal-makes">{{ agentProposalMakes(p, tongue) }}</BasePill>
+        <BasePill :tone="agentProposalDecision(p.decision, tongue).tone" outline>{{ agentProposalDecision(p.decision, tongue).label }}</BasePill>
       </header>
       <BaseMarkdown :text="p.why" class="agent-instructions" />
       <BaseNotice v-if="p.error" tone="bad" icon="i-lucide-file-warning">{{ p.error }}</BaseNotice>
       <BaseNotice v-if="p.decision === 'accepted'" tone="info" icon="i-lucide-file-check" data-test="agent-proposal-written">
-        Son fichier est écrit dans le dépôt de l'instance : committez-le. Ses prochaines affectations naissent de lui.
+        {{ $t('agent.proposal.written') }}
       </BaseNotice>
       <div v-if="!p.decision" class="agent-proposal-acts">
-        <UButton icon="i-lucide-check" label="Accepter" :loading="busy" :disabled="busy || !!p.error" data-test="agent-proposal-accept" @click="$emit('decide', p.id, true)" />
-        <UButton icon="i-lucide-x" label="Refuser" color="neutral" variant="outline" :disabled="busy" data-test="agent-proposal-refuse" @click="$emit('decide', p.id, false)" />
+        <UButton icon="i-lucide-check" :label="$t('agent.proposal.accept')" :loading="busy" :disabled="busy || !!p.error" data-test="agent-proposal-accept" @click="$emit('decide', p.id, true)" />
+        <UButton icon="i-lucide-x" :label="$t('agent.proposal.refuse')" color="neutral" variant="outline" :disabled="busy" data-test="agent-proposal-refuse" @click="$emit('decide', p.id, false)" />
       </div>
       <BaseDiff :lines="p.diff" />
     </li>

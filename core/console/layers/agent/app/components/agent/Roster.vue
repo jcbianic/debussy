@@ -3,13 +3,16 @@
 // effort, the persona it presents itself as, how many assignments have it and what they cost; its id leads to its page. An agent file that does
 // not read says why.
 import type { AgentView } from "../../utils/assignments";
+import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
 defineProps<{ agents: AgentView[] }>();
-const COLUMNS: TableColumn[] = [
-  { id: "role", label: "Agent" }, { id: "declared", label: "Déclaré par" }, { id: "model", label: "Modèle" },
-  { id: "persona", label: "Persona" }, { id: "assignments", label: "Affectations", class: "num" }, { id: "cost", label: "Coût", class: "num" },
-];
-const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
+const { t } = useI18n();
+const label = useLabel();
+const COLUMNS = computed<TableColumn[]>(() => [
+  { id: "role", label: t("agent.col.agent") }, { id: "declared", label: t("agent.col.declared") }, { id: "model", label: t("agent.col.model") },
+  { id: "persona", label: t("agent.col.persona") }, { id: "assignments", label: t("agent.col.assignments"), class: "num" }, { id: "cost", label: t("agent.col.cost"), class: "num" },
+]);
+const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
 const firstLine = (text: string) => text.split("\n").find((l) => l.trim()) ?? "";
 const rowAttrs = () => ({ "data-test": "agent-row" });
 </script>
@@ -21,8 +24,8 @@ const rowAttrs = () => ({ "data-test": "agent-row" });
       <span v-if="firstLine(row.instructions)" class="agent-title agent-brief" :title="firstLine(row.instructions)">{{ firstLine(row.instructions) }}</span>
       <span v-if="row.error" class="agent-error" data-test="agent-error">{{ row.error }}</span>
     </template>
-    <template #cell-declared="{ row }">{{ row.declared_by.map((w) => BY[w] ?? w).join(" + ") || "personne" }}</template>
-    <template #cell-model="{ row }">{{ row.model || "—" }}<span v-if="row.effort" class="agent-title">effort {{ row.effort }}</span></template>
+    <template #cell-declared="{ row }">{{ row.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || $t('agent.rail.nobody') }}</template>
+    <template #cell-model="{ row }">{{ row.model || "—" }}<span v-if="row.effort" class="agent-title">{{ $t('agent.roster.effort', { effort: row.effort }) }}</span></template>
     <template #cell-persona="{ row }">{{ row.name || "—" }}</template>
     <template #cell-assignments="{ row }">{{ row.assignments }}</template>
     <template #cell-cost="{ row }">{{ usd(row.cost_usd) }}</template>

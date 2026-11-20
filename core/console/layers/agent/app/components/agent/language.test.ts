@@ -1,0 +1,43 @@
+// The agent layer's presenters in English: the words are the catalogue's, the plurals agree, the data stays as the instance wrote it.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
+import type { AgentPost, AgentView } from "../../utils/assignments.ts";
+import type { LibrarySkill, SkillSource, SkillUsage } from "../../utils/agentSkills.ts";
+import Rail from "./Rail.vue";
+import Skills from "./Skills.vue";
+import Posts from "./Posts.vue";
+
+const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
+const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef du ticket", function: "handler", weight: 3, share: 75, requests: "" } as unknown as AgentPost;
+
+test("an agent's rail speaks English, and keeps what the instance wrote: its personality, its posts' names", async () => {
+  await inLanguage("en", async () => {
+    const { find } = await mount(Rail, { agent, face: null, posts: [post] });
+    assert.match(find("[data-test=agent-permissions]")!.textContent!, /Declared by[\s\S]*the core \+ the instance[\s\S]*Model[\s\S]*Tools[\s\S]*all[\s\S]*Never[\s\S]*none/);
+    assert.match(find("[data-test=agent-persona]")!.textContent!, /Ravel[\s\S]*Précis, sobre\./);
+    assert.match(find("[data-test=agent-posts]")!.textContent!, /Chef du ticket[\s\S]*Le ticket 7 · weight 3 · 75 %/);
+  });
+});
+
+test("the skills say their use, with its plural, and their empty states, in English", async () => {
+  const usage = [3, 1, 0].map((calls, i) => ({ name: `s${i}`, installed: true, in_catalogue: true, calls, last_used: "2026-11-16T10:00:00Z", never_used: !calls })) as SkillUsage[];
+  const sources = [{ source: "acme/s", kind: "remote", skills: 2, path: "/rt" }] as SkillSource[];
+  await inLanguage("en", async () => {
+    const { find, findAll } = await mount(Skills, { usage, catalogue: [] as LibrarySkill[], sources, detail: null, open: "" });
+    const rows = findAll("[data-test=agent-skill-use]").map((r) => r.textContent);
+    assert.deepEqual(rows, ["3 calls · last 2026-11-16", "1 call · last 2026-11-16", "never used"]);
+    assert.match(find("[data-test=agent-skills]")!.textContent!, /Installed[\s\S]*Catalogue[\s\S]*No skill in the libraries[\s\S]*acme\/s · Git repository · 2 skills/);
+  });
+});
+
+test("the posts' boxes say who is on duty and the empty state, in English", async () => {
+  await inLanguage("en", async () => {
+    const box = { scope: "flux:1", scope_name: "Flux", post: "Steward", function: "steward", function_name: "Steward", agents: [{ id: "lead", name: "Ravel", on_duty: true, weight: 1, share: 100 }], requests: "" };
+    const full = await mount(Posts, { posts: [box], agents: [] });
+    assert.match(full.find("[data-test=org-post-duty]")!.textContent!, /on duty/);
+    assert.match(full.find("[data-test=org-post-agent]")!.textContent!, /weight 1 · 100 %/);
+    assert.match((await mount(Posts, { posts: [], agents: [] })).find(".empty, [class*=empty]")!.textContent!, /No post takes an agent yet/);
+  });
+});

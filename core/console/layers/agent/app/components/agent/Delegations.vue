@@ -8,13 +8,13 @@ defineProps<{ given: AssignmentView[]; received: AssignmentView[] }>();
 
 <template>
   <section class="agent-delegations" data-test="delegations-given">
-    <h3 class="agent-delegations-head">Données · {{ given.length }}</h3>
+    <h3 class="agent-delegations-head">{{ $t('agent.delegations.given', { n: given.length }) }}</h3>
     <AgentTable v-if="given.length" :assignments="given" />
-    <BaseEmpty v-else>Ses affectations n'ont rien délégué.</BaseEmpty>
+    <BaseEmpty v-else>{{ $t('agent.delegations.noneGiven') }}</BaseEmpty>
   </section>
   <section class="agent-delegations" data-test="delegations-received">
-    <h3 class="agent-delegations-head">Reçues · {{ received.length }}</h3>
+    <h3 class="agent-delegations-head">{{ $t('agent.delegations.received', { n: received.length }) }}</h3>
     <AgentTable v-if="received.length" :assignments="received" />
-    <BaseEmpty v-else>Aucun agent ne lui a délégué de travail.</BaseEmpty>
+    <BaseEmpty v-else>{{ $t('agent.delegations.noneReceived') }}</BaseEmpty>
   </section>
 </template>

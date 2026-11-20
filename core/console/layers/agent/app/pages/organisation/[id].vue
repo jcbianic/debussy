@@ -6,9 +6,11 @@
 // file now, and the learnings themselves), its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
 // it. « Converser » opens the Director's conversations with it in a panel (ADR 0050); « Discuter » opens, for any agent, his discussions about it with the instance's master. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
-import { AGENT_COMMANDS, COST_WINDOWS, costWindow, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
+import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 definePageMeta({ crumbs: [{ label: tk("agent.organisation"), to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
+const tongue = useTongue();
+const windows = computed(() => costWindows(tongue.value));
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id));
@@ -34,35 +36,36 @@ const tabs = computed(() =>
   agentTabs(
     data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0, data.value?.comparisons.length ?? 0,
     data.value?.proposals.length ?? 0, (data.value?.given.length ?? 0) + (data.value?.received.length ?? 0), data.value?.agent.skills.length ?? 0, data.value?.agent.owns.length ?? 0,
+    tongue.value,
   ));
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
 </script>
 
 <template>
-  <AppPage v-if="data" rail-label="Agent">
+  <AppPage v-if="data" :rail-label="$t('agent.page.agentRail')">
     <template #title>{{ data.agent.name || data.agent.id }}</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ $t('agent.page.affectationsMeta', { n: data.agent.assignments, cost: usd(data.agent.cost_usd) }) }}</span></BaseMeta></template>
     <template #actions>
-      <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
-      <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @talk="talk.open.value = true" />
-      <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" label="Discuter" data-test="discuss-open" title="Parler au master de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part" @click="discuss.open.value = true" />
+      <BaseSegmented :model-value="tab" :options="tabs" :label="$t('agent.page.agentViewLabel')" data-test="agent-tab" @update:model-value="showTab" />
+      <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" :title="$t('agent.page.talkTitle')" @talk="talk.open.value = true" />
+      <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" :label="$t('agent.page.discuss')" data-test="discuss-open" :title="$t('agent.page.discussTitle')" @click="discuss.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
-      Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses affectations restent.
+      {{ $t('agent.page.undeclared') }}
     </BaseNotice>
     <BaseNotice v-if="data.agent.error" tone="bad" icon="i-lucide-file-warning">{{ data.agent.error }}</BaseNotice>
     <template v-if="tab === 'assignments'">
       <AgentTable v-if="data.assignments.length" :assignments="data.assignments" version />
-      <BaseEmpty v-else>Aucune affectation ne l'a encore joué.</BaseEmpty>
+      <BaseEmpty v-else>{{ $t('agent.page.noAssignmentYet') }}</BaseEmpty>
     </template>
     <template v-else-if="tab === 'delegations'">
       <AgentDelegations :given="data.given" :received="data.received" />
     </template>
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />
-      <BaseEmpty v-else>Pas encore de version : une version naît avec une affectation.</BaseEmpty>
+      <BaseEmpty v-else>{{ $t('agent.page.noVersion') }}</BaseEmpty>
     </template>
     <template v-else-if="tab === 'skills'">
       <AgentSkills v-if="skills.usage.value && skills.catalogue.value && skills.sources.value" v-model:source="source" :usage="skills.usage.value" :catalogue="skills.catalogue.value" :sources="skills.sources.value"
@@ -74,36 +77,36 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
                       :error="documents.failure.value || talk.telling.failure.value" :can-ask="true" @open="documents.open" @edit="documents.edit" @save="documents.save" @ask="ask" />
     </template>
     <template v-else-if="tab === 'costs'">
-      <div class="agent-costs__window"><BaseSegmented :model-value="period" :options="COST_WINDOWS" label="Fenêtre des coûts" data-test="agent-cost-window" @update:model-value="showWindow" /></div>
+      <div class="agent-costs__window"><BaseSegmented :model-value="period" :options="windows" :label="$t('agent.costs.window')" data-test="agent-cost-window" @update:model-value="showWindow" /></div>
       <AgentCosts v-if="costs.data.value" :costs="costs.data.value" />
-      <BaseNotice v-else-if="costs.error.value" tone="bad" icon="i-lucide-unplug">Impossible de lire les coûts de cet agent.</BaseNotice>
+      <BaseNotice v-else-if="costs.error.value" tone="bad" icon="i-lucide-unplug">{{ $t('agent.costs.unreadable') }}</BaseNotice>
     </template>
     <template v-else-if="tab === 'comparison'">
       <AgentComparison v-if="data.comparisons.length" :comparisons="data.comparisons" :agent="data.agent.id" />
-      <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste d'orchestrateur.</BaseEmpty>
+      <BaseEmpty v-else>{{ $t('agent.page.noComparison') }}</BaseEmpty>
     </template>
     <template v-else-if="tab === 'learning'">
       <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
-      <BaseEmpty v-else>Aucune proposition : « Apprendre » fait relire ses affectations à l'agent RH, qui en propose une.</BaseEmpty>
-      <BaseFold v-if="data.learnings.length" title="Relectures" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
+      <BaseEmpty v-else>{{ $t('agent.page.noProposal') }}</BaseEmpty>
+      <BaseFold v-if="data.learnings.length" :title="$t('agent.learn.reviews')" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
         <AgentTable :assignments="data.learnings" />
       </BaseFold>
     </template>
     <template v-else>
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
-      <BaseEmpty v-else>Aucune instruction : Claude Code tel qu'il est.</BaseEmpty>
+      <BaseEmpty v-else>{{ $t('agent.page.noInstructions') }}</BaseEmpty>
     </template>
     <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" /></template>
-    <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="`Conversation · ${data.agent.name || data.agent.id}`" :conversations="data.conversations" :session="talk.session.value"
+    <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="data.conversations" :session="talk.session.value"
                  :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
                        @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />
-    <SessionTalk v-model:open="discuss.open.value" v-model:message="discuss.message.value" v-model:files="discuss.files.value" :title="`Discussion à propos de · ${data.agent.name || data.agent.id}`" :conversations="data.discussions" :session="discuss.session.value"
+    <SessionTalk v-model:open="discuss.open.value" v-model:message="discuss.message.value" v-model:files="discuss.files.value" :title="$t('agent.page.discussion', { name: data.agent.name || data.agent.id })" :conversations="data.discussions" :session="discuss.session.value"
                  :selected="discuss.selected.value" :fresh="discuss.fresh.value" :chat="discuss.chat.value" :now="now" :busy="discuss.telling.busy.value" :failure="discuss.telling.failure.value"
-                 speech="Dire au master" placeholder="Qu'aimeriez-vous changer chez cet agent ?" fresh-label="+ Nouvelle discussion" bar="Discussions à propos de l'agent"
-                 start="Vous parlez au master de l'instance, à propos de cet agent (pour parler à l'agent lui-même : « Converser »). Le master n'édite rien : une évolution décidée devient une demande, suivie à part. Le premier message ouvre la discussion, le master reçoit la fiche de l'agent."
+                 :speech="$t('agent.page.speech')" :placeholder="$t('agent.page.placeholder')" :fresh-label="$t('agent.page.newDiscussion')" :bar="$t('agent.page.bar')"
+                 :start="$t('agent.page.start')"
                  @tell="discuss.tell(id)" @pick="discuss.pick" @begin="discuss.begin" />
   </AppPage>
   <AppPage v-else>
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Agent introuvable : {{ id }}</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ $t('agent.page.notFound', { id }) }}</BaseNotice>
   </AppPage>
 </template>
