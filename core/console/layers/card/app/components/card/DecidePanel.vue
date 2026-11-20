@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The verdict of a card, in a panel the layout holds (like the master's one on a board): the card's title and a way to its page; above, the pieces the
+// The verdict of a card, in a panel the layout holds (like the steward's one on a board): the card's title and a way to its page; above, the pieces the
 // verdict is taken on (the last deposit of each, markdown formatted), then the answers the Director gave to its questionnaire, and at the
 // foot the card's own decisions (CardDecisions, as its page draws them). A card with no verdict to take (already taken, or its
-// orchestrator owes a deposit) says so and offers none. « Carte suivante » leaves it for the next card that awaits a verdict. Presenter:
+// handler owes a deposit) says so and offers none. « Carte suivante » leaves it for the next card that awaits a verdict. Presenter:
 // the page reads and acts (useCardDecidePanel).
 import type { CardChoice } from "../../utils/cards";
 

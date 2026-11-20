@@ -1,6 +1,6 @@
 """`Cards` and the lines of a journal that wait for an answer: a kind its type declares may answer another
 (`answers`); a line of the answered kind waits until a line of an answering kind names it by its place in the journal (`to`). It counts
-among what awaits the Director when he may write the answer, and makes the card `awaits`; the answer is told to the orchestrator like
+among what awaits the Director when he may write the answer, and makes the card `awaits`; the answer is told to the handler like
 any line. Distinct from a questionnaire's answers (`Cards.answer`, ADR 0025). Through the interface, on an in-memory ledger shared with
 `Sessions` and `Boards`."""
 
@@ -19,7 +19,7 @@ name = "Ask"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 label = "Idée"
 
 [[types.artifacts]]
@@ -68,7 +68,7 @@ CHAIN = ASK.replace(  # a session's follow-up answers the Director's answer
 )
 EITHER = ASK.replace('label = "Réponse du Directeur"\nby = "director"', 'label = "Réponse"')  # anyone may answer
 
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 FREE = Caller("session", "id-0099")  # a session no card owns (and the ledger does not know): the card's own rule holds it to none
 BOB = Caller("session", "id-0002")  # another session (`helper`)
 
@@ -88,7 +88,7 @@ def new(w, board="ask", title="Un tableau"):
 
 
 def put(w, c, text="Une page ou deux ?", kind="question", caller=None, to=0):
-    return w.cards.write(c, Write(kind=kind, text=text, to=to), caller or (ORCHESTRATOR if c == "1" else FREE))
+    return w.cards.write(c, Write(kind=kind, text=text, to=to), caller or (HANDLER if c == "1" else FREE))
 
 
 def placed(w, c, board="ask"):
@@ -112,7 +112,7 @@ def tick(w, minutes):
 def deposit(w, c, tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    return w.cards.deposit(c, "framing", f, ORCHESTRATOR)
+    return w.cards.deposit(c, "framing", f, HANDLER)
 
 
 # ---- what waits
@@ -138,11 +138,11 @@ def test_a_line_the_director_may_answer_makes_the_card_await_him_until_it_is_ans
         [("answer", "Réponse du Directeur", "director", "question")],
     )
     assert [k.id for k in d.writable] == ["phase"]  # an answer is written through the line it answers, not on its own
-    first = ask.sessions.get("card-1").messages[0].body  # and the orchestrator is told how to name it
-    typed = ask.boards.card_type("ask").text  # the type says how a line is named, read by the command the orchestrator is sent to
+    first = ask.sessions.get("card-1").messages[0].body  # and the handler is told how to name it
+    typed = ask.boards.card_type("ask").text  # the type says how a line is named, read by the command the handler is sent to
     assert "répond à `question`" in typed and "--to" not in typed and "attend une réponse (`answer`)" in typed
     assert "[--to <n>]" not in first and "debussy board show --id ask --card-type" in first
-    assert (d.activity.word, d.activity.since) == ("asks", q.at)  # its orchestrator runs: the Director comes first
+    assert (d.activity.word, d.activity.since) == ("asks", q.at)  # its handler runs: the Director comes first
     assert (placed(ask, c).activity.word, placed(ask, c).activity.since) == ("asks", q.at)  # the board draws the same word
     answered = put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
     assert (answered.entry.kind, answered.entry.to, answered.entry.text) == ("answer", q.id, "Une seule.")
@@ -150,7 +150,7 @@ def test_a_line_the_director_may_answer_makes_the_card_await_him_until_it_is_ans
     assert placed(ask, c).activity.word == "running"
 
 
-def test_the_answer_is_told_to_the_orchestrator_like_any_line_written_by_another(ask):
+def test_the_answer_is_told_to_the_handler_like_any_line_written_by_another(ask):
     c = new(ask)
     q = put(ask, c).entry
     answered = put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
@@ -167,7 +167,7 @@ def test_a_line_the_director_may_not_answer_does_not_await_him(ask):
     [line] = d.waiting
     assert (line.id, line.by, line.answerable) == (q.id, "session", [])  # the card says it waits, and for whom
     assert d.activity.word == "running" and placed(ask, c, "advice").activity.word == "running"
-    advised = put(ask, c, "Une seule.", kind="answer", caller=BOB, to=q.id)  # a session answers: told to the orchestrator
+    advised = put(ask, c, "Une seule.", kind="answer", caller=BOB, to=q.id)  # a session answers: told to the handler
     assert advised.told == "queued" and ask.cards.get(c).waiting == []
 
 
@@ -259,7 +259,7 @@ def test_an_answer_names_a_line_of_the_kind_it_answers_that_waits(ask):
 def test_an_answer_keeps_the_rules_of_a_line_who_writes_it_and_what_it_says(ask):
     c = new(ask)
     q = put(ask, c).entry
-    assert kind_of(lambda: put(ask, c, "x", kind="answer", caller=ORCHESTRATOR, to=q.id)) == (Kind.REFUSED, "NOT_YOURS")
+    assert kind_of(lambda: put(ask, c, "x", kind="answer", caller=HANDLER, to=q.id)) == (Kind.REFUSED, "NOT_YOURS")
     assert kind_of(lambda: put(ask, c, " ", kind="answer", caller=DIRECTOR, to=q.id)) == (Kind.INVALID, "TEXT")
     with pytest.raises(ValidationError):
         Write(kind="answer", text="x", to=-1)
@@ -311,9 +311,9 @@ def test_an_answer_that_another_kind_answers_waits_itself(ask):
 
 def test_today_a_line_a_session_asked_that_anyone_may_answer_awaits_the_director_and_its_author_may_answer_it(ask):
     c = new(ask, "either")
-    q = put(ask, c).entry  # the orchestrator's question
+    q = put(ask, c).entry  # the handler's question
     [line] = ask.cards.get(c).waiting
     assert (line.by, [k.id for k in line.answerable]) == ("", ["answer"])
     assert ask.cards.get(c).activity.word == "asks"  # `by = ""` lets the Director write the answer: he is awaited, though a session may
-    assert put(ask, c, "Je tranche.", kind="answer", to=q.id).told == ""  # the orchestrator answers itself: told to no one
+    assert put(ask, c, "Je tranche.", kind="answer", to=q.id).told == ""  # the handler answers itself: told to no one
     assert ask.cards.get(c).waiting == [] and ask.cards.get(c).activity.word == "running"

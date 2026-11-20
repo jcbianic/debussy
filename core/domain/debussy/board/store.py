@@ -113,6 +113,31 @@ SCHEMA_V14 = """
     DROP TABLE board_journal;
 """
 
+# The masters are stewards (ADR 0074): the roles of the four posts (`board-master`, `stage-master`, `task-master`, `instance-master`) and
+# the names the core composed, `master-<board>` and `master-<board>.N` for the conversations of a board's steward (owner `board`),
+# `instance-master` and `.N` for the instance's (owner `instance`), in the assignments and in the sessions they own, so that a steward's
+# conversation is found again by its name and an agent keeps its history by version. A session is renamed by its assignment (its name
+# is the assignment's): before it, while the assignment still has the old one. The one time Board writes the Agent's and Session's
+# tables, as Card's SCHEMA_V20 does: it composed those names, and Agent may not name a brick above it. Neither the journal's lines, nor
+# the titles, nor `agent_proposals.agent` (the file the instance still has) are rewritten, and the id of a post's board stays.
+SCHEMA_V15 = """
+    UPDATE sessions SET name = 'steward-' || substr(name, 8)
+      WHERE name LIKE 'master-%' AND owner_kind = 'assignment'
+        AND owner_ref IN (SELECT CAST(id AS TEXT) FROM assignments WHERE owner_kind = 'board' AND name LIKE 'master-%');
+    UPDATE sessions SET name = 'instance-steward' || substr(name, 16)
+      WHERE (name = 'instance-master' OR name LIKE 'instance-master.%') AND owner_kind = 'assignment'
+        AND owner_ref IN (
+          SELECT CAST(id AS TEXT) FROM assignments
+          WHERE owner_kind = 'instance' AND (name = 'instance-master' OR name LIKE 'instance-master.%'));
+    UPDATE assignments SET name = 'steward-' || substr(name, 8) WHERE owner_kind = 'board' AND name LIKE 'master-%';
+    UPDATE assignments SET name = 'instance-steward' || substr(name, 16)
+      WHERE owner_kind = 'instance' AND (name = 'instance-master' OR name LIKE 'instance-master.%');
+    UPDATE assignments SET role = replace(role, '-master', '-steward')
+      WHERE role IN ('board-master', 'stage-master', 'task-master', 'instance-master');
+    UPDATE sessions SET role = replace(role, '-master', '-steward')
+      WHERE role IN ('board-master', 'stage-master', 'task-master', 'instance-master');
+"""
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 

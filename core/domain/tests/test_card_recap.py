@@ -17,7 +17,7 @@ name = "Récaps"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "framing"
@@ -165,7 +165,7 @@ def test_a_recap_whose_file_is_gone_is_not_found_as_an_artifact_s_is(world, done
 def test_a_session_signs_its_own_recap_and_writes_on_its_own_card_alone(world, done):
     world.cards.create(NewCard(title="Une autre", board="recaps"))
     mine, other = (Caller("session", world.sessions.get(f"card-{n}").session.id) for n in (1, 2))
-    assert world.cards.recap(done, "Par l'orchestrateur.", mine).by == mine.ref
+    assert world.cards.recap(done, "Par le handler.", mine).by == mine.ref
     assert kind_of(lambda: world.cards.recap(done, "Pas la mienne.", other)) == (Kind.REFUSED, "NOT_YOURS")
     assert [e.actor for e in world.journal.page(f"card:{done}").lines if e.kind == "recap"] == [mine.ref]
 

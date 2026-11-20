@@ -121,7 +121,7 @@ test("archiving takes the Director back to the sessions", async () => {
 });
 
 test("the conversation carries the persona of the agent that owns the session, read once", async () => {
-  const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+  const ravel = { id: "lead", name: "Ravel", has_face: true, function: "handler" };
   gateway.on("GET /api/sessions/s1", { ...detail("done", [run(1, "done")]), session: { id: "s1", name: "alpha", status: "done", owner: "assignment:1" } });
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   gateway.on("GET /api/assignments/assignment%3A1/persona", ravel);

@@ -46,10 +46,10 @@ test("a verdict already taken says so, with no options", async () => {
   assert.equal(find("[data-test=card-decisions]"), null);
 });
 
-test("a card whose orchestrator owes a deposit offers nothing to decide, and says what it owes", async () => {
-  const due = detail({ awaited: [], activity: { ...detail().activity, word: "idle", waits_for: "orchestrator", waits_on: "redéposer « Le cadrage »" } });
+test("a card whose handler owes a deposit offers nothing to decide, and says what it owes", async () => {
+  const due = detail({ awaited: [], activity: { ...detail().activity, word: "idle", waits_for: "handler", waits_on: "redéposer « Le cadrage »" } });
   const { find } = await mount(DecidePanel, { ...base, detail: due, pieces: [], answers: [] });
-  assert.equal(text(find("[data-test=card-decide-nothing]")), "Rien à trancher : son orchestrateur doit redéposer « Le cadrage »");
+  assert.equal(text(find("[data-test=card-decide-nothing]")), "Rien à trancher : son handler doit redéposer « Le cadrage »");
   assert.equal(find("[data-test=card-decisions]"), null);
 });
 

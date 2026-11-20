@@ -6,8 +6,8 @@ import Table from "./Table.vue";
 
 const board = (id: string, name: string, problem = ""): BoardView => ({
   id, name, description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", requester_name: "director", start: "todo",
-  states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "", end: "success", fold: false, master: null, demandable: [] }],
-  columns: [], types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", decided_by: [], problem, icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, steward: null, demandable: [] }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "", end: "success", fold: false, steward: null, demandable: [] }],
+  columns: [], types: [], issues: [], steward: { function: "board-steward", agents: [{ agent: "board-steward", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem, icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 });
 
 test("a board's row shows its states in order, its id links to its configuration, and a click on the row selects it", async () => {

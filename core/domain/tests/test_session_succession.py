@@ -111,7 +111,7 @@ def test_the_trail_says_which_session_took_over(world):
     assert ("create", f"prend la suite de {first.session}") in new
 
 
-# ---- held for a relief, then handed over (ADR 0042, D5: a master's post relieves it, a brick above's act)
+# ---- held for a relief, then handed over (ADR 0042, D5: a steward's post relieves it, a brick above's act)
 
 
 def test_past_its_threshold_a_held_renewal_keeps_the_message_and_starts_nothing(world):

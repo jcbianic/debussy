@@ -1,5 +1,5 @@
 """What waits on a board (`Cards.waiting`): every card not archived that waits, whatever the reason (the board is full, the card is
-not started, its state is full or paused, a gate holds its orchestrator), each with its reason, its place in line and since when;
+not started, its state is full or paused, a gate holds its handler), each with its reason, its place in line and since when;
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
 
 from debussy.board import SetCapacity, SetPause
@@ -13,7 +13,7 @@ name = "Attente"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"
@@ -38,13 +38,13 @@ def reasons(w):
 def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes_nothing(world):
     world.define("wait", WAIT)
     world.boards.set_capacity("wait", SetCapacity(value=1, state="landing"))
-    world.paused = True  # the pass is held: no orchestrator starts
+    world.paused = True  # the pass is held: no handler starts
     framing = [new(world) for _ in range(4)]
     placed, first, second = (new(world) for _ in range(3))
     for c in (placed, first, second):
         world.cards.set_state(str(c), "landing")
     world.paused = False
-    for name in "abcd":  # Session's capacity is full: the next orchestrator is held by a soft gate
+    for name in "abcd":  # Session's capacity is full: the next handler is held by a soft gate
         world.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     held = new(world)
 

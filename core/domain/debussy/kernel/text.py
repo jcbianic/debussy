@@ -27,6 +27,6 @@ def checked_text(text: str) -> str:
 
 
 def clipped_title(text: str) -> str:
-    """A title composed by Debussy (`Master du board <name>`): its whitespace folded to one line, cut to `TITLE_MAX` with an ellipsis."""
+    """A title composed by Debussy (`Steward du board <name>`): its whitespace folded to one line, cut to `TITLE_MAX` with an ellipsis."""
     text = " ".join(text.split())
     return text if len(text) <= TITLE_MAX else text[: TITLE_MAX - 1] + "…"

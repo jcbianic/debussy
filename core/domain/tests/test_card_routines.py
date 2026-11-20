@@ -17,7 +17,7 @@ name = "Hygiène"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "todo"
@@ -78,7 +78,7 @@ def test_the_pass_opens_the_card_of_a_routine_that_never_ran_and_the_card_keeps_
     assert hyg.cards.get(str(hyg.cards.create(NewCard(title="À la main", board="hyg")).id)).card.routine == ""
 
 
-def test_the_card_of_a_routine_is_an_ordinary_card_its_orchestrator_started_on_its_brief(hyg):
+def test_the_card_of_a_routine_is_an_ordinary_card_its_handler_started_on_its_brief(hyg):
     (id,) = opened(hyg)
     assert hyg.cards.get(str(id)).activity.word == "running"
 

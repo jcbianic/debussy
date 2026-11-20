@@ -92,13 +92,11 @@ def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agent
 def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
-    world.define(
-        "dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = ["satie"]\n[[states]]\nid = "todo"\n'
-    )
+    world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
     world.cards.create(NewCard(title="Une carte", board="dev"))
     [post] = client.get("/agents/satie").json()["comparisons"]
     assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
-        "Orchestrateur des cartes « Travail »",
+        "Handler des cartes « Travail »",
         "satie",
         1,
         0,
@@ -235,7 +233,7 @@ def test_an_agents_documents_are_listed_read_edited_by_the_director_and_asked_ab
     assert client.post("/agents/architect/conversations", json={"text": "?", "document": "instance:other/x.md"}).status_code == 404
 
 
-def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_shown_on_its_page(world, instance_of):
+def test_the_director_discusses_an_agent_with_the_instances_steward_in_threads_shown_on_its_page(world, instance_of):
     client = instance_of()
     for folder in (world.folder.parent / "agents", world.folder.parent.parent / "demo" / "agents"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -256,5 +254,5 @@ def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_sh
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 409
 
 
-def test_without_an_instance_there_is_no_master_to_discuss_with(client):
+def test_without_an_instance_there_is_no_steward_to_discuss_with(client):
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 404

@@ -1,6 +1,6 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { Persona } from "~/utils/persona";
-import type { About, DirectorPersona, Instance, InstanceExtension, InstanceMaster, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceExtension, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep } from "../utils/instance";
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   about: () => gateway<About>("/api/instance"),
   /** The last check of the updates (the gateway checks on its own, at start then every 6 h); `fresh`: a check now, which
@@ -8,8 +8,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   update: (fresh = false) => gateway<UpdateCheck>("/api/instance/update", { query: fresh ? { fresh: true } : {} }),
   /** The upkeep: its sessions, its definition, the restart, the pause, and what waits for the Director (computed by the domain). */
   upkeep: () => gateway<Upkeep>("/api/instance/upkeep"),
-  /** The assignment of the instance's master, by its name; 404 until a first session of the instance has made it born. */
-  master: () => gateway<InstanceMaster>("/api/assignments/instance-master"),
+  /** The assignment of the instance's steward, by its name; 404 until a first session of the instance has made it born. */
+  steward: () => gateway<InstanceSteward>("/api/assignments/instance-steward"),
   /** Who speaks for an assignment (its `key`, `assignment:<id>`): its agent's name, face and function. */
   assignmentPersona: (key: string) => gateway<Persona | null>(`/api/assignments/${encodeURIComponent(key)}/persona`),
   /** Does the Product answer? Checked now (a few seconds): read as the page opens and on demand, never on a tick. */

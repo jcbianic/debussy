@@ -14,7 +14,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "notes"
@@ -52,7 +52,7 @@ end = "success"
 """
 
 TEXT = "premier\nsecond\n\ntroisième\n"
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 def kind_of(fn):
@@ -64,10 +64,10 @@ def kind_of(fn):
 @pytest.fixture
 def card(world, tmp_path):
     world.define("self", BOARD)
-    world.cards.create(NewCard(title="Le tri", board="self"))  # its orchestrator, id-0001
+    world.cards.create(NewCard(title="Le tri", board="self"))  # its handler, id-0001
     f = tmp_path / "notes.md"
     f.write_text(TEXT)
-    world.notes = world.cards.deposit("1", "notes", f, ORCHESTRATOR).id
+    world.notes = world.cards.deposit("1", "notes", f, HANDLER).id
     return world
 
 
@@ -105,7 +105,7 @@ def test_a_line_on_a_capture_is_refused(world, tmp_path):
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
     plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
-    [shot] = world.cards.deposit_set("1", "screens", [plan, png], ORCHESTRATOR)
+    [shot] = world.cards.deposit_set("1", "screens", [plan, png], HANDLER)
     assert kind_of(lambda: world.cards.comment("1", Comment(artifact=shot.id, line=1, text="x"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT_FORM",
@@ -116,13 +116,13 @@ def test_a_line_on_a_capture_is_refused(world, tmp_path):
 def test_a_prototype_a_questionnaire_and_a_link_take_no_line_comment(card, tmp_path):
     page = tmp_path / "a.html"
     page.write_text("<!doctype html><title>x</title>")
-    proto = card.cards.deposit("1", "maquette", page, ORCHESTRATOR).id
-    link = card.cards.deposit("1", "pr", None, ORCHESTRATOR, url="https://github.com/acme/p/pull/1").id
+    proto = card.cards.deposit("1", "maquette", page, HANDLER).id
+    link = card.cards.deposit("1", "pr", None, HANDLER, url="https://github.com/acme/p/pull/1").id
     questions = tmp_path / "q.toml"
     questions.write_text(
         '[[questions]]\nid = "a"\ntext = "Quoi ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "x", label = "X" }, { id = "y", label = "Y" }]\n'
     )
-    quiz = card.cards.deposit("1", "questions", questions, ORCHESTRATOR).id
+    quiz = card.cards.deposit("1", "questions", questions, HANDLER).id
     for n in (proto, link, quiz):
         assert kind_of(lambda n=n: card.cards.comment("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (
             Kind.INVALID,
@@ -134,11 +134,11 @@ def test_a_prototype_a_questionnaire_and_a_link_take_no_line_comment(card, tmp_p
 def test_a_binary_file_has_no_lines(card, tmp_path):
     f = tmp_path / "b.bin"
     f.write_bytes(b"\xff\xfe\x00\x80")
-    n = card.cards.deposit("1", "notes", f, ORCHESTRATOR).id
+    n = card.cards.deposit("1", "notes", f, HANDLER).id
     assert kind_of(lambda: card.cards.comment("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
 
 
-def test_a_batch_is_all_or_nothing_and_the_orchestrator_is_told_once(card):
+def test_a_batch_is_all_or_nothing_and_the_handler_is_told_once(card):
     card.sessions.get("card-1")
     sent = len(card.sessions.get("card-1").messages)
     out = card.cards.comment(
@@ -153,14 +153,14 @@ def test_a_batch_is_all_or_nothing_and_the_orchestrator_is_told_once(card):
     assert card.journal.page("card:1").model_dump() == before
 
 
-def test_the_orchestrator_is_not_told_of_its_own_line_comment(card):
-    assert card.cards.comment("1", Comment(artifact=card.notes, line=1, text="a"), ORCHESTRATOR).told == ""
+def test_the_handler_is_not_told_of_its_own_line_comment(card):
+    assert card.cards.comment("1", Comment(artifact=card.notes, line=1, text="a"), HANDLER).told == ""
 
 
 def test_a_pruned_artifact_refuses(card, tmp_path):
     f = tmp_path / "v2.md"
     f.write_text("deux\n")
-    card.cards.deposit("1", "notes", f, ORCHESTRATOR)
+    card.cards.deposit("1", "notes", f, HANDLER)
     card.cards.set_state("1", "done")
     card.cards.recap("1", "Le récap.")
     card.cards.prune("1", DIRECTOR)

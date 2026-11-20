@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The rail of a board, beside its cards and on its definition's page: where its definition is (a link, unless it is the page one is on),
 // what its page does not say (how late a card waits for the Director; who watches its cards is the Veille's, above the columns; when the board declares a watch and the page has read it (`watch`), a fold « Garde » lists each task master with the cards it keeps and the stalled cards nobody was told of yet), and, on its definition's page, the agents that hold a post of it,
-// in a fold that starts folded (its page's rail has them as the recruits). Its master is the rail's head (MasterRail). Presenter.
+// in a fold that starts folded (its page's rail has them as the recruits). Its steward is the rail's head (StewardRail). Presenter.
 import type { BoardDetail, BoardWatch } from "../../utils/boards";
 const { shortTime } = useFormat();
 

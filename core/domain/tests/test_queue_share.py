@@ -104,10 +104,10 @@ def test_the_terms_of_an_owner_are_its_boards_id_and_share_through_the_home_of_i
 
     world.boards.set_queue_share("alpha", SetQueueShare(value=2), DIRECTOR)
     terms = queue_terms(world.cards, world.boards)
-    master = world.sessions.tell(Tell(name="master", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
+    steward = world.sessions.tell(Tell(name="steward", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
     other = world.sessions.tell(Tell(name="other", text="x", start=Start(owner="board:beta", cwd="/w"))).session
     free = world.sessions.tell(Tell(name="free", text="x", start=Start(cwd="/w"))).session
-    assert terms(master) == Terms("alpha", 2)
+    assert terms(steward) == Terms("alpha", 2)
     assert terms(other) == Terms("beta", 0)  # a board with no share: the group is known, the share none
     assert terms(free) == Terms()
     assert terms("director") == Terms()
@@ -120,7 +120,7 @@ def test_a_world_whose_queue_reads_the_boards_holds_a_second_job_of_a_board_at_i
     from debussy.board import SetQueueShare
 
     world.boards.set_queue_share("alpha", SetQueueShare(value=1), DIRECTOR)
-    master = world.sessions.tell(Tell(name="master", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
+    steward = world.sessions.tell(Tell(name="steward", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
     q = queue(world, queue_terms(world.cards, world.boards))
-    caller = Caller("session", master)
+    caller = Caller("session", steward)
     assert [q.submit(["x"], "/w", caller).state for _ in range(2)] == ["running", "queued"]

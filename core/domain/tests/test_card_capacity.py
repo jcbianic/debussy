@@ -1,4 +1,4 @@
-"""A board's capacity held by `Cards` (a card waits its turn): the cards whose orchestrator works are its active ones, a card born when
+"""A board's capacity held by `Cards` (a card waits its turn): the cards whose handler works are its active ones, a card born when
 the board is full is created whole but waits, in order, for a place, and the engine's pass (`Cards.sweep`) starts it when one frees up.
 Through the interface, on an in-memory ledger shared with `Sessions`, `Assignments` and `Boards`."""
 
@@ -19,7 +19,7 @@ name = "Cap"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "framing"
@@ -47,7 +47,7 @@ end = "success"
 @pytest.fixture
 def cap(world):
     world.define("cap", CAP)
-    world.add_board("plain", "todo", "shipped")  # a board whose cards have no orchestrator
+    world.add_board("plain", "todo", "shipped")  # a board whose cards have no handler
     return world
 
 
@@ -88,10 +88,10 @@ def test_a_card_born_when_the_board_is_full_is_created_whole_and_waits_its_turn_
     assert turns(cap) == (1, [first], [second, third])  # in their order: the first in line is the next to start
     assert [word(cap, c) for c in (first, second, third)] == [("running", 0), ("queued", 1), ("queued", 2)]
     waiting = cap.cards.get(str(second))
-    assert (waiting.card.state, waiting.orchestrator, waiting.activity.since) == ("framing", None, waiting.card.state_at)
+    assert (waiting.card.state, waiting.handler, waiting.activity.since) == ("framing", None, waiting.card.state_at)
 
 
-def test_a_card_that_awaits_the_director_keeps_its_place_and_a_card_without_orchestrator_takes_none(cap, tmp_path):
+def test_a_card_that_awaits_the_director_keeps_its_place_and_a_card_without_handler_takes_none(cap, tmp_path):
     capacity(cap, 1)
     first = new(cap)
     f = tmp_path / "cadrage.md"
@@ -110,7 +110,7 @@ def test_the_pass_starts_the_oldest_card_in_line_when_a_card_ends_or_is_archived
     cap.cards.set_state(str(first), "done")  # an end state frees its place, set by the Director
     assert cap.cards.sweep().started == [second]
     assert turns(cap) == (1, [second], [third])
-    assert cap.cards.get(str(second)).orchestrator is not None and word(cap, third) == ("queued", 1)
+    assert cap.cards.get(str(second)).handler is not None and word(cap, third) == ("queued", 1)
     cap.cards.archive(str(second))
     assert cap.cards.sweep().started == [third] and turns(cap) == (1, [third], [])
     assert cap.cards.sweep().started == []  # started once, never again
@@ -138,7 +138,7 @@ def test_the_pass_starts_a_card_the_pause_refused_once_the_pause_is_lifted(cap):
     assert cap.cards.sweep().started == [c] and word(cap, c) == ("running", 0)
 
 
-def test_a_card_in_line_may_be_moved_but_its_orchestrator_is_not_started_by_hand(cap):
+def test_a_card_in_line_may_be_moved_but_its_handler_is_not_started_by_hand(cap):
     capacity(cap, 1)
     new(cap)
     waiting = new(cap)
@@ -147,22 +147,22 @@ def test_a_card_in_line_may_be_moved_but_its_orchestrator_is_not_started_by_hand
     held = new(cap)
     assert kind_of(lambda: cap.cards.relaunch(str(held))) == (Kind.REFUSED, "QUEUED")
     assert kind_of(lambda: cap.cards.tell(str(held), "vas-y")) == (Kind.REFUSED, "QUEUED")
-    assert cap.cards.get(str(held)).orchestrator is None
+    assert cap.cards.get(str(held)).handler is None
 
 
 def rest(w, c):
-    """The card's orchestrator ends its run and the pass settles it: it rests, its session is still there."""
+    """The card's handler ends its run and the pass settles it: it rests, its session is still there."""
     w.agent.finish(w.sessions.get(f"card-{c}").runs[-1].id)
     w.sessions.sweep()
 
 
-def test_a_card_whose_orchestrator_rests_holds_no_place_and_the_pass_starts_the_next_in_line(cap, tmp_path):
+def test_a_card_whose_handler_rests_holds_no_place_and_the_pass_starts_the_next_in_line(cap, tmp_path):
     capacity(cap, 1)
     first, second = new(cap), new(cap)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     cap.cards.deposit(str(first), "framing", f)
-    rest(cap, first)  # it awaits the Director, and its orchestrator no longer consumes anything
+    rest(cap, first)  # it awaits the Director, and its handler no longer consumes anything
     assert word(cap, first) == ("awaits", 0)
     assert turns(cap) == (1, [], [])  # the place is free: the second is the next the pass starts
     assert cap.cards.sweep().started == [second]
@@ -202,7 +202,7 @@ def test_a_paused_board_holds_back_the_new_cards_and_the_pass_starts_them_in_ord
     first, second = new(cap), new(cap)
     assert turns(cap) == (limit, [working], [first, second])  # in line behind the pause, none started
     assert [word(cap, c) for c in (first, second)] == [("queued", 1), ("queued", 2)]
-    assert cap.cards.get(str(first)).orchestrator is None
+    assert cap.cards.get(str(first)).handler is None
     assert cap.cards.sweep().started == [] and cap.cards.on_board("cap").turns.paused is True
     halt(cap, False)
     assert cap.cards.sweep().started == [first, second]
@@ -225,9 +225,9 @@ def test_the_cards_at_work_finish_while_the_board_is_paused_and_their_places_sti
     assert cap.cards.sweep().started == [c]
 
 
-def test_a_paused_board_whose_cards_have_no_orchestrator_has_nobody_in_line(cap):
+def test_a_paused_board_whose_cards_have_no_handler_has_nobody_in_line(cap):
     halt(cap, board="plain")
-    assert new(cap, "plain")  # a card with no orchestrator takes no place: nothing to hold
+    assert new(cap, "plain")  # a card with no handler takes no place: nothing to hold
     assert cap.cards.on_board("plain").turns.paused is True and cap.cards.on_board("plain").turns.queue == []
 
 

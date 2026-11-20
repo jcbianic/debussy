@@ -37,7 +37,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 
 class Owed(NamedTuple):
-    """A piece the orchestrator must deposit: its label, and whether it was deposited before the last answer (`stale`), else absent."""
+    """A piece the handler must deposit: its label, and whether it was deposited before the last answer (`stale`), else absent."""
 
     label: str
     stale: bool
@@ -82,8 +82,8 @@ class Cycle:
         return self.type(f.type) or OFF
 
     def post(self, t: CardType) -> str:
-        """What a person reads of the post of a type's orchestrator (ADR 0042, D3): a card type's Orchestrator."""
-        return f"Orchestrateur des cartes « {t.label} »"
+        """What a person reads of the post of a type's handler (ADR 0042, D3): a card type's Handler."""
+        return f"Handler des cartes « {t.label} »"
 
     def birth(self, t: CardType) -> str:
         """Where a new card of type `t` is born: the board's first state if it is on its path, its path's first otherwise."""
@@ -125,7 +125,7 @@ class Cycle:
         return tuple(sorted(filed, key=lambda a: rank[a.id]))
 
     def describe(self, c: Condition) -> str:
-        """A condition in words, for a person (and for the orchestrator): `un artefact « Le cadrage »`."""
+        """A condition in words, for a person (and for the handler): `un artefact « Le cadrage »`."""
         match c:
             case Deposited(type=a):
                 found = next((x for t in self.types if (x := t.artifact(a))), None)
@@ -255,7 +255,7 @@ class Cycle:
         return tuple(found)
 
     def owed(self, f: Facts) -> tuple[Owed, ...]:
-        """What the card's orchestrator must deposit, when that is all that holds the card (the Director owes nothing): the artifacts the
+        """What the card's handler must deposit, when that is all that holds the card (the Director owes nothing): the artifacts the
         card still lacks to enter the next state of its path (a deposit, what was demanded), and the pieces of the decisions that are due
         (`due`), each with why: absent, or deposited before the last answer (`Owed.stale`). Empty: nothing is owed, or the Director holds
         the card: a decision of the next state awaits him (`awaited`), or was taken without being green after its pieces."""
@@ -294,7 +294,7 @@ class Cycle:
         """The decisions asked and not taken: of its type, asked by a condition of a state the card may come to (by `from`), and none
         taken since the last deposit of their pieces, in the order its type declares them; each with whether the Director holds it
         (awaited: its pieces are all deposited, after the last interactive deposit or answer, `Facts.interactive_at`) or the
-        orchestrator (due: a piece is absent or older than the answers: the answer opens nothing, the pieces are deposited again).
+        handler (due: a piece is absent or older than the answers: the answer opens nothing, the pieces are deposited again).
         None while an interactive deposit waits for its answer (`Facts.unresolved`)."""
         t = self.type_of(f)
         if f.unresolved:
@@ -318,7 +318,7 @@ class Cycle:
 
     def due(self, f: Facts) -> tuple[Decision, ...]:
         """The decisions a card is due: asked, not taken, and whose pieces are absent or deposited before the last answer, so
-        the orchestrator must deposit them (again) before the Director is asked. None while an interactive deposit waits for its answer."""
+        the handler must deposit them (again) before the Director is asked. None while an interactive deposit waits for its answer."""
         return tuple(x for x, mine in self._verdicts(f) if not mine)
 
     def allow(self, f: Facts, decision: str, option: str, note: str) -> tuple[Decision, Option]:
@@ -333,7 +333,7 @@ class Cycle:
         if o is None:
             raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
         if o.note and not note.strip():
-            raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
+            raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour le handler")
         if missing := [a for a in pieces(t, x, f) if a not in f.deposits]:
             labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")

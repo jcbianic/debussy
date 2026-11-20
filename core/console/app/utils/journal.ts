@@ -45,7 +45,7 @@ type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "stat
 function boardText(l: Said): string {
   if (l.kind === "created") return `a enregistré le board « ${l.text} »`;
   if (l.kind === "defined") return l.text ? `a adopté une définition : états ${l.text}` : "a adopté une définition, sans changer ses états";
-  if (l.kind === "told") return `a dit au master : ${l.text}`;
+  if (l.kind === "told") return `a dit au steward : ${l.text}`;
   if (l.kind === "handover") return `a passé la main à sa relève : ${l.text}`;   // a relief of a post that leaves (ADR 0042, D5)
   return `a noté : ${l.text}`;
 }
@@ -61,7 +61,7 @@ export function journalLineText(l: Said): string {
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
   if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
   if (l.kind === "resumed") return "a repris la carte";
-  if (l.kind === "relieved") return `a relevé l'orchestrateur : ${l.text}`;
+  if (l.kind === "relieved") return `a relevé le handler : ${l.text}`;
   if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
   if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
   if (l.kind === "measured") return `a mesuré l'arbre : ${l.text}`;

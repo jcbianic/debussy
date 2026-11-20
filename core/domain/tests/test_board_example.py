@@ -1,5 +1,5 @@
 """The example board `docs/examples/self.toml` (ADR 0021) reads with the grammar, and a card goes through it whole: framed, decided on,
-built, shown, sent back, validated, landed and delivered, moved by its orchestrator, the Director deciding."""
+built, shown, sent back, validated, landed and delivered, moved by its handler, the Director deciding."""
 
 from pathlib import Path
 
@@ -12,25 +12,25 @@ from debussy.kernel.errors import DomainError
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "docs" / "examples"
 EXAMPLE = EXAMPLES / "self.toml"
-ORCHESTRATOR = Caller("session", "id-0001")  # the first card's orchestrator, the world's first session
+HANDLER = Caller("session", "id-0001")  # the first card's handler, the world's first session
 
 
 def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_path):
     b = world.define("self", EXAMPLE.read_text())
     assert [s.id for s in b.states] == ["framing", "build", "validation", "landing", "delivered", "closed"]
-    assert b.types[0].orchestrator is not None and [x.id for x in b.types[0].decisions] == ["framing", "validation"]
+    assert b.types[0].handler is not None and [x.id for x in b.types[0].decisions] == ["framing", "validation"]
     assert [s.id for s in b.states if s.end] == ["delivered", "closed"] and b.activity.late == 60
-    assert b.watch is not None and (b.watch.master.function, b.watch.stalled, b.watch.pool) == ("task-master", 30, 5)
+    assert b.watch is not None and (b.watch.steward.function, b.watch.stalled, b.watch.pool) == ("task-steward", 30, 5)
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
-    assert world.cards.get(c).orchestrator is not None
+    assert world.cards.get(c).handler is not None
 
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, f, ORCHESTRATOR)
+        world.cards.deposit(c, type, f, HANDLER)
 
     def move(to):
-        return world.cards.set_state(c, to, ORCHESTRATOR).state
+        return world.cards.set_state(c, to, HANDLER).state
 
     def decide(decision, option, note=""):
         world.cards.decide(c, Decide(decision=decision, option=option, note=note), DIRECTOR)
@@ -39,7 +39,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     assert [x.id for x in world.cards.get(c).awaited] == ["framing"]
     decide("framing", "revise", "Plus petit.")
     with pytest.raises(DomainError):
-        move("build")  # not green: the orchestrator reframes
+        move("build")  # not green: the handler reframes
     deposit("framing")
     decide("framing", "go")
     assert move("build") == "build"
@@ -54,10 +54,20 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     decide("validation", "ok")
     with pytest.raises(DomainError):
         move("landing")  # the Director validated, but no pull request is declared on the card yet
-    world.cards.deposit(c, "pr", caller=ORCHESTRATOR, url="https://github.com/acme/produit/pull/12", title="Une idée")
+    world.cards.deposit(c, "pr", caller=HANDLER, url="https://github.com/acme/produit/pull/12", title="Une idée")
     assert move("landing") == "landing" and move("delivered") == "delivered"
     with pytest.raises(DomainError):
         move("closed")  # a card delivered is not closed afterwards
+
+
+def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
+    from debussy.board import poste
+
+    shipped = [*EXAMPLES.glob("*.toml"), Path(grammar.__file__).parents[1] / "instance" / "meta.toml"]
+    assert len(shipped) == 3
+    for file in shipped:
+        assert grammar.parse(file.read_text(encoding="utf-8")).former == (), file.name
+    assert grammar.parse(poste.TEXT).former == ()
 
 
 def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by_naming_it(world):
@@ -66,20 +76,20 @@ def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by
     assert [k.answers for t in grammar.parse(cards).cards.types for k in t.journal] == ["", "question"]
     world.define("release", cards)
     c = str(world.cards.create(NewCard(title="Une idée", board="release")).id)
-    asked = world.cards.write(c, Write(kind="question", text="Une page ou deux ?"), ORCHESTRATOR).entry
+    asked = world.cards.write(c, Write(kind="question", text="Une page ou deux ?"), HANDLER).entry
     assert [(w.id, w.kind) for w in world.cards.get(c).waiting] == [(asked.id, "question")]
     assert world.cards.get(c).activity.word == "asks"
     world.cards.write(c, Write(kind="answer", text="Une seule.", to=asked.id), DIRECTOR)
     assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word == "running"
 
 
-def test_the_orchestrator_of_the_example_board_asks_the_director_by_a_question_in_the_journal(world):
+def test_the_handler_of_the_example_board_asks_the_director_by_a_question_in_the_journal(world):
     """A card of the `self` board that asks waits for the Director (`debussy card awaiting`) until he answers: a `progress` alone says nothing."""
     world.define("self", EXAMPLE.read_text())
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
-    world.cards.progress(c, "J'attends le feu vert.", ORCHESTRATOR)
+    world.cards.progress(c, "J'attends le feu vert.", HANDLER)
     assert world.cards.get(c).activity.word not in ("asks", "awaits")
-    asked = world.cards.write(c, Write(kind="question", text="Conflit de fond : lequel garder ?"), ORCHESTRATOR).entry
+    asked = world.cards.write(c, Write(kind="question", text="Conflit de fond : lequel garder ?"), HANDLER).entry
     assert world.cards.get(c).activity.word == "asks"
     world.cards.write(c, Write(kind="answer", text="Celui de #341.", to=asked.id), DIRECTOR)
     assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word not in ("asks", "awaits")
@@ -94,14 +104,14 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, f, ORCHESTRATOR)
+        world.cards.deposit(c, type, f, HANDLER)
 
     deposit("framing")
     world.cards.decide(c, Decide(decision="framing", option="go"), DIRECTOR)
-    world.cards.set_state(c, "build", ORCHESTRATOR)
+    world.cards.set_state(c, "build", HANDLER)
     deposit("demo")
     with pytest.raises(DomainError) as e:
-        world.cards.set_state(c, "validation", ORCHESTRATOR)
+        world.cards.set_state(c, "validation", HANDLER)
     assert "les artefacts demandés" in e.value.why
     deposit("postmortem")
-    assert world.cards.set_state(c, "validation", ORCHESTRATOR).state == "validation"
+    assert world.cards.set_state(c, "validation", HANDLER).state == "validation"

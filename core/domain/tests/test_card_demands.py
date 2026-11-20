@@ -13,7 +13,7 @@ name = "Demandes"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -54,7 +54,7 @@ from = ["review"]
 
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 def code(fn):
@@ -73,7 +73,7 @@ def new(w, ask=None, board="dem"):
     return str(w.cards.create(NewCard(title="Un tableau", board=board, ask=ask)).id)
 
 
-def deposit(w, c, type, tmp_path, caller=ORCHESTRATOR):
+def deposit(w, c, type, tmp_path, caller=HANDLER):
     f = tmp_path / f"{type}.txt"
     f.write_text("x")
     return w.cards.deposit(c, type, f, caller)
@@ -103,15 +103,15 @@ def test_a_demand_that_is_wrong_leaves_no_card(world_):
 
 def test_the_director_alone_demands(world_):
     c = new(world_)
-    assert code(lambda: world_.cards.demand(c, Ask(required=["demo"]), ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
-    assert code(lambda: world_.cards.create(NewCard(title="x", board="dem", ask=Ask(required=["demo"])), ORCHESTRATOR)) == (
+    assert code(lambda: world_.cards.demand(c, Ask(required=["demo"]), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert code(lambda: world_.cards.create(NewCard(title="x", board="dem", ask=Ask(required=["demo"])), HANDLER)) == (
         Kind.REFUSED,
         "DIRECTOR_ONLY",
     )
     assert kinds(world_, c) == ["created", "state"]
 
 
-def test_a_demand_is_written_and_told_to_the_orchestrator(world_):
+def test_a_demand_is_written_and_told_to_the_handler(world_):
     c = new(world_)
     w = world_.cards.demand(c, Ask(to="review", required=["shots"], optional=["proto"]))
     assert w.entry.kind == "demand" and w.entry.state == "framing" and w.told in ("resumed", "queued", "started")
@@ -152,7 +152,7 @@ def test_a_demand_for_a_step_that_never_applies_it_is_refused(world_):
 
 def test_the_right_is_checked_before_the_board(world_):
     loose = new(world_, board="")
-    assert code(lambda: world_.cards.demand(loose, Ask(required=["demo"]), ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert code(lambda: world_.cards.demand(loose, Ask(required=["demo"]), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
 def test_a_card_on_no_board_or_archived_is_not_asked_anything(world_):
@@ -201,7 +201,7 @@ def test_a_session_may_not_ask_through_a_decision_either(world_, tmp_path):
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
     d = Decide(decision="framing", option="go", ask=Ask(required=["shots"]))
-    assert code(lambda: world_.cards.decide(c, d, ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert code(lambda: world_.cards.decide(c, d, HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert "decision" not in kinds(world_, c)
 
 

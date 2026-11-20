@@ -5,9 +5,9 @@ name = "Meta"
 description = "Faire évoluer l'instance elle-même : ses boards, ses agents, ses raccourcis. Cadrage, verdict, construction, démo, validation, livraison."
 icon = "sparkles"
 color = "violet"
-master = { agents = "board-master", brief = """
-Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board meta`) : celles qui attendent une décision du
-Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
+steward = { agents = "board-steward", brief = """
+Tu es le steward de ce board. Tu regardes ses cartes (`debussy card list --board meta`) : celles qui attendent une décision du
+Directeur, celles dont le handler ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
 """ }
 
 [[states]]
@@ -67,8 +67,8 @@ states = ["landing", "delivered", "closed"]
 
 [[types]]
 id = "work"
-orchestrator = { agents = "card-orchestrator", brief = """
-Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
+handler = { agents = "card-handler", brief = """
+Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
 1. Cadrage. Écris le cadrage dans un fichier : le problème, le changement proposé, ce qui montrera qu'il est fait. Dépose-le
    (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ». Si un choix lui revient (une option de
@@ -135,7 +135,7 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-# Une question de l'orchestrateur au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
+# Une question du handler au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"

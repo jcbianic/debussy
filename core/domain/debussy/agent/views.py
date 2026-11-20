@@ -27,7 +27,7 @@ class Birth(BaseModel):
     cwd: str = ""
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
-    relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
+    relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -341,7 +341,7 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
-    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5); `requests`: the opaque ref of what holds
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
     the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
@@ -560,7 +560,7 @@ class AgentDetail(View):
     proposals: list[AgentProposal] = []  # what they proposed, newest first
     conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
-    discussions: list[AssignmentView] = []  # the Director's threads with the instance's master about it, newest first
+    discussions: list[AssignmentView] = []  # the Director's threads with the instance's steward about it, newest first
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
 

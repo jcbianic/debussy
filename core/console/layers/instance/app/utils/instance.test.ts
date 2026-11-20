@@ -4,7 +4,7 @@ import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
-  INSTANCE_MASTER_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack,
+  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
@@ -13,7 +13,7 @@ const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
 const commits = (behind: string[]): UpdateCheck =>
   check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
-const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 } };
+const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 }, former: [] };
 const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, extensions: [], claude_dir: null, pinned: null, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
@@ -286,13 +286,13 @@ test("the console's commands are told a session of the instance by id, label, pa
   assert.match(instanceShortcutsSaid({ chosen: {}, problem: "bad" }), /^Les tables \[shortcuts\] ne se lisent pas : la console garde ses touches\. bad$/);
 });
 
-test("the Instance Master's entry goes to the instance's sessions, names its command and keys, and is never the current page (the Instance at the foot is)", () => {
-  assert.equal(INSTANCE_MASTER_NAV.to, "/instance#instance-sessions");
-  assert.equal(INSTANCE_MASTER_NAV.match, "/instance#instance-sessions");
-  assert.equal(INSTANCE_MASTER_NAV.command, "go.instance.master");
-  assert.deepEqual(INSTANCE_MASTER_NAV.keys, ["g m"]);
+test("the Instance Steward's entry goes to the instance's sessions, names its command and keys, and is never the current page (the Instance at the foot is)", () => {
+  assert.equal(INSTANCE_STEWARD_NAV.to, "/instance#instance-sessions");
+  assert.equal(INSTANCE_STEWARD_NAV.match, "/instance#instance-sessions");
+  assert.equal(INSTANCE_STEWARD_NAV.command, "go.instance.steward");
+  assert.deepEqual(INSTANCE_STEWARD_NAV.keys, ["g m"]);
   for (const path of ["/instance", "/instance/boards", "/instance/shortcuts"]) {
-    assert.equal(isCurrent(INSTANCE_MASTER_NAV, path), false, path);   // a path never has a fragment
+    assert.equal(isCurrent(INSTANCE_STEWARD_NAV, path), false, path);   // a path never has a fragment
     assert.equal(isCurrent({ match: "/instance" }, path), true, path);
   }
 });

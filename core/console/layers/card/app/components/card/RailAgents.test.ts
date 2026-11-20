@@ -5,25 +5,25 @@ import type { CardAgent } from "../../utils/cards.ts";
 import RailAgents from "./RailAgents.vue";
 
 const agents: CardAgent[] = [
-  { id: "card-orchestrator", name: "Ravel", has_face: false, session: "s1", status: "running", interventions: 2 },
-  { id: "master", name: "Bach", has_face: false, session: "s2", status: "done", interventions: 1 },
+  { id: "card-handler", name: "Ravel", has_face: false, session: "s1", status: "running", interventions: 2 },
+  { id: "steward", name: "Bach", has_face: false, session: "s2", status: "done", interventions: 1 },
 ];
 const props = (more: Record<string, unknown> = {}) => ({ agents, busy: false, failure: "", told: "", ...more });
 
 test("each agent that intervened is a face with its name, its role and its interventions, and its status", async () => {
   const { find, findAll } = await mount(RailAgents, props());
   assert.equal(findAll("[data-test^=rail-agent-]").length, 2);
-  const first = find("[data-test=rail-agent-card-orchestrator]")!;
+  const first = find("[data-test=rail-agent-card-handler]")!;
   assert.match(first.textContent!, /Ravel/);
-  assert.match(first.textContent!, /card-orchestrator · 2 interventions/);
-  assert.match(find("[data-test=rail-agent-master]")!.textContent!, /master · 1 intervention(?!s)/);
-  assert.equal(find("[data-test=rail-agent-master] .pill")!.textContent, "done");
+  assert.match(first.textContent!, /card-handler · 2 interventions/);
+  assert.match(find("[data-test=rail-agent-steward]")!.textContent!, /steward · 1 intervention(?!s)/);
+  assert.equal(find("[data-test=rail-agent-steward] .pill")!.textContent, "done");
   assert.equal(find("[data-test=rail-talk]"), null);   // nobody chosen
 });
 
 test("a click chooses an agent and a message begins the conversation with it, once; a second click puts it back", async () => {
   const { find, set, emitted } = await mount(RailAgents, props());
-  (find("[data-test=rail-agent-master]") as HTMLButtonElement).click();
+  (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});
   assert.match(find("[data-test=rail-talk]")!.textContent!, /Conversation avec Bach/);
   const send = find("[data-test=rail-talk-send]") as HTMLButtonElement;
@@ -33,15 +33,15 @@ test("a click chooses an agent and a message begins the conversation with it, on
   text.dispatchEvent(new Event("input"));
   await set({});
   find("[data-test=rail-talk]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.talk, [[{ agent: "master", text: "Où en es-tu ?" }]]);
-  (find("[data-test=rail-agent-master]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.talk, [[{ agent: "steward", text: "Où en es-tu ?" }]]);
+  (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});
   assert.equal(find("[data-test=rail-talk]"), null);
 });
 
 test("sent, the box is empty and leads to the conversation on the agent's page; refused, the text stays with its reason", async () => {
   const { find, set } = await mount(RailAgents, props());
-  (find("[data-test=rail-agent-master]") as HTMLButtonElement).click();
+  (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});
   const text = () => find("[data-test=rail-talk-text]") as HTMLTextAreaElement;
   text().value = "Salut";
@@ -52,9 +52,9 @@ test("sent, the box is empty and leads to the conversation on the agent's page; 
   assert.match(find("[data-test=rail-talk-failure]")!.textContent!, /ne se converse pas/);
   assert.equal(find("[data-test=rail-talk-open]"), null);
   await set({ busy: true, failure: "" });
-  await set({ busy: false, told: "master" });
+  await set({ busy: false, told: "steward" });
   assert.equal(text().value, "");
-  assert.equal(find("[data-test=rail-talk-open]")!.getAttribute("href"), "/organisation/master");
+  assert.equal(find("[data-test=rail-talk-open]")!.getAttribute("href"), "/organisation/steward");
 });
 
 test("with no agent yet, it says so", async () => {

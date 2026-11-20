@@ -6,7 +6,7 @@ import { useChatWho } from "./useChatWho.ts";
 
 startEach(import.meta.url);
 
-const lead = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const lead = { id: "lead", name: "Ravel", has_face: true, function: "handler" };
 
 test("it gives the Director and the persona of each session that wrote", async () => {
   gateway.on("GET /api/director/persona", { name: "jc", has_avatar: true });

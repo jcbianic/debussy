@@ -1,16 +1,16 @@
 <script setup lang="ts">
 // Orchestrator: the Extensions page (ADR 0057). What the instance declares and how each loaded, read as it started; and a conversation
-// with the agent that manages them (the instance master: its pill, here and in the session the page opens), by extension or in general.
+// with the agent that manages them (the instance steward: its pill, here and in the session the page opens), by extension or in general.
 // Turning one on or off, installing, repairing: said to the agent, which edits debussy.toml; the console never does. A change applies at
 // the restart: the page says so when the file differs from what runs, and offers it (confirmed).
 definePageMeta({ crumbs: [{ label: "Extensions" }] });
 useHead({ title: "Extensions" });
 const e = useInstanceExtensions();
 const upkept = useInstanceUpkeep();
-const master = useInstanceMaster();
+const steward = useInstanceSteward();
 const { about, ready: aboutReady } = useInstance();
 const { upkeep, transition, restarting, restartFailure } = upkept;
-await Promise.all([e.ready, upkept.ready, master.ready, aboutReady]);
+await Promise.all([e.ready, upkept.ready, steward.ready, aboutReady]);
 const now = useNow();
 onMounted(() => { void e.refresh(); });
 const restart = computed(() => instanceExtensionsRestart(upkeep.value));
@@ -22,7 +22,7 @@ const restart = computed(() => instanceExtensionsRestart(upkeep.value));
     <template #meta>
       <BaseMeta data-test="extensions-meta">
         <span>{{ instanceExtensionsSaid(e.extensions.value ?? []) }}</span><span class="mono">debussy.toml · [extensions.&lt;nom&gt;]</span>
-        <InstanceAgentPill :persona="master.persona.value" post="instance-master" />
+        <InstanceAgentPill :persona="steward.persona.value" post="instance-steward" />
       </BaseMeta>
     </template>
     <BaseNotice v-if="!about?.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>

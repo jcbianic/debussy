@@ -23,7 +23,7 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("paused", "le temps de réfléchir"), "a mis la carte en pause : le temps de réfléchir");
   assert.equal(says("paused", ""), "a mis la carte en pause");
   assert.equal(says("resumed", ""), "a repris la carte");
-  assert.equal(says("relieved", "une version plus claire"), "a relevé l'orchestrateur : une version plus claire");
+  assert.equal(says("relieved", "une version plus claire"), "a relevé le handler : une version plus claire");
   assert.equal(says("recap", "Ce qui a été fait."), "a écrit le récap : Ce qui a été fait.");
   assert.equal(says("pruned", "2 fichiers retirés"), "a élagué les anciennes versions : 2 fichiers retirés");
   assert.equal(says("measured", "mesure 3f2a1c : source +1 −0, test +0 −0 (commité)"), "a mesuré l'arbre : mesure 3f2a1c : source +1 −0, test +0 −0 (commité)");
@@ -49,9 +49,9 @@ test("a board's line says what happened to the board, an empty definition includ
   assert.equal(says("created", "Flux"), "a enregistré le board « Flux »");
   assert.equal(says("defined", "+review -qa"), "a adopté une définition : états +review -qa");
   assert.equal(says("defined", ""), "a adopté une définition, sans changer ses états");
-  assert.equal(says("told", "Où en est-on ?"), "a dit au master : Où en est-on ?");
+  assert.equal(says("told", "Où en est-on ?"), "a dit au steward : Où en est-on ?");
   assert.equal(says("note", "Deux cartes attendent."), "a noté : Deux cartes attendent.");
-  assert.equal(says("handover", "master-flux : Deux cartes attendent."), "a passé la main à sa relève : master-flux : Deux cartes attendent.");
+  assert.equal(says("handover", "steward-flux : Deux cartes attendent."), "a passé la main à sa relève : steward-flux : Deux cartes attendent.");
 });
 
 test("a line's icon is its role's, the generic dot never; a row without a role takes its kind's", () => {

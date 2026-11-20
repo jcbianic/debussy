@@ -1,4 +1,4 @@
-"""The relief of a card's orchestrator by the Director (ADR 0042, D5, D9): a new assignment of the agent's file as it is now, the former one
+"""The relief of a card's handler by the Director (ADR 0042, D5, D9): a new assignment of the agent's file as it is now, the former one
 archived with what waited for it handed over, a signed line `relieved`, and the refusals that leave the ledger as it was. Through the
 interface, on an in-memory ledger."""
 
@@ -18,7 +18,7 @@ name = "Relief"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"
@@ -28,14 +28,14 @@ id = "done"
 end = "success"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 V1, V2 = 'instructions = "Tu mènes la carte."\n', 'instructions = "Tu mènes la carte, autrement."\n'
 
 
 def declare(world, text):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "card-orchestrator.toml").write_text(text)
+    (folder / "card-handler.toml").write_text(text)
 
 
 @pytest.fixture
@@ -64,16 +64,16 @@ def born(w):
     return w.assignments.list(owner="card:1").total
 
 
-def test_the_director_relieves_the_orchestrator_by_the_agent_s_file_as_it_is_now(relief):
+def test_the_director_relieves_the_handler_by_the_agent_s_file_as_it_is_now(relief):
     c = new(relief)
     rest(relief)
-    before = relief.cards.get(c).orchestrator
+    before = relief.cards.get(c).handler
     old = relief.assignments.owned("card:1").assignments[0]
     declare(relief, V2)
     told = relief.cards.relieve(c, "  une version plus claire ")
     new_ = relief.assignments.owned("card:1").assignments
     current = next(a for a in new_ if not a.archived)
-    versions = {a.key: a.version for a in relief.assignments.agent("card-orchestrator").assignments}
+    versions = {a.key: a.version for a in relief.assignments.agent("card-handler").assignments}
     assert (current.name, current.key != old.key, versions[current.key], versions[old.key], told.outcome) == (
         "card-1",
         True,
@@ -83,21 +83,21 @@ def test_the_director_relieves_the_orchestrator_by_the_agent_s_file_as_it_is_now
     )
     assert relief.assignments.get(old.key).assignment.archived
     assert relief.assignments.get(old.key).sessions[0].archived_reason == "une version plus claire"
-    assert relief.cards.get(c).orchestrator.id == told.session != before.id
+    assert relief.cards.get(c).handler.id == told.session != before.id
     line = relief.cards.get(c).journal[-1]
     assert (line.kind, line.text, line.actor) == ("relieved", "une version plus claire", "director")
     prompt = relief.agent.launches[-1][0].prompt
     assert "relève" in prompt and f"card show --id {c}" in prompt and "Tu mènes la carte, autrement." not in prompt  # data and a pointer
 
 
-def test_what_waited_for_the_former_orchestrator_is_delivered_to_the_new_one(relief):
+def test_what_waited_for_the_former_handler_is_delivered_to_the_new_one(relief):
     c = new(relief)
     rest(relief)
     for name in "abcd":  # the board's places are taken: what is told to the card waits
         relief.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     waiting = relief.cards.tell(c, "Une précision en attente.")
     assert waiting.outcome in ("queued", "held")
-    told = relief.cards.relieve(c, "relève")  # no place yet: the new orchestrator's start is held, with all it is to be told
+    told = relief.cards.relieve(c, "relève")  # no place yet: the new handler's start is held, with all it is to be told
     new_ = relief.sessions.get(told.session)
     assert told.outcome == "held" and new_.session.name == "card-1"
     assert relief.assignments.get("card-1").sessions[0].archived is False
@@ -114,7 +114,7 @@ def test_a_relief_is_an_intervention_of_the_director_not_a_line_of_life(relief):
     assert "relieved" not in d.LIFE and relief.cards.timeline(c).interventions == before + 1
 
 
-@pytest.mark.parametrize("caller", [ORCHESTRATOR, Caller("session", "id-0099")])
+@pytest.mark.parametrize("caller", [HANDLER, Caller("session", "id-0099")])
 def test_only_the_director_relieves_a_session_even_the_card_s_own_is_refused(relief, caller):
     c = new(relief)
     rest(relief)
@@ -122,14 +122,14 @@ def test_only_the_director_relieves_a_session_even_the_card_s_own_is_refused(rel
     assert born(relief) == 1
 
 
-def test_a_relief_is_refused_while_the_orchestrator_works_and_nothing_is_born(relief):
+def test_a_relief_is_refused_while_the_handler_works_and_nothing_is_born(relief):
     c = new(relief)  # its first run is going
     n = len(relief.cards.get(c).journal)
     assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "WORKING")
     assert (born(relief), len(relief.cards.get(c).journal)) == (1, n)
 
 
-def test_a_relief_is_refused_while_a_delegation_under_the_orchestrator_works(relief):
+def test_a_relief_is_refused_while_a_delegation_under_the_handler_works(relief):
     c = new(relief)
     rest(relief)
     key = relief.assignments.owned("card:1").assignments[0].key
@@ -138,10 +138,10 @@ def test_a_relief_is_refused_while_a_delegation_under_the_orchestrator_works(rel
     assert born(relief) == 1
 
 
-def test_a_relief_is_refused_while_a_sub_session_of_the_orchestrator_works(relief):
+def test_a_relief_is_refused_while_a_sub_session_of_the_handler_works(relief):
     c = new(relief)
     rest(relief)
-    relief.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    relief.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
     assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "WORKING")
 
 
@@ -171,6 +171,6 @@ def test_a_relief_is_refused_on_an_archived_card_and_on_one_at_an_end_state(reli
     assert refused_with(lambda: relief.cards.relieve(other, "x")) == (Kind.REFUSED, "FINISHED")
 
 
-def test_a_card_with_no_orchestrator_cannot_be_relieved(relief):
+def test_a_card_with_no_handler_cannot_be_relieved(relief):
     c = relief.cards.create(NewCard(title="Sans board")).id
-    assert refused_with(lambda: relief.cards.relieve(str(c), "x")) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
+    assert refused_with(lambda: relief.cards.relieve(str(c), "x")) == (Kind.NOT_FOUND, "NO_HANDLER")

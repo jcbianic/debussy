@@ -95,7 +95,7 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
       </template>
     </template>
 
-    <BaseEmpty v-if="!current || !keys.length">Aucune capture n'est encore déposée : l'orchestrateur les dépose une à une (une image, sa clé, sa description, son côté), avec un manifeste.</BaseEmpty>
+    <BaseEmpty v-if="!current || !keys.length">Aucune capture n'est encore déposée : le handler les dépose une à une (une image, sa clé, sa description, son côté), avec un manifeste.</BaseEmpty>
     <template v-else>
       <nav class="card-captures__keys" aria-label="Clés des captures">
         <button
@@ -143,7 +143,7 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
           <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? "validée" : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
         </blockquote>
         <div class="card-comments__new">
-          <UTextarea :model-value="draft.text" class="field-wide" :rows="1" placeholder="Commenter cette config (dit à l'orchestrateur)" data-test="card-note" @update:model-value="patch({ text: $event })" />
+          <UTextarea :model-value="draft.text" class="field-wide" :rows="1" placeholder="Commenter cette config (dit au handler)" data-test="card-note" @update:model-value="patch({ text: $event })" />
           <UButton size="sm" :label="draft.validated ? 'Validée (retirer)' : 'Valider'" :variant="draft.validated ? 'solid' : 'outline'" :aria-pressed="draft.validated" :disabled="!target(proof)" data-test="card-validate" @click="patch({ validated: !draft.validated })" />
         </div>
       </section>

@@ -1,5 +1,5 @@
 """A card's timeline: its journal told as time. The rule (`card.timeline`) on lines, runs and waits written out, to the second; then
-`Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its orchestrator played."""
+`Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
 from debussy.card import Decide, NewCard
 from debussy.card.timeline import Run, Split, timeline
@@ -7,7 +7,7 @@ from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
 
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 
 
 def at(hm: str) -> str:
@@ -18,14 +18,14 @@ def line(n, hm, kind, text="", by=DIRECTOR, **data):
     return Entry(owner="card:1", at=at(hm), actor=by, kind=kind, text=text, id=n, data=data)
 
 
-# A card framed then built: the Director takes 30 minutes to decide on its framing, its orchestrator runs before and after.
+# A card framed then built: the Director takes 30 minutes to decide on its framing, its handler runs before and after.
 FRAMED = [
     line(1, "10:00", "created", "Un tableau"),
     line(2, "10:00", "state", "framing"),
-    line(3, "10:10", "artifact", "cadrage.md", ORCHESTRATOR, type="framing", file="1-cadrage.md"),
+    line(3, "10:10", "artifact", "cadrage.md", HANDLER, type="framing", file="1-cadrage.md"),
     line(4, "10:40", "decision", "Verdict de cadrage : Go", decision="framing", option="go", note="", green="1"),
-    line(5, "10:41", "state", "build", ORCHESTRATOR),
-    line(6, "10:50", "question", "Quel tri ?", ORCHESTRATOR),
+    line(5, "10:41", "state", "build", HANDLER),
+    line(6, "10:50", "question", "Quel tri ?", HANDLER),
 ]
 AWAITED = [(), (), ("Verdict de cadrage",), (), (), ()]  # after each line: the decisions only the Director takes, then awaited
 RUNS = [
@@ -122,7 +122,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -153,15 +153,15 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     world.define("auto", AUTO)
     c = str(world.cards.create(NewCard(title="Un tableau", board="auto")).id)
     run = world.sessions.get("card-1").runs[0].id
-    sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start()), ORCHESTRATOR)  # owned by the orchestrator
+    sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start()), HANDLER)  # owned by the handler
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    world.cards.deposit(c, "framing", f, ORCHESTRATOR)
+    world.cards.deposit(c, "framing", f, HANDLER)
     world.agent.finish(run, cost=0.4)
     world.agent.finish(sub.run, cost=0.1, rc=1, error=True)
     world.sessions.sweep()
     world.cards.decide(c, Decide(decision="framing", option="go"))
-    world.cards.set_state(c, "build", ORCHESTRATOR)
+    world.cards.set_state(c, "build", HANDLER)
     t = world.cards.timeline(c)
     assert (t.card, t.live, t.cost_usd) == (1, True, 0.5)
     assert t.total_s == t.split.work_s + t.split.wait_s + t.split.system_s > 0
@@ -172,7 +172,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     kinds = [(r.kind, r.session_name or r.text) for r in framing.rows]
     assert ("run", "card-1") in kinds and ("run", "sub") in kinds and ("wait", "Verdict de cadrage") in kinds  # its sub-session's too
     assert [(r.status, r.open) for r in framing.rows if r.kind == "run"] == [("done", False), ("failed", False), ("starting", True)]  # the
-    # decision, told to the orchestrator, woke it
+    # decision, told to the handler, woke it
     assert next(r for r in framing.rows if r.kind == "artifact").actor_name == "card-1"
     assert [(f.kind, f.count) for f in t.friction] == [("failed", 1)]
     assert (t.runs, t.sessions, t.interventions) == (3, 2, 1)

@@ -1,6 +1,6 @@
 // A board's configuration: its read (light, read again and again, with the sessions it owns and its clone), its file (read when the
 // page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
-// definition, the form of an issue group, and its acts (save the definition, speak to its master, designate the path of its clone,
+// definition, the form of an issue group, and its acts (save the definition, speak to its steward, designate the path of its clone,
 // set or remove an issue group), and the draft's workflow: the graph the Board brick reads in it (asked again a moment after the draft
 // stops changing; a draft that does not read keeps the last graph and says why), with what is selected in it and which of its zones are drawn as one box. The board's
 // configuration page speaks to the gateway only through here.

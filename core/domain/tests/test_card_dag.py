@@ -1,5 +1,5 @@
 """A dag on a card, through `Cards`: deposited and checked whole, read as boxes each in its state (ADR 0025, D2 quater), sent a box at a
-time by the Director (`answer`), rewritten by its orchestrator under the rules of `reopen` and `dropped`, commented box by box."""
+time by the Director (`answer`), rewritten by its handler under the rules of `reopen` and `dropped`, commented box by box."""
 
 from contextlib import contextmanager
 
@@ -19,7 +19,7 @@ name = "Cadrage"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "plan"
@@ -54,7 +54,7 @@ V1 = (
     + Q.format("q3", "Quel stockage ?")
     + "[[nodes]]\nid = 'c'\nlabel = 'API'\nneeds = ['a', 'b']\ncontext = 'À préciser.'\n"
 )
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 def kind_of(fn):
@@ -73,7 +73,7 @@ def auto(world):
 def put(w, type, tmp_path, name, body="x", mode="text"):
     f = tmp_path / name
     f.write_bytes(body if mode == "bytes" else body.encode())
-    return w.cards.deposit("1", type, f, ORCHESTRATOR)
+    return w.cards.deposit("1", type, f, HANDLER)
 
 
 def test_a_dag_is_deposited_and_read_as_boxes_each_in_its_state(auto, tmp_path):
@@ -121,7 +121,7 @@ def test_a_dag_is_one_file(auto, tmp_path):
     files = [tmp_path / "a.toml", tmp_path / "b.toml"]
     for f in files:
         f.write_text(V1)
-    assert kind_of(lambda: auto.cards.deposit_set("1", "plan", files, ORCHESTRATOR)) == (Kind.INVALID, "DAG")
+    assert kind_of(lambda: auto.cards.deposit_set("1", "plan", files, HANDLER)) == (Kind.INVALID, "DAG")
 
 
 def test_only_the_last_dag_of_a_type_has_its_boxes_in_the_view(auto, tmp_path):
@@ -137,7 +137,7 @@ def test_only_the_last_dag_of_a_type_has_its_boxes_in_the_view(auto, tmp_path):
 def held(*versions):
     """The deposits of a dag, by place: each version's text."""
     return {
-        place: Artifact(place, "2026-11-19T10:00:00Z", ORCHESTRATOR, "dag.toml", Deposit("plan", "dag.toml", nodes=dag(text)[0]))
+        place: Artifact(place, "2026-11-19T10:00:00Z", HANDLER, "dag.toml", Deposit("plan", "dag.toml", nodes=dag(text)[0]))
         for place, text in versions
     }
 
@@ -171,7 +171,7 @@ def test_a_box_whose_label_alone_changed_stays_done_and_a_question_not_asked_is_
 
 
 def rest(w):
-    """The orchestrator's runs end: it rests."""
+    """The handler's runs end: it rests."""
     while w.sessions.get("card-1").runs[-1].status in ("starting", "running"):
         w.agent.finish(w.sessions.get("card-1").runs[-1].id)
         w.sessions.sweep()
@@ -259,7 +259,7 @@ def test_two_boxes_in_one_send_are_refused(auto, tmp_path):
 
 def test_a_session_cannot_send_a_box(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    kind, code = kind_of(lambda: auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], ORCHESTRATOR))
+    kind, code = kind_of(lambda: auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], HANDLER))
     assert (kind, code) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
@@ -476,7 +476,7 @@ def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_t
     rest(auto)
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("", 0)
     auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
-    assert (box(auto, "a").progress, box(auto, "b").progress) == ("working", "")  # the orchestrator was woken: a run is going
+    assert (box(auto, "a").progress, box(auto, "b").progress) == ("working", "")  # the handler was woken: a run is going
     rest(auto)
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("sent", 0)
     put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes."))
@@ -484,10 +484,10 @@ def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_t
     assert box(auto, "b").progress == ""
 
 
-# ---- commenting a box: said to the orchestrator, nothing else moves
+# ---- commenting a box: said to the handler, nothing else moves
 
 
-def test_a_comment_on_a_blocked_box_is_told_to_the_orchestrator_and_changes_no_state(auto, tmp_path):
+def test_a_comment_on_a_blocked_box_is_told_to_the_handler_and_changes_no_state(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     before = [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes]
     told = auto.cards.comment("1", Comment(artifact=place, box="b", text="Pense au cache."), DIRECTOR)

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 // A card on its board, as the brick computed it (ADR 0022), shared by every page that draws a board's cards (BaseColumns). Unfolded: a
-// band says what it is doing and since when (late, when it has awaited the Director longer than its board allows; stalled, when its orchestrator stopped without a word for longer than its board's watch allows), its title leads to
+// band says what it is doing and since when (late, when it has awaited the Director longer than its board allows; stalled, when its handler stopped without a word for longer than its board's watch allows), its title leads to
 // its page, one message says what matters, a fixed skeleton gives its number, its time, what its sessions cost and how many are at
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
-// orchestrator's (`orchestratorTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
-// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a stalled card its board's task master was told of (`kept_by`, the brick's: the tile counts nothing), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
+// handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
+// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a stalled card its board's task steward was told of (`kept_by`, the brick's: the tile counts nothing), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
 // activity of her own, her sub-cards' bar and what ended; the brick computes the counts.
 import type { PlacedCard, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 
 const props = withDefaults(defineProps<{
-  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; orchestratorTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null;
+  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null;
 }>(), { stray: false, labelled: false, meta: undefined, watch: null });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string] }>();
 const card = computed(() => props.placed.card);
@@ -67,7 +67,7 @@ const stalledTip = computed(() => tileStalledTip(props.watch));
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
       <p v-if="message" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
         {{ message.text }}
-        <NuxtLink v-if="a.word === 'failed' && a.orchestrator" :to="orchestratorTo" class="cardtile__link">voir {{ a.orchestrator_name }}</NuxtLink>
+        <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">voir {{ a.handler_name }}</NuxtLink>
         <small v-if="message.when">{{ message.when }}</small>
       </p>
       <p class="cardtile__skeleton" data-test="board-card-skeleton">

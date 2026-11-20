@@ -1,4 +1,4 @@
-// Ask for a board from the console: the form, the dialog open or not, the sending. Its Board Master is born and writes its file in the
+// Ask for a board from the console: the form, the dialog open or not, the sending. Its Board Steward is born and writes its file in the
 // instance's repository; returns its session's id (its page's key), or null if the gateway refused (the error is in `failure`).
 export function useBoardCreation() {
   const api = useBoardsApi();

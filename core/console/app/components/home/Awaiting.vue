@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// « À traiter »: what waits for the Director, in two parts the domain computed: the cards that ask an answer or await a verdict (or whose orchestrator was stopped for a missing tool, its reason on its line), set out by
+// « À traiter »: what waits for the Director, in two parts the domain computed: the cards that ask an answer or await a verdict (or whose handler was stopped for a missing tool, its reason on its line), set out by
 // board (the board's name and tint, how many of its cards wait), the longest wait first, and what the instance says waits (its attention).
 // Each line leads to where the gesture is made; a gesture with a stake (restart, update) stays on its page. A source that failed says so
 // and never reads as « nothing waits ». Presenter: the groups, the reads and the clock come from the Home.

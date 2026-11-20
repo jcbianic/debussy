@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What the card cost, split three ways that each add up to the total: by who worked (its orchestrator, each agent it delegated to), by
+// What the card cost, split three ways that each add up to the total: by who worked (its handler, each agent it delegated to), by
 // model (in families; estimated when a run did not say which model served it), and by phase of its timeline. The brick computed it all.
 import type { CardCost } from "../../utils/cards";
 
