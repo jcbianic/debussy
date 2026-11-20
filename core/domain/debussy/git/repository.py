@@ -10,10 +10,15 @@ tree a folder is in (a look at the folders, no process).
     PULL                   the command that brings a checkout up to date with the branch it follows, fast-forward only
     clone(url, folder)     a shallow copy of `url` in `folder`; NOT_FOUND (UPSTREAM) with why when it fails (a library of skills)
     update(folder)         that copy brought up to date with the branch it follows, fast-forward only
-    root(folder)           the root of the tree `folder` is in, or None when it is in none"""
+    root(folder)           the root of the tree `folder` is in, or None when it is in none
+    revision(repo, ref)    the full id `ref` names in a copy (a commit, or `<commit>:<path>`: a folder's tree at that commit), or None
+    fetch(repo, commit)    that commit had in a shallow copy, fetched from its remote when it is not there; False when it cannot be
+    export(repo, commit, path, folder)    a folder of the copy as it is at a commit, written in `folder` (a skill pulled, ADR 0076)
+    changes(repo, old, new, path)         the diff of a folder between two commits, line by line (a skill's update)"""
 
 from __future__ import annotations
 
+import tarfile
 from pathlib import Path
 
 from debussy.git._process import git
@@ -61,3 +66,41 @@ def update(folder: Path) -> None:
 def root(folder: Path) -> Path | None:
     """The nearest folder, `folder` or above it, that holds a `.git` (a folder, or the file of a linked worktree)."""
     return next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
+
+
+def revision(repo: Path, ref: str = "HEAD") -> str | None:
+    """The full id `ref` names in `repo`: a commit, or `<commit>:<path>`, the tree of a folder at that commit (what a folder is at a
+    version: two equal trees, the same files). None when git cannot say (no such commit or folder). Raises nothing."""
+    r = git("rev-parse", "--verify", "--quiet", ref, folder=repo)
+    return (r.out.strip() or None) if r.ok else None
+
+
+def fetch(repo: Path, commit: str) -> bool:
+    """The commit `commit` had in `repo`: a shallow copy keeps only what it fetched, so an older version is fetched from its remote,
+    alone. False when it cannot be had (the remote no longer holds it, or does not answer)."""
+    if revision(repo, f"{commit}^{{commit}}"):
+        return True
+    git("fetch", "--quiet", "--depth", "1", "origin", commit, folder=repo, timeout=CLONE_TIMEOUT)
+    return revision(repo, f"{commit}^{{commit}}") is not None
+
+
+def export(repo: Path, commit: str, path: str, folder: Path) -> None:
+    """The folder `path` of `repo` (empty: its root) as it is at `commit`, its files written under `folder`, which it creates. NOT_FOUND
+    (UPSTREAM) with why when git cannot say it."""
+    folder.mkdir(parents=True)
+    archive = folder.parent / f".{folder.name}.tar"
+    try:
+        r = git("archive", "--format=tar", "-o", str(archive), f"{commit}:{path}" if path else commit, folder=repo)
+        if not r.ok:
+            raise not_found("UPSTREAM", f"{repo}: {r.said or 'git archive a échoué'}")
+        with tarfile.open(archive) as tar:
+            tar.extractall(folder, filter="data")
+    finally:
+        archive.unlink(missing_ok=True)
+
+
+def changes(repo: Path, old: str, new: str, path: str) -> list[str]:
+    """What changed in the folder `path` of `repo` from `old` to `new`, as the lines of a diff whose paths are the folder's own; empty
+    when nothing did or git cannot say."""
+    r = git("diff", "--no-color", f"--relative={path}" if path else "--relative", old, new, "--", path or ".", folder=repo)
+    return r.out.splitlines() if r.ok else []

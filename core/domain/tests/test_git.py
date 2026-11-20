@@ -13,9 +13,14 @@ from debussy.git import (
     IssueProject,
     Pull,
     branch_changes,
+    changes,
+    clone,
+    export,
+    fetch,
     head,
     is_pull,
     publish_pin,
+    revision,
     root,
     run,
     tags,
@@ -391,3 +396,57 @@ def test_outside_a_repository_or_with_no_commit_or_with_no_git_a_tree_is_none_an
     assert tree(tmp_path / "nowhere") is None and tree(tmp_path / "empty") is None  # no folder; a repository with no commit
     monkeypatch.setenv("PATH", "")
     assert tree(clone) is None
+
+
+# ---- a library of skills: a folder at a version (ADR 0076)
+
+
+def a_library(tmp_path):
+    """A repository holding a skill in `skills/tdd`, at two commits, and a shallow copy of it: `(copy, first, second, commit)`."""
+    origin = tmp_path / "lib"
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+
+    def g(*args):
+        return subprocess.run(["git", "-C", str(origin), *ident, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+    (origin / "skills" / "tdd").mkdir(parents=True)
+    (origin / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nTest first.\n")
+    (origin / "README.md").write_text("A library.\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "one")
+    first = g("rev-parse", "HEAD")
+    (origin / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nTest first, always.\n")
+    (origin / "skills" / "tdd" / "notes.md").write_text("More.\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "two")
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy)
+    return copy, first, g("rev-parse", "HEAD"), g
+
+
+def test_a_folder_has_a_version_a_shallow_copy_fetches_an_older_commit_and_says_what_changed(tmp_path):
+    copy, first, second, g = a_library(tmp_path)
+    assert revision(copy) == second and len(second) == 40
+    assert revision(copy, f"{first}^{{commit}}") is None  # a shallow copy: the first commit was not fetched
+    assert fetch(copy, first) and revision(copy, f"{first}^{{commit}}") == first
+    assert revision(copy, f"{first}:skills/tdd") != revision(copy, f"{second}:skills/tdd")
+    g("commit", "-q", "--allow-empty", "-m", "three")
+    assert not fetch(copy, "0" * 40) and revision(tmp_path / "nowhere") is None
+    lines = changes(copy, first, second, "skills/tdd")
+    assert "-Test first." in lines and "+Test first, always." in lines and any(line.endswith("b/notes.md") for line in lines)
+    assert changes(copy, first, first, "skills/tdd") == [] and changes(copy, "nope", second, "skills/tdd") == []
+    assert changes(copy, first, second, "")[0].startswith("diff --git a/skills/tdd/SKILL.md")
+
+
+def test_a_folder_is_exported_as_it_is_at_a_commit(tmp_path):
+    copy, first, second, _ = a_library(tmp_path)
+    fetch(copy, first)
+    export(copy, first, "skills/tdd", tmp_path / "out" / "tdd")
+    assert sorted(p.name for p in (tmp_path / "out" / "tdd").iterdir()) == ["SKILL.md"]
+    assert (tmp_path / "out" / "tdd" / "SKILL.md").read_text().endswith("Test first.\n")
+    export(copy, second, "", tmp_path / "whole")
+    assert (tmp_path / "whole" / "skills" / "tdd" / "notes.md").is_file() and not list((tmp_path).glob(".*.tar"))
+    with pytest.raises(DomainError) as e:
+        export(copy, second, "nowhere", tmp_path / "none")
+    assert e.value.kind == Kind.NOT_FOUND and not list((tmp_path).glob(".*.tar"))

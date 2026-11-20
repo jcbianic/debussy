@@ -37,9 +37,10 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<id>.toml`: the Director's, refused where a file is), .diff(id), .cited()
-    assignments.skills                the libraries of skills the instance plugs in, and what an agent has installed (ADR 0066): `.sources()`,
-                                  `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`, `.show(name)`, `.installed(id)`,
-                                  `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
+    assignments.skills                the libraries of skills the instance plugs in, the skills it pulls from them or owns, and what an agent
+                                  has installed (ADR 0066, ADR 0076): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
+                                  `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`,
+                                  `.installed(id)`, `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
 
     assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
                                   `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)

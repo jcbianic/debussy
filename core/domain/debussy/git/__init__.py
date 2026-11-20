@@ -13,6 +13,9 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
     tags(url); run(checkout, *args); PULL    Debussy's own versions: the tags its repository publishes, and, for the dev mode that goes
                                              (ADR 0064 D2, a debt), a git command in its checkout and the command that pulls it
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills)
+    revision(repo, ref); fetch(repo, commit)  the full id of a commit or of a folder at a commit, and an older commit had in a shallow copy
+    export(repo, commit, path, folder)        a folder of a copy as it is at a commit, written elsewhere (a skill pulled, ADR 0076)
+    changes(repo, old, new, path)             the diff of a folder between two commits, line by line (a skill's update)
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
     tree(root)                                what `debussy test` measures of that tree (`Tree`): its commit, whether it is dirty, its base, what
                                               it changed against it and the lines of each tracked file; None when git says nothing
@@ -26,7 +29,7 @@ from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
-from debussy.git.repository import PULL, clone, head, root, run, tags, update
+from debussy.git.repository import PULL, changes, clone, export, fetch, head, revision, root, run, tags, update
 from debussy.git.tree import Tree, tree
 
 __all__ = [
@@ -40,11 +43,15 @@ __all__ = [
     "Pull",
     "Tree",
     "branch_changes",
+    "changes",
     "clone",
+    "export",
+    "fetch",
     "head",
     "is_pull",
     "locate",
     "publish_pin",
+    "revision",
     "root",
     "run",
     "tags",

@@ -7,7 +7,7 @@
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 const boardsNav = useBoardNav();   // a board defined, an entry each
-const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
+const operationNav = [useAgentNav(), useSkillsNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups: the home alone, with no header, then, each under one, the boards and what the instance runs on (the Steward closes it)
   { id: "home", items: [HOME_NAV] },
   { id: "boards", label: "Boards", items: [...boardsNav.value, BOARDS_NAV] },

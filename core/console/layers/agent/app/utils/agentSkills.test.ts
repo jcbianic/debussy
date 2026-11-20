@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { installable, skillProblem, skillUse, sourceLine, toSourceRequest, type LibrarySkill } from "./agentSkills.ts";
+import {
+  installable, skillAgents, skillBody, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  skillsHeld, skillsOffered, skillsTab, skillsTabQuery, skillsTabs, sourceLine, toNewSkill, toSourceRequest, type LibrarySkill, type SkillSource,
+} from "./agentSkills.ts";
+
+const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
+  ({ name, description: `${name} skill`, source: "acme/s", path: name, state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
 
 test("a skill's use says never used, or its calls and the day of the last one", () => {
   assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC"), "jamais utilisé");
@@ -9,16 +15,61 @@ test("a skill's use says never used, or its calls and the day of the last one", 
   assert.equal(skillUse({ calls: 3, never_used: false, last_used: "" }, "UTC"), "3 appels · dernier —");
 });
 
-test("an installed skill no library holds is a problem; the others are not", () => {
-  assert.match(skillProblem({ installed: true, in_catalogue: false }), /aucune bibliothèque/);
+test("an installed skill neither pulled nor the instance's is a problem; the others are not", () => {
+  assert.match(skillProblem({ installed: true, in_catalogue: false }), /ni tiré/);
   assert.equal(skillProblem({ installed: true, in_catalogue: true }), "");
   assert.equal(skillProblem({ installed: false, in_catalogue: false }), "");   // called without being installed: nothing to fix
 });
 
-test("only the skills not installed yet may be installed, and a source is trimmed and said in a line", () => {
-  const skills = [{ name: "a", installed: true }, { name: "b", installed: false }] as LibrarySkill[];
-  assert.deepEqual(installable(skills).map((s) => s.name), ["b"]);
+test("only the skills not installed yet may be installed, and a source is trimmed and said in a line, or its problem", () => {
+  assert.deepEqual(installable([skill("a", "pulled", { installed: true }), skill("b", "library")]).map((s) => s.name), ["b"]);
   assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine({ source: "acme/skills", kind: "remote", skills: 2 }), "acme/skills · dépôt Git · 2 skills");
-  assert.equal(sourceLine({ source: "/lib", kind: "path", skills: 1 }), "/lib · dossier · 1 skill");
+  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", skills: 2, problem: "" }), "acme/skills · @abc1234 · 2 skills");
+  assert.equal(sourceLine({ source: "acme/one", commit: "abc1234", skills: 1, problem: "" }), "acme/one · @abc1234 · 1 skill");
+  assert.equal(sourceLine({ source: "/lib", commit: "", skills: 0, problem: "un dossier" }), "/lib · un dossier");
+});
+
+test("a skill's state, its update and its agents are said", () => {
+  assert.deepEqual(skillState(skill("a", "own")), { label: "de l'instance", tone: "active" });
+  assert.deepEqual(skillState(skill("a", "own", { origin: "acme/s@abc1234" })), { label: "fait sien · depuis acme/s@abc1234", tone: "active" });
+  assert.deepEqual(skillState(skill("a", "pulled", { version: "abc1234" })), { label: "tiré · abc1234", tone: "ok" });
+  assert.deepEqual(skillState(skill("a", "library")), { label: "à tirer", tone: "neutral" });
+  assert.equal(skillUpdate(skill("a", "pulled", { version: "abc1234", update: "def5678" })), "abc1234 → def5678");
+  assert.equal(skillUpdate(skill("a", "own", { update: "def5678" })), "sa bibliothèque a bougé : def5678");
+  assert.equal(skillUpdate(skill("a", "pulled")), "");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] })), "sur lead, dev");
+  assert.equal(skillAgents(skill("a", "pulled")), "sur aucun agent");
+});
+
+test("the catalogue is narrowed by a word and by what the instance has; its updates and what a library offers are picked", () => {
+  const all = [skill("tdd", "pulled", { update: "x" }), skill("pr", "library", { source: "acme/t" }), skill("mine", "own", { update: "y" })];
+  assert.deepEqual(skillsFiltered(all, "", "all").map((s) => s.name), ["tdd", "pr", "mine"]);
+  assert.deepEqual(skillsFiltered(all, "", "mine").map((s) => s.name), ["tdd", "mine"]);
+  assert.deepEqual(skillsFiltered(all, "", "library").map((s) => s.name), ["pr"]);
+  assert.deepEqual(skillsFiltered(all, " PR ", "all").map((s) => s.name), ["pr"]);
+  assert.deepEqual(skillsFiltered(all, "mine skill", "all").map((s) => s.name), ["mine"]);   // its description is read too
+  assert.deepEqual(skillUpdates(all).map((s) => s.name), ["tdd"]);
+  assert.deepEqual(skillsHeld(all).map((s) => s.name), ["tdd", "mine"]);   // one of the instance's is applied by no one
+  assert.deepEqual(skillsOffered(all, "acme/t").map((s) => s.name), ["pr"]);
+  assert.deepEqual(skillsOffered(all, "acme/s"), []);
+});
+
+test("the page's tabs are read from the URL, written into it, and counted", () => {
+  assert.equal(skillsTab({}), "catalogue");
+  assert.equal(skillsTab({ tab: "updates" }), "updates");
+  assert.equal(skillsTab({ tab: "odd" }), "catalogue");
+  assert.deepEqual(skillsTabQuery("catalogue"), {});
+  assert.deepEqual(skillsTabQuery("libraries"), { tab: "libraries" });
+  const tabs = skillsTabs([skill("a", "pulled", { update: "x" }), skill("b", "library")], [{ source: "acme/s" } as SkillSource]);
+  assert.deepEqual(tabs.map((t) => t.label), ["Catalogue (2)", "Bibliothèques (1)", "Mises à jour (1)"]);
+});
+
+test("a skill's page, its body without its head, the agents it may go on and a new skill as typed", () => {
+  assert.equal(skillPath("a b"), "/skills/a%20b");
+  assert.equal(skillBody("---\nname: a\ndescription: x\n---\n# A\n\nBody"), "# A\n\nBody");
+  assert.equal(skillBody("# no head"), "# no head");
+  const listing = { agents: [{ id: "lead", declared_by: ["instance"] }, { id: "played", declared_by: [] }] };
+  assert.deepEqual(skillCandidates(listing), ["lead"]);
+  assert.deepEqual(skillCandidates(null), []);
+  assert.deepEqual(toNewSkill("  review ", " Check a diff "), { name: "review", description: "Check a diff" });
 });

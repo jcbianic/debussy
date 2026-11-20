@@ -16,17 +16,25 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   costs: (id: string, query: Record<string, string> = {}) => gateway<AgentCosts>(`/api/agents/${encodeURIComponent(id)}/costs`, { query }),
   /** What the agent did with its skills over all its sessions (reads their streams: on demand, while its tab is shown). */
   skillUsage: (id: string) => gateway<SkillUsage[]>(`/api/agents/${encodeURIComponent(id)}/skills/usage`),
-  /** The skills the instance's libraries hold, those installed on `agent` marked; one skill to read (its SKILL.md and files). */
+  /** Every skill (the instance's, pulled, offered by a library), those installed on `agent` marked; one skill to read (its SKILL.md, its files, its update). */
   catalogue: (agent: string) => gateway<LibrarySkill[]>("/api/skills", { query: { agent } }),
   skill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
-  /** Skills installed on an agent, or uninstalled (404: a name no library holds): its file is written, not committed. */
+  /** Skills installed on an agent (one a library offers pulled first), or uninstalled (404: a name no library holds): its file is written. */
   install: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills`, { method: "POST", body: { skills } }),
   uninstall: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills/remove`, { method: "POST", body: { skills } }),
-  /** The libraries plugged in, one plugged in (422: it holds no skill), unplugged, and the Git ones brought up to date. */
+  /** The libraries plugged in, one plugged in (422: a folder, or one with no skill), unplugged (409: an agent installs one of its skills), their copies read again. */
   sources: () => gateway<SkillSource[]>("/api/skills/sources"),
   plug: (source: string) => gateway<SkillSource>("/api/skills/sources", { method: "POST", body: { source } }),
   unplug: (source: string) => gateway<unknown>("/api/skills/sources/remove", { method: "POST", body: { source } }),
   refreshSources: () => gateway<SkillSource[]>("/api/skills/sources/update", { method: "POST", body: { source: "" } }),
+  /** Skills pulled, moved to their update (none: each that has one), out of the catalogue (409: an agent installs one): the names acted on (ADR 0076). */
+  pull: (skills: string[]) => gateway<string[]>("/api/skills/pull", { method: "POST", body: { skills } }),
+  upgrade: (skills: string[]) => gateway<string[]>("/api/skills/upgrade", { method: "POST", body: { skills } }),
+  drop: (skills: string[]) => gateway<string[]>("/api/skills/drop", { method: "POST", body: { skills } }),
+  /** A skill of the instance written from nothing, a pulled one made its own, the SKILL.md of one of its own edited: the skill as it is now. */
+  writeSkill: (name: string, description: string) => gateway<SkillDetail>("/api/skills/write", { method: "POST", body: { name, description } }),
+  ownSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/own`, { method: "POST" }),
+  editSkill: (name: string, text: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`, { method: "PUT", body: { text } }),
   /** The paths an agent keeps and the Markdown documents under them (files are read: on demand, while its tab is shown); one document's text; the Director's edit. */
   documents: (id: string) => gateway<DocumentList>(`/api/agents/${encodeURIComponent(id)}/documents`),
   document: (id: string, path: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents/read`, { query: { path } }),
