@@ -8,6 +8,7 @@ useHead({ title: "Machine · Observabilité" });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 
+const { dayTime } = useFormat();
 const period = ref<HostPeriod>("24h");
 const now = useHost();
 const past = useHostHistory(period);

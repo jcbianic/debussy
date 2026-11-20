@@ -5,6 +5,7 @@ import type { HostView } from "../../utils/host";
 
 defineProps<{ host: HostView | null }>();
 const open = ref(false);
+const { hour } = useFormat();
 </script>
 
 <template>
