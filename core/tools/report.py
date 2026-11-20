@@ -4,6 +4,8 @@ in `core/` after the tests whose coverage it reads. It may run git and the linte
 
     coverage.total, .lines, .branches          what the tests execute, from `.venv/.coverage` (percent)
     coverage.patch_covered, .patch_total       the Python lines the branch adds that are statements, and those the tests executed
+    tests.pytest, .console, .e2e             the tests each suite ran (a skipped one is no run), from the JUnit files the test steps write
+    tests.slow                               those of any suite that took more than a second
     complexity.python, complexity.console      the functions above 10 (ruff C901, ESLint `complexity`)
     debts.lists, debts.escapes                 the entries of the lists that only shrink, and the escape hatches (noqa, type: ignore…)
 
@@ -17,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -52,6 +55,14 @@ ESCAPES = re.compile(
         )
     )
 )
+SLOW_S = 1.0
+# The JUnit files the test steps of `checkout.default_steps` write (pytest `--junitxml`, `node --test` with the junit reporter; both in folders
+# git ignores), by the suite they name, from `core/`.
+JUNIT = {
+    "pytest": ".venv/junit-pytest.xml",
+    "console": "console/node_modules/.junit-test.xml",
+    "e2e": "console/node_modules/.junit-e2e.xml",
+}
 ESCAPED_FILES = (".py", ".ts", ".vue", ".mjs", ".js")
 
 
@@ -182,6 +193,29 @@ def debts_escapes(runner: Runner, core: Path) -> dict[str, int]:
     return {"debts.escapes": count}
 
 
+# ------------------------------------------------------------------------------------------------------------------------------ tests
+
+
+def junit_cases(text: str) -> list[float]:
+    """The seconds of each test a JUnit file ran, a parametrized test being one each; a skipped test is no run."""
+    return [float(c.get("time") or 0) for c in ET.fromstring(text).iter("testcase") if c.find("skipped") is None]
+
+
+def tests_figures(core: Path, say: Callable[[str], None]) -> dict[str, int]:
+    """The tests each suite ran and those above a second, from the JUnit files there are; a file missing leaves its suite out, said."""
+    found: dict[str, int] = {}
+    slow, any_file = 0, False
+    for suite, name in JUNIT.items():
+        try:
+            cases = junit_cases((core / name).read_text())
+        except (OSError, ET.ParseError) as e:
+            say(f"report: tests.{suite} left out: {e!r}")
+            continue
+        found[f"tests.{suite}"] = len(cases)
+        slow, any_file = slow + sum(1 for t in cases if t > SLOW_S), True
+    return {**found, **({"tests.slow": slow} if any_file else {})}
+
+
 # ----------------------------------------------------------------------------------------------------------------------------- report
 
 
@@ -204,6 +238,7 @@ def report(runner: Runner, core: Path, say: Callable[[str], None] = lambda s: pr
     take("coverage", coverage)
     if "data" in holder:
         take("patch coverage", lambda: patch_figures(runner, core, holder["data"]))
+    found.update(tests_figures(core, say))  # one file missing leaves its own suite out: said there
     take("python complexity", lambda: complexity_python(runner, core))
     take("console complexity", lambda: complexity_console(runner, core / "console"))
     take("the lists", lambda: debts_lists(core))

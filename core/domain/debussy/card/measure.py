@@ -15,6 +15,7 @@ import fnmatch
 import json
 import math
 import posixpath
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal, get_args
 
@@ -36,7 +37,9 @@ REPORTED: dict[Metric, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "coverage": (("patch_covered", "patch_total"), ("total", "lines", "branches")),
     "complexity": ((), ("python", "console")),
     "debts": ((), ("lists", "escapes")),
+    "tests": ((), ("pytest", "console", "e2e", "slow")),  # the counts, and the tests above a second
 }
+TIME = "time."  # the prefix of a duration the CLI took (seconds): `time.<step>` and `time.total`, the one figure that is not deterministic
 
 
 @dataclass(frozen=True)
@@ -98,7 +101,7 @@ def read_report(text: str) -> tuple[dict[str, Number], bool]:
     return {n: v for n, v in found.items() if isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)}, False
 
 
-def measure(tree: Tree, report: str | None = None) -> Measure:
+def measure(tree: Tree, report: str | None = None, timings: Mapping[str, float] | None = None) -> Measure:
     sizes: dict[str, list[int]] = {k: [] for k in KINDS}
     for path, n in tree.lines.items():
         if kind := kind_of(path):
@@ -110,6 +113,7 @@ def measure(tree: Tree, report: str | None = None) -> Measure:
         key=lambda t: t.path,
     )
     numbers, unreadable = read_report(report) if report is not None else ({}, False)
+    numbers |= {f"{TIME}{n}": round(v, 1) for n, v in (timings or {}).items() if math.isfinite(v) and v >= 0}  # kept whatever the report
     return Measure(
         tree.commit,
         tree.dirty,

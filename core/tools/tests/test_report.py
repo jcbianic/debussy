@@ -135,3 +135,44 @@ def test_main_writes_the_report_where_it_is_told(tmp_path, monkeypatch):
     monkeypatch.setattr(rp, "report", lambda runner, core: {"debts.lists": 3})
     out = tmp_path / "sub" / "r.json"
     assert rp.main([str(out)]) == 0 and json.loads(out.read_text()) == {"debts.lists": 3}
+
+
+def junit(*cases):
+    """A JUnit file of (name, seconds, skipped) cases, as pytest and `node --test` write them (the latter in no suite)."""
+    body = "".join(f'<testcase name="{n}" time="{t}">{"<skipped/>" if skipped else ""}</testcase>' for n, t, skipped in cases)
+    return f"<testsuites><testsuite>{body}</testsuite></testsuites>"
+
+
+def test_a_junit_file_counts_each_test_it_ran_a_parametrized_one_each_and_a_skipped_none():
+    text = junit(("test_a[1]", 0.1, False), ("test_a[2]", 0.1, False), ("test_b", 2.5, False), ("test_c", 9, True))
+    assert rp.junit_cases(text) == [0.1, 0.1, 2.5]
+
+
+def write_junit(core, name, *cases):
+    path = core / rp.JUNIT[name]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(junit(*cases))
+
+
+def test_the_tests_are_counted_by_suite_and_those_above_a_second_are_slow(tmp_path):
+    write_junit(tmp_path, "pytest", ("a", 0.2, False), ("b", 1.0, False), ("c", 1.01, False))  # exactly a second is not slow
+    write_junit(tmp_path, "console", ("a", 4, False), ("b", 0.0, True))
+    write_junit(tmp_path, "e2e", ("a", 30, False))
+    assert rp.tests_figures(tmp_path, print) == {"tests.pytest": 3, "tests.console": 1, "tests.e2e": 1, "tests.slow": 3}
+
+
+def test_a_suite_with_no_file_is_left_out_and_said_and_with_none_there_is_no_slow_count(tmp_path):
+    said: list[str] = []
+    assert rp.tests_figures(tmp_path, said.append) == {}
+    assert len(said) == 3
+    write_junit(tmp_path, "e2e", ("a", 5, False))
+    (tmp_path / rp.JUNIT["console"]).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rp.JUNIT["console"]).write_text("<not xml")  # unreadable is left out like a missing one
+    assert rp.tests_figures(tmp_path, said.append) == {"tests.e2e": 1, "tests.slow": 1}
+
+
+def test_the_report_holds_the_tests_beside_the_other_numbers(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {})
+    write_junit(tmp_path, "pytest", ("a", 2, False))
+    found = rp.report(says({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None)
+    assert found["tests.pytest"] == 1 and found["tests.slow"] == 1
