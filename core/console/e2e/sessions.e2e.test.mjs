@@ -175,7 +175,8 @@ test("the instance's language is the page's for a browser with no cookie, a cook
   const seen = [];
   door.on("pageerror", (e) => seen.push(e.message));
   door.on("console", (m) => m.type() === "error" && seen.push(m.text()));
-  const lang = async () => { await door.goto(`${BASE}/login`); await door.locator("[data-test=director-door]").waitFor(); return door.locator("html").getAttribute("lang"); };
+  // The door is there as soon as the server has drawn it: the language is read once the browser has hydrated it (and a next visit does not interrupt it).
+  const lang = async () => { await door.goto(`${BASE}/login`); await door.locator("[data-test=director-door]").waitFor(); await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false); return door.locator("html").getAttribute("lang"); };
   try {
     assert.deepEqual(await open(), { director: false, asks: "login", instance: "demo", language: "fr" });
     assert.equal(await lang(), "fr");
@@ -193,6 +194,39 @@ test("the instance's language is the page's for a browser with no cookie, a cook
   assert.equal(await lang(), "fr");   // back in French, for every browser with no cookie
   assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration error");
   await context.close();
+});
+
+test("a cookie written while the browser still waits for its catalogue does not change the language the server drew: no hydration mismatch", async () => {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
+  const context = await browser.newContext();
+  const door = await context.newPage();
+  const seen = [];
+  door.on("pageerror", (e) => seen.push(e.message));
+  door.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+  let delayed = 0;
+  // The catalogue is slow (500 ms): the browser's script waits for it, and the reader's choice (French) is written meanwhile, as another tab does.
+  await door.route("**/_i18n/**", async (route) => {
+    delayed++;
+    await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);
+    await new Promise((r) => setTimeout(r, 500));
+    await route.continue();
+  });
+  try {
+    writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
+    assert.deepEqual(await reload(), ["language"]);
+    await door.goto(`${BASE}/login`);
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    assert.ok(delayed > 0, "the catalogue was not asked for through /_i18n/: the route does not delay it");
+    assert.equal(await door.locator("html").getAttribute("lang"), "en");   // the server's language, kept: the cookie came after it drew the page
+    assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration error");
+  } finally {
+    writeFileSync(file, written);
+    await reload();
+    await context.close();
+  }
 });
 
 test("the old address of the sessions redirects, its query with it, and so does the return of the login", async () => {
