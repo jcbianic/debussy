@@ -138,3 +138,44 @@ test("locked: the questions can be read one by one, the options and the note are
   assert.equal(find("[data-test=card-send]"), null);
   assert.equal(find("[data-test=card-closing]"), null);
 });
+
+test("`list`: the options are a list of radios, the advised one carries « Conseillée » and the label no longer says « (conseillée) »", async () => {
+  const { find, findAll } = await mount(QuestionSteps, { ...base, list: true, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
+  assert.equal(findAll("[data-test=card-question-mobile] input[type=radio]").length, 3);   // two options, « Autre… »
+  assert.match(find("label:has([data-test=card-answer-mobile-keep])")!.textContent!, /La garder\s*Conseillée/);
+  assert.doesNotMatch(find("[data-test=card-question-mobile]")!.textContent!, /\(conseillée\)/);
+  assert.equal(find("label:has([data-test=card-answer-mobile-drop])")!.textContent!.includes("Conseillée"), false);
+  await click(find("[data-test=card-answer-mobile-drop]"));
+  assert.equal(progress(find), "Question 2 / 2");   // a choice still moves on
+});
+
+test("without `list` the options are the buttons they were", async () => {
+  const { find } = await mount(QuestionSteps, base);
+  assert.equal(find("input[type=radio]"), null);
+  assert.match(find("[data-test=card-answer-mobile-keep]")!.textContent!, /\(conseillée\)/);
+  assert.equal(find("[data-test=card-steps-col]"), null);
+});
+
+test("`column`: the questions are listed beside the card, numbered, ticked once answered, the current one marked; a click goes to it", async () => {
+  const { find, findAll } = await mount(QuestionSteps, { ...base, column: true, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
+  const buttons = () => findAll("[data-test=card-steps-col] button");
+  assert.equal(buttons().length, 3);   // two questions, then « Revoir et envoyer »
+  assert.equal(buttons()[0]!.getAttribute("aria-current"), "step");
+  assert.match(buttons()[0]!.textContent!, /1\s*Garder la colonne \?/);
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  assert.equal(buttons()[1]!.getAttribute("aria-current"), "step");
+  assert.ok(buttons()[0]!.hasAttribute("data-done"));
+  assert.match(buttons()[0]!.textContent!, /✓\s*Garder la colonne \?\s*La garder/);
+  await click(buttons()[0]!);
+  assert.equal(progress(find), "Question 1 / 2");
+  await click(buttons()[2]!);
+  assert.ok(find("[data-test=card-recap]"));
+});
+
+test("`compact`: « ‹ Précédente » and « Suivante · i/N › » say where the Director is on one line", async () => {
+  const { find } = await mount(QuestionSteps, { ...base, compact: true });
+  assert.equal(find("[data-test=card-prev]")!.textContent, "‹ Précédente");
+  assert.equal(find("[data-test=card-next]")!.textContent, "Suivante · 2/2 ›");
+  await click(find("[data-test=card-next]"));
+  assert.equal(find("[data-test=card-next]")!.textContent, "Revoir et envoyer ›");
+});

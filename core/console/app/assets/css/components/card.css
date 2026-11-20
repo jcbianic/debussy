@@ -399,6 +399,22 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 /* CardQuestionnaire: one question at a time, its progress, the steps, the recap before the send. */
 .card-questions__progress { margin: 0; color: var(--sk-ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .card-steps { display: flex; gap: 8px; }
+/* The looks CardQuestionSteps takes on request (`list`, `column`): the options as radios, the questions listed beside the card. Plain, both are invisible wrappers. */
+.card-stepper, .card-stepper__main { display: contents; }
+.card-opts { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.card-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; min-height: 44px; padding: 10px 11px; border: var(--sk-stroke, 1px) solid var(--sk-line2); border-radius: var(--sk-panel-radius, 6px); background: var(--sk-surface); cursor: pointer; line-height: 1.35; }
+.card-opt input { margin: 2px 0 0; accent-color: var(--sk-accent); }
+.card-opt[data-chosen] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 10%, var(--sk-surface)); }
+.card-opt:has(input:disabled) { cursor: default; }
+.card-opt__rec { color: var(--sk-accent); font: 650 10px/1.8 var(--sk-mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.card-stepcol { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.card-stepcol button { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-panel-radius, 6px); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-stepcol button:hover { border-color: var(--sk-line2); }
+.card-stepcol button[aria-current="step"] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 9%, transparent); font-weight: 650; }
+.card-stepcol__n { grid-row: 1 / 3; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--sk-line2); border-radius: 50%; font: 600 11px var(--sk-mono, ui-monospace, monospace); }
+.card-stepcol [data-done] .card-stepcol__n { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
+.card-stepcol__send .card-stepcol__n { border-style: dashed; }
+.card-stepcol__a { grid-column: 2; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
 .card-recap { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; }
 .card-recap li { padding-left: 4px; }
 .card-recap li span { display: block; color: var(--sk-ink2); font-size: 13px; }
