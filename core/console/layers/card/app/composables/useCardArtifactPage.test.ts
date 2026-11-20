@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
-import { detail, FRAMING, PR } from "../../test/fixtures.ts";
+import { detail, FRAMING, PR, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import { useCardArtifactPage } from "./useCardArtifactPage.ts";
 
 startEach(import.meta.url);
@@ -62,4 +62,48 @@ test("a draft made here is the tab's, and a proposal of a prototype is put in wo
   assert.equal(result.proposal.value, "");
   await unmount();
   globalThis.sessionStorage?.removeItem("debussy:card:1:drafts");
+});
+
+test("a markdown of 3 sections has an outline, none in its source view, none for a text, none for 2 sections", async () => {
+  const LONG = "# Cadrage\n## Problème\n## Solution\n## Périmètre";
+  gateway.on("GET /api/cards/1", card);
+  gateway.on("GET /api/cards/1/artifacts/5", LONG);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.deepEqual(result.outline.value.map((e) => e.id), ["md-probleme", "md-solution", "md-perimetre"]);
+  result.source.value = true;
+  assert.deepEqual(result.outline.value, []);
+  result.source.value = false;
+  gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage\n## Problème\n## Solution");
+  await unmount();
+
+  const short = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.deepEqual(short.result.outline.value, []);
+  await short.unmount();
+
+  const txt = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, name: "notes.txt" }] }] };
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Cadrage", types: [txt] }] }));
+  gateway.on("GET /api/cards/1/artifacts/5", LONG);
+  const plain = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.deepEqual(plain.result.outline.value, []);
+  await plain.unmount();
+});
+
+test("on the page of a questionnaire with a wider context, `c` unfolds and folds them; without one it has no act", async () => {
+  const asked = { ...QUESTIONS_WIDE, versions: [{ ...QUESTIONS_WIDE.versions[0]!, n: 1 }] };
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Cadrage", types: [asked, { ...FRAMING }] }] }));
+  const acts = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()["card.question.context"]);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("questions"), ref(1)));
+  await settle();
+  acts()[0]!();
+  assert.deepEqual([...result.contexts.value], ["12:mobile"]);
+  acts()[0]!();
+  assert.deepEqual([...result.contexts.value], []);
+  await unmount();
+  const none = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.equal(acts().at(-1), undefined);   // not a questionnaire: `c` stays « Nouvelle carte »
+  await none.unmount();
 });

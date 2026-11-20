@@ -14,7 +14,7 @@ from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import SetCeilings, Start, Tell
+from debussy.session import LaunchTerms, SetCeilings, Start, Tell
 
 ACT = """
 [board]
@@ -207,7 +207,8 @@ def test_a_failed_orchestrator_relaunched_while_the_capacity_is_full_is_queued(a
     assert act.cards.relaunch(c).outcome == "held"
     d = act.cards.get(c)
     assert d.orchestrator is not None and d.orchestrator.status == "failed"  # its runs say so; the message waits
-    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.ended_at)
+    # dated from the arrival of the message that waits, not from the failure
+    assert (d.activity.word, d.activity.since) == ("queued", act.sessions.get(d.orchestrator.name).messages[-1].at)
 
 
 def test_a_card_whose_orchestrator_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):
@@ -305,6 +306,46 @@ def test_a_failed_orchestrator_keeps_its_card_failed_while_a_sub_session_waits(a
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
+
+
+# ---- what moves for a card outside its orchestrator's run (card 50)
+
+
+def _full(w):
+    for name in "abcd":  # the capacity is full
+        w.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+
+
+def _both(w, c):
+    """What the card and its board say of its wait, which are the same."""
+    pair = [(a.word, a.waits_for, a.waits_on, a.since) for a in (w.cards.get(c).activity, placed(w, c).activity)]
+    assert pair[0] == pair[1]
+    return pair[0]
+
+
+def test_a_message_for_a_resting_orchestrator_waits_a_place_in_line_since_it_came(act):
+    c = new(act)
+    end_run(act, cost=0.25)  # the orchestrator is done
+    _full(act)
+    act.cards.tell(c, "reprends")
+    word, who, what, since = _both(act, c)
+    assert (word, who, what) == ("queued", "queue", "message à card-1, attend une place")
+    assert since == act.sessions.get("card-1").messages[-1].at
+
+
+def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for_its_report(act):
+    c = new(act)
+    end_run(act, cost=0.25)
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    _full(act)
+    act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    word, who, what, _ = _both(act, c)
+    assert (word, who, what) == ("queued", "queue", "message à relecture, attend une place")
+    act.agent.finish(act.sessions.get("a").runs[-1].id)
+    act.sessions.sweep()  # a place frees up: the delegation goes
+    word, who, what, since = _both(act, c)
+    assert (word, who, what) == ("running", "delegation", "rapport de reviewer (session relecture)")
+    assert since == act.sessions.get("relecture").session.started_at
 
 
 # ---- progress and relaunching
@@ -709,3 +750,70 @@ def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, t
     listed = act.cards.awaiting().cards
     for board in ("act", "act2"):
         assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])
+
+
+# ---- the list says what each card of its page is doing, when asked
+
+
+def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_archived_one(act, tmp_path):
+    act.define("act2", ACT)
+    waits, quiet, other, gone = new(act), new(act), new(act, board="act2"), new(act)
+    deposit(act, waits, tmp_path)
+    act.cards.archive(str(int(gone)))
+    assert act.cards.list().activity == {}  # the CLI and the delegations pay nothing for it
+    listing = act.cards.list(activity=True, archived=None)
+    assert sorted(listing.activity) == sorted(int(c) for c in (waits, quiet, other))
+    assert listing.activity[int(waits)].word == "awaits"
+    on_board = {p.card.id: p.activity for col in act.cards.on_board("act").columns for s in col.states for p in s.cards}
+    assert listing.activity[int(quiet)] == on_board[int(quiet)]  # the board's own reading, not another one
+
+
+def test_the_activity_of_a_listing_leaves_out_a_card_whose_board_no_longer_reads(act, tmp_path):
+    act.define("act2", ACT)
+    c, aside = new(act), new(act, board="act2")
+    act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')
+    assert list(act.cards.list(activity=True).activity) == [int(c)] and int(aside) in [x.id for x in act.cards.list().cards]
+
+
+# ---- an orchestrator stopped for a tool it lacks (card 41)
+
+
+def without_bash(w, title="Sans Bash"):
+    """A card whose orchestrator is launched sans Bash though its agent names it: the pass stops its run."""
+    w.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash", "Read"))
+    c = new(w, title=title)
+    run = w.sessions.get(f"card-{c}").runs[-1].id
+    w.agent.init(run, mode="bypassPermissions", model="opus", tools=("Read",))
+    w.sessions.sweep()
+    return c
+
+
+def test_a_card_whose_orchestrator_was_stopped_for_a_missing_tool_is_failed_with_the_reason(act):
+    c = without_bash(act)
+    a = act.cards.get(c).activity
+    assert (a.word, a.failure) == ("failed", "outils manquants : Bash")
+    assert placed(act, c).activity.failure == a.failure
+
+
+def test_such_a_card_is_in_what_awaits_the_director_with_its_reason_after_those_that_ask_or_await(act, tmp_path):
+    waiting = new(act)
+    deposit(act, waiting, tmp_path)
+    c = without_bash(act)
+    got = act.cards.awaiting().cards
+    assert [(a.card.id, a.word, a.why) for a in got] == [(int(waiting), "awaits", ""), (int(c), "failed", "outils manquants : Bash")]
+
+
+def test_any_other_failure_stays_out_of_what_awaits_the_director(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    assert act.cards.get(c).activity.word == "failed" and act.cards.get(c).activity.failure == ""
+    assert act.cards.awaiting().cards == []
+
+
+def test_a_card_whose_orchestrator_has_every_tool_is_unchanged(act):
+    act.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
+    c = new(act)
+    act.agent.init(act.sessions.get("card-1").runs[-1].id, model="opus", tools=("Bash", "Read"))
+    act.sessions.sweep()
+    assert act.cards.get(c).activity.word == "running" and act.cards.get(c).activity.failure == ""
+    assert act.cards.awaiting().cards == []

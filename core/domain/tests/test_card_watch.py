@@ -112,6 +112,21 @@ def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_mast
     assert masters(watched) == {"task-veille-1": [int(c), int(c)]}
 
 
+def test_a_card_waiting_for_a_job_is_not_told_while_the_job_lasts_but_once_it_ended_without_a_word(watched):
+    c = new(watched)
+    watched.executor.stay = True
+    job = watched.queue.submit(["debussy", "test"], "/w", Caller("session", "id-0001"))
+    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id)
+    watched.sessions.sweep()
+    tick(watched, 7)  # a job of seven minutes, a threshold of one
+    watched.cards.sweep()
+    assert masters(watched) == {}
+    watched.executor.finish(job.id, 0)
+    watched.queue.sweep()
+    watched.cards.sweep()
+    assert masters(watched) == {"task-veille-1": [int(c)]}  # its stop dates from its orchestrator's rest: nothing explains it now
+
+
 def test_a_card_that_said_why_is_not_told(watched):
     (c,) = stall(watched)
     watched.cards.progress(c, "J'attends la CI.", ORCHESTRATOR)
@@ -172,3 +187,26 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
     (second,) = stall(w)
     w.cards.sweep()
     assert masters(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}
+
+
+def kept_on_board(w, card):
+    """The `kept_by` of the card's activity, as the board's page reads it."""
+    placed = [p for col in w.cards.on_board("veille").columns for at in col.states for p in at.cards]
+    return next(p.activity.kept_by for p in placed if str(p.card.id) == card)
+
+
+def test_a_stalled_card_says_who_keeps_it_once_told(watched):
+    (c,) = stall(watched)
+    assert watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""  # stalled, not told yet
+    watched.cards.sweep()
+    assert watched.cards.get(c).activity.kept_by == "task-veille-1"
+    assert kept_on_board(watched, c) == "task-veille-1"  # the same field, whoever reads the view
+
+
+def test_a_card_that_goes_on_loses_its_keeper_though_the_watch_still_keeps_it(watched):
+    (c,) = stall(watched)
+    watched.cards.sweep()
+    watched.cards.progress(c, "Je reprends.", ORCHESTRATOR)
+    assert not watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""

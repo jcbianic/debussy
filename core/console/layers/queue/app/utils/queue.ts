@@ -8,9 +8,9 @@ import { duration, lasting } from "../../../../app/utils/format.ts";
 /** A job: who asked for a command, when it was asked, started and ended, how it ended, its place in line and why it waits. */
 export type QueueJob = Schemas["JobView"];
 export type QueueState = QueueJob["state"];
-/** The instance's ceilings: the cap on the jobs at once, the default timeout (seconds), the level that holds the line, where each comes from. */
+/** The instance's ceilings: the cap on the jobs at once, the default timeout (seconds), the level that holds the line, the memory a job may weigh (MiB), where each comes from. */
 export type QueueCeilings = Schemas["QueueCeilings"];
-/** What the Director sets: any of them, or what to hand back to the environment's (`reset`: cap, timeout, hold_at). */
+/** What the Director sets: any of them, or what to hand back to the environment's (`reset`: cap, timeout, hold_at, mem). */
 export type SetQueueCeilings = Schemas["SetQueueCeilings"];
 /** What a job wrote from a byte on, and where to read from next. */
 export type QueueOutput = Schemas["OutputView"];
@@ -45,15 +45,26 @@ export function queueRemaining(j: QueueJob, now: number): string {
   return left > 0 ? `reste ${lasting(left)}` : "délai dépassé";
 }
 
+/** A size in MiB in Gio, as the rail and the history say it: « 12 Gio », « 12,3 Gio », « 0,5 Gio ». */
+export function queueGio(mib: number): string {
+  const gio = mib / 1024;
+  return `${Number.isInteger(gio) ? gio : gio.toFixed(1).replace(".", ",")} Gio`;
+}
+
+/** The most a job's tree weighed, or a dash for a job that was never measured (too short, or from before the measure). */
+export const queuePeak = (j: QueueJob): string => (j.peak_mib === null ? "—" : queueGio(j.peak_mib));
+
 /** How a job ended, in words. */
 export function queueEnded(j: QueueJob): string {
+  if (j.stopped_by === "memory") return `tué par la file : mémoire ${j.peak_mib === null ? "" : `${queueGio(j.peak_mib)} `}au-delà de ${queueGio(j.mem_limit_mib)}`;
   if (j.lost) return "perdu : son processus a disparu";
   if (j.state === "done") return j.returncode === 0 ? "terminé, code 0" : `échoué, code ${j.returncode}`;
   return j.state === "expired" ? "délai dépassé, arrêté" : "annulé";
 }
 
-/** The tone a job wears: running is active, waiting neutral, a success ok, a failure or a lost one bad, past its timeout warn. */
+/** The tone a job wears: running is active, waiting neutral, a success ok, a failure, a lost one or one the queue killed for its memory bad, past its timeout warn. */
 export function queueTone(j: QueueJob): Tone {
+  if (j.stopped_by === "memory") return "bad";
   if (j.state === "running") return "active";
   if (j.state === "queued" || j.state === "cancelled") return "neutral";
   if (j.state === "expired") return "warn";
