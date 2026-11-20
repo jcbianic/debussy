@@ -203,6 +203,20 @@ def due_at(last: str, every: int) -> str:
 
 
 @dataclass(frozen=True)
+class Job:
+    """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
+    for it; `running`, whether it goes (else it waits its place, `place`, 1 the next to start); `since`, when it was asked if it waits,
+    when it started if it runs. Card attaches it to the card its session belongs to."""
+
+    id: int
+    owner: str
+    command: str
+    running: bool
+    since: str
+    place: int = 0
+
+
+@dataclass(frozen=True)
 class Turns:
     """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose orchestrator
     works (`active`: a run, a gate, a sub-session or a message to read; a card whose orchestrator rests holds no place, even awaiting the Director) and those that need theirs

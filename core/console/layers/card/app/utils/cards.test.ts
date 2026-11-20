@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideNothing, cardDecideNextText } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -30,6 +30,10 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
   assert.equal(cardsShown({ archived: "1" }), "archived");
   assert.equal(cardsShown({ archived: ["true"] }), "archived");
   assert.equal(cardsShown({ archived: "non" }), "current");
+  assert.equal(cardsShown({ mine: "1" }), "mine");   // « À vous »: the cards that await the Director
+  assert.equal(cardsShown({ mine: "1", archived: "1" }), "archived");
+  assert.deepEqual(cardsShownQuery("mine"), { mine: "1" });
+  assert.deepEqual(cardsListQuery("mine"), { limit: 200 });
   assert.deepEqual(cardsShownQuery("current"), {});
   assert.deepEqual(cardsShownQuery("archived"), { archived: "1" });
   assert.deepEqual(cardsListQuery("current"), { limit: 200 });
@@ -455,6 +459,37 @@ test("a version is ok when its decision is green, bad when it is not, awaited wh
   assert.equal(cardVersionState({ awaited: true, versions: [{ n: 1 }, { n: 2 }] }, open), "awaited");
   assert.equal(cardVersionState({ awaited: true, versions: [{ n: 1 }, { n: 2 }] }, { n: 1, decision: null } as never), undefined, "an older version awaits nothing");
   assert.equal(cardVersionState({ awaited: false, versions: [{ n: 2 }] }, open), undefined);
+});
+
+const filed = (id: number, type: string, name = `${type}.md`) => ({ id, type, name }) as never;
+const said = (id: string, answer: unknown) => ({ id, text: id, answer }) as never;
+
+test("the panel shows the last deposit of each piece a verdict is taken on, in the order the pieces come", () => {
+  const awaited = [{ deposits: [filed(3, "framing"), filed(5, "framing"), filed(4, "demo")] }, { deposits: [filed(6, "demo")] }];
+  assert.deepEqual(cardDecidePieces(awaited).map((d) => d.id), [5, 6]);
+  assert.deepEqual(cardDecidePieces([]), []);
+});
+
+test("the answers the panel shows are those given to the questionnaire's last deposit; an open question is not one", () => {
+  const given = { option: "go", label: "Go", note: "", actor_name: "director" };
+  const shelf = (form: string, ...versions: unknown[][]) => ({ form, versions: versions.map((deposits, n) => ({ n: n + 1, deposits: [{ questions: deposits }] })) });
+  const groups = [{ label: "", types: [shelf("questionnaire", [said("old", given)], [said("tri", given), said("mobile", null)]), shelf("file", [said("x", given)])] }] as never;
+  assert.deepEqual(cardDecideAnswers(groups).map((q) => q.id), ["tri"]);
+  assert.deepEqual(cardDecideAnswers([]), []);
+});
+
+test("what the panel says of a card with no verdict to take: its orchestrator owes a deposit, else the verdict already taken, else nothing", () => {
+  const card = (waits_for: string, waits_on: string, ...decisions: unknown[]) => ({ activity: { waits_for, waits_on }, decisions }) as never;
+  assert.equal(cardDecideNothing(card("orchestrator", "redéposer « Le cadrage »")), "Rien à trancher : son orchestrateur doit redéposer « Le cadrage »");
+  const taken = { text: "Verdict de cadrage : Go", at: "2026-11-19T12:50:31Z" };
+  assert.equal(cardDecideNothing(card("", "", { text: "Autre : Non", at: "2026-11-19T11:00:00Z" }, taken)), "Déjà tranchée : Go, 12:50");
+  assert.equal(cardDecideNothing(card("orchestrator", "déposer « La PR »", taken)), "Rien à trancher : son orchestrateur doit déposer « La PR »");   // owed after a verdict: the owed deposit is what matters
+  assert.equal(cardDecideNothing(card("", "")), "Rien à trancher sur cette carte.");
+});
+
+test("« Carte suivante » says how many are left, in the plural", () => {
+  assert.equal(cardDecideNextText(1), "Carte suivante (1 restante)");
+  assert.equal(cardDecideNextText(3), "Carte suivante (3 restantes)");
 });
 
 test("the quality rows say a delta against the reference with its sign, and the hot spots a card touches", () => {

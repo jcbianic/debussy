@@ -64,11 +64,11 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
 from debussy.board import Boards
-from debussy.card.model import DENIED, ENTRY_KINDS
+from debussy.card.model import DENIED, ENTRY_KINDS, Job
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
     SCHEMA_V1,
@@ -156,13 +156,15 @@ def wire(
     cycle_for: Callable[[str], Cycles],
     quota: Callable[[str], bool] = lambda worst: True,
     wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
+    jobs: Callable[[], Sequence[Job]] = lambda: (),
 ) -> Cards:
     """The brick on the ledger, its orchestrator an agent of the Agent brick, its boards read through the Board brick, the
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
     at worst a level, what a board's routines ask (the composition root hands `Accounts.within`: Card names no Account). Debussy's pause
     is the settings'. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
     none). `cycle_for`: the cycles of a board, what its cards are judged by (the composition root hands `Boards.cycles`: ADR 0065,
-    D10). The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
+    D10). `jobs`: the live jobs of the queue (the composition root hands `card_jobs`: Card names no Queue), each a wait of the card its
+    session belongs to. The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
     gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     return Cards(
         ledger,
@@ -174,6 +176,7 @@ def wire(
         paused=settings.paused,
         quota=quota,
         wake=wake,
+        jobs=jobs,
         github=issues_by(gh),
         pulls=gh.pull,
     )
@@ -226,6 +229,7 @@ __all__ = [
     "Decide",
     "Decided",
     "Deposited",
+    "Job",
     "Masters",
     "NewCard",
     "Pruned",

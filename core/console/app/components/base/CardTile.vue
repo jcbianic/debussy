@@ -5,7 +5,7 @@
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
 // orchestrator's (`orchestratorTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
-// emits a relaunch, a fold, and, on a stalled card its board's task master was told of (`kept_by`, the brick's: the tile counts nothing), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
+// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a stalled card its board's task master was told of (`kept_by`, the brick's: the tile counts nothing), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
 // activity of her own, her sub-cards' bar and what ended; the brick computes the counts.
 import type { PlacedCard } from "../../utils/tile";
@@ -14,7 +14,7 @@ import type { CardSplit } from "../../utils/split";
 const props = withDefaults(defineProps<{
   placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; orchestratorTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit;
 }>(), { stray: false, labelled: false, meta: undefined });
-const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; keeper: [card: number, by: string] }>();
+const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const look = computed(() => tileActivity(a.value.word));
@@ -40,7 +40,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
-        <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active }}</span>
+        <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
@@ -87,7 +87,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         </button>
         <NuxtLink v-else-if="look.act === 'open'" :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
         <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-answer"><UIcon name="i-lucide-message-circle-reply" class="icon-s" />Répondre</NuxtLink>
-        <NuxtLink v-if="look.act === 'decide'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-decide"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</NuxtLink>
+        <button v-if="look.act === 'decide'" type="button" class="cardtile__cell" data-kind="you" data-test="board-decide" @click="emit('decide', card.id)"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</button>
       </div>
     </template>
   </article>

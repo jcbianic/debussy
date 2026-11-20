@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Orchestrator: the Observabilité page's tab Cartes, to explore every card, whatever its board. The table of cards, newest first: those
-// not archived, or the archived ones (in the URL: it can be shared, reloaded); a card is created and seen in its board. It alone speaks
+// not archived, those that await the Director (« À vous »: the brick's list of them, the same as the Home's and the header's counts, rather than
+// the listing), or the archived ones (in the URL: it can be shared, reloaded); a card is created and seen in its board. It alone speaks
 // to the brick's composables; the card/ components only show and emit.
 import type { CardsShown } from "../../utils/cards";
+import type { PlacedActivityWord } from "../../../../../app/utils/tile";
 
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes" }], observability: { label: "Cartes", order: 20 } });
 useHead({ title: "Cartes · Observabilité" });
@@ -13,8 +15,12 @@ const route = useRoute();
 const router = useRouter();
 const shown = computed(() => cardsShown(route.query));
 const show = (s: CardsShown) => router.replace({ query: cardsShownQuery(s) });
-const { ready, data, cards, error } = useCardList(shown);
-await ready;
+const { ready, data, cards: listed, error } = useCardList(computed(() => (shown.value === "mine" ? "current" : shown.value)));   // « À vous » reads the other list
+const waiting = useCardsAwaiting();
+await Promise.all([ready, waiting.ready]);
+const mine = computed(() => shown.value === "mine");
+const cards = computed(() => (mine.value ? waiting.cards.value.map((a) => a.card) : listed.value));
+const activity = computed(() => (mine.value ? Object.fromEntries(waiting.cards.value.map((a) => [a.card.id, { word: a.word }])) as Record<number, { word: PlacedActivityWord }> : (data.value?.activity ?? {})));
 const archived = computed(() => shown.value === "archived");
 </script>
 
@@ -27,8 +33,8 @@ const archived = computed(() => shown.value === "archived");
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="data">
       <CardFilters :shown="shown" @update:shown="show" />
-      <BaseEmpty v-if="!cards.length">{{ archived ? "Aucune carte archivée." : "Aucune carte." }}</BaseEmpty>
-      <CardTable v-else :cards="cards" />
+      <BaseEmpty v-if="!cards.length">{{ archived ? "Aucune carte archivée." : mine ? "Aucune carte ne vous attend." : "Aucune carte." }}</BaseEmpty>
+      <CardTable v-else :cards="cards" :activity="activity" />
     </template>
   </AppPage>
 </template>

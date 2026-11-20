@@ -226,18 +226,22 @@ export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.r
 /** Where a card stands, in words: finished and how, or in progress. */
 export const cardOutcomeText = (o: string): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
 
-/** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
-export type CardsShown = "current" | "archived";
+/** Which cards the list shows: those not archived (the default), the ones that await the Director (« À vous », the brick's own list of them),
+ * or the archived ones. It lives in the URL (`?mine=1`, `?archived=1`). */
+export type CardsShown = "current" | "mine" | "archived";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
-/** What the URL asks the list to show; an odd value is the default. */
-export function cardsShown(query: RouteQuery): CardsShown {
-  const v = Array.isArray(query.archived) ? query.archived[0] : query.archived;
-  return v === "1" || v === "true" ? "archived" : "current";
-}
+const flag = (v: string | (string | null)[] | null | undefined) => {
+  const one = Array.isArray(v) ? v[0] : v;
+  return one === "1" || one === "true";
+};
+
+/** What the URL asks the list to show; an odd value is the default, and the archive wins over « À vous ». */
+export const cardsShown = (query: RouteQuery): CardsShown => (flag(query.archived) ? "archived" : flag(query.mine) ? "mine" : "current");
 
 /** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
-export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (shown === "archived" ? { archived: "1" } : {});
+export const cardsShownQuery = (shown: CardsShown): Record<string, string> =>
+  shown === "archived" ? { archived: "1" } : shown === "mine" ? { mine: "1" } : {};
 
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
@@ -702,3 +706,28 @@ export function cardVersionState(shelf: { awaited: boolean; versions: readonly {
   if (v.decision) return v.decision.green ? "ok" : "bad";
   return shelf.awaited && shelf.versions.at(-1)?.n === v.n ? "awaited" : undefined;
 }
+
+
+/** The pieces a verdict is taken on, as the panel shows them: the last deposit of each type its decisions are taken on, in the order they come. */
+export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas["ArtifactView"][] }[]): Schemas["ArtifactView"][] {
+  const last = new Map<string, Schemas["ArtifactView"]>();
+  for (const d of awaited.flatMap((x) => x.deposits)) if (d.id > (last.get(d.type)?.id ?? 0)) last.set(d.type, d);
+  return [...last.values()];
+}
+
+/** The answers given to the card's questionnaires (the last deposit of each one's current version): what the Director said, read beside the pieces. */
+export function cardDecideAnswers(groups: readonly Schemas["ArtifactGroup"][]): Schemas["QuestionView"][] {
+  return groups.flatMap((g) => g.types).filter((s) => s.form === "questionnaire")
+    .flatMap((s) => s.versions.at(-1)?.deposits.at(-1)?.questions ?? []).filter((q) => q.answer);
+}
+
+/** What the panel says when a card has no verdict to take: its orchestrator owes a deposit (the card's own `waits_on`), else the verdict already taken (« Déjà tranchée : Go, 12:50 »), else nothing. */
+export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" | "decisions">): string {
+  if (card.activity.waits_for === "orchestrator") return `Rien à trancher : son orchestrateur doit ${card.activity.waits_on}`;
+  const taken = card.decisions.at(-1);
+  if (taken) return `Déjà tranchée : ${taken.text.split(" : ").pop()}, ${taken.at.slice(11, 16)}`;
+  return "Rien à trancher sur cette carte.";
+}
+
+/** The button that leaves a card for the next, with how many wait. */
+export const cardDecideNextText = (left: number) => `Carte suivante (${left} restante${left > 1 ? "s" : ""})`;

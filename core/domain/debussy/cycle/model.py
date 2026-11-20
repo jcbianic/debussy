@@ -113,7 +113,9 @@ class Facts:
     demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
     type: str = ""  # its card type; empty: the board's first
     lines: tuple[Line, ...] = ()
-    interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
+    interactive_at: int = (
+        0  # the place of the last interactive deposit or answer (0: none); a verdict is asked on pieces deposited after it
+    )
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
     children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
 
@@ -324,12 +326,25 @@ class Waiting:
 
 
 @dataclass(frozen=True)
+class Wait:
+    """What moves for a card outside its orchestrator's run, and that the card tells its cycle (card 50): `who` it waits for (`job`, a
+    `delegation` at work, or the `queue`: a message that waits a place), `what` in words, `since` when (a stamp: queued, started, the
+    message's arrival) and whether it `going` on (false: it waits its place)."""
+
+    who: Literal["job", "delegation", "queue"]
+    what: str
+    since: str
+    going: bool = False
+
+
+@dataclass(frozen=True)
 class Works:
     """What a card tells its board of the agent that makes it move forward and of its sessions, for its activity (`Activity.doing`):
     whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
     (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
-    for none), and since when the Director has put it aside (`paused`; empty: it is not, ADR 0059)."""
+    for none), since when the Director has put it aside (`paused`; empty: it is not, ADR 0059) and what moves for it outside its
+    orchestrator's run (`waits`, card 50)."""
 
     orchestrated: bool = False
     orchestrator_status: str = ""
@@ -339,6 +354,15 @@ class Works:
     sub_waiting: int = 0
     turn: int = 0
     paused: str = ""
+    waits: tuple[Wait, ...] = ()
+
+    @property
+    def wait(self) -> Wait | None:
+        """The wait it shows: none while its orchestrator is in a run (that run is its work); else the first that goes on, then the
+        oldest. The one place that chooses."""
+        if self.orchestrator_status in ("starting", "running") or not self.waits:
+            return None
+        return min(self.waits, key=lambda w: (not w.going, w.since))
 
 
 @dataclass(frozen=True)
@@ -352,7 +376,7 @@ class Doing:
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046, D2)
     waits_for: str = field(
         default="", compare=False
-    )  # who it waits for: `director`, `orchestrator` or `queue`; empty: nothing is identified (`CycleRules.doing`)
+    )  # who it waits for: `director`, `orchestrator`, `queue`, `job` or `delegation`; empty: nothing is identified (`CycleRules.doing`)
     waits_on: str = field(default="", compare=False)  # what it waits for, in words
 
 
@@ -397,11 +421,14 @@ class Activity:
             orchestrator=works.orchestrator_status,
             active=works.active,
             turn=works.turn,
-            sub_waiting=works.sub_waiting,
+            waiting=works.sub_waiting + sum(not w.going for w in works.waits),
+            moving=any(w.going for w in works.waits),
             paused=bool(works.paused),
         )
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
+        if word in ("running", "queued") and not works.turn and (w := works.wait):
+            since = w.since
         since = works.paused if word == "paused" else since
         return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
@@ -419,15 +446,17 @@ def activity(
     orchestrator: str,
     active: int,
     turn: int = 0,
-    sub_waiting: int = 0,
+    waiting: int = 0,
+    moving: bool = False,
     paused: bool = False,
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `paused` when the Director
     put it aside (ADR 0059), whatever it awaits; then `asks` (a waiting line the
     Director may answer), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
     card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
-    (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below
-    its own has a message waiting (`sub_waiting`); `unstarted` when its type gives it an orchestrator it does not have; `idle` when its
+    (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when something
+    waits a place (`waiting`: a message to a session below its own, to a delegation or to its orchestrator); `running` too when
+    something goes on outside its orchestrator's run (`moving`: a delegation at work, card 50); `unstarted` when its type gives it an orchestrator it does not have; `idle` when its
     orchestrator rests; `manual` when its type gives it none. `orchestrator` is its orchestrator's status, empty when it has none."""
     if end:
         return "done"
@@ -440,9 +469,9 @@ def activity(
             return word
     if turn:
         return "queued"
-    if active:
+    if active or moving:
         return "running"
-    if orchestrator == "held" or sub_waiting:
+    if orchestrator == "held" or waiting:
         return "queued"
     if orchestrator:
         return "idle"
