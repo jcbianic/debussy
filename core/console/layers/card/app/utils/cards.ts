@@ -332,13 +332,12 @@ export const CARD_QUESTION_CONTEXT = { id: "card.question.context", label: "Cont
 /** The commands of a card's dag: back to the whole DAG from a box (Échap), and the next box that waits for the Director (no key of its own). */
 const CARD_DAG_BACK = { id: "card.dag.back", label: "Revenir au DAG", icon: "i-lucide-network", keys: ["escape"] } as const;
 const CARD_DAG_NEXT = { id: "card.dag.next", label: "Prochaine boîte prête", icon: "i-lucide-arrow-right-to-line", keys: [] } as const;
-/** Moving in the DAG in full: the arrows follow the links (left, the box this one needs; right, the one it unblocks) and go along a level (up, down); Enter enters the box chosen. The dag gives their acts. */
+/** Moving in the DAG in full: the arrows follow the links (left, the box this one needs; right, the one it unblocks) and go along a level (up, down), the box chosen taking the focus, so that Enter, on a button, enters it. The dag gives their acts. */
 const CARD_DAG_MOVES = [
   { id: "card.dag.need", label: "DAG : la boîte dont dépend la choisie", icon: "i-lucide-arrow-left", keys: ["arrowleft"] },
   { id: "card.dag.unblock", label: "DAG : la boîte que débloque la choisie", icon: "i-lucide-arrow-right", keys: ["arrowright"] },
   { id: "card.dag.prev", label: "DAG : la boîte avant, dans le même niveau", icon: "i-lucide-arrow-up", keys: ["arrowup"] },
   { id: "card.dag.after", label: "DAG : la boîte après, dans le même niveau", icon: "i-lucide-arrow-down", keys: ["arrowdown"] },
-  { id: "card.dag.enter", label: "DAG : entrer dans la boîte choisie", icon: "i-lucide-corner-down-right", keys: ["enter"] },
 ] as const;
 
 /** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */

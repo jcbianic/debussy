@@ -7,12 +7,11 @@ import { useCardDagNav } from "./useCardDagNav.ts";
 
 startEach(import.meta.url);
 
-test("in navigation the arrows follow the links from the box chosen and Enter enters it; in a box they give no act", async () => {
+test("in navigation the arrows follow the links from the box chosen; in a box they give no act", async () => {
   localStorage.clear();
   const box = ref("");
   const { result, unmount } = await mountComposable(() => useCardDagNav(() => DAG_NODES, () => "7:plan", box));
   const act = (id: string) => (result.acts() as Record<string, (() => void) | undefined>)[id];
-  assert.equal(act("card.dag.enter"), undefined, "nothing chosen yet: nothing to enter");
   act("card.dag.unblock")!();   // none chosen: the first box
   assert.equal(result.last.value, "perimetre");
   act("card.dag.unblock")!();
@@ -21,8 +20,7 @@ test("in navigation the arrows follow the links from the box chosen and Enter en
   assert.equal(result.last.value, "canal");
   act("card.dag.need")!();
   assert.equal(result.last.value, "perimetre");
-  act("card.dag.enter")!();
-  assert.equal(box.value, "perimetre");
+  box.value = "perimetre";
   await tick(0);
   assert.deepEqual(result.acts(), {}, "a box is open: the keys are left to it");
   await unmount();

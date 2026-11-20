@@ -3,7 +3,7 @@
 // Navigation: the head (the tab, the version read, the count by state, « L'agent travaille », « Prochaine prête → »), the status line
 // (`aria-live`: the last event, and what became ready between two reads), the follow-up of the last sends, and the DAG in full: both drawings are
 // in the page, the graph (`CardDagMap`) and the list by level (`CardDagList`), and the sheet shows one by the width of the zone. The arrows follow the
-// links and Enter enters (the page's commands, `useCardDagNav`, which holds the box chosen, `v-model:last`, and what is new, `fresh`).
+// links, the box chosen taking the focus so that Enter, on its button, enters it (the page's commands, `useCardDagNav`, which holds the box chosen, `v-model:last`, and what is new, `fresh`).
 // A box: the DAG shrunk to a trail with its miniature (`CardDagTrail`), and the box's questions in the rail (`CardDagBox`). The page reads and
 // sends and comments; this draws, and keeps the drafts it is given by box (`v-model:drafts`: a draft stays while its question is the same, see `cardDagReconcile`).
 import type { CardAnswerDraft, CardAnswers, CardBoxDrafts, CardComment } from "../../utils/cards";
@@ -22,6 +22,13 @@ const open = computed(() => props.nodes.find((n) => n.id === box.value));
 const last = defineModel<string>("last", { default: "" });   // the box entered last, or chosen by the arrows: the map marks it, and the next ready one is the one after it
 watch(box, (id) => { if (id) last.value = id; }, { immediate: true });
 const enter = (id: string) => { last.value = id; box.value = id; };
+const root = ref<HTMLElement>();
+// The box the arrows chose takes the focus, in the graph and in the list (the one the sheet hides has none to give); Enter on it enters, as a click does.
+watch(last, async (id) => {
+  if (box.value) return;
+  await nextTick();
+  for (const part of ["box", "row"]) root.value?.querySelector<HTMLElement>(`[data-test="card-dag-${part}-${id}"]`)?.focus();
+});
 const keyOf = (id: string) => cardDagBoxKey(props.type, id);
 const draftsOf = (id: string) => drafts.value[keyOf(id)]?.drafts ?? {};
 const boxes = computed(() => props.nodes.map((n) => ({
@@ -68,7 +75,7 @@ function send(answers: { question: string; option: string; note: string }[], clo
 </script>
 
 <template>
-  <div class="card-dag" data-test="card-dag">
+  <div ref="root" class="card-dag" data-test="card-dag">
     <template v-if="open">
       <CardDagTrail :boxes="boxes" :current="open.id" :before="cardDagReady(nodes, open.id, -1)" :after="cardDagReady(nodes, open.id, 1)" @open="enter" @back="box = ''" />
       <CardDagBox
