@@ -5,10 +5,9 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
+import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
-/** A line of a card's journal, as a person reads it: its card, the state it was at, who wrote it, its data. */
-export type CardLine = Schemas["JournalLine"];
 /** A session the card owns, as the gateway gives it. */
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
@@ -221,86 +220,11 @@ export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board"
 export const cardAuthorMessage = (card: Pick<CardView, "id">, type: string, version: number, name: string) =>
   `À propos de ton artefact « ${name} » (${type}, version ${version}, carte ${card.id}) : `;
 
-/** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
-export type CardJournalPage = Schemas["JournalPage"];
-/** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
-export type CardJournalWho = "all" | "director";
-/** What a journal is read for: a card (and, put forward, one of its states), a board (and one of its states), or every
- *  card (nothing). */
-export type CardJournalScope = { card?: number | string; board?: string; state?: string };
-/** The lines a journal shows at first, then adds at each « plus anciennes »; the gateway gives 500 at most. */
-export const CARD_JOURNAL_PAGE = 50;
-export const CARD_JOURNAL_MAX = 500;
-
-/** A journal's read as the gateway takes it: its scope, whose lines, how many of the last ones. */
-export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, limit = CARD_JOURNAL_PAGE): Record<string, string | number> {
-  const q: Record<string, string | number> = { limit: Math.min(limit, CARD_JOURNAL_MAX) };
-  if (scope.card !== undefined && scope.card !== "") q.card = String(scope.card);
-  if (scope.board) q.board = scope.board;
-  if (scope.state && (q.card || scope.board)) q.state = scope.state;
-  if (who === "director") q.actor = "director";
-  return q;
-}
-
 /** A type in the card's menu: its label, and its board's reason when it refuses it. */
 export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.refused ? `${t.label} — ${t.refused}` : t.label);
 
 /** Where a card stands, in words: finished and how, or in progress. */
 export const cardOutcomeText = (o: string): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
-
-/** A line in words, after who wrote it: « a passé la carte à Construction ». */
-export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label" | "label">>): string {
-  if (l.kind === "created") return `a créé la carte « ${l.text} »`;
-  if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
-  if (l.kind === "split") return `a découpé la carte en sous-cartes : ${l.text.split(" : ").pop()}`;
-  if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
-  if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
-  if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
-  if (l.kind === "resumed") return "a repris la carte";
-  if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
-  if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
-  if (l.kind === "artifact") return `a déposé « ${l.text} »`;
-  if (l.kind === "decision") return `a décidé : ${l.text}`;
-  if (l.kind === "reply") return `a répondu : ${l.text}`;
-  if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
-  if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
-  if (l.kind === "type") return `a changé le type de la carte : ${l.text}`;
-  return `${l.label || l.kind} : ${l.text}`;   // a kind its card type declares, as it names it
-}
-
-const LINE_ICONS: Record<CardLine["kind"], string> = {
-  created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
-  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split",
-};
-/** A line's icon, by its kind. */
-export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";
-
-/** A line's hour, as the ledger writes it (UTC): « 14:02 ». */
-export const cardLineHour = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
-
-const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-/** A day of the ledger (UTC, `2026-11-07`) in words, from `now`: « Aujourd'hui », « Hier », « samedi 7 novembre ». */
-export function cardDayLabel(day: string, now: number): string {
-  const today = new Date(now).toISOString().slice(0, 10);
-  const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
-  if (day === today) return "Aujourd'hui";
-  if (day === yesterday) return "Hier";
-  const t = Date.parse(`${day}T12:00:00Z`);
-  return Number.isNaN(t) ? day : DAY.format(t);
-}
-
-/** A journal's lines (given oldest first) as they are read: by day, the newest day first, the newest line first in it. */
-export function cardJournalDays(lines: readonly CardLine[], now: number): { day: string; label: string; lines: CardLine[] }[] {
-  const days: { day: string; label: string; lines: CardLine[] }[] = [];
-  for (const l of [...lines].reverse()) {
-    const day = l.at.slice(0, 10);
-    const last = days[days.length - 1];
-    if (last && last.day === day) last.lines.push(l);
-    else days.push({ day, label: cardDayLabel(day, now), lines: [l] });
-  }
-  return days;
-}
 
 /** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
 export type CardsShown = "current" | "archived";
@@ -568,7 +492,7 @@ export const cardPhaseUnfolded = (p: CardPhase, last: boolean): boolean => last 
 export function cardRowText(r: CardRow): string {
   if (r.kind === "run") return `${r.session_name} · run ${r.run} ${CARD_RUN[r.status] ?? r.status}`;
   if (r.kind === "wait") return `Attente du Directeur : ${r.text}${r.open ? " (en cours)" : ""}`;
-  return `${r.actor_name} ${cardLineText(r)}`;
+  return `${r.actor_name} ${journalLineText(r)}`;
 }
 const CARD_RUN: Record<string, string> = { starting: "qui démarre", running: "en cours", done: "terminé", failed: "en échec", stopped: "arrêté", lost: "perdu" };
 
@@ -576,7 +500,7 @@ const CARD_RUN: Record<string, string> = { starting: "qui démarre", running: "e
 export function cardRowIcon(r: CardRow): string {
   if (r.kind === "run") return r.friction ? "i-lucide-circle-x" : "i-lucide-terminal";
   if (r.kind === "wait") return "i-lucide-hourglass";
-  return cardLineIcon(r);
+  return journalLineIcon(r);
 }
 
 /** The icon a card's board draws, from its name (Lucide's, as the view gives it: callers draw none for an empty name). */
@@ -677,6 +601,25 @@ export function cardRailCost(c: CardCost): { parts: { part: "orchestrator" | "de
   const parts = (["orchestrator", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
+}
+
+export type CardMeasureRow = Schemas["MeasureRow"];
+
+const QUALITY_LABELS = { lines: "Lignes", concentration: "Concentration", hotspots: "Points chauds", coverage: "Couverture", tests: "Tests", complexity: "Complexité", debts: "Dettes" } as const;
+const QUALITY_FIGURES: Record<string, string> = { source: "source", test: "test", ratio: "ratio" };
+
+/** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
+function cardQualityFigure(f: Schemas["MeasureFigure"]): string {
+  const [kind, change] = f.name.split("_");
+  if (change === "added" || change === "removed") return `${QUALITY_FIGURES[kind!] ?? kind} ${change === "added" ? "+" : "−"}${f.value}`;
+  return `${QUALITY_FIGURES[f.name] ?? f.name} ${String(f.value).replace(".", ",")}`;
+}
+
+/** The seven metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
+ * measure does not give is « absente », never 0. */
+export function cardQualityRows(rows: readonly CardMeasureRow[]): { metric: string; label: string; card: string; repo: string }[] {
+  const reading = (figures: CardMeasureRow["card"]) => (figures ? figures.map(cardQualityFigure).join(" · ") : "absente");
+  return rows.map((r) => ({ metric: r.metric, label: QUALITY_LABELS[r.metric], card: reading(r.card), repo: reading(r.repo) }));
 }
 
 /** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */

@@ -61,6 +61,7 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 @media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-files { max-height: 200px; overflow-y: auto; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
+.card-dash .journal { --sk-journal-top: calc(var(--sk-dock-compact) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h)); }   /* a day's header under the course and the tabs */
 .card-tabs { position: sticky; top: calc(var(--sk-dock-compact) + var(--sk-card-course-h)); z-index: 8; display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--sk-dock-compact) - var(--sk-card-course-h) - 16px); overflow-y: auto; }
 .card-tabs ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-tabs__label { margin: 0 0 6px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
@@ -217,32 +218,6 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-ticket__title small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-ticket__text { max-height: 40vh; overflow: auto; font-size: 13.5px; }
 .card-ticket__other { margin: 0; color: var(--sk-ink2); font-size: 13px; }
-
-/* CardJournal: by day, the newest first; a line per fact (its hour, its icon, who and what, the state the card was at), the Director's
-   lines tinted as a person's, a decision's note quoted. In a rail, the state goes under the line. */
-.card-journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
-.card-journal__day h3 { margin: 0; padding: 4px 0; color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
-.card-journal__day ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.card-line { display: grid; grid-template-columns: 42px 22px minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; padding: 7px 0; border-bottom: 1px solid var(--sk-line); }
-.card-line time { color: var(--sk-ink2); font: 500 12px/22px var(--sk-font-mono); }
-.card-line__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
-.card-line__icon > * { width: 13px; height: 13px; }
-.card-line[data-director] .card-line__icon { background: var(--sk-human-bg); color: var(--sk-human); }
-.card-line[data-green] .card-line__icon { background: color-mix(in oklab, var(--sk-ok) 22%, transparent); color: var(--sk-ok); }
-.card-line__what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.card-line__what p { margin: 0; line-height: 22px; overflow-wrap: anywhere; }
-.card-line__what small { color: var(--sk-ink2); font-size: 12px; }
-.card-line__card { color: var(--sk-ink2); font-size: 12px; text-decoration: none; }
-.card-line__card:hover { color: var(--sk-ink); text-decoration: underline; text-underline-offset: 3px; }
-.card-line__note { margin: 0; padding: 5px 10px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human-bg) 45%, transparent); color: var(--sk-ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
-.card-line__note::before { content: "« "; color: var(--sk-human); }
-.card-line__note::after { content: " »"; color: var(--sk-human); }
-.card-line__state { justify-self: end; margin-top: 2px; }
-@container (width < 420px) {
-  .card-line { grid-template-columns: 40px 22px minmax(0, 1fr); }
-  .card-line__state { grid-column: 3; justify-self: start; margin-top: 0; }
-}
-.card-journal__more { display: flex; justify-content: center; }
 
 /* CardRail: the sessions owned. */
 .card-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
