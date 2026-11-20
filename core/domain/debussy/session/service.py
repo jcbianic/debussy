@@ -692,7 +692,15 @@ class Sessions:
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
         return _Launching(
             run,
-            Launch(session=s.id, run=run.id, prompt=prompt, cwd=s.cwd, model=s.model, effort=s.effort, args=s.launch_args),
+            Launch(
+                session=s.id,
+                run=run.id,
+                prompt=prompt,
+                cwd=s.cwd,
+                model=s.model,
+                effort=s.effort,
+                args=s.launch_args if terms is None or terms.args is None else terms.args,
+            ),
             resume=bool(runs),
         )
 

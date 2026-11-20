@@ -28,7 +28,7 @@ Its interface is this package, and nothing else may be imported from outside the
     free_conversation("master", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads); is_conversation_of(name, "master", id)
                                   # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
-    assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have
+    assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their launch arguments (worked out again each time)
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
                                   # a relief relieved: a new assignment born, told the text and what waited; the former one archived
 
