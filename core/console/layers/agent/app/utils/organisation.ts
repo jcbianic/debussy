@@ -14,7 +14,7 @@ export const ORGANISATION_VIEWS: { id: OrganisationView; label: string; hint: st
 ];
 type OrganisationQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: OrganisationQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
-/** The views that went (ADR 0070, D4), and the one each leads to: an address or a kept view still names them. */
+/** The views that went (ADR 0071, D4), and the one each leads to: an address or a kept view still names them. */
 const FORMER: Record<string, OrganisationView> = { tree: "departments", constellation: "posts" };
 const known = (v: string) => ORGANISATION_VIEWS.find((x) => x.id === v)?.id ?? FORMER[v];
 

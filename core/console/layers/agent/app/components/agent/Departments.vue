@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The departments (ADR 0070, D3, D4): a column per department, its name and its number of agents, a row per agent (its badge, its
+// The departments (ADR 0071, D3, D4): a column per department, its name and its number of agents, a row per agent (its badge, its
 // assignments, its cost) in the order the brick gives; the agents without a department last. No preview: the badge leads to the agent.
 import type { AgentView } from "../../utils/assignments";
 import type { AgentDepartment } from "../../utils/organisation";
