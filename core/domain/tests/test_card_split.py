@@ -18,7 +18,7 @@ name = "Découpage"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types]]
 id = "spike"
@@ -89,14 +89,14 @@ def test_the_journal_says_the_split_on_the_mother_and_the_birth_on_each_sub_card
         assert (created.kind, created.text) == ("created", "née du découpage de la carte 1")
 
 
-def test_the_sub_cards_orchestrators_start_in_order_and_the_mother_s_is_told(cut):
+def test_the_sub_cards_handlers_start_in_order_and_the_mother_s_is_told(cut):
     cut.cards.split("1", pieces("A", "B", "C"))
-    assert [bool(cut.cards.get(str(n)).orchestrator) for n in (2, 3, 4)] == [True, True, True]
+    assert [bool(cut.cards.get(str(n)).handler) for n in (2, 3, 4)] == [True, True, True]
     assert any("découpée" in b and "2" in b and "4" in b for b in bodies(cut, "card-1"))
 
 
-def test_the_mother_s_own_orchestrator_is_not_told_of_what_it_did_itself(cut):
-    mine = Caller("session", cut.cards.get("1").orchestrator.id)
+def test_the_mother_s_own_handler_is_not_told_of_what_it_did_itself(cut):
+    mine = Caller("session", cut.cards.get("1").handler.id)
     before = len(bodies(cut, "card-1"))
     cut.cards.split("1", pieces("A", "B"), mine)
     assert len(bodies(cut, "card-1")) == before
@@ -161,18 +161,18 @@ def test_a_card_on_no_board_is_not_cut(world):
     assert (e.kind, e.code) == (Kind.REFUSED, "NO_BOARD")
 
 
-def test_the_orchestrator_of_another_card_is_refused(cut):
+def test_the_handler_of_another_card_is_refused(cut):
     cut.cards.create(NewCard(title="Autre", board="cut"))
-    other = Caller("session", cut.cards.get("2").orchestrator.id)
+    other = Caller("session", cut.cards.get("2").handler.id)
     e = refusal(lambda: cut.cards.split("1", pieces("A", "B"), other))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
     assert cut.cards.list().total == 2
 
 
-def test_a_master_or_a_session_of_no_card_or_the_engine_is_refused(cut):
-    master = cut.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:cut", cwd="/w")))
+def test_a_steward_or_a_session_of_no_card_or_the_engine_is_refused(cut):
+    steward = cut.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:cut", cwd="/w")))
     free = cut.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
-    for caller in (Caller("session", master.session), Caller("session", free.session), engine("sweep")):
+    for caller in (Caller("session", steward.session), Caller("session", free.session), engine("sweep")):
         e = refusal(lambda caller=caller: cut.cards.split("1", pieces("A", "B"), caller))
         assert e.kind == Kind.REFUSED and e.code in ("NOT_YOURS", "DIRECTOR_ONLY")
     assert cut.cards.list().total == 1
@@ -487,7 +487,7 @@ def woke(w, card="card-1"):
     return [b for b in bodies(w, card) if "terminées" in b and "sous-cartes" in b]
 
 
-def test_the_orchestrator_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(cut):
+def test_the_handler_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(cut):
     cut.cards.split("1", pieces("A", "B", "C"))
     cut.cards.set_state("2", "done")
     cut.cards.set_state("3", "closed")

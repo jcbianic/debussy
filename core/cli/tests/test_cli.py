@@ -767,6 +767,28 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     )
 
 
+def test_instance_show_says_the_former_forms_of_its_priority_and_its_steward(monkeypatch, tmp_path, cli):
+    head = '[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n{steward}\n'
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    (tmp_path / "debussy.toml").write_text(
+        head.format(steward='steward = "debussy"') + '[priority]\nposts = ["board-steward", "handler"]\n'
+    )
+    assert "to migrate" not in cli("instance", "show").output
+    assert json.loads(cli("instance", "show", "--json").output)["instance"]["former"] == []
+    (tmp_path / "debussy.toml").write_text(
+        head.format(steward='master = "debussy"') + '[priority]\nfunctions = ["board-master", "orchestrator"]\n'
+    )
+    shown = cli("instance", "show").output
+    assert "to migrate: instance.master is now `steward`" in shown and "to migrate: priority.functions is now `posts`" in shown
+    assert "to migrate: priority.functions[0] is now `board-steward`" in shown and "priority.functions[1] is now `handler`" in shown
+    assert [f["place"] for f in json.loads(cli("instance", "show", "--json").output)["instance"]["former"]] == [
+        "instance.master",
+        "priority.functions",
+        "priority.functions[0]",
+        "priority.functions[1]",
+    ]
+
+
 def test_instance_show_says_why_a_declared_extension_is_not_loaded(monkeypatch, tmp_path, cli):
     (tmp_path / "debussy.toml").write_text(
         '[extensions.echo]\n[extensions.quiet]\nenabled = false\n[instance]\nid = "acme"\nname = "A"\nversion = "0.1.0"\n'
@@ -1169,7 +1191,7 @@ def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switch
     assert (going.state, going.kind, going.asked_at, going.done_at) == ("going", "update", "now", None)
 
 
-def test_once_up_after_an_update_the_master_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
+def test_once_up_after_an_update_the_steward_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
     cycle.ask("update")

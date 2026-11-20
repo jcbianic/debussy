@@ -140,7 +140,7 @@ def test_an_agent_kept_reads_back_whole():
 
 
 def test_an_agent_kept_by_an_earlier_version_reads_with_defaults_and_drops_the_keys_since_removed():
-    old = json.dumps({"id": "lead", "model": "opus", "function": "orchestrator", "template": "lead", "persona": {"name": "Ravel"}})
+    old = json.dumps({"id": "lead", "model": "opus", "function": "chief", "template": "lead", "persona": {"name": "Ravel"}})
     assert Agent.from_kept(old) == Agent("lead", model="opus", persona=Persona(name="Ravel"))
 
 

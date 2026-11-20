@@ -1,5 +1,5 @@
 """The recruits of a board (card 75, card 42): its team, the agents that hold its posts, each once, with every post it holds, the Board
-Master first, then the agents its `[board] recruits` lists that hold no post, with their department. Read from its active definition
+Steward first, then the agents its `[board] recruits` lists that hold no post, with their department. Read from its active definition
 and from the agents' files, through `Boards.recruits`."""
 
 import difflib
@@ -13,11 +13,11 @@ from debussy.kernel.errors import DomainError, Kind
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 
 STAFFED = (
-    TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "ravel"\n')
-    .replace('id = "todo"\n', 'id = "todo"\nmaster = "satie"\n')
-    .replace('id = "done"\n', 'id = "done"\nmaster = "satie"\n')
-    + '[[types]]\nid = "carte"\norchestrator = "lucie"\n'
-    + '[watch]\nmaster = "faure"\nstalled = "30m"\n'
+    TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = "ravel"\n')
+    .replace('id = "todo"\n', 'id = "todo"\nsteward = "satie"\n')
+    .replace('id = "done"\n', 'id = "done"\nsteward = "satie"\n')
+    + '[[types]]\nid = "carte"\nhandler = "lucie"\n'
+    + '[watch]\nsteward = "faure"\nstalled = "30m"\n'
 )
 
 
@@ -28,30 +28,30 @@ def agents(world, **declared):
         (folder / f"{id}.toml").write_text(text)
 
 
-def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_the_master_is_the_head(world):
+def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_the_steward_is_the_head(world):
     agents(world, ravel='[persona]\nname = "Ravel"\n', satie='[persona]\nname = "Satie"\n')
     world.define("b", STAFFED)
     recruits = world.boards.recruits("b")
     assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure"]  # the posts' order; the head first
     assert [r.agent_name for r in recruits][:2] == ["Ravel", "Satie"]
-    assert recruits[0].posts == ["Board Master"] and len(recruits[1].posts) == 2  # Satie: the stage master of two states
-    assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]  # the task master is a recruit too
+    assert recruits[0].posts == ["Board Steward"] and len(recruits[1].posts) == 2  # Satie: the stage steward of two states
+    assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]  # the task steward is a recruit too
 
 
-def test_a_board_naming_no_agent_has_the_core_master_as_its_only_recruit(world):
+def test_a_board_naming_no_agent_has_the_core_steward_as_its_only_recruit(world):
     world.define("b", TWO)
-    assert [(r.agent, r.posts) for r in world.boards.recruits("b")] == [("board-master", ["Board Master"])]
+    assert [(r.agent, r.posts) for r in world.boards.recruits("b")] == [("board-steward", ["Board Steward"])]
 
 
-def test_a_board_without_master_nor_agent_has_no_recruit(world):
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = false\n'))
+def test_a_board_without_steward_nor_agent_has_no_recruit(world):
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = false\n'))
     assert world.boards.recruits("b") == []
 
 
-def test_the_master_that_wrote_a_board_s_file_is_its_head_on_duty(world):
+def test_the_steward_that_wrote_a_board_s_file_is_its_head_on_duty(world):
     world.boards.create(NewBoard(id="b", name="Deux", brief="x"))
     world.define("b", TWO)
-    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits("b")] == [("board-master", ["Board Master"], True)]
+    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits("b")] == [("board-steward", ["Board Steward"], True)]
 
 
 def test_a_recruit_is_on_duty_when_a_relief_of_its_post_lives(world):
@@ -105,11 +105,11 @@ def test_the_team_is_the_holders_then_the_listed_recruits_in_the_list_s_order_ea
 def test_a_listed_recruit_with_no_file_still_reads_by_its_id_and_a_board_with_an_empty_list_has_only_its_holders(world):
     world.define("b", with_recruits(TWO, ["ghost"]).replace("ghost", "ghost"))
     assert [(r.agent, r.agent_name, r.posts) for r in world.boards.recruits("b")] == [
-        ("board-master", "board-master", ["Board Master"]),
+        ("board-steward", "board-steward", ["Board Steward"]),
         ("ghost", "ghost", []),
     ]
     world.define("b", with_recruits(TWO, []))
-    assert [r.agent for r in world.boards.recruits("b")] == ["board-master"]
+    assert [r.agent for r in world.boards.recruits("b")] == ["board-steward"]
 
 
 def test_a_recruit_listed_but_not_holding_is_on_duty_never_and_counts_no_relief(world):
@@ -117,7 +117,7 @@ def test_a_recruit_listed_but_not_holding_is_on_duty_never_and_counts_no_relief(
     world.define("b", with_recruits(TWO, ["cage"]))
     world.boards.tell("b", "Bonjour.")
     by = {r.agent: r for r in world.boards.recruits("b")}
-    assert (by["cage"].on_duty, by["cage"].assignments) == (False, 0) and by["board-master"].on_duty
+    assert (by["cage"].on_duty, by["cage"].assignments) == (False, 0) and by["board-steward"].on_duty
 
 
 def test_the_definition_tells_a_missing_list_from_an_empty_one_and_refuses_a_twice_listed_or_unknown_agent():
@@ -133,7 +133,7 @@ def test_the_definition_tells_a_missing_list_from_an_empty_one_and_refuses_a_twi
             grammar.parse(text)
         assert e.value.kind is Kind.INVALID and why in e.value.why
     with pytest.raises(DomainError) as e:
-        grammar.parse(with_recruits(TWO, ["a", "ghost"]), ["a", "board-master"])
+        grammar.parse(with_recruits(TWO, ["a", "ghost"]), ["a", "board-steward"])
     assert e.value.kind is Kind.INVALID and "board.recruits" in e.value.why and "ghost" in e.value.why
 
 
@@ -158,10 +158,10 @@ def file_of(world, id="b"):
 
 def test_the_recruitable_are_the_declared_agents_with_no_post_of_the_board_each_with_every_post_it_could_enter(world):
     roster(world, "debussy", "satie", "faure")
-    world.define("b", TWO + '[watch]\nmaster = "gardien"\nstalled = "30m"\n')
+    world.define("b", TWO + '[watch]\nsteward = "gardien"\nstalled = "30m"\n')
     got = {r.agent: r for r in world.boards.recruitable("b")}
     assert set(got) == {"debussy", "satie", "faure"}  # an agent holds no kind of post: any may enter any post
-    assert got["debussy"].posts == ["Board Master", "Task Master"] and got["debussy"].agent_name == "Debussy"
+    assert got["debussy"].posts == ["Board Steward", "Task Steward"] and got["debussy"].agent_name == "Debussy"
 
 
 def test_a_held_agent_is_not_recruitable_and_an_unreadable_board_has_none(world):
@@ -177,39 +177,39 @@ def test_a_held_agent_is_not_recruitable_and_an_unreadable_board_has_none(world)
 
 def test_recruiting_into_the_one_post_of_a_board_makes_a_list_and_keeps_the_rest_of_the_file(world):
     roster(world, "chopin")
-    text = TWO + '# la veille\n[watch]\nmaster = "faure"  # eux\nstalled = "30m"\n'
+    text = TWO + '# la veille\n[watch]\nsteward = "faure"  # eux\nstalled = "30m"\n'
     world.define("b", text)
-    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Master"))
-    assert file_of(world) == text.replace('master = "faure"  # eux', 'master = ["faure", "chopin"]  # eux')
+    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Steward"))
+    assert file_of(world) == text.replace('steward = "faure"  # eux', 'steward = ["faure", "chopin"]  # eux')
     assert [r.agent for r in world.boards.recruits("b")][-2:] == ["faure", "chopin"]
     assert "chopin" not in [r.agent for r in world.boards.recruitable("b")]
 
 
-def test_the_default_board_master_post_is_written_out_when_a_second_agent_joins_it(world):
+def test_the_default_board_steward_post_is_written_out_when_a_second_agent_joins_it(world):
     roster(world, "debussy")
     world.define("b", TWO)
     world.boards.recruit("b", NewRecruit(agent="debussy"))  # the board's only post: no need to name it
-    assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = ["board-master", "debussy"]\n')
+    assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = ["board-steward", "debussy"]\n')
 
 
 def test_a_post_of_weights_gives_the_agent_one_and_a_long_form_keeps_its_threshold_and_its_brief(world):
     roster(world, "chopin", "cage")
-    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { agents = { ravel = 2 }, threshold = 60, brief = "Veille." }\n') + (
-        '[watch]\nmaster = { faure = 3 }\nstalled = "30m"\n'
+    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = { ravel = 2 }, threshold = 60, brief = "Veille." }\n') + (
+        '[watch]\nsteward = { faure = 3 }\nstalled = "30m"\n'
     )
     world.define("b", text)
-    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Master"))
-    world.boards.recruit("b", NewRecruit(agent="cage", post="Board Master"))
-    assert "master = { faure = 3, chopin = 1 }\n" in file_of(world)
-    assert 'master = { agents = { ravel = 2, cage = 1 }, threshold = 60, brief = "Veille." }\n' in file_of(world)
+    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Steward"))
+    world.boards.recruit("b", NewRecruit(agent="cage", post="Board Steward"))
+    assert "steward = { faure = 3, chopin = 1 }\n" in file_of(world)
+    assert 'steward = { agents = { ravel = 2, cage = 1 }, threshold = 60, brief = "Veille." }\n' in file_of(world)
 
 
 def test_a_post_written_on_several_lines_is_replaced_whole(world):
     roster(world, "chopin")
-    text = TWO + '[watch]\nmaster = [\n  "faure",\n  "ravel",\n]\nstalled = "30m"\n'
+    text = TWO + '[watch]\nsteward = [\n  "faure",\n  "ravel",\n]\nstalled = "30m"\n'
     world.define("b", text)
-    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Master"))
-    assert file_of(world) == text.replace('master = [\n  "faure",\n  "ravel",\n]', 'master = ["faure", "ravel", "chopin"]')
+    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Steward"))
+    assert file_of(world) == text.replace('steward = [\n  "faure",\n  "ravel",\n]', 'steward = ["faure", "ravel", "chopin"]')
 
 
 def test_when_a_board_has_several_posts_the_agent_is_told_which_and_goes_to_the_one_named(world):
@@ -219,7 +219,7 @@ def test_when_a_board_has_several_posts_the_agent_is_told_which_and_goes_to_the_
         world.boards.recruit("b", NewRecruit(agent="vivaldi"))
     assert e.value.kind is Kind.INVALID and "plusieurs postes" in e.value.why
     posts = world.boards.recruitable("b")[0].posts
-    assert len(posts) == 5  # the master, two stage masters, a type, the watch: the file's order
+    assert len(posts) == 5  # the steward, two stage stewards, a type, the watch: the file's order
     before = file_of(world)
     world.boards.recruit("b", NewRecruit(agent="vivaldi", post=posts[1]))
     after = file_of(world)
@@ -246,10 +246,10 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.mark.parametrize("fixture", ["board_with_briefs_long.toml", "board_with_briefs_short.toml"])
-@pytest.mark.parametrize("which", ["master", "orchestrator"])
+@pytest.mark.parametrize("which", ["steward", "handler"])
 def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(fixture, which):
     def post_of(d):
-        post = d.master if which == "master" else d.cards.types[0].orchestrator
+        post = d.steward if which == "steward" else d.cards.types[0].handler
         assert post is not None
         return post
 
@@ -278,6 +278,6 @@ def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(f
 def test_a_long_form_keeps_its_brief_whatever_the_order_of_its_keys_and_the_form_of_its_agents(said, grown):
     brief = 'brief = """\nagents = "z" # [{ }]\n  texte\n"""'
     for table in (f"{{ agents = {said}, {brief} }}", f"{{ {brief}, agents = {said} }}"):
-        text = f'[board]\nname = "N"\nmaster = {table}\n[[states]]\nid = "todo"\n'
+        text = f'[board]\nname = "N"\nsteward = {table}\n[[states]]\nid = "todo"\n'
         after = grammar.recruit(text, grammar.parse(text), 0, "chopin")
         assert after == text.replace(f"agents = {said}", f"agents = {grown}")

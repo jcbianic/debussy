@@ -321,3 +321,34 @@ def test_each_node_says_what_it_cost_alone_and_with_everything_below_it(world):
     own = {s.name: (s.cost_usd, s.tree_cost_usd) for s in t.sessions}
     assert own == {"lead": (1.0, 3.75), "a": (0.25, 0.75), "leaf": (0.5, 0.5), "b": (2.0, 2.0)}
     assert t.sessions[0].tree_cost_usd == t.counts.cost_usd  # the root's subtree is the whole tree
+
+
+def test_a_root_drawn_under_another_session_joins_its_tree_with_a_link_and_its_cost(world):
+    boss = say(world, "boss", "go", cwd="/w")
+    guest = say(world, "guest", "brief", session_of(boss), cwd="/w", owner="ticket:12")  # owned by something of another brick
+    say(world, "boss", "ton rapport ?", session_of(guest))  # the guest answers up, as a sender
+    world.agent.finish(guest.run, result="rapport", cost=0.5)
+    world.agent.finish(boss.run, cost=1.0)
+    world.sessions.sweep()
+    t = world.sessions.tree("boss", under={guest.session: boss.session})
+    assert [(s.name, s.depth) for s in t.sessions] == [("boss", 0), ("guest", 1)]
+    assert t.sessions[1].owner == "ticket:12"  # the true owner is kept
+    assert [(k.owner, k.session) for k in t.links] == [(boss.session, guest.session)] and t.sessions[1].link == 0
+    assert t.links[0].results == 1 and t.links[0].down == 1
+    assert t.sessions[0].tree_cost_usd == 1.5 == t.counts.cost_usd
+
+
+def test_a_root_not_owned_by_a_session_is_found_below_its_parent_only_when_asked(world):
+    boss = say(world, "boss", "go", cwd="/w")
+    guest = say(world, "guest", "brief", cwd="/w", owner="ticket:12")
+    assert [s.name for s in world.sessions.tree("boss").sessions] == ["boss"]
+    t = world.sessions.tree("boss", under={guest.session: boss.session})
+    assert [(s.name, s.depth, s.link) for s in t.sessions] == [("boss", 0, None), ("guest", 1, 0)]
+
+
+def test_a_graft_whose_parent_is_outside_the_tree_is_ignored(world):
+    say(world, "boss", "go", cwd="/w")
+    guest = say(world, "guest", "brief", cwd="/w", owner="ticket:12")
+    other = say(world, "other", "x", cwd="/w", owner="ticket:13")
+    t = world.sessions.tree("boss", under={guest.session: other.session})
+    assert [s.name for s in t.sessions] == ["boss"] and t.links == []

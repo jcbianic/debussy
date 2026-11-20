@@ -265,7 +265,7 @@ class World:
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
-        self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
+        self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
@@ -340,7 +340,8 @@ class World:
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.clock = clock
-        self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
+        bare = Settings(home=None, runtime=self.folder.parent / "runtime")  # Debussy runs bare: no instance; its Data in the test's folder
+        self.instance = self.keeper(bare)
         self.ledger = ledger
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
@@ -352,9 +353,9 @@ class World:
             host=self.host,
             queue=self.queue,
             instance=self.instance,
-            runtime=self.runtime_for(Settings(home=None, runtime=Path("/nonexistent/runtime"))),
+            runtime=self.runtime_for(bare),
             account=self.accounts,
-            settings=Settings(home=None, runtime=Path("/nonexistent/runtime")),
+            settings=bare,
             extensions=Extensions(),
         )
 
@@ -466,7 +467,7 @@ class World:
         return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
-        """The board `id` defined by `text`, as its Board Master would: its file written in the instance's folder, then the pass."""
+        """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
         self.declare_agents(text)
