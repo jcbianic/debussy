@@ -145,7 +145,7 @@ def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignm
 
 def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\nconversation = true\n')
+    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\n')
     r = client.post("/agents/air/conversations", json={"text": "Crée un agent"})
     assert (r.status_code, r.json()["name"]) == (201, "talk-air")
     assert client.post("/agents/air/conversations", json={"text": "bis", "new": True}).json()["name"] == "talk-air.2"
@@ -222,7 +222,7 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
 def test_an_agents_documents_are_listed_read_edited_by_the_director_and_asked_about(world, client):
     repository = world.folder.parent
     (repository / "agents").mkdir(exist_ok=True)
-    (repository / "agents" / "architect.toml").write_text('conversation = true\nowns = ["instance:notes/"]\n')
+    (repository / "agents" / "architect.toml").write_text('owns = ["instance:notes/"]\n')
     (repository / "notes").mkdir()
     (repository / "notes" / "a.md").write_text("Un arbitrage\n")
     listing = client.get("/agents/architect/documents").json()
