@@ -8,8 +8,14 @@
  * command when its address does not make a good one (`go.instance.master`, for a path with a fragment): read as a `Destination`'s (app/utils/keys.ts). */
 export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; tint?: string; hint?: string; badge?: number; badgeLabel?: string; badgeTone?: "warn"; tag?: string; match: string; pipeline?: PipelineSegment[]; keys?: readonly string[]; command?: string; paused?: boolean; heading?: string; divider?: boolean }
 
-/** A group of entries under a header: what the sidebar draws (Boards, Opération). */
-export interface NavSection { id: string; label: string; items: NavItem[] }
+/** A group of entries, under a header when it has a label: what the sidebar draws (Boards, Opération; the Accueil's has none, its
+ * header would only repeat its one entry). */
+export interface NavSection { id: string; label?: string; items: NavItem[] }
+
+/** The home's entry, alone in the first section of the sidebar. The home is the shell's page (app/pages/index.vue), no brick's: its entry
+ * lives here, with the shell's navigation. Its command is named, `goId("/")` being `go`, the prefix of every « Aller à » command (a
+ * `go = "g h"` key of the instance's `[shortcuts]` could not live beside a `[shortcuts.go]` table, ADR 0031 D5): `go.home`. */
+export const HOME_NAV: NavItem = { id: "home", to: "/", match: "/", label: "Accueil", icon: "i-lucide-house", command: "go.home", keys: ["g h"] };
 
 /** Every entry of the sections as one list, in the sidebar's order: what the keymap and the palette go through. */
 export const navItems = (sections: readonly NavSection[]): NavItem[] => sections.flatMap((s) => s.items);
@@ -46,9 +52,10 @@ export function shapeCrumbs(crumbs: readonly Crumb[]): Crumb[] {
   return [{ label: "Accueil", to: "/", home: true }, ...crumbs.map(cap)];
 }
 
-/** The entry is the current page on its path and below it (at a segment's boundary), not on a mere prefix. */
+/** The entry is the current page on its path and below it (at a segment's boundary), not on a mere prefix. The root is the exception,
+ * and the rule's, not an entry's option: every path is below it, so it is current on itself alone (the home, not every page). */
 export function isCurrent(item: Pick<NavItem, "match">, path: string): boolean {
-  return path === item.match || path.startsWith(item.match.endsWith("/") ? item.match : `${item.match}/`);
+  return path === item.match || (item.match !== "/" && path.startsWith(`${item.match}/`));
 }
 
 /** Where « up » leads from a page: its nearest crumb above it that is a link; null: the page has none (a board, the sessions). */
