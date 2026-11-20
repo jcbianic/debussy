@@ -25,7 +25,7 @@ defineEmits<{ save: []; reset: [] }>();
     <p class="board-definition__file"><code>{{ file.path }}</code> — {{ boardFileText(file) }}</p>
     <BaseNotice v-if="file.problem && file.status !== 'same'" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
     <form class="form-stack form-stack--start" @submit.prevent="$emit('save')">
-      <UTextarea v-model="draft" data-no-dictate class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
+      <UTextarea v-model="draft" data-no-extension class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-save-error">{{ failure }}</BaseNotice>
       <div class="board-definition__actions">
         <UButton type="submit" label="Enregistrer" icon="i-lucide-save" :loading="busy" :disabled="!dirty" data-test="board-save" />
@@ -61,8 +61,8 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
-[watch]                       master = "…", stalled = "30m" (1m à 7d), pool = 5 (1 à 20)   (les task masters : prévenus d'une carte dont l'orchestrateur
-                              s'est arrêté sans un mot, depuis plus de stalled ; chacun garde pool cartes au plus ; master : le poste de Task Master)
+[watch]                       master = "…", stalled = "30m" (1m à 7d), silent = "45m" (facultatif), pool = 5 (1 à 20)   (les task masters : prévenus d'une carte dont l'orchestrateur
+                              s'est arrêté sans un mot, depuis plus de stalled, ou qui travaille sans écrire au journal depuis plus de silent ; chacun garde pool cartes au plus ; master : le poste de Task Master)
 [[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
 [routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
 [[presets]]                   id, label, capacity   (un réglage nommé du rythme du board, appliqué d'un coup)

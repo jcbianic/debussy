@@ -35,12 +35,15 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
 
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
+  const splits = computed(() => cards.data.value?.splits ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
   /** The cards not at an end of the board, whatever is searched: the badge by its title. */
   const openCards = computed(() => cards.data.value?.open ?? 0);
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
+  const toDecide = computed(() => boardToDecide(cards.data.value));
+  const longest = computed(() => boardLongestAwaiting(cards.data.value));
   const waiting = computed<BoardWaiting[]>(() => waited.data.value?.cards ?? []);
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
@@ -109,7 +112,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

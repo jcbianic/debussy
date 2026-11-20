@@ -3,9 +3,11 @@ its board's `[watch] stalled`. Never kept, no state's name. Through the interfac
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Write
 from debussy.cycle import Facts
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.queue import SetQueueCeilings
 from debussy.session import Start, Tell
 
 WATCHED = """
@@ -146,6 +148,16 @@ def test_a_card_whose_orchestrator_waits_for_a_place_is_never_stalled(watched):
     assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
 
 
+def test_a_card_whose_resting_orchestrator_has_a_message_waiting_a_place_is_never_stalled(watched):
+    c = new(watched)
+    end_run(watched)
+    for name in "abcd":  # the capacity is full
+        watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    watched.cards.tell(c, "reprends")
+    tick(watched, 5)  # well beyond the minute the board allows
+    assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
+
+
 def test_a_board_without_a_watch_has_no_stalled_card(watched):
     watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\n', ""))
     c = new(watched, "libre")
@@ -181,3 +193,103 @@ def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
     watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\norchestrator = "card-orchestrator"\n')
     cards = watched.boards.cycles("deux").cards
     assert (cards.kinds(Facts(type="idea")), cards.kinds(Facts(type="plain"))) == (("note",), ())
+
+
+# ---- what explains a stop without a word: a run, a delegation, a message waiting for a place, a job (ADR 0046, D2)
+
+
+def delegate(w, c, name="relecture"):
+    """The card's orchestrator delegates to a session of its assignment: owned by the assignment, in no session's tree."""
+    key = w.assignments.owned(f"card:{c}").assignments[0].key
+    w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="reviewer", owner=key)))
+
+
+def submit(w, owner):
+    """A job of `owner` (a session's id) that waits or runs (the fake executor keeps it)."""
+    w.executor.stay = True
+    return w.queue.submit(["sleep", "9"], "/w", Caller("session", owner))
+
+
+def at_rest_for_a_minute(w, c, **kw):
+    end_run(w, **kw)
+    tick(w, 1)
+    return c
+
+
+def test_a_failed_orchestrator_whose_delegation_runs_is_not_stalled(watched):
+    c = new(watched)
+    end_run(watched, rc=1, error=True)
+    delegate(watched, c)
+    tick(watched, 1)
+    assert stalled(watched, c) is False
+    watched.agent.finish(watched.sessions.get("relecture").runs[-1].id)
+    watched.sessions.sweep()
+    tick(watched, 1)
+    assert watched.cards.get(c).activity.word == "failed" and stalled(watched, c)  # the delegation ended: nothing explains it
+
+
+def test_a_lost_orchestrator_whose_delegation_waits_for_a_place_is_not_stalled(watched):
+    c = new(watched)
+    watched.agent.vanish(watched.sessions.get("card-1").runs[-1].id)
+    watched.sessions.sweep()
+    for name in "abcd":  # the capacity is full
+        watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    delegate(watched, c)
+    tick(watched, 1)
+    assert stalled(watched, c) is False
+
+
+def test_a_done_orchestrator_with_a_message_waiting_for_a_place_is_queued_not_stalled(watched):
+    c = new(watched)
+    end_run(watched)
+    for name in "abcd":  # the capacity is full
+        watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    assert watched.cards.relaunch(c).outcome == "held"
+    tick(watched, 1)
+    assert watched.cards.get(c).activity.word == "queued" and stalled(watched, c) is False
+
+
+def test_a_detached_job_of_one_of_the_card_s_sessions_keeps_it_from_being_stalled(watched):
+    c = new(watched)
+    submit(watched, "id-0001")  # the orchestrator's: it ends its run, the job goes on
+    at_rest_for_a_minute(watched, c)
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
+
+
+def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
+    c = new(watched)
+    end_run(watched)
+    delegate(watched, c)
+    watched.agent.finish(watched.sessions.get("relecture").runs[-1].id)
+    watched.sessions.sweep()
+    submit(watched, watched.sessions.get("relecture").session.id)
+    tick(watched, 1)
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
+
+
+def test_a_test_run_waiting_in_line_counts_as_well(watched):
+    c = new(watched)
+    watched.queue.set_ceilings(SetQueueCeilings(cap=1), DIRECTOR)  # one place: the first job takes it, the next one waits
+    submit(watched, "director")
+    job = submit(watched, "id-0001")
+    assert job.state == "queued"
+    at_rest_for_a_minute(watched, c)
+    assert stalled(watched, c) is False
+
+
+def test_a_job_that_ended_no_longer_counts_and_the_card_is_stalled_again(watched):
+    c = new(watched)
+    job = submit(watched, "id-0001")
+    at_rest_for_a_minute(watched, c)
+    assert stalled(watched, c) is False
+    watched.executor.finish(job.id, 0)
+    watched.queue.sweep()
+    assert stalled(watched, c)
+
+
+def test_another_card_s_job_explains_nothing(watched):
+    c, other = new(watched), new(watched)
+    submit(watched, "id-0002")  # the second card's orchestrator
+    end_run(watched, name="card-1")
+    tick(watched, 1)
+    assert stalled(watched, c) and stalled(watched, other) is False
