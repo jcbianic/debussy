@@ -66,6 +66,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   masters: (id: string) => gateway<BoardMasters>(`${at(id)}/masters`),
   /** A message said to a session, by its id (the Session brick's route): a master's session, whose panel is open. */
   say: (session: string, text: string) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text } }),
+  /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */
+  switchMaster: (id: string, post: string, on: boolean) => gateway<BoardMasters>(`${at(id)}/masters/${encodeURIComponent(post)}`, { method: "PUT", body: { on } }),
   /** A routine's card opened now, whatever holds it back. */
   runRoutine: (id: string, routine: string) => gateway<Schemas["CardView"]>(`${at(id)}/routines/${encodeURIComponent(routine)}/run`, { method: "POST" }),
   /** A routine switched on or off on this machine: off, the pass opens none of its cards. */

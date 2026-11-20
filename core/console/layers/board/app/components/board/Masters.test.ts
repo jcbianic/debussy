@@ -95,3 +95,9 @@ test("the Master's pill asks for its panel", async () => {
   (find("[data-test=board-master-pill]") as HTMLElement).click();
   assert.equal(emitted.master!.length, 1);
 });
+
+test("a task master switched off keeps its chip, struck, and says since when", async () => {
+  const { find } = await mount(Masters, props({ masters: [entry("watch", { status: "off", off_since: "2026-11-19T09:05:00Z" } as Partial<BoardMasterState>)] }));
+  assert.equal(find("[data-test=board-masters-task]")!.getAttribute("data-status"), "off");
+  assert.match(text(find, "[data-test=board-masters-task]"), /suspendu depuis 09:05/);
+});

@@ -156,7 +156,7 @@ def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cl
     world.boards.tell("b", "Et ensuite ?")  # queued while it runs
     world.agent.usage(first.run, used=160_000, window=200_000)
     world.agent.finish(first.run, result="Deux cartes attendent.")
-    world.sessions.sweep(renew=world.debussy.renewal)
+    world.sessions.sweep()
     assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved master-b"
     out = cli("board", "show", "--id", "b").output
     assert "handover master-b : Deux cartes attendent." in out
@@ -620,3 +620,23 @@ def test_the_masters_of_a_board_say_their_agents_and_their_cards(world, cli):
     out = cli("board", "masters", "--id", "b").output.splitlines()
     assert out[0].endswith(": running") and out[1].startswith("  agents: task-b-1 (session id-")
     assert f"  card {card} « Une » stalled since 2026-11-10T10:00:00Z, told, kept by task-b-1" in out
+
+
+def test_a_master_is_switched_off_and_on_and_the_file_stays_the_same(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nmaster = "lander"\n',
+    )
+    r = cli("board", "master", "off", "--id", "b", "--post", "watch")
+    assert r.exit_code == 0 and r.output.splitlines()[0].startswith(
+        "watch: task master, post gardien (100%), stalled 15m, pool 5: off since "
+    )
+    assert cli("board", "master", "off", "--id", "b", "--post", "stage:landing", "--json").exit_code == 0
+    assert [m["status"] for m in json.loads(cli("board", "masters", "--id", "b", "--json").output)["masters"]] == ["off", "off"]
+    assert cli("board", "file", "--id", "b").output.strip().endswith(": same")
+    on = json.loads(cli("board", "master", "on", "--id", "b", "--post", "watch", "--json").output)
+    assert [m["status"] for m in on["masters"]] == ["unborn", "off"]
+    assert cli("board", "master", "on", "--id", "b", "--post", "stage:nowhere").exit_code == 1
+    assert cli("board", "master", "on", "--id", "b").exit_code == 2  # --post is asked for

@@ -74,3 +74,10 @@ test("in the board's columns, every state carries a mark, the folded and the fin
   assert.equal(findAll("[data-test=board-stage-none]").length, ids.length);
   assert.equal(findAll("[data-test=board-stage-mark]").length, 0);
 });
+
+test("a stage master switched off keeps its mark, struck, and says since when", async () => {
+  const { find } = await mount(StageMark, { state: STATE, master: stage({ status: "off", off_since: "2026-11-19T09:05:00Z" } as Partial<BoardMasterState>) });
+  const mark = find("[data-test=board-stage-mark]")!;
+  assert.equal(mark.getAttribute("data-status"), "off");
+  assert.match(mark.getAttribute("title")!, /suspendu depuis 09:05/);
+});

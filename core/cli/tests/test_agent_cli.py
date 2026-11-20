@@ -378,3 +378,17 @@ def test_tell_is_refused_inside_a_session(world, cli, monkeypatch, tmp_path):
     monkeypatch.setenv("DEBUSSY_SESSION_ID", lead)
     r = run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "x"])
     assert r.exit_code == 3 and "seul le Directeur" in r.output
+
+
+def test_session_tell_by_name_launches_a_run_of_an_assignment_that_expects_the_tools_of_its_agent(world, monkeypatch):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Bash(debussy *)", "Read"]\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    first = world.sessions.get("lead-7").runs[-1].id
+    world.agent.finish(first, result="Fait.")
+    world.sessions.sweep()
+
+    agent(world, monkeypatch, "list")  # the CLI is wired to this world
+    r = agent(world, monkeypatch, "tell", "--name", "lead-7", "encore", noun="session")  # the direct path, no owner given
+    assert r.exit_code == 0, r.output
+    assert world.sessions.get("lead-7").runs[-1].expects == ["Bash", "Read"]
