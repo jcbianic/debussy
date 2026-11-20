@@ -14,6 +14,7 @@ from debussy.artifact import ArtifactView, ProofView
 from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
+from debussy.card.measure import Metric
 from debussy.card.model import CardEntry, Part, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
@@ -207,14 +208,6 @@ class JournalLine(View):
     green: bool = False
     note: str = ""
     to: int = 0
-
-
-class JournalPage(View):
-    """A journal read at a scope: a page of its lines, in the journal's order (oldest first), and whether older ones remain (`more`: the
-    next page is `before` the first line's id)."""
-
-    lines: list[JournalLine]
-    more: bool = False
 
 
 class Write(BaseModel):
@@ -475,6 +468,9 @@ class CardActivity(View):
     since: str = ""
     late: bool = False
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
+    kept_by: str = (
+        ""  # the task master its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
+    )
     waits_for: str = ""  # who it waits for (`director`, `orchestrator`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
     orchestrator: str = ""
@@ -488,6 +484,7 @@ class CardActivity(View):
     turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
+    failure: str = ""  # word `failed`: why the engine stopped its orchestrator's run, a tool missing at launch; empty for any other failure
 
 
 class CardAgent(View):
@@ -532,6 +529,53 @@ class CardSplit(View):
     columns: list[str] = []
 
 
+class MeasureFigure(View):
+    """A named number of a measure (ADR 0070): `name` is its word, `value` an integer or a ratio."""
+
+    name: str
+    value: int | float
+
+
+class MeasureRow(View):
+    """One of the seven metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
+    `repo` the repository's own reading; each is None when the measure does not give it (never 0)."""
+
+    metric: Metric
+    card: list[MeasureFigure] | None = None
+    repo: list[MeasureFigure] | None = None
+    files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
+
+
+class QualityHot(View):
+    """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
+
+    path: str
+    cards: int
+    lines: int
+
+
+class QualityPoint(View):
+    """The repository as a card's final measure reads it, the card ended in success at `at`: `values` are the repository's own figures,
+    by `<metric>.<figure>` (`lines.source`, `complexity.python`…), those the measure gives and no other (absent, never 0)."""
+
+    card: int
+    at: str
+    commit: str
+    values: dict[str, int | float]
+
+
+class QualityTrend(View):
+    """What a board's repository did over its cards (ADR 0070): `points`, the final measures of the cards that ended in success, in the
+    order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
+    `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
+
+    board: str
+    points: list[QualityPoint]
+    hot: list[QualityHot]
+    hot_share: float = 0.0
+    time_median_s: float | None = None
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -566,6 +610,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
+    measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
 
 
 class DiffRow(View):
@@ -646,18 +691,19 @@ class PlacedCard(View):
 
 
 class AwaitingCard(View):
-    """A card that waits for the Director: `word`, `asks` (an answer) or `awaits` (a verdict), since when (its activity's), and whether
-    it is late."""
+    """A card that waits for the Director: `word`, `asks` (an answer), `awaits` (a verdict) or `failed` (its orchestrator's run was
+    stopped for a tool it lacks: `why` says which; no other failure is listed), since when (its activity's), and whether it is late."""
 
     card: CardView
     word: str
     since: str
     late: bool = False
+    why: str = ""
 
 
 class AwaitingCards(View):
     """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
-    wait first in each."""
+    wait first in each, then those whose orchestrator was stopped for a missing tool."""
 
     cards: list[AwaitingCard]
 
@@ -821,7 +867,8 @@ class MasterState(View):
     stalled: int = 0
     pool: int = 0
     agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
-    status: Literal["unborn", "idle", "running", "failed"]
+    status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
+    off_since: str = ""
     in_charge: int = 0  # the cards told to it
     cards: list[MasterCard] = []  # those told first (by `since`), then those to tell (by `at`)
     next_card: int = 0  # the first card to tell; 0: none known (a stage master's: at the next entry)

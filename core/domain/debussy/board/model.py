@@ -57,6 +57,7 @@ CORE_KINDS = (
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -66,6 +67,7 @@ CORE_KINDS = (
     "closing",
     "comment",
     "progress",
+    "measured",
 )  # the kinds the Card brick writes itself
 
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most

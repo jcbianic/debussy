@@ -111,3 +111,30 @@ def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
     assert w.stalls_at("idle", since, "2026-11-19T10:05:00Z") == ""  # a line since the stop explains it
     for now, at in (("2026-11-19T10:14:59Z", False), ("2026-11-19T10:15:00Z", True), ("2026-11-19T10:16:00Z", True)):
         assert w.stalls("idle", since, "", now) is at
+
+
+def test_silent_is_a_second_threshold_off_unless_the_board_says_it():
+    assert parse().watch.silent == 0
+    w = parse(WATCH + 'silent = "45m"\n').watch
+    assert w is not None and (w.stalled, w.silent) == (30, 45)
+    assert parse(WATCH + 'silent = "2h"\n').watch.silent == 120
+
+
+@pytest.mark.parametrize("value", ['"0m"', '"8d"', "45", '""', "0", '"45"'])
+def test_a_silent_out_of_the_grammar_is_refused_with_an_example(value):
+    why = refusal(f'[watch]\nmaster = "gardien"\nstalled = "30m"\nsilent = {value}\n')
+    assert "watch.silent" in why and '"45m"' in why  # no 0: leave the key out to switch it off
+
+
+def test_a_card_is_silent_silent_minutes_after_its_last_line_when_it_runs():
+    w = c.Watch(c.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30, silent=45)
+    assert w.silences_at("running", "2026-11-19T10:00:00Z") == "2026-11-19T10:45:00Z"  # a later line moves it
+    assert w.silences_at("running", "2026-11-19T10:30:00Z") == "2026-11-19T11:15:00Z"
+    assert w.silences_at("running", "") == ""
+    for word in ("idle", "failed", "unstarted", "awaits", "asks", "queued", "paused", "done", "manual"):
+        assert w.silences_at(word, "2026-11-19T10:00:00Z") == ""  # only a card at work, and no state's name
+
+
+def test_a_watch_without_silent_never_silences():
+    w = c.Watch(c.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30)
+    assert w.silences_at("running", "2026-11-19T10:00:00Z") == ""

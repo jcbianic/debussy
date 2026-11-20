@@ -2,13 +2,13 @@
 // Orchestrator: one version of an artifact type of a card, on a page of its own, for a card with no board (one that has a board is led to its page there). Under its header (the type, the version, who
 // deposited it, when, the commit), the file; in the rail, the way back to the card, on the tab of the type. It alone reads
 // (useCardArtifactPage); ArtifactPage presents.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }] });
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, review } = page;
+const { source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, contexts, frame, proposal, dropPrototype, sendPrototype, talking, talk, review } = page;
 const now = useNow();
 /** The queue of the file's comments, as the rail's queue draws it: each with the file it is on. */
 const queued = computed(() => review.queue.value.map((c) => ({ ...c, path: deposit.value?.name ?? "" })));
@@ -29,7 +29,7 @@ useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version 
       </BaseMeta>
     </template>
     <CardArtifactPage
-      v-model:source="source" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
+      v-model:source="source" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" v-model:contexts="contexts" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="review.lines.value" :line-queue="review.queue.value"
       @file="select" @answer="answer" @comment="comment" @line-comment="review.enqueue" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
-import { detail, FRAMING, PR } from "../../test/fixtures.ts";
+import { detail, FRAMING, PR, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import { useCardArtifactPage } from "./useCardArtifactPage.ts";
 
 startEach(import.meta.url);
@@ -89,4 +89,21 @@ test("a markdown of 3 sections has an outline, none in its source view, none for
   await settle();
   assert.deepEqual(plain.result.outline.value, []);
   await plain.unmount();
+});
+
+test("on the page of a questionnaire with a wider context, `c` unfolds and folds them; without one it has no act", async () => {
+  const asked = { ...QUESTIONS_WIDE, versions: [{ ...QUESTIONS_WIDE.versions[0]!, n: 1 }] };
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Cadrage", types: [asked, { ...FRAMING }] }] }));
+  const acts = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()["card.question.context"]);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("questions"), ref(1)));
+  await settle();
+  acts()[0]!();
+  assert.deepEqual([...result.contexts.value], ["12:mobile"]);
+  acts()[0]!();
+  assert.deepEqual([...result.contexts.value], []);
+  await unmount();
+  const none = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.equal(acts().at(-1), undefined);   // not a questionnaire: `c` stays « Nouvelle carte »
+  await none.unmount();
 });

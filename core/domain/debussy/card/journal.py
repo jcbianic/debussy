@@ -14,6 +14,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
                                                    for a step, of a question answered, of a kind its type declares (naming the line
                                                    it answers: `to`)
+    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0070) and the measure it holds, read back
     commented(…) / reviews(lines, files, names) / review_message(…)   the line of a comment (on a capture, or on a line of the diff),
                                                    the comments made on the lines of each file of the diff, what a review tells
     chosen(line) / replied(line) / answered(line)  what such a line holds, typed
@@ -28,6 +29,8 @@ the instance's (every card's line). Lines always come in the journal's order.
     unanswered(lines, held, deposits)              the current questionnaires that still have a question with no answer (ADR 0025, D3)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label
+    lines(lines, cards, names, words, held)        the same, in the module Journal's form (`Line`, ADR 0070): its role, weight and tone,
+                                                   the rank and end of its state, a deposit's file; what `Cards.reader` reads with
     WEIGHED                                        the core's kinds of line a board reads on its page (it adds, to know what
                                                    waits, the kinds of an answer: `Rules.cards.weighed`)
 
@@ -36,11 +39,15 @@ decision closes it, the next deposit opens the next one. An answer is to a quest
 
 from __future__ import annotations
 
+import json
+import mimetypes
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from statistics import median
+from typing import Literal, cast
 
 from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
+from debussy.card import measure as ms
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
@@ -51,13 +58,19 @@ from debussy.card.views import (
     DecisionTaken,
     DiffComment,
     JournalLine,
+    MeasureFigure,
+    MeasureRow,
+    QualityHot,
+    QualityPoint,
+    QualityTrend,
     VersionView,
     Visit,
     WaitingLine,
 )
 from debussy.cycle import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.git import FilePatch, locate
-from debussy.journal import Entry
+from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
+from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller, key, shown
 
@@ -67,6 +80,28 @@ OFF_BOARD = (
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply")
+
+
+ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, which gives it its icon (ADR 0070)
+    "created": "opens",
+    "state": "moves",
+    "type": "edits",
+    "renamed": "edits",
+    "archived": "holds",
+    "unarchived": "holds",
+    "paused": "holds",
+    "resumed": "holds",
+    "recap": "keeps",
+    "pruned": "keeps",
+    "artifact": "attaches",
+    "progress": "reports",
+    "decision": "judges",
+    "demand": "asks",
+    "reply": "answers",
+    "closing": "closes",
+    "comment": "says",
+}
+TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposit, a word on where the card is
 
 
 @dataclass(frozen=True)
@@ -80,6 +115,9 @@ class Words:
     types: Sequence[ArtifactTypeView] = ()
     decisions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     kinds: Mapping[str, str] = field(default_factory=dict)
+    answers: Mapping[str, str] = field(default_factory=dict)  # the kinds of line that answer another, by the kind they answer
+    ends: Mapping[str, str] = field(default_factory=dict)  # how a card ends at each state that ends one
+    director_asks: frozenset[str] = frozenset()  # the kinds of line the Director may answer: a line of one waits on him until answered
 
     @property
     def artifacts(self) -> dict[str, str]:
@@ -175,6 +213,116 @@ def line_said(name: str, line: int, anchor: str, text: str) -> str:
     return f"{name} ligne {line} (« {anchor} ») : « {text} »"
 
 
+def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> Entry:
+    """The line of the card's measure (its kind: `measured`), its text what `measure.said` says. Its data keeps the figures, the commit, the
+    tree's state, the base and the files touched, which the card's views and its board's trend read back with `measurement`."""
+    data = {"commit": m.commit, "dirty": "1" if m.dirty else "", "base": m.base}
+    for k in ms.KINDS:
+        data |= {f"{k}_lines": str(m.lines[k]), f"{k}_added": str(m.added[k]), f"{k}_removed": str(m.removed[k])}
+    data["p95"] = json.dumps(m.p95, separators=(",", ":"))
+    data["top5"] = json.dumps(m.top5, separators=(",", ":"))
+    data["files"] = json.dumps([[t.path, t.kind, t.lines, t.added, t.removed] for t in m.files], separators=(",", ":"))
+    data |= {"report": json.dumps(m.report, separators=(",", ":"), sort_keys=True), "unreadable": "1" if m.unreadable else ""}
+    data |= {"deltas": json.dumps(m.deltas, separators=(",", ":"), sort_keys=True), "hot": json.dumps(m.hot, separators=(",", ":"))}
+    data["hot_share"] = str(m.hot_share)
+    return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
+
+
+def measurement(e: Entry) -> ms.Measure:
+    """The measure a `measured` line holds."""
+    x = e.data
+    return ms.Measure(
+        x["commit"],
+        x["dirty"] == "1",
+        x["base"],
+        tuple(ms.Touched(p, k, n, a, r) for p, k, n, a, r in json.loads(x["files"])),
+        {k: int(x[f"{k}_lines"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_added"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
+        json.loads(x["p95"]),
+        json.loads(x["top5"]),
+        json.loads(x.get("report", "{}")),  # a line written before the report has none
+        x.get("unreadable") == "1",
+        json.loads(x.get("deltas", "{}")),  # a line written before the reference has none
+        tuple((p, n, lines) for p, n, lines in json.loads(x.get("hot", "[]"))),
+        float(x.get("hot_share", "0")),
+    )
+
+
+def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
+    """The seven metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
+    measure does not give one, or when there is no measure. The lines are the core's own; coverage, complexity and debts are the repository's
+    report's, shown by the names `ms.REPORTED` gives each."""
+    rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
+    if m:
+        big = set(ms.grown(m))
+        ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
+        rows["lines"] = MeasureRow(
+            metric="lines",
+            card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
+            repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
+        )
+        rows["concentration"] = MeasureRow(
+            metric="concentration",
+            card=_figures({f"{k}_grown": sum(1 for t in m.files if t.path in big and t.kind == k) for k in ms.KINDS if k in m.p95}) or None,
+            repo=_figures({f"{k}_{w}": v[k] for k in ms.KINDS for w, v in (("p95", m.p95), ("top5", m.top5)) if k in v}) or None,
+            files=list(big),
+        )
+        spots = [p for p, _, _ in m.hot if any(t.path == p for t in m.files)]
+        rows["hotspots"] = MeasureRow(
+            metric="hotspots",
+            card=_figures({"touched": len(spots)}) if m.hot else None,
+            repo=_figures({"top5_share": m.hot_share}) if m.hot else None,
+            files=spots,
+        )
+        for metric, (card, repo) in ms.REPORTED.items():
+            rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
+        if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
+            rows["tests"].repo = [*(rows["tests"].repo or []), *times]
+        for metric, row in rows.items():  # then the delta of each figure shown against the reference, the card's own reading
+            if found := [f for f in row.repo or [] if f"{metric}.{f.name}" in m.deltas or f.name in m.deltas]:
+                row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
+    return list(rows.values())
+
+
+def quality(board: str, ended: Sequence[tuple[CardEntry, Entry]], durations: Sequence[float]) -> QualityTrend:
+    """A board's trend: a point per card that ended in success (with the line holding its final measure), the oldest end first, the five
+    hot spots of the last point, and the median of the durations given (seconds). The figures are the ones a card's page shows as the
+    repository's, so that the two never differ."""
+    points, hot, share = [], [], 0.0
+    for c, e in sorted(ended, key=lambda x: (x[0].state_at, x[0].id))[-ms.WINDOW :]:
+        m = measurement(e)
+        points.append(QualityPoint(card=c.id, at=c.state_at, commit=m.commit, values=_repo_values(m)))
+        hot, share = [QualityHot(path=p, cards=n, lines=n_lines) for p, n, n_lines in m.hot], m.hot_share
+    return QualityTrend(
+        board=board, points=points, hot=hot, hot_share=share, time_median_s=round(median(durations), 1) if durations else None
+    )
+
+
+def _repo_values(m: ms.Measure) -> dict[str, int | float]:
+    return {f"{r.metric}.{f.name}": f.value for r in measure_rows(m) for f in r.repo or []}
+
+
+def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[MeasureFigure] | None:
+    """The figures of a metric the report gives, in the order of the vocabulary; None when it gives none."""
+    found = {f: m.report[f"{metric}.{f}"] for f in figures if f"{metric}.{f}" in m.report}
+    return _figures(found) if found else None
+
+
+def _delta(m: ms.Measure, metric: str, figure: str) -> int | float:
+    return m.deltas[f"{metric}.{figure}"] if f"{metric}.{figure}" in m.deltas else m.deltas[figure]
+
+
+def _timed(m: ms.Measure) -> list[MeasureFigure]:
+    """The durations of the measure (`time.total`, then each step's), in seconds; none when the CLI gave none."""
+    found = sorted((n, v) for n, v in m.report.items() if n.startswith(ms.TIME))
+    return _figures(dict(sorted(found, key=lambda x: x[0] != f"{ms.TIME}total")))
+
+
+def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:
+    return [MeasureFigure(name=n, value=v) for n, v in named.items()]
+
+
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
     """The line of a comment on a line of the diff (its kind: `comment`): it reads `path:line : comment`, its comment alone in `comment`."""
     data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit}
@@ -217,7 +365,9 @@ def review_message(card: int, title: str, branch: str, commit: str, spots: Seque
 # ---------------------------------------------------------------------------------------------------------------- the reads
 
 
-def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "") -> Facts:
+def facts(
+    state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "", children: tuple[tuple[int, str], ...] = ()
+) -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
     of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
@@ -227,7 +377,15 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
-        state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed, interactive_at=at, unresolved=open_
+        state=state,
+        type=type,
+        deposits=deposits,
+        decisions=decisions,
+        demands=demands,
+        lines=placed,
+        interactive_at=at,
+        unresolved=open_,
+        children=children,
     )
 
 
@@ -525,6 +683,82 @@ def read(
             line = line.model_copy(update={"label": w.kinds[e.kind]})
         out.append(line)
     return out
+
+
+def lines(
+    entries: Iterable[Entry],
+    cards: Mapping[int, CardEntry],
+    names: Mapping[str, str],
+    words: Mapping[tuple[str, str], Words],
+    held: Mapping[int, Artifact],
+) -> list[Read]:
+    """The lines as the module Journal reads them, in the order given (ADR 0070): `read`'s, in the module's form. Each has its card as its
+    owner (its title), its board as the owner it falls under, its role, weight and tone, and, as its board names its states now, the rank
+    of its state in the course and the end that state leads to. A deposit's `file` is read from its row (`held`, by place)."""
+    out: list[Read] = []
+    for e in entries:
+        c = cards[number(e)]
+        w = words.get((c.board, c.type), Words())
+        out.append(_line(e, c, w, names, held.get(e.id or 0)))
+    return out
+
+
+def _line(e: Entry, c: CardEntry, w: Words, names: Mapping[str, str], row: Artifact | None) -> Read:
+    states = list(w.states)
+    line = Read(
+        id=e.id or 0,
+        at=e.at,
+        actor=key(e.actor),
+        actor_name=shown(e.actor, names),
+        owner=e.owner,
+        owner_name=c.title,
+        parent=f"board:{c.board}" if c.board else "",
+        kind=e.kind,
+        text=e.text,
+        to=answered(e),
+        weight=_weight(e.kind),
+        role=_role(e.kind, w),
+        state=e.state,
+        state_label=w.states.get(e.state, e.state),
+        state_rank=states.index(e.state) if e.state in states else -1,
+        state_ranks=len(states),
+        state_end=cast(End, w.ends.get(e.state, "")),
+    )
+    if e.kind == "artifact":
+        t = e.data["type"]
+        label = w.artifacts.get(t, t)
+        line = line.model_copy(update={"label": label, "file": _file(e, label, row)})
+    elif e.kind == "decision":
+        x = chosen(e)
+        tone: Tone = "green" if x.green else "not_green"
+        line = line.model_copy(update={"note": x.note, "tone": tone})
+    elif e.kind == "reply":
+        line = line.model_copy(update={"note": replied(e).note})
+    elif e.kind in w.kinds:
+        line = line.model_copy(update={"label": w.kinds[e.kind]})
+    return line
+
+
+def _weight(kind: str) -> Weight:
+    return "trace" if kind in TRACES else "fact"
+
+
+def _role(kind: str, w: Words) -> Role:
+    """The role of a line's kind: the core's own, else a kind its type declares: one that answers, one that is answered (it asks), any
+    other (it says)."""
+    if kind in ROLES:
+        return ROLES[kind]
+    if kind in w.answers:
+        return "answers"
+    return "asks" if kind in w.answers.values() else "says"
+
+
+def _file(e: Entry, label: str, row: Artifact | None) -> FileRef:
+    """The file a deposit is, from its row (a link, or a row not found, is never an image)."""
+    if row is None:
+        return FileRef(name=e.text, label=label)
+    image = bool(row.deposit.shot) or (not row.deposit.url and (mimetypes.guess_type(row.name)[0] or "").startswith("image/"))
+    return FileRef(name=row.name, label=label, image=image)
 
 
 def _seconds(start: str, end: str) -> int:

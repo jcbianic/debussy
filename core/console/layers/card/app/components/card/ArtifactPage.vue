@@ -15,6 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{ file: [id: number]; answer: [a: CardAnswers]; comment: [batch: CardComment[]]; lineComment: [c: CardLineComment]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default: () => ({}) });
+const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 /** The shelf as it was at this version: what was deposited after it is not read here. */
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
 const whole = computed(() => props.shelf.form === "questionnaire" || props.shelf.form === "captures");   // read as a whole, not file by file
@@ -38,7 +39,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "�
       <div v-if="version.deposits.length > 1 && !whole" data-test="artifact-files">
         <BaseSegmented :model-value="String(deposit?.id)" :options="files" label="Fichiers de la version" @update:model-value="emit('file', Number($event))" />
       </div>
-      <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+      <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" v-model:contexts="contexts" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
       <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" :shelf="upto" :card="card" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ deposit.name }} · fichier retiré par l'élagage</figcaption></figure>
       <template v-else-if="shelf.form === 'prototype' && deposit">

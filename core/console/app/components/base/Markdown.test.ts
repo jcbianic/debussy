@@ -66,3 +66,9 @@ test("the section the address names is brought up once the text is there, only o
     unmount();
   } finally { Element.prototype.scrollIntoView = was.scroll; globalThis.ResizeObserver = was.resize; }
 });
+
+test("headings go under the level asked for: `under` shifts them, to h6 at most", async () => {
+  const { findAll } = await mount(Markdown, { text: "# Un\n\n## Deux\n\n##### Cinq", under: 3 });
+  assert.deepEqual(findAll("h4, h5, h6").map((h) => h.tagName), ["H4", "H5", "H6"]);
+  assert.equal(findAll("h3").length, 0);
+});
