@@ -185,3 +185,9 @@ def test_a_stewards_sessions_are_its_assignments_by_the_one_name_rule(world):
     assert names == {"watch": ["task-veille-1"], "stage:landing": ["stage-veille-landing"]}
     everyone = [a.name for a in world.assignments.list(owner="board:veille").assignments]
     assert {"task-veille-1", "stage-veille-landing"} <= set(everyone)  # the Board Steward's and any recruit's are no steward's
+
+
+def test_a_steward_holds_its_post_by_the_thread_it_was_born_with_never_by_its_name():
+    from debussy.card import model as d
+
+    assert (d.post_of("task:2"), d.post_of("stage:review"), d.post_of("steward"), d.post_of("")) == ("watch", "stage:review", None, None)

@@ -1,6 +1,6 @@
-# ADR 0076 — La recrue d'un board : l'équipe se déclare, se lit, et borne ce que le board délègue
+# ADR 0077 — La recrue d'un board : l'équipe se déclare, se lit, et borne ce que le board délègue
 
-**Statut** : proposé (2026-11-19, numéroté 0076 à la seconde mise à jour de la pile sur `next`, le 2026-11-20 : 0068 puis 0075 y étaient pris), carte 42 de l'instance medicis,
+**Statut** : proposé (2026-11-19, numéroté 0077 à la troisième mise à jour de la pile sur `next`, le 2026-11-21 : 0068, 0075 puis 0076 y étaient pris), carte 42 de l'instance medicis,
 « Recrutement des Agents ». Amende l'ADR 0039 (les recrues d'un board, lues dans ses postes seuls), l'ADR 0050 (les conversations d'un
 agent), l'ADR 0067 (le recrutement propose tous les postes du board) et l'ADR 0071 (D2 : un troisième refus de délégation, voir D6).
 Le premier ticket (B1) livre la lecture de l'équipe ; les autres (recruter et renvoyer, les missions, le filtre, la conversation de
@@ -22,7 +22,7 @@ la liste des recrues.
 **D2. `recruits` est facultatif, et sa clé absente n'est pas une liste vide.** Le domaine lit `Definition.recruits`, `None` quand la clé
 est absente (le board ne dit rien de son équipe, rien ne la borne) et `()` quand la liste est vide (l'équipe est ses seuls
 titulaires). Un id deux fois est refusé. Chaque id doit être un agent que l'instance déclare, comme pour un poste : sinon le fichier est
-invalide, et `debussy board check` le dit.
+invalide, et `debussy board check` le dit. Depuis l'ADR 0076 cet id est émis et opaque : `recruits` cite des ids d'agent, comme un poste, et la migration des fichiers les réécrit avec eux.
 
 **D3. L'ordre de la brique est celui de tous.** `Boards.recruits(key)` rend le titulaire du master, puis les autres titulaires dans
 l'ordre du fichier, puis les autres recrues dans l'ordre de `recruits`. Ni la CLI ni la console ne trient. Une recrue qui ne tient aucun

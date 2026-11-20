@@ -181,6 +181,7 @@ def _instance(folder: Path, priority: str) -> build.Debussy:
         )
     env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(folder / "runtime"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
     d = build.build(Settings.from_env(env))
+    d.boards._ids.adopt(["a", "b"], "board")  # files written by hand at readable ids: nothing emitted them, the test's registry adopts them
     d.boards.sync()
     return d
 
@@ -275,8 +276,9 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
 def test_a_request_of_the_instance_wakes_its_steward_and_one_of_a_board_its_own(tmp_path):
     d = _instance(tmp_path, "")
     d.boards.sync()  # the post's boards, written by the pass
-    one = d.cards.create(NewCard(title="Une requête", board="poste-instance")).id
-    two = d.cards.create(NewCard(title="Une autre", board="poste-master-a")).id
+    post = {d.boards.addressee(b.id): b.id for b in d.boards.list().boards}  # the boards of post, emitted: found by their `for`
+    one = d.cards.create(NewCard(title="Une requête", board=post[("instance", "")])).id
+    two = d.cards.create(NewCard(title="Une autre", board=post[("steward", "a")])).id
     d.cards.sweep()
     d.cards.sweep()
     told = [(s.name, m.body) for s in d.sessions.list().sessions for m in d.sessions.get(s.name).messages if "t'attend" in m.body]
@@ -331,6 +333,7 @@ def test_the_instance_says_which_claude_folder_it_runs_under(tmp_path):
 
 def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d = _instance(tmp_path, "")
+    d.assignments._ids.adopt(["lead"], "agent")  # registered, with no file: an agent the ledger knows
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
@@ -342,6 +345,7 @@ def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_modul
     d = _instance(tmp_path, "")
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "dev.toml").write_text('allowed_tools = ["Read", "Write", "Bash"]\n')
+    d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: nothing emitted it, the test's registry adopts it
     d.assignments.tell(AssignmentTell(name="talk-1", text="go", birth=Birth(role="dev", owner="board:a", read_only=True)), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'talk-1'").fetchone()[0])

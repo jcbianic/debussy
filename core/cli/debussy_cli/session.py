@@ -123,7 +123,7 @@ def show(
             lines.append(f"context {c.used}/{c.window} ({round(c.share * 100)}%) {c.level}")
         if runs:
             lines += [
-                f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}"
+                f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g} debussy {r.debussy or 'unknown'}"
                 + "".join(f" {'~' if m.estimated else ''}{m.model} ${m.cost_usd:g}" for m in r.models)
                 for r in d.runs
             ]

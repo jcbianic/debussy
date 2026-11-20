@@ -105,3 +105,13 @@ def test_a_conversation_does_not_collide_with_the_directors_own_with_the_agent(b
     board.boards.talk("b", "dev", "là", DIRECTOR)
     assert [c.name for c in board.assignments.agent("dev").conversations] == ["talk-dev"]
     assert [c.name for c in board.assignments.owned("board:b").assignments] == ["talk-b-dev"]
+
+
+def test_a_conversation_is_found_by_its_thread_not_by_its_name(board):
+    board.boards.talk("b", "dev", "un", DIRECTOR)
+    [talk] = board.assignments.owned("board:b").assignments
+    assert talk.thread == "talk"
+    board.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE name = 'talk-b-dev'")  # the name is an address, read by no one
+    assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]
+    board.boards.talk("b", "dev", "deux", DIRECTOR)
+    assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]  # the same one, still the live one

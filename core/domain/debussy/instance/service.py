@@ -31,6 +31,9 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
+    rekey()             the one migration of ADR 0076 past the ledger, done once at start: the files under the emitted ids, the sessions that
+                        keep an old id archived, the runtime's folders renamed, `<runtime>/rekey.md` written, `debussy.toml` changed
+                        (`restart`: a restart applies it); nothing when the ledger holds no correspondence (`Upkeep.rekey`)
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
     update(caller, version)
                         ask the runtime to update Debussy and restart on the new code: a checkout pulled and synced, an installed
@@ -40,6 +43,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 from pydantic import computed_field
 
@@ -50,7 +54,7 @@ from debussy.instance import rename
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
-from debussy.instance.upkeep import Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import Rekeyed, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
@@ -103,7 +107,9 @@ class Keeper:
         self._folder, self._claude_dir = folder, claude_dir
 
     def about(self) -> About:
-        runs = self._runtime.about()
+        return self._about(self._runtime.about())
+
+    def _about(self, runs: Any) -> About:  # `runs`: a `RuntimeView`, which its module does not export
         return About(
             debussy=runs.debussy,
             checkout=runs.checkout,
@@ -118,9 +124,10 @@ class Keeper:
 
     def state(self) -> UpkeepState:
         st = self._upkeep.state()
+        runs = self._runtime.about()  # read once: the ledger's version and the rest are of the same moment
         waits = attention(
             instance=self.definition,
-            updatable=self.about().updatable,
+            updatable=self._about(runs).updatable,
             problem=st.problem,
             changed=st.changes,
             sessions=st.sessions,
@@ -131,8 +138,10 @@ class Keeper:
             queue_held=st.queue_held,
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),
+            ledger=runs.ledger,
+            reads=runs.reads,
         )
-        return st.model_copy(update={"attention": waits})
+        return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads})
 
     def icon(self) -> Path:
         i = self._need()
@@ -216,6 +225,9 @@ class Keeper:
 
     def reload(self) -> Reloaded:
         return self._upkeep.reload()
+
+    def rekey(self) -> Rekeyed:
+        return self._upkeep.rekey()
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

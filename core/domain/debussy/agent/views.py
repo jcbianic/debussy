@@ -28,6 +28,7 @@ class Birth(BaseModel):
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
+    thread: str = ""  # what its owner gives it to hold (ADR 0076, H6), kept at its birth: `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
     read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0077)
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
@@ -98,7 +99,8 @@ class AssignmentView(View):
     id: int
     key: str  # `assignment:<id>`: what a link follows and an owner names
     name: str
-    role: str
+    role: str  # the agent it plays, by its id
+    role_name: str = ""  # that agent's name, what a person reads (its persona's, else its id)
     owner: str
     owner_name: str
     requester: str
@@ -112,12 +114,15 @@ class AssignmentView(View):
     sessions: int = 0
     cost_usd: float = 0.0  # what all its sessions cost
     archived: bool = False  # all its sessions are
+    thread: str = ""  # what its owner gave it to hold, as it was born with it (`Birth.thread`)
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
 
     @classmethod
-    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False) -> AssignmentView:
+    def of(
+        cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False, role_name: str = ""
+    ) -> AssignmentView:
         """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it; `due`: whether
-        its context reached its threshold, as the service reads it."""
+        its context reached its threshold, as the service reads it; `role_name`: its agent's name, from the agent's file."""
         a = x.entry
         assert a.id is not None
         return cls(
@@ -125,6 +130,7 @@ class AssignmentView(View):
             key=f"assignment:{a.id}",
             name=a.name,
             role=a.role,
+            role_name=role_name or a.role,
             owner=key(a.owner),
             owner_name=x.owner_name or key(a.owner),  # an agent owner by its name
             requester=key(a.requester),
@@ -138,6 +144,7 @@ class AssignmentView(View):
             sessions=x.sessions,
             cost_usd=x.cost_usd,
             archived=x.archived,
+            thread=a.thread,
             due=due,
         )
 
@@ -568,12 +575,26 @@ class AgentDetail(View):
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
 
 
+class NewAgent(BaseModel):
+    """What the Director asks for a new agent: its name, which is the persona's. Its id is not asked: the system emits it (ADR 0076)."""
+
+    name: str
+
+
+class AgentCreated(View):
+    """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name`."""
+
+    id: str
+    name: str
+
+
 class TemplateView(View):
     """An agent template the package carries (ADR 0032, D6 bis), and whether the instance has pulled it: `to_pull` (no file of that
     id) or `pulled` (a file of that id: it is the agent's, the template is only what it was copied from)."""
 
     id: str
     state: Literal["to_pull", "pulled"]
+    agent: str = ""  # the agent that comes from it, by its id (ADR 0076): empty while none does
 
 
 class Citation(View):
