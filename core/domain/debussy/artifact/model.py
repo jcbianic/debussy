@@ -282,17 +282,21 @@ def _question_of(x: dict[str, Any]) -> Question:
 
 TEXT_MAX = 300  # a question's text, a capture's `expect`: one line
 QUESTIONS_MAX = 20
+CONTEXT_MAX = 600  # a question's context: its description, always shown under its title, 2 to 3 lines
 BACKGROUND_MAX = 4000  # a question's background: the wider context, Markdown, folded under its description
 SIDES = ("before", "after")
 _REF = re.compile(r"[A-Za-z0-9._/@+-]{1,100}")
 _IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")  # what an image starts with (WebP: RIFF…WEBP, below)
+_NUMBERED = re.compile(
+    r"\s*[A-Za-z]{0,2}\d{1,2}\s*[.):\u2013-]"
+)  # « Q1. », « 2) », « S1 - » (and its en dash): a title that reads only next to another
 _WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 
 def questionnaire(text: str) -> tuple[Question, ...]:
     """The questions of a questionnaire's file, checked whole (a mistake is refused with its place): TOML, a `[[questions]]` table per
-    question, each with `id` (a word), `text` (one line), `options` (two at least, `{ id, label }`), and, optionally, `context`,
-    `background` (Markdown, `BACKGROUND_MAX` characters at most), `recommend` (one of its options), `why`, and
+    question, each with `id` (a word), `text` (one line), `context` (`CONTEXT_MAX` characters at most, not blank), `options` (two at
+    least, `{ id, label }`), and, optionally, `background` (Markdown, `BACKGROUND_MAX` characters at most), `recommend` (one of its options), `why`, and
     `after = { question, option }` (an option of an earlier question: it is asked only when that one was
     chosen)."""
     try:
@@ -353,6 +357,8 @@ def _question(q: dict[str, Any], at: str) -> Question:
     text = q.get("text")
     if not isinstance(text, str) or not text.strip() or "\n" in text.strip() or len(text) > TEXT_MAX:
         raise bad("text", f"une ligne, {TEXT_MAX} caractères au plus")
+    if _NUMBERED.match(text):
+        raise bad("text", "pas de numéro en tête (« Q1. », « 2) ») : le titre se lit seul")
     options = q.get("options")
     if not isinstance(options, list) or len(options) < 2 or not all(isinstance(o, dict) for o in options):
         raise bad("options", 'deux options au moins, { id = "…", label = "…" }')
@@ -376,6 +382,11 @@ def _question(q: dict[str, Any], at: str) -> Question:
             raise bad(k, "un texte est attendu")
     if extra["recommend"] and extra["recommend"] not in {p[0] for p in pairs}:
         raise bad("recommend", f"{extra['recommend']!r} n'est pas une de ses options")
+    if not extra["context"].strip() or len(extra["context"].strip()) > CONTEXT_MAX:
+        raise bad(
+            "context",
+            f"obligatoire, {CONTEXT_MAX} caractères au plus : 2 à 3 lignes qui disent ce qui est demandé et ce qu'engage chaque option",
+        )
     if len(extra["background"].strip()) > BACKGROUND_MAX:
         raise bad("background", f"{BACKGROUND_MAX} caractères au plus")
     after = q.get("after")

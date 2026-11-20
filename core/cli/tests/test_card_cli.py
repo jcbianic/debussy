@@ -415,7 +415,9 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     cli("card", "create", "--title", "T", "--board", "ask")
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
-    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    f.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
@@ -441,8 +443,8 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text(
-        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
-        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
     )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0

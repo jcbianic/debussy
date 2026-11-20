@@ -1709,7 +1709,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
 
   // A questionnaire: its tab, under its category, draws its questions; the Director answers one, and the answer is written.
   const questions = join(tmp, "questions.toml");
-  writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
+  writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
   await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
   assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["ORCHESTRATEUR", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
@@ -1734,7 +1734,7 @@ test("a question's wider context is folded, unfolds by a click or `c` on the car
   };
   const options = "options = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\n";
   const id = await card("Des questions à contexte élargi");
-  deposit(id, "wide.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Le tri par défaut de la liste.'\nbackground = "# Détail\\n\\nLe **contexte** large."\n${options}[[questions]]\nid = 'nu'\ntext = 'Quel nom ?'\n${options}`);
+  deposit(id, "wide.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Le tri par défaut de la liste.'\nbackground = "# Détail\\n\\nLe **contexte** large."\n${options}[[questions]]\nid = 'nu'\ntext = 'Quel nom ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\n${options}`);
   const fold = page.locator("[data-test=card-context-tri] button");
   const body = page.locator("[data-test=card-context-tri] .disclosure__body");
   await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=questions`);
@@ -1766,7 +1766,7 @@ test("a question's wider context is folded, unfolds by a click or `c` on the car
   assert.equal(await page.locator("[data-test=board-new-card-title]").count(), 0);
   // A questionnaire with no wider context: `c` is « Nouvelle carte ».
   const plain = await card("Des questions sans contexte élargi");
-  deposit(plain, "plain.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\n${options}`);
+  deposit(plain, "plain.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\n${options}`);
   await page.goto(`${BASE}/boards/livraison/cards/${plain}?vue=questions`);
   await page.locator("[data-test=card-question-tri]").waitFor();
   await page.keyboard.press("c");
@@ -2732,7 +2732,7 @@ test("a line of a text artifact is commented from the margin of its page, queued
 test("what a prototype proposes is written only when the Director sends it: a choice answers its questionnaire, a note is a line of the journal; what the page did not ask for is ignored", async () => {
   const id = await prototypeCard("Un prototype à trois variantes");
   const questions = join(tmp, "variantes.toml");
-  writeFileSync(questions, '[[questions]]\nid = "variante"\ntext = "Quelle variante ?"\noptions = [{ id = "a", label = "A" }, { id = "b", label = "B" }, { id = "c", label = "C" }]\n');
+  writeFileSync(questions, '[[questions]]\nid = "variante"\ntext = "Quelle variante ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "a", label = "A" }, { id = "b", label = "B" }, { id = "c", label = "C" }]\n');
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
   const detail = async () => (await gateway(`/cards/${id}`)).json();
   const line = (await detail()).artifacts.find((a) => a.type === "questions").id;
