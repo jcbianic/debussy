@@ -245,6 +245,31 @@ test("every palette's text reads on what it is drawn on, in both modes (WCAG AA;
   }
 });
 
+/** A colour's place in OKLab (Björn Ottosson's), where a distance is close to what the eye tells apart. */
+function oklab(value: string): [number, number, number] {
+  const [r = 0, g = 0, b = 0] = rgba(value).slice(0, 3).map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+
+/** The least OKLab distance two of a palette's role colours (the seven, and the Director's) may have: under it, two roles on a card read as one. */
+const ROLE_APART = 0.08;
+
+test("in every palette, in both modes, the seven role colours and the Director's are far enough from one another to be told apart", () => {
+  const slots = ["director", "1", "2", "3", "4", "5", "6", "7"];
+  for (const { id } of PALETTES) {
+    for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
+      const lab = slots.map((r) => [r, oklab(tokens[`--sk-role-${r}`] ?? "")] as const);
+      for (const [i, [a, x]] of lab.entries()) {
+        for (const [b, y] of lab.slice(i + 1)) {
+          const d = Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+          assert.ok(d >= ROLE_APART, `${id} (${mode}): role-${a} and role-${b} are ${d.toFixed(3)} apart, under ${ROLE_APART}`);
+        }
+      }
+    }
+  }
+});
+
 test("the palette Contraste is made for it: its text at 7:1 (WCAG AAA), its marks at 4.5:1, its borders at 3:1", () => {
   assert.ok(isPalette("contraste"));
   assertReads("contraste", TEXT, 7);

@@ -1,15 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
-test("a card is seen in its board, and among the cards when it has none", () => {
-  assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
+test("a card's address is /cards/<n>, with a board or none; its home is where the board shows it", () => {
+  assert.equal(cardPath({ id: 3 }), "/cards/3");
+  assert.equal(cardPath({ id: 4 }), "/cards/4");
   assert.equal(cardHome({ board: "le flux" }), "/boards/le%20flux");
-  assert.equal(cardPath({ id: 4, board: "" }), "/cards/4");
   assert.equal(cardHome({ board: "" }), "/observability/cards");
+});
+
+test("the old address leads to /cards/<n>, artifacts included, whatever the board", () => {
+  assert.equal(cardRedirectPath({ id: "5" }), "/cards/5");
+  assert.equal(cardRedirectPath({ id: "5", type: "framing", n: "2" }), "/cards/5/artifacts/framing/2");
+  assert.equal(cardRedirectPath({ id: "5", type: "la démo", n: "1" }), "/cards/5/artifacts/la%20d%C3%A9mo/1");
 });
 
 test("an artifact is served by its line, and shown when it is an image", () => {
@@ -229,7 +235,7 @@ test("a card's trail is its board by its name, itself by its title, and the tab 
   const groups = [{ label: "Revue", types: [{ type: "demo", label: "La démo" }] }] as unknown as CardGroup[];
   assert.deepEqual(cardCrumbs(card, "Le Flux", "diff", groups), [
     { label: "Le Flux", to: "/boards/le%20flux" },
-    { label: "Le flux", to: "/boards/le%20flux/cards/3" },
+    { label: "Le flux", to: "/cards/3" },
     { label: "Diff" },
   ]);
   assert.equal(cardCrumbs(card, "", "demo", groups)[0]?.label, "le flux");
@@ -241,7 +247,7 @@ test("a session of a card is drawn under its card, under its board; a board's st
   const home = { card: 39, card_title: "Fil d'Ariane", board: "self", board_name: "Self Amélioration" };
   assert.deepEqual(sessionHomeCrumbs(home, "card-39"), [
     { label: "Self Amélioration", to: "/boards/self" },
-    { label: "Fil d'Ariane", to: "/boards/self/cards/39" },
+    { label: "Fil d'Ariane", to: "/cards/39" },
     { label: "card-39" },
   ]);
   assert.deepEqual(sessionHomeCrumbs({ card: 0, card_title: "", board: "self", board_name: "" }, "maitre"), [{ label: "self", to: "/boards/self" }, { label: "maitre" }]);
@@ -317,10 +323,9 @@ test("the pieces of a verdict are the types it is taken on, once each, as the bo
   assert.equal(cardTalkUnread(undefined, 0), false);
 });
 
-test("cardArtifactPath builds both addresses: on its board, and with none", () => {
-  assert.equal(cardArtifactPath({ id: 3, board: "le flux" }, "framing", 2), "/boards/le%20flux/cards/3/artifacts/framing/2");
-  assert.equal(cardArtifactPath({ id: 3, board: "" }, "framing", 2), "/cards/3/artifacts/framing/2");
-  assert.equal(cardArtifactPath({ id: 3, board: "x" }, "la démo", 1), "/boards/x/cards/3/artifacts/la%20d%C3%A9mo/1");
+test("cardArtifactPath builds the address under /cards/<n>", () => {
+  assert.equal(cardArtifactPath({ id: 3 }, "framing", 2), "/cards/3/artifacts/framing/2");
+  assert.equal(cardArtifactPath({ id: 3 }, "la démo", 1), "/cards/3/artifacts/la%20d%C3%A9mo/1");
 });
 
 test("cardArtifactCrumbs ends on the card with the tab, so that up keeps ?vue=", () => {
@@ -328,11 +333,11 @@ test("cardArtifactCrumbs ends on the card with the tab, so that up keeps ?vue=",
   const crumbs = cardArtifactCrumbs(card, "Le Flux", "framing", "Le cadrage", 2);
   assert.deepEqual(crumbs, [
     { label: "Le Flux", to: "/boards/le%20flux" },
-    { label: "Le flux", to: "/boards/le%20flux/cards/3" },
-    { label: "Le cadrage", to: "/boards/le%20flux/cards/3?vue=framing" },
+    { label: "Le flux", to: "/cards/3" },
+    { label: "Le cadrage", to: "/cards/3?vue=framing" },
     { label: "version 2" },
   ]);
-  assert.equal(parentPath(crumbs), "/boards/le%20flux/cards/3?vue=framing");
+  assert.equal(parentPath(crumbs), "/cards/3?vue=framing");
   const free = cardArtifactCrumbs({ ...card, board: "" }, "", "framing", "Le cadrage", 1);
   assert.deepEqual(free.map((c) => c.label), ["Observabilité", "Cartes", "Le flux", "Le cadrage", "version 1"]);
   assert.equal(parentPath(free), "/cards/3?vue=framing");
@@ -609,4 +614,13 @@ test("« Revenir au DAG » is Échap and « Prochaine prête » has no key of it
   const back = () => {}, next = () => {};
   const acts = cardActs(undefined, undefined, undefined, undefined, back, next);
   assert.deepEqual([acts["card.dag.back"], acts["card.dag.next"]], [back, next]);
+});
+
+test("the panel's tabs: a piece each, in order, then « Réponses » when there are answers", () => {
+  const a = { id: 5, name: "cadrage.md" }, b = { id: 6, name: "plan.md" };
+  assert.deepEqual(cardDecideTabs([a], []), [{ id: "piece:5", label: "cadrage.md" }]);
+  assert.deepEqual(cardDecideTabs([a], [1]).map((t) => t.label), ["cadrage.md", "Réponses"]);
+  assert.deepEqual(cardDecideTabs([a, b], []).map((t) => t.id), ["piece:5", "piece:6"]);
+  assert.deepEqual(cardDecideTabs([], [1]), [{ id: "answers", label: "Réponses" }]);
+  assert.deepEqual(cardDecideTabs([], []), []);
 });

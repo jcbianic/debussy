@@ -3,7 +3,9 @@ reads both, the model's definition is the core's, `Boards` refuses to speak to a
 
 import pytest
 
-from debussy.board import Boards, GroupIssues, NewBoard, NewType, Synced, grammar, poste
+from debussy.board import Boards, GroupIssues, NewType, Synced, grammar, poste
+from debussy.ids import is_issued
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.schema import open_ledger
 
@@ -123,10 +125,6 @@ def test_an_unknown_model_is_refused_with_the_known_ones_and_the_name_is_still_r
     assert "board.name" in refusal('[board]\nmodel = "poste"\n')
 
 
-def test_the_ids_of_the_posts_boards_are_the_core_s_alone():
-    assert poste.INSTANCE == "poste-instance" and poste.master_of("livraison") == "poste-master-livraison"
-
-
 def test_a_board_that_takes_the_model_is_a_board_whose_steward_nobody_speaks_to(world):
     b = world.define("poste-instance", poste.stub("Requêtes de l'Instance Steward"))
     assert b.steward is None and [s.id for s in b.states] == ["cadrage", "en-cours", "fait", "sans-suite"]
@@ -142,36 +140,39 @@ def test_the_pass_writes_the_three_line_file_of_each_post_that_has_none_and_regi
     world.define("livraison", TWO)
     assert world.boards.sync().registered == []  # the first pass wrote them and registered them already
     boards = {b.id: b for b in world.boards.list().boards}
-    assert set(boards) == {"livraison", "poste-instance", "poste-master-livraison"}
-    assert (world.folder / "poste-master-livraison.toml").read_text() == poste.stub("Requêtes du Board Steward de Livraison")
-    assert boards["poste-instance"].name == "Requêtes de l'Instance Steward"
-    assert boards["poste-master-livraison"].model == "poste" and boards["livraison"].model == ""
-    assert {i: b.post for i, b in boards.items()} == {"livraison": False, "poste-instance": True, "poste-master-livraison": True}
+    instance, requests = world.post_of(), world.post_of("livraison")
+    assert set(boards) == {"livraison", instance, requests}
+    assert all(is_issued(i) and world.registry.known(i, "board") for i in (instance, requests))  # emitted, not composed (ADR 0076)
+    assert (world.folder / f"{requests}.toml").read_text() == poste.stub("Requêtes du Board Steward de Livraison", "steward:livraison")
+    assert boards[instance].name == "Requêtes de l'Instance Steward"
+    assert boards[requests].model == "poste" and boards["livraison"].model == ""
+    assert {i: b.post for i, b in boards.items()} == {"livraison": False, instance: True, requests: True}
 
 
 def test_the_pass_never_rewrites_a_file_that_is_there_and_makes_a_deleted_one_again(world):
     world.define("livraison", TWO)
-    mine = '[board]\nmodel = "poste"\nname = "Courrier du chef"\ncolor = "teal"\n'
-    (world.folder / "poste-master-livraison.toml").write_text(mine)
+    mine = '[board]\nmodel = "poste"\nname = "Courrier du chef"\ncolor = "teal"\nfor = "steward:livraison"\n'
+    requests, instance = world.post_of("livraison"), world.post_of()
+    (world.folder / f"{requests}.toml").write_text(mine)
     world.boards.sync()
-    assert (world.folder / "poste-master-livraison.toml").read_text() == mine
-    assert world.boards.get("poste-master-livraison").board.name == "Courrier du chef"
-    (world.folder / "poste-instance.toml").unlink()
+    assert (world.folder / f"{requests}.toml").read_text() == mine
+    assert world.boards.get(requests).board.name == "Courrier du chef"
+    (world.folder / f"{instance}.toml").unlink()
     world.boards.sync()
-    assert (world.folder / "poste-instance.toml").read_text() == poste.stub("Requêtes de l'Instance Steward")
+    assert (world.folder / f"{instance}.toml").read_text() == poste.stub("Requêtes de l'Instance Steward", "instance")  # at its own id
 
 
 def test_a_board_without_a_steward_has_no_board_of_post_and_a_board_of_post_has_none(world):
     world.define("seul", TWO.replace('name = "Livraison"', 'name = "Seul"\nsteward = false'))
-    assert sorted(b.id for b in world.boards.list().boards) == ["poste-instance", "seul"]
-    assert not (world.folder / "poste-master-seul.toml").exists()
-    assert not (world.folder / "poste-master-poste-instance.toml").exists()
+    assert sorted(b.id for b in world.boards.list().boards) == sorted(["seul", world.post_of()])
+    assert [b for b in world.boards.list().boards if world.boards.addressee(b.id) == ("steward", "seul")] == []
 
 
-def test_a_board_whose_id_leaves_no_room_for_its_post_s_gets_none(world):
-    long = "b" * 30
+def test_a_board_whose_id_is_long_still_gets_a_board_of_post_of_an_id_that_is_short(world):
+    long = "b" * 30  # an id composed from it would not have fitted: the id of a post's board is emitted, whatever the board's
     world.define(long, TWO)
-    assert [b.id for b in world.boards.list().boards if b.model] == ["poste-instance"]
+    requests = world.post_of(long)
+    assert len(requests) == 6 and world.boards.addressee(requests) == ("steward", long)
 
 
 def test_the_pass_without_an_instance_writes_nothing(world):
@@ -181,25 +182,21 @@ def test_the_pass_without_an_instance_writes_nothing(world):
 
 def test_the_addressee_of_a_board_of_post_is_its_post(world):
     world.define("livraison", TWO)
-    assert world.boards.addressee("poste-instance") == ("instance", "")
-    assert world.boards.addressee("poste-master-livraison") == ("steward", "livraison")
+    assert world.boards.addressee(world.post_of()) == ("instance", "")
+    assert world.boards.addressee(world.post_of("livraison")) == ("steward", "livraison")
     assert world.boards.addressee("livraison") is None
     world.define("poste-master-main", TWO)  # an ordinary file by that name, written by hand: not a board of post
     assert world.boards.addressee("poste-master-main") is None
     assert kind_of(lambda: world.boards.addressee("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_the_prefix_of_the_core_is_reserved_when_a_board_is_created(world):
-    assert kind_of(lambda: world.boards.create(NewBoard(id="poste-x"))) == (Kind.REFUSED, "RESERVED")
-    assert kind_of(lambda: world.boards.create(NewBoard(id="poste-master-x"))) == (Kind.REFUSED, "RESERVED")
-
-
 def test_a_board_of_post_has_no_repository_to_designate_a_clone_of_or_to_read_issues_in(world):
     world.define("livraison", TWO)
+    post = world.post_of()
     for verb in (
-        lambda: world.boards.designate("poste-instance", "/tmp/x"),
-        lambda: world.boards.group("poste-instance", GroupIssues(id="a", label="A")),
-        lambda: world.boards.ungroup("poste-instance", "a"),
+        lambda: world.boards.designate(post, "/tmp/x"),
+        lambda: world.boards.group(post, GroupIssues(id="a", label="A")),
+        lambda: world.boards.ungroup(post, "a"),
     ):
         assert kind_of(verb) == (Kind.REFUSED, "MODEL")
     assert world.boards.designate("livraison", "/tmp/x").path == "/tmp/x"
@@ -213,19 +210,108 @@ def test_a_board_that_says_steward_false_after_its_conversations_began_has_them_
     assert world.boards._birth_of(world.boards._store.board("livraison"), a) is None
 
 
+def test_the_relief_of_a_board_steward_is_found_by_its_thread_whatever_its_assignment_is_called(world):
+    world.define("livraison", TWO)
+    world.boards.tell("livraison", "bonjour")
+    world.ledger.db.execute("UPDATE assignments SET name = 'autre' WHERE name = 'steward-livraison'")
+    a = next(a for a in world.assignments.owned("board:livraison").assignments if a.name == "autre")
+    assert a.thread == "steward"
+    birth = world.boards._birth_of(world.boards._store.board("livraison"), a)
+    assert birth is not None and birth.thread == "steward"
+    assert [c.name for c in world.boards.get("livraison").conversations] == ["autre"]
+
+
 def test_a_board_steward_s_post_says_the_board_that_holds_its_requests_and_no_other_post_does(world):
     world.define("livraison", TWO)
     held = [(p.post, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"]
-    assert held == [("Board Steward", "poste-master-livraison")]
-    assert [p for p in world.boards.posts() if p.scope.startswith("board:poste-")] == []  # a board of post has no steward, so no post
+    assert held == [("Board Steward", world.post_of("livraison"))]
+    assert [
+        p for p in world.boards.posts() if p.scope in {f"board:{world.post_of()}", f"board:{world.post_of('livraison')}"}
+    ] == []  # a board of post has no steward, so no post
 
 
-def test_a_post_s_board_whose_definition_no_longer_reads_is_still_known_by_its_id(world):
-    world.define("poste-instance", poste.stub("Requêtes de l'Instance Steward"))
+def test_a_post_s_board_whose_definition_no_longer_reads_is_still_known_by_its_model(world):
+    world.define("poste-instance", poste.stub("Requêtes de l'Instance Steward", "instance"))
     world.define("livraison", TWO)
-    for board in ("poste-instance", "livraison"):
-        world.outdate(board, TWO + '[[decisions]]\nid = "go"\noptions = [{ id = "ok", green = true }]\n')
+    broken = '[[decisions]]\nid = "go"\noptions = [{ id = "ok", green = true }]\n'
+    world.outdate("poste-instance", poste.stub("Requêtes", "instance") + broken)  # it still says it takes the model
+    world.outdate("livraison", TWO + broken)
     assert {b.id: (bool(b.problem), b.post) for b in world.boards.list().boards if b.id in ("poste-instance", "livraison")} == {
         "livraison": (True, False),
         "poste-instance": (True, True),
     }
+
+
+# ---- `for`: the board of post says whose requests it holds (card 58); its id says nothing
+
+
+def test_a_board_of_post_says_whose_requests_it_holds_in_for():
+    for value in ("instance", "steward:livraison"):
+        assert grammar.parse(poste.stub("Requêtes", value)).addressee == poste.addressed(value)
+    assert grammar.parse(poste.stub("Requêtes")).addressee is None  # a file that says nothing: written before `for`
+    assert poste.stub("Requêtes", "steward:b").splitlines()[-1] == 'for = "steward:b"'
+
+
+@pytest.mark.parametrize("value", ['"chef"', '"steward:"', '"steward:Bad Id"', '"instance:x"', "3", "true"])
+def test_for_is_the_instance_or_a_steward_and_its_board(value):
+    assert "board.for" in refusal(f'[board]\nmodel = "poste"\nname = "X"\nfor = {value}\n')
+
+
+def test_a_file_that_does_not_take_the_model_may_not_say_for():
+    why = refusal(ORDINARY.replace('name = "Livraison"', 'name = "Livraison"\nfor = "instance"'))
+    assert "board.for" in why and "modèle poste" in why
+
+
+def post_file(name, value):
+    return poste.stub(name, value)
+
+
+def test_a_board_of_post_with_any_id_receives_the_requests_of_the_steward_it_names(world):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "zz9.toml").write_text(post_file("Courrier de Livraison", "steward:livraison"))
+    world.define("livraison", TWO)
+    assert world.boards.addressee("zz9") == ("steward", "livraison")
+    assert not (world.folder / "poste-master-livraison.toml").exists()  # one board designates it already: none is made
+    assert [(p.post, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"] == [("Board Steward", "zz9")]
+    assert world.boards.get("zz9").board.post is True
+
+
+def test_a_request_made_in_such_a_board_wakes_the_steward_it_names(world):
+    from debussy.card import NewCard
+
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "zz9.toml").write_text(post_file("Courrier de Livraison", "steward:livraison"))
+    world.define("livraison", TWO)
+    n = world.cards.create(NewCard(title="Où en est-on ?", board="zz9")).id
+    world.cards.sweep()
+    assert any(f"La requête {n}" in m.body for m in world.sessions.get("steward-livraison").messages)
+
+
+def test_a_board_deleted_takes_the_board_of_requests_that_names_it_whatever_its_id(world):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "zz9.toml").write_text(post_file("Courrier", "steward:livraison"))
+    world.define("livraison", TWO)
+    assert kind_of(lambda: world.boards.delete("zz9", DIRECTOR)) == (Kind.REFUSED, "POSTE")  # while its board is there
+    world.boards.delete("livraison", DIRECTOR)
+    assert "zz9" not in [b.id for b in world.boards.list().boards] and not (world.folder / "zz9.toml").exists()
+
+
+def test_a_board_of_post_whose_board_is_gone_is_orphan_and_may_be_deleted(world):
+    world.define("zz8", post_file("Courrier orphelin", "steward:disparu"))
+    world.boards.delete("zz8", DIRECTOR)
+    assert "zz8" not in [b.id for b in world.boards.list().boards]
+
+
+def test_the_first_message_of_a_board_steward_says_the_board_that_holds_its_requests(world):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "zz9.toml").write_text(post_file("Courrier", "steward:livraison"))
+    world.define("livraison", TWO)
+    world.boards.tell("livraison", "bonjour")
+    first = world.sessions.get("steward-livraison").messages[0].body
+    assert "`zz9`" in first and "requêtes" in first
+
+
+def test_the_pure_model_reads_ids_as_the_board_does():
+    from debussy.board import model
+
+    assert (poste.ID.pattern, poste.ID_MAX) == (model.ID.pattern, model.ID_MAX)

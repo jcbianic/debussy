@@ -607,6 +607,23 @@ def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_boar
     assert [c["card"]["id"] for c in on["columns"][0]["states"][0]["cards"]] == [n] and on["total"] == 1
     assert client.get("/cards/board/ms", params={"agent": "ravel"}).json()["total"] == 0
 
+def test_a_cards_relations_are_read_apart_from_the_registry_and_an_unknown_card_is_not_found(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    c = client.get("/cards/1/relations")
+    assert c.status_code == 200
+    got = c.json()
+    assert (got["card"], got["live"], [p["kind"] for p in got["parties"]]) == (1, True, ["director"])
+    assert client.get("/cards/9/relations").status_code == 404
+
+
+def test_a_partys_instruments_are_read_apart_and_an_unknown_card_or_party_is_not_found(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    assert client.get("/cards/1/instruments").status_code == 404  # no handler on this board: no party to default to
+    assert client.get("/cards/1/instruments", params={"party": "nobody"}).json()["code"] == "PARTY"
+    assert client.get("/cards/9/instruments").status_code == 404
+
 
 DAG = """
 [board]

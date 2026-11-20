@@ -79,7 +79,6 @@ from debussy.agent import (
     Birth,
     Told,
     free_conversation,
-    is_conversation_of,
     live_conversation,
     pick_conversation,
 )
@@ -91,6 +90,7 @@ from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
+    BoardCreated,
     BoardDetail,
     BoardLineView,
     BoardListing,
@@ -126,6 +126,7 @@ from debussy.board.views import (
     WorkflowText,
 )
 from debussy.cycle import Cycles, Draw, weighted
+from debussy.ids import Ids, is_issued
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
 from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
 from debussy.kernel.caller import key as party_key
@@ -185,6 +186,8 @@ class Boards:
         purge: Callable[[str], int] = lambda id: 0,
         missions: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
         clock: Callable[[], str] = now,
+        ids: Ids | None = None,
+        adopt: bool = False,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
@@ -192,37 +195,35 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `missions`: what each agent serves on a board, handed the same way (for Board names no Card): its live
-        cards, and whether a session of them runs (default: none)."""
+        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
+        files of the folder at the form of an emitted id are adopted by the registry now (ADR 0076, D7; default: no)."""
         self._held, self._purge, self._missions = held, purge, missions
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
         self._lock = ledger.lock
+        self._ids = ids or Ids(ledger)
+        if adopt and files is not None:
+            self._ids.adopt([id for id in files.ids() if is_issued(id)], "board")
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
-    def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> Told:
-        """A board initiated (ADR 0065, D9): its Board Steward, the agent the board owns, is born in the instance's repository, its first
-        conversation told the board to write and the Director's brief. The board exists once its file is there and valid (the pass
-        registers it); until then the list shows it as pending."""
-        id, files = d.checked_id(req.id), self._folder()
-        if id.startswith(poste.PREFIX):
-            raise refused("RESERVED", f"le préfixe {poste.PREFIX} est réservé au core : ses boards sont ceux des postes, pas le vôtre")
+    def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
+        """A board initiated (ADR 0065, D9): its id is emitted now (ADR 0076) and its Board Steward, the agent the board owns, is born in
+        the instance's repository, its first conversation told the board to write and the Director's brief. The board exists once its
+        file is there and valid (the pass registers it); until then the list shows it as pending."""
+        files, name = self._folder(), req.name.strip()
+        if not name:
+            raise invalid("NAME", "un board se crée par son nom : `debussy board create --name`")
         repository, clone = d.checked_repository(req.repository), _checked_path(req.clone)
-        name, on_file = req.name.strip() or id, files.read(id) is not None
-        with self._lock:
-            if self._store.board(id) is not None or on_file:
-                raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
-            if founding := self._founding(id):
-                raise refused("CREATING", f"le board {id} est déjà en création : agent {founding[0].name}")
+        id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._steward_birth(id, None, brief, clipped_title(f"Steward du board {name}"))
         told = self._agents.tell(AssignmentTell(name=f"{d.STEWARD_TALK}-{id}", birth=birth), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
-        return told
+        return BoardCreated(**told.model_dump(), board=id)
 
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
@@ -355,12 +356,13 @@ class Boards:
         with self._lock:
             b = self._need(key)
             groups = tuple(self._store.groups(b.id))
+            requests = self._requests_of(b.id)
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         if x is not None and x.steward is None:
             raise refused("NO_STEWARD", f"le board {b.id} n'a pas de steward (steward = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
-        brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
+        brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := pick_conversation(talks, conversation, new, "le steward de ce board")) is not None:
@@ -426,7 +428,7 @@ class Boards:
         read them (`READ_ONLY`): the brick says it, the console only shows it."""
         with self._lock:
             b = self._need(key)
-        mine = [a for a in self._agents.owned(f"board:{b.id}").assignments if is_conversation_of(a.name, "talk", f"{b.id}-{agent}")]
+        mine = [a for a in self._agents.owned(f"board:{b.id}").assignments if a.thread == "talk" and a.role == agent]
         return Talks(conversations=mine, read_only=d.READ_ONLY)
 
     def _steward_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
@@ -442,6 +444,7 @@ class Boards:
             brief="\n\n".join(x for x in (post.brief if post else "", brief) if x),
             threshold=post.threshold if post else 0,
             relief=True,
+            thread="steward",
         )
 
     def _relieve(
@@ -477,19 +480,20 @@ class Boards:
         return relieved
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
-        """The birth of the relief of `a`, by the post its name says: a conversation of the steward, or a state's stage steward; None
+        """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, or a state's stage steward; None
         for another or a post the board no longer gives."""
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        if is_conversation_of(a.name, d.STEWARD_TALK, b.id):
+        if a.thread == "steward":
             if x is not None and x.steward is None:  # `steward = false` since its conversations began: no post to relieve
                 return None
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
-            brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
+                requests = self._requests_of(b.id)
+            brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
             return self._steward_birth(b.id, x, brief, a.title)
-        state = a.name.removeprefix(f"stage-{b.id}-")
-        o = self.rules(b.id).cards.stage(state) if x is not None and state != a.name else None
+        state = a.thread.removeprefix("stage:")
+        o = self.rules(b.id).cards.stage(state) if x is not None and state != a.thread else None
         if o is None:
             return None
         return Birth(
@@ -500,6 +504,7 @@ class Boards:
             brief=o.brief,
             threshold=o.threshold,
             relief=True,
+            thread=a.thread,
         )
 
     def ask_type(self, key: str, req: NewType, caller: Caller = DIRECTOR) -> Told:
@@ -571,7 +576,7 @@ class Boards:
         files = self._folder()
         with self._lock:
             b = self._need(key)
-            if b.id == poste.INSTANCE or ((to := poste.addressee(b.id)) is not None and self._store.board(to[1]) is not None):
+            if (to := poste.addressee_of(b.definition)) is not None and (to[0] == "instance" or self._store.board(to[1]) is not None):
                 raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
         gone = self.removal(b.id)
         self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
@@ -580,16 +585,15 @@ class Boards:
         with self._lock, self._store.transaction():
             self._journals.purge([f"board:{b.id}"])
             self._store.purge(b.id)
-        requests = poste.master_of(b.id)  # its Board Steward's requests have no board to be made of: they go with it
         with self._lock:
-            there = self._store.board(requests) is not None
-        if there:
-            self._agents.retire([f"board:{requests}"], caller, f"le board {b.id} est supprimé")
-            self._purge(requests)
-            files.delete(requests)
+            requests = [x.id for x in self._store.listed() if poste.addressee_of(x.definition) == ("steward", b.id)]
+        for id in requests:  # its Board Steward's requests, the boards whose `for` names it, have no board to be made of: they go with it
+            self._agents.retire([f"board:{id}"], caller, f"le board {b.id} est supprimé")
+            self._purge(id)
+            files.delete(id)
             with self._lock, self._store.transaction():
-                self._journals.purge([f"board:{requests}"])
-                self._store.purge(requests)
+                self._journals.purge([f"board:{id}"])
+                self._store.purge(id)
         return gone
 
     def queue_share(self, key: str) -> int:
@@ -629,7 +633,7 @@ class Boards:
         with self._lock:
             found = self._store.listed()
         owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
-        ids = {b.id for b in found}
+        asked = {to[1]: b.id for b in found if (to := poste.addressee_of(b.definition)) is not None and to[0] == "steward"}
         held = []
         for b in found:
             try:
@@ -639,8 +643,7 @@ class Boards:
             live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
             for n, (label, post) in enumerate(x.posts()):
                 shares, duty = post.shares(), _on_duty(b.id, x, label, live)
-                asked = poste.master_of(b.id)
-                requests = asked if x.steward is not None and n == 0 and asked in ids else ""  # the Board Steward's, the first post
+                requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""  # the Board Steward's, the first post
                 held += [
                     AgentPost(
                         agent=id,
@@ -805,6 +808,42 @@ class Boards:
             registered, adopted = registered + more, adopted + again
         return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
 
+    def rekey(self, boards: Mapping[str, str], agents: Mapping[str, str]) -> builtins.list[str]:
+        """The boards' files under the ids the ledger's migration drew (ADR 0076, the one migration; `Ids.rekeyed`, new id by old id): each
+        `boards/<old>.toml` becomes `boards/<new>.toml`, every file of the folder cites the new ids of its agents and of the board it is for
+        (comments and free text as they were; a post's board at the id the core composed, which says no `for`, is given the one that id said), the boards are read again, and a board that had no clone designated is given the one at its
+        old place, `<runtime>/clones/<old>` (nothing is moved). The ids renamed now. Doing it twice changes nothing. A verb of that migration
+        alone, removed once every instance has passed it."""
+        if self._files is None:
+            return []
+        renamed = []
+        for old, new in boards.items():
+            if (text := self._readable(old)) is not None:
+                if poste.takes_model(text) and poste.addressee_of(text) is None and (said := poste.composed_for(old, boards)):
+                    text = poste.with_for(text, said) or text  # a post's board that predates `for` is given the one its old id said
+                self._files.write(new, text)
+                self._files.delete(old)
+                renamed.append(new)
+        for id in self._files.ids():
+            if (text := self._readable(id)) is not None and (translated := grammar.translated(text, boards, agents)) != text:
+                self._files.write(id, translated)
+        self.sync()
+        for old, new in boards.items():
+            self._designate_old(old, new)
+        return renamed
+
+    def _designate_old(self, old: str, new: str) -> None:
+        """The clones a board had at its old place (`<clones>/<old>`, `<clones>/<old>+<repository>`) designated for its new id, where none is."""
+        if self._clones is None:
+            return
+        with self._lock, self._store.transaction():
+            if (b := self._store.board(new)) is None:
+                return
+            for which, _ in self._clone_ids(b):
+                path = self._clones / (f"{old}+{which}" if which else old)
+                if path.is_dir() and not self._store.clone(new, which):
+                    self._store.designate(new, str(path), which)
+
     def _read_folder(self) -> tuple[builtins.list[str], builtins.list[str]]:
         """The folder read into the ledger: the ids registered, the ids adopted."""
         assert self._files is not None
@@ -816,7 +855,7 @@ class Boards:
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)
-                if text is None or (b is not None and text == b.definition):
+                if text is None or (b is not None and text == b.definition) or (b is None and self._not_emitted(id)):
                     continue
                 try:
                     x = _checked(text, declared)
@@ -834,23 +873,34 @@ class Boards:
         return registered, adopted
 
     def _write_posts(self) -> bool:
-        """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Steward's, and the Board Steward's of
-        each board that has one and whose id leaves room for it. A file that is there is never written over, whatever it says."""
+        """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Steward's, and the Board Steward's
+        of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
+        A file that is there is never written over; one that went
+        while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0076)."""
         assert self._files is not None
         with self._lock:
             boards = self._store.listed()
-        wanted = {poste.INSTANCE: "Requêtes de l'Instance Steward"}
+        wanted: dict[tuple[str, str], str] = {("instance", ""): "Requêtes de l'Instance Steward"}
         for b in boards:
             try:
                 x = _read(b)
             except DomainError:
                 continue
-            if x.steward is not None and len(poste.master_of(b.id)) <= d.ID_MAX:
-                wanted[poste.master_of(b.id)] = f"Requêtes du Board Steward de {x.name}"
-        there = set(self._files.ids())
-        for id in wanted.keys() - there:
-            self._files.write(id, poste.stub(wanted[id]))
-        return bool(wanted.keys() - there)
+            if x.steward is not None:
+                wanted[("steward", b.id)] = f"Requêtes du Board Steward de {x.name}"
+        texts = {id: self._readable(id) for id in self._files.ids()}
+        held = {to: id for id, text in texts.items() if text is not None and (to := poste.addressee_of(text)) is not None}
+        registered = {to: b.id for b in boards if (to := poste.addressee_of(b.definition)) is not None}
+        written = False
+        for to in wanted.keys() - held.keys():
+            if to in registered:  # its file went, its board stays (its cards with it): made again at its own id
+                self._files.write(registered[to], poste.stub(wanted[to], _for(to)))
+            else:
+                id = self._ids.emit("board", avoid=set(texts))  # a board of post is a board: its id is emitted too
+                self._files.write(id, poste.stub(wanted[to], _for(to)))
+                texts[id] = ""
+            written = True
+        return written
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -1020,10 +1070,10 @@ class Boards:
 
     def addressee(self, board: str) -> tuple[str, str] | None:
         """Whose requests a post's board holds (ADR 0051): `("instance", "")`, or `("steward", <board>)` for a Board Steward's; None for a
-        board that is no post's (its definition does not take the post model, or its id is not the core's)."""
+        board that is no post's (its definition does not take the post model, or says no `for`)."""
         with self._lock:
             b = self._need(board)
-        return poste.addressee(b.id) if not _problem(b.definition) and _parsed(b.definition).model == poste.NAME else None
+        return poste.addressee_of(b.definition)
 
     def repositories(self, key: str) -> builtins.list[RepositoryClone]:
         """The board's repositories, the default one first, each with where its clone is and whether it is there (a `stat`, with the lock
@@ -1080,7 +1130,7 @@ class Boards:
         problem = _problem(b.definition)
         if problem:
             return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place)
-        return BoardView.of(
+        view = BoardView.of(
             b,
             _parsed(b.definition),
             names,
@@ -1094,6 +1144,11 @@ class Boards:
             applied,
             f"{FOLDER}/{b.id}{SUFFIX}",
         )
+        posts = view.posts()
+        known = self._agents.agent_names({h.agent for p in posts for h in p.agents})
+        for p in posts:
+            p.named(known)
+        return view
 
     def _places(self) -> Callable[[str], tuple[str, int]]:
         """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group
@@ -1160,6 +1215,16 @@ class Boards:
         """The conversations of the Board Steward of `id`, not archived: of a board not registered, those writing its file."""
         return _conversations(self._agents.list(owner=f"board:{id}").assignments, id)
 
+    def _requests_of(self, board: str) -> str:
+        """The id of the board of post that holds the requests of `board`'s Board Steward, by its `for`; empty when there is none yet."""
+        return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("steward", board)), "")
+
+    def _not_emitted(self, id: str) -> bool:
+        """Whether a file's id is one Debussy never emitted (ADR 0076, D1): a word (`livraison`) or the form of an id that a hand imitated.
+        The registry alone adopts."""
+        with self._lock:
+            return not self._ids.known(id, "board")
+
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
         assert self._files is not None
@@ -1215,6 +1280,9 @@ class Boards:
             if not d.ID.fullmatch(id):
                 found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
                 continue
+            if self._not_emitted(id):
+                found.append(Unloaded(id=id, path=path, problem=NOT_EMITTED))
+                continue
             try:
                 x = _checked(self._files.read(id) or "", self._agents.declared())
                 with self._lock:
@@ -1224,6 +1292,9 @@ class Boards:
                 continue
             found.append(Unloaded(id=id, path=path, problem="valide : la prochaine passe du moteur l'enregistre"))
         return found
+
+
+NOT_EMITTED = "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at an id Debussy never emitted is left aside
 
 
 def _is_self(text: str) -> bool:
@@ -1255,15 +1326,20 @@ def _checked_path(text: str) -> str:
     return str(path)
 
 
+def _for(to: tuple[str, str]) -> str:
+    """What a post's board says in `for` to hold the requests of `to`."""
+    return "instance" if to[0] == "instance" else f"steward:{to[1]}"
+
+
 def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
-    """The board's conversations with its steward, newest first: its assignments named `steward-<id>`, `steward-<id>.2`…"""
-    return [a for a in assignments if is_conversation_of(a.name, d.STEWARD_TALK, board)]
+    """The board's conversations with its steward, newest first: its assignments born with the thread `steward`."""
+    return [a for a in assignments if a.thread == "steward"]
 
 
 def _talk(board: str, a: AssignmentView) -> bool:
-    """Whether `a`, an assignment the board owns, is a conversation of the Director with a recruit (`talk-<board>-<agent>`), not a relief
-    of one of its posts: what the counts of the team and the sessions of the board leave out."""
-    return a.name.startswith(f"talk-{board}-")
+    """Whether `a`, an assignment the board owns, is a conversation of the Director with a recruit (born with the thread `talk`), not a
+    relief of one of its posts: what the counts of the team and the sessions of the board leave out."""
+    return a.thread == "talk"
 
 
 def _busy(a: AssignmentView) -> bool:
@@ -1273,12 +1349,12 @@ def _busy(a: AssignmentView) -> bool:
 
 
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
-    """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the names the board gives
-    them (`_birth_of` reads them the same way): a conversation of its steward, a state's stage steward. Another post has no relief."""
+    """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the thread they were born
+    with (`_birth_of` reads them the same way): a conversation of its steward, a state's stage steward. Another post has no relief."""
     if label == d.FUNCTIONS[d.BOARD_STEWARD]:
-        return {a.role for a in live if is_conversation_of(a.name, d.STEWARD_TALK, board)}
+        return {a.role for a in live if a.thread == "steward"}
     stage = next((s.id for s in x.cards.states if s.steward and label == definition.stage_post(s.label)), None)
-    return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}
+    return {a.role for a in live if stage is not None and a.thread == f"stage:{stage}"}
 
 
 _ROLES: dict[str, Role] = {"created": "opens", "defined": "edits", "told": "says", "note": "says", "handover": "hands"}
