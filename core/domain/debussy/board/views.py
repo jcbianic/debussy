@@ -478,7 +478,7 @@ class BoardLineView(View):
 
 
 class Recruit(View):
-    """An agent of a board's team (card 75, ADR 0068), once: a holder of its posts, with every post it holds there in the order the file
+    """An agent of a board's team (card 75, ADR 0075), once: a holder of its posts, with every post it holds there in the order the file
     says them, or an agent `[board] recruits` lists that holds none (`posts` empty, its `department` says where it sits). The team
     runs in the file's order: the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts."""
 

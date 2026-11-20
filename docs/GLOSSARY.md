@@ -385,7 +385,7 @@ its Board Master's, the Board Masters under the Instance Master's (ADR 0042). Fr
 _Avoid_: Role, seat, slot, position
 
 **Recruit**:
-An agent of a board's team (ADR 0068): a **holder** of one of its posts, or an agent its file lists in `[board] recruits`, which holds none and
+An agent of a board's team (ADR 0075): a **holder** of one of its posts, or an agent its file lists in `[board] recruits`, which holds none and
 says its department instead. The board's file declares it, the instance's agents' files say who it is. Recruiting writes the list, it fills no post;
 a post is filled from the board's configuration. Its **head** is the holder of the Board Master's post, the first recruit. A recruit gives no right: the post does. French: *recrue*, *tête*.
 _Avoid_: Assigned, member

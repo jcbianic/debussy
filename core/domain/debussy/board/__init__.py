@@ -16,7 +16,7 @@ another brick, an extension):
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that hold no post of it and have one of their function; boards.recruit("livraison", NewRecruit(agent="ravel", post=""))
-    boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0068): the agents that hold its posts, each once, its master's holder first, then those its `recruits` lists: a read of the agents' files, of its own
+    boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0075): the agents that hold its posts, each once, its master's holder first, then those its `recruits` lists: a read of the agents' files, of its own
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
