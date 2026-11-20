@@ -540,7 +540,28 @@ and the **notes** its master writes in it. A runtime has a journal of its own: e
 break something, and each that failed.
 A card's journal is kept by the module Journal (ADR 0062): one table for the lines of any owner, known as `<kind>:<ref>`, one sequence
 of places for all, a line never rewritten nor removed; what a kind means and what its data says stay its owner's.
-_Avoid_: Log, history, card log
+The module reads at any **scope** (ADR 0070): `card:12`, `board:debussy` (the lines of its cards and its own) or `*` (the instance:
+every card's and every board's). What it gives back is a **page**: the lines of one UTC day at a scope, in the order of their places,
+at most 500; `before` a place goes back to the day of the line that precedes it, and `after` a place gives the lines written since, to
+refresh. Each line is read by the **reader** of its owner's kind (Card's, Board's): it says what its owner says of it, in a closed
+vocabulary the module defines, a **weight** (a *fact*, or a *trace*: a deposit, a word on where the card is), a **role** (what the line
+does: opens, moves, edits, holds, keeps, attaches, reports, judges, asks, answers, says, hands, closes, which gives its icon) and a
+**tone** (green or not for a decision). The sentence that says a line is the console's.
+The module also gives a **digest** of a scope (`debussy journal --digest`, `GET /journal/digest`): over 1 to 31 UTC days, the most recent
+first, per day its lines by hour, weight and role, the owners that **moved** (a line of the day whose state differs from the owner's
+previous line, even from before the day), were judged green or not, and **ended** (first passage in an end state that day), and the
+**waits** on the Director that began that day with the longest; per owner its course and its waits; and the waits open now. It ignores
+the filters of a page. See **Wait** below.
+_Avoid_: Log, history, card log, feed, event
+
+**Wait** (the Director's):
+The time a thing of Debussy waits on the Director, one definition for the timeline, the digest and the console. A card's is each stretch
+of its journal after which its board says it awaits a decision only he takes (the framing verdict included), from the line that opened
+it to the one after which it awaits none, or to the card's end (open while the card goes on); and each **waiting line** he may answer,
+from the line to its answer, open until it has one. A line only a session may answer waits on no one. The module Journal does not know
+it: a reader says it, Card's through `Wait`s the digest passes on as they are.
+French: *attente*.
+_Avoid_: Delay, blocked
 
 **Place**:
 The number of a line in its journal, which says what came before what: the order the board judges on (a decision is fresh when it
