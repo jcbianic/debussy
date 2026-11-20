@@ -57,8 +57,8 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const selected = computed(() => (fresh.value ? "" : picked.value || latest.value?.name || ""));
   const target = computed<BoardRecruitTalk>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : {}));
   /** The panel's title: who is spoken to, and where (the board's name). */
-  const who = computed(() => recruits.value.find((r) => r.agent === agent.value)?.agent_name || agent.value);
-  const title = computed(() => boardTalkTitle(who.value, toValue(boardName) || toValue(board)));
+  const spoken = computed(() => recruits.value.find((r) => r.agent === agent.value)?.agent_name || agent.value);
+  const title = computed(() => boardTalkTitle(spoken.value, toValue(boardName) || toValue(board)));
   /** What the panel says of the rights: the brick's word (`read_only`), not decided here; "" until it is read. */
   const context = computed(() => (detail.value ? boardTalkContext(detail.value.read_only) : ""));
 

@@ -45,8 +45,8 @@ test("a panel with its own words says who is spoken to and what the first messag
 });
 
 test("a panel that has something to say of the one spoken to (its rights) says it in one line above the conversations, and none otherwise", async () => {
-  const said = await mount(Talk, { ...base, session, context: "Voit les cartes · lecture seule déclarée" });
-  assert.equal(said.find("[data-test=talk-context]")!.textContent, "Voit les cartes · lecture seule déclarée");
+  const said = await mount(Talk, { ...base, session, context: "Voit le dépôt · lecture seule déclarée" });
+  assert.equal(said.find("[data-test=talk-context]")!.textContent, "Voit le dépôt · lecture seule déclarée");
   const none = await mount(Talk, { ...base, session });
   assert.equal(none.find("[data-test=talk-context]"), null);
 });
