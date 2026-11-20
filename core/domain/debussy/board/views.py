@@ -262,7 +262,9 @@ class Posting(View):
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task steward's: the cards it keeps at most
     stalled: int = 0  # a task steward's: the minutes a card must have stood still, unexplained, to be told to it
-    tries: int = WATCH_TRIES  # a task steward's: the times a card is told to it for one entry in a state; at the last, the Director is asked
+    tries: int = (
+        WATCH_TRIES  # a task steward's: the times a card is told to it for one entry in a state; at the last, the Director is asked
+    )
 
 
 class RepositoryView(View):

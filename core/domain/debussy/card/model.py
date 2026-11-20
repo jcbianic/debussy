@@ -711,7 +711,12 @@ def watched(
         steward = Steward(board, name, f"Task Steward {num} du board {board}", o)
         out.append(
             Summons(
-                c, text, Proof("watch", key, name), steward, ask=ask, line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})"
+                c,
+                text,
+                Proof("watch", key, name),
+                steward,
+                ask=ask,
+                line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})",
             )
         )
         keepers[name] += c.id not in kept
