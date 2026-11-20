@@ -1,6 +1,6 @@
 // End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console), with a fake
 // `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the instance's folders, to read its ledger and logs).
-import { test, before, after } from "node:test";
+import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import zlib from "node:zlib";
@@ -24,7 +24,7 @@ const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
 const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
-let tmp, aside, instance, env, browser, page, errors, key, cookie;
+let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "";
 // The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const json = { "content-type": "application/json" };
@@ -87,8 +87,10 @@ before(async () => {
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
-  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
+  page.on("console", (m) => m.type() === "error" && errors.push((m.location().url ? `${m.text()} (${m.location().url})` : m.text()) + (/Hydration/.test(m.text()) ? ` [during: ${running}]` : "")));
 });
+
+beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
 
 after(async () => {
   await browser?.close();
@@ -183,7 +185,7 @@ test("the home page is the Director's: it redirects nowhere, shows the health ba
   await page.goto(BASE);
   await page.locator("[data-test=home-health]").waitFor();
   assert.equal(new URL(page.url()).pathname, "/");   // no redirection to the Sessions any more
-  assert.equal(await page.locator("#rail nav a[aria-current=page]").count(), 0);   // no entry of the sidebar is its own
+  assert.deepEqual(await page.locator("#rail nav a[aria-current=page]").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-home"]);   // the Accueil is the entry of the sidebar that is its own, and the only one
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.locator("#rail [data-test=brand]").click();
@@ -196,10 +198,12 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
+  // the Accueil alone first, with no header, then two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
   assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Gérer les boards", "Organisation", "Observabilité", "Instance Master"]);
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Organisation", "Observabilité", "Instance Master"]);
+  assert.equal(await page.locator("#rail nav a").first().getAttribute("data-test"), "nav-home");   // above « Boards »
+  assert.equal(await page.locator("[data-test=nav-home]").getAttribute("aria-current"), null);   // not the page: no path below the root is the home
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
   // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », then Extensions, before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
@@ -880,7 +884,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   const palette = page.locator("[data-test=palette]");
   await keys("?");
   await palette.waitFor();
-  assert.match(await palette.innerText(), /Aller à[\s\S]*Sessions[\s\S]*Démo[\s\S]*Console[\s\S]*Palette/);
+  assert.match(await palette.innerText(), /Aller à\s*Accueil[\s\S]*Sessions[\s\S]*Console[\s\S]*Palette/);   // the Accueil heads « Aller à » (the list is windowed: the foot's pages are not all drawn, « Compte » is found below by typing)
   await page.keyboard.type("Compte");
   await page.waitForFunction(() => /Compte/.test(document.querySelector("[data-test=palette] [role=option]")?.textContent ?? ""));   // the filter has answered: Enter takes its first
   await keys("Enter");
@@ -895,6 +899,8 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await palette.waitFor();
   await keys("Escape");
   await palette.waitFor({ state: "detached" });
+  await keys("g", "h");   // go.home, from another page
+  await page.waitForURL(`${BASE}/`);
   // « / » puts the focus on the page's search, where a key is a letter, not a command; ⌘B folds the sidebar, even there
   await keys("g", "s");
   await page.waitForURL(/\/observability\/sessions/);
@@ -1608,6 +1614,7 @@ test("a board is deleted from « Gérer les boards » by its row's trash, and fr
   const palette = page.locator("[data-test=palette]");
   await palette.waitFor();
   await page.keyboard.type("Supprimer le board");
+  await palette.getByText("Accueil").waitFor({ state: "detached" });   // filtered: the first choice is no longer the Accueil, which Enter would take
   await page.keyboard.press("Enter");
   await confirmDeletion("Palette", "aucune carte");
   assert.equal((await gateway("/boards/palette")).status, 404);
@@ -2171,6 +2178,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   assert.match(await row("go.instance").innerText(), /G\s*D\s*instance/);   // the instance's choice, key by key, marked
   assert.match(await row("session.tree").innerText(), /Arbre\s*session\.tree\s*A/);   // a page's command, though not on its page
   assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");   // empty: its own keys
+  assert.equal(await field("go.home").getAttribute("placeholder"), "g h");   // the Accueil's, which can be changed like the others
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
   await field("go.account").fill("g m");
   await keys(`${metaKey()}+s`);
