@@ -1152,7 +1152,7 @@ class Cards:
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=sessions,
-            orchestrator=handler,
+            handler=handler,
             type=t,
             outcome=cycles.cards.outcome(c.state) if cycles else "",
             stray=cycle_rules is not None and not cycle_rules.on_path(facts),
@@ -1876,17 +1876,17 @@ class Cards:
                 cards = self._store.listed(board=board, archived=None)
                 journals = self._journals.of_each(d.owner(c.id) for c in cards)
             for t in rules.cards.types:
-                holders = t.orchestrator.agents if t.orchestrator else []
+                holders = t.handler.agents if t.handler else []
                 if agent not in [h.agent for h in holders]:
                     continue
-                assert t.orchestrator is not None
+                assert t.handler is not None
                 mine = [c for c in cards if rules.cards.type_of(Facts(type=c.type)).id == t.id]
                 found.append(
                     PostWork(
                         scope=f"board:{board}",
                         scope_name=name,
                         post=rules.cards.post(t.id),
-                        function=t.orchestrator.function,
+                        function=t.handler.function,
                         holders=[PostHolder(agent=h.agent, weight=h.weight, share=h.share) for h in holders],
                         owners=[
                             OwnerWork(
@@ -2097,7 +2097,7 @@ class Cards:
         if handler is not None and handler.pending and handler.status not in ("starting", "running"):
             waits.append(CycleWait("queue", f"message à {handler.name}, attend une place", handler.pending_since))
         works = Works(
-            handled=type is not None and type.orchestrator is not None,
+            handled=type is not None and type.handler is not None,
             handler_status=status,
             started_at=handler.started_at if handler is not None else "",
             ended_at=(handler.ended_at or "") if handler is not None else "",
@@ -2129,8 +2129,8 @@ class Cards:
             kept_by=kept if doing.stalled and d.stop_told(told, doing.since) else "",
             waits_for=doing.waits_for,
             waits_on=doing.waits_on,
-            orchestrator=handler.id if handler is not None else "",
-            orchestrator_name=handler.name if handler is not None else "",
+            handler=handler.id if handler is not None else "",
+            handler_name=handler.name if handler is not None else "",
             active=active,
             cost_usd=round(sum(s.tree_cost_usd for s in owned), 6),
             deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],

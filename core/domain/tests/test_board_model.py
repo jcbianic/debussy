@@ -175,7 +175,7 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
 
 
-def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orchestrator_and_its_conditions():
+def test_a_board_declares_its_card_types_with_their_decisions_journal_and_handler_and_its_conditions():
     d = grammar.parse(GATED)
     idea, fix = d.cards.types
     assert (idea.id, idea.label, fix.id, fix.label) == ("idea", "Idée", "fix", "Correction") and d.cards.type("") is idea
@@ -636,7 +636,7 @@ def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_
     d = grammar.parse(GATED)
     assert d.cards.awaited(Facts("framing")) == ()  # no framing deposited yet
     assert [x.id for x in d.cards.awaited(framed())] == ["framing"]
-    assert d.cards.awaited(framed(framing=("revise", 3))) == ()  # answered: the orchestrator's turn
+    assert d.cards.awaited(framed(framing=("revise", 3))) == ()  # answered: the handler's turn
     assert [x.id for x in d.cards.awaited(framed(framing=("revise", 1)))] == ["framing"]  # a new framing since
     assert d.cards.awaited(Facts("build", {"framing": 2, "demo": 4})) == ()  # validation is asked from review only
     assert [x.id for x in d.cards.awaited(Facts("review", {"demo": 4}))] == ["validation"]
@@ -735,7 +735,7 @@ def test_the_master_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
 
-def test_the_orchestrator_is_sent_to_the_two_commands_that_say_the_board_and_its_card_type():
+def test_the_handler_is_sent_to_the_two_commands_that_say_the_board_and_its_card_type():
     d = grammar.parse(GATED)
     told = prompts.handler("auto", d, d.cards.types[0])
     assert told.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in told  # its role says what it is
@@ -743,7 +743,7 @@ def test_the_orchestrator_is_sent_to_the_two_commands_that_say_the_board_and_its
     assert "Ses états" not in told and "Ses décisions" not in told  # described by the commands, not here
 
 
-def test_a_board_that_declares_test_steps_points_its_orchestrator_to_them():
+def test_a_board_that_declares_test_steps_points_its_handler_to_them():
     d = grammar.parse(GATED + '\n[[test]]\nid = "unit"\nrun = "make test"\n')
     told = prompts.handler("auto", d, d.cards.types[0])
     assert (
@@ -1001,7 +1001,7 @@ def test_an_activity_out_of_the_grammar_is_refused_with_its_place(text, where):
     assert where in refused(text)
 
 
-def test_the_orchestrator_is_told_which_states_are_end_states():
+def test_the_handler_is_told_which_states_are_end_states():
     d = grammar.parse(
         minimal(TYPE, states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "x"\nend = "failure"\n')
     )
@@ -1359,9 +1359,9 @@ def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_app
     assert c.ask_steps(Facts("gone", type="t")) == ()  # a stray has no step to come
 
 
-def test_a_board_lists_its_posts_its_master_its_stage_masters_and_its_orchestrators():
+def test_a_board_lists_its_posts_its_master_its_stage_masters_and_its_handlers():
     text = minimal(
-        TYPE + 'label = "Idée"\norchestrator = ["satie", "poulenc"]\n',
+        TYPE + 'label = "Idée"\nhandler = ["satie", "poulenc"]\n',
         states='[[states]]\nid = "todo"\nlabel = "À faire"\nmaster = "veilleur"\n',
     )
     assert [(label, p.function, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()] == [

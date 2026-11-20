@@ -165,7 +165,7 @@ class Pass:
             if (
                 c.state in ends
                 or c.id in away
-                or not gives.setdefault(c.type, cycles.cards.type_of(Facts(type=c.type)).orchestrator is not None)
+                or not gives.setdefault(c.type, cycles.cards.type_of(Facts(type=c.type)).handler is not None)
             ):
                 continue
             if (current := assignments[f"card:{c.id}"].current()) is None:

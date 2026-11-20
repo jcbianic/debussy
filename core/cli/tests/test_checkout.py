@@ -225,7 +225,7 @@ name = "Travail"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -245,10 +245,10 @@ heavy = true
 
 @pytest.fixture
 def work(world):
-    """A card on a board that declares test steps, and the environment of its orchestrator's session."""
+    """A card on a board that declares test steps, and the environment of its handler's session."""
     world.define("work", WORK)
     world.cards.create(NewCard(title="Une", board="work"))
-    return {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    return {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
 
 
 def measures(world):

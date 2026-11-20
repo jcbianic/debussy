@@ -18,7 +18,7 @@ name = "Veille"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 """
 WATCH = """
 [watch]
@@ -55,10 +55,10 @@ def moved(at, seconds):
 
 
 def stop(w, n=1):
-    """`n` new cards of the board `veille`, whose orchestrators rest now."""
+    """`n` new cards of the board `veille`, whose handlers rest now."""
     cards = [str(w.cards.create(NewCard(title=f"Carte {i}", board="veille")).id) for i in range(n)]
     for c in cards:
-        w.agent.finish(w.sessions.get(w.cards.get(c).orchestrator.name).runs[-1].id)
+        w.agent.finish(w.sessions.get(w.cards.get(c).handler.name).runs[-1].id)
     w.sessions.sweep()
     return cards
 

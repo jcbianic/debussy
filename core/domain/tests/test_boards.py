@@ -305,7 +305,7 @@ def test_a_boards_rules_carry_its_end_states(world):
     assert [(s.id, s.end) for s in rules.cards.states] == [("a", ""), ("z", "success")]  # the card cycle's
 
 
-def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
+def test_a_board_shows_its_conditions_its_decisions_and_its_handler(world):
     b = world.define("auto", GATED)
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
     [t] = b.types
@@ -316,7 +316,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         ["framing"],
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert t.orchestrator is not None and [(a.agent, a.weight, a.share) for a in t.orchestrator.agents] == [(HANDLER_ROLE, 1, 100)]
+    assert t.handler is not None and [(a.agent, a.weight, a.share) for a in t.handler.agents] == [(HANDLER_ROLE, 1, 100)]
     plain = world.define("b", TWO).types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
@@ -342,7 +342,7 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
     assert cards.type_of(Facts(type="fix")).label == "Correction"
 
 
-def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
+def test_a_cards_handler_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
     o = world.boards.rules("auto").cards.handler()
     assert o is not None and o.role == HANDLER_ROLE

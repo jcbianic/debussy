@@ -6,7 +6,7 @@ import { useCardSeen } from "./useCardSeen.ts";
 
 startEach(import.meta.url);
 
-test("an orchestrator that ran since the talk was last open is unread; opening the talk reads it, and the page's opening stays as it was", async () => {
+test("a handler that ran since the talk was last open is unread; opening the talk reads it, and the page's opening stays as it was", async () => {
   localStorage.clear();
   const runs = ref<number | undefined>(undefined);
   const open = ref(false);

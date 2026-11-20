@@ -53,9 +53,9 @@ def test_its_handler_is_an_agent_that_worked_once_and_works_now(card, world):
         "card-handler",
         "card-handler",
         1,
-        world.cards.get(card).orchestrator.status,
+        world.cards.get(card).handler.status,
     )
-    assert a.session == world.cards.get(card).orchestrator.id
+    assert a.session == world.cards.get(card).handler.id
 
 
 def test_an_agent_is_read_by_its_persona(card, world):

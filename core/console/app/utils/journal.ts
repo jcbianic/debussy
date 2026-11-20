@@ -61,7 +61,7 @@ export function journalLineText(l: Said): string {
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
   if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
   if (l.kind === "resumed") return "a repris la carte";
-  if (l.kind === "relieved") return `a relevé l'orchestrateur : ${l.text}`;
+  if (l.kind === "relieved") return `a relevé le handler : ${l.text}`;
   if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
   if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
   if (l.kind === "measured") return `a mesuré l'arbre : ${l.text}`;

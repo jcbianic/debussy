@@ -28,7 +28,7 @@ test("a journal is drawn by day, the newest first, in episodes: each fact with w
   assert.deepEqual(items.map((li) => li.getAttribute("data-kind")), ["state", "decision"]);
   assert.match(items[0]!.textContent!, /^card-42 a passé la carte à À valider.*À valider/);
   assert.equal(items[1]!.getAttribute("data-director"), "true");
-  assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée à l'orchestrateur/);
+  assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée au handler/);
   assert.equal(items[1]!.querySelector("blockquote")!.textContent, "La colonne déborde.");   // the Director's note, quoted
   assert.equal(findAll("[data-test=journal-owner]").length, 0);   // on its own scope, no line names its owner
 });

@@ -1,7 +1,7 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
 // the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
 // groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and what waits, whatever the reason (read apart, whatever its search) and its figures (cost, delivery: read apart, on a slow tick) and set a card at a time,
-// and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its orchestrator does, ADR 0065), speak to its master from the rail or its panel),
+// and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its handler does, ADR 0065), speak to its master from the rail or its panel),
 // its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
 // conversation, through useBoardMaster. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
 export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
@@ -80,7 +80,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
 
   /** The form's card put on the board: the dialog closes and the form empties. */
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
-  /** A card's orchestrator asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
+  /** A card's handler asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
   const relaunch = (card: number) => relaunching.run(async () => { await api.relaunch(card); await refresh(); });
   /** The issues of the form's group, read on GitHub now: when the dialog opens, when its group changes, on « Relire ». A read for a
    * group the form has left since is dropped. */

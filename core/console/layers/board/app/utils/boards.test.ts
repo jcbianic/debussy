@@ -178,7 +178,7 @@ test("the cards that await the Director are read from the board's cards", () => 
   assert.deepEqual(boardAwaiting(null), []);
 });
 
-test("the board's cards to decide are the verdicts awaited and the answers asked, counted apart; a card due its orchestrator's deposit is neither", () => {
+test("the board's cards to decide are the verdicts awaited and the answers asked, counted apart; a card due its handler's deposit is neither", () => {
   const placed = (id: number, word: string, at = "") => ({ card: { id, board: "flux" }, activity: { word, turn: 0, since: at } });
   const on = (...cards: ReturnType<typeof placed>[]) => ({ board: "flux", total: cards.length, turns: TURNS, strays: cards.slice(-1),
     columns: [{ id: "all", label: "Tout", count: 0, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: cards.slice(0, -1) }] }] }) as unknown as BoardCards;
@@ -339,7 +339,7 @@ test("a board's agents are those who hold one of its posts, once each, with the 
     ...BOARD,
     master: post("board-master", "lead"),
     watch: { master: post("task-master", "watcher", "lead"), pool: 5, stalled: 30, tries: 2 },
-    types: [{ id: "carte", label: "Carte", orchestrator: post("handler", "builder") } as BoardView["types"][number]],
+    types: [{ id: "carte", label: "Carte", handler: post("handler", "builder") } as BoardView["types"][number]],
     states: [{ ...state("todo"), master: post("stage-master", "builder") }, state("doing")],
   };
   assert.deepEqual(boardAgents(board), [

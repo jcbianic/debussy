@@ -44,7 +44,7 @@ test("its last progress is said when nothing is awaited; a card with no course s
   assert.equal(find("[data-test=rail-course]"), null);
 });
 
-test("a card whose orchestrator was stopped for a missing tool says why, in place of its last progress", async () => {
+test("a card whose handler was stopped for a missing tool says why, in place of its last progress", async () => {
   const stopped = detail("failed", { activity: { word: "failed", since: "", progress: "Plan validé.", cost_usd: 0, failure: "outils manquants : Bash" } as never });
   const { find } = await mount(RailSummary, { detail: stopped, links: {}, now: NOW });
   assert.match(find("[data-test=rail-activity]")!.textContent!, /En échec/);

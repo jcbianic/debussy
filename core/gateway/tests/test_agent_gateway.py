@@ -92,9 +92,7 @@ def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agent
 def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
-    world.define(
-        "dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = ["satie"]\n[[states]]\nid = "todo"\n'
-    )
+    world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
     world.cards.create(NewCard(title="Une carte", board="dev"))
     [post] = client.get("/agents/satie").json()["comparisons"]
     assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (

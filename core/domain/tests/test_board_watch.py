@@ -88,7 +88,7 @@ def test_a_board_lists_the_post_of_its_task_masters():
     assert "Task Master" not in [label for label, _ in parse("").posts()]
 
 
-def test_a_task_master_is_told_first_what_it_watches_and_how_to_reach_an_orchestrator():
+def test_a_task_master_is_told_first_what_it_watches_and_how_to_reach_an_handler():
     said = prompts.task_master("veille", parse(), pool=3)
     assert (
         "Veille" in said and "3 cartes" in said and "dire pourquoi" not in said and "debussy card" not in said

@@ -25,7 +25,7 @@ export const boardMinutesText = (m: number): string => (m < 60 ? `${m} min` : m 
 /** What a task master or a stage master does, in a sentence turned from the fields of its entry (`stateLabel`: its state's label). */
 export function boardMasterDoes(m: BoardMasterState, stateLabel: string): string {
   if (m.kind === "task") {
-    return `Prévenu de chaque carte arrêtée sans un mot depuis plus de ${boardMinutesText(m.stalled)} ; il demande à son orchestrateur de dire pourquoi. ${m.pool} carte${m.pool > 1 ? "s" : ""} au plus par agent.`;
+    return `Prévenu de chaque carte arrêtée sans un mot depuis plus de ${boardMinutesText(m.stalled)} ; il demande à son handler de dire pourquoi. ${m.pool} carte${m.pool > 1 ? "s" : ""} au plus par agent.`;
   }
   if (m.archiving) return `Archiviste : prévenu de chaque carte qui atteint l'état de fin ${stateLabel}${m.after ? `, une fois qu'elle y est restée ${boardMinutesText(m.after)}` : ", à son entrée"} ; il écrit ce qu'elle garde d'elle-même.`;
   return `Prévenu de chaque carte qui entre en ${stateLabel}${m.after ? `, une fois qu'elle y est restée ${boardMinutesText(m.after)}` : ", à son entrée"}, une fois par entrée.`;

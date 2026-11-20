@@ -52,10 +52,10 @@ export type BoardConversation = Schemas["AssignmentView"];
 export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
   conversations.filter((c) => !c.archived).slice(0, room);
 
-/** The agents that hold a post of the board (its master, its watch, its types' orchestrators, its states' masters), once each, with the
+/** The agents that hold a post of the board (its master, its watch, its types' handlers, its states' masters), once each, with the
  * functions they hold, in the order the board names them. */
 export function boardAgents(board: BoardView): { agent: string; functions: string[] }[] {
-  const posts = [board.master, board.watch?.master, ...board.types.map((t) => t.orchestrator), ...board.states.map((s) => s.master)];
+  const posts = [board.master, board.watch?.master, ...board.types.map((t) => t.handler), ...board.states.map((s) => s.master)];
   const held = new Map<string, string[]>();
   for (const post of posts) {
     for (const { agent } of post?.agents ?? []) {
@@ -382,7 +382,7 @@ export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
   (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
 
 /** What the Director has to do on a board's cards: the verdicts they await and the answers they ask (the same cards the sidebar's badge counts, in
- * all: `boardAwaiting`). A card that is due its orchestrator's deposit is neither: it is idle, and says so. */
+ * all: `boardAwaiting`). A card that is due its handler's deposit is neither: it is idle, and says so. */
 export const boardToDecide = (cards: BoardCards | null | undefined): { verdicts: number; answers: number } => {
   const of = (word: string) => boardPlaced(cards).filter((p) => p.activity.word === word).length;
   return { verdicts: of("awaits"), answers: of("asks") };

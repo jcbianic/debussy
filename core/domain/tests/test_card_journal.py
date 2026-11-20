@@ -506,7 +506,7 @@ id = "framing"
 id = "build"
 when = { decision = "framing" }
 """
-FIRST = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+FIRST = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 DAY = "2026-11-14"
 
 

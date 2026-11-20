@@ -18,7 +18,7 @@ name = "Mesure"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -70,7 +70,7 @@ def lines_of(w, card):
 
 
 def session_of(w, card):
-    return Caller("session", w.cards.get(str(card)).orchestrator.id)
+    return Caller("session", w.cards.get(str(card)).handler.id)
 
 
 def test_a_card_is_measured_by_one_line_that_says_its_commit_its_figures_and_the_state_of_its_tree(two, repo):

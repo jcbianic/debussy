@@ -20,7 +20,7 @@ test("an entry is found by its key, the post of a state being « stage:<state> �
 });
 
 test("what a task master does is turned from its threshold and its pool, without a word from the core", () => {
-  assert.equal(boardMasterDoes(master(), ""), "Prévenu de chaque carte arrêtée sans un mot depuis plus de 15 min ; il demande à son orchestrateur de dire pourquoi. 5 cartes au plus par agent.");
+  assert.equal(boardMasterDoes(master(), ""), "Prévenu de chaque carte arrêtée sans un mot depuis plus de 15 min ; il demande à son handler de dire pourquoi. 5 cartes au plus par agent.");
   assert.match(boardMasterDoes(master({ pool: 1 }), ""), /1 carte au plus par agent/);
 });
 

@@ -67,10 +67,10 @@ def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a
     assert client.post("/boards/check", json={"text": "[board]\n"}).status_code == 422
 
 
-def test_a_card_moved_by_its_orchestrator_is_read_on_its_board_and_the_director_has_no_route_to_move_it(client, world):
+def test_a_card_moved_by_its_handler_is_read_on_its_board_and_the_director_has_no_route_to_move_it(client, world):
     world.define("flux", FLOW)
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
-    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404  # its orchestrator moves it (ADR 0065)
+    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404  # its handler moves it (ADR 0065)
     world.cards.set_state(str(card["id"]), "doing")
     on = client.get("/cards/board/flux").json()
     assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
@@ -336,7 +336,7 @@ def test_a_boards_masters_are_read(client, world):
     world.define(
         "b",
         FLOW
-        + 'orchestrator = "card-orchestrator"\n'
+        + 'handler = "card-handler"\n'
         + '[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
         + '[[states]]\nid = "landing"\nmaster = "lander"\nmaster_after = "4h"\n',
     )
@@ -354,7 +354,7 @@ def test_a_master_is_switched_off_and_on(client, world):
     world.define(
         "b",
         FLOW
-        + 'orchestrator = "card-orchestrator"\n'
+        + 'handler = "card-handler"\n'
         + '[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
         + '[[states]]\nid = "landing"\nmaster = "lander"\n',
     )
@@ -377,11 +377,11 @@ def test_a_boards_watch_is_read_with_its_keepers_and_their_cards(client, world):
     world.define(
         "b",
         FLOW.replace('[[types]]\nid = "card"\n', "")
-        + '[[types]]\nid = "card"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n',
+        + '[[types]]\nid = "card"\nhandler = "card-handler"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n',
     )
     assert client.get("/boards/b/watch").json() == {"board": "b", "keepers": [], "unsaid": []}
     card = world.cards.create(NewCard(title="Une carte", board="b"))
-    world.agent.finish(world.sessions.get(world.cards.get(str(card.id)).orchestrator.name).runs[-1].id)
+    world.agent.finish(world.sessions.get(world.cards.get(str(card.id)).handler.name).runs[-1].id)
     world.sessions.sweep()
     for _ in range(60):
         world.clock()

@@ -643,7 +643,7 @@ def test_the_masters_of_a_board_say_their_agents_and_their_cards(world, cli):
     world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n')
     world.at = "2026-11-10T10:00:00Z"
     card = world.cards.create(NewCard(title="Une", board="b")).id
-    world.agent.finish(world.sessions.get(world.cards.get(str(card)).orchestrator.name).runs[-1].id)
+    world.agent.finish(world.sessions.get(world.cards.get(str(card)).handler.name).runs[-1].id)
     world.sessions.sweep()
     out = cli("board", "masters", "--id", "b").output.splitlines()
     assert f"  card {card} « Une » due at 2026-11-10T10:01:00Z, not told" in out and f"  next: card {card} at 2026-11-10T10:01:00Z" in out
@@ -674,13 +674,13 @@ def test_a_master_is_switched_off_and_on_and_the_file_stays_the_same(world, cli)
     assert cli("board", "master", "on", "--id", "b").exit_code == 2  # --post is asked for
 
 
-WATCHING = LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n'
+WATCHING = LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n'
 
 
 def stall_one(world, title="Une carte"):
-    """A card whose orchestrator rested a minute ago: stalled."""
+    """A card whose handler rested a minute ago: stalled."""
     c = world.cards.create(NewCard(title=title, board="b"))
-    world.agent.finish(world.sessions.get(world.cards.get(str(c.id)).orchestrator.name).runs[-1].id)
+    world.agent.finish(world.sessions.get(world.cards.get(str(c.id)).handler.name).runs[-1].id)
     world.sessions.sweep()
     for _ in range(60):
         world.clock()

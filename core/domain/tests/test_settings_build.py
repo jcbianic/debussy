@@ -343,7 +343,7 @@ def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path,
     )
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
     first = d.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))
-    agent.finish(first.run)  # its run ended: the session is idle, as an orchestrator that ended its run
+    agent.finish(first.run)  # its run ended: the session is idle, as a handler that ended its run
     d.sweep()
     owner = d.sessions.get("alpha").session.id
     executor.stay = True
