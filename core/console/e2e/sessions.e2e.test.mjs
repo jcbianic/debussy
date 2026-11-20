@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, metaKey } from "./env.mjs";
+import { cleanEnv, e2ePorts, metaKey, onKilled } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
@@ -92,14 +92,20 @@ before(async () => {
 
 beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
 
-after(async () => {
+// What the run leaves is put away when it ends and when it is killed (`onKilled`: `after` does not run then); once, whichever comes first.
+let tidying;
+const teardown = () => (tidying ??= (async () => {
   await browser?.close();
-  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // if `debussy stop` did not stop everything: Ctrl-C
+  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // Ctrl-C: the start command stops what it started
+  // `debussy stop`, in the e2e's environment, for what the Ctrl-C did not reach: bounded to 3 s, the supervisor's grace being 5 s
+  if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
   await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
   // E2E_KEEP=1 keeps the instance's folders, to read the gateway's log and the runs' after a failure
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp} ${aside}`);
   else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
-});
+})());
+onKilled(teardown);
+after(teardown);
 
 const unfold = async () => { await page.locator("[data-test=preamble] summary").first().click(); };   // what a start told before the text is folded above it
 // The answer is also in the rail ("Résultat"): look for it in the thread.
