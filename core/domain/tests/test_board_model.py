@@ -340,7 +340,7 @@ def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core()
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (master := grammar.parse(text).steward) is not None and master.agents == (
+    assert (steward := grammar.parse(text).steward) is not None and steward.agents == (
         ("chef", 1),
     )  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'handler = "card-handler"\n')
@@ -1431,7 +1431,7 @@ def test_a_recruit_is_written_at_the_key_the_file_says():
     for key in ("handler", "orchestrator"):
         text = minimal(TYPE + f'{key} = "satie"\n')
         d = grammar.parse(text)
-        assert d.posts()[1][0].startswith("Handler")  # after the Board Master's
+        assert d.posts()[1][0].startswith("Handler")  # after the Board Steward's
         assert f'{key} = ["satie", "ravel"]' in grammar.recruit(text, d, 1, "ravel")
 
 
