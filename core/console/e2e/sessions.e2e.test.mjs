@@ -25,6 +25,7 @@ const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--s
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors, key, cookie;
+let fluxId;   // the id the system emitted for the board « Le flux » (ADR 0071), read once it is asked for
 // The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const json = { "content-type": "application/json" };
@@ -1175,34 +1176,39 @@ test("a board's configuration draws its workflow above its definition: a state s
 test("asking for a board starts its Board Master in the instance's repository, and the board is pending", async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
-  await page.fill("[data-test=new-board-id]", "flux");
+  assert.equal(await page.locator("[data-test=new-board-id]").count(), 0);   // no id is asked: the system emits it
   await page.fill("[data-test=new-board-name]", "Le flux");
   await page.fill("[data-test=new-board-brief]", "Trois états : à faire, en cours, fait.");
   await page.getByText("Dépôt et clone").click();
   await page.fill("[data-test=new-board-repository]", "acme/flux");
   await page.click("button:has-text('Demander')");
-  await atSession("master-flux");
+  for (let i = 0; i < 100 && !fluxId; i++) {   // the board is pending as soon as it is asked for: its id is the one the list gives
+    fluxId = (await (await gateway("/boards")).json()).pending[0]?.id;
+    if (!fluxId) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.match(fluxId, /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/);
+  await atSession(`master-${fluxId}`);
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: its master writes it
   await page.goto(`${BASE}/instance/boards`);
-  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— son master\s+master-flux\s+écrit son fichier/);
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), new RegExp(`${fluxId}\\s+— son master\\s+master-${fluxId}\\s+écrit son fichier`));
 });
 
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
   // What its master does (the fake `claude` writes nothing): the file, in the instance's repository.
-  writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
+  writeFileSync(join(instance, "boards", `${fluxId}.toml`), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
     + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n'
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
   await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
-  await page.waitForURL("**/instance/boards/flux");
+  await page.waitForURL(`**/instance/boards/${fluxId}`);
   await page.locator("[data-test=board-editor]").waitFor();
-  await crumbs().locator("[aria-current=page]", { hasText: "flux" }).waitFor();
+  await crumbs().locator("[aria-current=page]", { hasText: new RegExp(`flux|${fluxId}`) }).waitFor();
   assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Flux/);
   await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its master leads the rail
-  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
-  await page.waitForURL(/\/boards\/flux$/);
+  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).click();
+  await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
@@ -1270,21 +1276,21 @@ test("a board's name and description are edited from its page, and the sidebar a
   await page.fill("[data-test=board-edit-description] textarea, textarea[data-test=board-edit-description]", "Ce que le flux fait, en deux mots.");
   await page.locator("[data-test=board-edit-color]").selectOption("blue");
   await page.click("button[type=submit]:has-text('Enregistrer')");
-  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux revu" }).waitFor();
+  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux revu" }).waitFor();
   await page.locator("[data-test=board-description]", { hasText: "Ce que le flux fait" }).waitFor();
   await page.locator("h1", { hasText: "Le flux revu" }).waitFor();
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-edit-open]");   // put back as it was: the next tests read the name
   await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux");
   await page.click("button[type=submit]:has-text('Enregistrer')");
-  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).waitFor();
+  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).waitFor();
   await page.locator("h1", { hasText: /^\s*Le flux\s*\d*\s*$/ }).waitFor();
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
-  await page.waitForURL("**/instance/boards/flux");
+  await page.waitForURL(`**/instance/boards/${fluxId}`);
   const editor = page.locator("[data-test=board-editor]");
   assert.match(await editor.inputValue(), /name = "Le flux"/);
   // A draft that does not read is refused twice: by the check that draws it (once the typing pauses), then by the save.
@@ -1293,20 +1299,20 @@ test("the definition is edited on its configuration: a mistake is refused with i
   await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].from" }).waitFor();
-  await expected(422, "/api/boards/flux/definition");
+  await expected(422, `/api/boards/${fluxId}/definition`);
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
   await page.locator("[data-test=board-flow-problem]", { hasText: "'proof'" }).waitFor();
   await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].when.artifact : 'proof' n'est pas un type d'artefact" }).waitFor();
-  await expected(422, "/api/boards/flux/definition");
+  await expected(422, `/api/boards/${fluxId}/definition`);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
     + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
     + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   await page.click("[data-test=board-open]");
-  await page.waitForURL(/\/boards\/flux$/);
+  await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Tout" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
@@ -1321,22 +1327,22 @@ test("a card dragged to another state is not moved: its orchestrator moves it; t
 test("the board's master, born with the board, is told in its panel opened from the rail of its configuration", async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
-  await page.waitForURL("**/instance/boards/flux");   // the cards' rail leads to the master too: wait for the configuration's
+  await page.waitForURL(`**/instance/boards/${fluxId}`);   // the cards' rail leads to the master too: wait for the configuration's
   await page.locator("[data-test=board-editor]").waitFor();
-  await page.click("[data-test=board-conversation]:has-text('master-flux')");   // the conversation that wrote its file
+  await page.click(`[data-test=board-conversation]:has-text('master-${fluxId}')`);   // the conversation that wrote its file
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
   await panel.locator("button[type=submit][aria-label='Dire au master']").click();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
+  await page.locator("[data-test=board-master] a", { hasText: `master-${fluxId}` }).waitFor();
   await page.locator("[data-test=board-master] a").click();
-  await atSession("master-flux");
+  await atSession(`master-${fluxId}`);
   await said("Où en est le flux ?").first().waitFor();
 });
 
 test("a board's master has its pill in its page's header, not the app's: its panel shows the talk and tells it", async () => {
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   const pill = page.locator("[data-test=board-master-pill]");
   await pill.locator("[data-test=status]").waitFor();   // its master, started from the rail of its configuration above
   assert.equal(await page.locator("header.topbar [data-test=board-master-pill]").count(), 0);   // the app's header carries none
@@ -1349,14 +1355,14 @@ test("a board's master has its pill in its page's header, not the app's: its pan
   await panel.locator("[data-test=board-master-page]").waitFor();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.goto(`${BASE}/instance/boards/flux`);   // its configuration has the pill too
+  await page.goto(`${BASE}/instance/boards/${fluxId}`);   // its configuration has the pill too
   await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
   await page.goto(`${BASE}/boards/self`);   // another board's: its first message not yet told
   await page.locator("[data-test=board-master-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
 test("a board's master has several conversations: a new one is begun, each is read apart, one is archived and found again", async () => {
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   await page.locator("[data-test=board-master-pill]").click();
   const panel = page.locator("[role=dialog]");
   const row = (name) => panel.locator("[data-test=board-talk-row]", { has: page.locator("small", { hasText: new RegExp(`^${name.replaceAll(".", "\\.")}$`) }) });
@@ -1365,15 +1371,15 @@ test("a board's master has several conversations: a new one is begun, each is re
   await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
   await panel.locator("button[type=submit][aria-label='Dire au master']").click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
-  await row("master-flux.2").waitFor();
-  await pick("master-flux").click();   // the first one keeps its own talk
+  await row(`master-${fluxId}.2`).waitFor();
+  await pick(`master-${fluxId}`).click();   // the first one keeps its own talk
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
-  await pick("master-flux.2").click();
-  await row("master-flux.2").locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
-  await row("master-flux.2").waitFor({ state: "detached" });
+  await pick(`master-${fluxId}.2`).click();
+  await row(`master-${fluxId}.2`).locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await row(`master-${fluxId}.2`).waitFor({ state: "detached" });
   await panel.locator("[data-test=board-talk-archived]").check();
-  await row("master-flux.2").locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
+  await row(`master-${fluxId}.2`).locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
   // the panel is wide, in two columns: the list at the left of the chat
   const [list, chat] = await Promise.all([panel.locator("[data-test=board-talks]").boundingBox(), panel.locator("[data-test=chat]").boundingBox()]);
   assert.ok(chat.x >= list.x + list.width);
@@ -1382,9 +1388,9 @@ test("a board's master has several conversations: a new one is begun, each is re
 });
 
 test("a board's journal, a view of its page, keeps what happened to it, and the Director writes nothing in it himself", async () => {
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   await page.click("[data-test=board-tab] button:has-text('Journal')");
-  await page.waitForURL(/\/boards\/flux\?view=journal$/);
+  await page.waitForURL(new RegExp(`/boards/${fluxId}\\?view=journal$`));
   const lines = page.locator("[data-test=board-line]");
   await lines.filter({ hasText: "a dit au master : Où en est le flux ?" }).waitFor();
   assert.match(await lines.first().innerText(), /engine:sweep\s+a enregistré le board « Le flux »/);
@@ -1394,7 +1400,7 @@ test("a board's journal, a view of its page, keeps what happened to it, and the 
 });
 
 test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
-  await page.goto(`${BASE}/instance/boards/flux`);
+  await page.goto(`${BASE}/instance/boards/${fluxId}`);
   assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);
   assert.equal(await page.locator("[data-test=board-clone]").innerText(), "dans le runtime de l'instance — pas encore cloné");
   assert.equal(await page.locator("[data-test=board-clone-make]").count(), 0);   // an agent clones it, not Debussy (ADR 0063)
@@ -1405,11 +1411,11 @@ test("a board's repository is the instance's Product by default, and a path is d
   await page.fill("[data-test=board-clone-path]", "relatif");
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone-error]", { hasText: "absolu" }).waitFor();
-  await expected(422, "/api/boards/flux/clone");
+  await expected(422, `/api/boards/${fluxId}/clone`);
 });
 
 test("a board's file is read when its configuration is shown, and again when the Director asks, not on every tick", async () => {
-  const flux = join(instance, "boards", "flux.toml");
+  const flux = join(instance, "boards", `${fluxId}.toml`);
   const saved = readFileSync(flux, "utf8");
   assert.equal(await page.locator("[data-test=board-file-status]").count(), 0);
   writeFileSync(flux, "[board]\nname = 'cassé'\n");   // edited by hand into a mistake: the page says nothing until it reads it again
@@ -3539,7 +3545,7 @@ test("on a 560 px window the send button of the session page and of the board ma
   await converse(message, page.locator("[data-test=chat]"), "Page");
   await failing(message, "Page");
   // The board's master, in its panel.
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
   await page.locator("[data-test=board-master-pill]").click();
   const panel = page.locator("[role=dialog]");

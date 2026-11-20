@@ -11,17 +11,17 @@ const BOARD: BoardView = {
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
-test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
-  assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "", repository: "", clone: "" });
+test("a new-board form starts empty, and a name is all it needs: the system emits the id", () => {
+  assert.deepEqual(emptyNewBoard(), { name: "", brief: "", repository: "", clone: "" });
   assert.equal(canCreateBoard(emptyNewBoard()), false);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "  " }), false);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "Mon Board" }), true);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: " livraison " }), true);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "  " }), false);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "Mon Board" }), true);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: " Livraison " }), true);
 });
 
 test("the request is the form, trimmed", () => {
-  assert.deepEqual(toBoardRequest({ id: " b ", name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
-    { id: "b", name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
+  assert.deepEqual(toBoardRequest({ name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
+    { name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
 });
 
 test("whence a state is entered, and the file beside the definition, in words", () => {

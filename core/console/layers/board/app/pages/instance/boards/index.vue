@@ -8,8 +8,7 @@ useHead({ title: "Boards" });
 
 const query = ref("");
 const { ready, data, boards, unloaded, pending, error } = useBoardList(query);
-const { ready: limitsReady, limits } = useLimits();
-await Promise.all([ready, limitsReady]);
+await ready;
 
 const creation = useBoardCreation();
 async function create() {
@@ -28,7 +27,7 @@ const configure = (id: string) => navigateTo(boardConfigPath(id));
     <template #title>Boards</template>
     <template v-if="data" #meta><BaseMeta><span data-test="board-count">{{ own.length }} board(s)</span></BaseMeta></template>
     <template #actions>
-      <BoardNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" :id-max="limits?.board.id" @submit="create" />
+      <BoardNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
     </template>
 
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
