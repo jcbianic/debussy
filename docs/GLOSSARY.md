@@ -310,7 +310,7 @@ its file), taken from the catalogue (ADR 0066). French: *bibliothèque de skills
 
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
-agent it makes (`hr`, `instance-master`, `instance`, `board-master`, `card-handler`, `stage-master`,
+agent it makes (`hr`, `instance-steward`, `instance`, `board-steward`, `card-handler`, `stage-steward`,
 `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
 not an agent, is no layer of one and has no post: once copied, the agent keeps no link to it, no field and no resolution at loading
 (ADR 0032, 0042, 0067). French: *template d'agent*.
@@ -356,7 +356,7 @@ an agent: any agent may be named by any post. French: *type de poste*. In the co
 rename is a follow-up.
 Its words, and what the console shows for each: `instance-steward` (Instance Steward), `board-steward` (Board Steward),
 `stage-steward` (Stage Steward), `task-steward` (Task Steward), `handler` (Handler). Each brick that gives a word gives its label. The
-former words `*-master` are read as the stewards' for one version, in `[priority] posts` (ADR 0074).
+former words of the four stewards are read as theirs for one version, in `[priority] posts` (ADR 0074).
 _Avoid_: Function (the former word, ADR 0067), type (a card's), role, master (the stewards' former word)
 
 **Owns** (a path an agent *keeps*):
@@ -913,15 +913,15 @@ _Avoid_: Flow, pipeline
 
 **Instance Steward**:
 The post the instance gives to watch over it as a whole, held by the agents `[instance] steward` names (without it, the core's:
-`instance-master`, the template the instance pulls). The Director's subjects are its delegations; a message of the Director about an agent
+`instance-steward`, the template the instance pulls). The Director's subjects are its delegations; a message of the Director about an agent
 is one of its conversations. French: *steward de l'instance*.
 _Avoid_: Master (the former word, ADR 0074), supervisor
 
 **Board Steward**:
 The post a board gives to watch over it as a whole, held by the agents its file names (`[board] steward`; the core's:
-`board-master`): it writes and keeps the board's file, and acts on the board as a whole; its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;
+`board-steward`): it writes and keeps the board's file, and acts on the board as a whole; its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;
 what they see or decide, they note in the board's journal. `steward = false` says a board has none. French: *steward du board*.
-Its reliefs are its **conversations** (`master-<id>`, `master-<id>.2`…: a name the engine renames in a later slice of ADR 0074): a message goes to the one it names, to a new one, or by default
+Its reliefs are its **conversations** (`steward-<id>`, `steward-<id>.2`…, ADR 0074): a message goes to the one it names, to a new one, or by default
 to the newest not archived; archiving a conversation is archiving its session, and the threshold opens the next one in the place of the
 one that fills (ADR 0039, 0042). French: *conversation du steward*.
 _Avoid_: Master (the former word, ADR 0074), supervisor, taskmaster (a taskmaster watches a few cards), boardmaster, author (the Board Steward writes its file)

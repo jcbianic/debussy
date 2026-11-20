@@ -345,7 +345,7 @@ def test_an_idle_card_that_lacks_nothing_waits_for_no_one(rules):
 
 # ---- what moves for a card outside its handler's run, and what the board's watch makes of it (card 50)
 
-WATCH = '\n[watch]\nmaster = "gardien"\nstalled = "5m"\n'
+WATCH = '\n[watch]\nsteward = "gardien"\nstalled = "5m"\n'
 HOUR = "2026-11-09T11:20:00Z"  # an hour after the end of the last run
 SENT = "2026-11-09T10:30:00Z"
 DONE = Works(handled=True, handler_status="done", started_at=RAN[0], ended_at=RAN[1])

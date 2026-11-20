@@ -73,13 +73,13 @@ def test_what_its_handler_delegates_to_an_agent_is_one_more_agent(card, world):
     assert [a.id for a in world.cards.get(card).agents] == ["card-handler", "reviewer"]
 
 
-def test_a_master_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_counted(card, world):
-    master = play(world, "master", "board:ag", "master-ag")
-    world.cards.progress(card, "Je veille.", master)
-    world.cards.progress(card, "Toujours.", master)
+def test_a_steward_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_counted(card, world):
+    steward = play(world, "steward", "board:ag", "steward-ag")
+    world.cards.progress(card, "Je veille.", steward)
+    world.cards.progress(card, "Toujours.", steward)
     got = {a.id: a for a in world.cards.get(card).agents}
-    assert list(got) == ["card-handler", "master"]
-    assert (got["master"].interventions, got["master"].session) == (1, master.ref)  # one session, whatever its lines
+    assert list(got) == ["card-handler", "steward"]
+    assert (got["steward"].interventions, got["steward"].session) == (1, steward.ref)  # one session, whatever its lines
 
 
 def test_a_session_of_no_agent_that_wrote_on_the_card_is_none(card, world):

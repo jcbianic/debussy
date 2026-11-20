@@ -272,7 +272,7 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
     assert [(p.scope, p.post) for p in d.assignments.agent("instance-steward").posts] == [("instance:acme", "Instance Steward")]
 
 
-def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):
+def test_a_request_of_the_instance_wakes_its_steward_and_one_of_a_board_its_own(tmp_path):
     d = _instance(tmp_path, "")
     d.boards.sync()  # the post's boards, written by the pass
     one = d.cards.create(NewCard(title="Une requête", board="poste-instance")).id

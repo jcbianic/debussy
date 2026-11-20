@@ -169,10 +169,10 @@ def test_the_handler_of_another_card_is_refused(cut):
     assert cut.cards.list().total == 2
 
 
-def test_a_master_or_a_session_of_no_card_or_the_engine_is_refused(cut):
-    master = cut.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:cut", cwd="/w")))
+def test_a_steward_or_a_session_of_no_card_or_the_engine_is_refused(cut):
+    steward = cut.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:cut", cwd="/w")))
     free = cut.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
-    for caller in (Caller("session", master.session), Caller("session", free.session), engine("sweep")):
+    for caller in (Caller("session", steward.session), Caller("session", free.session), engine("sweep")):
         e = refusal(lambda caller=caller: cut.cards.split("1", pieces("A", "B"), caller))
         assert e.kind == Kind.REFUSED and e.code in ("NOT_YOURS", "DIRECTOR_ONLY")
     assert cut.cards.list().total == 1

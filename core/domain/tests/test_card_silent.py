@@ -1,5 +1,5 @@
 """A card that works without a word (ADR 0046, D2 bis): its board's `[watch] silent` is a second threshold; a card `running` whose
-journal got no line, of anyone, for that long is told to a task master, once per silence. Through the interface, on an in-memory ledger."""
+journal got no line, of anyone, for that long is told to a task steward, once per silence. Through the interface, on an in-memory ledger."""
 
 import pytest
 
@@ -17,7 +17,7 @@ id = "idea"
 handler = "card-handler"
 
 [watch]
-master = "gardien"
+steward = "gardien"
 stalled = "1m"
 {silent}
 
@@ -49,7 +49,7 @@ def tick(w, minutes):
 
 
 def told(w):
-    """What the task masters of the board were told, in order."""
+    """What the task stewards of the board were told, in order."""
     out = []
     for a in w.assignments.list(owner="board:veille").assignments:
         if a.current is not None:
@@ -57,7 +57,7 @@ def told(w):
     return out
 
 
-def test_a_card_that_works_without_a_line_for_longer_than_silent_is_told_to_a_task_master(silent):
+def test_a_card_that_works_without_a_line_for_longer_than_silent_is_told_to_a_task_steward(silent):
     c = new(silent)
     tick(silent, 11)
     assert silent.cards.get(c).activity.word == "running"

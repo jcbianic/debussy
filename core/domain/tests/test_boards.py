@@ -1887,10 +1887,10 @@ def test_a_boards_lines_are_read_with_their_role_and_the_boards_name(world):
     world.define("b", TWO)
     world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))
     bob = Caller("session", "id-0001")
-    world.boards.note("b", "Un mot du master.", bob)
+    world.boards.note("b", "Un mot du Steward.", bob)
     world.boards.edit("b", TWO.replace("Deux", "Trois"))
     with world.ledger.lock, world.ledger.transaction():
-        for kind, text in (("told", "Au master : pense à X."), ("handover", "Passation.")):
+        for kind, text in (("told", "Au Steward : pense à X."), ("handover", "Passation.")):
             Journal(world.ledger).write(Entry("board:b", "2026-11-08T11:00:00Z", bob, kind, text))
     page = world.journal.page("board:b")
     assert [(x.kind, x.role, x.weight, x.owner, x.owner_name) for x in page.lines] == [
@@ -1901,7 +1901,7 @@ def test_a_boards_lines_are_read_with_their_role_and_the_boards_name(world):
         ("handover", "hands", "fact", "board:b", "Trois"),
     ]
     note = page.lines[1]
-    assert (note.actor, note.actor_name, note.text, note.parent, note.state) == ("id-0001", "bob", "Un mot du master.", "", "")
+    assert (note.actor, note.actor_name, note.text, note.parent, note.state) == ("id-0001", "bob", "Un mot du Steward.", "", "")
 
 
 def test_a_boards_empty_definition_line_is_read_as_it_is(world):

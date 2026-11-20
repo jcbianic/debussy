@@ -341,10 +341,10 @@ def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps
     assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0
 
 
-# ---- the Director talks about an agent with the instance's master (card 34)
+# ---- the Director talks about an agent with the instance's steward (card 34)
 
 
-def test_tell_opens_a_thread_with_the_master_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
+def test_tell_opens_a_thread_with_the_steward_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
     learnt(world)
     monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
     monkeypatch.setattr(
