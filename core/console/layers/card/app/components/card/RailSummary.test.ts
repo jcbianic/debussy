@@ -50,3 +50,8 @@ test("a card whose orchestrator was stopped for a missing tool says why, in plac
   assert.match(find("[data-test=rail-activity]")!.textContent!, /En échec/);
   assert.equal(find("[data-test=rail-sub]")!.textContent, "outils manquants : Bash");
 });
+
+test("what a card waits for besides the Director is said under its title, after what it awaits", async () => {
+  const { find } = await mount(RailSummary, { detail: detail("queued", { activity: { word: "queued", since: "", progress: "Plan validé.", cost_usd: 0, waits_for: "job", waits_on: "415 « x », en file n° 2" } as never, course: [] }), links: {}, now: NOW });
+  assert.equal(find("[data-test=rail-sub]")!.textContent, "Job 415 « x », en file n° 2");
+});

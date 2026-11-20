@@ -7,7 +7,8 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration
@@ -215,9 +216,25 @@ def test_a_card_stalled_says_so(world, cli):
     world.at = "2026-11-08T10:00:00Z"
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    assert "activity idle since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
+    assert "waiting for orchestrator : déposer « La démo »   since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
     world.at = "2026-11-08T10:10:00Z"
-    assert "activity idle since 2026-11-08T10:00:00Z  stalled  0.00 $" in cli("card", "show", "--id", "1").output
+    assert (
+        "waiting for orchestrator : déposer « La démo »   since 2026-11-08T10:00:00Z  stalled  0.00 $"
+        in cli("card", "show", "--id", "1").output
+    )
+
+
+def test_a_card_whose_job_waits_in_line_says_so(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    world.executor.stay = True
+    world.queue.set_ceilings(SetQueueCeilings(cap=1))
+    world.queue.submit(["sleep"], "/w", DIRECTOR)  # takes the one place
+    asked = world.queue.submit(["debussy", "test"], "/w", Caller("session", world.cards.get("1").orchestrator.id))
+    shown = cli("card", "show", "--id", "1").output
+    assert f"waiting for job : {asked.id} « debussy test », en file n° 1   since " in shown
 
 
 def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
@@ -793,7 +810,7 @@ def test_a_card_shows_the_sessions_at_work_below_its_orchestrator_s_assignments(
     key = world.assignments.owned("card:1").assignments[0].key
     world.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     shown = cli("card", "show", "--id", "1").output
-    assert "activity running since " in shown and "1 session(s) at work" in shown
+    assert "waiting for delegation : rapport de reviewer (session relecture)   since " in shown and "1 session(s) at work" in shown
 
 
 def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_director(world, cli):
@@ -803,6 +820,55 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert r.exit_code == 0 and "warning: DEBUSSY_SESSION_ID inconnue is not in the ledger: acting as the director" in r.output
     assert world.sessions.get("card-1").messages[-1].sender == "director"
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
+
+
+FRAMED = """
+[board]
+name = "Framed"
+[[states]]
+id = "framing"
+[[states]]
+id = "build"
+when = { decision = "framing" }
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.artifacts]]
+id = "questions"
+form = "questionnaire"
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+"""
+
+
+def test_card_show_says_that_the_orchestrator_is_to_deposit_the_framing_again_once_the_answers_are_in(world, tmp_path, cli):
+    world.define("framed", FRAMED)
+    cli("card", "create", "--title", "T", "--board", "framed")
+    base = first(world)
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    cadrage, q = tmp_path / "cadrage.md", tmp_path / "q.toml"
+    cadrage.write_text("Le cadrage")
+    q.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\n"
+        "options = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(cadrage), env=orchestrator).exit_code == 0
+    r = cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(q), env=orchestrator)
+    assert r.exit_code == 0, r.output
+    assert cli("card", "answer", "--id", "1", "--artifact", str(base + 3), "--question", "tri", "--option", "a").exit_code == 0
+    while (run := world.sessions.get("card-1").runs[-1]).status != "done":  # the answer woke the orchestrator, which stops at once
+        world.agent.finish(run.id)
+        world.sessions.sweep()
+    assert "waiting for orchestrator : redéposer « Le cadrage » (antérieur aux réponses)" in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "awaiting", "--json").output)["cards"] == []
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(cadrage), env=orchestrator).exit_code == 0
+    assert "waiting for director : Verdict de cadrage" in cli("card", "show", "--id", "1").output
 
 
 RELIRE = """

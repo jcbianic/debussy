@@ -5,6 +5,8 @@
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-states { color: var(--sk-ink2); font-size: 12.5px; }
+.board-to-decide { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+.board-to-decide:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
 .board-name { display: inline-flex; align-items: center; gap: 8px; }
 .board-description { margin: 8px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
 .board-description__text { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -92,7 +94,6 @@
 .board-line__cards { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .board-line__cards li { display: flex; gap: 8px; align-items: baseline; }
 .board-line__cards small { color: var(--sk-ink2); }
-.board-card[data-activity="queued"] .board-card__band { color: var(--sk-warn); }
 
 /* BoardMasterPill: a board's master in its page's header, the first of its actions: the crown, « Master », its status. It is what the
    Director talks to, so it stands out from the buttons beside it by its accent. */

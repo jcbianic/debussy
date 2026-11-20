@@ -428,23 +428,23 @@ master's memory for its successor. French: *récap*.
 _Avoid_: Summary, report, post-mortem (what the archivist does, not what is kept)
 
 **Measurement**:
-The one `measured` line Debussy writes in a card's journal when `debussy test` passes whole in the session of that card: the figures it computed (lines by kind, concentration, durations), the commit, whether the tree was committed, the base, the files touched, and the **measurement report**'s numbers kept as given (ADR 0071). Neither an artifact nor a table; no agent declares a figure, a session measures its own card alone, and nothing is refused because of it. A metric the line does not hold is shown absent, never 0. French: *mesure*.
+The one `measured` line Debussy writes in a card's journal when `debussy test` passes whole in the session of that card: the figures it computed (lines by kind, concentration, durations), the commit, whether the tree was committed, the base, the files touched, and the **measurement report**'s numbers kept as given (ADR 0072). Neither an artifact nor a table; no agent declares a figure, a session measures its own card alone, and nothing is refused because of it. A metric the line does not hold is shown absent, never 0. French: *mesure*.
 _Avoid_: Score, grade, KPI, metric (alone: the seven are the measure's rows, the measure is the line)
 
 **Measurement report**:
-A flat object `name → number` that a step of the repository writes and the core records without reading it in any tool's format (no Cobertura, JUnit, ruff): coverage, complexity, declared debts, tests. A value that is not a finite number is ignored. For Debussy it is written by a script of its own repository, outside the three packages (ADR 0071). French: *rapport de mesure*.
+A flat object `name → number` that a step of the repository writes and the core records without reading it in any tool's format (no Cobertura, JUnit, ruff): coverage, complexity, declared debts, tests. A value that is not a finite number is ignored. For Debussy it is written by a script of its own repository, outside the three packages (ADR 0072). French: *rapport de mesure*.
 _Avoid_: Coverage report, JUnit file (those are what the script reads, not what the core does)
 
 **Baseline**:
-What a card's deltas are read against: the last measurement of the last card of the same board that ended in success, the measured card left out; none, and the delta is absent. Computed when the line is written and kept in it: a delta reads "against `next` as it was when measured" (ADR 0071). French: *référence*.
+What a card's deltas are read against: the last measurement of the last card of the same board that ended in success, the measured card left out; none, and the delta is absent. Computed when the line is written and kept in it: a delta reads "against `next` as it was when measured" (ADR 0072). French: *référence*.
 _Avoid_: Target, threshold, benchmark
 
 **Hotspot**:
-A file heavy and often changed: its weight is the number of cards that touched it × its lines in the measured tree, over the last 50 cards of the board that ended in success; the first 5 and their share of the total are kept (ADR 0071). It says where the cost of change gathers, not that the file is wrong. French: *point chaud*.
+A file heavy and often changed: its weight is the number of cards that touched it × its lines in the measured tree, over the last 50 cards of the board that ended in success; the first 5 and their share of the total are kept (ADR 0072). It says where the cost of change gathers, not that the file is wrong. French: *point chaud*.
 _Avoid_: Smell, god file, debt
 
 **Trend**:
-The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0071). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
+The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0072). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
 _Avoid_: History, score, evolution
 
 **Threshold**:
@@ -716,11 +716,24 @@ _Avoid_: Status, phase, note (a decision's), comment
 **Activity**:
 What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
 the decisions he alone takes) and its assignments' sessions: *done*, *paused* (the Director put the card aside, ADR 0059: it says so even when it asks or awaits, and leaves « À vous »), *asks* (an answer from the Director), *awaits* (his verdict;
-never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
-its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running* (one of its sessions runs, or a delegation is at work), *queued* (a gate holds
+its orchestrator, a message waits a place, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. The cards that *await* the Director are those whose activity is *awaits* or
 *asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
+
+**Wait**:
+What moves for a card outside its orchestrator's run, which the card tells its cycle (`cycle.Wait`, card 50): a delegation at work, a
+job of the queue one of its sessions asked for (running, or in line), or a message that waits a place for one of its sessions. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it
+says who is awaited (`waits_for`), what (`waits_on`) and since when. It does not outrank *failed*. French: *attente*.
+_Avoid_: Pending (a message's state), blocked
+
+**Due decision**:
+A decision asked by the board and not taken whose pieces the Director cannot judge yet: they are absent, or were deposited before his last
+answer (*stale*: an answer makes the pieces before it obsolete). It is the orchestrator's to deposit them (again); a decision whose pieces are
+fresh is *awaited*, the Director's. There is no third case. A card that is due something stays *idle* and says so: `waits_for` is
+*orchestrator*, `waits_on` « redéposer « Le cadrage » (antérieur aux réponses) ». It is not in « À vous », and `Cycle.due` lists it. French: *décision due*.
+_Avoid_: pending, blocked
 
 **Capacity**:
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its

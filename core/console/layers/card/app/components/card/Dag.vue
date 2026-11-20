@@ -88,7 +88,7 @@ function send(answers: { question: string; option: string; note: string }[], clo
     <template v-else>
       <header class="card-dag__head" data-test="card-dag-head">
         <span class="card-dag__tab">{{ label }}</span>
-        <span class="card-dag__ver num">v{{ version.n }} · {{ cardLineHour(version.at) }}</span>
+        <span class="card-dag__ver num">v{{ version.n }} · {{ journalLineHour(version.at) }}</span>
         <ul class="card-dag__count" :aria-label="cardDagCount(tally)">
           <li v-for="c in counts" :key="c.state"><i :data-state="c.state" aria-hidden="true" />{{ c.text }}</li>
         </ul>
