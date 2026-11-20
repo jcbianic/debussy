@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
 
 const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
 
@@ -348,7 +348,7 @@ test("the frieze: a tick per entry at its place on the card's time, stacked when
   assert.deepEqual(z.ticks.map((t) => t.row), [0, 0, 0]);
   const close = cardFrieze({ ...r, parties: r.parties.map((p) => (p.key === "assignment:3" ? { ...p, first_at: T(6) } : p)) } as never, ms(59));
   assert.deepEqual(close.ticks.map((t) => t.row), [0, 1, 0], "10:05 and 10:06 touch: the second sits above");
-  assert.equal(close.ticks[1]!.hue, roleHue("reviewer"));
+  assert.equal(close.ticks[1]!.hue, cardHues(r).get("reviewer"), "the colour the card gives the role, not the one its word hashes to");
 });
 
 test("the glide closes on its target and says when it is done; a newcomer starts from what it is given", () => {
@@ -356,4 +356,14 @@ test("the glide closes on its target and says when it is done; a newcomer starts
   assert.deepEqual([first.next.x, first.busy], [50, true]);
   assert.deepEqual(cardGlideStep({ x: 99.9, r: 19.9 }, { x: 100, r: 20 }, 0.5), { next: { x: 100, r: 20 }, busy: false });
   assert.deepEqual(cardGlideStep({ x: 0 }, { x: 100 }, 1), { next: { x: 100 }, busy: false }, "under reduced motion it lands at once");
+});
+
+test("the exchange chosen is held as a pair, whichever way round its two ends are named; from a centre it is the other end, or none", () => {
+  assert.equal(cardPairKey("assignment:2", "assignment:1"), cardPairKey("assignment:1", "assignment:2"));
+  assert.equal(cardPairKey("director", "assignment:1"), "assignment:1|director");
+  const pair = cardPairKey("assignment:1", "assignment:2");
+  assert.equal(cardPickedOf(pair, "assignment:1"), "assignment:2");
+  assert.equal(cardPickedOf(pair, "assignment:2"), "assignment:1", "seen from the other end");
+  assert.equal(cardPickedOf(pair, "assignment:3"), null, "a pair that does not touch the centre is not one of its exchanges");
+  assert.equal(cardPickedOf(null, "assignment:1"), null);
 });
