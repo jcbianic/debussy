@@ -1,0 +1,178 @@
+"""`tools/report.py`: the named numbers of Debussy's repository (ADR 0070), computed from what the tools say, which a runner injected here
+plays. The script is a step of the repository, not a package: it is loaded from its file."""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+CORE = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("debussy_report", CORE / "tools" / "report.py")
+assert spec and spec.loader
+rp = importlib.util.module_from_spec(spec)
+sys.modules["debussy_report"] = rp
+spec.loader.exec_module(rp)
+
+COVERAGE = {
+    "totals": {"percent_covered": 90.0, "covered_lines": 8, "num_statements": 10, "covered_branches": 1, "num_branches": 2},
+    "files": {
+        "src/a.py": {"executed_lines": [1, 2, 3], "missing_lines": [4, 5]},
+        f"{CORE}/src/new.py": {"executed_lines": [1], "missing_lines": []},  # a path may be absolute
+    },
+}
+DIFF = """diff --git a/src/a.py b/src/a.py
+--- a/src/a.py
++++ b/src/a.py
+@@ -1,0 +2,3 @@
++x
++y
++z
+@@ -9 +5 @@
++w
+diff --git a/gone.py b/gone.py
+--- a/gone.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-a
+-b
+diff --git a/src/new.py b/src/new.py
+--- /dev/null
++++ b/src/new.py
+@@ -0,0 +1 @@
++n
+"""
+
+
+def says(table):
+    """A runner that answers by the first word of the command that matches a key of `table`."""
+
+    def runner(argv, cwd):
+        for key, out in table.items():
+            if key in " ".join(argv):
+                if isinstance(out, Exception):
+                    raise out
+                return out
+        raise FileNotFoundError(argv[0])
+
+    return runner
+
+
+def test_coverage_is_the_totals_the_tests_left_in_percent():
+    assert rp.coverage_figures(COVERAGE) == {"coverage.total": 90.0, "coverage.lines": 80.0, "coverage.branches": 50.0}
+
+
+def test_added_lines_are_those_a_zero_context_diff_adds_to_a_file_still_there():
+    assert rp.added_lines(DIFF) == {"src/a.py": {2, 3, 4, 5}, "src/new.py": {1}}  # a file removed adds none
+
+
+def test_the_patch_is_the_added_statements_and_those_the_tests_ran():
+    runner = says({"merge-base": "abc\n", "git diff": DIFF})
+    # a.py: lines 2-5 added; 2, 3 ran, 4, 5 are statements the tests missed; new.py's line 1 ran
+    assert rp.patch_figures(runner, CORE, COVERAGE) == {"coverage.patch_covered": 3, "coverage.patch_total": 5}
+
+
+def test_without_a_merge_base_there_is_no_patch_to_measure():
+    with pytest.raises(RuntimeError):
+        rp.patch_figures(says({"merge-base": "\n"}), CORE, COVERAGE)
+
+
+def test_complexity_counts_the_functions_above_the_limit_in_each_tool_output():
+    ruff = json.dumps([{"code": "C901"}, {"code": "C901"}])
+    eslint = json.dumps([{"messages": [{"ruleId": "complexity"}, {"ruleId": "other"}]}, {"messages": [{"ruleId": "complexity"}]}])
+    assert rp.complexity_python(says({"ruff": ruff}), CORE) == {"complexity.python": 2}
+    assert rp.complexity_console(says({"eslint": eslint}), CORE) == {"complexity.console": 2}
+    assert rp.complexity_python(says({"ruff": "[]"}), CORE) == {"complexity.python": 0}  # none above the limit is a measure: 0
+
+
+def test_a_literal_counts_its_entries_whatever_its_shape():
+    count = lambda text: rp.entries(rp.ast.parse(text).body[0].value)  # noqa: E731
+    assert count("x = {'a': 1, 'b': 2}") == 2
+    assert count("x = {'a': {1, 2}, 'b': {3}}") == 3  # a dict of sets: its members
+    assert count("x = frozenset({1, 2, 3})") == 3
+    assert count("x = set()") == 0 and count("x = [1, 2]") == 2
+
+
+def test_the_lists_that_only_shrink_are_all_found_in_the_repository():
+    assert rp.debts_lists(CORE)["debts.lists"] > 0  # one renamed or removed raises here: change LISTS in the script
+
+
+def test_a_named_list_that_disappears_fails(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_architecture.py").write_text("FOR_TESTS = {'a': {1}}\nFOR_TESTS['b'] = {2, 3}\n")
+    (tmp_path / "tests" / "test_polled.py").write_text("TOUCHING = {'x': 'why'}\n")
+    with pytest.raises(LookupError, match="VERBS_FOR_TESTS"):
+        rp.debts_lists(tmp_path)
+
+
+def test_the_lists_count_what_was_added_to_them_after(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {"t.py": ("A", "B")})
+    (tmp_path / "t.py").write_text("A = {'a': {1}}\nA['b'] = {2, 3}\nB: set[str] = {'x'}\n")
+    assert rp.debts_lists(tmp_path) == {"debts.lists": 4}
+
+
+def test_an_escape_hatch_is_a_line_of_a_tracked_file_that_holds_one(tmp_path):
+    (tmp_path / "a.py").write_text("x = 1  # no" + "qa\ny = 2  # type: " + "ignore  # no" + "qa\nz = 3\n")  # two lines, not three escapes
+    (tmp_path / "b.ts").write_text("// @ts-expect-" + "error\n")
+    (tmp_path / "c.md").write_text("# no" + "qa\n")  # not a source
+    runner = says({"ls-files": "a.py\0b.ts\0c.md\0gone.py\0"})
+    assert rp.debts_escapes(runner, tmp_path) == {"debts.escapes": 3}
+
+
+def test_a_number_that_cannot_be_computed_is_left_out_and_said_never_zero(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {"t.py": ("A",)})
+    (tmp_path / "t.py").write_text("A = {1}\n")
+    said: list[str] = []
+    runner = says({"ruff": "[]", "ls-files": ""})  # no coverage data, no eslint, no merge-base
+    found = rp.report(runner, tmp_path, said.append)
+    assert found == {"complexity.python": 0, "debts.lists": 1, "debts.escapes": 0}
+    assert any("coverage" in s for s in said) and any("console complexity" in s for s in said)
+    assert "patch" not in " ".join(said)  # the patch is attempted only when there is a coverage to read it in
+
+
+def test_main_writes_the_report_where_it_is_told(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "report", lambda runner, core: {"debts.lists": 3})
+    out = tmp_path / "sub" / "r.json"
+    assert rp.main([str(out)]) == 0 and json.loads(out.read_text()) == {"debts.lists": 3}
+
+
+def junit(*cases):
+    """A JUnit file of (name, seconds, skipped) cases, as pytest and `node --test` write them (the latter in no suite)."""
+    body = "".join(f'<testcase name="{n}" time="{t}">{"<skipped/>" if skipped else ""}</testcase>' for n, t, skipped in cases)
+    return f"<testsuites><testsuite>{body}</testsuite></testsuites>"
+
+
+def test_a_junit_file_counts_each_test_it_ran_a_parametrized_one_each_and_a_skipped_none():
+    text = junit(("test_a[1]", 0.1, False), ("test_a[2]", 0.1, False), ("test_b", 2.5, False), ("test_c", 9, True))
+    assert rp.junit_cases(text) == [0.1, 0.1, 2.5]
+
+
+def write_junit(core, name, *cases):
+    path = core / rp.JUNIT[name]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(junit(*cases))
+
+
+def test_the_tests_are_counted_by_suite_and_those_above_a_second_are_slow(tmp_path):
+    write_junit(tmp_path, "pytest", ("a", 0.2, False), ("b", 1.0, False), ("c", 1.01, False))  # exactly a second is not slow
+    write_junit(tmp_path, "console", ("a", 4, False), ("b", 0.0, True))
+    write_junit(tmp_path, "e2e", ("a", 30, False))
+    assert rp.tests_figures(tmp_path, print) == {"tests.pytest": 3, "tests.console": 1, "tests.e2e": 1, "tests.slow": 3}
+
+
+def test_a_suite_with_no_file_is_left_out_and_said_and_with_none_there_is_no_slow_count(tmp_path):
+    said: list[str] = []
+    assert rp.tests_figures(tmp_path, said.append) == {}
+    assert len(said) == 3
+    write_junit(tmp_path, "e2e", ("a", 5, False))
+    (tmp_path / rp.JUNIT["console"]).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rp.JUNIT["console"]).write_text("<not xml")  # unreadable is left out like a missing one
+    assert rp.tests_figures(tmp_path, said.append) == {"tests.e2e": 1, "tests.slow": 1}
+
+
+def test_the_report_holds_the_tests_beside_the_other_numbers(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {})
+    write_junit(tmp_path, "pytest", ("a", 2, False))
+    found = rp.report(says({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None)
+    assert found["tests.pytest"] == 1 and found["tests.slow"] == 1

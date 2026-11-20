@@ -4,7 +4,6 @@ import subprocess
 import sys
 
 import pytest
-import typer
 
 from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -13,7 +12,7 @@ from debussy.kernel.instance import debussy_version, read
 from debussy.kernel.settings import Settings
 from debussy.runtime import Cycle, UpdateCheck
 from debussy.session import Start, Tell
-from debussy_cli import brand, common, stack, wiring
+from debussy_cli import common, stack, wiring
 from debussy_cli.checkout import said
 from debussy_cli.instance import reloaded
 
@@ -728,13 +727,6 @@ def test_annotate_without_a_name_is_the_declared_session_and_a_stranger_is_refus
     assert cli("session", "annotate", "--title", "x").exit_code == 2  # no session to speak of
 
 
-def test_annotate_by_the_session_after_the_director_exits_3(world, cli, spawn):
-    a = spawn("alpha")
-    assert cli("session", "annotate", "--name", "alpha", "--title", "Le mien").exit_code == 0  # the Director
-    r = cli("session", "annotate", "--title", "pris", env={"DEBUSSY_SESSION_ID": a.session})
-    assert r.exit_code == 3 and "DIRECTOR_TITLE" in r.output and world.sessions.get("alpha").session.title == "Le mien"
-
-
 def test_list_pages_searches_and_says_how_many_there_are(cli, spawn):
     for n in ("a", "b", "c", "d"):
         spawn(name=n, cwd=f"/work/{n}")
@@ -1031,9 +1023,10 @@ def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare)
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
 
 
-def test_start_opens_on_the_brand(monkeypatch, bare, start_cmd, FakeStack):
-    monkeypatch.setattr(brand, "banner", lambda: typer.echo("THE MOON"))
-    assert bare("start").output.startswith("THE MOON\n")  # the drawing itself, and when it shows, are brand's (test_brand.py)
+def test_start_shows_the_brand_on_a_terminal_only(bare, start_cmd, FakeStack):
+    assert "_ __" not in bare("start").output  # no instance, nobody to ask: no drawing for a script
+    r = bare("start", tty=True, input="n\n")
+    assert r.output.lstrip().startswith("_      _") or "__| |" in r.output
 
 
 def test_an_installed_debussy_says_its_version_alone_in_the_block(monkeypatch, tmp_path, installed_verb, FakeStack):

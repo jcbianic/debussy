@@ -39,7 +39,7 @@ test("a questionnaire's tab draws its questions; the journal's tab, the journal 
   assert.ok(find("[data-test=card-questionnaire]"));
   await set({ tab: "journal", focus: "validation" });
   assert.match(find("[data-test=card-focus]")!.textContent!, /pendant « À valider »/);
-  assert.ok(find("[data-test=card-journal]"));
+  assert.ok(find("[data-test=journal]"));
   (find("[data-test=card-focus] button") as HTMLButtonElement).click();
   assert.deepEqual(emitted.focus?.at(-1), [null]);
 });
@@ -90,7 +90,7 @@ test("the timeline's tab draws the journal told as time once it is read, and say
   assert.equal(find("[data-test=card-timeline]"), null);
   await set({ timeline });
   assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h 00\./);
-  assert.equal(find("[data-test=card-journal]"), null);
+  assert.equal(find("[data-test=journal]"), null);
 });
 
 test("the lines that wait for an answer are drawn at the foot with the decisions, and an answer goes up", async () => {

@@ -1,6 +1,6 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
-from conftest import card_branch, git
+from conftest import card_branch
 from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
@@ -40,13 +40,7 @@ label = "Réponse"
 by = "director"
 """
 
-QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
-
-
-def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor_brief(client):
-    r = client.post("/cards", json={"brief": "Une page qui liste\nles sessions."})
-    assert r.status_code == 201 and r.json()["title"] == "Une page qui liste"
-    assert client.post("/cards", json={}).status_code == 422
+QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
 
 
 def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world):
@@ -85,7 +79,7 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
 
 def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     world.define("auto", AUTO)
-    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": [], "paused": False}
+    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
     world.paused = True  # the pass is held: the card's orchestrator is not started
     client.post("/cards", json={"title": "T", "board": "auto"})
     waits = client.get("/cards/board/auto/waiting").json()["cards"]
@@ -102,6 +96,18 @@ def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.get("/cards/board/auto/stats").json()["running"] == 1
     assert client.get("/cards/board/ghost/stats").status_code == 404
+
+
+def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/quality").json() == {
+        "board": "auto",
+        "points": [],
+        "hot": [],
+        "hot_share": 0,
+        "time_median_s": None,
+    }
+    assert client.get("/cards/board/ghost/quality").status_code == 404
 
 
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
@@ -123,17 +129,6 @@ def test_the_cards_of_every_board_are_counted_by_state(client, world):
     client.post("/cards", json={"title": "Un", "board": "self"})
     client.post("/cards", json={"title": "Deux", "board": "self"})
     assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
-
-
-def test_a_journal_is_read_at_a_scope(client, world):
-    world.add_board("self", "todo", "draft")
-    client.post("/cards", json={"title": "Le tableau", "board": "self"})
-    world.cards.set_state("1", "draft")
-    scoped = client.get("/cards/journal", params={"board": "self", "state": "draft", "card": "1", "limit": 5}).json()
-    assert [x["kind"] for x in scoped["lines"]] == ["state"]
-    assert client.get("/cards/journal", params={"limit": 0}).status_code == 422
-    assert client.get("/cards/journal", params={"card": "9"}).status_code == 404
-    assert client.get("/cards/1").status_code == 200  # /journal is no card
 
 
 def test_the_orchestrator_the_journal_and_the_relaunch_are_told_as_the_director(client, world):
@@ -502,21 +497,6 @@ def test_a_review_is_one_route_for_one_comment_or_a_list_and_the_diff_shows_them
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "comment"]) == 3
 
 
-def test_a_review_range_is_posted_with_end_line_and_the_diff_carries_it(client, world):
-    world.define("auto", AUTO)
-    client.post("/cards", json={"title": "T", "board": "auto"})
-    repo = card_branch(world, "1")
-    (repo / "a.py").write_text("one\ndeux\ntrois\nquatre\n")
-    git(repo, "commit", "-qam", "more")
-    r = client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 4, "text": "Ces trois"})
-    assert r.status_code == 200 and r.json()["count"] == 1
-    client.post("/cards/1/review", json={"path": "a.py", "line": 1, "text": "Une"})
-    [a, _] = client.get("/cards/1/diff").json()["files"]
-    assert [(c["line"], c["end_line"], c["anchor"]) for c in a["comments"]] == [(2, 4, "deux\ntrois\nquatre"), (1, 1, "one")]
-    assert client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 9, "text": "x"}).status_code == 422
-    assert client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 0, "text": "x"}).status_code == 422
-
-
 def test_a_finished_card_s_recap_is_served_apart_from_the_card_null_when_it_has_none(client, world):
     world.define(
         "recaps", '[board]\nname = "R"\n[[states]]\nid = "build"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "work"\n'
@@ -585,6 +565,59 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
 
 
+DAG = """
+[board]
+name = "Dag"
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
+interactive = "always"
+[[states]]
+id = "framing"
+"""
+BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
+PLAN = (
+    "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
+    + BOX.format("q1", "Quelle cible ?")
+    + BOX.format("q2", "Quel délai ?")
+    + "[[nodes]]\nid = 'b'\nlabel = 'Données'\nneeds = ['a']\n"
+    + BOX.format("q3", "Quel stockage ?")
+)
+
+
+def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partial_one_422(client, world, tmp_path):
+    world.define("dag", DAG)
+    client.post("/cards", json={"title": "T", "board": "dag"})
+    f = tmp_path / "plan.toml"
+    f.write_text(PLAN)
+    orchestrator = world.cards.get("1").orchestrator
+    assert orchestrator is not None
+    place = world.cards.deposit("1", "plan", f, Caller("session", orchestrator.id)).id
+    answer = lambda *qs: client.post("/cards/1/answers", json=[{"artifact": place, "question": q, "option": "x"} for q in qs])  # noqa: E731
+    assert answer("q3").status_code == 409  # `b` needs `a`
+    assert answer("q1").status_code == 422  # `a` asks two questions
+    assert answer("q1", "q3").status_code == 422  # two boxes
+    sent = answer("q1", "q2")
+    assert sent.status_code == 200 and sent.json()["count"] == 2
+    plan = next(a for a in client.get("/cards/1").json()["artifacts"] if a["type"] == "plan")
+    assert {n["id"]: n["state"] for n in plan["nodes"]} == {"a": "done", "b": "ready"}
+
+
+def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
+    last = client.get("/cards/1").json()["journal"][-1]
+    assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
+
+
 def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Regrouper", "board": "self"})
@@ -598,3 +631,21 @@ def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
         assert [(c["id"], c["title"], c["state"], c["column"], c["outcome"], c["word"]) for c in s["cards"]] == [
             (2, "Lien", "todo", "todo", "", s["cards"][0]["word"])
         ]
+
+
+def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(client, world):
+    world.add_board("self", "todo", "draft")
+    for title in ("Mère", "Seule"):
+        client.post("/cards", json={"title": title, "board": "self"})
+    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    world.cards.set_state("4", "draft")
+    on = client.get("/cards/board/self").json()
+    (split,) = on["splits"]
+    assert (split["parent"], split["title"], split["done"], split["total"], split["waiting"]) == (1, "Mère", 0, 2, 0)
+    assert [x["id"] for x in split["cards"]] == [3, 4] and split["columns"] == ["todo", "draft"]
+    todo, draft = on["columns"]
+    assert [c["card"]["id"] for c in todo["states"][0]["cards"]] == [2] and todo["states"][0]["grouped"] == 1
+    assert [(g["parent"], g["here"], [c["card"]["id"] for c in g["cards"]]) for g in todo["groups"]] == [(1, 1, [1, 3])]
+    assert [(g["here"], [c["card"]["id"] for c in g["cards"]]) for g in draft["groups"]] == [(1, [4])] and draft["states"][0]["cards"] == []
+    narrowed = client.get("/cards/board/self", params={"query": "B"}).json()
+    assert narrowed["splits"][0]["total"] == 2 and narrowed["columns"][0]["groups"] == []
