@@ -1,21 +1,17 @@
-"""How a message finds its conversation, the one rule the Board Master's, an agent's and the instance's threads share
-(`Assignments.conversations`): the owner's assignments born with a thread (ADR 0071, H6), the one named (archived or not), none if new,
-else the newest not archived; a new one under the first name `<prefix>-<id>`, `<prefix>-<id>.2`… free, never one another owner holds live."""
+"""How a message finds its conversation, the one rule the Board Master's, an agent's and the instance's threads share: a name
+`<prefix>-<id>`, `<prefix>-<id>.2`…, the one named (archived or not), none if new, else the newest not archived. Pure."""
+
+from types import SimpleNamespace
 
 import pytest
 
-from debussy.agent import AssignmentTell, Birth
+from debussy.agent import free_conversation, pick_conversation
 from debussy.agent.model import talk_name
-from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 
 
-def born(world, name, owner="ticket:7", role="lead", thread="t"):
-    world.assignments.tell(AssignmentTell(name=name, text="go", birth=Birth(role=role, owner=owner, thread=thread)), DIRECTOR)
-
-
-def names(threads):
-    return [a.name for a in threads]
+def talk(name, archived=False):
+    return SimpleNamespace(name=name, archived=archived)
 
 
 def test_names_follow_the_prefix_and_the_number():
@@ -23,54 +19,26 @@ def test_names_follow_the_prefix_and_the_number():
     assert talk_name("air", 3) == "talk-air.3"
 
 
-def test_an_owner_s_threads_are_those_born_with_the_thread_whatever_their_names_newest_first(world):
-    born(world, "t-b")
-    born(world, "odd-name")  # the name says nothing: the thread does
-    born(world, "t-bb", thread="other")
-    born(world, "t-b.3", owner="ticket:8")
-    found = world.assignments.conversations("ticket:7", "t", "t", "b")
-    assert names(found.threads) == ["odd-name", "t-b"]
+def test_the_default_is_the_newest_not_archived():
+    talks = [talk("t.3", archived=True), talk("t.2"), talk("t")]
+    assert pick_conversation(talks, "", False, "x") is talks[1]
+    assert pick_conversation([talk("t", archived=True)], "", False, "x") is None
 
 
-def test_the_default_is_the_newest_not_archived_and_with_none_a_name_to_be_born(world):
-    born(world, "t-b")
-    born(world, "t-b.2")
-    world.sessions.archive("t-b.2")
-    found = world.assignments.conversations("ticket:7", "t", "t", "b")
-    assert found.held is not None and (found.held.name, found.name) == ("t-b", "")
-    world.sessions.archive("t-b")
-    none = world.assignments.conversations("ticket:7", "t", "t", "b")
-    assert (none.held, none.name) == (None, "t-b")  # an archived one's name is born again
+def test_new_picks_none_and_a_name_picks_it_even_archived():
+    talks = [talk("t.2"), talk("t", archived=True)]
+    assert pick_conversation(talks, "", True, "x") is None
+    assert pick_conversation(talks, "t", False, "x") is talks[1]
 
 
-def test_new_picks_none_and_a_name_picks_it_even_archived(world):
-    born(world, "t-b")
-    world.sessions.archive("t-b")
-    born(world, "t-b.2")
-    fresh = world.assignments.conversations("ticket:7", "t", "t", "b", new=True)
-    assert (fresh.held, fresh.name) == (None, "t-b")
-    named = world.assignments.conversations("ticket:7", "t", "t", "b", conversation="t-b")
-    assert named.held is not None and named.held.name == "t-b"
-
-
-def test_an_unknown_name_is_not_found_and_says_with_whom(world):
-    born(world, "t-b")
+def test_an_unknown_name_is_not_found_and_says_with_whom():
     with pytest.raises(DomainError) as e:
-        world.assignments.conversations("ticket:7", "t", "t", "b", conversation="t-b.9", whom="le master de ce board")
+        pick_conversation([talk("t")], "t.9", False, "le master de ce board")
     assert (e.value.kind, e.value.code) == ("not_found", "CONVERSATION")
-    assert "t-b.9" in str(e.value) and "le master de ce board" in str(e.value)
+    assert "t.9" in str(e.value) and "le master de ce board" in str(e.value)
 
 
-def test_a_new_name_skips_one_another_owner_holds_live(world):
-    born(world, "t-b")
-    born(world, "t-b.2", owner="ticket:8")  # another owner's first thread for `b.2`
-    assert world.assignments.conversations("ticket:7", "t", "t", "b").held is not None
-    assert world.assignments.conversations("ticket:7", "t", "t", "b", new=True).name == "t-b.3"
-    world.sessions.archive("t-b.2")
-    assert world.assignments.conversations("ticket:7", "t", "t", "b", new=True).name == "t-b.2"  # archived, its name is free again
-
-
-def test_a_role_narrows_the_threads(world):
-    born(world, "t-b")
-    born(world, "t-b.2", role="other")
-    assert names(world.assignments.conversations("ticket:7", "t", "t", "b", role="lead").threads) == ["t-b"]
+def test_a_new_name_is_the_first_free_one_archived_ones_being_reborn():
+    assert free_conversation("talk", "air", []) == "talk-air"
+    assert free_conversation("talk", "air", [talk("talk-air")]) == "talk-air.2"
+    assert free_conversation("talk", "air", [talk("talk-air", archived=True)]) == "talk-air"

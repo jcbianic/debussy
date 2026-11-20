@@ -34,7 +34,7 @@ def old_ledger(path):
         run(f"INSERT INTO board_state_capacity (board, state, capacity) VALUES ('{b}', 's', 1)")
         run(f"INSERT INTO board_state_pause (board, state, since) VALUES ('{b}', 's', '{AT}')")
         run(f"INSERT INTO board_issue_groups (board, id, label, state) VALUES ('{b}', 'g', 'l', 's')")
-        run(f"INSERT INTO card_routine_off (board, routine, since) VALUES ('{b}', 'r', '{AT}')")
+        run(f"INSERT INTO card_off (board, what, since) VALUES ('{b}', 'routine:r', '{AT}')")
         run(
             "INSERT INTO cards (title, board, state, created_at, updated_at, requester_kind) VALUES (?, ?, 'new', ?, ?, 'director')",
             (b, b, AT, AT),
@@ -123,7 +123,7 @@ def test_every_board_and_agent_the_ledger_cites_gets_an_emitted_id_and_the_ledge
         "board_state_capacity",
         "board_state_pause",
         "board_issue_groups",
-        "card_routine_off",
+        "card_off",
     ):
         assert one(f"SELECT board FROM {table} ORDER BY board") == sorted([a, "k7m2qx"]), table
     assert one("SELECT board FROM cards ORDER BY id") == [a, "k7m2qx"]
@@ -262,7 +262,7 @@ TRANSLATED = {
     "board_state_capacity": "board",
     "board_state_pause": "board",
     "boards": "id",
-    "card_routine_off": "board",
+    "card_off": "board",
     "cards": "board",
     "jobs": "group_key",
     "journal": "owner_ref",
@@ -297,7 +297,7 @@ WITHOUT_ID = {
     "board_preset": "preset",
     "boards": "created_at updated_at requester_kind",
     "card_pause": "since reason held",
-    "card_routine_off": "routine since",
+    "card_off": "what since",
     "card_told": "kind key",
     "card_watch": "watcher",  # emptied: the task masters are born again at the next stop
     "cards": "state created_at updated_at requester_kind archived_at type state_at routine",
@@ -305,7 +305,7 @@ WITHOUT_ID = {
     "host_samples": "at",
     "ids": "id kind at",
     "instance_mode": "checkout",
-    "jobs": "state requested_at started_at ended_at",
+    "jobs": "state requested_at started_at ended_at stopped_by",  # stopped_by: "" or "memory"
     "journal": "owner_kind at actor_kind kind state",
     "journal_purged": "owner_kind owner_ref",  # empty outside a purge
     "messages": "at state delivered_at sender_kind",
@@ -313,7 +313,7 @@ WITHOUT_ID = {
     "quota_probe": "reading probed_at problem",
     "quota_samples": "at kind resets_at",
     "run_models": "model",
-    "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at",
+    "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing",  # expects, missing: tool names
     "session_ceilings": "budget_period recomputed_at",
     "session_model_base": "model",
     "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model",
