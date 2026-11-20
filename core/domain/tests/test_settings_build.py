@@ -121,6 +121,45 @@ def test_a_ledger_behind_the_code_is_migrated_by_init_ledger_alone(tmp_path):
     build.build(s)
 
 
+def test_an_instance_that_installs_its_debussy_has_its_ledger_migrated_by_that_one_alone(tmp_path):
+    folder = tmp_path / "acme"
+    (folder / ".venv").mkdir(parents=True)  # where the instance installs the Debussy it pins
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    s = Settings.from_env(
+        {
+            "DEBUSSY_HOME": str(tmp_path),
+            "DEBUSSY_INSTANCE": str(folder),
+            "DEBUSSY_RUNTIME": str(tmp_path / "rt"),
+            "DEBUSSY_CLAUDE": "/nonexistent/claude",
+        }
+    )
+    s.ledger.parent.mkdir(parents=True)
+    Ledger(s.ledger, MIGRATIONS[:-1])
+    with pytest.raises(DomainError) as e:  # this code (a checkout's) starts the instance: refused, the ledger as it was
+        build.init_ledger(s)
+    assert e.value.code == "LEDGER_NOT_ITS_DEBUSSY" and Ledger(s.ledger, MIGRATIONS[:-1]).version == len(MIGRATIONS) - 1
+    build.its_own_debussy(s, folder / ".venv/lib/python3.12/site-packages/debussy/build.py")  # its own Debussy may
+    with pytest.raises(DomainError):
+        build.its_own_debussy(s, tmp_path / "checkout/core/domain/debussy/build.py")
+
+
+def test_a_ledger_up_to_date_is_opened_by_any_debussy_and_one_without_an_instance_migrated_by_any(tmp_path):
+    folder = tmp_path / "acme"
+    (folder / ".venv").mkdir(parents=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    s = Settings.from_env(
+        {
+            "DEBUSSY_HOME": str(tmp_path),
+            "DEBUSSY_INSTANCE": str(folder),
+            "DEBUSSY_RUNTIME": str(tmp_path / "rt"),
+            "DEBUSSY_CLAUDE": "/nonexistent/claude",
+        }
+    )
+    assert build.init_ledger(s).what == "created" and build.init_ledger(s).what == "up to date"  # nothing to migrate: no refusal
+    bare = Settings.from_env({"DEBUSSY_HOME": str(tmp_path / "bare"), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    build.its_own_debussy(bare, tmp_path / "checkout/core/domain/debussy/build.py")  # no instance: a dev's ledger
+
+
 def test_ledger_says_what_a_migration_did():
     L = build.LedgerState
     assert (L(Path("l"), 3, 1).what, L(Path("l"), 3, 3).what, L(Path("l"), 3, 0).what) == ("migrated v1 -> v3", "up to date", "created")

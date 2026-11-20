@@ -61,7 +61,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
       </template>
       <BaseViewer v-else-if="deposit && cardArtifactIsImage(deposit)" :count="images.length" :index="viewing" autofocus @step="viewing = viewerStepped(viewing, $event, images.length)">
         <figure v-if="images[viewing]" class="card-file">
-          <div class="viewer__stage"><img :src="cardArtifactUrl(card, images[viewing]!.id)" :alt="images[viewing]!.name"></div>
+          <div class="viewer__stage"><img :src="cardArtifactUrl(card, images[viewing]!.id)" :alt="images[viewing]!.name" :data-svg="cardArtifactIsSvg(images[viewing]!) || undefined"></div>
           <figcaption>{{ images[viewing]!.name }}</figcaption>
         </figure>
       </BaseViewer>

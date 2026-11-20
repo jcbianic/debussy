@@ -402,7 +402,7 @@ export function cardFileName(path: string): { name: string; dir: string } {
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
 /** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
-export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv)$/i.test(a.name);
+export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv|mmd)$/i.test(a.name);
 
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);
@@ -412,6 +412,9 @@ export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|d
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
+
+/** Whether an image artifact is an SVG, the one kind that follows the palette (inverted in dark mode). */
+export const cardArtifactIsSvg = (a: Pick<CardArtifact, "name">) => /\.svg$/i.test(a.name);
 
 /** Whether an artifact is shown as a video in a player, by its name. */
 export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(a.name);
@@ -688,6 +691,25 @@ export function cardRailMetrics(t: CardTimelineView): { label: string; value: st
     { label: "Interventions du Directeur", value: String(t.interventions) },
   ];
 }
+
+/** The version a type shows: the one `?v=` asks for (as the address says it, a string, or as a number) when the type has it, else the one pinned (`known`: the newest the page knew when the type opened, so that a version that arrives moves nothing), else the newest (0 when nothing is deposited). */
+export function cardVersionShown(asked: unknown, versions: readonly { n: number }[], known = 0): number {
+  const n = typeof asked === "number" ? asked : typeof asked === "string" && /^\d+$/.test(asked) ? Number(asked) : 0;
+  if (versions.some((v) => v.n === n)) return n;
+  return versions.some((v) => v.n === known) ? known : (versions.at(-1)?.n ?? 0);
+}
+
+/** The versions that arrived while the type was read: those numbered above the newest known (nothing is new while nothing is known). */
+export function cardVersionsFresh(versions: readonly { n: number }[], known: number): number[] {
+  return known ? versions.filter((v) => v.n > known).map((v) => v.n) : [];
+}
+
+/** What a version says of itself: `ok` (its decision is green), `bad` (it is not), `awaited` (the current one, while a decision awaits on it), else nothing. */
+export function cardVersionState(shelf: { awaited: boolean; versions: readonly { n: number }[] }, v: Pick<CardVersion, "n" | "decision">): "ok" | "bad" | "awaited" | undefined {
+  if (v.decision) return v.decision.green ? "ok" : "bad";
+  return shelf.awaited && shelf.versions.at(-1)?.n === v.n ? "awaited" : undefined;
+}
+
 
 /** The pieces a verdict is taken on, as the panel shows them: the last deposit of each type its decisions are taken on, in the order they come. */
 export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas["ArtifactView"][] }[]): Schemas["ArtifactView"][] {
