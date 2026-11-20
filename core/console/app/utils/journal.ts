@@ -45,7 +45,7 @@ type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "stat
 function boardText(l: Said): string {
   if (l.kind === "created") return `a enregistré le board « ${l.text} »`;
   if (l.kind === "defined") return l.text ? `a adopté une définition : états ${l.text}` : "a adopté une définition, sans changer ses états";
-  if (l.kind === "told") return `a dit au master : ${l.text}`;
+  if (l.kind === "told") return `a dit au steward : ${l.text}`;
   if (l.kind === "handover") return `a passé la main à sa relève : ${l.text}`;   // a relief of a post that leaves (ADR 0042, D5)
   return `a noté : ${l.text}`;
 }

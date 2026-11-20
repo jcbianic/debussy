@@ -103,7 +103,7 @@ from debussy.board import (
     SetPause,
     SetQueueShare,
 )
-from debussy.card import BoardWatch, Masters, Routines, RoutineState, StateLineView, TurnsView
+from debussy.card import BoardWatch, Stewards, Routines, RoutineState, StateLineView, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former
@@ -166,7 +166,7 @@ def board_text(b: BoardView) -> str:
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
-        agents = ", ".join(h.agent for h in b.watch.master.agents)
+        agents = ", ".join(h.agent for h in b.watch.steward.agents)
         lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
@@ -295,10 +295,10 @@ def show(
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), *(clone_text(c, len(d.clones) > 1) for c in d.clones)]
-        if d.board.master is None:
+        if d.board.steward is None:
             lines.append("steward: no steward (steward = false)")
         else:
-            lines.append(f"steward {d.master.name} {d.master.status}" if d.master else "steward: none yet (debussy board tell)")
+            lines.append(f"steward {d.steward.name} {d.steward.status}" if d.steward else "steward: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         if recruits := boards.recruits(d.board.id):
@@ -590,9 +590,9 @@ def every_text(minutes: int) -> str:
     return f"{minutes}m"
 
 
-def stewards_text(x: Masters) -> str:
+def stewards_text(x: Stewards) -> str:
     out = []
-    for m in x.masters:
+    for m in x.stewards:
         post = ", ".join(f"{h.agent} ({h.share}%)" for h in m.post.agents)
         if m.kind == "task":
             head = f"{m.id}: task steward, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
@@ -658,7 +658,7 @@ Post = Annotated[str, typer.Option("--post", help="The steward's post: watch, or
 @guarded
 def stewards(id: Id = "", as_json: Json = False) -> None:
     """Say what watches a board: its task stewards and stage stewards, each with its post, status, cards and next due card."""
-    output(wiring.debussy().cards.masters(_needed(id)), as_json, stewards_text)
+    output(wiring.debussy().cards.stewards(_needed(id)), as_json, stewards_text)
 
 
 @steward_app.command("on")
@@ -666,7 +666,7 @@ def stewards(id: Id = "", as_json: Json = False) -> None:
 def steward_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward on again, on this machine: what was due while it was off is told once."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch_master(_needed(id), _post(post), True, caller_of(debussy)), as_json, stewards_text)
+    output(debussy.cards.switch_steward(_needed(id), _post(post), True, caller_of(debussy)), as_json, stewards_text)
 
 
 @steward_app.command("off")
@@ -674,7 +674,7 @@ def steward_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
 def steward_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch_master(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
+    output(debussy.cards.switch_steward(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
 
 
 @app.command()
@@ -779,7 +779,7 @@ def _needed(id: str) -> str:
 
 def _post(post: str) -> str:
     if not post:
-        raise invalid("MASTER", "give --post")
+        raise invalid("STEWARD", "give --post")
     return post
 
 

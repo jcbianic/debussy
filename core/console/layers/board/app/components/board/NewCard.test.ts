@@ -58,7 +58,7 @@ const STATES = [
   { id: "build", label: "Construction", demandable: ["proto", "shots"] },
   { id: "review", label: "Revue", demandable: ["shots"] },
   { id: "done", label: "Livrée", demandable: [] },
-].map((s) => ({ start: false, sources: null, when: "", end: "", fold: false, master: null, ...s }));
+].map((s) => ({ start: false, sources: null, when: "", end: "", fold: false, steward: null, ...s }));
 const ARTIFACTS = [{ id: "proto", label: "Le prototype" }, { id: "shots", label: "Les captures" }, { id: "plan", label: "Le plan" }];
 const idea = { id: "idea", label: "Idée", states: ["idea", "build", "review", "done"], birth: "idea", artifacts: ARTIFACTS, decisions: [], journal: [], handler: null };
 const asks = (find: (s: string) => Element | null) => ["proto", "shots", "plan"].filter((t) => find(`[data-test=ask-${t}]`));

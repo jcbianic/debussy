@@ -98,7 +98,7 @@ def test_a_task_steward_is_told_first_what_it_watches_and_how_to_reach_an_handle
 def test_a_boards_view_and_its_rules_carry_its_watch(world):
     world.define("veille", BOARD + WATCH)
     v = world.boards.get("veille").board.watch
-    assert v is not None and (v.pool, v.stalled, v.master.function) == (3, 30, "task-steward")
+    assert v is not None and (v.pool, v.stalled, v.steward.function) == (3, 30, "task-steward")
     o = world.boards.rules("veille").cards.watch()
     assert o is not None and (o.role, o.pool, o.stalled, o.threshold) == ("gardien", 3, 30, 0)
     assert "Veille" in o.brief

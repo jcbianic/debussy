@@ -1,10 +1,10 @@
-// The board's master as its panel draws it: its conversations (each an assignment: the one shown, a new one begun, the archived ones when
+// The board's steward as its panel draws it: its conversations (each an assignment: the one shown, a new one begun, the archived ones when
 // asked), whether the panel is open, the read and the trace of the one shown, through the Session brick's routes, and the chat built from
-// both by the Session layer's own rule (`buildChat`). Read while the panel is open only (but the default master's persona, read once): its read again and again, its trace while a run
+// both by the Session layer's own rule (`buildChat`). Read while the panel is open only (but the default steward's persona, read once): its read again and again, its trace while a run
 // goes and when a run starts or ends. Which conversation a message reaches by default is the gateway's rule: nothing is picked until the
 // Director picks one.
 /** `detail`: the board as read; `reload`: reads it again (after an archiving). */
-export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>) {
+export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>) {
   const api = useBoardsApi();
   const open = ref(false);
   const picked = ref("");   // a conversation's name; "": the board's default
@@ -13,7 +13,7 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   const archiving = useAct();
 
   const conversations = computed(() => detail.value?.conversations ?? []);
-  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.master ?? null));
+  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.steward ?? null));
   /** The name of the conversation shown ("": a new one, or none yet). */
   const selected = computed(() => (fresh.value ? "" : picked.value || conversations.value.find((c) => !!c.current && c.current.id === session.value?.id)?.name || ""));
   /** The conversations in the order the panel draws them (newest first; the archived ones when asked): what `[` and `]` walk. */
@@ -24,11 +24,11 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   const target = computed<BoardTalk | undefined>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : undefined));
 
   const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
-  const read = usePolledRead(() => `board-master-${id.value}`, () => (id.value ? api.master(id.value) : Promise.resolve(null)), {
+  const read = usePolledRead(() => `board-steward-${id.value}`, () => (id.value ? api.steward(id.value) : Promise.resolve(null)), {
     watch: [id], when: () => !!id.value,
   });
   const live = computed(() => !!read.data.value && isOngoing(read.data.value.session.status));
-  const traced = usePolledRead(() => `board-master-trace-${id.value}`, () => (id.value ? api.masterTrace(id.value) : Promise.resolve(null)), {
+  const traced = usePolledRead(() => `board-steward-trace-${id.value}`, () => (id.value ? api.stewardTrace(id.value) : Promise.resolve(null)), {
     watch: [id], when: () => !!id.value && live.value,
   });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
@@ -36,8 +36,8 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   watch(runs, (now, before) => { if (changed(before, now)) void traced.refresh(); });
 
   const { persona } = usePersona(() => read.data.value?.session.owner ?? "");
-  // The default master's, for the pill and the rail: read once, whether the panel is open or not.
-  const { persona: masterPersona } = usePersona(() => detail.value?.master?.owner ?? "");
+  // The default steward's, for the pill and the rail: read once, whether the panel is open or not.
+  const { persona: stewardPersona } = usePersona(() => detail.value?.steward?.owner ?? "");
   const who = useChatWho(() => read.data.value?.messages);
   const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value, who.value) : null));
   /** Show a conversation of the board's. */
@@ -62,9 +62,9 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   const archive = (name: string) => archiving.run(async () => {
     const found = conversations.value.find((c) => c.name === name);
     if (!found?.current) return;
-    await api.archiveMaster(found.current.id);
+    await api.archiveSteward(found.current.id);
     if (picked.value === name) picked.value = "";
     await reload();
   });
-  return { open, fresh, masterPersona, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
+  return { open, fresh, stewardPersona, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
 }

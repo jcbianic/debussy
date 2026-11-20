@@ -96,7 +96,7 @@ test("on another scope, a card's line names its card and a board's its board; ea
   assert.deepEqual(names.map((n) => n.textContent), ["Le flux", "n° 42 · Le tri"]);   // the newest first
   assert.equal(names[0]!.getAttribute("href"), null);   // no link for a board here
   assert.equal(names[1]!.getAttribute("href"), "/boards/self/cards/42");
-  assert.match(find1(find, "[data-test=journal]").textContent!, /director a dit au master : Où en est le flux \?/);
+  assert.match(find1(find, "[data-test=journal]").textContent!, /director a dit au steward : Où en est le flux \?/);
 });
 
 test("a line of the scope's own owner does not name it", async () => {

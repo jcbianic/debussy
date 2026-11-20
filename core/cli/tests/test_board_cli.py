@@ -568,7 +568,7 @@ def test_a_board_without_steward_says_so_and_refuses_what_is_told_to_it(world, c
     world.define("seul", '[board]\nname = "Seul"\nsteward = false\n[[states]]\nid = "todo"\n')
     assert "steward: no steward" in cli("board", "show", "--id", "seul").output
     r = cli("board", "tell", "--id", "seul", "bonjour")
-    assert r.exit_code == 3 and "NO_MASTER" in r.output
+    assert r.exit_code == 3 and "NO_STEWARD" in r.output
     assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
 
 
@@ -674,7 +674,7 @@ def test_a_boards_stewards_are_said(world, cli):
         "stage:landing: stage steward of landing, post lander (100%), after 4h: unborn",
     ]
     data = json.loads(cli("board", "stewards", "--id", "b", "--json").output)
-    assert [m["id"] for m in data["masters"]] == ["watch", "stage:landing"]
+    assert [m["id"] for m in data["stewards"]] == ["watch", "stage:landing"]
     assert cli("board", "stewards", "--id", "plain").output.strip() == "plain: no steward (no [watch], no stage steward)"
     assert cli("board", "stewards", "--id", "zz").exit_code == 1
     assert cli("board", "stewards").exit_code == 2
@@ -707,10 +707,10 @@ def test_a_steward_is_switched_off_and_on_and_the_file_stays_the_same(world, cli
         "watch: task steward, post gardien (100%), stalled 15m, pool 5: off since "
     )
     assert cli("board", "steward", "off", "--id", "b", "--post", "stage:landing", "--json").exit_code == 0
-    assert [m["status"] for m in json.loads(cli("board", "stewards", "--id", "b", "--json").output)["masters"]] == ["off", "off"]
+    assert [m["status"] for m in json.loads(cli("board", "stewards", "--id", "b", "--json").output)["stewards"]] == ["off", "off"]
     assert cli("board", "file", "--id", "b").output.strip().endswith(": same")
     on = json.loads(cli("board", "steward", "on", "--id", "b", "--post", "watch", "--json").output)
-    assert [m["status"] for m in on["masters"]] == ["unborn", "off"]
+    assert [m["status"] for m in on["stewards"]] == ["unborn", "off"]
     assert cli("board", "steward", "on", "--id", "b", "--post", "stage:nowhere").exit_code == 1
     assert cli("board", "steward", "on", "--id", "b").exit_code == 2  # --post is asked for
 

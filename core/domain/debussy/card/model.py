@@ -318,7 +318,7 @@ class Seat(Protocol):
 
 
 class Declared(Protocol):
-    """A steward a board declares, read without drawing (`Posts.masters`), as Card reads it: Board's own type is not exported."""
+    """A steward a board declares, read without drawing (`Posts.stewards`), as Card reads it: Board's own type is not exported."""
 
     state: str
     post: PostView
@@ -337,7 +337,7 @@ def steward_name(board: str, state: str = "", n: int = 1) -> str:
 
 def steward_of(board: str, name: str) -> str | None:
     """The post whose assignment is called `name` on `board`, the inverse of `steward_name`: `watch` or `stage:<state>`; None for the Board
-    Master's or a recruit's. Nothing else cuts a name."""
+    Steward's or a recruit's. Nothing else cuts a name."""
     if (n := name.removeprefix(f"task-{board}-")) != name and n.isdigit():
         return "watch"
     state = name.removeprefix(f"stage-{board}-")

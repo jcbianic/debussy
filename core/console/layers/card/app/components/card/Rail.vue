@@ -2,7 +2,7 @@
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
 // (RailSummary), the agents that intervened, each one a click from a conversation with the card in its context (RailAgents), what it
 // holds (RailArtifacts), what it cost and to whom (RailCost), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
-// (Demandes), its sessions, and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's master puts it back), a line to its journal, and archiving it
+// (Demandes), its sessions, and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
 import type { AskBody } from "../../../../../app/utils/ask";
@@ -73,7 +73,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <BaseFacts :facts="facts" data-test="card-facts" />
       <template v-if="card.board && !card.archived_at && (detail.retypes.length || detail.stray)">
         <h4 class="rail-settings__head">Changer de type</h4>
-        <p v-if="detail.stray" class="rail-note" data-test="card-stray">Égarée : hors du chemin de son type. Le master du board la replace.</p>
+        <p v-if="detail.stray" class="rail-note" data-test="card-stray">Égarée : hors du chemin de son type. Le steward du board la replace.</p>
         <form v-if="detail.retypes.length" class="inline-form" @submit.prevent="submitType">
           <select v-model="retype" class="select" aria-label="Nouveau type" data-test="card-retype">
             <option value="">changer de type…</option>

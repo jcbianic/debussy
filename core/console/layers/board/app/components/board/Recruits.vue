@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The recruits of a board in its rail: the agents that hold a post of it, all of them, the head (the master's holder, crowned) first,
-// each a face (its image, or its initial) with the posts it holds, a mark while a relief of it lives and the number of its live assignments; its face leads to its page and « Converser » (BaseTalkButton) beside it to the panel of its conversation (the head's is the master's). Its number is in the gutter. Presenter: it emits whom to converse with.
+// The recruits of a board in its rail: the agents that hold a post of it, all of them, the head (the steward's holder, crowned) first,
+// each a face (its image, or its initial) with the posts it holds, a mark while a relief of it lives and the number of its live assignments; its face leads to its page and « Converser » (BaseTalkButton) beside it to the panel of its conversation (the head's is the steward's). Its number is in the gutter. Presenter: it emits whom to converse with.
 import type { BoardRecruit, BoardRecruitable } from "../../utils/boards";
 
 defineProps<{

@@ -1247,7 +1247,7 @@ test("asking for a board starts its Board Master in the instance's repository, a
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: its master writes it
   await page.goto(`${BASE}/instance/boards`);
-  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— son master\s+steward-flux\s+écrit son fichier/);
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— son Steward\s+steward-flux\s+écrit son fichier/);
 });
 
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
@@ -1388,45 +1388,45 @@ test("the board's master, born with the board, is told in its panel opened from 
   await page.click("[data-test=board-conversation]:has-text('steward-flux')");   // the conversation that wrote its file
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
-  await panel.locator("button[type=submit][aria-label='Dire au master']").click();
+  await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.locator("[data-test=board-master] a", { hasText: "steward-flux" }).waitFor();
-  await page.locator("[data-test=board-master] a").click();
+  await page.locator("[data-test=board-steward] a", { hasText: "steward-flux" }).waitFor();
+  await page.locator("[data-test=board-steward] a").click();
   await atSession("steward-flux");
   await said("Où en est le flux ?").first().waitFor();
 });
 
-test("a board's master has its pill in the Veille band of its page, not in a header: its panel shows the talk and tells it", async () => {
+test("a board's steward has its pill in the Veille band of its page, not in a header: its panel shows the talk and tells it", async () => {
   await page.goto(`${BASE}/boards/flux`);
-  const pill = page.locator("[data-test=board-masters] [data-test=board-master-pill]");
+  const pill = page.locator("[data-test=board-stewards] [data-test=board-steward-pill]");
   await pill.locator("[data-test=status]").waitFor();   // its master, started from the rail of its configuration above
-  assert.equal(await page.locator("header.topbar [data-test=board-master-pill]").count(), 0);   // the app's header carries none
-  assert.equal(await page.locator(".page-head [data-test=board-master-pill]").count(), 0);   // nor the page's: the band has it
+  assert.equal(await page.locator("header.topbar [data-test=board-steward-pill]").count(), 0);   // the app's header carries none
+  assert.equal(await page.locator(".page-head [data-test=board-steward-pill]").count(), 0);   // nor the page's: the band has it
   await pill.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
   await panel.locator("[data-test=board-talk]").fill("Et la revue ?");
-  await panel.locator("button[type=submit][aria-label='Dire au master']").click();
+  await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
-  await panel.locator("[data-test=board-master-page]").waitFor();
+  await panel.locator("[data-test=board-steward-page]").waitFor();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   await page.goto(`${BASE}/instance/boards/flux`);   // its configuration has the pill too
-  await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
+  await page.locator("[data-test=board-steward-pill] [data-test=status]").waitFor();
   await page.goto(`${BASE}/boards/self`);   // another board's: its first message not yet told
-  await page.locator("[data-test=board-master-pill]", { hasText: "à démarrer" }).waitFor();
+  await page.locator("[data-test=board-steward-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
 test("a board's master has several conversations: a new one is begun, each is read apart, one is archived and found again", async () => {
   await page.goto(`${BASE}/boards/flux`);
-  await page.locator("[data-test=board-master-pill]").click();
+  await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");
   const row = (name) => panel.locator("[data-test=board-talk-row]", { has: page.locator("small", { hasText: new RegExp(`^${name.replaceAll(".", "\\.")}$`) }) });
   const pick = (name) => row(name).locator("[data-test=board-talk-pick]");
   await panel.locator("[data-test=board-talk-new]").click();
   await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
-  await panel.locator("button[type=submit][aria-label='Dire au master']").click();
+  await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
   await row("steward-flux.2").waitFor();
   await pick("steward-flux").click();   // the first one keeps its own talk
@@ -1455,7 +1455,7 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   await journal.locator("[data-test=journal-episode]").first().waitFor();
   assert.equal(await page.locator("[data-test=journal]").count(), 1);   // the tab holds it; the rail's fold is for the cards' view
   // a board's line and a card's line, each with its actor and its hour
-  const boardLine = journal.locator("li", { hasText: "a dit au master : Où en est le flux ?" });
+  const boardLine = journal.locator("li", { hasText: "a dit au Steward : Où en est le flux ?" });
   await boardLine.first().waitFor();
   assert.match(await journal.locator("li", { hasText: /a enregistré le board « Le flux »/ }).first().innerText(), /engine:sweep/);
   assert.ok(await boardLine.first().locator("xpath=ancestor::article//time").count() > 0);
@@ -1464,7 +1464,7 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   assert.match(await cardLine.getAttribute("href"), /\/boards\/flux\/cards\/\d+$/);
   // the Director's lines only; then all again
   await journal.getByRole("button", { name: "Le Directeur" }).click();
-  await journal.locator("li", { hasText: "a dit au master : Où en est le flux ?" }).first().waitFor();
+  await journal.locator("li", { hasText: "a dit au Steward : Où en est le flux ?" }).first().waitFor();
   await page.waitForFunction(() => ![...document.querySelectorAll("[data-test=journal] li")].some((l) => /a enregistré le board/.test(l.textContent)));
   await journal.getByRole("button", { name: "Tout", exact: true }).click();
   await journal.locator("li", { hasText: /a enregistré le board/ }).first().waitFor();
@@ -1493,14 +1493,14 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   for (const e of episodes) assert.equal(await e.locator("time").count(), 1);
   assert.equal(await page.locator("[data-test=journal] form").count(), 0);   // his lines are what his acts leave (ADR 0065)
   // a line that arrives shows without a reload
-  const told = await gateway("/boards/flux/master", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne qui arrive." }) });
+  const told = await gateway("/boards/flux/steward", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne qui arrive." }) });
   assert.ok(told.ok, `tell: ${told.status}`);
   await journal.locator("li", { hasText: "Une ligne qui arrive." }).waitFor({ timeout: 4000 });
   await showTab("Cartes");
   await page.locator("[data-test=board-columns]").waitFor();
 });
 
-test("a message told to a board's master is a line in the journal of its board, and the page then reads only what is newer", async () => {
+test("a message told to a board's steward is a line in the journal of its board, and the page then reads only what is newer", async () => {
   const reads = [];
   const listen = (req) => { const u = new URL(req.url()); if (u.pathname === "/api/journal") reads.push(u.searchParams); };
   page.on("request", listen);
@@ -1508,11 +1508,11 @@ test("a message told to a board's master is a line in the journal of its board, 
     await page.goto(`${BASE}/boards/flux`);
     await openFold("Journal");
     const journal = page.locator("[data-test=page-rail] [data-test=journal]");
-    await journal.locator("li", { hasText: "director a dit au master : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
+    await journal.locator("li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
     assert.ok(await journal.locator("li[data-role=says] .journal-line__icon").count() > 0);
     // a line written while the page is open comes in within 2 s, by a read `after`, the page not read again
     const before = reads.length;
-    const told = await gateway("/boards/flux/master", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne en cours de route." }) });
+    const told = await gateway("/boards/flux/steward", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne en cours de route." }) });
     assert.ok(told.ok, `tell: ${told.status}`);
     await journal.locator("li", { hasText: "Une ligne en cours de route." }).waitFor({ timeout: 4000 });
     const since = reads.slice(before);
@@ -1523,7 +1523,7 @@ test("a message told to a board's master is a line in the journal of its board, 
   const all = await gateway("/journal?scope=*");
   assert.equal(all.status, 200, await all.clone().text());
   await page.goto(`${BASE}/instance`);
-  await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au master : Et la revue ?" }).waitFor();
+  await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
 });
 
 test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
@@ -1592,7 +1592,7 @@ test("a board without a card type takes no card: it asks its master for one", as
   await page.click("[data-test=board-new-type]");
   await page.fill("[data-test=board-new-type-id]", "carte");
   await page.fill("[data-test=board-new-type-brief]", "De todo à todo.");
-  await page.click("button:has-text('Demander au master')");
+  await page.click("button:has-text('Demander au Steward')");
   await page.waitForURL("**/observability/sessions/**");
   await said("De todo à todo.").first().waitFor();
 });
@@ -3585,7 +3585,7 @@ label = "En cours"
 [[states]]
 id = "landing"
 label = "Atterrissage"
-master = "watcher"
+steward = "watcher"
 [watch]
 master = { agents = "watcher", brief = "Relance les cartes arrêtées." }
 stalled = "1m"
@@ -3604,11 +3604,11 @@ test("a card whose handler rested without a word is stalled after the board's th
   await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.getAttribute("data-activity") === "idle", null, { timeout: 60_000 });   // the run ended
   assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
-  // the Veille (card 56): the band reads its task master, « Atterrissage » carries its stage master's pill (not yet born), « En cours » says
+  // the Veille (card 56): the band reads its task steward, « Atterrissage » carries its stage steward's pill (not yet born), « En cours » says
   // « sans veille » and is no button; the panel, open on Cartes, sees the card arrive, then be told
-  const band = page.locator("[data-test=board-masters]");
-  await band.locator("[data-test=board-masters-task]", { hasText: "Task master" }).waitFor();
-  assert.match(await band.locator("[data-test=board-masters-states]").innerText(), /1 état veillé sur 2/);
+  const band = page.locator("[data-test=board-stewards]");
+  await band.locator("[data-test=board-stewards-task]", { hasText: "Task Steward" }).waitFor();
+  assert.match(await band.locator("[data-test=board-stewards-states]").innerText(), /1 état veillé sur 2/);
   const mark = page.locator("[data-test=board-stage-mark]");
   await mark.waitFor();
   assert.equal(await mark.count(), 1);
@@ -3619,10 +3619,10 @@ test("a card whose handler rested without a word is stalled after the board's th
   assert.equal(await none.evaluate((e) => e.tagName), "SPAN");
   await none.click();
   assert.equal(await page.locator("[role=dialog]").count(), 0);   // nothing opens: nobody is told of what enters « En cours »
-  await band.locator("[data-test=board-masters-task]").click();
+  await band.locator("[data-test=board-stewards-task]").click();
   const veille = page.locator("[role=dialog]");
   await veille.getByRole("button", { name: /^Cartes/ }).click();
-  await veille.locator("[data-test=masters-due]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // a candidate, not yet told
+  await veille.locator("[data-test=stewards-due]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // a candidate, not yet told
   await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
   assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /sans un mot/i);
   assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
@@ -3634,10 +3634,10 @@ test("a card whose handler rested without a word is stalled after the board's th
     if (!told) await new Promise((r) => setTimeout(r, 200));
   }
   assert.equal(told?.name, "task-veille-1");
-  await veille.locator("[data-test=masters-told]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // told, the panel still open
+  await veille.locator("[data-test=stewards-told]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // told, the panel still open
   await page.keyboard.press("Escape");
   await veille.waitFor({ state: "detached" });
-  // the tile says who keeps it once told (kept_by), and leads to the task master's panel, on Cartes, the card lit
+  // the tile says who keeps it once told (kept_by), and leads to the task steward's panel, on Cartes, the card lit
   const keeper = tile.locator("[data-test=board-card-keeper]");
   await keeper.waitFor({ timeout: 20_000 });
   assert.match(await keeper.innerText(), /gardée par task-veille-1/i);   // the band sets its text in capitals: innerText reads what is drawn
@@ -3657,17 +3657,17 @@ test("a card whose handler rested without a word is stalled after the board's th
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
-test("the task master's post is suspended from its panel, struck on the band with its banner, and resumed by the CLI on the next poll", async () => {
+test("the task steward's post is suspended from its panel, struck on the band with its banner, and resumed by the CLI on the next poll", async () => {
   await page.goto(`${BASE}/boards/veille`);
-  const chip = page.locator("[data-test=board-masters] [data-test=board-masters-task]");
+  const chip = page.locator("[data-test=board-stewards] [data-test=board-stewards-task]");
   await chip.click();
   const veille = page.locator("[role=dialog]");
-  await veille.locator("[data-test=board-masters-switch]", { hasText: "Suspendre" }).click();
+  await veille.locator("[data-test=board-stewards-switch]", { hasText: "Suspendre" }).click();
   await chip.and(page.locator("[data-status=off]")).waitFor();
-  assert.match(await veille.locator("[data-test=board-masters-off]").innerText(), /Suspendu sur cette machine depuis \d\d:\d\d/);
-  assert.equal(debussy("board", "master", "on", "--id", "veille", "--post", "watch").status, 0);   // the next poll sees it back
+  assert.match(await veille.locator("[data-test=board-stewards-off]").innerText(), /Suspendu sur cette machine depuis \d\d:\d\d/);
+  assert.equal(debussy("board", "steward", "on", "--id", "veille", "--post", "watch").status, 0);   // the next poll sees it back
   await chip.and(page.locator(":not([data-status=off])")).waitFor({ timeout: 20_000 });
-  await veille.locator("[data-test=board-masters-switch]", { hasText: "Suspendre" }).waitFor();
+  await veille.locator("[data-test=board-stewards-switch]", { hasText: "Suspendre" }).waitFor();
 });
 
 test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
@@ -3815,7 +3815,7 @@ test("a board lists its recruits: the master and two pills in its header, +N for
     await page.waitForTimeout(500);   // the popover has finished opening
     await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-plus-n.png"), clip: { x: 330, y: 60, width: 520, height: 260 } });
     await page.keyboard.press("Escape");
-    await page.locator("[data-test=board-master-pill]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-master-pill.png") });
+    await page.locator("[data-test=board-steward-pill]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-steward-pill.png") });
     await page.locator("[data-test=board-recruits]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-rail-recrues.png") });
   }
   await satie.locator("[data-test=talk-button]").click();
@@ -4045,13 +4045,13 @@ test("on a 560 px window the send button of the session page and of the board ma
   await failing(message, "Page");
   // The board's master, in its panel.
   await page.goto(`${BASE}/boards/flux`);
-  await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
-  await page.locator("[data-test=board-master-pill]").click();
+  await page.locator("[data-test=board-steward-pill] [data-test=status]").waitFor();
+  await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");
   const talk = panel.locator("[data-test=board-talk]");
   await talk.waitFor();
-  await converse(talk, panel.locator("[data-test=chat]"), "Master");
-  await failing(talk, "Master");
+  await converse(talk, panel.locator("[data-test=chat]"), "Steward");
+  await failing(talk, "Steward");
   await page.keyboard.press("Escape");
   // A form's brief starts at its three lines (Enter sending it is tested with the shortcuts' session, above).
   await page.setViewportSize({ width: 1200, height: 800 });

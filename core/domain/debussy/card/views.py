@@ -867,8 +867,8 @@ class Routines(View):
     routines: list[RoutineState] = []
 
 
-class MasterCard(View):
-    """A card told, or to tell, to a steward (`MasterState.cards`)."""
+class StewardCard(View):
+    """A card told, or to tell, to a steward (`StewardState.cards`)."""
 
     card: int
     title: str
@@ -878,7 +878,7 @@ class MasterCard(View):
     kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
 
 
-class MasterState(View):
+class StewardState(View):
     """A steward of a board and what it has to watch (card 56): the guard's task stewards (`id` `watch`) or the stage steward of a state
     (`stage:<state>`, the archivist's among them): its post read without drawing, its assignments, the cards told and to tell, the next due."""
 
@@ -895,16 +895,16 @@ class MasterState(View):
     status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
     off_since: str = ""
     in_charge: int = 0  # the cards told to it
-    cards: list[MasterCard] = []  # those told first (by `since`), then those to tell (by `at`)
+    cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
 
 
-class Masters(View):
+class Stewards(View):
     """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward."""
 
     board: str
-    masters: list[MasterState] = []
+    stewards: list[StewardState] = []
 
 
 class CardsOnBoard(View):

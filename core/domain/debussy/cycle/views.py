@@ -41,7 +41,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    steward: PostView | None = None  # its Stage Steward's post (ADR 0040, 0042); None: none
     demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
 
     @classmethod
@@ -54,7 +54,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
-            master=PostView.of(s.steward) if s.steward else None,
+            steward=PostView.of(s.steward) if s.steward else None,
             demandable=list(s.demandable),
         )
 

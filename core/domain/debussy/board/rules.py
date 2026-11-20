@@ -21,8 +21,8 @@ def _told(post: Post, data: str) -> str:
 
 
 @dataclass(frozen=True)
-class MasterPost:
-    """A steward a board declares, read without drawing (`Posts.masters`): the guard's (`state` empty) or a state's stage steward. Card reads
+class StewardPost:
+    """A steward a board declares, read without drawing (`Posts.stewards`): the guard's (`state` empty) or a state's stage steward. Card reads
     it through its own protocol (`card.model.Declared`), so Board's interface does not grow."""
 
     state: str
@@ -86,18 +86,18 @@ class Posts:
             threshold=s.steward.threshold,
         )
 
-    def masters(self) -> list[MasterPost]:
+    def stewards(self) -> list[StewardPost]:
         """The stewards the board declares, read without drawing an agent or reading a prompt: the guard (`[watch]`) if it has one, then
         each state of the cycle that has a stage steward, or, at a final state that names none, the instance's archivist (as `stage`
         has it). A post's brief is the file's own (`Post.brief`)."""
         w = self._x.watch
-        found = [MasterPost("", PostView.of(w.steward), w.steward.brief, stalled=w.stalled, pool=w.pool)] if w else []
+        found = [StewardPost("", PostView.of(w.steward), w.steward.brief, stalled=w.stalled, pool=w.pool)] if w else []
         for s in self._cycle.states:
             if s.steward is not None:
-                found.append(MasterPost(s.id, PostView.of(s.steward), s.steward.brief, after=s.steward_after))
+                found.append(StewardPost(s.id, PostView.of(s.steward), s.steward.brief, after=s.steward_after))
             elif self._archive and s.end:
                 archivist = Post(STAGE_STEWARD, ((self._archive.agent, 1),))
-                found.append(MasterPost(s.id, PostView.of(archivist), after=self._archive.after, archiving=True))
+                found.append(StewardPost(s.id, PostView.of(archivist), after=self._archive.after, archiving=True))
         return found
 
     def watch(self) -> Posting | None:

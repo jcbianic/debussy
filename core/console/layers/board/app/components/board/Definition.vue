@@ -37,7 +37,7 @@ defineEmits<{ save: []; reset: [] }>();
       <pre>[board]                       name (requis), description
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
                               self = true   (le board de l'instance, celui qui porte son dépôt ; un seul au plus)
-                              steward = "…"   (le poste de Board Steward ; sans : board-master, celui du core ; false : aucun ; l'ancienne clé master se lit encore une version)
+                              steward = "…"   (le poste de Board Steward ; sans : board-steward, celui du core ; false : aucun ; l'ancienne clé master se lit encore une version)
                               model = "poste"   (prend le modèle du core ; le fichier ne dit alors que name, description, icon, color)
 [[repositories]]              id (un mot), repository = "owner/name", role, default = true   (un seul par défaut ; sans : le Product)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)

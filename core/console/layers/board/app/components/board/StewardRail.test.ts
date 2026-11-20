@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { BoardConversation, BoardDetail, BoardSteward } from "../../utils/boards.ts";
+import StewardRail from "./StewardRail.vue";
+
+const NOW = Date.parse("2026-01-01T12:00:00Z");
+const session = (id: string, name: string, status = "done") => ({ id, name, status, pending: 0, role: "", archived: false }) as unknown as BoardSteward;
+const conversation = (name: string, born_at: string, archived = false) =>
+  ({ name, born_at, archived, current: session(`id-${name}`, name, "running") }) as unknown as BoardConversation;
+const detail = (steward: BoardSteward | null, conversations: BoardConversation[]) => ({ board: { id: "flux", steward: { function: "board-steward", agents: [] } }, steward, conversations }) as unknown as BoardDetail;
+
+test("the steward leads the rail: its page, its status, then its three most recent conversations that are not archived, each with its age", async () => {
+  const steward = session("m1", "steward-flux");
+  const talks = [conversation("steward-flux.4", "2026-01-01T11:55:00Z"), conversation("steward-flux.3", "2026-01-01T10:00:00Z", true),
+    conversation("steward-flux.2", "2025-12-30T12:00:00Z"), conversation("steward-flux", "2025-12-25T12:00:00Z"), conversation("steward-flux.0", "2025-12-01T12:00:00Z")];
+  const { find, findAll } = await mount(StewardRail, { detail: detail(steward, talks), now: NOW });
+  assert.equal(find("[data-test=board-steward] a")!.getAttribute("href"), "/observability/sessions/m1");
+  const rows = findAll("[data-test=board-conversation]");
+  assert.deepEqual(rows.map((r) => r.querySelector(".board-conversation__name")!.textContent), ["steward-flux.4", "steward-flux.2", "steward-flux"]);
+  assert.match(rows[0]!.textContent!, /running/);
+  assert.match(rows[0]!.textContent!, /il y a 5 min/);
+  assert.match(rows[1]!.textContent!, /il y a 2 j/);
+});
+
+test("a conversation of the rail asks to be shown, and « Nouvelle conversation » to begin another", async () => {
+  const { find, findAll, emitted } = await mount(StewardRail, { detail: detail(session("m1", "steward-flux"), [conversation("steward-flux", "2026-01-01T11:00:00Z")]), now: NOW });
+  (findAll("[data-test=board-conversation]")[0] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.pick, [["steward-flux"]]);
+  (find("[data-test=board-conversation-new]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.begin, [[]]);
+});
+
+test("without a steward, the rail says so, and still offers a new conversation: its first message makes it born", async () => {
+  const { find } = await mount(StewardRail, { detail: detail(null, []), now: NOW });
+  assert.match(find(".board-none")!.textContent!, /Pas encore de Steward/);
+  assert.equal(find("[data-test=board-conversation]"), null);
+  assert.ok(find("[data-test=board-conversation-new]"));
+  assert.equal(find("[data-test=board-tell]"), null);   // the composer is in the panel alone
+});
+
+test("when an agent plays the steward, its persona is above its session", async () => {
+  const steward = session("m1", "steward-flux");
+  const ravel = { id: "lead", name: "Ravel", has_face: false };
+  const withOne = await mount(StewardRail, { detail: detail(steward, []), now: NOW, persona: ravel });
+  assert.match(withOne.find(".persona__head")!.textContent!, /Ravel/);
+  assert.equal(withOne.find(".persona__body [data-test=board-steward] a")!.getAttribute("href"), "/observability/sessions/m1");
+  const without = await mount(StewardRail, { detail: detail(steward, []), now: NOW, persona: null });
+  assert.equal(without.find("[data-test=persona]"), null);
+  assert.equal(without.find("[data-test=board-steward] a")!.textContent, "steward-flux");
+});
+
+test("a board without a steward, a post's, has no Steward section to speak in", async () => {
+  const d = detail(null, []);
+  const { find } = await mount(StewardRail, { detail: { ...d, board: { ...d.board, steward: null } }, now: NOW });
+  assert.equal(find("[data-test=board-conversation-new]"), null);
+  assert.equal(find(".board-none"), null);
+});

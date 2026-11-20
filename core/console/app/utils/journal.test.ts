@@ -47,9 +47,9 @@ test("a board's line says what happened to the board, an empty definition includ
   assert.equal(says("created", "Flux"), "a enregistré le board « Flux »");
   assert.equal(says("defined", "+review -qa"), "a adopté une définition : états +review -qa");
   assert.equal(says("defined", ""), "a adopté une définition, sans changer ses états");
-  assert.equal(says("told", "Où en est-on ?"), "a dit au master : Où en est-on ?");
+  assert.equal(says("told", "Où en est-on ?"), "a dit au steward : Où en est-on ?");
   assert.equal(says("note", "Deux cartes attendent."), "a noté : Deux cartes attendent.");
-  assert.equal(says("handover", "master-flux : Deux cartes attendent."), "a passé la main à sa relève : master-flux : Deux cartes attendent.");
+  assert.equal(says("handover", "steward-flux : Deux cartes attendent."), "a passé la main à sa relève : steward-flux : Deux cartes attendent.");
 });
 
 test("a line's icon is its role's, the generic dot never; a row without a role takes its kind's", () => {

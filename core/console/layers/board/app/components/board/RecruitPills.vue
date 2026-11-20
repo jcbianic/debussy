@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The recruits of a board that follow its master in its page's header, as a stack of round faces (a name and its posts on hover and focus):
+// The recruits of a board that follow its steward in its page's header, as a stack of round faces (a name and its posts on hover and focus):
 // those that fit, then « +N » and, in its popover, the others as named pills (the fold is the page's presentation: the rail lists them all).
 // Each face is a button, or a link to the agent's page. Presenter: it emits whom to converse with.
 import type { BoardRecruit } from "../../utils/boards";

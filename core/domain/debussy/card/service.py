@@ -46,13 +46,13 @@ its verbs:
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit; none at all while it is paused, `Boards.paused`); then the card of each routine of the boards
                                 that is due opened (ADR 0041)
-  masters(board)                what watches a board: each task steward and stage steward (the archivist among them), its post read without
+  stewards(board)                what watches a board: each task steward and stage steward (the archivist among them), its post read without
                                 drawing, its assignments, the cards told and to tell, the next due (card 56); reads no card's activity without a [watch]
   routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
   run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
   switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
-  switch_master(board, post, on, caller)  a steward's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
+  switch_steward(board, post, on, caller)  a steward's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its handler, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
@@ -146,9 +146,9 @@ from debussy.card.views import (
     JournalLine,
     Keeper,
     LinkState,
-    MasterCard,
-    Masters,
-    MasterState,
+    StewardCard,
+    Stewards,
+    StewardState,
     NewCard,
     PlacedCard,
     Pruned,
@@ -1613,15 +1613,15 @@ class Cards:
         rules, cycles = self._boards.rules(board), self._cycle_for(board)
         return Routines(board=board, routines=[self._pass.routine(board, r, cycles) for r in rules.routines])
 
-    def masters(self, board: str) -> Masters:
+    def stewards(self, board: str) -> Stewards:
         """What watches a board (card 56): each steward it declares, the guard's task stewards (`watch`) then each state's stage steward
         (`stage:<state>`, the archivist's among them), its post read without drawing, its assignments, the cards told and to tell, and
         the next due. Reading births no assignment and draws no agent. Only a board with a `[watch]` reads its cards' activity."""
         board = checked_id(board)
         rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        declared = rules.cards.masters()
+        declared = rules.cards.stewards()
         if not declared:
-            return Masters(board=board)
+            return Stewards(board=board)
         theirs: dict[str, builtins.list[AssignmentView]] = {}
         for a in self._agents.owned(f"board:{board}").assignments:  # the newest first
             if (post := d.steward_of(board, a.name)) is not None:
@@ -1643,10 +1643,10 @@ class Cards:
                     for c in live
                     if c.state == m.state
                 ]
-                found = [MasterCard(card=c.id, title=c.title, since=since, at=at, told=t) for c, since, at, t in told]
+                found = [StewardCard(card=c.id, title=c.title, since=since, at=at, told=t) for c, since, at, t in told]
             else:
                 found = [
-                    MasterCard(
+                    StewardCard(
                         card=c.id,
                         title=c.title,
                         since=since,
@@ -1660,7 +1660,7 @@ class Cards:
             agents = theirs.get(key, [])
             due = next((x for x in found if not x.told), None)
             out.append(
-                MasterState(
+                StewardState(
                     id=key,
                     kind="stage" if m.state else "task",
                     state=m.state,
@@ -1679,19 +1679,19 @@ class Cards:
                     next_at=due.at if due else "",
                 )
             )
-        return Masters(board=board, masters=out)
+        return Stewards(board=board, stewards=out)
 
-    def switch_master(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Masters:
+    def switch_steward(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Stewards:
         """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)
         switched on or off on this machine, and what watches the board as it is now (card 56): off, the pass tells it nothing, a session
         at work goes on, and what is due is told once it is back on. The board's file is not touched. Not the Director's alone (as
         `switch`), and not written to any journal."""
         board = checked_id(board)
-        if post not in {m.id for m in self.masters(board).masters}:
-            raise not_found("MASTER", f"le board n'a pas de master {post!r}")
+        if post not in {m.id for m in self.stewards(board).stewards}:
+            raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
         with self._lock:
             self._store.set_off(board, post, None if on else self._clock())
-        return self.masters(board)
+        return self.stewards(board)
 
     def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
         """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its
@@ -2072,7 +2072,7 @@ class Cards:
         lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
         (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `jobs`: its live jobs in the queue, each a wait (running, or in line). `below`: the sessions of the delegations under its assignments, owned by
         assignments and in no session's tree: they count as work, not in its cost (the handler's share). `kept`, `told`: the task
-        master `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
+        steward `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
         stop under way, once told."""
         at_work = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)

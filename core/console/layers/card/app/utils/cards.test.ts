@@ -237,7 +237,7 @@ test("a card's trail is its board by its name, itself by its title, and the tab 
   assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [])[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
 });
 
-test("a session of a card is drawn under its card, under its board; a board's master under its board; a free one by its page's crumbs", () => {
+test("a session of a card is drawn under its card, under its board; a board's steward under its board; a free one by its page's crumbs", () => {
   const home = { card: 39, card_title: "Fil d'Ariane", board: "self", board_name: "Self Amélioration" };
   assert.deepEqual(sessionHomeCrumbs(home, "card-39"), [
     { label: "Self Amélioration", to: "/boards/self" },
