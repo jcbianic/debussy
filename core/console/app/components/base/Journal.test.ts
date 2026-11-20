@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mount } from "../../../../../test/mount.ts";
-import type { CardLine } from "../../utils/cards.ts";
+import { mount } from "../../../test/mount.ts";
+import type { JournalLine } from "../../utils/journal.ts";
 import Journal from "./Journal.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
-const line = (id: number, at: string, more: Partial<CardLine> = {}): CardLine => ({
+const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "id-1", actor_name: "card-42", kind: "state", text: "build", card: 42, card_title: "Le tri", board: "self", state: "build",
   state_label: "Construction", artifact: "", label: "", decision: "", option: "", green: false, note: "", to: 0, ...more,
 });
@@ -16,20 +16,20 @@ const LINES = [
 ];
 
 test("a journal is drawn by day, the newest first, each line with who wrote it, what, and the state it was at", async () => {
-  const { findAll } = await mount(Journal, { lines: LINES, now: NOW });
-  assert.deepEqual(findAll(".card-journal__day h3").map((h) => h.textContent), ["Aujourd'hui", "Hier"]);
-  const items = findAll("li.card-line");
+  const { findAll } = await mount(Journal, { lines: LINES, now: NOW, fileTo: (l: JournalLine) => `/files/${l.card}/${l.id}` });
+  assert.deepEqual(findAll(".journal__day h3").map((h) => h.textContent), ["Aujourd'hui", "Hier"]);
+  const items = findAll("li.journal-line");
   assert.deepEqual(items.map((li) => li.getAttribute("data-kind")), ["state", "decision", "artifact"]);
   assert.match(items[0]!.textContent!, /09:06\s*card-42 a passé la carte à À valider.*À valider/);
   assert.equal(items[1]!.getAttribute("data-director"), "true");
   assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée à l'orchestrateur/);
   assert.equal(items[1]!.querySelector("blockquote")!.textContent, "La colonne déborde.");   // the Director's note, quoted
-  assert.equal(items[2]!.querySelector("a")!.getAttribute("href"), "/api/cards/42/artifacts/1");   // a deposit opens its file
-  assert.equal(findAll("[data-test=card-line-card]").length, 0);   // a card's journal does not name its card
+  assert.equal(items[2]!.querySelector("a")!.getAttribute("href"), "/files/42/1");   // a deposit opens the file the page names
+  assert.equal(findAll("[data-test=card-line-card]").length, 0);   // without `lineTo`, no line names its card nor links to it
 });
 
-test("a wide journal names each line's card, which leads to it in its board", async () => {
-  const { find } = await mount(Journal, { lines: LINES, now: NOW, wide: true });
+test("with `lineTo`, each line names its card, which leads where the page says", async () => {
+  const { find } = await mount(Journal, { lines: LINES, now: NOW, lineTo: (l: JournalLine) => `/boards/${l.board}/cards/${l.card}` });
   const a = find("[data-test=card-line-card]")!;
   assert.equal(a.textContent, "n° 42 · Le tri");
   assert.equal(a.getAttribute("href"), "/boards/self/cards/42");

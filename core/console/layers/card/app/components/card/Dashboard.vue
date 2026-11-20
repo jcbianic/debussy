@@ -4,12 +4,13 @@
 // its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its orchestrator, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
-import type { CardAnswerDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { CardAnswerDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { JournalLine, JournalWho } from "~/utils/journal";
 
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null;
   telling?: boolean; told?: string; unread?: boolean;
-  lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
+  lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
@@ -18,7 +19,7 @@ const props = defineProps<{
 }>();
 // The description is folded to a line (the page remembers it for the viewer); its first line stands for it.
 const briefOpen = defineModel<boolean>("briefOpen", { default: false });
-const who = defineModel<CardJournalWho>("who", { default: "all" });
+const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
@@ -126,7 +127,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             </span>
             <small v-else>Un état du parcours filtre le journal.</small>
           </header>
-          <CardJournal v-model:who="who" :lines="lines" :now="now" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+          <BaseJournal v-model:who="who" :lines="lines" :now="now" :file-to="(l) => cardArtifactUrl(l.card, l.id)" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
     </div>
