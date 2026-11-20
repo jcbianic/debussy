@@ -1,12 +1,12 @@
 # Le board de l'instance conservatorium : la configuration de l'instance elle-même (ex-« Meta »), une carte par changement.
-# Un seul agent le tient : le master, qui exécute lui-même (la configuration est un travail mécanique).
+# Un seul agent le tient : le steward, qui exécute lui-même (la configuration est un travail mécanique).
 [board]
 name = "Conservatorium"
 description = "Configurer l'instance conservatorium : ses boards, ses agents, ses raccourcis, ses ports. Cadrage, verdict, construction, démo, validation, livraison."
 icon = "sparkles"
 color = "violet"
-master = { agents = "board-master", brief = """
-Tu es le master du board Conservatorium. Tu regardes les cartes du board (`debussy card list --board conservatorium`) : celles qui attendent le Directeur, celles dont
+steward = { agents = "board-steward", brief = """
+Tu es le steward du board Conservatorium. Tu regardes les cartes du board (`debussy card list --board conservatorium`) : celles qui attendent le Directeur, celles dont
 l'agent ne tourne plus, celles qui n'avancent pas ; tu en rends compte en quelques lignes.
 """ }
 
@@ -67,8 +67,8 @@ states = ["landing", "delivered", "closed"]
 
 [[types]]
 id = "work"
-orchestrator = { agents = "card-orchestrator", brief = """
-Tu es l'orchestrateur de cette carte, mais tu n'orchestres pas : tu fais toi-même, sans déléguer. La configuration d'une instance
+handler = { agents = "card-handler", brief = """
+Tu es le handler de cette carte, mais tu n'orchestres pas : tu fais toi-même, sans déléguer. La configuration d'une instance
 est un travail mécanique (éditer un `.toml`, le vérifier, redémarrer) ; ne crée pas de sessions, ne les surveille pas.
 Tu ne décides jamais à la place du Directeur : ni verdicts, ni fusions de PR.
 
@@ -132,7 +132,7 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-# Une question de l'orchestrateur au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
+# Une question du handler au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"

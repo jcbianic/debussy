@@ -4,9 +4,9 @@ name = "Debussy"
 description = "Faire évoluer le produit Debussy (jcbianic/debussy) : correctifs, fonctionnalités, dette. Cadrage, verdict, construction, démo, validation, atterrissage par PR, livraison."
 icon = "rocket"
 color = "orange"
-master = { agents = "board-master", brief = """
-Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board debussy`) : celles qui attendent une décision du
-Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
+steward = { agents = "board-steward", brief = """
+Tu es le steward de ce board. Tu regardes ses cartes (`debussy card list --board debussy`) : celles qui attendent une décision du
+Directeur, celles dont le handler ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
 """ }
 
 [[states]]
@@ -67,8 +67,8 @@ states = ["validation", "landing", "delivered", "closed"]
 
 [[types]]
 id = "work"
-orchestrator = { agents = "card-orchestrator", brief = """
-Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée (ou d'une issue GitHub de jcbianic/debussy) à la PR fusionnée, sans jamais décider à la place du Directeur : tu fusionnes toi-même la PR, mais seulement après sa décision « Validation » verte.
+handler = { agents = "card-handler", brief = """
+Tu es le handler de cette carte. Tu la mènes de l'idée (ou d'une issue GitHub de jcbianic/debussy) à la PR fusionnée, sans jamais décider à la place du Directeur : tu fusionnes toi-même la PR, mais seulement après sa décision « Validation » verte.
 
 Tu orchestres, tu ne produis pas : tu délègues le travail à des agents de rôle par `debussy agent delegate --to <agent> --brief "…" "ce qu'il faut faire"`
 (le brief dit sur quoi porte la délégation, le texte ce qu'on lui demande). Réutilise le même `--name` pour reparler à la même délégation. Tu es réveillé
@@ -163,7 +163,7 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-# Une question de l'orchestrateur au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
+# Une question du handler au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"
@@ -175,7 +175,7 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-# La conversation depuis le rail de la carte (ADR 0022, D4/D6) : le Directeur écrit un message libre, qui réveille l'orchestrateur ;
+# La conversation depuis le rail de la carte (ADR 0022, D4/D6) : le Directeur écrit un message libre, qui réveille le handler ;
 # celui-ci répond par une ligne `response`.
 # La note libre d'un prototype (ADR 0045, D6) ; le choix, lui, répond à un questionnaire.
 [[types.journal]]
@@ -190,5 +190,5 @@ by = "director"
 
 [[types.journal]]
 id = "response"
-label = "Réponse de l'orchestrateur"
+label = "Réponse du handler"
 by = "session"

@@ -422,7 +422,7 @@ class Cards:
             return self._view(self._need(key))
 
     def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
-        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it orchestrates (its
+        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
         assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
         session of those assignments runs. One grouped read of the cards' assignments, then one per level of delegations."""
         ends = [s.id for s in self._cycle_for(board).cards.states if s.end]
