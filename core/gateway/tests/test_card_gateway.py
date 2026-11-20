@@ -565,6 +565,48 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
 
 
+DAG = """
+[board]
+name = "Dag"
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
+interactive = "always"
+[[states]]
+id = "framing"
+"""
+BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
+PLAN = (
+    "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
+    + BOX.format("q1", "Quelle cible ?")
+    + BOX.format("q2", "Quel délai ?")
+    + "[[nodes]]\nid = 'b'\nlabel = 'Données'\nneeds = ['a']\n"
+    + BOX.format("q3", "Quel stockage ?")
+)
+
+
+def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partial_one_422(client, world, tmp_path):
+    world.define("dag", DAG)
+    client.post("/cards", json={"title": "T", "board": "dag"})
+    f = tmp_path / "plan.toml"
+    f.write_text(PLAN)
+    orchestrator = world.cards.get("1").orchestrator
+    assert orchestrator is not None
+    place = world.cards.deposit("1", "plan", f, Caller("session", orchestrator.id)).id
+    answer = lambda *qs: client.post("/cards/1/answers", json=[{"artifact": place, "question": q, "option": "x"} for q in qs])  # noqa: E731
+    assert answer("q3").status_code == 409  # `b` needs `a`
+    assert answer("q1").status_code == 422  # `a` asks two questions
+    assert answer("q1", "q3").status_code == 422  # two boxes
+    sent = answer("q1", "q2")
+    assert sent.status_code == 200 and sent.json()["count"] == 2
+    plan = next(a for a in client.get("/cards/1").json()["artifacts"] if a["type"] == "plan")
+    assert {n["id"]: n["state"] for n in plan["nodes"]} == {"a": "done", "b": "ready"}
+
+
 def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
