@@ -89,6 +89,12 @@ export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] 
   return keys;
 }
 
+/** Where a pointer at `x` puts the sweep's curtain: a per cent of the frame, rounded and kept in 0–100 (50 for a frame with no width). */
+export function cardSweepAt(x: number, rect: { left: number; width: number }): number {
+  if (rect.width <= 0) return 50;
+  return Math.min(100, Math.max(0, Math.round(((x - rect.left) / rect.width) * 100)));
+}
+
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
 export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
 
@@ -364,8 +370,15 @@ export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   ...CARD_DAG_MOVES,
 ] };
 
-/** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES] };
+/** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
+const CARD_VIEWER_FULL = { id: "card.viewer.full", label: "Plein écran", icon: "i-lucide-maximize", keys: ["f"] } as const;
+
+/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, and full screen. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL] };
+
+/** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
+export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
+  form === "captures" || (!["prototype", "questionnaire", "dag", "link"].includes(form) && !!deposit && !deposit.pruned && cardArtifactIsImage(deposit));
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and

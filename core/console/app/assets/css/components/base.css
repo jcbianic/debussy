@@ -372,6 +372,11 @@ button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; 
 .viewer:focus-visible { outline: 2px solid var(--sk-human); outline-offset: 4px; border-radius: var(--sk-radius); }
 .viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .viewer__zoom { display: inline-flex; align-items: center; margin-left: auto; }
+/* Full screen: the frame covers the window, over the topbar (20) and the floating button (40), under the rails' backdrops (49-50) and Nuxt UI's panels,
+   so the palette and the discussion stay visible. Its bar and what follows the stage keep their height; the stage takes the rest and scrolls. */
+.viewer[data-full] { position: fixed; inset: 0; z-index: 45; box-sizing: border-box; padding: 12px 16px; overflow: auto; background: var(--sk-ground); }
+.viewer[data-full] > .card-file { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0; }
+.viewer[data-full] .viewer__stage { flex: 1; max-height: none; min-height: 0; }
 .viewer__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
 .viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; background: var(--sk-surface); }
 html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }

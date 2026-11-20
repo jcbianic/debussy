@@ -179,6 +179,8 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-version-old__latest { flex: none; margin-left: auto; padding: 2px 10px; border: var(--sk-stroke) solid currentColor; border-radius: var(--sk-round); background: transparent; color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .card-version-stage .card-version__head { cursor: default; }
 .card-version-stage { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+/* A backdrop filter makes its box the containing block of what is fixed in it: the viewer in full screen would be the size of the stage, not of the window. */
+.card-version-stage:has(> .viewer[data-full]) { backdrop-filter: none; }
 .card-file { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
 .card-file[data-wide] { grid-column: 1 / -1; }
 .card-file__open { padding: 0; border: 0; background: var(--sk-surface); cursor: zoom-in; }
@@ -359,19 +361,27 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-shot[data-side="before"] .card-shot__band { background: color-mix(in oklab, var(--sk-warn) 28%, var(--sk-raised)); }
 .card-shot[data-side="after"] .card-shot__band { background: color-mix(in oklab, var(--sk-ok) 28%, var(--sk-raised)); }
 .card-shot__stage { max-height: 70vh; overflow: auto; padding: 8px; }
-.card-shots[data-mode="overlay"], .card-shots[data-mode="sweep"] { gap: 0 12px; }
-.card-shots[data-mode="overlay"] .card-shot, .card-shots[data-mode="sweep"] .card-shot { border: 0; border-radius: 0; background: none; }
-.card-shots[data-mode="overlay"] .card-shot__band, .card-shots[data-mode="sweep"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
-.card-overlay { grid-column: 1 / -1; display: grid; border: 1px solid var(--sk-line); border-radius: 0 0 var(--sk-radius) var(--sk-radius); background: var(--sk-raised); }
-.card-overlay > * { grid-area: 1 / 1; }
-.card-shots[data-mix="blend"] .card-overlay img[data-side="after"] { opacity: .5; }
-.card-shots[data-mix="before"] .card-overlay img[data-side="after"],
-.card-shots[data-mix="after"] .card-overlay img[data-side="before"] { visibility: hidden; }
+.card-shots[data-mode="sweep"] { gap: 0 12px; }
+.card-shots[data-mode="sweep"] .card-shot { border: 0; border-radius: 0; background: none; }
+.card-shots[data-mode="sweep"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
+/* Full screen: the keys, the configs and the bar stay at the top, the shots are the stage that scrolls (the sweep's grip is sticky to it), the feedback and the queue stay at the foot. */
+.card-captures[data-full] > .card-shots { flex: 1; min-height: 200px; overflow: auto; align-content: start; }
+.card-captures[data-full] .card-shot__stage { max-height: none; overflow: visible; }
+.card-captures[data-full] > :is(.card-feedback, .card-queue) { flex: none; }
 .card-captures__why { color: var(--sk-ink2); font-size: 12.5px; }
-.card-sweep { grid-column: 1 / -1; position: relative; display: grid; border-radius: 0 0 var(--sk-radius) var(--sk-radius); border: 1px solid var(--sk-line); background: var(--sk-raised); }
-.card-sweep img { grid-area: 1 / 1; }
-.card-sweep img[data-side="after"] { clip-path: inset(0 0 0 var(--sk-sweep)); }
-.card-sweep__range { position: absolute; inset: auto 8px 8px; width: calc(100% - 16px); accent-color: var(--sk-human); }
+/* The sweep: the stage scrolls; the frame in it is as wide as the images (the zoom widens the frame, the images fill it), carries the curtain and the pointer. */
+.card-sweep { grid-column: 1 / -1; border-radius: 0 0 var(--sk-radius) var(--sk-radius); border: 1px solid var(--sk-line); background: var(--sk-raised); }
+.card-sweep__frame { position: relative; display: grid; touch-action: pan-x pan-y; cursor: ew-resize; user-select: none; }
+.viewer[data-zoom="150"] .card-sweep__frame { width: 150%; }
+.viewer[data-zoom="200"] .card-sweep__frame { width: 200%; }
+.viewer[data-zoom="300"] .card-sweep__frame { width: 300%; }
+.viewer[data-zoom="400"] .card-sweep__frame { width: 400%; }
+.viewer[data-zoom] .card-sweep__frame img { grid-area: 1 / 1; width: 100%; }   /* the zoom widens the frame, not the images */
+.card-sweep__frame img[data-side="after"] { clip-path: inset(0 0 0 var(--sk-sweep)); }
+.card-sweep__line { position: absolute; inset: 0 auto 0 var(--sk-sweep); width: 2px; margin-left: -1px; background: var(--sk-human); box-shadow: 0 0 0 1px var(--sk-raised); pointer-events: none; }
+.card-sweep__grip { position: sticky; top: 50vh; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -21px; pointer-events: auto; touch-action: none; }
+.card-sweep__grip::before { content: ""; grid-area: 1 / 1; width: 28px; height: 28px; border: 2px solid var(--sk-raised); border-radius: 50%; background: var(--sk-human); box-shadow: 0 1px 6px var(--sk-shadow); }
+.card-sweep__grip > * { grid-area: 1 / 1; color: var(--sk-raised); }
 .card-comments { display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
 .card-feedback { display: flex; flex-direction: column; gap: 8px; max-width: 78ch; }
 .card-feedback__done { margin: 0; color: var(--sk-ok); font-size: 13px; font-weight: 600; }
