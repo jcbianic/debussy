@@ -781,6 +781,40 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
 
 
+def test_show_tells_the_seven_metrics_of_the_measure_absent_when_a_card_was_never_measured(world, cli):
+    cli("card", "create", "--title", "Une")
+    shown = cli("card", "show", "--id", "1").output.splitlines()
+    block = shown[shown.index("measure:") + 1 :]
+    assert [line.split()[0] for line in block] == ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
+    assert all(line.endswith("card: absent  repo: absent") for line in block)
+
+
+def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
+    cli("card", "create", "--title", "Une")
+    world.cards.measure("1", card_branch(world, 1))
+    block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
+    assert block[0].split() == [
+        "lines",
+        "card:",
+        "source_added",
+        "3",
+        "source_removed",
+        "1",
+        "test_added",
+        "0",
+        "test_removed",
+        "0",
+        "repo:",
+        "source",
+        "5",
+        "test",
+        "0",
+        "ratio",
+        "0.0",
+    ]
+    assert block[1].endswith("card: absent  repo: absent")
+
+
 def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_tool(world, cli):
     world.define(
         "act",

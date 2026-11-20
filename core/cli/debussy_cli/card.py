@@ -88,7 +88,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from pydantic import TypeAdapter, ValidationError
@@ -175,6 +175,16 @@ def split_lines(s: CardSplit, card: int) -> list[str]:
         f"Sub-cards: {s.done} of {s.total} ended{waiting}",
         *(f"  {x.id}  « {x.title} »  {x.state or '-'}  {x.word}" + (f"  finished: {x.outcome}" if x.outcome else "") for x in s.cards),
     ]
+
+
+def measure_lines(d: CardDetail) -> list[str]:
+    """A card's measure as `card show` tells it (ADR 0070): a line per metric, in the fixed order, `card` (its delta) then `repo`, each
+    `absent` when the measure does not give it."""
+
+    def reading(figures: list[Any] | None) -> str:
+        return "  ".join(f"{f.name} {f.value}" for f in figures) if figures else "absent"
+
+    return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}  repo: {reading(r.repo)}" for r in d.measure)]
 
 
 def activity_lines(a: CardActivity) -> list[str]:
@@ -330,6 +340,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             for e in d.journal
         ]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
+        lines += measure_lines(d)
         return "\n".join(lines)
 
     output(wiring.debussy().cards.get(_needed(id)), as_json, text)

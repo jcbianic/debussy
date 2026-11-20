@@ -57,6 +57,8 @@ from debussy.card.views import (
     DecisionTaken,
     DiffComment,
     JournalLine,
+    MeasureFigure,
+    MeasureRow,
     VersionView,
     Visit,
     WaitingLine,
@@ -229,6 +231,24 @@ def measurement(e: Entry) -> ms.Measure:
         {k: int(x[f"{k}_added"]) for k in ms.KINDS},
         {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
     )
+
+
+def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
+    """The seven metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
+    measure does not give one, or when there is no measure. Only the first metric is filled for now."""
+    rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
+    if m:
+        ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
+        rows["lines"] = MeasureRow(
+            metric="lines",
+            card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
+            repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
+        )
+    return list(rows.values())
+
+
+def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:
+    return [MeasureFigure(name=n, value=v) for n, v in named.items()]
 
 
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:

@@ -11,10 +11,13 @@ from __future__ import annotations
 import fnmatch
 import posixpath
 from dataclasses import dataclass
+from typing import Literal, get_args
 
 from debussy.git import Tree
 
 KINDS = ("source", "test")
+type Metric = Literal["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
+METRICS: tuple[Metric, ...] = get_args(Metric.__value__)  # the seven, in the order a card shows them
 CODE = frozenset(
     (".py .pyi .ts .tsx .js .jsx .mjs .cjs .vue .css .scss .go .rs .java .kt .rb .php .c .h .cc .cpp .hpp .cs .swift .sh .sql").split()  # noqa: SIM905
 )  # a closed list: a file with another extension (a doc, a lockfile, a configuration) is not measured
