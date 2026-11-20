@@ -165,7 +165,7 @@ class Instance(View):
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
     archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
-    former: tuple[Former, ...] = ()  # where its file still says a former form, read for a version (ADR 0069): `[priority] functions`
+    former: tuple[Former, ...] = ()  # where its file still says a former form, read for a version (ADR 0073): `[priority] functions`
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
     extensions: Any = Field(
@@ -281,7 +281,7 @@ def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
 
 
 def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:
-    """`[priority]` read, and where it still says a former word of a function: `orchestrator` reads as `handler` (ADR 0069)."""
+    """`[priority]` read, and where it still says a former word of a function: `orchestrator` reads as `handler` (ADR 0073)."""
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
     if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042
