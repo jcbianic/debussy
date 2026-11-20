@@ -84,7 +84,7 @@ ADAPTERS = {
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
-    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon"},  # icon: by pathlib
+    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey"},  # icon, rekey: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
@@ -345,10 +345,6 @@ FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts aga
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
-    # PR 5b-1 only: the step that calls them (`Upkeep.rekey`) is PR 5b-2's, which empties these (the guard reads `.rekey(` and `.settle(` as
-    # text, so Board's `rekey` and Ids' `settle` are found called outside already: `templates.rekey(`, `cycle.settle(`)
-    "agent": {"rekey"},
-    "ids": {"rekeyed"},
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
@@ -470,8 +466,8 @@ INTERFACE = {
     "account": (12, 10),
     "instance": (
         13,
-        17,
-    ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        18,
+    ),  # + rekey: the step past the ledger of the one migration that emits the ids (ADR 0071, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (
         21,
@@ -538,7 +534,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
-    "instance": {"attention", "icon", "rename", "scaffold", "shortcuts", "upkeep"},
+    "instance": {"attention", "icon", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},

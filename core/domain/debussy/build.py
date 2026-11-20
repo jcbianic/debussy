@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, queue, runtime, session
+from debussy import account, agent, board, card, host, ids, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -165,7 +165,14 @@ def build(settings: Settings | None = None) -> Debussy:
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
     keeper = instance.wire(
-        s, sessions, assignments, here, boards=boards, queue_held=lambda: line.held(), extensions=lambda: extensions.report
+        s,
+        sessions,
+        assignments,
+        here,
+        boards=boards,
+        ids=ids.wire(ledger),
+        queue_held=lambda: line.held(),
+        extensions=lambda: extensions.report,
     )  # the line is wired below
     cards = card.wire(
         ledger,
@@ -220,11 +227,13 @@ def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str
 
 @dataclass(frozen=True)
 class LedgerState:
-    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now)."""
+    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now), and whether the step that
+    rewrites the files under the ids it emitted (`Keeper.rekey`) is still to do."""
 
     path: Path
     version: int
     migrated_from: int
+    rekeying: bool = False  # the ledger holds the correspondence old id -> emitted id (ADR 0071): the files are not rewritten yet
 
     @property
     def what(self) -> str:
@@ -237,4 +246,6 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
     """Create the ledger if it is not there, apply the migrations it lacks. Idempotent."""
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
-    return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
+    with ledger.lock:
+        waiting = bool(ledger.db.execute("SELECT EXISTS (SELECT 1 FROM id_rekey)").fetchone()[0])
+    return LedgerState(s.ledger, ledger.version, ledger.migrated_from, waiting)

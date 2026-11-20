@@ -398,6 +398,7 @@ class World:
             self.assignments,
             self.runtime_for(s),
             boards=self.boards,
+            ids=self.registry,
             queue_held=lambda: self.queue.held(),
             extensions=extensions,
         )
