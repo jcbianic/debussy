@@ -1,7 +1,7 @@
-# ADR 0070 — Le steward : le nom des quatre postes « Master », et le sort des ids des boards de poste
+# ADR 0074 — Le steward : le nom des quatre postes « Master », et le sort des ids des boards de poste
 
 **Statut** : proposé (2026-11-19), carte 43 de l'instance medicis, tranche T2.1. Les mots du Directeur : « Steward pour les quatre postes
-(Instance, Board, Stage, Task), une seule clé `steward` à chaque portée ». Applique la politique de renommage de l'ADR 0069 (D2). Amende
+(Instance, Board, Stage, Task), une seule clé `steward` à chaque portée ». Applique la politique de renommage de l'ADR 0073 (D2). Amende
 l'ADR 0040 (le stage master), l'ADR 0042 (le type de poste, `[instance] master`), l'ADR 0046 (le task master), l'ADR 0038 (`[priority]
 functions`) et l'ADR 0051 (le nom du board de poste). Les ADR passés restent tels quels : ils disent « master », et c'était le mot de
 leur temps.
@@ -10,7 +10,7 @@ leur temps.
 
 Quatre postes veillent sur une portée : l'instance, un board, un état, le guet d'un board. Ils s'appelaient « Master » : Instance Master,
 Board Master, Stage Master, Task Master. Le mot dit un maître là où il s'agit d'un poste qui veille et rend compte : il ne commande aucun
-agent, il tient une portée. L'ADR 0069 a donné au poste de la carte son mot, `handler`, et une politique de renommage ; il reste à
+agent, il tient une portée. L'ADR 0073 a donné au poste de la carte son mot, `handler`, et une politique de renommage ; il reste à
 nommer les quatre autres, une fois, d'un seul mot.
 
 ## Les décisions
@@ -27,8 +27,8 @@ message dit maintenant `steward`.
 
 **D3. `[priority] functions` devient `posts`.** Le mot dit de quoi la liste est faite, et se lit à côté de `boards` et de `states`.
 `functions` est lue comme `posts`, et les mots anciens (`board-master`, `stage-master`, `task-master`, `instance-master`, et
-`orchestrator` de l'ADR 0069) comme ceux qui les remplacent. Chaque forme ancienne ajoute un `Former` à la définition de l'instance : la
-clé (`priority.functions` → `posts`), et chaque mot, à sa place (`priority.functions[1]` → `board-steward`). Cela précise l'ADR 0069 D6,
+`orchestrator` de l'ADR 0073) comme ceux qui les remplacent. Chaque forme ancienne ajoute un `Former` à la définition de l'instance : la
+clé (`priority.functions` → `posts`), et chaque mot, à sa place (`priority.functions[1]` → `board-steward`). Cela précise l'ADR 0073 D6,
 qui ne donnait qu'une place pour toute la clé. Une liste qui porte un mot et celui qui le remplace est refusée.
 
 **D4. Les ids des boards de poste, `poste-master-<board>`, sont gardés.** Un id de board ne change pas : il nomme le fichier, le
@@ -40,7 +40,7 @@ l'instance a déjà écrit garde son nom : le core n'écrit un board de poste qu
 
 **D5. La transition tient entre deux nightlies.** La première nightly lit les anciennes formes et les signale ; la suivante les refuse.
 `Former` ne sert qu'à signaler : le refus est un ticket à part (R1), qui retire alors ce que `Former` ne garde plus. Aucun alias d'API
-(ADR 0069, D2) : les routes et les champs des vues se renomment avec leur seul client, la console, dans leur tranche.
+(ADR 0073, D2) : les routes et les champs des vues se renomment avec leur seul client, la console, dans leur tranche.
 
 **D6. Les valeurs stockées que le core compose sont migrées, pas le journal.** Les rôles des quatre templates (`board-master`…) et les
 noms composés (`master-<board>`, `instance-master`) passent aux mots nouveaux par un `UPDATE` du moteur, à la tranche suivante ; les

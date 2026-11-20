@@ -27,7 +27,7 @@ whose grammar is this module's:
                                         # `steward = false` says it has none: `board tell` is refused, nobody is woken for it
                                         # `master` is the former key of `steward` here, at a state's and at the watch's (and `master_after`
                                         # of `steward_after`): read for one more version and said (`Definition.former`); both at once
-                                        # are refused: keep `steward` (ADR 0070)
+                                        # are refused: keep `steward` (ADR 0074)
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
                                         # type `requete`, no steward. The file then says only name, description, icon and color; any other
                                         # key or table is the model's, refused (the models: poste)
@@ -1122,7 +1122,7 @@ class _Reader:
         return invalid("DEFINITION", f"{at} : {why}" if at else why)
 
     def former_key(self, t: dict[str, Any], at: str, new: str, old: str) -> str:
-        """The key table `t` (at `at`) says a post or a delay at: `new`, or `old`, its former key, read as it and said (ADR 0070); both at
+        """The key table `t` (at `at`) says a post or a delay at: `new`, or `old`, its former key, read as it and said (ADR 0074); both at
         once are refused, the new one to keep."""
         if new in t and old in t:
             raise self.bad(at, f"`{new}` et `{old}` à la fois : {old} est l'ancienne clé de {new}, garde `{new}`")

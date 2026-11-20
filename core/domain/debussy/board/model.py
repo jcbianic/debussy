@@ -42,8 +42,8 @@ BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
     "task-steward",
     "handler",
 )
-STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0070), and of a stage steward's delay
-FORMER_MASTER, FORMER_MASTER_AFTER = "master", "master_after"  # their former keys, read for a version and said (ADR 0070)
+STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0074), and of a stage steward's delay
+FORMER_MASTER, FORMER_MASTER_AFTER = "master", "master_after"  # their former keys, read for a version and said (ADR 0074)
 FUNCTIONS = {
     BOARD_STEWARD: "Board Steward",
     STAGE_STEWARD: "Stage Steward",

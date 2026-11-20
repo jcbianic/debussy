@@ -129,7 +129,7 @@ def title(i: Instance, text: str, topic: str = "") -> str:
 
 
 STAGE_STEWARD = "stage-steward"  # the post the archivist holds at the final states
-INSTANCE_STEWARD = "instance-steward"  # the post the instance gives, its steward's (ADR 0042, 0070)
+INSTANCE_STEWARD = "instance-steward"  # the post the instance gives, its steward's (ADR 0042, 0074)
 FUNCTIONS = {INSTANCE_STEWARD: "Instance Steward"}  # the posts the instance gives, an agent's function among them, with its label
 
 VERIFY_TOPIC = "Vérification après la mise à jour"

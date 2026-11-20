@@ -1435,7 +1435,7 @@ def test_a_recruit_is_written_at_the_key_the_file_says():
         assert f'{key} = ["satie", "ravel"]' in grammar.recruit(text, d, 1, "ravel")
 
 
-# ---- the steward: the key of the four posts that watch over a scope (ADR 0070), its former key read for a version and said
+# ---- the steward: the key of the four posts that watch over a scope (ADR 0074), its former key read for a version and said
 
 STEWARDED = (
     '[board]\nname = "B"\nsteward = "chef"\n[[states]]\nid = "todo"\nsteward = "veilleur"\nsteward_after = "7d"\n'

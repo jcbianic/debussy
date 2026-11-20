@@ -12,11 +12,11 @@ owns it, and its definition is a versioned file of its repository, not a table o
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
     steward = { ravel = 2, satie = 1 }  # optional: its Instance Steward's post, in the grammar of a board's (an agent, a list, weights;
                                 # ADR 0042): agents of the post instance-steward; without it, the core's agent, instance-master
-                                # (`master` is its former key, read for one more version and said: both at once are refused, ADR 0070)
+                                # (`master` is its former key, read for one more version and said: both at once are refused, ADR 0074)
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
     posts     = ["instance-steward", "board-steward", "handler"]   # the post of the agent a session plays (ADR 0042, D4); `functions` and
-                                # the former words (`*-master`, `orchestrator`) are read for one more version and said (ADR 0070)
+                                # the former words (`*-master`, `orchestrator`) are read for one more version and said (ADR 0074)
     boards    = ["self", "libon"]
     states    = ["landing", "build"]
 
@@ -80,7 +80,7 @@ FORMER_WORDS = {
     "stage-master": "stage-steward",
     "task-master": "task-steward",
     "instance-master": "instance-steward",
-}  # the former words of a post, read as the new ones for a version (ADR 0069, 0070): the posts are the bricks', written here only to read `[priority] posts`
+}  # the former words of a post, read as the new ones for a version (ADR 0073, 0074): the posts are the bricks', written here only to read `[priority] posts`
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")

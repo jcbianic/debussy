@@ -356,7 +356,7 @@ an agent: any agent may be named by any post. French: *type de poste*. In the co
 rename is a follow-up.
 Its words, and what the console shows for each: `instance-steward` (Instance Steward), `board-steward` (Board Steward),
 `stage-steward` (Stage Steward), `task-steward` (Task Steward), `handler` (Handler). Each brick that gives a word gives its label. The
-former words `*-master` are read as the stewards' for one version, in `[priority] posts` (ADR 0070).
+former words `*-master` are read as the stewards' for one version, in `[priority] posts` (ADR 0074).
 _Avoid_: Function (the former word, ADR 0067), type (a card's), role, master (the stewards' former word)
 
 **Owns** (a path an agent *keeps*):
@@ -382,7 +382,7 @@ _Avoid_: Team, division, board (a board is a line of work, a department a group 
 A kind of post held for a scope by one agent or more, each with its **weight**, and the **brief** of the post: the instance (its Instance Steward), a board (its Board
 Steward), a state (its Stage Steward), a board's watch (its Task Steward), a card type (its Handler). Each assignment it gives draws its
 agent among them at weighted random; it takes any agent the instance declares. The posts are the organisation of the work: a board's under
-its Board Steward's, the Board Stewards under the Instance Steward's (ADR 0042, 0070). French: *poste*.
+its Board Steward's, the Board Stewards under the Instance Steward's (ADR 0042, 0074). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
 **Brief** (a post's):
@@ -914,23 +914,23 @@ _Avoid_: Flow, pipeline
 The post the instance gives to watch over it as a whole, held by the agents `[instance] steward` names (without it, the core's:
 `instance-master`, the template the instance pulls). The Director's subjects are its delegations; a message of the Director about an agent
 is one of its conversations. French: *steward de l'instance*.
-_Avoid_: Master (the former word, ADR 0070), supervisor
+_Avoid_: Master (the former word, ADR 0074), supervisor
 
 **Board Steward**:
 The post a board gives to watch over it as a whole, held by the agents its file names (`[board] steward`; the core's:
 `board-master`): it writes and keeps the board's file, and acts on the board as a whole; its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;
 what they see or decide, they note in the board's journal. `steward = false` says a board has none. French: *steward du board*.
-Its reliefs are its **conversations** (`master-<id>`, `master-<id>.2`…: a name the engine renames in a later slice of ADR 0070): a message goes to the one it names, to a new one, or by default
+Its reliefs are its **conversations** (`master-<id>`, `master-<id>.2`…: a name the engine renames in a later slice of ADR 0074): a message goes to the one it names, to a new one, or by default
 to the newest not archived; archiving a conversation is archiving its session, and the threshold opens the next one in the place of the
 one that fills (ADR 0039, 0042). French: *conversation du steward*.
-_Avoid_: Master (the former word, ADR 0070), supervisor, taskmaster (a taskmaster watches a few cards), boardmaster, author (the Board Steward writes its file)
+_Avoid_: Master (the former word, ADR 0074), supervisor, taskmaster (a taskmaster watches a few cards), boardmaster, author (the Board Steward writes its file)
 
 **Stage Steward**:
 The post a board gives one of its states, held by the agents that state names (`steward = …`, and `steward_after`; the core gives none, the instance or the
 board does): its assignment, owned by the board (`board:<id>`) and born by the first card that enters the state, is told each card that
 enters it, with the cards already there, once per entry (the engine's pass tells a card the pause refused). A message, never a barrier:
 it moves no card of itself and never holds one back (ADR 0040); it is relieved like a steward's (ADR 0042). What it does is its agent's. French: *stage steward*, *maître d'étape*.
-_Avoid_: Master (the former word, ADR 0070), station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
+_Avoid_: Master (the former word, ADR 0074), station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
 
 **Task Steward**:
 The post a board gives its watch (`[watch]`: `steward = …`, `stalled`, `pool`; the core gives none, the instance or the board does): its
@@ -938,4 +938,4 @@ agents, owned by the board (`board:<id>`, `task-<board>-<n>`), each keep at most
 stop, of a card that is **stalled**. They ask the card's handler to say why and move no card, nothing waits for them (ADR 0046).
 It is not a Stage Steward (that one watches a state and hears of each entry) nor a Board Steward (that one talks to the Director about the
 whole board). French: *task steward*, *gardien de cartes*.
-_Avoid_: Master (the former word, ADR 0070), taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
+_Avoid_: Master (the former word, ADR 0074), taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
