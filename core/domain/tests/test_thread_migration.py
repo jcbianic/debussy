@@ -8,7 +8,7 @@ from debussy.schema import MIGRATIONS, open_ledger
 
 def before_the_rekey(path):
     """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
-    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)])
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
 
 
 BEFORE = MIGRATIONS[: MIGRATIONS.index(agent.SCHEMA_V9)]
