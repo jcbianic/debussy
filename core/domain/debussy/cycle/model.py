@@ -4,7 +4,7 @@ the ledger, nor names a brick.
 The parts of a cycle (`State`, `Column`, `CardType` and what a type carries: its types of artifact, its decisions, the kinds of line of
 its journal, the `Post` of its handlers), the conditions of a state (`Deposited`, `Decided`, `Demanded`)
 and their judgement (`holds`), the facts a cycle judges a card on (`Facts`, folded from its journal by `fold`), what it waits
-for and what it is doing (`Waiting`, `Doing`), and how a board weighs its activity (`Activity`, `activity`, `Watch`). The cycle they make
+for and what it is doing (`Waiting`, `Doing`), how a board weighs its activity (`Activity`, `activity`, `Watch`), and the order it gives the cards of a state (`Sort`). The cycle they make
 up, and its judgement, are `judge`'s."""
 
 from __future__ import annotations
@@ -12,10 +12,10 @@ from __future__ import annotations
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import ClassVar, Literal, Protocol, get_args
 
 from debussy.artifact import ArtifactType
-from debussy.kernel.clock import seconds, shifted
+from debussy.kernel.clock import instant, seconds, shifted
 
 OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
 DIRECTOR_ONLY = "director"  # a journal kind's `by`: the Director only
@@ -32,6 +32,27 @@ WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "handed", "unstarted", "idle", "manual"]
 
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
+
+
+@dataclass(frozen=True)
+class Sort:
+    """The order a board gives the cards at one of its states (`sort` on its `[[states]]`, card 84): first the words of their activity it
+    names, in that order, each a group of its own, the others after in one; then, within a group, the highest number first (`newest`, the
+    default) or the last entry into the state first (`entered`). It reads no clock: a card changes place only when its number, its entry
+    or its activity changes."""
+
+    activity: tuple[ActivityWord, ...] = ()
+    by: Literal["newest", "entered"] = "newest"
+    WORDS: ClassVar[tuple[str, ...]] = get_args(ActivityWord.__value__)  # the vocabulary, which the grammar reads without copying it
+    BY: ClassVar[tuple[str, ...]] = ("newest", "entered")
+
+    def key(self, number: int, entered: str, word: str) -> tuple[int, bool, float, int]:
+        """Where a card ranks, the smallest first: its group, then (by `entered`) no date last and the latest entry first, then its
+        number, the highest first. Total: the numbers differ, so the order does not depend on the order the cards come in."""
+        group = self.activity.index(word) if word in self.activity else len(self.activity)  # type: ignore[arg-type]
+        if self.by != "entered":
+            return group, False, 0.0, -number
+        return (group, True, 0.0, -number) if not entered else (group, False, -instant(entered).timestamp(), -number)
 
 # ------------------------------------------------------------------------------------------------------------------ conditions
 
@@ -200,6 +221,7 @@ class State:
         0  # minutes a card must have stayed in the state before its stage steward is told (ADR 0040, D3 amended); 0: on entry
     )
     demandable: tuple[str, ...] = ()  # the artifact types the Director may demand for the entry into it (ADR 0044, D4); none: none
+    sort: Sort = Sort()  # the order of the cards the board shows at it (card 84); the default: newest first
 
 
 @dataclass(frozen=True)
