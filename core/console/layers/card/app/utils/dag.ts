@@ -59,6 +59,9 @@ export function cardDagLayout(nodes: readonly Shape[], orient: CardDagOrient, mi
   return { pos, w, h, W, Ht };
 }
 
+/** The scale at which a drawing `width` wide fits a zone `zone` wide: 1 when it already does (or the zone is not measured), never below `floor`, past which the sheet scrolls instead. Rounded down, so that it never overflows by a pixel. */
+export const cardDagFit = (zone: number, width: number, floor = 0.6) => (zone <= 0 || width <= zone ? 1 : Math.max(floor, Math.floor((zone / width) * 100) / 100));
+
 /** The links, one per need: a curve from the box needed to the box that needs it; dashed towards a dashed box, tinted once the need is done. */
 export function cardDagLinks(nodes: readonly Shape[], layout: CardDagLayout, orient: CardDagOrient): CardDagLink[] {
   const { pos, W, Ht } = layout;

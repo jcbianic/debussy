@@ -4050,7 +4050,7 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
     const done = debussy("card", "artifact", "--id", String(id), "--type", "plan", "--file", path);
     assert.equal(done.status, 0, done.stderr);
   };
-  await page.setViewportSize({ width: 1600, height: 900 });   // the card's rail leaves the zone 640px or more, so that the graph is drawn (below, the list)
+  await page.setViewportSize({ width: 1600, height: 900 });   // the card's rail leaves the zone 480px or more, so that the graph is drawn (below, the list)
   deposit("plan1.toml", dagFile("Données"));   // A is ready with 3 questions; B, with none, is dashed and needs A
   await page.goto(`${BASE}/boards/plan/cards/${id}?vue=plan`);
   await page.locator("[data-test=card-dag-box-a][data-state=ready]").waitFor();

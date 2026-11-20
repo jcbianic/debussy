@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardDagBecameReady, cardDagCount, cardDagLayout, cardDagLinks, cardDagReady, cardDagReconcile, cardDagKeep, cardDagStatus, cardDagSub, cardDagWaits, cardDagBar, cardDagDrafted, cardDagTrack, cardDagThread, cardDagStep, cardDagFresh, cardDagSnapshot, cardDagLevelLine, type CardDagNode } from "./dag.ts";
+import { cardDagFit, cardDagBecameReady, cardDagCount, cardDagLayout, cardDagLinks, cardDagReady, cardDagReconcile, cardDagKeep, cardDagStatus, cardDagSub, cardDagWaits, cardDagBar, cardDagDrafted, cardDagTrack, cardDagThread, cardDagStep, cardDagFresh, cardDagSnapshot, cardDagLevelLine, type CardDagNode } from "./dag.ts";
 import { cardDraftsRead } from "./cards.ts";
 
 const q = (id: string, answered = false, at = "2026-11-20T09:12:00"): CardDagNode["questions"][number] => ({
@@ -183,4 +183,11 @@ test("the level line of a box, for the narrow screen: its level, what it comes a
   assert.equal(cardDagLevelLine(boxes[1]!, boxes), "Niveau 2 sur 3 · après A · débloque C, D");
   assert.equal(cardDagLevelLine(boxes[0]!, boxes), "Niveau 1 sur 3 · première boîte · débloque B");
   assert.equal(cardDagLevelLine(boxes[2]!, boxes), "Niveau 3 sur 3 · après B · dernière boîte");
+});
+
+test("a drawing wider than its zone is scaled to fit it, never up, and never below the floor (below it, the sheet scrolls)", () => {
+  assert.equal(cardDagFit(1000, 800), 1);
+  assert.equal(cardDagFit(600, 1200), 0.6);   // the floor
+  assert.equal(cardDagFit(900, 1000), 0.9);
+  assert.equal(cardDagFit(0, 1000), 1);   // a zone not measured yet
 });
