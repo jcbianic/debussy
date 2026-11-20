@@ -52,6 +52,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     read_local(folder)   the settings of its `.env.local` (`LOCAL_KEYS` only), {} when there is none
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
     debussy_version()    the version of Debussy that runs (its package's, as its tag says it)
+    debussy_build()      that version and the commit it was installed at (the package's metadata, PEP 610; empty in a checkout)
     tagged(version)      a version of the package as its tag says it: `0.2.0.dev3` is the nightly `0.2.0-nightly.3` (ADR 0015, C2)
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
@@ -61,10 +62,11 @@ here: that is each machine's choice, kept in its ledger (`Keeper.set_dev`), whil
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from collections.abc import Callable
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, get_args
 
@@ -387,3 +389,17 @@ def tagged(v: str) -> str:
 def debussy_version() -> str:
     """The version of Debussy that runs, as its tag says it: a nightly reads `0.2.0-nightly.3`, never `0.2.0.dev3` (ADR 0015, C2)."""
     return tagged(version("debussy"))
+
+
+COMMIT_SHORT = 7
+
+
+def debussy_build() -> tuple[str, str]:
+    """The version of Debussy that runs and the commit it was installed at: read from the package's metadata (`direct_url.json`,
+    PEP 610), never from git. The commit is empty when Debussy runs from a checkout, or from a published version (no VCS)."""
+    try:
+        raw = distribution("debussy").read_text("direct_url.json")
+        commit = (json.loads(raw).get("vcs_info") or {}).get("commit_id", "") if raw else ""
+    except PackageNotFoundError, ValueError, AttributeError:
+        commit = ""
+    return debussy_version(), str(commit)[:COMMIT_SHORT]
