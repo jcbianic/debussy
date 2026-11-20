@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import fields, replace
 from typing import TYPE_CHECKING, Any, cast
@@ -364,16 +364,17 @@ class SessionStore:
         )
         return {r["id"]: r["name"] for r in rows}
 
-    def family(self, root: str, limit: int) -> tuple[list[SessionEntry], list[Run], list[Message]]:
-        """The sessions below `root`, itself included (those whose owner is a session, recursively), at most `limit` of them, the nearest
+    def family(self, root: str, limit: int, under: Mapping[str, str] = {}) -> tuple[list[SessionEntry], list[Run], list[Message]]:
+        """The sessions below `root`, itself included (those whose owner is a session, recursively, and those `under` draws below one: session id to the id it hangs from), at most `limit` of them, the nearest
         first; their runs, and every message told to one of them in the ledger's order. One recursive query, three reads, no write."""
         found = [
             _load(SessionEntry, r)
             for r in self._db.execute(
                 "WITH RECURSIVE t(id, depth) AS (SELECT id, 0 FROM sessions WHERE id=?"
-                " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+                " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON (s.owner_kind='session' AND s.owner_ref=t.id)"
+                " OR s.id IN (SELECT key FROM json_each(?) WHERE value=t.id) WHERE t.depth < 64)"
                 " SELECT s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
-                (root, limit),
+                (root, json.dumps(under), limit),
             )
         ]
         ids = json.dumps([s.id for s in found])
