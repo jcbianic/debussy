@@ -20,7 +20,7 @@ const open = ref(false);
       <div class="host-pop" data-test="host-pop">
         <p class="host-pop__head">
           <BasePill :tone="hostTone(host.level)">{{ hostLevelWords(host.level) }}</BasePill>
-          <span>relevé à {{ hostTime(host.at) }} (UTC)</span>
+          <span>relevé à {{ hour(host.at) }} (UTC)</span>
         </p>
         <ul class="host-pop__list">
           <li v-for="m in host.measures" :key="m.key" class="host-pop__row" :data-test="`host-pop-${m.key}`">
