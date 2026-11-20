@@ -57,6 +57,7 @@ type EntryKind = Literal[
     "comment",
     "progress",
     "measured",
+    "watch",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -546,6 +547,7 @@ class Summons:
     wake: Wake | None = None
     ask: tuple[str, str] | None = None  # (kind, text): the line the core writes to the Director's journal with the proof, as `engine`
     tell: bool = True  # False: nobody is told (a task master past its tries), only `ask` is written
+    line: str = ""  # the core's own `watch` line, written with the proof once told: who was told, and which try
 
 
 def announced(
@@ -707,7 +709,11 @@ def watched(
         text = f"{text} Essai {n}/{o.tries}.{last}"
         num = next(i for i in count(1) if master_name(board, n=i) == name)
         master = Master(board, name, f"Task master {num} du board {board}", o)
-        out.append(Summons(c, text, Proof("watch", key, name), master, ask=ask))
+        out.append(
+            Summons(
+                c, text, Proof("watch", key, name), master, ask=ask, line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})"
+            )
+        )
         keepers[name] += c.id not in kept
     return out
 

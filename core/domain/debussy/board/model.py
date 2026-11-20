@@ -68,6 +68,7 @@ CORE_KINDS = (
     "comment",
     "progress",
     "measured",
+    "watch",
 )  # the kinds the Card brick writes itself
 
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
