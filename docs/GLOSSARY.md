@@ -132,7 +132,7 @@ _Avoid_: Snapshot, dev version, release candidate
 The repository an instance moves forward (`owner/name`, `product` in its `debussy.toml`): what its sessions work on and deliver to.
 One per instance. It is not the instance's own repository, which holds its definition and configuration. Debussy does not check
 that it answers: an agent that clones it finds out (ADR 0063).
-_Avoid_: Target, project, codebase
+_Avoid_: Target (a board's figure), project, codebase
 
 **Git**:
 The module of the core that holds what Debussy still asks of git and GitHub itself, and nothing else of the core runs `git` or `gh`
@@ -485,11 +485,15 @@ _Avoid_: Coverage report, JUnit file (those are what the script reads, not what 
 
 **Baseline**:
 What a card's deltas are read against: the last measurement of the last card of the same board that ended in success, the measured card left out; none, and the delta is absent. Computed when the line is written and kept in it: a delta reads "against `next` as it was when measured" (ADR 0072). French: *référence*.
-_Avoid_: Target, threshold, benchmark
+_Avoid_: Target (a board's figure, not what a delta is read against), threshold, benchmark
 
 **Hotspot**:
 A file heavy and often changed: its weight is the number of cards that touched it × its lines in the measured tree, over the last 50 cards of the board that ended in success; the first 5 and their share of the total are kept (ADR 0072). It says where the cost of change gathers, not that the file is wrong. French: *point chaud*.
 _Avoid_: Smell, god file, debt
+
+**Target**:
+A figure a board's file sets, in `[targets]`, for what its cards should do: a cost and a delivery lead by card type, a stay by state. Indicative: nothing is refused, held back or moved for it; a card beyond one is told once to the board's steward, and the console shows the distance. The **gap** is a figure read against its target: over it, or not, and by how much (ADR 0077). It is the Director's figure; the steward may propose another, never set it. French: *cible*; the gap, *écart*.
+_Avoid_: Objective, SLA, KPI, budget (the budget is Session's ceiling on spending)
 
 **Trend**:
 The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0072). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
@@ -956,7 +960,7 @@ _Avoid_: Request (a message, a `Tell`), requirement, order
 **Move**:
 A card's change of state, made by its handler. Its board never refuses it: it admits it, or the card is **stray**. French:
 *déplacement*.
-_Avoid_: Target, transition
+_Avoid_: Target state (a Target is a board's figure), transition
 
 **End state**:
 A state its board marks as the end of a card's work, and how it ends: a success or a failure (its **outcome**). A card there is done,
