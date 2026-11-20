@@ -77,7 +77,7 @@
 .board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 
 /* BoardJournalState: which lines of the board's journal its rail shows, all of its cards' or those written at one of its states. */
-.board-journal-state { width: 100%; margin-bottom: 8px; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
+.board-journal-state { width: 100%; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
 /* A board's capacity: a pill with a square per place (a card at work, ringed when it awaits the Director; a free place, empty) and what waits, a minus and a plus beside it. */
 .board-capacity { display: inline-flex; align-items: center; gap: 6px; }
@@ -134,13 +134,6 @@
 .board-talks__tag { border-color: var(--sk-line2); color: var(--sk-ink2); }
 
 /* BoardJournal: what happened to the board, oldest first, each line signed; a note to write below. */
-.board-journal { display: flex; flex-direction: column; gap: 14px; max-width: 920px; margin-top: 4px; }
-.board-journal__lines { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font-size: 13.5px; }
-.board-journal__lines li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 9px 12px; }
-.board-journal__lines li + li { border-top: 1px solid var(--sk-line); }
-.board-journal__lines time { color: var(--sk-ink2); font-size: 12px; }
-.board-journal__lines p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.board-journal__lines li[data-kind="created"] p, .board-journal__lines li[data-kind="defined"] p { color: var(--sk-ink2); }
 
 /* A state's limit, a chip in the head of its column (ADR 0036, 0037): the cards placed over its places, a pause icon when it is paused; its popover holds the settings. */
 .column-limit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
