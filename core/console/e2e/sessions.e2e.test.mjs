@@ -2364,7 +2364,7 @@ test("the other pages stay drawn by the server: `/instance` carries its title in
   assert.doesNotMatch(home, /home-health/);
 });
 
-test("the Organisation page, reached from the sidebar,draws the agents of the instance in its views, the one chosen kept", async () => {
+test("the Organisation page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
