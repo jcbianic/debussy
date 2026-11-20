@@ -58,10 +58,29 @@ relancer ; la passe (`Cards.sweep`) dit ce que la pause avait refusé. Le task m
 (ADR 0018) et ne déplace aucune carte. Sa session a pour owner `board:<id>`, hors de la règle de la carte propre
 (ADR 0047, D5) : `card relaunch` d'une carte quelconque lui est permis, la garde de Card ne borne que les sessions d'une carte. Son brief, écrit par Board, ne nomme aucune commande de carte : ce sont celles du message de Card.
 
+**D5. Les essais et l'escalade.** Le contact de D4 est compté par entrée dans un état : `[watch] tries` (de 1 à 5, 2 par défaut, donc
+rien à écrire dans un board). La clé de `told("watch")` est `(state_at, n, since)` : même `since`, déjà dit ; même `state_at`, `n` suit le
+précédent ; un nouvel état, ou une ancienne clé `(since,)`, repart à `n = 1`. De `n = 1` à `tries`, le task master est prévenu (« essai n/N »).
+À `n == tries`, **le core écrit lui-même la question au Directeur**, dans la même transaction que la preuve : la garantie « plus de carte
+muette » ne tient pas à l'obéissance d'un agent. Le genre est déduit du type, sans clé de grammaire : celui auquel répond un genre
+`by = "director"` (`question` sur nos deux boards) ; l'écriture, `engine` au journal, ne passe pas par `allow_write`, qui refuse `engine` sur un genre
+`by = "session"`. Un type sans tel genre ne pose rien, et le message dit « dernier essai ». La carte est alors `asks`, puis `late` selon
+`[activity] late`. Au-delà de `tries` (possible seulement après la réponse du Directeur, qui relance la carte) : la question seule, sans
+task master. Le coût d'une entrée est borné par `tries × (run du task master + run de l'orchestrateur)`.
+
+**D6. La visibilité : la ronde est lisible, et ne fait pas taire `stalled`.** Chaque signalement que le task master reçoit laisse une ligne
+au journal de la carte, d'un genre du core, `watch` (« signalée à task-veille-1, essai 2/2 (arrêtée depuis 14:44) »), écrite par `engine`
+dans la même transaction que la preuve, donc jamais sans elle, ni deux fois. Ce n'est pas une explication : `_spoke` ne lit que `progress`
+et les genres du type, et le genre du core est refusé à un type (`CORE_KINDS`), donc la carte reste `stalled`. Une lecture dédiée,
+`Cards.watch(board) -> BoardWatch`, rend les gardiens (nom, session, statut) et leurs cartes (état, `since`, `told_at`, `n` sur `tries`,
+`asks`), plus `unsaid` : les cartes arrêtées pas encore dites (la pause). Elle ne lit que `card_watch`, les clés `told("watch")`, la
+dernière ligne `watch` et les affectations du board, et ne dit rien à personne. `debussy board watch --id <b>` (texte ou `--json`) et
+`GET /boards/{id}/watch` la servent ; un board sans `[watch]` rend une vue vide. Décision du Directeur (carte 46, Q1) : « visualiser les
+watchers et leurs rondes ».
+
 ## Ce qui n'est pas décidé
 
-L'escalade (au master du board ou au Directeur, si l'orchestrateur ne répond pas après deux contacts) ; plusieurs
-rôles de task master par board ; un plafond du nombre de task masters.
+Plusieurs rôles de task master par board ; un plafond du nombre de task masters.
 
 ## Amendement (carte 56) : l'instant de l'arrêt
 
