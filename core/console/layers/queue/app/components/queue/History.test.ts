@@ -31,3 +31,17 @@ test("a row is chosen on a click; with nothing ended it says so", async () => {
   await set({ jobs: [] });
   assert.ok(find("[data-test=queue-history-empty]"));
 });
+
+test("a job the queue killed for its memory wears the bad pill with the cause, and each row shows its peak", async () => {
+  const jobs = [
+    ended({ id: 3, returncode: 137, stopped_by: "memory", peak_mib: 12595, mem_limit_mib: 12288 }),
+    ended({ id: 2, peak_mib: 1434 }),
+    ended({ id: 1, peak_mib: null }),
+  ];
+  const { findAll, find } = await mount(History, { jobs, chosen: null });
+  const [killed] = findAll("[data-test=queue-ended]");
+  assert.equal(killed!.textContent!.trim(), "tué par la file : mémoire 12,3 Gio au-delà de 12 Gio");
+  assert.equal(killed!.getAttribute("data-tone"), "bad");
+  assert.deepEqual(findAll("[data-test=queue-peak]").map((n) => n.textContent!.trim()), ["12,3 Gio", "1,4 Gio", "—"]);
+  assert.match(find("thead")!.textContent!, /Pic/);
+});

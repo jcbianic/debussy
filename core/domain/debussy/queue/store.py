@@ -53,7 +53,17 @@ SCHEMA_V5 = """
     ALTER TABLE jobs ADD COLUMN stopped_by TEXT NOT NULL DEFAULT '' CHECK (stopped_by IN ('', 'memory'));
 """
 
-_CEILING_COLUMNS = {"cap": "cap", "timeout": "timeout_s", "hold_at": "hold_at"}  # what the Director names, the column that holds it
+# The memory ceiling the Director sets (ADR 0052, D9): 0 (no limit) or `model.MEM_*`, written twice, null for what was not set.
+SCHEMA_V6 = """
+    ALTER TABLE queue_ceilings ADD COLUMN mem_mib INTEGER CHECK (mem_mib = 0 OR mem_mib BETWEEN 64 AND 1048576);
+"""
+
+_CEILING_COLUMNS = {
+    "cap": "cap",
+    "timeout": "timeout_s",
+    "hold_at": "hold_at",
+    "mem": "mem_mib",
+}  # what the Director names, the column that holds it
 
 
 class QueueStore:

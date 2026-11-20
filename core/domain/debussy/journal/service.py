@@ -8,12 +8,13 @@ the scope reaches and what its lines say."""
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Final, Protocol
 
+from debussy.journal.digest import compute
 from debussy.journal.model import OWNER, Entry, actor_of
 from debussy.journal.store import JournalStore
-from debussy.journal.views import JOURNAL_MAX, Line, Page
+from debussy.journal.views import JOURNAL_MAX, Digest, Line, Page, Wait
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid
@@ -21,6 +22,7 @@ from debussy.kernel.sqlite import Ledger
 
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")  # a day, as the ledger's stamps begin
 DAY_SECONDS = 24 * 3600
+DIGEST_DAYS = (1, 31)  # the days a digest may span
 
 
 class Every:
@@ -44,10 +46,14 @@ class Reader(Protocol):
 
     def read(self, entries: Sequence[Entry]) -> list[Line]: ...
 
+    # And, when the owners it reads can be waited on, a `waits(owners, since, until) -> list[Wait]`: the waits on those owners (`ALL`: every
+    # owner of its kind) that overlap [`since`, `until`) or are open now, which the digest passes on as they are.
+
 
 class Journal:
-    def __init__(self, ledger: Ledger, readers: Sequence[Reader] = ()):
+    def __init__(self, ledger: Ledger, readers: Sequence[Reader] = (), clock: Callable[[], str] = clock.now):
         self._ledger, self._store, self._lock, self._readers = ledger, JournalStore(ledger), ledger.lock, tuple(readers)
+        self._clock = clock
 
     def write(self, e: Entry) -> Entry:
         """`e` written at the end of its owner's journal, in the transaction the owner holds open (written alone, it would say what its
@@ -151,6 +157,34 @@ class Journal:
             else:
                 older, _ = window(until=start, limit=1)
             return Page(lines=self._read(entries), more=bool(older), day=day)
+
+    def digest(self, scope: str, *, days: int = 7) -> Digest:
+        """What the scope did over the last `days` UTC days, today's included (1 to 31): per day, its lines by hour, weight and role, the
+        owners that moved, were judged, ended, and the waits that began; per owner, its course and its waits; the waits open now. Read
+        from the lines of the window, one more line per owner from before it, and the `waits` of the readers that have them. A scope as
+        for `page`; `DAYS` for another number of days."""
+        low, high = DIGEST_DAYS
+        if not low <= days <= high:
+            raise invalid("DAYS", f"{days} jours : de {low} à {high}")
+        owners, kinds = self._reach(scope)
+        now = self._clock()
+        today = f"{now[:10]}T00:00:00Z"
+        start, end = clock.shifted(today, -(days - 1) * DAY_SECONDS), clock.shifted(today, DAY_SECONDS)
+        names = [clock.shifted(today, -i * DAY_SECONDS)[:10] for i in range(days)]
+        with self._lock:
+            entries, _ = self._store.lines(
+                owners=owners, of_kinds=kinds, state="", actor=None, before=0, after=0, since=start, until=end, limit=1 << 30
+            )
+        lines = self._read(entries)
+        waits: list[Wait] = []
+        for r in self._readers:
+            if (waiting := getattr(r, "waits", None)) is None:
+                continue
+            mine: Iterable[str] | Every = ALL if r.kind in kinds else [o for o in owners if o.partition(":")[0] == r.kind]
+            waits += waiting(mine, start, end)
+        with self._lock:
+            earlier = self._store.before({x.owner for x in lines} | {w.owner for w in waits}, start)
+        return compute(lines, {x.owner: x for x in self._read(list(earlier.values()))}, waits, names, now)
 
     def _reach(self, scope: str) -> tuple[list[str], list[str]]:
         """The owners a scope reaches and the kinds it reaches whole, from the readers."""
