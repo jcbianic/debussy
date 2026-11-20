@@ -28,7 +28,7 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.id}` === tab.
     <template #body>
       <BaseEmpty v-if="!detail" data-test="card-decide-reading">La carte se lit…</BaseEmpty>
       <div v-else class="card-decide__layout">
-        <BaseSegmented v-if="tabs.length > 1" :model-value="tab" @update:model-value="picked = $event" :options="tabs" label="Pièces du verdict" data-test="card-decide-tabs" />
+        <BaseSegmented v-if="tabs.length > 1" :model-value="tab" :options="tabs" label="Pièces du verdict" data-test="card-decide-tabs" @update:model-value="picked = $event" />
         <div class="card-decide__read" data-test="card-decide-read">
           <section v-for="p in shown" :key="p.id" class="card-decide__piece" data-test="card-decide-piece">
             <h3 class="card-decide__name" data-test="card-decide-piece-name">{{ p.name }}</h3>
