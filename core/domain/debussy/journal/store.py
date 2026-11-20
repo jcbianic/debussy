@@ -5,6 +5,7 @@ is deleted but with its whole owner's (`purge`), which two triggers hold in the 
     store.write(entry)                          # placed: the entry with its place
     store.of_each(["ticket:12", …], kinds)      # each owner's lines, in order (of these kinds)
     store.last(["ticket:12", …], kinds)         # each owner's last line of these kinds
+    store.before(["ticket:12", …], until)      # each owner's last line before a stamp
     store.lines(owners=…, of_kinds=, state=, actor=, before=, after=, since=, until=, limit=)   # the lines at a scope in a window, and whether more remain"""
 
 from __future__ import annotations
@@ -102,6 +103,12 @@ class JournalStore:
         (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
         sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned}{kind} GROUP BY owner_kind, owner_ref)"
         return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, *more]))}
+
+    def before(self, owners: Iterable[str], until: str) -> dict[str, Entry]:
+        """Each of these owners' last line stamped before `until` (an owner that has none is left out)."""
+        owned, args = _owned(owners)
+        sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned} AND at<? GROUP BY owner_kind, owner_ref)"
+        return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, until]))}
 
     def lines(
         self,
