@@ -13,6 +13,8 @@ its verbs:
                                 changes nothing; refused on an archived card
   set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
+  split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
+                                card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
   pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
@@ -117,6 +119,7 @@ from debussy.card.views import (
     CardListing,
     CardsAtState,
     CardsOnBoard,
+    CardSplit,
     CardView,
     Comment,
     Commented,
@@ -141,7 +144,10 @@ from debussy.card.views import (
     Routines,
     RoutineState,
     SessionHome,
+    Split,
+    SplitGroup,
     StateLineView,
+    SubCardView,
     Timeline,
     TurnsView,
     WaitingCard,
@@ -296,6 +302,57 @@ class Cards:
             c = self._need(key)
         self._pass.tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
+
+    def split(self, key: str, req: Split, caller: Caller = DIRECTOR) -> builtins.list[CardView]:
+        """The card cut into two to five sub-cards (ADR 0069), in one transaction, all or none: each is born on its board, of the type it
+        names (else its board's first), at its type's birth state, with this card as its parent for good, and takes the next number, in
+        order. The journal says `split` on this card and `created` on each sub-card. Refused: a card that has a parent (one level), that
+        was cut already (archived sub-cards count), that is archived, on no board, or past its birth state; and any caller but the
+        Director and the card's own orchestrator. Then each sub-card's orchestrator is started in order, and this card's is told, unless
+        it did it itself."""
+        self._own(key, caller)
+        pieces = req.cards
+        if not 2 <= len(pieces) <= 5:
+            raise invalid("SPLIT_COUNT", f"un découpage donne de 2 à 5 sous-cartes, pas {len(pieces)}")
+        titles = [checked_title(p.title, required=True) for p in pieces]
+        born: builtins.list[tuple[CardEntry, Cycles | None]] = []
+        with self._lock, self._store.transaction():
+            m = self._live(key)
+            self._splitter(m, caller)
+            if not m.board:
+                raise refused("NO_BOARD", f"carte {m.id} : sur aucun board, elle ne se découpe pas")
+            if m.parent:
+                raise refused("HAS_PARENT", f"carte {m.id} : née du découpage de la carte {m.parent}, elle ne se découpe pas à son tour")
+            if self._store.sub_cards(m.id):
+                raise refused("ALREADY_SPLIT", f"carte {m.id} : déjà découpée, elle ne se découpe qu'une fois")
+            birth = self._cycle_for(m.board).cards.type(m.type).birth
+            if m.state != birth:
+                raise refused("NOT_AT_BIRTH", f"carte {m.id} : à {m.state}, elle ne se découpe plus ; elle se découpe à {birth}")
+            for title, p in zip(titles, pieces, strict=True):
+                new = CardEntry(title, "", brief=p.brief.strip(), board=m.board, requester=caller, parent=m.id)
+                born.append(self._born(new, p.type, caller, text=f"née du découpage de la carte {m.id}"))
+            numbers = [c.id for c, _ in born]
+            at = self._clock()
+            self._journals.write(
+                Entry(
+                    d.owner(m.id),
+                    at,
+                    caller,
+                    "split",
+                    f"découpée en {len(numbers)} sous-cartes : {', '.join(map(str, numbers))}",
+                    data={"cards": ",".join(map(str, numbers))},
+                    state=m.state,
+                )
+            )
+            m = self._need(key)
+        self._pass.tell_orchestrator(
+            m, f"Ta carte {m.id} « {m.title} » a été découpée en {len(born)} sous-cartes : {', '.join(map(str, numbers))}.", caller
+        )
+        rules = self._boards.rules(m.board)
+        for c, cycles in born:
+            if cycles is not None:
+                self._orchestrate(c, rules, cycles, caller)
+        return [CardView.of(c, self._names([caller])) for c, _ in born]
 
     def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
         """The card's title becomes `title`, one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
@@ -829,9 +886,9 @@ class Cards:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
         return self._agents.tell(
-            self._pass.address(c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c)).model_copy(
-                update={"files": files or []}
-            ),
+            self._pass.address(
+                c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c), self._pass.mother(c)
+            ).model_copy(update={"files": files or []}),
             caller,
         )
 
@@ -932,7 +989,39 @@ class Cards:
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
+            split=self._split_of(c),
         )
+
+    def _split_of(self, c: CardEntry) -> CardSplit | None:
+        """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): her sub-cards not archived, each placed on the parent
+        card's board with what it is doing now, and the counts (`d.split_counts`); None for a card in none, or whose parent card is on
+        no board (a sub-card is born on its parent's board)."""
+        with self._lock:
+            mother = self._store.card(c.parent) if c.parent else c
+            ids = self._store.sub_cards(mother.id) if mother else []
+            found = self._store.listed(board=mother.board, ids=ids)[::-1] if ids and mother and mother.board else []  # not archived
+        if mother is None or not ids or not mother.board:
+            return None
+        cycles = self._cycle_for(mother.board)
+        placed = self._placed(mother.board, cycles, found, self._boards.capacity(mother.board), self._boards.paused(mother.board))[0]
+        return self._split_view(mother, found, placed, cycles)
+
+    @staticmethod
+    def _split_view(mother: CardEntry, members: Sequence[CardEntry], placed: Mapping[int, PlacedCard], cycles: Cycles) -> CardSplit:
+        """The split of `mother` and her `members` (not archived, in order), each as `placed` says, counted."""
+        cards = [
+            SubCardView(
+                id=x.id,
+                title=x.title,
+                state=x.state,
+                column=next((col.id for col in cycles.columns if x.state in col.states), ""),
+                outcome=placed[x.id].outcome,
+                word=placed[x.id].activity.word,
+            )
+            for x in members
+        ]
+        done, total, waiting = d.split_counts((x.outcome, x.word) for x in cards)
+        return CardSplit(parent=mother.id, title=mother.title, cards=cards, done=done, total=total, waiting=waiting)
 
     def diff(self, key: str) -> CardDiff:
         """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
@@ -1022,20 +1111,33 @@ class Cards:
             ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
         placed, facts, turns, lines = self._placed(board, cycles, found, capacity, halted)
+        splits, together, mothers = self._drawn_splits(board, cycles, found, placed, facts, capacity, halted)
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
-            if cycles.cards.on_path(facts[c.id]):
+            if cycles.cards.on_path(facts[c.id]) and c.id not in together and c.id not in mothers:
                 at.setdefault(c.state, []).append(placed[c.id])
+        grouped_at = Counter(state for state, _ in together.values())
+        parents = sorted({p for _, p in together.values()} | set(mothers))
+        read = {c.id for c in found}
         states = {s.id: s for s in cycles.cards.states}
         columns = [
             CardColumn(
                 id=col.id,
                 label=col.label,
                 states=[
-                    CardsAtState(state=s, label=states[s].label, start=states[s].start, fold=states[s].fold, cards=at.get(s, []))
+                    CardsAtState(
+                        state=s,
+                        label=states[s].label,
+                        start=states[s].start,
+                        fold=states[s].fold,
+                        cards=at.get(s, []),
+                        grouped=grouped_at[s],
+                    )
                     for s in col.states
                 ],
-                count=sum(len(at.get(s, [])) for s in col.states),
+                count=sum(len(at.get(s, [])) + grouped_at[s] for s in col.states)
+                + sum(1 for m, s in mothers.items() if m in read and s in col.states),
+                groups=_groups(col.states, parents, together, mothers, placed),
             )
             for col in cycles.columns
         ]
@@ -1044,7 +1146,56 @@ class Cards:
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
+        return CardsOnBoard(
+            board=board, columns=columns, strays=strays, splits=splits, total=total, open=open_cards, turns=shown, state_lines=in_line
+        )
+
+    def _drawn_splits(
+        self,
+        board: str,
+        cycles: Cycles,
+        found: Sequence[CardEntry],
+        placed: Mapping[int, PlacedCard],
+        facts: Mapping[int, Facts],
+        capacity: int,
+        halted: bool,
+    ) -> tuple[builtins.list[CardSplit], dict[int, tuple[str, int]], dict[int, str]]:
+        """The splits the board draws among `found` (`d.split_drawn`), counted on all their sub-cards, whatever was searched or capped, and
+        the sub-cards grouped (`d.grouped`), every one of them, by number: where each stands (its state) and her parent card's number; and
+        the parent cards of those splits that stand on their path, by number, with their state: they open their group, in their column.
+        Nothing is read of the cards outside `found` unless a split is drawn: a board with no split is read as it always was."""
+        with self._lock:
+            members = self._store.sub_cards_of(board)
+            mothers = {p: m for p in {c.parent for c in members} if (m := self._store.card(p)) is not None}
+        by_parent: dict[int, builtins.list[CardEntry]] = {}
+        for c in members:
+            by_parent.setdefault(c.parent, []).append(c)
+        read = {c.id for c in found}
+        shown = [
+            p
+            for p, ms in sorted(by_parent.items())
+            if p in mothers
+            and d.split_drawn(mothers[p].archived_at is None and not cycles.cards.outcome(mothers[p].state), [m.id for m in ms], read)
+        ]
+        if not shown:
+            return [], {}, {}
+        beyond = [c for p in shown for c in (mothers[p], *by_parent[p]) if c.id not in read]
+        more_placed, more_facts = self._placed(board, cycles, beyond, capacity, halted)[:2] if beyond else ({}, {})
+        every, known = {**more_placed, **placed}, {**more_facts, **facts}
+        column_of = {s: col.id for col in cycles.columns for s in col.states}
+        together: dict[int, tuple[str, int]] = {}
+        standing: dict[int, str] = {}
+        splits = []
+        for p in shown:
+            on_path = [m for m in by_parent[p] if d.grouped(cycles.cards.on_path(known[m.id]), bool(every[m.id].outcome))]
+            together.update({m.id: (m.state, p) for m in on_path})
+            here = {column_of[m.state] for m in on_path}
+            if cycles.cards.on_path(known[p]) and mothers[p].state in column_of:
+                here.add(column_of[mothers[p].state])
+                standing[p] = mothers[p].state
+            split = self._split_view(mothers[p], by_parent[p], every, cycles)
+            splits.append(split.model_copy(update={"columns": [col.id for col in cycles.columns if col.id in here]}))
+        return splits, together, standing
 
     def _placed(
         self, board: str, cycles: Cycles, found: Sequence[CardEntry], capacity: int, halted: bool
@@ -1434,30 +1585,36 @@ class Cards:
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
     def _add(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None) -> CardView:
-        """`c` written as a new card, in one transaction: on a board, of a type it declares (the one named, else its first), born at the
-        state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived. The journal
-        says who created it (and its first state), then what is asked for its next step (`ask`: refused, no card is born); then its
-        orchestrator is started, if its type gives one."""
-        cycles = None
+        """`c` written as a new card, in one transaction (`_born`); then its orchestrator is started, if its type gives one."""
         with self._lock, self._store.transaction():
-            if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
-                raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
-            if c.board:
-                cycles = self._cycle_for(c.board)
-                t = cycles.cards.type(type.strip())
-                if c.state and c.state != t.birth:
-                    raise invalid("STATE", f"une carte « {t.label} » du board {c.board} naît à {t.birth}, pas à {c.state}")
-                c = replace(c, state=t.birth, type=t.id)
-            at = self._clock()
-            c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
-            self._journals.write(Entry(d.owner(c.id), at, caller, "created", f"née de la routine {c.routine}" if c.routine else c.title))
-            if c.state:
-                self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
-            if ask is not None:
-                self._ask(c, ask, caller)
+            c, cycles = self._born(c, type, caller, ask)
         if cycles is not None:
             self._orchestrate(c, self._boards.rules(c.board), cycles, caller)
         return CardView.of(c, self._names([caller]))
+
+    def _born(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, text: str = "") -> tuple[CardEntry, Cycles | None]:
+        """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
+        born at the state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived.
+        The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
+        step (`ask`: refused, no card is born). Its board's cycles, for the orchestrator the caller starts once the transaction is kept."""
+        cycles = None
+        if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
+            raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
+        if c.board:
+            cycles = self._cycle_for(c.board)
+            t = cycles.cards.type(type.strip())
+            if c.state and c.state != t.birth:
+                raise invalid("STATE", f"une carte « {t.label} » du board {c.board} naît à {t.birth}, pas à {c.state}")
+            c = replace(c, state=t.birth, type=t.id)
+        at = self._clock()
+        c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
+        said = text or (f"née de la routine {c.routine}" if c.routine else c.title)
+        self._journals.write(Entry(d.owner(c.id), at, caller, "created", said))
+        if c.state:
+            self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
+        if ask is not None:
+            self._ask(c, ask, caller)
+        return c, cycles
 
     @staticmethod
     def _declared(rules: Rules, id: str) -> RoutineView:
@@ -1639,6 +1796,12 @@ class Cards:
         if caller.kind != "director":
             raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
+    def _splitter(self, m: CardEntry, caller: Caller) -> None:
+        """Cutting a card is the Director's and its own orchestrator's: a session of no card (a master), another caller, is refused."""
+        if caller.kind == "director" or (caller.kind == "session" and self.home(caller.ref).card == m.id):
+            return
+        raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et l'orchestrateur de la carte la découpent")
+
     def _live(self, key: str) -> CardEntry:
         c = self._need(key)
         if c.archived_at is not None:
@@ -1682,6 +1845,25 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
+
+
+def _groups(
+    states: Sequence[str],
+    parents: Sequence[int],
+    together: Mapping[int, tuple[str, int]],
+    mothers: Mapping[int, str],
+    placed: Mapping[int, PlacedCard],
+) -> builtins.list[SplitGroup]:
+    """The groups of a column whose states are `states` (ADR 0069), one per split with a card read here: the parent card first when she
+    stands in the column, then the sub-cards grouped here by number. `here` counts the sub-cards grouped here, read or not (`placed`
+    holds the cards read)."""
+    groups = []
+    for p in parents:
+        here = {m for m, (state, parent) in together.items() if parent == p and state in states}
+        read = [placed[i] for i in (*([p] if mothers.get(p) in states else []), *sorted(here)) if i in placed]
+        if read:
+            groups.append(SplitGroup(parent=p, here=len(here), cards=read))
+    return groups
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
