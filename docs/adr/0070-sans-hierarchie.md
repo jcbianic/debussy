@@ -1,4 +1,4 @@
-# ADR 0069 — Sans hiérarchie : `reports_to` retirée, la délégation ouverte, bornée par la chaîne
+# ADR 0070 — Sans hiérarchie : `reports_to` retirée, la délégation ouverte, bornée par la chaîne
 
 **Statut** : proposé (2026-11-19), carte 64 de l'instance medicis, en attente de la confirmation du Directeur. Amende l'ADR 0042 (D7 :
 les deux hiérarchies ; D10 : les vues de la page Organisation) et l'ADR 0067 (D1 : les clés du fichier de l'agent).

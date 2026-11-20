@@ -411,7 +411,7 @@ _Avoid_: Version alone (a card's artifacts have theirs), revision, release
 **Delegation**:
 An assignment whose owner is another assignment: a subject the Director opens under the Instance Master, a review an orchestrator asks
 for. A session of an assignment delegates to any agent declared that is not already in its chain of owners, itself included
-(`debussy agent delegate`, ADR 0069); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
+(`debussy agent delegate`, ADR 0070); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
 the Agent brick's pass tells its owner's current session, which goes on; an owner with no session (the Instance Master) is told
 nothing. French: *délégation*.
 _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
