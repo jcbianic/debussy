@@ -184,6 +184,11 @@ class CycleRules:
         """The kinds of line the card's own type declares: a line of one says where the card is, as `progress` does."""
         return tuple(k.id for k in self._cycle.type_of(facts).journal)
 
+    def question(self, facts: d.Facts) -> str:
+        """The kind of line the Director answers on the card's type (ADR 0046, D5), the one the core asks him with; empty: the type has none."""
+        q = self._cycle.type_of(facts).question()
+        return q.id if q else ""
+
     def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> Asked:
         """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`judge.Cycle.demand`)."""
         state, need, wish = self._cycle.demand(facts, to, required, optional)
