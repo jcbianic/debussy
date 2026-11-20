@@ -3,7 +3,7 @@
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de la carte 9 : depuis la page d'un agent, le
 Directeur ouvre une conversation qui agit (le cas typique : l'agent AIR qui crée ou change un agent). Étend l'ADR 0039 (les
 conversations du master) à tout agent ; l'ADR 0042 règle l'affectation, dont elle est un cas.
-**Amendé par l'ADR 0073 (2026-11-19)** : une conversation avec un agent se retrouve par le fil de son affectation (`talk`), pas en relisant son nom `talk-<id>`.
+**Amendé par l'ADR 0076 (2026-11-19)** : une conversation avec un agent se retrouve par le fil de son affectation (`talk`), pas en relisant son nom `talk-<id>`.
 
 ## Les décisions
 

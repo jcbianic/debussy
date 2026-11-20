@@ -1,6 +1,6 @@
 """poste: the model of a post's board (ADR 0051), pure. A board whose file says `model = "poste"` takes its whole definition from `TEXT`,
 the core's, the same for every post; its cards are the **requests** made of the post, and its `for` says whose: `"instance"` or
-`"master:<board>"` (card 58: the id of such a board says nothing, `for` does). `stub(name, for)` is the file such a board starts from;
+`"steward:<board>"` (card 58: the id of such a board says nothing, `for` does). `stub(name, for)` is the file such a board starts from;
 `addressee_of(text)` reads whose requests a file holds, even a file that no longer reads. `INSTANCE` and `master_of(board)` are the ids
 the core composed for these boards before `for`, kept for the transition that gives their files a `for` (`fresh` names a new one), and
 `MODELS` the models a file may take."""
@@ -13,16 +13,18 @@ import re
 import tomllib
 
 NAME = "poste"
-INSTANCE = "poste-instance"  # the board of the Instance Master's requests
+INSTANCE = "poste-instance"  # the board of the Instance Steward's requests
 MODEL_LINE = re.compile(rf'^model\s*=\s*"{NAME}"[ \t]*(?:#[^\n]*)?$', re.MULTILINE)  # the line of `[board]` that takes the model
 ID_MAX = 40  # the longest id of a board, `model.ID_MAX` (this module is pure and leans on none)
 ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # what an id of a board is, `model.ID`
 PREFIX = "poste-"  # what no board of the instance's own may begin with: the core's
+STORED = "master-"  # what follows the prefix in the id of a Board Steward's board, `poste-master-<board>`: a board's id is its key in the ledger, its file and its
+# owner (`board:<id>`), so it keeps the word it was born with (ADR 0074, the one exception to the word steward); read and written by `master_of` alone
 
 TEXT = """[board]
 name = "Requêtes"
 icon = "inbox"
-master = false
+steward = false
 
 [[types]]
 id = "requete"
@@ -74,12 +76,12 @@ OWN = ("name", "description", "icon", "color")  # what a file that takes a model
 
 
 def master_of(board: str) -> str:
-    """The id of the board of `board`'s Board Master's requests."""
-    return f"{PREFIX}master-{board}"
+    """The id of the board of `board`'s Board Steward's requests: its stored id, which keeps the former word (`STORED`)."""
+    return f"{PREFIX}{STORED}{board}"
 
 
 def fresh(board: str | None, taken: set[str]) -> str:
-    """The id of a new board of post, for the Instance Master's (`board` None) or `board`'s Board Master's: the id the core composed
+    """The id of a new board of post, for the Instance Steward's (`board` None) or `board`'s Board Steward's: the id the core composed
     before `for`, or, when that is taken or too long, one made of a digest. It is an address, never read back."""
     composed = INSTANCE if board is None else master_of(board)
     if composed not in taken and len(composed) <= ID_MAX:
@@ -94,11 +96,11 @@ def stub(name: str, requests_for: str = "") -> str:
 
 
 def addressed(value: object) -> tuple[str, str] | None:
-    """What a `for` says: `("instance", "")`, or `("master", <board>)` for `"master:<board>"`; None for any other value."""
+    """What a `for` says: `("instance", "")`, or `("steward", <board>)` for `"steward:<board>"`; None for any other value."""
     if value == "instance":
         return ("instance", "")
-    if isinstance(value, str) and value.startswith("master:") and ID.fullmatch(board := value[len("master:") :]):
-        return ("master", board)
+    if isinstance(value, str) and value.startswith("steward:") and ID.fullmatch(board := value[len("steward:") :]):
+        return ("steward", board)
     return None
 
 
