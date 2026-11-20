@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardQualityRows } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
@@ -468,4 +468,13 @@ test("an artifact is a video by its name, never an image or a text", () => {
   assert.equal(cardArtifactIsVideo({ name: "parcours.webm" }), true);
   assert.equal(cardArtifactIsVideo({ name: "demo.gif" }), false);
   assert.equal(cardArtifactIsVideo({ name: "cadrage.md" }), false);
+});
+
+test("the quality rows say each reading in words, an absent one « absente », never 0", () => {
+  const r = cardQualityRows([
+    { metric: "lines", card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 80 }], repo: [{ name: "source", value: 49010 }, { name: "ratio", value: 1.15 }] },
+    { metric: "debts", card: null, repo: null },
+  ]);
+  assert.deepEqual(r[0], { metric: "lines", label: "Lignes", card: "source +120 · source −0 · test +80", repo: "source 49010 · ratio 1,15" });
+  assert.deepEqual(r[1], { metric: "debts", label: "Dettes", card: "absente", repo: "absente" });
 });

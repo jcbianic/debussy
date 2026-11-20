@@ -1031,6 +1031,7 @@ class Cards:
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
+            measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_of(c),
         )
 
@@ -1811,6 +1812,11 @@ class Cards:
 
 
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
+
+
+def _last_measured(journal: Sequence[Entry]) -> Entry | None:
+    """The last line of a journal that keeps a measure."""
+    return next((e for e in reversed(journal) if e.kind == "measured"), None)
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:

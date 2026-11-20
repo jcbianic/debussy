@@ -13,6 +13,7 @@ from debussy.artifact import ArtifactView, ProofView
 from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
+from debussy.card.measure import Metric
 from debussy.card.model import CardEntry, Part, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
@@ -527,6 +528,22 @@ class CardSplit(View):
     waiting: int = 0
 
 
+class MeasureFigure(View):
+    """A named number of a measure (ADR 0070): `name` is its word, `value` an integer or a ratio."""
+
+    name: str
+    value: int | float
+
+
+class MeasureRow(View):
+    """One of the seven metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
+    `repo` the repository's own reading; each is None when the measure does not give it (never 0)."""
+
+    metric: Metric
+    card: list[MeasureFigure] | None = None
+    repo: list[MeasureFigure] | None = None
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -562,6 +579,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
+    measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
 
 
 class DiffRow(View):
