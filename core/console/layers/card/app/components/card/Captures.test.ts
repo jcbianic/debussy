@@ -307,3 +307,26 @@ test("a key opens on its config of reference, the other configs apart under « A
   await Promise.resolve();
   assert.equal(find("[data-test=card-configs-apart]")!.hasAttribute("open"), true);   // a config apart in view: its fold is open
 });
+
+test("in full screen the keys still step, « n / N » follows, Validate queues, and leaving keeps the key, the config and the mode", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  click(findAll(".card-config")[1]!);   // the config chosen: the one with no before
+  click(find("[data-test=viewer-full]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-captures]")!.hasAttribute("data-full"), true);
+  click(find("[data-test=viewer-next]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=viewer-count]")!.textContent, "2 / 2");
+  click(find("[data-test=viewer-prev]"));
+  await Promise.resolve();
+  click(find("[data-test=card-validate]"));
+  await Promise.resolve();
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /1 retour/);
+  const shown = find("[data-test=card-shots]")!.getAttribute("data-mode");
+  click(find("[data-test=viewer-full]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-captures]")!.hasAttribute("data-full"), false);
+  assert.equal(find("[data-test=viewer-count]")!.textContent, "1 / 2");
+  assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), shown);
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /1 retour/);
+});

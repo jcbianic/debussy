@@ -5,7 +5,7 @@
 // its own colour with its ref (the commit or the branch it was taken from). The key and the config stay when the version changes. The
 // Director's feedback (validate a key and config, comment a config) is queued (`v-model:queue`: the page keeps it), counted here, and sent as one batch; what was sent is shown,
 // not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
-// screen, the focus on opening, « n / N » and ← → from key to key). The brick pairs the sides and gives the commits: this only draws.
+// screen, `v-model:full`, the page's `f`; the focus on opening, « n / N » and ← → from key to key). The brick pairs the sides and gives the commits: this only draws.
 import type { CardCaptureDraft as Draft, CardCaptureDrafts, CardComment, CardProof, CardShelf, CardVersion } from "../../utils/cards";
 const { shortTime } = useFormat();
 
@@ -23,6 +23,7 @@ const mode = ref<Mode>("side");
 const side = ref<"before" | "after">("after");
 const sweep = ref(50);
 const dragging = ref(false);
+const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen, the page's to hold
 const queue = defineModel<CardCaptureDrafts>("queue", { default: () => ({}) });   // what the Director queued for each key and config, the page's to keep
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
@@ -90,7 +91,7 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
 </script>
 
 <template>
-  <BaseViewer class="card-captures" data-test="card-captures" autofocus :count="keys.length" :index="keys.findIndex((k) => k.key === open?.key)" @step="step">
+  <BaseViewer v-model:full="full" class="card-captures" data-test="card-captures" autofocus :count="keys.length" :index="keys.findIndex((k) => k.key === open?.key)" @step="step">
     <template #bar>
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" label="Version" @update:model-value="version = Number($event)" />
