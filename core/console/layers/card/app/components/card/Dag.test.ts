@@ -103,3 +103,17 @@ test("the box the arrows chose takes the focus, so that Enter on it enters the b
   await tick();
   assert.match(document.activeElement?.getAttribute("data-test") ?? "", /^card-dag-(box|row)-canal$/);   // both drawings are here; the sheet hides one, which cannot take it
 });
+
+test("entering a box brings the dag to the top of the page, so that its trail is not left under the card's header", async () => {
+  const seen: unknown[] = [];
+  (Element.prototype as unknown as { scrollIntoView: (o: unknown) => void }).scrollIntoView = function (o) { seen.push([(this as HTMLElement).dataset.test, o]); };
+  const { find, set } = await mount(Dag, props());
+  assert.equal(seen.length, 0);
+  await set({ box: "donnees" });
+  await tick();
+  assert.deepEqual(seen, [["card-dag", { block: "start" }]]);
+  await set({ box: "" });
+  await tick();
+  assert.equal(seen.length, 1);   // back to the DAG: the page stays where it is
+  assert.ok(find("[data-test=card-dag]"));
+});
