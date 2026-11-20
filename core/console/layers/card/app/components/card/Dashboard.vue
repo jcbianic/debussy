@@ -41,6 +41,8 @@ const age = computed(() => cardAge(props.detail.card.created_at, props.now));
 const pieces = computed(() => cardVerdictPieces(props.detail.awaited, props.detail.groups));
 // While an answer is awaited the verdict is held back: the Director chooses first.
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
+/** A box of the dag is open: the page is the answer being given, so the foot does not ask for it again. */
+const inBox = computed(() => !!dag.value && !!box.value);
 const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.waiting)));
 </script>
 
@@ -142,11 +144,11 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
         </template>
       </section>
     </div>
-    <div v-if="(detail.awaited.length || detail.waiting.length || expected.length) && !detail.card.archived_at" class="card-foot">
+    <div v-if="(detail.awaited.length || detail.waiting.length || expected.length) && !(inBox && !detail.waiting.length) && !detail.card.archived_at" class="card-foot">
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
-      <CardExpected v-if="expected.length" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
+      <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
       <CardDecisions
-        v-else-if="detail.awaited.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+        v-else-if="detail.awaited.length && !expected.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
     </div>
