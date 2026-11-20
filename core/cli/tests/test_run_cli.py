@@ -2,6 +2,7 @@
 
 import json
 
+from debussy.kernel.work import CONTEXT
 from debussy.session import Start, Tell
 
 
@@ -32,6 +33,14 @@ def test_detach_prints_the_id_and_leaves_the_job_in_line(world, cli):
     assert cli("run", "--detach", "--", "sleep", "5").output.strip() == "1"
     assert cli("run", "--detach", "--timeout", "60", "--", "sleep", "5").output.strip() == "2"
     assert [(j.state, j.timeout_s) for j in world.queue.list()] == [("running", 1800), ("queued", 60)]
+
+
+def test_detach_asks_the_queue_to_tell_the_owner_when_the_job_ends_and_waiting_does_not(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    world.executor.answers["b"] = ("", 0)
+    cli("run", "--", "b")
+    assert [r[0] for r in world.ledger.db.execute("SELECT detached FROM jobs ORDER BY id")] == [1, 0]
 
 
 def test_a_lost_job_says_so_and_exits_1(world, cli):
@@ -228,6 +237,13 @@ def test_under_a_job_a_command_runs_in_line_with_its_output_and_exact_code_and_i
     assert (r.exit_code, capfd.readouterr().out) == (3, "inline\n")  # the command writes to the terminal itself
     assert cli("run", "--", "no-such-command-here", env=env).exit_code == 127
     assert world.queue.list() == []  # nothing waited for a place: the job that runs it holds the only one
+
+
+def test_under_a_job_a_command_run_in_line_carries_no_context_of_the_instance(world, cli, capfd):
+    """ADR 0075: the `debussy run` a job runs came through the launcher, with the instance's context; the command it runs has none."""
+    env = {"DEBUSSY_JOB_ID": "7", **dict.fromkeys(CONTEXT, "/the/instance")}
+    r = cli("run", "--", "sh", "-c", 'echo "${DEBUSSY_RUNTIME:-none} ${DEBUSSY_INSTANCE:-none} ${PATH%%:*}"', env=env)
+    assert (r.exit_code, capfd.readouterr().out.split()) == (0, ["none", "none", str(world.debussy.settings.runtime / "bin")])
 
 
 def test_under_a_job_there_is_no_detaching_and_the_timeout_still_stops_the_command(world, cli):

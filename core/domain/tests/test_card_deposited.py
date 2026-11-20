@@ -16,7 +16,7 @@ name = "Relecture"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "plan"
@@ -40,7 +40,7 @@ form = "captures"
 id = "framing"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 def kind_of(fn):
@@ -59,7 +59,7 @@ def auto(world):
 def put(w, type, tmp_path, name, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit("1", type, f, ORCHESTRATOR)
+    return w.cards.deposit("1", type, f, HANDLER)
 
 
 # ---- what a deposit holds, read back
@@ -76,7 +76,7 @@ def test_the_last_version_of_a_type_is_read_back_as_it_was_deposited(auto, tmp_p
 def test_a_version_of_several_files_is_read_file_by_file(auto, tmp_path):
     for n in ("a.md", "b.md"):
         (tmp_path / n).write_text(f"dans {n}")
-    auto.cards.deposit_set("1", "notes", [tmp_path / "a.md", tmp_path / "b.md"], ORCHESTRATOR)
+    auto.cards.deposit_set("1", "notes", [tmp_path / "a.md", tmp_path / "b.md"], HANDLER)
     assert [(f.name, f.text) for f in auto.cards.deposited("1", "notes").files] == [("a.md", "dans a.md"), ("b.md", "dans b.md")]
 
 
@@ -88,7 +88,7 @@ def test_a_link_is_its_address_and_a_capture_is_the_path_of_its_file(auto, tmp_p
         "commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\n"
     )
     (tmp_path / "a.png").write_bytes(b"\x89PNG\r\n\x1a\n")
-    auto.cards.deposit_set("1", "screens", [tmp_path / "plan.toml", tmp_path / "a.png"], ORCHESTRATOR)
+    auto.cards.deposit_set("1", "screens", [tmp_path / "plan.toml", tmp_path / "a.png"], HANDLER)
     [shot] = auto.cards.deposited("1", "screens").files
     assert (shot.name, shot.text, Path(shot.path).read_bytes()) == ("a.png", "", b"\x89PNG\r\n\x1a\n")
 

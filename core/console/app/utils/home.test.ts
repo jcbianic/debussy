@@ -41,7 +41,7 @@ test("nothing awaiting is no group", () => assert.deepEqual(homeGroups([], board
 test("the gesture is to answer a card that asks, and to rule on one that awaits a verdict", () => {
   assert.equal(homeGesture({ word: "asks" }), "Répondre");
   assert.equal(homeGesture({ word: "awaits" }), "Trancher");
-  assert.equal(homeGesture({ word: "failed" }), "Voir pourquoi");   // its orchestrator was stopped for a missing tool: look, then relaunch
+  assert.equal(homeGesture({ word: "failed" }), "Voir pourquoi");   // its handler was stopped for a missing tool: look, then relaunch
 });
 
 const calm = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false } as never;

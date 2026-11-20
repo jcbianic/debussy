@@ -122,10 +122,10 @@ test("the area starts at one line (its growth to five is the e2e's: jsdom measur
 });
 
 test("both buttons are icons named by the label, the paperclip by its own", async () => {
-  const { find } = await typed({ files: [], label: "Dire au master" });
+  const { find } = await typed({ files: [], label: "Dire au Steward" });
   const send = find("button[type=submit]")!;
-  assert.equal(send.getAttribute("aria-label"), "Dire au master");
-  assert.equal(send.getAttribute("title"), "Dire au master");
+  assert.equal(send.getAttribute("aria-label"), "Dire au Steward");
+  assert.equal(send.getAttribute("title"), "Dire au Steward");
   assert.equal(send.textContent?.trim(), "");
   const attach = find("[data-test=attach]")!;
   assert.equal(attach.getAttribute("aria-label"), "Joindre un fichier");

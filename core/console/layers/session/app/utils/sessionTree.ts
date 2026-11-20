@@ -3,7 +3,7 @@
 // and the results of its runs) are made by the brick (`tree.links`): the console only shows them, and itself groups only what was said outside
 // any link (the Director, a sister, someone from elsewhere). Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { FRENCH, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { FRENCH, hour, usd, type Tongue } from "../../../../app/utils/format.ts";
 
 export type TreeRun = Schemas["TreeRun"];
 export type TreeNode = Schemas["TreeNode"];
@@ -73,8 +73,6 @@ export type Item =
 export const messageId = (m: TreeMessage) => `m${m.id}`;
 export const resultId = (s: TreeNode, r: TreeRun) => `${s.id}-r${r.n}`;
 const ms = (iso: string) => Date.parse(iso);
-/** « 2026-11-08T14:23:05Z » → « 14:23 » (UTC, like the ledger). */
-export const hm = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
 const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : ms(b)) - ms(a)) / 60000);
 
 const byTime = (x: { at: string; kind: string }, y: { at: string; kind: string }) =>
@@ -111,18 +109,18 @@ export function pairCounts(tree: Tree, p: Pair): { down: number; up: number; res
 export const countsText = (c: { down: number; up: number; res: number }, { t }: Tongue = FRENCH) => `↓${c.down} ↑${c.up}` + (c.res ? ` · ${t("session.tree.results", { n: c.res })}` : "");
 
 /** How long a message waited: « en attente · 3 min » (without `now`, just « en attente »), « lu 14:45 par r2 (+15 min) », « lu par r2 ». */
-export function waitText(m: TreeMessage, now?: number, { t }: Tongue = FRENCH): string {
+export function waitText(m: TreeMessage, zone: string, now?: number, { t }: Tongue = FRENCH): string {
   if (m.delivered_at === null) return now === undefined ? t("session.tree.waiting") : t("session.tree.waitingFor", { n: minutes(m.at, now) });
   const waited = minutes(m.at, m.delivered_at);
   const by = m.run ? t("session.tree.readBy", { n: m.run }) : "";
-  return waited >= 2 ? t("session.tree.readLate", { at: hm(m.delivered_at), by, n: waited }) : t("session.tree.read", { by });
+  return waited >= 2 ? t("session.tree.readLate", { at: hour(m.delivered_at, zone), by, n: waited }) : t("session.tree.read", { by });
 }
 
 /** An item of the exchange as the panel says it: time, who → whom, wait, exact text. */
 export interface ItemView { id: string; kind: "msg" | "result"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string }
 export interface PairView { index: number; total: number; kind: PairKind; title: string; what: string; summary: string; items: ItemView[] }
 
-export function pairView(tree: Tree, pairs: Pair[], index: number, now?: number, tongue: Tongue = FRENCH): PairView | null {
+export function pairView(tree: Tree, pairs: Pair[], index: number, zone: string, now?: number, tongue: Tongue = FRENCH): PairView | null {
   const { t } = tongue;
   const p = pairs[index];
   if (!p) return null;
@@ -132,13 +130,13 @@ export function pairView(tree: Tree, pairs: Pair[], index: number, now?: number,
   const what = p.kind === "link" ? (child?.title ? t("session.tree.linkTitled", { title: child.title }) : t("session.tree.link")) : p.kind === "director" ? t("session.tree.directorSaid") : t("session.tree.side");
   const items = pairItems(tree, p).map((i): ItemView => {
     if (i.kind === "result") {
-      return { id: i.id, kind: "result", dir: "◇", time: hm(i.at), route: t("session.tree.resultOf", { name: i.session.name, n: i.run.n }), wait: "", pending: false, hue: roleHue(i.session.role), body: i.run.result };
+      return { id: i.id, kind: "result", dir: "◇", time: hour(i.at, zone), route: t("session.tree.resultOf", { name: i.session.name, n: i.run.n }), wait: "", pending: false, hue: roleHue(i.session.role), body: i.run.result };
     }
     const m = i.message;
     const dir = p.kind === "link" ? (m.sender === p.a ? "↓" : "↑") : "→";
     const route = `${m.sender_name}${m.sender_run ? ` · run ${m.sender_run}` : ""} → ${name(m.session)}${m.run ? ` · run ${m.run}` : ""}`;
-    const waited = m.delivered_at === null ? (now === undefined ? t("session.tree.waiting") : t("session.tree.waitingSince", { n: minutes(m.at, now) })) : minutes(m.at, m.delivered_at) >= 2 ? t("session.tree.readAt", { at: hm(m.delivered_at), n: minutes(m.at, m.delivered_at) }) : "";
-    return { id: i.id, kind: "msg", dir, time: hm(m.at), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender)), body: m.body };
+    const waited = m.delivered_at === null ? (now === undefined ? t("session.tree.waiting") : t("session.tree.waitingSince", { n: minutes(m.at, now) })) : minutes(m.at, m.delivered_at) >= 2 ? t("session.tree.readAt", { at: hour(m.delivered_at, zone), n: minutes(m.at, m.delivered_at) }) : "";
+    return { id: i.id, kind: "msg", dir, time: hour(m.at, zone), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender)), body: m.body };
   });
   return { index, total: pairs.length, kind: p.kind, title: `${name(p.a)} ⇄ ${name(p.b)}`, what, summary: `${what} · ${countsText(pairCounts(tree, p), tongue)}`, items };
 }
@@ -170,7 +168,7 @@ const firstLine = (s: string) => s.split("\n", 1)[0] ?? "";
  * (a message said, or the result of a sub-session's run) in time order; the runs are activation bars placed by interpolation between the
  * rows, the bar of a run that goes is open. `now` (ms) dates the waits; `width` (px), the diagram's room: the columns narrow to fit in it
  * (see GEOMETRY). */
-export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number, tongue: Tongue = FRENCH): Layout {
+export function sequence(tree: Tree, pairs: Pair[], zone: string, now?: number, width?: number, tongue: Tongue = FRENCH): Layout {
   const { top, row, left } = GEOMETRY;
   const { t } = tongue;
   const who = partiesOf(tree, tongue);
@@ -208,16 +206,16 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number
   );
   const arrows = events.map((e, i): Arrow => {
     const from = e.kind === "msg" ? e.m.sender : e.s.id;
-    const to = e.kind === "msg" ? e.m.session : e.s.owner;
+    const to = e.kind === "msg" ? e.m.session : tree.links[e.link]!.owner;   // the link's owner: the session that carries it, whoever owns it
     const dir = cx(to) > cx(from) ? 1 : -1;
     const x1 = cx(from) + dir * 7, x2 = cx(to) - dir * 8;
     const room = Math.floor((Math.abs(x2 - x1) - 24) / 6.1);   // 24 px left at the arrival, for the label of the run that is there (labelX)
     const text = e.kind === "msg" ? firstLine(e.m.body) : t("session.tree.resultLine", { n: e.r.n, text: firstLine(e.r.result) });
-    const sub = e.kind === "msg" ? `${e.m.sender_run ? `r${e.m.sender_run} → ` : ""}${waitText(e.m, now, tongue)}` : "";
+    const sub = e.kind === "msg" ? `${e.m.sender_run ? `r${e.m.sender_run} → ` : ""}${waitText(e.m, zone, now, tongue)}` : "";
     const index = e.kind === "msg" ? pairOf(pairs, e.m) : e.link;
     return {
       id: e.kind === "msg" ? messageId(e.m) : resultId(e.s, e.r), pair: index, kind: e.kind, from, to, x1, x2, y: ys[i]!,
-      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", hue: partyHue(who.get(from)), time: hm(e.at),
+      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", hue: partyHue(who.get(from)), time: hour(e.at, zone),
     };
   });
   return { width: total, height, colWidth, columns, bars, arrows };

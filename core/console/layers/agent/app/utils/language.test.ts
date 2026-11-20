@@ -12,10 +12,10 @@ const fr = tongueOf("fr");
 const en = tongueOf("en");
 
 test("a skill's use counts its calls, each word agreeing with its number, at 0, 1 and 2", () => {
-  const use = (tongue: typeof fr, calls: number) => skillUse({ calls, never_used: false, last_used: "2026-11-16T21:00:00Z" }, tongue);
+  const use = (tongue: typeof fr, calls: number) => skillUse({ calls, never_used: false, last_used: "2026-11-16T21:00:00Z" }, "UTC", tongue);
   assert.deepEqual([0, 1, 2].map((n) => use(fr, n)), ["0 appel · dernier 2026-11-16", "1 appel · dernier 2026-11-16", "2 appels · dernier 2026-11-16"]);
   assert.deepEqual([0, 1, 2].map((n) => use(en, n)), ["0 calls · last 2026-11-16", "1 call · last 2026-11-16", "2 calls · last 2026-11-16"]);
-  assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, en), "never used");
+  assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC", en), "never used");
   assert.match(skillProblem({ installed: true, in_catalogue: false }, en), /^in no library any more/);
 });
 
@@ -59,7 +59,7 @@ test("a document's mode, size, last edit and question are said in the reader's l
   assert.deepEqual([modeLabel("shared", en), modeLabel("strict", en)], ["shared", "strict"]);
   assert.match(modeHint("strict", en), /neither read nor write it/);
   assert.deepEqual([documentSize(300, en), documentSize(2048, en), documentSize(1024, en)], ["300 B", "2 KB", "1 KB"]);
-  assert.equal(lastEdit([{ at: "2026-11-18T09:30:00Z" }], en), "edited by the Director on 2026-11-18 at 09:30");
+  assert.equal(lastEdit([{ at: "2026-11-18T09:30:00Z" }], "UTC", en), "edited by the Director on 2026-11-18 at 09:30");
   assert.equal(askLabel(null, en), "Ask the agent a question");
   assert.equal(askLabel({ name: "overview.md" }, en), "Ask a question about overview.md");
 });

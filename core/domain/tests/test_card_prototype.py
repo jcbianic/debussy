@@ -30,7 +30,7 @@ label = "Cadrage"
 """
 
 PAGE = "<!doctype html><title>Trois variantes</title><script>document.body.textContent = 'é'</script>"
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
@@ -42,18 +42,18 @@ def card(world):
 
 def refused(w, files, why=""):
     with pytest.raises(DomainError, match=why) as e:
-        w.cards.deposit_set("1", "maquette", files, ORCHESTRATOR)
+        w.cards.deposit_set("1", "maquette", files, HANDLER)
     return e.value.kind, e.value.code
 
 
 def test_an_html_page_is_a_prototype_and_the_card_says_its_form(card, tmp_path):
     page = tmp_path / "variantes.html"
     page.write_text(PAGE, encoding="utf-8")
-    deposited = card.cards.deposit("1", "maquette", page, ORCHESTRATOR)
+    deposited = card.cards.deposit("1", "maquette", page, HANDLER)
     assert card.cards.artifact("1", str(deposited.id)).form == "prototype"
     note = tmp_path / "notes.txt"
     note.write_text("x")
-    other = card.cards.deposit("1", "notes", note, ORCHESTRATOR)
+    other = card.cards.deposit("1", "notes", note, HANDLER)
     assert card.cards.artifact("1", str(other.id)).form == "file"
 
 
@@ -76,14 +76,14 @@ def test_a_prototype_is_refused_with_why_and_nothing_is_kept(card, tmp_path):
     assert refused(card, [], "aucun fichier à déposer") == (Kind.INVALID, "FILE")
     assert card.cards.get("1").artifacts == [] and not card.media.exists()
     just = html("limit.html", b"x" * PROTOTYPE_MAX)
-    assert card.cards.deposit("1", "maquette", just, ORCHESTRATOR).id
+    assert card.cards.deposit("1", "maquette", just, HANDLER).id
 
 
 def test_an_artifact_whose_type_the_board_no_longer_declares_is_a_file(card, tmp_path):
     page = tmp_path / "a.html"
     page.write_text(PAGE)
-    deposited = card.cards.deposit("1", "maquette", page, ORCHESTRATOR)
+    deposited = card.cards.deposit("1", "maquette", page, HANDLER)
     card.define("self", BOARD.replace('[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n', ""))
     with pytest.raises(DomainError):
-        card.cards.deposit("1", "maquette", page, ORCHESTRATOR)  # the type is gone, as the test means
+        card.cards.deposit("1", "maquette", page, HANDLER)  # the type is gone, as the test means
     assert card.cards.artifact("1", str(deposited.id)).form == "file"

@@ -1,19 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { About, UpdateCheck } from "../../utils/instance.ts";
+import type { About, Attention, UpdateCheck } from "../../utils/instance.ts";
 import UpdatePill from "./UpdatePill.vue";
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const dev: About = {
   debussy: "0.1.0", checkout: "/src/debussy", commit: "4853a38", runtime: "/s", dev: "/src/debussy", updatable: true, extensions: [], claude_dir: null, pinned: null,
-  instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, language: "fr", product: null, ports: { gateway: 3151, console: 3150 } },
+  instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, language: "fr", product: null, ports: { gateway: 3151, console: 3150 }, former: [] },
 };
 const behind: UpdateCheck = {
   by: "commit", channel: "stable", running: "4853a38", latest: "b2", behind: ["a1", "b2"], up_to_date: false, source: "origin/v5", checked_at: "2026-11-09T11:57:00Z",
 };
+const alert: Attention = {
+  kind: "ledger_mismatch", tone: "bad", text: "Le ledger est en v75, ce Debussy lit jusqu'à v74 : un Debussy plus récent l'a migré",
+  detail: "redémarrer sur ce Debussy-là avant de laisser travailler l'instance", act: "", session: "", session_name: "",
+};
 const props = (o: Record<string, unknown> = {}) => ({
-  about: dev, update: behind, now: NOW, checking: false, checkError: "", applying: false, applyError: "", ...o,
+  about: dev, update: behind, upkeep: { ledger: 74, reads: 74, attention: [] }, now: NOW, checking: false, checkError: "", applying: false, applyError: "", ...o,
 });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 
@@ -72,4 +76,28 @@ test("an installed Debussy's pill offers the versions of its channel, and the on
   assert.equal(pick.value, "0.3.0");
   (find("[data-test=apply-confirm]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.apply, [["0.3.0"]]);
+});
+
+test("its popover says the ledger's version and the code's, and the pill keeps quiet while they agree", async () => {
+  const { find } = await mount(UpdatePill, props());
+  assert.equal(text(find("[data-test=update-ledger]")), "Ledger v74 · le code lit jusqu'à v74");
+  assert.equal(find("[data-test=update-ledger-alert]"), null);
+  assert.equal(find("[data-test=update-pill]")!.getAttribute("data-tone"), "warn");
+});
+
+test("a ledger ahead of the code turns the pill bad over the verdict, keeps the lag, and says the attention's words", async () => {
+  const { find, set } = await mount(UpdatePill, props({ upkeep: { ledger: 75, reads: 74, attention: [alert] } }));
+  const pill = find("[data-test=update-pill]")!;
+  assert.equal(pill.getAttribute("data-tone"), "bad");
+  assert.equal(text(find("[data-test=update-lag]")), "2");
+  assert.equal(pill.getAttribute("aria-label"), "Debussy 0.1.0+4853a38 : 2 commits à tirer · ledger en avance sur le code");
+  assert.equal(text(find("[data-test=update-ledger]")), "Ledger v75 · le code lit jusqu'à v74");
+  assert.equal(text(find("[data-test=update-ledger-alert]")), `${alert.text} ${alert.detail}`);
+  await set({ upkeep: { ledger: 73, reads: 74, attention: [{ ...alert, detail: "" }] } });
+  assert.match(pill.getAttribute("aria-label")!, /· ledger en retard sur le code$/);
+});
+
+test("before the upkeep is read, the popover has no ledger line", async () => {
+  const { find } = await mount(UpdatePill, props({ upkeep: null }));
+  assert.equal(find("[data-test=update-ledger]"), null);
 });

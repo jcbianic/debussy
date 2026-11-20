@@ -4,7 +4,7 @@
 // first message makes it born, in the instance's repository), and its session page one click away. It names no brick: who speaks is its
 // `title`, the conversations and the session are read as names and ids. Presenter: the page reads the conversation.
 // Its words are the conversation with an agent's by default; a panel that speaks to someone else says so (`speech`, `placeholder`,
-// `start`, `fresh`, `bar`: the discussion about an agent, with the instance's master).
+// `start`, `fresh`, `bar`: the discussion about an agent, with the instance's steward).
 const props = withDefaults(defineProps<{
   title: string; conversations: { name: string; archived: boolean }[]; session: { id: string; name: string } | null; selected: string; fresh: boolean;
   chat: Chat | null; now: number; busy: boolean; failure: string;

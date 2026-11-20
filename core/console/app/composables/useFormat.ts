@@ -1,8 +1,25 @@
-// The functions of utils/format.ts that write text, bound to the reader's language for the components: no effect, they only read the locale.
+// The reader's time zone and language, and the formatters bound to them. It has no effect (it reads a state and a cookie, and acts on nothing), so a
+// presenter may call it. The server renders with the zone its request's cookie `debussy-zone` names (the machine's own without one) and
+// the payload hands that same value to the browser, so both draw alike; only once hydrated does `plugins/zone.client.ts` give the state
+// the browser's zone. The functions are utils/format.ts's, the only file that reads a zone.
+
+/** The cookie that keeps the browser's zone between visits: one for every instance, as the palette's (the zone is the browser's). */
+export function useZoneCookie() {
+  return useCookie<string | null>("debussy-zone", { default: () => null, maxAge: 60 * 60 * 24 * 365, path: "/", sameSite: "lax" });
+}
+
+export function useZone() {
+  return useState<string>("zone", () => zoneOr(useZoneCookie().value, localZone()));
+}
+
 export function useFormat() {
+  const zone = useZone();
   const tongue = useTongue();
   return {
-    dayTime: (at: string) => dayTime(at, tongue.value),
+    zone,
+    hour: (iso: string | null | undefined) => hour(iso, zone.value),
+    shortTime: (iso: string | null | undefined) => shortTime(iso, zone.value),
+    dayTime: (at: string | number) => dayTime(at, zone.value, tongue.value),
     duration: (start: string, end: string | null, now: number = Date.now()) => duration(start, end, now, tongue.value),
     lasting: (seconds: number) => lasting(seconds, tongue.value),
     ago: (iso: string | null | undefined, now: number = Date.now()) => ago(iso, now, tongue.value),

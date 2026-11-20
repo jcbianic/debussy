@@ -190,6 +190,8 @@
     "runs": {
       "turns": "{n} tour | {n} tours",
       "modelAsked": "modèle demandé : le run n'a pas dit lequel l'a servi",
+      "debussyTitle": "le Debussy qui a lancé ce run",
+      "debussyUnknown": "inconnu",
       "preamble": "Instructions système · {n} lignes",
       "read": "lu par ce run"
     },
