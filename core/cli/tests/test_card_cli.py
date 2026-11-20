@@ -7,7 +7,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
-from debussy.session import Start, Tell
+from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration
 
@@ -323,7 +323,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "waits for an answer" not in shown and "activity running since" in shown
     assert f"answer   Réponse du Directeur: Une seule.  (answers line {base + 2})" in shown
-    assert f"Une seule.  (answers line {base + 2})" in cli("card", "journal", "--id", "1").output
+    assert f"Une seule.  (answers line {base + 2})" in cli("journal", "--scope", "card:1").output
 
 
 def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
@@ -342,24 +342,6 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
     assert cli(*answer, "--to", str(base + 2)).exit_code == 0
     assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
-
-
-def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
-    world.add_board("self", "draft", "on-hold")
-    cli("card", "create", "--title", "Le tableau", "--board", "self")
-    cli("card", "create", "--title", "Sans board")
-    cli("card", "state", "--id", "1", "--to", "on-hold")
-    out = cli("card", "journal", "--id", "1").output
-    assert "card 1    -            director             created    Le tableau" in out and out.rstrip().endswith("-- 3 line(s)")
-    at = cli("card", "journal", "--board", "self", "--state", "on-hold").output
-    assert "state      on-hold" in at and "draft" not in at
-    assert "card 2" in cli("card", "journal").output
-    paged = cli("card", "journal", "--limit", "1").output
-    assert "-- older lines: --before" in paged
-    lines = json.loads(cli("card", "journal", "--actor", "director", "--json").output)["lines"]
-    assert {x["actor"] for x in lines} == {"director"} and len(lines) == 4
-    assert cli("card", "journal", "--id", "9").exit_code == 1
-    assert cli("card", "journal", "--limit", "0").exit_code == 2
 
 
 def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, cli):
@@ -415,7 +397,9 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     cli("card", "create", "--title", "T", "--board", "ask")
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
-    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    f.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
@@ -441,8 +425,8 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text(
-        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
-        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
     )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
@@ -881,7 +865,7 @@ form = "captures"
 id = "pr"
 form = "link"
 """
-BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
+BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
 PLAN = (
     "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
     + BOX.format("q1", "Quelle cible ?")
@@ -913,3 +897,64 @@ def test_show_gives_a_dag_box_by_box_with_its_state_its_needs_and_its_questions(
     assert not any(line.startswith("  box") for line in out[first:second])  # the older version keeps its line alone
     shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")  # a dag is read back as it was deposited
     assert shown.exit_code == 0 and shown.output.rstrip("\n") == PLAN.replace("Périmètre", "Cadre").rstrip("\n")
+
+
+def test_show_tells_the_seven_metrics_of_the_measure_absent_when_a_card_was_never_measured(world, cli):
+    cli("card", "create", "--title", "Une")
+    shown = cli("card", "show", "--id", "1").output.splitlines()
+    block = shown[shown.index("measure:") + 1 :]
+    assert [line.split()[0] for line in block] == ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
+    assert all(line.endswith("card: absent  repo: absent") for line in block)
+
+
+def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
+    cli("card", "create", "--title", "Une")
+    world.cards.measure("1", card_branch(world, 1))
+    block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
+    assert block[0].split() == [
+        "lines",
+        "card:",
+        "source_added",
+        "3",
+        "source_removed",
+        "1",
+        "test_added",
+        "0",
+        "test_removed",
+        "0",
+        "repo:",
+        "source",
+        "5",
+        "test",
+        "0",
+        "ratio",
+        "0.0",
+    ]
+    assert block[1].endswith("card: absent  repo: absent")
+
+
+def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_tool(world, cli):
+    world.define(
+        "act",
+        '[board]\nname = "Act"\n[[types]]\nid = "idea"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
+    cli("card", "create", "--title", "Sans Bash", "--board", "act")
+    world.agent.init(world.sessions.get("card-1").runs[-1].id, model="opus", tools=("Read",))
+    world.sessions.sweep()
+
+    assert "failure outils manquants : Bash" in cli("card", "show", "--id", "1").output
+    out = cli("card", "awaiting").output
+    assert "failed since" in out and "outils manquants : Bash" in out and out.splitlines()[-1] == "-- 1 card(s) await the Director"
+
+
+def test_relieve_hands_a_card_to_a_new_orchestrator_and_says_so_in_the_journal(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its orchestrator is at work: stop it first
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    r = cli("card", "relieve", "--id", "1", "--reason", "new agent")
+    assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
+    assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
+    assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card

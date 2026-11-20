@@ -60,6 +60,7 @@ class Init:
     model: str = ""
     tools: tuple[str, ...] = ()
     servers: tuple[tuple[str, str], ...] = ()  # (MCP server, status)
+    seen: bool = False  # the `init` event was read
 
 
 @dataclass(frozen=True)

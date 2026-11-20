@@ -7,25 +7,34 @@ import Departments from "./Departments.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o,
   }) as AgentView;
 const agents = [
-  agent("ravel", { name: "Maurice Ravel", department: "Tech", reports: [{ id: "satie", name: "satie" }], assignments: 3, cost_usd: 1.5 }),
-  agent("satie", { department: "Tech", reports_to: "ravel", reports_to_name: "Maurice Ravel" }),
-  agent("lili", { line_error: 'reports_to = "x" : aucun agent de ce nom' }),
+  agent("ravel", { name: "Maurice Ravel", department: "Tech", assignments: 3, cost_usd: 1.5 }),
+  agent("satie", { department: "Tech" }),
+  agent("lili"),
 ];
-const departments = [{ department: "Tech", agents: [{ id: "ravel", depth: 0 }, { id: "satie", depth: 1 }] }, { department: "", agents: [{ id: "lili", depth: 0 }] }];
+const departments = [{ department: "Tech", agents: ["ravel", "satie"] }, { department: "", agents: ["lili"] }];
 
-test("the departments: a column each, its agents under their chief by depth, those without one last, a broken line said", async () => {
+test("the departments: a column each with its name and its number of agents, those without one last", async () => {
   const { findAll } = await mount(Departments, { departments, agents });
   const columns = findAll("[data-test=org-department]");
   assert.deepEqual(columns.map((c) => c.querySelector("b")!.textContent), ["Tech", "Sans département"]);
-  assert.deepEqual(findAll("[data-test=org-node]").map((n) => n.getAttribute("data-depth")), ["0", "1", "0"]);
-  assert.match(columns[1]!.textContent!, /aucun agent de ce nom/);
+  assert.deepEqual(columns.map((c) => c.querySelector("header span")!.textContent), ["2", "1"]);
+  assert.deepEqual(columns.map((c) => c.querySelectorAll("[data-test=org-agent]").length), [2, 1]);
+});
+
+test("an agent of a department is a row: its badge, its assignments and its cost", async () => {
+  const { findAll } = await mount(Departments, { departments, agents });
+  const [ravel, satie] = findAll("[data-test=org-agent]");
+  assert.match(ravel!.querySelector("[data-test=agent-badge]")!.textContent!, /Maurice Ravel/);
+  assert.equal(ravel!.querySelector("[data-test=org-agent-assignments]")!.textContent, "3 aff.");
+  assert.equal(ravel!.querySelector("[data-test=org-agent-cost]")!.textContent, "$1.50");
+  assert.equal(satie!.querySelector("[data-test=org-agent-assignments]")!.textContent, "0 aff.");
 });
 
 test("« Converser » on an agent of a department asks for its conversation", async () => {
   const { findAll, emitted } = await mount(Departments, { departments, agents });
-  (findAll("[data-test=org-node]")[1]!.querySelector("[data-test=talk-button]") as HTMLElement).click();
+  (findAll("[data-test=org-agent]")[1]!.querySelector("[data-test=talk-button]") as HTMLElement).click();
   assert.deepEqual(emitted.talk, [["satie"]]);
 });

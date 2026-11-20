@@ -6,7 +6,7 @@ import History from "./History.vue";
 
 const ended = (over: Partial<QueueJob>): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:10Z", ended_at: "2026-11-11T10:03:10Z",
-  pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, ...over,
+  pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 
 test("each ended job says how it ended, with the tone that goes with it, and how long it ran", async () => {
@@ -30,4 +30,18 @@ test("a row is chosen on a click; with nothing ended it says so", async () => {
   assert.deepEqual(emitted.choose, [[1]]);
   await set({ jobs: [] });
   assert.ok(find("[data-test=queue-history-empty]"));
+});
+
+test("a job the queue killed for its memory wears the bad pill with the cause, and each row shows its peak", async () => {
+  const jobs = [
+    ended({ id: 3, returncode: 137, stopped_by: "memory", peak_mib: 12595, mem_limit_mib: 12288 }),
+    ended({ id: 2, peak_mib: 1434 }),
+    ended({ id: 1, peak_mib: null }),
+  ];
+  const { findAll, find } = await mount(History, { jobs, chosen: null });
+  const [killed] = findAll("[data-test=queue-ended]");
+  assert.equal(killed!.textContent!.trim(), "tué par la file : mémoire 12,3 Gio au-delà de 12 Gio");
+  assert.equal(killed!.getAttribute("data-tone"), "bad");
+  assert.deepEqual(findAll("[data-test=queue-peak]").map((n) => n.textContent!.trim()), ["12,3 Gio", "1,4 Gio", "—"]);
+  assert.match(find("thead")!.textContent!, /Pic/);
 });
