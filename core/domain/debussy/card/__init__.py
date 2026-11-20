@@ -35,7 +35,7 @@ another brick, an extension):
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
     cards.home("card-12")                          # where a session belongs: its card and board, or its board (a master), or nothing
     cards.write("12", Write(kind="answer", text="…", to=9), caller)    # a kind that answers another names the line it answers
-    cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
+    cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.masters("self")                          # what watches a board: its task masters and stage masters, each with its post, its cards told and to tell, the next due (card 56)
@@ -112,7 +112,6 @@ from debussy.card.views import (
     Commented,
     Decide,
     Decided,
-    JournalPage,
     Masters,
     NewCard,
     Pruned,
@@ -219,7 +218,6 @@ __all__ = [
     "Commented",
     "Decide",
     "Decided",
-    "JournalPage",
     "Masters",
     "NewCard",
     "Pruned",

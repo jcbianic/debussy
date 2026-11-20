@@ -134,7 +134,6 @@ from debussy.card.views import (
     DepositCount,
     IssueView,
     JournalLine,
-    JournalPage,
     LinkState,
     MasterCard,
     Masters,
@@ -163,7 +162,7 @@ from debussy.card.views import (
 )
 from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
-from debussy.journal import Entry, Journal
+from debussy.journal import ALL, Entry, Every, Journal, Line, Reader
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
@@ -277,7 +276,8 @@ class Cards:
                 raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
             if c.state != state:
                 if c.board:
-                    self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id)), state)
+                    kids = self._store.sub_states([c.id]).get(c.id, [])
+                    self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id), kids=kids), state)
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
                 self._journals.write(Entry(d.owner(c.id), at, caller, "state", state, state=state))
@@ -286,6 +286,8 @@ class Cards:
             self._pass.announce(c.board, caller)
             self._pass.stage(c.board, caller, ARCHIVED_PER_PASS)
             self._pass.wakes(c.board, caller)
+            if c.parent:
+                self._pass.reunions(c.board, caller)  # the last sub-card to end tells its parent card's orchestrator
         return self._view(moved)
 
     def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
@@ -924,11 +926,12 @@ class Cards:
             journal, held = self._journal(c.id)
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
             pause = self._store.paused([c.id]).get(c.id)
+            kids = self._store.sub_states([c.id]).get(c.id, [])
         owned = self._agents.owned(f"card:{c.id}")
         below = [s for _, _, mine in self._pass.delegations({f"card:{c.id}": owned})[f"card:{c.id}"] for s in mine]  # in no session's tree
         sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
         orchestrator = owned.current()  # the agent it owns, of the role its type named at its birth
-        facts, cycles = self._facts(c, journal, held), self._cycle_for(c.board) if c.board else None  # read once
+        facts, cycles = self._facts(c, journal, held, kids=kids), self._cycle_for(c.board) if c.board else None  # read once
         t = cycles.cards.type_of(facts) if cycles else None
         cycle_rules = cycles.cards if cycles and c.archived_at is None else None  # its board's, while it is on it (not archived)
         names = self._names([c.requester, *(e.actor for e in journal)])
@@ -1213,6 +1216,7 @@ class Cards:
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
             aside = self._store.paused(c.id for c in found)
+            kids = self._store.sub_states(c.id for c in found)  # their sub-cards, by parent: read once for the page
             names = self._names(c.requester for c in found)
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
         assignments = self._agents.owned_by(owners)
@@ -1226,7 +1230,7 @@ class Cards:
         }
         turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
         lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
-        facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"]) for c in found}
+        facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"], kids.get(c.id, ()), cycles) for c in found}
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: cycles.cards.waiting(facts[c.id]) for c in found}
         spoke = self._spoke(found, facts, cycles) if cycles.cards.watched else {}
@@ -1463,30 +1467,10 @@ class Cards:
             board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
         )
 
-    def journal(
-        self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100
-    ) -> JournalPage:
-        """A journal at a scope, as a person reads it: its last `limit` lines written before the line `before` (0: the latest), in the
-        journal's order, and whether older ones remain. The scope is a card (`card`), a board (`board`: the lines of its cards, archived
-        ones too), a state of a board (`board` and `state`: the lines written while a card was at it), or the instance (nothing: every
-        card's lines); `actor`, a party's key (`director`, a session's id, `engine:<entry>`), keeps only the lines it wrote."""
-        if not 0 < limit <= JOURNAL_MAX or before < 0:
-            raise invalid(
-                "PAGE", f"page invalide : limit compte des lignes (1 à {JOURNAL_MAX}), before en désigne une, pas {limit}, {before}"
-            )
-        who = _party(actor) if actor.strip() else None
-        with self._lock:
-            n = self._need(card).id if card.strip() else 0
-            known = {board: self._cycle_for(board)} if board.strip() else {}  # a board that does not exist has no journal
-            scope = {n} if n else None
-            if board.strip():  # its cards, archived ones too
-                on = {c.id for c in self._store.listed(board=board.strip(), archived=None)}
-                scope = on & scope if scope is not None else on
-            owners = None if scope is None else map(d.owner, scope)
-            found, more = self._journals.lines(owners=owners, of_kind="card", state=state.strip(), actor=who, before=before, limit=limit)
-            cards = self._store.cards(map(d.number, found))
-        lines = j.read(found, cards, self._names(e.actor for e in found), self._words(cards.values(), known))
-        return JournalPage(lines=lines, more=more)
+    def reader(self) -> Reader:
+        """What the module Journal reads this brick's lines with (ADR 0070): the owners `card:<n>` a scope reaches, and their lines as a
+        person reads them. `build.py` hands it to the module."""
+        return _Reader(self)
 
     def home(self, session: str) -> SessionHome:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
@@ -1830,10 +1814,19 @@ class Cards:
             found.append(now)
         return found
 
-    def _facts(self, c: CardEntry, journal: Iterable[Entry], held: Mapping[int, Artifact]) -> Facts:
+    def _facts(
+        self,
+        c: CardEntry,
+        journal: Iterable[Entry],
+        held: Mapping[int, Artifact],
+        kids: Sequence[tuple[int, str]] = (),
+        cycles: Cycles | None = None,
+    ) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal (what its deposits
-        hold: `held`)."""
-        return j.facts(c.state, journal, held, c.type)
+        hold: `held`), and its sub-cards not archived (`kids`: each with its state, read by the caller) each with its outcome."""
+        outcome = (cycles or self._cycle_for(c.board)).cards.outcome if kids and c.board else None
+        children = tuple((n, outcome(state)) for n, state in kids) if outcome else ()
+        return j.facts(c.state, journal, held, c.type, children)
 
     def _words(self, cards: Iterable[CardEntry], known: Mapping[str, Cycles] | None = None) -> dict[tuple[str, str], Words]:
         """What each board of these cards and each of their types declare now, by (board, type): the board's states, the type's types of
@@ -1858,6 +1851,8 @@ class Cards:
                 types=tuple(t.artifacts),
                 decisions={x.id: tuple(x.on) for x in t.decisions},
                 kinds={k.id: k.label for k in t.journal},
+                answers={k.id: k.answers for k in t.journal if k.answers},
+                ends={s.id: end for s in cycles.cards.states if (end := cycles.cards.outcome(s.id))},
             )
         return found
 
@@ -1901,9 +1896,6 @@ class Cards:
         return c
 
 
-JOURNAL_MAX = 500  # the most lines a page of a journal holds
-
-
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
     return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
@@ -1943,14 +1935,34 @@ def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
     return [w for w in asked if w.answerable]
 
 
-def _party(text: str) -> Caller:
-    """A party from its key (`kernel.caller.key`): `director`, `engine` or `engine:<entry>`, else a session's id."""
-    k = text.strip()
-    if k == "director":
-        return DIRECTOR
-    if k == "engine" or k.startswith("engine:"):
-        return Caller("engine", k.removeprefix("engine").removeprefix(":"))
-    return Caller("session", k)
+class _Reader:
+    """Card's reader for the module Journal: it reads the lines of the owners `card:<n>`, never a board's cycle to find them."""
+
+    kind = "card"
+
+    def __init__(self, cards: Cards):
+        self._cards = cards
+
+    def owners(self, scope: str) -> Iterable[str] | Every:
+        """The cards a scope reaches: itself at `card:<n>` (refused when there is none), those of a board at `board:<id>`, archived ones
+        too, and all of them at `*`; none at any other scope."""
+        kind, _, ref = scope.partition(":")
+        c = self._cards
+        if scope == "*":
+            return ALL
+        with c._lock:
+            if kind == "card":
+                return [d.owner(c._need(ref).id)]
+            if kind == "board":
+                return [d.owner(x.id) for x in c._store.listed(board=ref, archived=None)]
+        return []
+
+    def read(self, entries: Sequence[Entry]) -> builtins.list[Line]:
+        c = self._cards
+        with c._lock:
+            cards = c._store.cards(map(d.number, entries))
+            held = {p: a for held in c._artifacts.of_each({e.owner for e in entries}).values() for p, a in held.items()}
+        return j.lines(entries, cards, c._names(e.actor for e in entries), c._words(cards.values()), held)
 
 
 def issues_by(gh: Gh) -> Callable[[str, IssueGroupView], tuple[Issue, ...]]:
