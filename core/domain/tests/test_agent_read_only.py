@@ -1,4 +1,4 @@
-"""A birth may mark its agent read-only (ADR 0076): at its launch the agent loses the tools that write (Write, Edit,
+"""A birth may mark its agent read-only (ADR 0077): at its launch the agent loses the tools that write (Write, Edit,
 NotebookEdit) and delegate (Agent), and Bash is read as the patterns the bricks above hand over as reads. Declared, not proven: a Bash
 pattern does not bound Bash under `bypassPermissions` (measured). The agent stays the file's: no new version, and the same assignment
 without the mark is launched as before."""
@@ -45,7 +45,7 @@ def test_the_same_agent_born_without_the_mark_keeps_all_its_tools_and_the_versio
     assert len({v.fingerprint for v in world.assignments.agent("dev").versions}) == 1
 
 
-# ---- the mark is the assignment's, kept: what each launch says is worked out from it, not only the birth's (ADR 0076, after #741 and #740)
+# ---- the mark is the assignment's, kept: what each launch says is worked out from it, not only the birth's (ADR 0077, after #741 and #740)
 
 WHOLE = 'allowed_tools = ["Read", "Write", "Edit", "NotebookEdit", "Bash", "Agent"]\n'
 
