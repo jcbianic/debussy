@@ -89,6 +89,12 @@ export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] 
   return keys;
 }
 
+/** Where a pointer at `x` puts the sweep's curtain: a per cent of the frame, rounded and kept in 0–100 (50 for a frame with no width). */
+export function cardSweepAt(x: number, rect: { left: number; width: number }): number {
+  if (rect.width <= 0) return 50;
+  return Math.min(100, Math.max(0, Math.round(((x - rect.left) / rect.width) * 100)));
+}
+
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
 export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
 
@@ -186,7 +192,7 @@ export function sessionHomeCrumbs(home: SessionHome | null | undefined, name: st
   if (!home?.board) return undefined;
   return [
     { label: home.board_name || home.board, to: cardHome(home) },
-    ...(home.card ? [{ label: home.card_title, to: cardPath({ id: home.card, board: home.board }) }] : []),
+    ...(home.card ? [{ label: home.card_title, to: cardPath({ id: home.card }) }] : []),
     { label: name },
   ];
 }
@@ -194,12 +200,20 @@ export function sessionHomeCrumbs(home: SessionHome | null | undefined, name: st
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
 export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : CARDS_LIST);
 
-/** A card's page: in its board, or among the cards when it has none. */
-export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
+/** A card's page: `/cards/<n>`, whatever its board (the number is the address; the board is only shown). */
+export const cardPath = (c: Pick<CardView, "id">) => `/cards/${c.id}`;
 
-/** A version of an artifact type has a page of its own: `/boards/<board>/cards/<id>/artifacts/<type>/<n>` (or `/cards/<id>/…`), `n`
+/** Where the old address of a card, `/boards/<any>/cards/<n>[/artifacts/<type>/<n>]`, leads: the canonical one. The board in the old
+ *  address is never read (it may be wrong, or the card may have moved). */
+export const cardRedirectPath = (params: { id?: string | string[]; type?: string | string[]; n?: string | string[] }) => {
+  const one = (v: string | string[] | undefined) => String(Array.isArray(v) ? v[0] : v);
+  const card = `/cards/${encodeURIComponent(one(params.id))}`;
+  return params.type === undefined ? card : `${card}/artifacts/${encodeURIComponent(one(params.type))}/${encodeURIComponent(one(params.n))}`;
+};
+
+/** A version of an artifact type has a page of its own: `/cards/<id>/artifacts/<type>/<n>`, `n`
  *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
-export const cardArtifactPath = (c: Pick<CardView, "id" | "board">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
+export const cardArtifactPath = (c: Pick<CardView, "id">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
 
 /** Whether a type's versions have a page that reads them: every form but a link, which is only a reference to somewhere else. */
 export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";
@@ -356,8 +370,15 @@ export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   ...CARD_DAG_MOVES,
 ] };
 
-/** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES] };
+/** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
+const CARD_VIEWER_FULL = { id: "card.viewer.full", label: "Plein écran", icon: "i-lucide-maximize", keys: ["f"] } as const;
+
+/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, and full screen. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL] };
+
+/** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
+export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
+  form === "captures" || (!["prototype", "questionnaire", "dag", "link"].includes(form) && !!deposit && !deposit.pruned && cardArtifactIsImage(deposit));
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and

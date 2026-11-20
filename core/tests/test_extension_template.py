@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 EXTENSIONS = Path(__file__).resolve().parents[2] / "extensions"
 DOMAIN = Path(__file__).resolve().parents[1] / "domain"
 
@@ -54,6 +56,7 @@ def test_the_template_has_no_extension_code_beyond_its_placeholder():
     assert files == ["README.md", "debussy_template/__init__.py", "tests/test_template.py"]
 
 
+@pytest.mark.slow
 def test_a_copy_renamed_as_the_readme_says_passes_its_own_tests(tmp_path):
     name = "demo"
     dest = tmp_path / "extensions" / name
