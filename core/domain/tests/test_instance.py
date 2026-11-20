@@ -14,6 +14,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, tagged
 from debussy.kernel.settings import Settings
+from debussy.kernel.views import Former
 
 TOML = """
 [instance]
@@ -226,6 +227,19 @@ def test_an_instance_runs_in_production_until_the_director_says_dev_from_a_check
     assert again.set_dev(False).dev is None and k.about().dev is None
 
 
+def test_what_runs_says_the_ledger_s_version_as_it_is_now_and_the_one_its_code_reads_up_to(tmp_path):
+    from debussy import runtime, schema
+    from debussy.kernel.sqlite import Ledger
+
+    file = tmp_path / "st" / "l.sqlite"
+    settings = Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme")))
+    mine = runtime.wire(Ledger(file, schema.MIGRATIONS), settings)
+    n = len(schema.MIGRATIONS)
+    assert (mine.about().ledger, mine.about().reads) == (n, n)
+    Ledger(file, (*schema.MIGRATIONS, "CREATE TABLE later (x)"), migrate=True)  # a newer Debussy migrates the file under it
+    assert (mine.about().ledger, mine.about().reads) == (n + 1, n)
+
+
 def test_the_mode_is_the_director_s_alone_and_needs_a_checkout_of_debussy(world, tmp_path):
     installed = world.runtime_for(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme"))))
     src = a_checkout(tmp_path / "src")
@@ -265,21 +279,69 @@ def test_any_debussy_reads_the_checkout_from_the_ledger_s_file_without_migrating
 
 def test_the_priority_is_optional_and_orders_nothing_by_default(tmp_path):
     p = read(define(tmp_path)).priority
-    assert (p.functions, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
+    assert (p.posts, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
 
 
 def test_the_priority_ranks_by_function_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
-    text = TOML + '[priority]\nfunctions = ["board-master", "orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
+    text = TOML + '[priority]\nposts = ["board-steward", "handler"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
     p = read(define(tmp_path, text)).priority
-    assert p.rank("board-master", "b", "") == (0, 1, 1)
-    assert p.rank("orchestrator", "a", "landing") == (1, 0, 0)
+    assert p.rank("board-steward", "b", "") == (0, 1, 1)
+    assert p.rank("handler", "a", "landing") == (1, 0, 0)
     assert p.rank("", "c", "build") == (2, 2, 1)  # an agent without a function comes after those the list names
+
+
+def test_the_priority_says_its_posts_and_no_former_form(tmp_path):
+    i = read(define(tmp_path, TOML + '[priority]\nposts = ["instance-steward", "board-steward", "handler"]\n'))
+    assert i.priority.posts == ("instance-steward", "board-steward", "handler") and i.former == ()
+
+
+def test_the_former_functions_key_and_words_of_the_priority_rank_as_the_posts_and_are_said(tmp_path):
+    new = read(define(tmp_path / "new", TOML + '[priority]\nposts = ["board-steward", "handler", "stage-steward"]\n'))
+    old = read(define(tmp_path / "old", TOML + '[priority]\nfunctions = ["board-master", "orchestrator", "stage-master"]\n'))
+    assert old.priority == new.priority and old.priority.rank("handler", "", "") == (1, 0, 0)
+    assert new.former == ()
+    assert old.former == (
+        Former("priority.functions", "posts"),
+        Former("priority.functions[0]", "board-steward"),
+        Former("priority.functions[1]", "handler"),
+        Former("priority.functions[2]", "stage-steward"),
+    )
+
+
+def test_a_former_word_in_the_new_key_is_read_and_said_where_it_is(tmp_path):
+    i = read(define(tmp_path, TOML + '[priority]\nposts = ["handler", "task-master", "instance-master"]\n'))
+    assert i.priority.posts == ("handler", "task-steward", "instance-steward")
+    assert i.former == (Former("priority.posts[1]", "task-steward"), Former("priority.posts[2]", "instance-steward"))
+
+
+@pytest.mark.parametrize(
+    ("table", "why"),
+    [
+        ('posts = ["handler"]\nfunctions = ["handler"]', "`posts` et `functions` à la fois"),
+        ('posts = ["board-steward", "board-master"]', "`board-steward` et `board-master` à la fois"),
+        ('functions = ["handler", "orchestrator"]', "`handler` et `orchestrator` à la fois"),
+    ],
+)
+def test_both_the_new_and_the_former_form_of_the_priority_are_refused_keeping_the_new_one(tmp_path, table, why):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + f"[priority]\n{table}\n"))
+    assert e.value.code == "BAD_INSTANCE" and why in e.value.why and "garde" in e.value.why
+
+
+def test_the_instance_says_its_steward_and_the_former_master_reads_as_it_and_is_said(tmp_path):
+    new = read(define(tmp_path / "new", TOML + "steward = { ravel = 2, satie = 1 }\n"))
+    assert new.steward == {"ravel": 2, "satie": 1} and new.former == ()
+    old = read(define(tmp_path / "old", TOML + "master = { ravel = 2, satie = 1 }\n"))
+    assert old.steward == new.steward and old.former == (Former("instance.master", "steward"),)
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path / "both", TOML + 'steward = "a"\nmaster = "a"\n'))
+    assert e.value.code == "BAD_INSTANCE" and "`steward` et `master` à la fois" in e.value.why and "garde `steward`" in e.value.why
 
 
 def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):
     with pytest.raises(DomainError) as e:
         read(define(tmp_path, TOML + '[priority]\nroles = ["board-master"]\n'))
-    assert e.value.code == "BAD_INSTANCE" and "[priority] roles ne se lit plus" in e.value.why and "functions" in e.value.why
+    assert e.value.code == "BAD_INSTANCE" and "[priority] roles ne se lit plus" in e.value.why and "posts" in e.value.why
 
 
 @pytest.mark.parametrize(
@@ -287,6 +349,7 @@ def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):
     [
         "priority = 3",
         "[priority]\nteams = []",
+        "[priority]\nposts = 'board-steward'",
         "[priority]\nfunctions = 'board-master'",
         "[priority]\nfunctions = [1]",
         "[priority]\nboards = ['a', 'a']",

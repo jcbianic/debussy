@@ -10,6 +10,7 @@
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
 //   - no text written in a template: it is a message of the catalogues (ADR 0073), except in the folders not migrated yet (I18N_PENDING);
 //   - a layer's messages are its own: a key of another layer's is refused as its composable is (layer-calls);
+//   - only utils/format.ts reads a time zone (`debussy/time-zone`): the rest formats through `useFormat()`;
 //   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
 // The bricks are read from layers/: a new layer is covered without touching this file.
 import { readdirSync } from "node:fs";
@@ -183,4 +184,33 @@ const sessionLink = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "session-link": sessionLink } };
+/** Where the console reads a time zone: the only file allowed to (the functions there receive the zone; `useFormat()` binds the reader's). */
+export const TIME_ZONE_HOME = "app/utils/format.ts";
+
+const LOCAL_DATE = new Set(["getHours", "getMinutes", "getSeconds", "getDate", "getDay", "getMonth", "getFullYear", "getTimezoneOffset",
+  "setHours", "setMinutes", "setSeconds", "setDate", "setMonth", "setFullYear", "toLocaleString", "toLocaleDateString", "toLocaleTimeString"]);
+
+// What it sees: `Intl.DateTimeFormat`, a `timeZone` property, `toLocale{,Date,Time}String` and the local accessors of `Date`, in a script
+// or in a template. `toISOString` and the UTC accessors do not depend on the zone and are allowed. What it does not see: a string cut
+// out of a timestamp (`at.slice(0, 10)`), which only the review holds.
+const timeZone = {
+  meta: { type: "problem", docs: { description: "only utils/format.ts reads a time zone" }, schema: [],
+    messages: { zone: "only app/utils/format.ts reads a time zone: format with `useFormat()` (or the functions of utils/format.ts, given the zone), never `{{what}}`" } },
+  create(context) {
+    const report = (node, what) => context.report({ node, messageId: "zone", data: { what } });
+    const name = (node) => (node.type === "Identifier" ? node.name : node.type === "Literal" ? String(node.value) : "");
+    const script = {
+      MemberExpression(node) {
+        const prop = name(node.property);
+        if (node.object.type === "Identifier" && node.object.name === "Intl" && prop === "DateTimeFormat") report(node, "Intl.DateTimeFormat");
+        else if (LOCAL_DATE.has(prop)) report(node, prop);
+      },
+      Property(node) { if (!node.computed && name(node.key) === "timeZone" || node.computed && node.key.type === "Literal" && node.key.value === "timeZone") report(node, "timeZone"); },
+    };
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return script;
+    return services.defineTemplateBodyVisitor(script, script);
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "session-link": sessionLink, "time-zone": timeZone } };

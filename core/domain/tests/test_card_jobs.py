@@ -1,5 +1,5 @@
 """The jobs of the queue as a card's waits (card 50): a live job a card's session asked for is the card's wait, `job`, running when it
-goes and queued when it waits its place, whatever its orchestrator did. Card reads the queue through a seam `build.py` hands it, with
+goes and queued when it waits its place, whatever its handler did. Card reads the queue through a seam `build.py` hands it, with
 the ledger's lock released. On the World, with a fake executor and a cap of one."""
 
 import pytest
@@ -16,7 +16,7 @@ name = "Jobs"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -37,7 +37,7 @@ def jobs(world):
 
 def card(w):
     c = w.cards.create(NewCard(title="Un tableau", board="jobs"))
-    w.agent.finish(w.sessions.get("card-1").runs[-1].id, cost=0.1)  # its orchestrator is done
+    w.agent.finish(w.sessions.get("card-1").runs[-1].id, cost=0.1)  # its handler is done
     w.sessions.sweep()
     return str(c.id)
 

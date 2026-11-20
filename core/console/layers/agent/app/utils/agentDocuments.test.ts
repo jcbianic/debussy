@@ -26,8 +26,9 @@ test("a mode, a size and the last edit are said in words", () => {
   assert.match(modeHint("strict"), /ne le lisent pas/);
   assert.match(modeHint("shared"), /le lisent, sans l'écrire/);
   assert.deepEqual([documentSize(300), documentSize(2048), documentSize(1024)], ["300 o", "2 Ko", "1 Ko"]);
-  assert.equal(lastEdit([]), "");
-  assert.equal(lastEdit([{ at: "2026-11-18T09:30:00Z" }]), "modifié par le Directeur le 2026-11-18 à 09:30");
+  assert.equal(lastEdit([], "UTC"), "");
+  assert.equal(lastEdit([{ at: "2026-11-18T09:30:00Z" }], "UTC"), "modifié par le Directeur le 2026-11-18 à 09:30");
+  assert.equal(lastEdit([{ at: "2026-11-07T23:30:00Z" }], "Europe/Paris"), "modifié par le Directeur le 2026-11-08 à 00:30");
   assert.equal(askLabel(null), "Poser une question à l'agent");
   assert.equal(askLabel({ name: "overview.md" }), "Poser une question sur overview.md");
 });
