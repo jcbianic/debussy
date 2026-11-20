@@ -88,15 +88,11 @@ class Debussy:
 
         return lambda owner, role: priority.rank(function(role), *place(owner))
 
-    def renewal(self, owner: str, role: str) -> session.Renewal | None:
-        """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
-        return self.assignments.renewal(owner, role)
-
     def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
-        """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
-        (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
+        """The engine's pass over every brick, in order. Idempotent. An agent tells Session, at the wiring, what its sessions are told at each launch
+        (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
-            "sessions": self.sessions.sweep(self.ranking(), self.renewal),
+            "sessions": self.sessions.sweep(self.ranking()),
             "assignments": self.assignments.report(),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
@@ -149,7 +145,9 @@ def product_clone(boards: board.Boards, s: Settings) -> Path | None:
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
-    sessions = session.wire(ledger, s)
+    sessions = session.wire(
+        ledger, s, terms=lambda owner, role: assignments.terms(owner, role)
+    )  # an assignment says at each launch of its sessions when they give way and the tools they must have
     assignments = agent.wire(
         ledger,
         s,

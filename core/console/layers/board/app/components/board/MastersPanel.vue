@@ -56,6 +56,7 @@ const facts = computed(() => {
         <ul class="masters-panel__holders" data-test="masters-holders">
           <li v-for="h in m.post.agents" :key="h.agent"><b>{{ h.agent }}</b><small class="num">{{ h.share }} %</small></li>
         </ul>
+        <p v-if="m.status === 'off'" class="masters-panel__banner" data-kind="off" data-test="board-masters-off"><UIcon name="i-lucide-pause" class="icon-s" />{{ boardOffBanner(m) }}</p>
         <p v-if="live" class="masters-panel__banner" data-kind="running" data-test="masters-banner"><UIcon name="i-lucide-clock" class="icon-s" />Au travail : <SessionLink :session="live" /></p>
         <p v-else-if="m.status === 'unborn'" class="masters-panel__banner" data-kind="unborn" data-test="masters-banner"><UIcon name="i-lucide-info" class="icon-s" />Pas encore né : la première carte qui lui sera dite le fera naître.</p>
       </header>
@@ -95,8 +96,13 @@ const facts = computed(() => {
       <h3 class="masters-panel__label">Brief de sa carte</h3>
       <pre class="masters-panel__pre" data-test="masters-brief">{{ routine.routine.brief }}</pre>
     </template>
-    <template v-if="m && first" #footer>
-      <BaseTalkButton :name="first.name" labelled @talk="$emit('talk')" />
+    <template v-if="m" #footer>
+      <div class="masters-panel__foot">
+        <UButton :label="m.status === 'off' ? 'Reprendre' : 'Suspendre'" :icon="m.status === 'off' ? 'i-lucide-play' : 'i-lucide-pause'" color="neutral" variant="outline" :loading="busy" data-test="board-masters-switch" @click="$emit('switch', m.id, m.status === 'off')" />
+        <BaseTalkButton v-if="first" :name="first.name" labelled @talk="$emit('talk')" />
+      </div>
+      <p class="masters-panel__note" data-test="board-masters-switch-note">Suspendre vaut pour tout le poste (tous ses task masters), sur cette machine ; le fichier du board ne change pas.</p>
+      <p v-if="failure" class="masters-panel__note" role="alert">{{ failure }}</p>
     </template>
   </USlideover>
 </template>

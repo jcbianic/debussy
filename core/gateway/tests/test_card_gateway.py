@@ -98,6 +98,18 @@ def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     assert client.get("/cards/board/ghost/stats").status_code == 404
 
 
+def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/quality").json() == {
+        "board": "auto",
+        "points": [],
+        "hot": [],
+        "hot_share": 0,
+        "time_median_s": None,
+    }
+    assert client.get("/cards/board/ghost/quality").status_code == 404
+
+
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})
@@ -551,6 +563,17 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     [talk] = world.assignments.agent("reviewer").conversations
     assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
+
+
+def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
+    last = client.get("/cards/1").json()["journal"][-1]
+    assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
 
 
 def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):

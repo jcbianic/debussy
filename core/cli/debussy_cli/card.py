@@ -47,6 +47,9 @@
         gesture, free whatever the instance's `[archive] prune` says: that opt-in only tells the archivist to do it by itself
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
+    debussy card artifact --id N --type T --show [--json]
+        the last version of the type T as it was deposited: the text of each file (a header per file when there are several), where a
+        capture is kept, the address of a link; refused with --file or --url
     debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
         board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it.
@@ -88,7 +91,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from pydantic import TypeAdapter, ValidationError
@@ -113,7 +116,9 @@ from debussy.card import (
     Commented,
     Decide,
     Decided,
+    Deposited,
     NewCard,
+    QualityTrend,
     ReviewComment,
     Reviewed,
     Split,
@@ -177,6 +182,19 @@ def split_lines(s: CardSplit, card: int) -> list[str]:
     ]
 
 
+def measure_lines(d: CardDetail) -> list[str]:
+    """A card's measure as `card show` tells it (ADR 0070): a line per metric, in the fixed order, `card` (its delta) then `repo`, each
+    `absent` when the measure does not give it."""
+
+    def reading(figures: list[Any] | None) -> str:
+        return "  ".join(f"{f.name} {f.value}" for f in figures) if figures else "absent"
+
+    def named(files: list[str]) -> str:
+        return f" ({', '.join(files)})" if files else ""
+
+    return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in d.measure)]
+
+
 def activity_lines(a: CardActivity) -> list[str]:
     """What the card is doing now: its activity since when, late or stalled or not, its sessions at work and what they cost; its last progress."""
     working = f"  {a.active} session(s) at work" if a.active else ""
@@ -189,6 +207,8 @@ def activity_lines(a: CardActivity) -> list[str]:
         + working
         + f"  {a.cost_usd:.2f} $"
     ]
+    if a.failure:
+        lines.append(f"failure {a.failure}")
     if a.paused_since:
         lines.append(f"paused {a.paused_since}" + (f"  {a.paused_reason}" if a.paused_reason else ""))
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
@@ -310,8 +330,12 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
             )
             for q in a.questions:
-                answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
-                lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
+                lines.append(question_text(q, "  "))
+            if a.nodes:  # the last dag of a type: a line of count, then box by box
+                lines.append(f"  boxes {len(a.nodes)}: " + ", ".join(f"{s} {n}" for s, n in a.tally.items()))
+                for n in a.nodes:
+                    lines.append(f"  box {n.id} « {n.label} »  {n.state}  needs {', '.join(n.needs) or '-'}")
+                    lines += [question_text(q, "    ") for q in n.questions]
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
         for want in d.demands:
             lines.append(
@@ -328,6 +352,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             for e in d.journal
         ]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
+        lines += measure_lines(d)
         return "\n".join(lines)
 
     output(wiring.debussy().cards.get(_needed(id)), as_json, text)
@@ -415,10 +440,13 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each, then those whose orchestrator was stopped for a missing tool."""
 
     def text(waits: AwaitingCards) -> str:
-        rows = [f"{line(a.card)}  {a.word} since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
+        rows = [
+            f"{line(a.card)}  {a.word} since {a.since}" + ("  late" if a.late else "") + (f"  {a.why}" if a.why else "")
+            for a in waits.cards
+        ]
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     output(wiring.debussy().cards.awaiting(), as_json, text)
@@ -446,6 +474,29 @@ def stats(board: Board = "", as_json: Json = False) -> None:
         )
 
     output(wiring.debussy().cards.stats(board), as_json, text)
+
+
+@app.command()
+@guarded
+def trend(board: Board = "", as_json: Json = False) -> None:
+    """What the board's repository did over its cards: for each card that ended in success and was measured, in the order of its end, the repository's figures (lines, concentration, coverage, tests, complexity, debts) as that card's last measure read them; then the five hot spots of the last one and their share, and the median seconds `debussy test` took over the last 7 d (`-` where there is nothing to draw it from)."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+
+    def text(t: QualityTrend) -> str:
+        rows = [f"{p.at}  card {p.card:>4}  {p.commit}  " + "  ".join(f"{n}={v}" for n, v in p.values.items()) for p in t.points]
+        spots = [f"  {h.path}  {h.cards} card(s) x {h.lines} lines" for h in t.hot]
+        median = "-" if t.time_median_s is None else f"{t.time_median_s:g} s"
+        return "\n".join(
+            [
+                *rows,
+                f"-- {len(t.points)} point(s) on {t.board}",
+                *([f"hot spots ({t.hot_share:.0%} of the weight)", *spots] if t.hot else []),
+                f"debussy test   {median} (median, 7 d)",
+            ]
+        )
+
+    output(wiring.debussy().cards.trend(board), as_json, text)
 
 
 @app.command()
@@ -537,6 +588,14 @@ def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the jo
 
 @app.command()
 @guarded
+def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
+    """Relieve a card's orchestrator, the Director's alone: a new one of its agent's file as it is now, told what waited; refused while it works."""
+    debussy = wiring.debussy()
+    output(debussy.cards.relieve(_needed(id), reason, caller_of(debussy)), as_json, lambda t: f"relieved {t.name} (session {t.session})")
+
+
+@app.command()
+@guarded
 def resume(id: Id = "", as_json: Json = False) -> None:
     """Resume a card put aside: its orchestrator is told, in one message, what was kept for it; the Director's alone."""
     debussy = wiring.debussy()
@@ -606,14 +665,40 @@ def artifact(
             help="The deposit waits for an answer: the verdict is not asked until it is answered and the pieces are deposited again.",
         ),
     ] = False,
+    show: Annotated[
+        bool, typer.Option("--show", help="Print the last version of --type as it was deposited, instead of depositing.")
+    ] = False,
     as_json: Json = False,
 ) -> None:
-    """Deposit files, or a link, on a card, as one version of an artifact type its board declares."""
+    """Deposit files, or a link, on a card, as one version of an artifact type its board declares; or --show the last one as deposited."""
+    if show:
+        if file or url or title:
+            raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url ni --title")
+        if not type:
+            raise invalid("ARTIFACT", "--show : donnez --type")
+        output(wiring.debussy().cards.deposited(_needed(id), type), as_json, deposited_text)
+        return
     if not type or not (file or url):
         raise invalid("ARTIFACT", "give --type, and --file or --url")
     debussy = wiring.debussy()
     for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
+
+
+def question_text(q: Any, indent: str) -> str:
+    answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
+    return f"{indent}question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}"
+
+
+def deposited_text(d: Deposited) -> str:
+    """What a deposit holds, as it is read back: each file's text (a capture: its path; a link: its address), a header per file when
+    there are several."""
+    lines: list[str] = []
+    for f in d.files:
+        if len(d.files) > 1:
+            lines.append(f"== {f.name} ==")
+        lines.append((f.text or f.path or f.url).rstrip("\n"))
+    return "\n".join(lines)
 
 
 @app.command()

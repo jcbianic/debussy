@@ -303,6 +303,12 @@
 .cardtile__since { margin-left: auto; font-size: 11.5px; white-space: nowrap; opacity: .85; }
 .cardtile__late { padding: 1px 6px; border-radius: var(--sk-round); background: var(--sk-human-on); color: var(--sk-human); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .cardtile__stalled { padding: 0 6px; border: 1px solid currentColor; border-radius: var(--sk-round); color: var(--sk-warn); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+/* The keeper names an agent: longer than the tile's band lets it be, it takes a line of its own below the band's others and is cut there
+   (its title says all), never drawn past the tile, where it could not be clicked. */
+.cardtile__keeper { min-width: 0; max-width: 100%; overflow: hidden; background: none; cursor: pointer; text-overflow: ellipsis; }
+.cardtile__band:has(.cardtile__keeper) { flex-wrap: wrap; }
+.cardtile__band .cardtile__keeper { order: 1; }
+.cardtile__keeper:hover, .cardtile__keeper:focus-visible { background: color-mix(in sRGB, currentColor 12%, transparent); }
 .cardtile[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
 .cardtile[data-late] .cardtile__since { font-weight: 700; opacity: 1; }
 .cardtile:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__band { border-bottom-color: transparent; background: var(--sk-human); color: var(--sk-human-on); }

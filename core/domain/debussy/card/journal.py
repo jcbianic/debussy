@@ -14,6 +14,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
                                                    for a step, of a question answered, of a kind its type declares (naming the line
                                                    it answers: `to`)
+    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0070) and the measure it holds, read back
     commented(…) / reviews(lines, files, names) / review_message(…)   the line of a comment (on a capture, or on a line of the diff),
                                                    the comments made on the lines of each file of the diff, what a review tells
     chosen(line) / replied(line) / answered(line)  what such a line holds, typed
@@ -38,12 +39,27 @@ decision closes it, the next deposit opens the next one. An answer is to a quest
 
 from __future__ import annotations
 
+import json
 import mimetypes
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from statistics import median
 from typing import Literal, cast
 
-from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
+from debussy.artifact import (
+    AnswerView,
+    Artifact,
+    ArtifactType,
+    ArtifactView,
+    CommentView,
+    NodeState,
+    Version,
+    applicable,
+    dag_states,
+    proofs,
+    shelves,
+)
+from debussy.card import measure as ms
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
@@ -54,6 +70,11 @@ from debussy.card.views import (
     DecisionTaken,
     DiffComment,
     JournalLine,
+    MeasureFigure,
+    MeasureRow,
+    QualityHot,
+    QualityPoint,
+    QualityTrend,
     VersionView,
     Visit,
     WaitingLine,
@@ -204,6 +225,116 @@ def line_said(name: str, line: int, anchor: str, text: str) -> str:
     return f"{name} ligne {line} (« {anchor} ») : « {text} »"
 
 
+def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> Entry:
+    """The line of the card's measure (its kind: `measured`), its text what `measure.said` says. Its data keeps the figures, the commit, the
+    tree's state, the base and the files touched, which the card's views and its board's trend read back with `measurement`."""
+    data = {"commit": m.commit, "dirty": "1" if m.dirty else "", "base": m.base}
+    for k in ms.KINDS:
+        data |= {f"{k}_lines": str(m.lines[k]), f"{k}_added": str(m.added[k]), f"{k}_removed": str(m.removed[k])}
+    data["p95"] = json.dumps(m.p95, separators=(",", ":"))
+    data["top5"] = json.dumps(m.top5, separators=(",", ":"))
+    data["files"] = json.dumps([[t.path, t.kind, t.lines, t.added, t.removed] for t in m.files], separators=(",", ":"))
+    data |= {"report": json.dumps(m.report, separators=(",", ":"), sort_keys=True), "unreadable": "1" if m.unreadable else ""}
+    data |= {"deltas": json.dumps(m.deltas, separators=(",", ":"), sort_keys=True), "hot": json.dumps(m.hot, separators=(",", ":"))}
+    data["hot_share"] = str(m.hot_share)
+    return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
+
+
+def measurement(e: Entry) -> ms.Measure:
+    """The measure a `measured` line holds."""
+    x = e.data
+    return ms.Measure(
+        x["commit"],
+        x["dirty"] == "1",
+        x["base"],
+        tuple(ms.Touched(p, k, n, a, r) for p, k, n, a, r in json.loads(x["files"])),
+        {k: int(x[f"{k}_lines"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_added"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
+        json.loads(x["p95"]),
+        json.loads(x["top5"]),
+        json.loads(x.get("report", "{}")),  # a line written before the report has none
+        x.get("unreadable") == "1",
+        json.loads(x.get("deltas", "{}")),  # a line written before the reference has none
+        tuple((p, n, lines) for p, n, lines in json.loads(x.get("hot", "[]"))),
+        float(x.get("hot_share", "0")),
+    )
+
+
+def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
+    """The seven metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
+    measure does not give one, or when there is no measure. The lines are the core's own; coverage, complexity and debts are the repository's
+    report's, shown by the names `ms.REPORTED` gives each."""
+    rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
+    if m:
+        big = set(ms.grown(m))
+        ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
+        rows["lines"] = MeasureRow(
+            metric="lines",
+            card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
+            repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
+        )
+        rows["concentration"] = MeasureRow(
+            metric="concentration",
+            card=_figures({f"{k}_grown": sum(1 for t in m.files if t.path in big and t.kind == k) for k in ms.KINDS if k in m.p95}) or None,
+            repo=_figures({f"{k}_{w}": v[k] for k in ms.KINDS for w, v in (("p95", m.p95), ("top5", m.top5)) if k in v}) or None,
+            files=list(big),
+        )
+        spots = [p for p, _, _ in m.hot if any(t.path == p for t in m.files)]
+        rows["hotspots"] = MeasureRow(
+            metric="hotspots",
+            card=_figures({"touched": len(spots)}) if m.hot else None,
+            repo=_figures({"top5_share": m.hot_share}) if m.hot else None,
+            files=spots,
+        )
+        for metric, (card, repo) in ms.REPORTED.items():
+            rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
+        if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
+            rows["tests"].repo = [*(rows["tests"].repo or []), *times]
+        for metric, row in rows.items():  # then the delta of each figure shown against the reference, the card's own reading
+            if found := [f for f in row.repo or [] if f"{metric}.{f.name}" in m.deltas or f.name in m.deltas]:
+                row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
+    return list(rows.values())
+
+
+def quality(board: str, ended: Sequence[tuple[CardEntry, Entry]], durations: Sequence[float]) -> QualityTrend:
+    """A board's trend: a point per card that ended in success (with the line holding its final measure), the oldest end first, the five
+    hot spots of the last point, and the median of the durations given (seconds). The figures are the ones a card's page shows as the
+    repository's, so that the two never differ."""
+    points, hot, share = [], [], 0.0
+    for c, e in sorted(ended, key=lambda x: (x[0].state_at, x[0].id))[-ms.WINDOW :]:
+        m = measurement(e)
+        points.append(QualityPoint(card=c.id, at=c.state_at, commit=m.commit, values=_repo_values(m)))
+        hot, share = [QualityHot(path=p, cards=n, lines=n_lines) for p, n, n_lines in m.hot], m.hot_share
+    return QualityTrend(
+        board=board, points=points, hot=hot, hot_share=share, time_median_s=round(median(durations), 1) if durations else None
+    )
+
+
+def _repo_values(m: ms.Measure) -> dict[str, int | float]:
+    return {f"{r.metric}.{f.name}": f.value for r in measure_rows(m) for f in r.repo or []}
+
+
+def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[MeasureFigure] | None:
+    """The figures of a metric the report gives, in the order of the vocabulary; None when it gives none."""
+    found = {f: m.report[f"{metric}.{f}"] for f in figures if f"{metric}.{f}" in m.report}
+    return _figures(found) if found else None
+
+
+def _delta(m: ms.Measure, metric: str, figure: str) -> int | float:
+    return m.deltas[f"{metric}.{figure}"] if f"{metric}.{figure}" in m.deltas else m.deltas[figure]
+
+
+def _timed(m: ms.Measure) -> list[MeasureFigure]:
+    """The durations of the measure (`time.total`, then each step's), in seconds; none when the CLI gave none."""
+    found = sorted((n, v) for n, v in m.report.items() if n.startswith(ms.TIME))
+    return _figures(dict(sorted(found, key=lambda x: x[0] != f"{ms.TIME}total")))
+
+
+def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:
+    return [MeasureFigure(name=n, value=v) for n, v in named.items()]
+
+
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
     """The line of a comment on a line of the diff (its kind: `comment`): it reads `path:line : comment`, its comment alone in `comment`."""
     data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit}
@@ -306,6 +437,7 @@ class Notes:
 
     replies: Mapping[int, Mapping[str, AnswerView]]
     comments: Mapping[int, list[CommentView]]
+    states: Mapping[int, Mapping[str, NodeState]] = field(default_factory=dict)  # the boxes of the last dag of each type, by its place
 
 
 def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> Notes:
@@ -324,26 +456,55 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
                     actor_name=shown(e.actor, names),
                 )
             )
-    return Notes(_replies(found, held, names), comments)
+    return Notes(_replies(found, held, names), comments, _states(found, held, names))
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
     label = words.artifacts.get(a.deposit.type, a.deposit.type)
-    return ArtifactView.of(a, label, names, notes.replies.get(a.place, {}), notes.comments.get(a.place, []))
+    return ArtifactView.of(a, label, names, notes.replies.get(a.place, {}), notes.comments.get(a.place, []), notes.states.get(a.place))
 
 
 def _replies(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, dict[str, AnswerView]]:
     """The last answer to each question, by its questionnaire's place and its id."""
     out: dict[int, dict[str, AnswerView]] = {}
+    for place, question, answer in _answers(lines, held, names):
+        out.setdefault(place, {})[question] = answer
+    return out
+
+
+def _answers(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> list[tuple[int, str, AnswerView]]:
+    """Each answer, in the journal's order: the place of the deposit it is to, its question, and what it says."""
+    out: list[tuple[int, str, AnswerView]] = []
     for e in lines:
         if e.kind == "reply":
             r = replied(e)
-            asked = held[r.artifact].deposit.questions if r.artifact in held else ()
+            asked = held[r.artifact].deposit.every_question if r.artifact in held else ()
             q = next((x for x in asked if x.id == r.question), None)
             label = (q.option(r.option) if q else None) or r.option
-            out.setdefault(r.artifact, {})[r.question] = AnswerView(
-                option=r.option, label=label, note=r.note, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+            out.append(
+                (
+                    r.artifact,
+                    r.question,
+                    AnswerView(option=r.option, label=label, note=r.note, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)),
+                )
             )
+    return out
+
+
+def _states(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, Mapping[str, NodeState]]:
+    """The boxes of the last dag of each type, each in its state (`dag_states`), by the place of that dag. The answers to a type's
+    questions count from whichever version they were given on: the last one to each question stands."""
+    versions: dict[str, list[int]] = {}
+    for n, a in sorted(held.items()):
+        if a.deposit.nodes:
+            versions.setdefault(a.deposit.type, []).append(n)
+    if not versions:
+        return {}
+    given = _answers(lines, held, names)
+    out: dict[int, Mapping[str, NodeState]] = {}
+    for places in versions.values():
+        replies = {q: (p, a.option, a) for p, q, a in given if p in places}
+        out[places[-1]] = dag_states([(p, held[p].deposit.nodes) for p in places], replies)
     return out
 
 

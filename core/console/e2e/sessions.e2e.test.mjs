@@ -2247,6 +2247,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await need.waitFor();
   assert.match(await need.innerText(), /Redémarrage requis[\s\S]*extensions : probe, ghost → probe, ghost \(configuration modifiée\)/);
   // The restart asks its confirmation, and is followed; the page comes back with nothing to restart for
+  const seen = errors.length;
   await page.click("[data-test=instance-restart]");
   assert.equal(await page.locator("[data-test=transition]").count(), 0);   // nothing yet: a second click confirms
   await page.click("[data-test=instance-restart-confirm]");
@@ -2254,6 +2255,8 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor({ timeout: 90_000 });
   await need.waitFor({ state: "detached" });
   assert.match(await page.locator("[data-test=extension-probe-state]").innerText(), /chargée/);
+  // While they restarted, the page's reads were refused and the browser said so (when a poll fell in the gap: it is the test's, not the next one's).
+  errors.splice(seen).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
 test("the header's card opens the machine's measures, and leads to its page", async () => {
@@ -2335,13 +2338,10 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.waitForURL(/view=departments/);
   await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
-  await page.keyboard.press("a");   // a command per view, kept in the URL
-  await page.waitForURL(/view=tree/);
-  await page.locator("[data-test=org-preview]").waitFor();
-  await page.keyboard.press("c");
-  await page.waitForURL(/view=constellation/);
-  assert.equal(await page.locator("[data-test=org-star]").count(), 4);   // the core declares no agent: only the files and the agents played
-  await page.keyboard.press("l");
+  await page.goto(`${BASE}/organisation?view=tree`);   // the former view leads to the departments (ADR 0071, D4): drawn, the address left as it is
+  await page.locator("[data-test=org-department]").first().waitFor();
+  assert.match(page.url(), /view=tree$/);
+  await page.keyboard.press("l");   // a command per view, kept in the URL
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
@@ -3340,6 +3340,14 @@ test("a card whose orchestrator rested without a word is stalled after the board
   await veille.locator("[data-test=masters-told]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // told, the panel still open
   await page.keyboard.press("Escape");
   await veille.waitFor({ state: "detached" });
+  // the tile says who keeps it once told (kept_by), and leads to the task master's panel, on Cartes, the card lit
+  const keeper = tile.locator("[data-test=board-card-keeper]");
+  await keeper.waitFor({ timeout: 20_000 });
+  assert.match(await keeper.innerText(), /gardée par task-veille-1/i);   // the band sets its text in capitals: innerText reads what is drawn
+  await keeper.click();
+  await veille.locator("[data-lit]", { hasText: "Une carte qui se tait" }).waitFor();
+  await page.keyboard.press("Escape");
+  await veille.waitFor({ state: "detached" });
   const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
   assert.match(JSON.stringify(said), new RegExp(`La carte ${id} « Une carte qui se tait » est arrêtée depuis`));
   await page.goto(`${BASE}/observability/assignments`);
@@ -3352,12 +3360,25 @@ test("a card whose orchestrator rested without a word is stalled after the board
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
+test("the task master's post is suspended from its panel, struck on the band with its banner, and resumed by the CLI on the next poll", async () => {
+  await page.goto(`${BASE}/boards/veille`);
+  const chip = page.locator("[data-test=board-masters] [data-test=board-masters-task]");
+  await chip.click();
+  const veille = page.locator("[role=dialog]");
+  await veille.locator("[data-test=board-masters-switch]", { hasText: "Suspendre" }).click();
+  await chip.and(page.locator("[data-status=off]")).waitFor();
+  assert.match(await veille.locator("[data-test=board-masters-off]").innerText(), /Suspendu sur cette machine depuis \d\d:\d\d/);
+  assert.equal(debussy("board", "master", "on", "--id", "veille", "--post", "watch").status, 0);   // the next poll sees it back
+  await chip.and(page.locator(":not([data-status=off])")).waitFor({ timeout: 20_000 });
+  await veille.locator("[data-test=board-masters-switch]", { hasText: "Suspendre" }).waitFor();
+});
+
 test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
   // a card whose orchestrator delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the orchestrator in the line: it may delegate to it
-  writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-orchestrator"\ninstructions = "Tu écris."\n');
+  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer: the orchestrator may delegate to any agent declared
+  writeFileSync(join(instance, "agents", "writer.toml"), 'instructions = "Tu écris."\n');
   const brief = "Livre.\nASSIGN to=writer name=cout-sous brief=Fais la partie.";
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue", board: "livraison", brief }) })).json();
   let cost;   // the card's cost has the delegate in it once its run ended
@@ -3429,9 +3450,9 @@ test("the Director converses with an agent from its page: a message and its answ
 
 test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", async () => {
   // air.toml was written by the test above; instance-master's file says nothing about conversing: it does all the same
-  await page.goto(`${BASE}/organisation?view=tree`);
+  await page.goto(`${BASE}/organisation?view=departments`);
   await hydrated();
-  const row = (id) => page.locator("[data-test=org-tree-row]", { has: page.locator(`a[href='/organisation/${id}']`) });
+  const row = (id) => page.locator("[data-test=org-agent]", { has: page.locator(`a[href='/organisation/${id}']`) });
   await row("air").waitFor();
   const demo = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `card-23-${name}.png`) });   // for a demo, not a check
   await demo("organisation-arbre");
@@ -3441,7 +3462,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
     await hydrated();
     await demo(`organisation-${view}`);
   }
-  await page.goto(`${BASE}/organisation?view=tree`);
+  await page.goto(`${BASE}/organisation?view=departments`);
   await hydrated();
   await row("air").waitFor();
   assert.equal(await row("air").locator("a.agent-name").getAttribute("href"), "/organisation/air");   // the name keeps leading to the page
@@ -3449,7 +3470,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
   await panel.getByText("Conversation · AIR").waitFor();   // its title, once the agent is read
-  assert.match(page.url(), /\/organisation\?view=tree/);   // on the spot: no navigation
+  assert.match(page.url(), /\/organisation\?view=departments/);   // on the spot: no navigation
   await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis l'arbre").first().waitFor({ timeout: 20000 });
