@@ -7,15 +7,17 @@
 // page's (props in, nothing read, nothing navigated here): `lineTo`, where an owner leads (empty: nowhere, the name alone); `fileTo`, the
 // file a deposit holds. Whose lines it shows (`who`) is the caller's, read by the gateway; the page puts its own filters in the slot
 // `filters`; older lines are asked for (`older`) while `more`. Nothing here writes.
-import type { JournalEpisode, JournalLine, JournalWho } from "~/utils/journal";
+import type { JournalDigest, JournalEpisode, JournalLine, JournalWho } from "~/utils/journal";
 
-const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
-  owner: true, lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: "Rien n'est écrit.",
+const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
+  owner: true, digest: undefined, lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: "Rien n'est écrit.",
 });
 const who = defineModel<JournalWho>("who", { default: "all" });
 defineEmits<{ older: [] }>();
 const WHO: { id: JournalWho; label: string }[] = [{ id: "all", label: "Tout" }, { id: "director", label: "Le Directeur" }];
-const days = computed(() => journalDays(props.lines, props.now).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at) })) })));
+const waitsOf = computed(() => (props.digest ? journalWaits(props.digest) : new Map()));
+const maxHour = computed(() => Math.max(0, ...(props.digest?.days.flatMap((x) => x.hours) ?? [])));
+const days = computed(() => journalDays(props.lines, props.now).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
 const folded = computed(() => days.value.flatMap((d) => d.episodes).filter((x) => x.fold.summary));
 const opened = reactive(new Set<number>());   // the folds open, by their episode
 const repliesOpen = reactive(new Set<number>());   // the episodes whose replies are all shown
@@ -24,6 +26,8 @@ const toggle = (e: JournalEpisode) => { if (!opened.delete(e.id)) opened.add(e.i
 const toggleAll = () => { const close = allOpen.value; for (const x of folded.value) { if (close) opened.delete(x.e.id); else opened.add(x.e.id); } };
 /** What an owner is called, in words: a card by its number and title, anything else by its name. */
 const ownerText = (l: JournalLine) => (journalOwner(l).kind === "card" ? `n° ${journalOwner(l).ref} · ${l.owner_name}` : l.owner_name || journalOwner(l).ref);
+/** How long a wait lasted or has lasted: to now while it is open. */
+const waited = (w: { start: string; end: string; open: boolean }) => journalDuration(((w.open ? props.now : Date.parse(w.end)) - Date.parse(w.start)) / 1000);
 const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
 </script>
 
@@ -35,9 +39,12 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
       <UButton v-if="folded.length" size="sm" color="neutral" variant="ghost" :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" :label="allOpen ? 'Tout replier' : 'Tout déplier'" @click="toggleAll" />
     </div>
     <BaseEmpty v-if="!lines.length">{{ who === "director" ? "Le Directeur n'a rien écrit ici." : empty }}</BaseEmpty>
-    <section v-for="d in days" :key="d.day" class="journal__day" data-test="journal-day">
-      <h3>{{ d.label }}</h3>
-      <article v-for="{ e, fold, tone, icon, step, span } in d.episodes" :key="e.id" class="journal-episode" data-test="journal-episode" :data-tone="tone || undefined" :data-thin="fold.thin || undefined">
+    <section v-for="d in days" :key="d.day" class="journal__day" data-test="journal-day" :data-day="d.day">
+      <header class="journal__dayhead">
+        <h3>{{ d.label }}</h3>
+        <template v-if="d.stats"><BaseJournalHeat :hours="d.stats.hours" :max="maxHour" /><BaseJournalFacts :day="d.stats" /></template>
+      </header>
+      <article v-for="{ e, fold, tone, icon, step, span, waits } in d.episodes" :key="e.id" class="journal-episode" data-test="journal-episode" :data-tone="tone || undefined" :data-thin="fold.thin || undefined" :data-wait="waits.length ? (waits.some((w) => w.open) ? 'open' : 'past') : undefined">
         <time class="journal-episode__time num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}<small v-if="span >= 120_000">dès {{ journalLineHour(e.lines[0]!.at) }}</small></time>
         <span class="journal-episode__pastille" :data-tone="tone || undefined" :data-step="step ?? undefined" aria-hidden="true"><UIcon :name="icon" /></span>
         <div class="journal-episode__body">
@@ -54,10 +61,10 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
               </template>
             </template>
           </ol>
+          <p v-for="w in waits" :key="w.start" class="journal-wait" :data-open="w.open || undefined" data-test="journal-wait"><UIcon name="i-lucide-clock" />{{ w.open ? "vous attend depuis" : "vous a attendu" }} {{ waited(w) }}<template v-if="w.what.length"> · {{ w.what.join(", ") }}</template></p>
           <div v-if="fold.summary" class="journal-fold" data-test="journal-fold">
             <button type="button" class="journal-fold__toggle" :aria-expanded="opened.has(e.id)" @click="toggle(e)">
               <UIcon :name="opened.has(e.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" /><span class="journal-fold__summary"><template v-for="(part, i) in fold.parts" :key="part"><template v-if="i"> · </template><span class="journal-fold__part">{{ part }}</span></template></span>
-              <time class="num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}</time>
             </button>
             <div v-if="opened.has(e.id)" class="journal-fold__open">
               <ul v-if="fold.files.length" class="journal-fold__files">

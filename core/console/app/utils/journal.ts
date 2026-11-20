@@ -12,7 +12,7 @@ export type JournalWho = "all" | "director";
 /** What a journal is read for: `card:12`, `board:debussy` (its cards' lines and its own), or `*` (the instance). */
 export type JournalScope = string;
 /** Where a read goes on from the lines already held: those before a place (older), or after it (newer). */
-export type JournalCursor = { before?: number; after?: number };
+export type JournalCursor = { before?: number; after?: number; day?: string };
 
 /** A journal's read as the gateway takes it: its scope, whose lines, the cursor, and a state put forward (none: all). */
 export function journalQuery(scope: JournalScope, who: JournalWho, cursor: JournalCursor = {}, state = ""): Record<string, string | number> {
@@ -21,6 +21,7 @@ export function journalQuery(scope: JournalScope, who: JournalWho, cursor: Journ
   if (state) q.state = state;
   if (cursor.before) q.before = cursor.before;
   if (cursor.after) q.after = cursor.after;
+  if (cursor.day) q.day = cursor.day;
   return q;
 }
 
@@ -227,3 +228,61 @@ export function journalDays(lines: readonly JournalLine[], now: number): { day: 
   }
   return days;
 }
+
+/** What a scope did over some days, as the gateway gives it (`/api/journal/digest`, T3a). */
+export type JournalDigest = Schemas["Digest"];
+export type JournalDigestDay = Schemas["DigestDay"];
+export type JournalWait = Schemas["Wait"];
+/** An owner named for a link: its address (`card:42`) and its name. */
+export type JournalOwnerRef = { owner: string; name: string };
+
+/** One day of a digest as the Director's glance: the owners that moved, were judged (green or sent back), were delivered or closed that
+ *  day, the waits that began (their count and the longest, in seconds), and every wait still open (whatever the day). A day the digest
+ *  does not hold is an empty glance. */
+export function journalToday(digest: JournalDigest, day: string) {
+  const d = digest.days.find((x) => x.day === day);
+  const names = new Map(digest.owners.map((o) => [o.owner, o.owner_name]));
+  const ref = (owner: string): JournalOwnerRef => ({ owner, name: names.get(owner) ?? "" });
+  return {
+    day,
+    lines: d ? d.facts + d.traces : 0,
+    traces: d?.traces ?? 0,
+    moved: (d?.moved ?? []).map(ref),
+    green: (d?.green ?? []).map(ref),
+    notGreen: (d?.not_green ?? []).map(ref),
+    delivered: (d?.ended ?? []).filter((e) => e.end === "success").map((e) => ({ owner: e.owner, name: e.owner_name })),
+    closed: (d?.ended ?? []).filter((e) => e.end === "failure").map((e) => ({ owner: e.owner, name: e.owner_name })),
+    waits: d?.waits ?? 0,
+    longest: d?.longest ?? 0,
+    waiting: digest.waiting_now.map((w) => ({ owner: w.owner, name: w.owner_name, since: w.since, what: w.what })),
+  };
+}
+
+/** A duration in seconds, in words, the two largest units at most: « 40 min », « 2 h 10 », « 1 j 2 h ». */
+export function journalDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  if (m < 1) return "moins d'une minute";
+  const [j, h, mn] = [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60];
+  if (j) return h ? `${j} j ${h} h` : `${j} j`;
+  if (h) return mn ? `${h} h ${String(mn).padStart(2, "0")}` : `${h} h`;
+  return `${mn} min`;
+}
+
+/** How dark an hour's cell is: 0 for no line, else 1 to 4 against the busiest hour (the root keeps small hours visible). */
+export function journalIntensity(n: number, max: number): 0 | 1 | 2 | 3 | 4 {
+  if (n <= 0 || max <= 0) return 0;
+  return Math.min(4, Math.max(1, Math.ceil(4 * Math.sqrt(n / max)))) as 1 | 2 | 3 | 4;
+}
+
+/** The digest's waits by owner. */
+export function journalWaits(digest: JournalDigest): Map<string, JournalWait[]> {
+  return new Map(digest.owners.filter((o) => o.waits.length).map((o) => [o.owner, o.waits]));
+}
+
+/** The waits of an owner that began on one of an episode's lines (a wait starts at the line that opens it). */
+export function journalEpisodeWaits(e: JournalEpisode, waits: readonly JournalWait[] | undefined): JournalWait[] {
+  return (waits ?? []).filter((w) => e.lines.some((l) => l.at === w.start));
+}
+
+/** The UTC civil day of an instant in milliseconds, as the ledger writes days: `2026-11-09`. */
+export const journalUtcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
