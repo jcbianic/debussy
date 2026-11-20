@@ -669,6 +669,26 @@ def test_a_comment_whose_line_moved_with_the_branch_is_shown_outdated(reviewed):
     assert x.outdated
 
 
+def long_line(w, c, size):
+    (w.repo / "long.py").write_text("x" * size + "\n")
+    _git(w.repo, "add", "-A"), _git(w.repo, "commit", "-qm", "long")
+    w.cards.review(c, rc("long.py", 1), DIRECTOR)
+    [x] = next(f for f in w.cards.diff(c).files if f.path == "long.py").comments
+    return x
+
+
+def test_a_comment_on_a_line_of_500_characters_is_not_outdated_when_the_diff_is_read_again(reviewed):
+    w, c = reviewed
+    x = long_line(w, c, 500)
+    assert (x.anchor, x.outdated) == ("x" * 500, False)
+
+
+def test_a_comment_on_a_line_of_2500_characters_keeps_an_anchor_of_2000_and_is_not_outdated(reviewed):
+    w, c = reviewed
+    x = long_line(w, c, 2500)
+    assert (x.anchor, x.outdated) == ("x" * 2000, False)
+
+
 def test_a_review_is_refused_whole_for_a_file_or_a_line_outside_the_diff(reviewed):
     w, c = reviewed
     assert kinded(lambda: w.cards.review(c, [rc(), rc("zz.py")], DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")

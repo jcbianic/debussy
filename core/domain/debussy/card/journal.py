@@ -60,7 +60,7 @@ from debussy.artifact import (
 )
 from debussy.card import boxes
 from debussy.card import measure as ms
-from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
+from debussy.card.model import ANCHOR_MAX, CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
     ArtifactsOfType,
@@ -370,6 +370,11 @@ def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, sta
     return Entry(owner(card), at, actor, "comment", f"{spot.path}:{spot.line} : {text}", data={**data, "comment": text}, state=state)
 
 
+def anchor(texts: Iterable[str]) -> str:
+    """The anchor of a comment: the text of the line (or lines) it is made on, joined by newlines, kept to `ANCHOR_MAX`."""
+    return "\n".join(texts)[:ANCHOR_MAX]
+
+
 def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str]) -> dict[str, list[DiffComment]]:
     """The comments made on lines of the diff, by file, in the journal's order. One whose line is no longer in the diff (the branch
     moved) is `outdated`; one whose file is no longer in it is not shown here (it stays in the journal)."""
@@ -379,7 +384,7 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
             continue
         x, side = e.data, e.data["side"]
         here = locate(list(files), x["path"], "new" if side == "new" else "old", int(x["line"]))
-        outdated = here is None or here[1].text != x["anchor"]
+        outdated = here is None or anchor([here[1].text]) != x["anchor"]
         found[x["path"]].append(
             DiffComment(
                 line=int(x["line"]),

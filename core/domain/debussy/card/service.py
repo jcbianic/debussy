@@ -829,7 +829,7 @@ class Cards:
                 raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}")
             if (at := locate(files, x.path, x.side, x.line)) is None:
                 raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas de ligne {x.line} ({x.side}) dans le diff de la branche")
-            found.append((at, j.Spot(x.path, x.line, x.side, at[1].text[: d.TEXT_MAX], commit), text))
+            found.append((at, j.Spot(x.path, x.line, x.side, j.anchor([at[1].text]), commit), text))
         with self._lock, self._store.transaction():
             c = self._live(key)
             for _, spot, text in found:
