@@ -201,7 +201,7 @@ test("a line is a link and four neighbouring buttons, none inside another: the p
   assert.deepEqual(buttons.map((b) => b.getAttribute("data-test")), ["copy-id", "talk-button", "board-recruit-missions", "board-recruit-more"]);
   assert.equal(buttons.filter((b) => b.querySelector("button")).length, 0);
   assert.equal(row.querySelector("[data-test=board-recruit-page]")!.getAttribute("href"), "/organisation/farrenc");   // the face, with the name and the posts beside it
-  (buttons[0] as HTMLElement).click();
+  (buttons[1] as HTMLElement).click();   // « Converser »
   assert.deepEqual(emitted.open, [["farrenc"]]);
 });
 
