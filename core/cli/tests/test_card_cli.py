@@ -7,7 +7,8 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration
@@ -221,6 +222,19 @@ def test_a_card_stalled_says_so(world, cli):
         "waiting for orchestrator : déposer « La démo »   since 2026-11-08T10:00:00Z  stalled  0.00 $"
         in cli("card", "show", "--id", "1").output
     )
+
+
+def test_a_card_whose_job_waits_in_line_says_so(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    world.executor.stay = True
+    world.queue.set_ceilings(SetQueueCeilings(cap=1))
+    world.queue.submit(["sleep"], "/w", DIRECTOR)  # takes the one place
+    asked = world.queue.submit(["debussy", "test"], "/w", Caller("session", world.cards.get("1").orchestrator.id))
+    shown = cli("card", "show", "--id", "1").output
+    assert f"waiting for job : {asked.id} « debussy test », en file n° 1   since " in shown
 
 
 def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
