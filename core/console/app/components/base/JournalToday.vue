@@ -6,6 +6,7 @@
 import type { JournalDigest, JournalOwnerRef } from "~/utils/journal";
 
 const props = defineProps<{ digest: JournalDigest; day: string; now: number; ownerTo?: (owner: string) => string }>();
+const { zone } = useFormat();
 const t = computed(() => journalToday(props.digest, props.day));
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 /** What an owner is called in a chip: a card by its number, anything else by its name. */
@@ -17,7 +18,7 @@ const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.par
   <section class="journal-today" aria-label="Aujourd'hui" data-test="journal-today">
     <div class="journal-today__grid">
     <header>
-      <span class="journal-today__title">{{ journalDayLabel(day, now) }}</span>
+      <span class="journal-today__title">{{ dayLabel(day, now, zone) }}</span>
       <span>{{ t.lines }} {{ plural(t.lines, "ligne", "lignes") }}, dont {{ t.traces }} {{ t.traces > 1 ? "dépôts et points d'avancement" : "dépôt ou point d'avancement" }}</span>
     </header>
     <div data-test="journal-today-moved">

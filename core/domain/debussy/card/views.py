@@ -1110,3 +1110,37 @@ class CardCost(View):
     models: list[CostModel]
     families: list[CostFamily]
     phases: list[CostPhase]
+
+
+class WatchedCard(View):
+    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
+    try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
+    asked (`asks`: a question of his is open on it)."""
+
+    id: int
+    title: str
+    state: str
+    since: str = ""
+    told_at: str = ""
+    n: int = 0
+    tries: int
+    asks: bool = False
+
+
+class Keeper(View):
+    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
+    and that session's `status`."""
+
+    name: str
+    session: str = ""
+    status: str = ""
+    cards: list[WatchedCard] = []
+
+
+class BoardWatch(View):
+    """A board's watch (ADR 0046, D6): its task stewards and the cards each keeps, and `unsaid`, the cards stalled and not yet told (the
+    pause holds them back, or the next pass is due). Empty when the board declares no `[watch]`."""
+
+    board: str
+    keepers: list[Keeper] = []
+    unsaid: list[int] = []

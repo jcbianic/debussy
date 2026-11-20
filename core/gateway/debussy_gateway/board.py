@@ -26,6 +26,8 @@ GET    /boards/{id}/stewards         what watches it (card 56): its task steward
                                      without drawing, its assignments, the cards told and to tell, the next due; the ledger alone
 PUT    /boards/{id}/stewards/{post}  {on}  the steward's post (`watch`, or `stage:<state>`, encoded `stage%3A<state>`) switched on or off on
                                      this machine (the ledger's, never the file): what watches the board as it is; 404 STEWARD
+GET    /boards/{id}/watch           its task stewards and the cards each keeps: the try n of N, since when, whether the Director is asked, and
+                                     the cards stalled not told yet (ADR 0046, D6); empty with no `[watch]`
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
@@ -81,7 +83,7 @@ from debussy.board import (
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import CardView, Stewards, Routines, RoutineState
+from debussy.card import BoardWatch, CardView, Stewards, Routines, RoutineState
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload
@@ -178,6 +180,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/stewards/{post}", response_model=Stewards)
     def switch_steward(id: str, post: str, body: Switch) -> Stewards:
         return bricks().cards.switch_steward(id, post, body.on, DIRECTOR)
+
+    @r.get("/{id}/watch", response_model=BoardWatch)
+    def board_watch(id: str) -> BoardWatch:
+        return bricks().cards.watch(id)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

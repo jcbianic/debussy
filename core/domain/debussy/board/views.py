@@ -13,7 +13,7 @@ from debussy.agent import AssignmentView, SessionView
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
-from debussy.cycle import AWAITS, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
+from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import Former, View
@@ -190,15 +190,17 @@ class TestStepView(View):
 
 class WatchView(View):
     """The board's watch (ADR 0046): the post of its task stewards, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
-    card must have stood still, unexplained, to be told to one."""
+    card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
+    Director is asked."""
 
     steward: PostView
     pool: int
     stalled: int
+    tries: int
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled)
+        return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
 class IssueGroupView(View):
@@ -260,6 +262,7 @@ class Posting(View):
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task steward's: the cards it keeps at most
     stalled: int = 0  # a task steward's: the minutes a card must have stood still, unexplained, to be told to it
+    tries: int = WATCH_TRIES  # a task steward's: the times a card is told to it for one entry in a state; at the last, the Director is asked
 
 
 class RepositoryView(View):

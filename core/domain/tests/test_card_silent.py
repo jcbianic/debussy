@@ -64,7 +64,7 @@ def test_a_card_that_works_without_a_line_for_longer_than_silent_is_told_to_a_ta
     silent.cards.sweep()
     (said,) = told(silent)
     assert f"La carte {c} « Une carte » travaille sans un mot depuis " in said
-    assert said.endswith(f"Relis-la : `debussy card show --id {c}`.") and "arrêtée" not in said
+    assert said.endswith(f"Relis-la : `debussy card show --id {c}`. Essai 1/2.") and "arrêtée" not in said
 
 
 def test_a_card_silent_for_less_than_the_threshold_is_not_told(silent):

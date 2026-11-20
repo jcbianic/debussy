@@ -63,6 +63,10 @@ def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
         ('[watch]\nsteward = "gardien"\nstalled = "30m"\npool = 21\n', "watch.pool"),
         ('[watch]\nsteward = "gardien"\nstalled = "30m"\npool = "5"\n', "watch.pool"),
         ('[watch]\nsteward = "gardien"\nstalled = "30m"\npool = true\n', "watch.pool"),
+        ('[watch]\nsteward = "gardien"\nstalled = "30m"\ntries = 0\n', "watch.tries"),
+        ('[watch]\nsteward = "gardien"\nstalled = "30m"\ntries = 6\n', "watch.tries"),
+        ('[watch]\nsteward = "gardien"\nstalled = "30m"\ntries = "2"\n', "watch.tries"),
+        ('[watch]\nsteward = "gardien"\nstalled = "30m"\ntries = true\n', "watch.tries"),
         ('[watch]\nsteward = "gardien"\nstalled = "30m"\nafter = 1\n', "watch.after : clé inconnue"),
     ],
 )
@@ -138,3 +142,17 @@ def test_a_card_is_silent_silent_minutes_after_its_last_line_when_it_runs():
 def test_a_watch_without_silent_never_silences():
     w = c.Watch(c.Post(m.TASK_STEWARD, (("gardien", 1),)), stalled=30)
     assert w.silences_at("running", "2026-11-19T10:00:00Z") == ""
+
+
+def test_tries_default_to_two_and_are_read_from_one_to_five():
+    assert parse().watch.tries == 2
+    for n in (1, 5):
+        assert parse(WATCH + f"tries = {n}\n").watch.tries == n
+
+
+def test_a_boards_view_and_its_rules_carry_its_tries(world):
+    world.define("veille", BOARD + WATCH + "tries = 3\n")
+    assert world.boards.get("veille").board.watch.tries == 3
+    assert world.boards.rules("veille").cards.watch().tries == 3
+    world.define("autre", BOARD + WATCH)
+    assert world.boards.get("autre").board.watch.tries == 2
