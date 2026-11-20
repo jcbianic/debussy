@@ -6,9 +6,17 @@ import time
 
 import pytest
 
+from debussy.kernel.settings import Settings
+from debussy.kernel.work import CONTEXT, Work
 from debussy.session._supervise import supervise
 from debussy.session.runner import ClaudeLocal, Launch, Ref, read_stream
 from debussy.session.trace import Edit
+
+
+def a_work(tmp_path):
+    """The environment a run gets: that of a bare Debussy whose Data are in `tmp_path`."""
+    return Work.of(Settings(home=None, runtime=tmp_path / "data"))
+
 
 STREAM = [
     {"type": "system", "subtype": "init"},
@@ -32,7 +40,7 @@ def test_claude_local_runs_a_stub_claude_to_its_exit_code(tmp_path):
     stub = tmp_path / "claude"
     stub.write_text(f"#!{sys.executable}\nimport json,sys\nprint(sys.stdin.read() and json.dumps({STREAM[2]!r}))\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
-    runner = ClaudeLocal(tmp_path / "logs", claude=str(stub), claude_dir=tmp_path / "cd")
+    runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude=str(stub), claude_dir=tmp_path / "cd")
     ref = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd=str(tmp_path), model="sonnet"))
     for _ in range(100):
         ev = runner.observe(Ref(ref.run, ref.pid, "s-1"))
@@ -62,7 +70,7 @@ def test_the_transcript_is_looked_for_only_once_the_run_has_ended(tmp_path):
     proj = tmp_path / "claude" / "projects" / "p"
     proj.mkdir(parents=True)
     (proj / "s-9.jsonl").write_text("{}")
-    runner = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "claude")
+    runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "claude")
     assert runner.observe(Ref("live", os.getpid(), "s-9")).transcript is None  # this very process: alive
     assert runner.observe(Ref("gone", None, "s-9")).transcript == str(proj / "s-9.jsonl")
 
@@ -71,7 +79,7 @@ def test_a_transcript_the_ledger_knows_is_not_looked_for_again(tmp_path):
     proj = tmp_path / "claude" / "projects" / "p"
     proj.mkdir(parents=True)
     (proj / "s-9.jsonl").write_text("{}")
-    runner = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "claude")
+    runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "claude")
     assert runner.observe(Ref("gone", None, "s-9", "/kept/s-9.jsonl")).transcript == "/kept/s-9.jsonl"  # not the one a search finds
     assert runner.observe(Ref("live", os.getpid(), "s-9", "/kept/s-9.jsonl")).transcript is None  # alive: none yet
 
@@ -92,7 +100,7 @@ def _stub(tmp_path, body):
     stub = tmp_path / "claude"
     stub.write_text(f"#!{sys.executable}\n{body}\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
-    return ClaudeLocal(tmp_path / "logs", claude=str(stub), claude_dir=tmp_path / "cd")
+    return ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude=str(stub), claude_dir=tmp_path / "cd")
 
 
 def _wait(runner, ref):
@@ -129,6 +137,20 @@ def test_the_prompt_and_the_session_flags_reach_claude(tmp_path):
     assert "--resume s-1" in _wait(runner, again).summary.result
 
 
+def test_a_run_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path, monkeypatch):
+    """ADR 0075: a run inherits the environment of who launches it (the gateway's, the instance's context among it) less that context."""
+    for k in CONTEXT:
+        monkeypatch.setenv(k, "/the/instance")
+    monkeypatch.setenv("DEBUSSY_CLAUDE", "kept")
+    runner = _stub(tmp_path, "import os,json\nprint(json.dumps({'type':'result','result':json.dumps(dict(os.environ))}))")
+    ref = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd=str(tmp_path), model="opus"))
+    env = json.loads(_wait(runner, Ref("r-1", ref.pid, "s-1")).summary.result)
+    assert not set(CONTEXT) & env.keys()
+    assert (env["DEBUSSY_SESSION_ID"], env["DEBUSSY_RUN_ID"], env["DEBUSSY_CLAUDE"]) == ("s-1", "r-1", "kept")
+    assert env["PATH"].split(os.pathsep)[0] == str(tmp_path / "data" / "bin")
+    assert (tmp_path / "data" / "bin" / "debussy").is_file()
+
+
 def test_a_failing_claude_has_its_exit_code(tmp_path):
     runner = _stub(tmp_path, "import sys\nsys.exit(3)")
     ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))
@@ -136,7 +158,7 @@ def test_a_failing_claude_has_its_exit_code(tmp_path):
 
 
 def test_a_missing_claude_is_exit_127(tmp_path):
-    runner = ClaudeLocal(tmp_path / "logs", claude="/nonexistent/claude", claude_dir=tmp_path / "cd")
+    runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude="/nonexistent/claude", claude_dir=tmp_path / "cd")
     ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))
     assert _wait(runner, ref).exit_code == 127
 
@@ -176,14 +198,27 @@ def test_launch_error_when_the_supervisor_cannot_start(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "Popen", boom)
     with pytest.raises(LaunchError, match="no fork"):
-        ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "cd").launch(Launch(session="s", run="r", prompt="x", cwd="/", model="m"))
+        ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd").launch(
+            Launch(session="s", run="r", prompt="x", cwd="/", model="m")
+        )
+
+
+def test_launch_error_when_the_launcher_cannot_be_written(tmp_path):
+    from debussy.session.runner import LaunchError
+
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "bin").write_text("a file where the launcher's folder goes")
+    with pytest.raises(LaunchError):
+        ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd").launch(
+            Launch(session="s", run="r", prompt="x", cwd="/", model="m")
+        )
 
 
 def test_the_transcript_is_found_by_session_id(tmp_path):
     proj = tmp_path / "cd" / "projects" / "p"
     proj.mkdir(parents=True)
     (proj / "s-9.jsonl").write_text("{}")
-    runner = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "cd")
+    runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd")
     assert runner.observe(Ref("none", None, "s-9")).transcript == str(proj / "s-9.jsonl")
     assert runner.observe(Ref("none", None, "other")).transcript is None
 
@@ -208,7 +243,9 @@ def test_the_supervisor_of_a_missing_claude_writes_127_and_why(tmp_path):
 def test_a_run_started_by_an_earlier_process_is_read_by_its_pid(tmp_path):
     before = _stub(tmp_path, "import time\ntime.sleep(60)")
     ref = before.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))
-    after = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "cd")  # the gateway restarted: it knows the run by its pid only
+    after = ClaudeLocal(
+        tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd"
+    )  # the gateway restarted: it knows the run by its pid only
     assert after.observe(ref).alive
     after.kill(ref)
     for _ in range(50):

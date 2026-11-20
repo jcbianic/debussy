@@ -9,8 +9,9 @@ import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
-from debussy.board.model import DEFAULT_ICON, MASTER_POST
+from debussy.board.model import DEFAULT_ICON, STEWARD_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Watch
+from debussy.kernel.views import Former
 
 
 def state_lines(text: str) -> list[int]:
@@ -87,7 +88,7 @@ class Definition:
     cards: Cycle
     columns: tuple[Column, ...]
     description: str = ""
-    master: Post | None = MASTER_POST  # its Board Master's post (ADR 0042); None: `master = false`, it has none
+    steward: Post | None = STEWARD_POST  # its Board Steward's post (ADR 0042); None: `steward = false`, it has none
     repositories: tuple[Repository, ...] = ()  # none: the default one is the instance's Product, which the file does not name
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
@@ -95,11 +96,13 @@ class Definition:
     activity: Activity = field(default_factory=Activity)
     routines: tuple[Routine, ...] = ()
     presets: tuple[Preset, ...] = ()  # the named sets of settings of its pace the Director applies (ADR 0054)
-    watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
+    watch: Watch | None = None  # its task stewards' post, its pool and its threshold (ADR 0046); None: no task steward
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
     legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
-    decided_by: tuple[str, ...] = ()  # where a decision of its file still says `by`, the former form (ADR 0065, D6): to remove
+    former: tuple[
+        Former, ...
+    ] = ()  # where its file still says a former form, read for a version (ADR 0073): `orchestrator`, a decision's `by`
     recruits: tuple[str, ...] | None = (
         None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0076); None: the key is absent
     )
@@ -119,10 +122,10 @@ class Definition:
 
     def posts(self) -> list[tuple[str, Post]]:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
-        found = [("Board Master", self.master)] if self.master else []
-        found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
-        found += [(self.cards.post(t), t.orchestrator) for t in self.cards.types if t.orchestrator]
-        found += [("Task Master", self.watch.master)] if self.watch else []
+        found = [("Board Steward", self.steward)] if self.steward else []
+        found += [(stage_post(s.label), s.steward) for s in self.cards.states if s.steward]
+        found += [(self.cards.post(t), t.handler) for t in self.cards.types if t.handler]
+        found += [("Task Steward", self.watch.steward)] if self.watch else []
         return found
 
     def team(self) -> tuple[str, ...]:
@@ -138,8 +141,8 @@ def repositories_of(x: Definition, product: str) -> tuple[Repository, ...]:
 
 
 def stage_post(label: str) -> str:
-    """What a person reads of the Stage Master's post of a state, by its label (`Definition.posts`)."""
-    return f"Stage Master de l'état « {label} »"
+    """What a person reads of the Stage Steward's post of a state, by its label (`Definition.posts`)."""
+    return f"Stage Steward de l'état « {label} »"
 
 
 def changed(before: Definition | None, after: Definition) -> str:

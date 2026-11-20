@@ -1,6 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from conftest import card_branch
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
@@ -11,7 +12,7 @@ AUTO = """
 name = "Auto"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
@@ -47,7 +48,7 @@ def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world
     world.add_board("self", "todo", "draft")
     r = client.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
     assert r.status_code == 201 and (r.json()["id"], r.json()["state"]) == (1, "todo")
-    world.cards.set_state("1", "draft")  # its orchestrator moves it: no route for the Director (ADR 0065)
+    world.cards.set_state("1", "draft")  # its handler moves it: no route for the Director (ADR 0065)
     archived = client.post("/cards/1/archive", json={"reason": "en double"}).json()
     assert archived["id"] == 1 and archived["archived_at"]
     back = client.post("/cards/1/unarchive", json={"reason": "pas en double"}).json()
@@ -82,14 +83,14 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     d = client.get("/cards/1").json()
-    assert {"card", "journal", "sessions", "orchestrator", "awaited", "groups", "course", "activity", "moves"} <= set(d)
+    assert {"card", "journal", "sessions", "handler", "awaited", "groups", "course", "activity", "moves"} <= set(d)
     assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"]] == [1]
 
 
 def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     world.define("auto", AUTO)
     assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
-    world.paused = True  # the pass is held: the card's orchestrator is not started
+    world.paused = True  # the pass is held: the card's handler is not started
     client.post("/cards", json={"title": "T", "board": "auto"})
     waits = client.get("/cards/board/auto/waiting").json()["cards"]
     assert [(w["card"], w["title"], w["reason"], w["rank"]) for w in waits] == [(1, "T", "start", 0)] and waits[0]["since"]
@@ -140,22 +141,29 @@ def test_the_cards_of_every_board_are_counted_by_state(client, world):
     assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
 
 
-def test_the_orchestrator_the_journal_and_the_relaunch_are_told_as_the_director(client, world):
+def test_the_handler_the_journal_and_the_relaunch_are_told_as_the_director(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
+    assert client.post("/cards/1/handler", json={"text": "Merci."}).json()["name"] == "card-1"
     written = client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule."}).json()
     assert (written["entry"]["kind"], written["entry"]["actor"]) == ("answer", "director")
     assert client.post("/cards/1/relaunch").json()["name"] == "card-1"
     assert {m.sender for m in world.sessions.get("card-1").messages} == {"director"}
 
 
+def test_the_former_route_to_the_handler_is_gone_and_leaves_no_session_behind(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/1/orchestrator", json={"text": "Merci."}).status_code in (404, 405)  # no alias (ADR 0073)
+    assert client.post("/cards/1/handler", json={"text": "Merci."}).status_code == 200
+
+
 def test_a_line_that_waits_is_answered_by_naming_it_as_the_director(client, world):
     world.define("auto", AUTO.replace('label = "Réponse"\nby = "director"', 'label = "Réponse"\nby = "director"\nanswers = "question"'))
     client.post("/cards", json={"title": "T", "board": "auto"})
-    orchestrator = world.cards.get("1").orchestrator
-    assert orchestrator is not None
-    asked = world.cards.write("1", Write(kind="question", text="Une page ?"), Caller("session", orchestrator.id)).entry
+    handler = world.cards.get("1").handler
+    assert handler is not None
+    asked = world.cards.write("1", Write(kind="question", text="Une page ?"), Caller("session", handler.id)).entry
     d = client.get("/cards/1").json()
     [waiting] = d["waiting"]
     assert (waiting["id"], waiting["kind"], waiting["text"], waiting["by"]) == (asked.id, "question", "Une page ?", "director")
@@ -277,7 +285,7 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     assert client.post("/cards/7/archive").status_code == 404 and client.post("/cards/9/relaunch").status_code == 404
     assert client.post("/cards/1/answers", json={"artifact": 99, "question": "q", "option": "a"}).status_code == 404
     assert client.post("/cards", json={"title": ""}).status_code == 422
-    assert client.post("/cards/1/orchestrator", json={"text": " "}).json()["code"] == "TEXT"
+    assert client.post("/cards/1/handler", json={"text": " "}).json()["code"] == "TEXT"
     client.post("/cards/1/archive")
     refused = client.post("/cards/1/type", json={"to": "card"})
     assert refused.status_code == 409 and refused.json()["detail"]
@@ -451,6 +459,19 @@ def test_a_cards_cost_is_read_apart_and_splits_three_ways(client, world):
     assert client.get("/cards/9/cost").status_code == 404
 
 
+def test_a_cards_tree_is_its_handlers_family_with_its_delegations(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    key = world.assignments.owned("card:1").assignments[0].key
+    world.assignments.tell(AssignmentTell(name="relecture", text="Lis.", birth=Birth(role="reviewer", owner=key)))
+    t = client.get("/cards/1/tree").json()
+    assert [(s["name"], s["depth"]) for s in t["sessions"]] == [("card-1", 0), ("relecture", 1)]
+    assert t["sessions"][1]["link"] == 0 and t["links"][0]["session"] == t["sessions"][1]["id"]
+    world.add_board("plain", "todo")
+    client.post("/cards", json={"title": "U", "board": "plain"})
+    assert client.get("/cards/2/tree").status_code == 404 and client.get("/cards/9/tree").status_code == 404
+
+
 def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(client, world, tmp_path):
     world.define("auto", AUTO)
     born = client.post("/cards", json={"title": "T", "board": "auto", "ask": {"required": ["demo"], "optional": ["pr"]}})
@@ -592,7 +613,7 @@ DAG = """
 name = "Dag"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "plan"
 label = "Le DAG"
@@ -616,9 +637,9 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     client.post("/cards", json={"title": "T", "board": "dag"})
     f = tmp_path / "plan.toml"
     f.write_text(PLAN)
-    orchestrator = world.cards.get("1").orchestrator
-    assert orchestrator is not None
-    place = world.cards.deposit("1", "plan", f, Caller("session", orchestrator.id)).id
+    handler = world.cards.get("1").handler
+    assert handler is not None
+    place = world.cards.deposit("1", "plan", f, Caller("session", handler.id)).id
     answer = lambda *qs: client.post("/cards/1/answers", json=[{"artifact": place, "question": q, "option": "x"} for q in qs])  # noqa: E731
     assert answer("q3").status_code == 409  # `b` needs `a`
     assert answer("q1").status_code == 422  # `a` asks two questions
@@ -631,7 +652,7 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     assert plan["nodes"][1]["comments"][0]["text"] == "Et le cache ?"
 
 
-def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(client, world):
+def test_an_handler_is_relieved_as_the_director_and_refused_while_it_works(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused

@@ -27,7 +27,7 @@ class Birth(BaseModel):
     cwd: str = ""
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
-    relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
+    relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
     read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0076)
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
@@ -62,13 +62,15 @@ class AssignmentTell(BaseModel):
 class Delegation(BaseModel):
     """What a session of an assignment asks an agent declared, not already in its chain of owners (ADR 0071, D2): `to`, that agent's id; `brief`, what the
     delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
-    brick names it); `title`, what its sessions are for."""
+    brick names it); `title`, what its sessions are for; `cwd`, the folder its sessions work in, absolute (none: the caller's
+    assignment's; ADR 0075 D4)."""
 
     to: str
     text: str = ""
     brief: str = ""
     name: str = ""
     title: str = ""
+    cwd: str = ""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -342,7 +344,7 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
-    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5); `requests`: the opaque ref of what holds
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
     the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
@@ -565,7 +567,7 @@ class AgentDetail(View):
     places: dict[
         str, str
     ] = {}  # what the owners of the conversations held elsewhere than the instance are called, by owner (an unknown one is left out)
-    discussions: list[AssignmentView] = []  # the Director's threads with the instance's master about it, newest first
+    discussions: list[AssignmentView] = []  # the Director's threads with the instance's steward about it, newest first
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
 

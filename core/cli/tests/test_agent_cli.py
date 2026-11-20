@@ -113,11 +113,10 @@ def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
     (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
-        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
-        '[[states]]\nid = "todo"\n',
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[5] == "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
+    assert out[5] == "post Handler des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
@@ -136,7 +135,7 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
-        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n'
         '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
     )
     world.chance = lambda ids, weights: "satie"
@@ -144,7 +143,7 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     world.cards.create(NewCard(title="Une autre", board="dev"))
     world.cards.set_state(str(first), "done")  # by the Director: an intervention
     out = agent(world, monkeypatch, "compare", "--name", "satie", noun="agent").output.splitlines()
-    assert out[0] == "Orchestrateur des cartes « Travail »  on Dév (board:dev)"
+    assert out[0] == "Handler des cartes « Travail »  on Dév (board:dev)"
     assert out[1].startswith("  satie as Satie  weight 3  75 %  2 assignment(s), 1 finished (success 1)  mean $0.00  ")
     assert out[1].endswith("  1 intervention(s)")
     assert out[2].startswith("    v1  2 assignment(s), 1 finished (success 1)")
@@ -342,10 +341,10 @@ def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps
     assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0
 
 
-# ---- the Director talks about an agent with the instance's master (card 34)
+# ---- the Director talks about an agent with the instance's steward (card 34)
 
 
-def test_tell_opens_a_thread_with_the_master_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
+def test_tell_opens_a_thread_with_the_steward_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
     learnt(world)
     monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
     monkeypatch.setattr(

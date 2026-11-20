@@ -136,7 +136,7 @@ source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.ses
     "debussy.agent.learning", "debussy.agent.skills", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
-    "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings",
+    "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings", "debussy.kernel.work",
     "debussy.card.store", "debussy.card.service", "debussy.card.pass_", "debussy.kernel.media",
     "debussy.board.store", "debussy.board.files", "debussy.board.service",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
@@ -159,7 +159,7 @@ source_modules = ["debussy.board.prompts", "debussy.agent.identity", "debussy.ag
     "debussy.instance.attention", "debussy.instance.extensions", "debussy.instance.rename", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.views", "debussy.cycle.rules"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
-    "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings",
+    "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings", "debussy.kernel.work",
     "debussy.card.store", "debussy.card.service", "debussy.card.pass_", "debussy.kernel.media",
     "debussy.board.store", "debussy.board.files", "debussy.board.service",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",

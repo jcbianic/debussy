@@ -1,12 +1,14 @@
 """`debussy test` through typer: the steps of the caller's board (`[[test]]`, ADR 0052), else Debussy's own, run in the repository's tree; a
 light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest."""
 
+import os
 import subprocess
 
 import pytest
 
 from debussy.card import NewCard
 from debussy.journal import Journal
+from debussy.kernel.work import CONTEXT
 from debussy.session import Start, Tell
 from debussy_cli import checkout, stack, wiring
 
@@ -39,11 +41,12 @@ class Terminal:
     """The stack's `run` for light steps: what ran, in order, with its folder; `fail` names the step that exits 1."""
 
     def __init__(self, fail=""):
-        self.ran, self.fail = [], fail
+        self.ran, self.envs, self.fail = [], [], fail
 
     def run(self, steps, logged=True):
         for st in steps:
             self.ran.append((st.name, st.argv, st.cwd))
+            self.envs.append(None if st.inherit else st.env)
             if st.name == self.fail:
                 raise stack.StartError(f"{st.name} failed (exit 1)")
 
@@ -72,9 +75,9 @@ def terminal(world, repo, monkeypatch, tmp_path):
 
 @pytest.fixture
 def alpha(world):
-    """A board `alpha` that declares its steps, and its master's session, which a `debussy test` of the board's cards comes from."""
+    """A board `alpha` that declares its steps, and its steward's session, which a `debussy test` of the board's cards comes from."""
     world.define("alpha", BOARD)
-    return world.sessions.tell(Tell(name="master", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
+    return world.sessions.tell(Tell(name="steward", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
 
 
 def debussy_checkout(root):
@@ -143,6 +146,15 @@ def test_a_heavy_step_that_is_cancelled_is_a_failure_that_says_so(world, cli, te
 def test_under_a_job_every_step_runs_in_line_and_none_is_queued(world, cli, terminal, alpha):
     r = cli("test", env={"DEBUSSY_SESSION_ID": alpha, "DEBUSSY_JOB_ID": "9"})
     assert r.exit_code == 0 and [n for n, *_ in terminal.ran] == ["lint", "pytest", "e2e"] and world.queue.list() == []
+
+
+def test_a_step_run_here_carries_no_context_of_the_instance_and_finds_its_launcher_first(world, cli, terminal, alpha):
+    """ADR 0075: `debussy test` reached through the launcher has the instance's context; the steps it runs here do not."""
+    r = cli("test", env={"DEBUSSY_SESSION_ID": alpha, "DEBUSSY_JOB_ID": "9", **dict.fromkeys(CONTEXT, "/the/instance")})
+    assert r.exit_code == 0 and len(terminal.envs) == 3
+    for env in terminal.envs:
+        assert env is not None and not set(CONTEXT) & env.keys() and env["DEBUSSY_SESSION_ID"] == alpha
+        assert env["PATH"].split(os.pathsep)[0] == str(world.debussy.settings.runtime / "bin")
 
 
 def test_the_director_names_the_board_and_a_directors_test_goes_through_the_queue_too(world, cli, terminal, alpha):
@@ -225,7 +237,7 @@ name = "Travail"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -245,10 +257,10 @@ heavy = true
 
 @pytest.fixture
 def work(world):
-    """A card on a board that declares test steps, and the environment of its orchestrator's session."""
+    """A card on a board that declares test steps, and the environment of its handler's session."""
     world.define("work", WORK)
     world.cards.create(NewCard(title="Une", board="work"))
-    return {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    return {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
 
 
 def measures(world):
@@ -284,7 +296,7 @@ def test_a_step_that_fails_leaves_the_card_unmeasured(world, cli, terminal, work
 def test_the_director_and_a_session_of_no_card_measure_nothing_and_the_tests_still_pass(world, cli, terminal, alpha, work, repo):
     committed(repo)
     assert cli("test", "--board", "work").exit_code == 0  # the Director's
-    assert cli("test", env={"DEBUSSY_SESSION_ID": alpha}).exit_code == 0  # a board master's: no card
+    assert cli("test", env={"DEBUSSY_SESSION_ID": alpha}).exit_code == 0  # a board steward's: no card
     assert measures(world) == []
 
 
