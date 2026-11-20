@@ -488,7 +488,9 @@ class Assignments:
         with self._lock:
             proposed = self._store.proposals(id)
         mine_ = [a for a in held if a.entry.owner.kind == "director" and d.is_talk(a.entry.name, id)]
-        elsewhere = [a for a in held if a.entry.owner.kind not in ("director", "assignment") and d.is_talk(a.entry.name, f"{a.entry.owner.ref}-{id}")]
+        elsewhere = [
+            a for a in held if a.entry.owner.kind not in ("director", "assignment") and d.is_talk(a.entry.name, f"{a.entry.owner.ref}-{id}")
+        ]
         shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in (*mine_, *elsewhere)}
         talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
         every = [shown[a.entry.id] for a in held if a.entry.id in shown]  # the page lists them all, newest first, each at its owner
