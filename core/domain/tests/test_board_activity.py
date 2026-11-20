@@ -100,10 +100,26 @@ def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
         (Works(handled=True, handler_status="lost"), "failed"),
         (Works(), "manual"),  # its type gives it none
         (Works(active=1), "running"),  # a session it was given by hand
+        (Works(handled=True, handler_status="idle", handed=True), "handed"),  # its stage steward has it in hand
+        (Works(handled=True, handed=True), "handed"),  # not started, but told to its stage steward
+        (Works(handed=True), "handed"),  # no handler for its type
+        (Works(handled=True, handler_status="running", active=1, handed=True), "running"),  # its handler's run comes first
+        (Works(handled=True, handler_status="idle", active=1, handed=True), "running"),
+        (Works(handled=True, handler_status="held", handed=True), "queued"),
+        (Works(handled=True, turn=2, handed=True), "queued"),
+        (Works(handled=True, handler_status="failed", handed=True), "failed"),
     ],
 )
 def test_a_card_is_doing_what_its_sessions_and_its_handler_say(rules, works, word):
     assert doing(rules, CALM, works).word == word
+
+
+def test_a_card_in_the_hand_of_its_stage_steward_waits_for_the_stage_and_yields_to_what_the_director_does(rules):
+    held = replace(RESTING, handed=True)
+    assert doing(rules, CALM, held).waits_for == "stage"
+    assert doing(rules, AWAITING, held).word == "awaits"
+    assert doing(rules, CALM, replace(held, paused="2026-11-19T09:00:00Z")).word == "paused"
+    assert doing(rules, Facts(state="shipped", type="idea", deposits={"framing": 5}), held).word == "done"
 
 
 def test_a_card_awaits_a_verdict_he_takes_and_asks_an_answer_for_a_line_he_may_answer(rules):

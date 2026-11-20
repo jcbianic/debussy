@@ -494,10 +494,8 @@ class CardActivity(View):
     since: str = ""
     late: bool = False
     stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046)
-    kept_by: str = (
-        ""  # the task steward its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
-    )
-    waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
+    kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to (card 56); empty: none
+    waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
     handler: str = ""
     handler_name: str = ""
