@@ -252,7 +252,6 @@ def recruit_text(r: Recruit) -> str:
     return f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}{f': {what}' if what else ''}"
 
 
-
 def former_text(f: Former) -> str:
     """A former form a file still says (ADR 0073), a line each: where it is, and what it says now."""
     return f"to migrate: {f.text}"
