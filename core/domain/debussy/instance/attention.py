@@ -226,7 +226,7 @@ def attention(
         )
         out.append(Attention(kind="no_session", tone="info", text="L'instance n'a pas encore de session", detail=detail, act="start"))
     if unfilled:
-        who = " · ".join(f"{u.agent} ({', '.join(u.posts)}) : debussy instance agents pull --id {u.agent}" for u in unfilled)
+        who = " · ".join(f"{u.agent} ({', '.join(u.posts)}) : debussy instance agents pull --template {u.agent}" for u in unfilled)
         out.append(
             Attention(
                 kind="unfilled",

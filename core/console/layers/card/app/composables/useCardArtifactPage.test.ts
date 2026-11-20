@@ -48,8 +48,8 @@ test("a link has no text to read, and the trail ends on the card with the tab", 
   await settle();
   assert.deepEqual(result.texts.value, {});
   assert.equal(gateway.calls.filter((c) => c.path.includes("/artifacts/")).length, 0);
-  assert.deepEqual(result.crumbs.value?.slice(-2), [{ label: "La PR", to: "/boards/self/cards/1?vue=pr" }, { label: "version 1" }]);
-  assert.equal(result.back.value, "/boards/self/cards/1?vue=pr");
+  assert.deepEqual(result.crumbs.value?.slice(-2), [{ label: "La PR", to: "/cards/1?vue=pr" }, { label: "version 1" }]);
+  assert.equal(result.back.value, "/cards/1?vue=pr");
   await unmount();
 });
 

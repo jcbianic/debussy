@@ -73,7 +73,7 @@ def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
 
 def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
     assert agent(world, monkeypatch, "list", noun="agent").output.strip() == "no agent declared"
-    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
     (world.folder.parent / "agents" / "lead.toml").write_text('model = "opus"\n[persona]\nname = "Ravel"\n')
@@ -373,6 +373,21 @@ def test_tell_is_refused_inside_a_session(world, cli, monkeypatch, tmp_path):
     monkeypatch.setenv("DEBUSSY_SESSION_ID", lead)
     r = run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "x"])
     assert r.exit_code == 3 and "seul le Directeur" in r.output
+
+
+def test_create_prints_the_emitted_id_and_the_agent_is_listed_by_its_name(world, monkeypatch):
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)  # run from a session, it would declare one the world does not know
+    r = agent(world, monkeypatch, "create", "--name", "Farrenc", noun="agent")
+    assert r.exit_code == 0
+    id = r.output.split()[1]
+    assert len(id) == 6 and r.output.strip() == f"created {id} « Farrenc »"
+    assert (
+        json.loads(agent(world, monkeypatch, "create", "--name", "Farrenc", "--json", noun="agent").output)["id"] != id
+    )  # a second one coexists
+    listed = agent(world, monkeypatch, "list", noun="agent").output
+    assert listed.count("as Farrenc") == 2 and id in listed
+    assert agent(world, monkeypatch, "create", "--name", " ", noun="agent").exit_code == 2
+    assert agent(world, monkeypatch, "create", "--id", "farrenc", "--name", "F", noun="agent").exit_code != 0  # no id is typed
 
 
 def test_session_tell_by_name_launches_a_run_of_an_assignment_that_expects_the_tools_of_its_agent(world, monkeypatch):

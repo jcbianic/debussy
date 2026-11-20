@@ -179,3 +179,22 @@ def test_a_stage_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next
     assert "La PR de promotion est ouverte." in prompt and f"carte {b}" in prompt
     lines = [x.text for x in tempo.boards.get("tempo").journal if x.kind == "handover"]
     assert lines == ["stage-tempo-staging : La PR de promotion est ouverte."]
+
+
+def test_a_stage_steward_keeps_its_thread_and_its_relief_is_found_by_it_whatever_its_assignment_is_called(tempo):
+    a, b = new(tempo), new(tempo)
+    tempo.cards.set_state(str(a), "staging")
+    (first,) = promoter(tempo)
+    assert first.thread == "stage:staging"
+    run = tempo.sessions.get(first.current.id).runs[-1].id
+    tempo.agent.usage(run, used=150_000, window=200_000)
+    tempo.agent.finish(run, result="Fait.")
+    tempo.sessions.sweep()
+    tempo.cards.set_state(str(b), "staging")  # held for its relief
+    tempo.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE role = 'promoter'")
+    tempo.debussy.sweep()
+    found = tempo.assignments.list(owner="board:tempo", archived=None).assignments
+    assert [(x.name, x.thread, x.archived) for x in found if x.role == "promoter"] == [
+        ("renamed", "stage:staging", False),
+        ("renamed", "stage:staging", True),
+    ]

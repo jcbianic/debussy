@@ -87,6 +87,7 @@ class CardView(View):
     title: str
     brief: str = ""
     board: str = ""
+    board_name: str = ""  # its board's name, what a person reads (empty on no board; its id when the board does not read)
     state: str = ""
     state_at: str = ""  # when it entered its state (empty: it has none)
     created_at: str
@@ -101,13 +102,14 @@ class CardView(View):
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
     @classmethod
-    def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
-        """`names`: the names of the sessions among its parties (`Sessions.names`)."""
+    def of(cls, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None) -> CardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id."""
         return cls(
             id=c.id,
             title=c.title,
             brief=c.brief,
             board=c.board,
+            board_name=(boards or {}).get(c.board) or c.board,
             state=c.state,
             state_at=c.state_at,
             created_at=c.created_at,

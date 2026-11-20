@@ -29,9 +29,9 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 
 # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
-# ADR 0064; Cycle, ADR 0065)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle"}
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle"]
+# ADR 0064; Cycle, ADR 0065; Ids, ADR 0076)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -84,10 +84,11 @@ ADAPTERS = {
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
-    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon"},  # icon: by pathlib
+    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey"},  # icon, rekey: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
+    "ids": {"service", "store"},
     "git": {"github", "branch", "repository", "pin", "tree", "_process"},
     "cycle": set(),  # pure, all of it
 }
@@ -339,6 +340,7 @@ FOR_TESTS = {
 }
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
+FOR_TESTS["ids"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
@@ -439,13 +441,21 @@ INTERFACE = {
     # found, which the bricks above share (card 34); + fiche: what the instance's steward is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
-    "agent": (49, 27),
+    # ADR 0076, H6: - is_conversation_of: a thread is found by what it was born with, not by its name
+    # ADR 0076 (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
+    # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
+    # ADR 0076 (card 58, PR 4b): + create, NewAgent, AgentCreated: an agent is born by its name and the system emits its id, as a board is
+    # (`debussy agent create --name`; `pull` emits one too, through `templates`, which is no new name)
+    # ADR 0076 (card 58, PR 6b): + agent_names: the name of each agent by id (its persona's, else its id), which Board and Card ask for to show
+    # the agents of a post beside their ids; the file is read, and the CLI and the console read the name from the view
+    # ADR 0076 (card 58, PR 5b): + rekey: the agents' files under the ids the ledger's migration drew; a verb of that one migration, to remove once every instance has passed it
+    "agent": (51, 31),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         65,
-        40,
-    ),  # + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+        41,
+    ),  # - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         73,
         58,
@@ -458,8 +468,8 @@ INTERFACE = {
     "account": (12, 10),
     "instance": (
         13,
-        17,
-    ),  # + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        18,
+    ),  # + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (
         12,
         10,
@@ -468,6 +478,10 @@ INTERFACE = {
         25,
         8,
     ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
+    "ids": (
+        5,
+        5,
+    ),  # + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
     "journal": (
         16,
         8,
@@ -528,7 +542,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
-    "instance": {"attention", "icon", "rename", "scaffold", "shortcuts", "upkeep"},
+    "instance": {"attention", "icon", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
@@ -815,6 +829,54 @@ def test_the_clock_guard_bites():
         "a.py:2: a stamp read or written outside kernel/clock.py",
         "b.py:1: a stamp read or written outside kernel/clock.py",
     ]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE CORE READS NO NAME IT MADE (card 58). An id is issued and opaque; a name is composed (`steward-<board>.2`, `stage-<id>-<state>`)
+# for an address and is never read back: what a name was made of is recorded where it is born (an assignment's `thread`, a post
+# board's `for`). The guard reads the domain's AST and refuses a split or a prefix test called on a `.name`, and a `.name` compared
+# with a composed name (an f-string). No list of exceptions: a legitimate use that trips it is rewritten, or the pattern tightened.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+NAME_SPLITTERS = {"startswith", "endswith", "removeprefix", "removesuffix", "split", "rsplit", "partition", "rpartition"}
+
+
+def _is_a_name(node: ast.AST) -> bool:
+    return isinstance(node, ast.Attribute) and node.attr == "name"
+
+
+def names_read_in(source: str) -> list[int]:
+    """The lines of a Python `source` that split or prefix-test a `.name`, or compare one with an f-string."""
+    found = []
+    for n in ast.walk(ast.parse(source)):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in NAME_SPLITTERS and _is_a_name(n.func.value):
+            found.append(n.lineno)
+        elif isinstance(n, ast.Compare):
+            sides = (n.left, *n.comparators)
+            if any(_is_a_name(x) for x in sides) and any(isinstance(x, ast.JoinedStr) for x in sides):
+                found.append(n.lineno)
+    return sorted(found)
+
+
+def test_the_core_reads_no_name_it_made():
+    read = {
+        str(p.relative_to(CORE)): lines
+        for root in (DOMAIN, CLI, GATEWAY)
+        for p in root.rglob("*.py")
+        if (lines := names_read_in(p.read_text(encoding="utf-8")))
+    }
+    assert not read, "the core reads a name back (card 58: record what a name is made of where it is born, and read that): " + str(read)
+
+
+def test_the_name_guard_bites():
+    source = (
+        'ok = a.name.startswith(f"steward-{b}")\n'  # 1
+        'at = a.name.rsplit("-", 1)[1]\n'  # 2
+        'same = a.name == f"talk-{x}"\n'  # 3
+        'also = f"stage-{x}" != a.name\n'  # 4
+        'fine = a.name == name and a.name in names and f"{a.name}.2"\n'
+        'path = "x".startswith("y") and p.stem.split("-")\n'
+    )
+    assert names_read_in(source) == [1, 2, 3, 4]
 
 
 def adr_numbers(names: list[str]) -> list[str]:
@@ -1202,6 +1264,9 @@ COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|card|run|inst
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
+    "board/service.py": {
+        "debussy board create"
+    },  # why a file at the form of an id is left aside, read by the Director in `board list` (ADR 0076)
     "agent/service.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
     "agent/fiche.py": {"debussy agent show"},  # the fiche ends on the pointer to the rest of the agent
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
@@ -1303,6 +1368,7 @@ READ_FOR_A_VERSION: dict[str, str] = {
     "core/domain/debussy/card/store.py": "SCHEMA_V20: `card-orchestrator` becomes `card-handler`",
     "core/domain/debussy/schema.py": "the line of SCHEMA_V20 in MIGRATIONS",
     # the tests that feed the former forms to the code that reads them
+    "core/domain/tests/test_board_rekey.py": "a file that still says the former keys is translated all the same",
     "core/domain/tests/test_board_model.py": "the former key, both keys at once, the board-wide key, the former forms of a board",
     "core/domain/tests/test_card_handler_role.py": "seeds a ledger with the former role and migrates it",
     "core/domain/tests/test_instance.py": "the former function of `[priority]`",
@@ -1345,11 +1411,14 @@ READ_MASTER_FOR_A_VERSION: dict[str, str] = {
     "core/domain/debussy/instance/upkeep.py": "tells the former key `instance.master` from the new one when it reads the steward's post",
     "core/console/layers/board/app/components/board/Definition.vue": "tells the Director that the former key is read for one more version",
     # the migration and the stored id
+    "core/domain/debussy/instance/rekey.py": "translates the ids a `debussy.toml` cites at the former key `[instance] master` too",
     "core/domain/debussy/board/store.py": "SCHEMA_V15 renames the roles and the names the core composed: the old ones are its subject",
     "core/domain/debussy/board/poste.py": "STORED: the id of a post's board keeps the word it was born with",
     # the tests that feed the former forms to the code that reads them
     "core/domain/tests/test_steward_names_migration.py": "seeds a ledger with the former roles and names and migrates it",
     "core/domain/tests/test_agents.py": "a former ledger of the Session tests, whose agent is named `master`: the schema of its time",
+    "core/domain/tests/test_board_rekey.py": "a file that still says the former keys is translated all the same",
+    "core/domain/tests/test_instance_rekey.py": "a `debussy.toml` that still says the former key is translated all the same",
     "core/domain/tests/test_board_model.py": "the former keys, both at once, their messages, the former forms of a board",
     "core/domain/tests/test_instance.py": "the former key and the former words of `[priority]`",
     "core/domain/tests/test_upkeep.py": "the post of the steward read from the former key",

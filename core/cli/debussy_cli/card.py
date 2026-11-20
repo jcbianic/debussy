@@ -141,7 +141,7 @@ from debussy.card import (
 )
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
 
 app = typer.Typer(
     help=(
@@ -176,7 +176,9 @@ def asked(ask: list[str] | None, to: str) -> Ask | None:
 
 
 def line(c: CardView) -> str:
-    return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}" + ("  archived" if c.archived_at else "")
+    return f"{c.id:>4}  {c.state or '-':<14} {named(c.board, c.board_name) if c.board else '-':<12} {c.title}" + (
+        "  archived" if c.archived_at else ""
+    )
 
 
 def split_lines(s: CardSplit, card: int) -> list[str]:
@@ -292,7 +294,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         kind = f"  type {c.type}" if c.type else ""
         lines = [
             f"{c.id}  « {c.title} »",
-            f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
+            f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
             *activity_lines(d.activity),
         ]
         if c.issue:

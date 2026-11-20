@@ -299,7 +299,7 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli
     assert cli("card", "create", "--title", "T", "--board", "auto", "--type", "bug").exit_code == 2
     cli("card", "create", "--title", "Une idée", "--board", "auto")
     shown = cli("card", "show", "--id", "1").output
-    assert "board auto  type fix  state review" in shown and "its journal takes" not in shown
+    assert "board auto « Auto »  type fix  state review" in shown and "its journal takes" not in shown
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("2").handler.id}
     r = cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"written {base + 4} question"
