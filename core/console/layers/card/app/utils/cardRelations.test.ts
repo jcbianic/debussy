@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues } from "./cardRelations.ts";
 
 const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
 
@@ -348,7 +348,7 @@ test("the frieze: a tick per entry at its place on the card's time, stacked when
   assert.deepEqual(z.ticks.map((t) => t.row), [0, 0, 0]);
   const close = cardFrieze({ ...r, parties: r.parties.map((p) => (p.key === "assignment:3" ? { ...p, first_at: T(6) } : p)) } as never, ms(59));
   assert.deepEqual(close.ticks.map((t) => t.row), [0, 1, 0], "10:05 and 10:06 touch: the second sits above");
-  assert.equal(close.ticks[1]!.hue, roleHue("reviewer"));
+  assert.equal(close.ticks[1]!.hue, cardHues(r).get("reviewer"), "the colour the card gives the role, not the one its word hashes to");
 });
 
 test("the glide closes on its target and says when it is done; a newcomer starts from what it is given", () => {
