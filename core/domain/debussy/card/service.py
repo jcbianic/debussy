@@ -1525,9 +1525,7 @@ class Cards:
         except DomainError:
             return 0
 
-    def _unfinished(
-        self, board: str, cycles: Cycles
-    ) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str]]:
+    def _unfinished(self, board: str, cycles: Cycles) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str]]:
         """The live cards of the board (not at an end), each with its activity, and when each last said where it is: read for them alone,
         whatever the page of the board shows."""
         ends = [s.id for s in cycles.cards.states if s.end]
