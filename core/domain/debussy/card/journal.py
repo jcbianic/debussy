@@ -204,6 +204,7 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     for k in ms.KINDS:
         data |= {f"{k}_lines": str(m.lines[k]), f"{k}_added": str(m.added[k]), f"{k}_removed": str(m.removed[k])}
     data["files"] = json.dumps([[t.path, t.kind, t.lines, t.added, t.removed] for t in m.files], separators=(",", ":"))
+    data |= {"report": json.dumps(m.report, separators=(",", ":"), sort_keys=True), "unreadable": "1" if m.unreadable else ""}
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
 
@@ -218,12 +219,15 @@ def measurement(e: Entry) -> ms.Measure:
         {k: int(x[f"{k}_lines"]) for k in ms.KINDS},
         {k: int(x[f"{k}_added"]) for k in ms.KINDS},
         {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
+        json.loads(x.get("report", "{}")),  # a line written before the report has none
+        x.get("unreadable") == "1",
     )
 
 
 def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
     """The seven metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
-    measure does not give one, or when there is no measure. Only the first metric is filled for now."""
+    measure does not give one, or when there is no measure. The lines are the core's own; coverage, complexity and debts are the repository's
+    report's, shown by the names `ms.REPORTED` gives each."""
     rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
     if m:
         ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
@@ -232,7 +236,15 @@ def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
             card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
             repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
         )
+        for metric, (card, repo) in ms.REPORTED.items():
+            rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
     return list(rows.values())
+
+
+def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[MeasureFigure] | None:
+    """The figures of a metric the report gives, in the order of the vocabulary; None when it gives none."""
+    found = {f: m.report[f"{metric}.{f}"] for f in figures if f"{metric}.{f}" in m.report}
+    return _figures(found) if found else None
 
 
 def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:

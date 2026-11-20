@@ -160,3 +160,74 @@ def test_a_card_that_does_not_exist_is_not_found(two, repo):
     with pytest.raises(DomainError) as e:
         two.cards.measure("9", repo)
     assert e.value.kind == Kind.NOT_FOUND
+
+
+# ---- the report of named numbers (ADR 0070): the repository's step writes it, Card keeps it without reading any tool's format
+
+REPORT = (
+    '{"coverage.total": 98.4, "coverage.lines": 98.8, "coverage.branches": 96.4, "coverage.patch_covered": 9, "coverage.patch_total": 10,'
+)
+REPORT += ' "complexity.python": 22, "complexity.console": 15, "debts.lists": 92, "debts.escapes": 30, "made.up": 7}'
+
+
+def rows_of(w, card=1):
+    return {r.metric: r for r in w.cards.get(str(card)).measure}
+
+
+def named(figures):
+    return {f.name: f.value for f in figures}
+
+
+def test_a_report_gives_the_coverage_the_complexity_and_the_debts_of_the_measure(two, repo):
+    line = two.cards.measure("1", repo, report=REPORT)
+    rows = rows_of(two)
+    assert named(rows["coverage"].repo) == {"total": 98.4, "lines": 98.8, "branches": 96.4}
+    assert named(rows["coverage"].card) == {"patch_covered": 9, "patch_total": 10}
+    assert named(rows["complexity"].repo) == {"python": 22, "console": 15}
+    assert named(rows["debts"].repo) == {"lists": 92, "escapes": 30}
+    assert rows["complexity"].card is None and rows["debts"].card is None  # their delta waits for a reference
+    assert "rapport" not in line.text
+
+
+def test_a_name_the_core_does_not_know_is_kept_in_the_line_and_shown_nowhere(two, repo):
+    two.cards.measure("1", repo, report=REPORT)
+    assert j.measurement(lines_of(two, 1)[0]).report["made.up"] == 7
+    shown = {f.name for r in rows_of(two).values() for f in [*(r.card or []), *(r.repo or [])]}
+    assert "made.up" not in shown and not any("made" in n for n in shown)
+
+
+def test_a_metric_the_report_omits_is_absent_never_zero(two, repo):
+    two.cards.measure("1", repo, report='{"complexity.python": 0}')
+    rows = rows_of(two)
+    assert named(rows["complexity"].repo) == {"python": 0}  # a measured zero is a measure
+    assert rows["coverage"].card is None and rows["coverage"].repo is None and rows["debts"].repo is None
+
+
+def test_a_value_that_is_no_finite_number_is_ignored(two, repo):
+    bad = '{"coverage.total": NaN, "coverage.lines": Infinity, "debts.lists": true, "debts.escapes": "30", "complexity.python": null, "complexity.console": 4}'
+    line = two.cards.measure("1", repo, report=bad)
+    rows = rows_of(two)
+    assert named(rows["complexity"].repo) == {"console": 4}
+    assert rows["coverage"].repo is None and rows["debts"].repo is None and "illisible" not in line.text
+
+
+@pytest.mark.parametrize("text", ["not json", "[1, 2]", '"x"', "", "{"])
+def test_a_report_that_cannot_be_read_is_noted_and_leaves_the_metrics_absent(two, repo, text):
+    line = two.cards.measure("1", repo, report=text)
+    rows = rows_of(two)
+    assert line.text.endswith("rapport illisible") and j.measurement(lines_of(two, 1)[0]).unreadable
+    assert all(rows[m].card is None and rows[m].repo is None for m in ("coverage", "complexity", "debts"))
+    assert rows["lines"].repo is not None  # what the core measures itself is still there
+
+
+def test_the_same_tree_and_the_same_report_give_the_same_figures(two, repo):
+    two.cards.measure("1", repo, report=REPORT)
+    two.cards.measure("1", repo, report=REPORT)
+    first, second = lines_of(two, 1)
+    assert first.data == second.data and first.text == second.text
+
+
+def test_a_measure_taken_without_a_report_keeps_none(two, repo):
+    two.cards.measure("1", repo)
+    m = j.measurement(lines_of(two, 1)[0])
+    assert m.report == {} and not m.unreadable
