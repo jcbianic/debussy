@@ -204,7 +204,7 @@ session that delegated is woken to go on. French: *sous-session*.
 _Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
 
 **Link**:
-What a sub-session and its owner said to each other: every message from one to the other, both ways, in order and word for word,
+What a sub-session, or a session drawn under another by a brick above, and the session it hangs from said to each other: every message from one to the other, both ways, in order and word for word,
 with the results of the sub-session's runs. French: *lien*.
 _Avoid_: Edge (a drawing word), channel
 
@@ -414,7 +414,8 @@ An assignment whose owner is another assignment: a subject the Director opens un
 for. A session of an assignment delegates to any agent declared that is not already in its chain of owners, itself included
 (`debussy agent delegate`, ADR 0071); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
 the Agent brick's pass tells its owner's current session, which goes on; an owner with no session (the Instance Master) is told
-nothing. French: *délégation*.
+nothing. On its card's page, a delegation's sessions are drawn in the card's tree, under the current session of the assignment that owns it
+(`Cards.tree`). French: *délégation*.
 _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
 
 **Relief**:
