@@ -149,7 +149,7 @@ SCHEMA_V14 = """
 
 # What the pass told about a card, once per entry, in one table whatever it told (ADR 0065, tranche 3): `kind` says what (`line`: it waits
 # in line at a state; `stage`: its entry told to the state's stage master; `wake`: told to whom its state wakes; `watch`: the stop told to
-# a task master), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
+# a task master; `children`: the parent card told its sub-cards have all ended, ADR 0069), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
 # a state that names a stage master and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are
 # copied (a stage row stands for a wake too: it could have been either, and neither is told again for an entry already told), and those
 # tables are left as they are, no longer read; a later migration drops them.
@@ -245,9 +245,22 @@ class CardStore:
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
+    def sub_states(self, parents: Iterable[int]) -> dict[int, list[tuple[int, str]]]:
+        """Of each of `parents`, its sub-cards not archived, in order, each with its state (a parent with none is left out)."""
+        sql = "SELECT parent, id, state FROM cards WHERE archived_at IS NULL AND parent IN (SELECT value FROM json_each(?)) ORDER BY id"
+        found: dict[int, list[tuple[int, str]]] = {}
+        for r in self._db.execute(sql, (json.dumps(list(parents)),)):
+            found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2])))
+        return found
+
     def sub_cards(self, parent: int) -> list[int]:
         """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
         return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent=? ORDER BY id", (parent,))]
+
+    def sub_cards_of(self, board: str) -> list[CardEntry]:
+        """The cards of the board not archived that are sub-cards, in order."""
+        sql = "SELECT * FROM cards WHERE board=? AND parent<>0 AND archived_at IS NULL ORDER BY id"
+        return [_card(r) for r in self._db.execute(sql, (board,))]
 
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))

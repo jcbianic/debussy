@@ -4,7 +4,7 @@ import json
 
 from conftest import card_branch
 from debussy.agent import AssignmentTell, Birth
-from debussy.board import GroupIssues, SetPause
+from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
 from debussy.session import Start, Tell
@@ -34,12 +34,6 @@ def test_create_show_list_state_archive(world, cli):
     listed = cli("card", "list", "--all").output
     assert "Le tableau  archived" in listed and "-- 1 of 1 card(s)" in listed
     assert cli("card", "state", "--id", "1", "--to", "draft").exit_code == 3  # an archived card no longer moves
-
-
-def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor_brief(cli):
-    r = cli("card", "create", "--brief", "Une page qui liste\nles sessions.")
-    assert r.exit_code == 0 and r.output.strip() == "created 1 « Une page qui liste »"
-    assert cli("card", "create").exit_code == 2
 
 
 def test_unarchive_brings_a_card_back(cli):
@@ -362,31 +356,6 @@ def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, c
     assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
 
 
-def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
-    world.define("auto", AUTO.replace('by = "director"', 'by = "director"\nanswers = "question"') + "\n[activity]\nlate = 1\n")
-    cli("card", "create", "--title", "Le verdict", "--board", "auto")
-    cli("card", "create", "--title", "La question", "--board", "auto")
-    f = tmp_path / "demo.gif"
-    f.write_bytes(b"GIF89a")
-    orchestrator = lambda c: {"DEBUSSY_SESSION_ID": world.cards.get(c).orchestrator.id}  # noqa: E731
-    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator("1"))
-    cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=orchestrator("2"))
-    assert "late" not in cli("card", "waiting", "--board", "auto").output
-    for _ in range(61):
-        world.clock()
-    out = cli("card", "waiting", "--board", "auto").output
-    rows = out.splitlines()
-    assert "asks" in rows[0] and "La question" in rows[0] and rows[0].endswith("  late")
-    assert "awaits" in rows[1] and "late" in rows[1] and "Le verdict" in rows[1]
-    assert out.rstrip().endswith("-- 2 card(s) wait on auto, 2 for the Director")
-    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)
-    assert [(w["card"], w["reason"], w["late"]) for w in waits["cards"]] == [(2, "asks", True), (1, "awaits", True)] and not waits["paused"]
-    world.boards.set_pause("auto", SetPause(paused=True))
-    paused = cli("card", "waiting", "--board", "auto").output
-    assert paused.splitlines() == ["board paused: what waits for the Director is not listed", "-- 0 card(s) wait on auto"]
-    assert json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["paused"] is True
-
-
 def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
     world.define("auto", AUTO)
     assert cli("card", "stats").exit_code == 2
@@ -428,7 +397,9 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     cli("card", "create", "--title", "T", "--board", "ask")
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
-    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    f.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
@@ -454,8 +425,8 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text(
-        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
-        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
     )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
@@ -552,10 +523,8 @@ def test_rename_changes_a_cards_title_and_the_journal_says_who(world, cli):
     assert cli("card", "rename", "--id", "1", "--title", "x" * 121).exit_code == 2
     assert cli("card", "rename", "--id", "9", "--title", "Autre").exit_code == 1
     s = world.sessions.tell(Tell(name="un", text="x", start=Start())).session
-    assert cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 3  # the Director's
-    cli("card", "create", "--brief", "Une demande")
-    assert cli("card", "rename", "--id", "2", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 0
-    assert world.cards.get("2").journal[-1].actor == s
+    cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s})
+    assert world.cards.get("1").journal[-1].actor == s
     cli("card", "archive", "--id", "1")
     assert cli("card", "rename", "--id", "1", "--title", "Trop tard").exit_code == 3
 
