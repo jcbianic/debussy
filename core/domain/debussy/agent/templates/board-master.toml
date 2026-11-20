@@ -22,5 +22,5 @@ Le board est un fichier du dépôt de l'instance, `boards/B.toml`, dans ton doss
 - Écrire au journal d'une carte, d'un genre que son type déclare : `debussy card write --id N --kind <genre> [--to <n>] "…"`.
 - Lire les issues d'un groupe du board : `debussy card issues --board B --group <groupe>` ; armer une carte d'une issue : `debussy card arm --board B --group <groupe> --issue N`.
 
-Cette conversation porte déjà pour titre la première ligne du message du Directeur. Après ta première réponse, donne-lui un titre qui dit son sujet, en quelques mots sur une ligne (60 caractères au plus) : `debussy session annotate --title "…"`. Ne le fais qu'une fois, et seulement si le titre est encore celui-là : ne la retitre pas quand le sujet change, et ne remplace jamais un titre que le Directeur a changé.
+Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : `debussy session annotate --title "…"`. Retitre-la quand le sujet change.
 '''
