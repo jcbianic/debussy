@@ -14,6 +14,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
                                                    for a step, of a question answered, of a kind its type declares (naming the line
                                                    it answers: `to`)
+    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0070) and the measure it holds, read back
     commented(…) / reviews(lines, files, names) / review_message(…)   the line of a comment (on a capture, or on a line of the diff),
                                                    the comments made on the lines of each file of the diff, what a review tells
     chosen(line) / replied(line) / answered(line)  what such a line holds, typed
@@ -38,12 +39,14 @@ decision closes it, the next deposit opens the next one. An answer is to a quest
 
 from __future__ import annotations
 
+import json
 import mimetypes
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, cast
 
 from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
+from debussy.card import measure as ms
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
     ArtifactGroup,
@@ -54,6 +57,8 @@ from debussy.card.views import (
     DecisionTaken,
     DiffComment,
     JournalLine,
+    MeasureFigure,
+    MeasureRow,
     VersionView,
     Visit,
     WaitingLine,
@@ -202,6 +207,60 @@ def source_lines(text: str) -> list[str]:
 def line_said(name: str, line: int, anchor: str, text: str) -> str:
     """What the orchestrator is told of a comment on a line of a file."""
     return f"{name} ligne {line} (« {anchor} ») : « {text} »"
+
+
+def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> Entry:
+    """The line of the card's measure (its kind: `measured`), its text what `measure.said` says. Its data keeps the figures, the commit, the
+    tree's state, the base and the files touched, which the card's views and its board's trend read back with `measurement`."""
+    data = {"commit": m.commit, "dirty": "1" if m.dirty else "", "base": m.base}
+    for k in ms.KINDS:
+        data |= {f"{k}_lines": str(m.lines[k]), f"{k}_added": str(m.added[k]), f"{k}_removed": str(m.removed[k])}
+    data["files"] = json.dumps([[t.path, t.kind, t.lines, t.added, t.removed] for t in m.files], separators=(",", ":"))
+    data |= {"report": json.dumps(m.report, separators=(",", ":"), sort_keys=True), "unreadable": "1" if m.unreadable else ""}
+    return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
+
+
+def measurement(e: Entry) -> ms.Measure:
+    """The measure a `measured` line holds."""
+    x = e.data
+    return ms.Measure(
+        x["commit"],
+        x["dirty"] == "1",
+        x["base"],
+        tuple(ms.Touched(p, k, n, a, r) for p, k, n, a, r in json.loads(x["files"])),
+        {k: int(x[f"{k}_lines"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_added"]) for k in ms.KINDS},
+        {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
+        json.loads(x.get("report", "{}")),  # a line written before the report has none
+        x.get("unreadable") == "1",
+    )
+
+
+def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
+    """The seven metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
+    measure does not give one, or when there is no measure. The lines are the core's own; coverage, complexity and debts are the repository's
+    report's, shown by the names `ms.REPORTED` gives each."""
+    rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
+    if m:
+        ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
+        rows["lines"] = MeasureRow(
+            metric="lines",
+            card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
+            repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
+        )
+        for metric, (card, repo) in ms.REPORTED.items():
+            rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
+    return list(rows.values())
+
+
+def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[MeasureFigure] | None:
+    """The figures of a metric the report gives, in the order of the vocabulary; None when it gives none."""
+    found = {f: m.report[f"{metric}.{f}"] for f in figures if f"{metric}.{f}" in m.report}
+    return _figures(found) if found else None
+
+
+def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:
+    return [MeasureFigure(name=n, value=v) for n, v in named.items()]
 
 
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
