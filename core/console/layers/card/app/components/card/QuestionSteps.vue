@@ -135,7 +135,7 @@ function send() {
           :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })"
         />
       </div>
-      <p v-if="shown.recommend && shown.why" class="card-question__why">Conseillée : {{ shown.why }}</p>
+      <p v-if="shown.recommend && shown.why" class="card-question__why"><b>Conseillée :</b> {{ shown.why }}</p>
       <UTextarea
         :model-value="draftOf(shown.id).note" class="field-wide" :rows="draftOf(shown.id).other ? 3 : 1"
         :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'orchestrateur (facultative)'" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
