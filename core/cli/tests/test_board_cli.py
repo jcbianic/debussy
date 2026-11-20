@@ -654,6 +654,17 @@ def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(worl
     assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
 
 
+def test_the_help_of_the_instance_steward_says_steward_never_master(cli):
+    shown = [
+        cli("agent", "--help").output,
+        cli("agent", "tell", "--help").output,
+        cli("instance", "--help").output,
+        cli("instance", "reload", "--help").output,
+    ]
+    assert all(h.strip() and "master" not in h.lower() for h in shown)
+    assert "instance's steward" in shown[1]
+
+
 def test_the_help_of_board_and_card_says_steward_never_master(cli):
     shown = [cli("board", "--help").output, cli("card", "--help").output, cli("board", "tell", "--help").output]
     assert all(h.strip() and "master" not in h.lower() for h in shown)

@@ -45,8 +45,8 @@ test("its department sits with its persona and leads to the departments; without
 });
 
 test("a post that holds requests leads to them", async () => {
-  const post: AgentPost = { agent: "lead", on_duty: false, scope: "flux:1", scope_name: "Flux", post: "Maître", function: "master", weight: 1, share: 100, requests: "poste-master-flux" };
-  const { find, findAll } = await mount(Rail, { agent: agent({}), face: null, posts: [post, { ...post, post: "Task Master", requests: "" }] });
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "flux:1", scope_name: "Flux", post: "Steward", function: "steward", weight: 1, share: 100, requests: "poste-master-flux" };
+  const { find, findAll } = await mount(Rail, { agent: agent({}), face: null, posts: [post, { ...post, post: "Task Steward", requests: "" }] });
   assert.deepEqual(findAll("[data-test=agent-post-requests]").map((a) => a.getAttribute("href")!.endsWith("/poste-master-flux")), [true]);
-  assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Maître, Flux/);
+  assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Steward, Flux/);
 });

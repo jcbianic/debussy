@@ -25,7 +25,7 @@ PUT    /boards/{id}/pause           {paused, state?}  the board paused or resume
 GET    /boards/{id}/stewards         what watches it (card 56): its task stewards and stage stewards (the archivist among them), each with its post read
                                      without drawing, its assignments, the cards told and to tell, the next due; the ledger alone
 PUT    /boards/{id}/stewards/{post}  {on}  the steward's post (`watch`, or `stage:<state>`, encoded `stage%3A<state>`) switched on or off on
-                                     this machine (the ledger's, never the file): what watches the board as it is; 404 MASTER
+                                     this machine (the ledger's, never the file): what watches the board as it is; 404 STEWARD
 GET    /boards/{id}/watch           its task stewards and the cards each keeps: the try n of N, since when, whether the Director is asked, and
                                      the cards stalled not told yet (ADR 0046, D6); empty with no `[watch]`
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the

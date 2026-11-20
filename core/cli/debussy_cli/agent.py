@@ -26,8 +26,8 @@
         the Director says something to any agent declared, in one of its conversations (by default the newest not archived), which
         acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`
     debussy agent tell --id ID [--conversation N] [--new] [--json] TEXT…
-        the Director says something to the instance's master ABOUT an agent (not to the agent: that is `talk`), in one of the threads
-        `agent-<id>`, `agent-<id>.2`… (by default the newest not archived); a new thread is told the agent's fiche. The master edits
+        the Director says something to the instance's steward ABOUT an agent (not to the agent: that is `talk`), in one of the threads
+        `agent-<id>`, `agent-<id>.2`… (by default the newest not archived); a new thread is told the agent's fiche. The steward edits
         nothing: an evolution decided there is asked of the instance, in a request, not edited there. Prints `<outcome> <name> run <n>`
     debussy agent propose --file PATH|- --why TEXT [--json]
         inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
@@ -373,8 +373,8 @@ def tell(
     new: Annotated[bool, typer.Option("--new", help="Begin another thread about the agent.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Say something to the instance's master about an agent (to change it; `talk` speaks to the agent itself), in one of its threads
-    (by default the newest not archived; the first message opens it, told the agent's fiche). The master edits nothing: what you decide
+    """Say something to the instance's steward about an agent (to change it; `talk` speaks to the agent itself), in one of its threads
+    (by default the newest not archived; the first message opens it, told the agent's fiche). The steward edits nothing: what you decide
     is asked of the instance, in a request, not edited there. The Director's act: refused inside a session."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --id <id>")
