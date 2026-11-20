@@ -1,7 +1,7 @@
 // The documents an agent keeps (`owns`, ADR 0068) in the console, without Vue or Nuxt: the gateway's shapes, how the paths are grouped
 // and how a mode, a path and an edit are said.
 import type { Schemas } from "~/utils/gateway.gen";
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import { dayOf, FRENCH, hour, type Tongue } from "../../../../app/utils/format.ts";
 
 export type DocumentList = Schemas["DocumentList"];
 export type DocumentRead = Schemas["DocumentRead"];
@@ -34,8 +34,8 @@ export const documentSize = (bytes: number, { t }: Tongue = FRENCH): string =>
   bytes < 1024 ? t("agent.doc.bytes", { n: bytes }) : t("agent.doc.kilobytes", { n: (bytes / 1024).toFixed(1).replace(/\.0$/, "") });
 
 /** The Director's last edit of a document, in a line; empty when there is none. */
-export const lastEdit = (edits: readonly { at: string }[], { t }: Tongue = FRENCH): string =>
-  edits[0] ? t("agent.doc.edited", { day: edits[0].at.slice(0, 10), time: edits[0].at.slice(11, 16) }) : "";
+export const lastEdit = (edits: readonly { at: string }[], zone: string, { t }: Tongue = FRENCH): string =>
+  edits[0] ? t("agent.doc.edited", { day: dayOf(edits[0].at, zone), time: hour(edits[0].at, zone) }) : "";
 
 /** What the question zone is for: the document open, or the agent in general. */
 export const askLabel = (doc: Pick<DocumentRead, "name"> | null, { t }: Tongue = FRENCH): string => (doc ? t("agent.doc.askAbout", { name: doc.name }) : t("agent.doc.askAgent"));

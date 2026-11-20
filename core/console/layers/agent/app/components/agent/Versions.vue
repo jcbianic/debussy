@@ -11,6 +11,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
   { id: "cost", label: t("agent.col.cost"), class: "num" },
 ]);
 const rowAttrs = () => ({ "data-test": "agent-version" });
+const { shortTime } = useFormat();
 </script>
 
 <template>

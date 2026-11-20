@@ -8,6 +8,7 @@ import type { AgentProposal } from "../../utils/assignments";
 defineProps<{ proposals: AgentProposal[]; busy?: boolean; error?: string }>();
 const tongue = useTongue();
 defineEmits<{ decide: [proposal: number, accept: boolean] }>();
+const { shortTime } = useFormat();
 </script>
 
 <template>

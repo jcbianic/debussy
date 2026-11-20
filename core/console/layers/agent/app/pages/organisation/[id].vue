@@ -5,7 +5,7 @@
 // delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
 // file now, and the learnings themselves), its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
-// it. « Converser » opens the Director's conversations with it in a panel (ADR 0050); « Discuter » opens, for any agent, his discussions about it with the instance's master. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
+// it. « Converser » opens the Director's conversations with it in a panel (ADR 0050); « Discuter » opens, for any agent, his discussions about it with the instance's steward. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 definePageMeta({ crumbs: [{ label: tk("agent.organisation"), to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
@@ -22,7 +22,7 @@ const { ready, data, error, refresh } = useAgent(id);
 const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
 const decision = useAgentDecision(id, refresh);
 const talk = useAgentConversation(data, refresh);
-const discuss = useAgentConversation(data, refresh, "master");
+const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const source = ref("");
 const plug = async (s: string) => { if (await skills.plug(s)) source.value = ""; };

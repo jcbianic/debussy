@@ -7,7 +7,7 @@ import type { MessageKey } from "./i18n.ts";
  * icon (the instance's icon), the icon coming back when it does not load; `tint`: a colour of the palette, the icon drawn on a
  * tile of it (a board's look); `tag`: a word on the entry (« dev »), `badge`: a count (`badgeLabel`: what a screen reader hears of it, `badgeTone`: warn when it asks for the Director); `pipeline`: its cards by state, drawn as a bar;
  * `paused`: it is held (a board paused), drawn dimmed and offering to resume; `heading`: a title drawn above it, where a group of entries begins; `divider`: a rule drawn above it instead, between two groups with none; `keys`: the shortcuts that go to it (by default, its brick's; once the keymap resolved, those that act: app/utils/keys.ts); `command`: the id of its
- * command when its address does not make a good one (`go.instance.master`, for a path with a fragment): read as a `Destination`'s (app/utils/keys.ts). */
+ * command when its address does not make a good one (`go.instance.steward`, for a path with a fragment): read as a `Destination`'s (app/utils/keys.ts). */
 export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; tint?: string; hint?: string; badge?: number; badgeLabel?: string; badgeTone?: "warn"; tag?: string; match: string; pipeline?: PipelineSegment[]; keys?: readonly string[]; command?: string; paused?: boolean; heading?: string; divider?: boolean }
 
 /** A group of entries, under a header when it has a label: what the sidebar draws (Boards, Opération; the Accueil's has none, its

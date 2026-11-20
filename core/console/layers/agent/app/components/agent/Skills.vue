@@ -13,6 +13,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const COLUMNS = computed<TableColumn[]>(() => [{ id: "name", label: t("agent.col.skill") }, { id: "use", label: t("agent.col.usage") }, { id: "act", label: "" }]);
 const rowAttrs = () => ({ "data-test": "agent-skill" });
+const { zone } = useFormat();
 </script>
 
 <template>
@@ -29,7 +30,7 @@ const rowAttrs = () => ({ "data-test": "agent-skill" });
           <span v-if="!row.installed" class="agent-title">{{ $t('agent.skills.calledNotInstalled') }}</span>
           <span v-if="skillProblem(row)" class="agent-error" data-test="agent-skill-problem">{{ skillProblem(row, tongue) }}</span>
         </template>
-        <template #cell-use="{ row }"><span data-test="agent-skill-use">{{ skillUse(row, tongue) }}</span></template>
+        <template #cell-use="{ row }"><span data-test="agent-skill-use">{{ skillUse(row, zone, tongue) }}</span></template>
         <template #cell-act="{ row }">
           <UButton v-if="row.installed" size="xs" color="neutral" variant="outline" icon="i-lucide-trash-2" :label="$t('agent.skills.uninstall')" :disabled="busy" data-test="agent-skill-remove" @click="$emit('uninstall', [row.name])" />
         </template>
