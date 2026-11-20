@@ -345,6 +345,10 @@ FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts aga
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
+    # PR 5b-1 only: the step that calls them (`Upkeep.rekey`) is PR 5b-2's, which empties these (the guard reads `.rekey(` and `.settle(` as
+    # text, so Board's `rekey` and Ids' `settle` are found called outside already: `templates.rekey(`, `cycle.settle(`)
+    "agent": {"rekey"},
+    "ids": {"rekeyed"},
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
@@ -446,13 +450,14 @@ INTERFACE = {
     # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
     # ADR 0071 (card 58, PR 4b): + create, NewAgent, AgentCreated: an agent is born by its name and the system emits its id, as a board is
     # (`debussy agent create --name`; `pull` emits one too, through `templates`, which is no new name)
-    "agent": (51, 29),
+    # ADR 0071 (card 58, PR 5b): + rekey: the agents' files under the ids the ledger's migration drew; a verb of that one migration, to remove once every instance has passed it
+    "agent": (51, 30),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         65,
-        40,
-    ),  # + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0071); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+        41,
+    ),  # + rekey (ADR 0071, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0071); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         66,
         51,
@@ -474,8 +479,8 @@ INTERFACE = {
     ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61)
     "ids": (
         5,
-        3,
-    ),  # Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
+        5,
+    ),  # + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
     "journal": (
         16,
         8,

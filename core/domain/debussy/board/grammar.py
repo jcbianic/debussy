@@ -262,6 +262,7 @@ from debussy.cycle import (
     Watch,
 )
 from debussy.kernel.errors import invalid
+from debussy.kernel.tomlids import Place, retranslate
 
 
 def derived_id(repository: str) -> str:
@@ -382,6 +383,16 @@ def _toml(value: Any) -> str:
             "{ " + ", ".join(f"{k} = {_toml(v) if k == 'agents' else json.dumps(v, ensure_ascii=False)}" for k, v in value.items()) + " }"
         )
     return json.dumps(value, ensure_ascii=False)
+
+
+def translated(text: str, boards: Mapping[str, str], agents: Mapping[str, str]) -> str:
+    """The file `text` with the ids it cites translated (ADR 0071): the agents its posts take (`[board]` and `[[states]]` `master`, `[[types]]`
+    `orchestrator`, `[watch]` `master`, a word, a list, a table of weights or the long form), and the board a post's board is for (`for = "master:<id>"`).
+    Nothing else is touched: a comment, a brief and every other line stay as they were. `boards`, `agents`: new id by old id."""
+    posts = [("[board]", "master"), ("[[states]]", "master"), ("[[types]]", "orchestrator"), ("[watch]", "master")]
+    return retranslate(
+        text, [*(Place(table, key, "post", agents) for table, key in posts), Place("[board]", "for", "word", boards, prefix="master:")]
+    )
 
 
 def recruit(text: str, x: Definition, n: int, agent: str) -> str:

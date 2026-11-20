@@ -1,0 +1,101 @@
+"""The boards' files under emitted ids (ADR 0071, PR 5b): `grammar.translated` rewrites the ids a file cites and nothing else, and `Boards.rekey`
+renames each `boards/<old>.toml`, translates what the files cite, and designates the clone a board had at its old place."""
+
+from debussy.board import grammar
+
+AGENTS = {"ravel": "k7m2qx", "satie": "p3d9ra"}
+BOARDS = {"livraison": "b4n8vz", "poste-master-livraison": "c5q7wm"}
+
+FILE = """# Le board de livraison : ravel le tient.
+[board]
+name = "Livraison"
+master = { ravel = 2, satie = 1 }  # ravel d'abord
+
+[[types]]
+id = "carte"
+orchestrator = { agents = ["ravel"], brief = "ravel et satie, sur livraison" }
+
+[[states]]
+id = "todo"
+master = "satie"
+[[states]]
+id = "doing"
+
+[watch]
+master = ["ravel", "satie"]
+stalled = "30m"
+"""
+
+POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"\nfor = "master:livraison"\n'
+
+
+def test_a_file_cites_its_new_ids_and_its_comments_and_its_brief_stay():
+    out = grammar.translated(FILE, BOARDS, AGENTS)
+    assert out.count("k7m2qx") == 3 and out.count("p3d9ra") == 3
+    assert "# Le board de livraison : ravel le tient." in out and "# ravel d'abord" in out
+    assert 'brief = "ravel et satie, sur livraison"' in out and 'name = "Livraison"' in out
+
+
+def test_the_board_a_post_s_board_is_for_is_translated():
+    assert grammar.translated(POSTE, BOARDS, AGENTS) == POSTE.replace("master:livraison", "master:b4n8vz")
+    assert (
+        grammar.translated('[board]\nmodel = "poste"\nfor = "instance"\n', BOARDS, AGENTS) == '[board]\nmodel = "poste"\nfor = "instance"\n'
+    )
+
+
+def lines_outside_ids(text):
+    return [line for line in text.splitlines() if not any(w in line for w in ("ravel", "satie", "k7m2qx", "p3d9ra"))]
+
+
+def test_every_line_that_cites_no_id_is_the_same_before_and_after():
+    assert lines_outside_ids(grammar.translated(FILE, BOARDS, AGENTS)) == lines_outside_ids(FILE)
+
+
+def start(world, tmp_path):
+    for name in ("ravel", "satie"):
+        (world.folder.parent / "agents").mkdir(exist_ok=True)
+        (world.folder.parent / "agents" / f"{name}.toml").write_text(f'[persona]\nname = "{name.title()}"\n')
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "livraison.toml").write_text(FILE)
+    (world.folder / "poste-master-livraison.toml").write_text(POSTE)
+    world.registry.adopt(list(BOARDS.values()), "board")
+    world.registry.adopt(list(AGENTS.values()), "agent")
+    world.assignments.rekey(AGENTS)
+
+
+def test_the_step_renames_the_files_translates_them_and_the_boards_come_up(world, tmp_path):
+    start(world, tmp_path)
+    assert sorted(world.boards.rekey(BOARDS, AGENTS)) == ["b4n8vz", "c5q7wm"]
+    assert {p.name for p in world.folder.glob("*.toml")} >= {"b4n8vz.toml", "c5q7wm.toml"} and not (
+        world.folder / "livraison.toml"
+    ).exists()
+    assert (world.folder / "b4n8vz.toml").read_text() == grammar.translated(FILE, BOARDS, AGENTS)
+    assert world.boards.get("b4n8vz").board.name == "Livraison" and world.boards.addressee("c5q7wm") == ("master", "b4n8vz")
+
+
+def test_the_step_twice_changes_nothing(world, tmp_path):
+    start(world, tmp_path)
+    world.boards.rekey(BOARDS, AGENTS)
+    files = {p.name: p.read_text() for p in world.folder.glob("*.toml")}
+    assert world.boards.rekey(BOARDS, AGENTS) == []
+    assert {p.name: p.read_text() for p in world.folder.glob("*.toml")} == files
+
+
+def test_a_board_that_had_no_clone_designated_keeps_the_one_at_its_old_place(world, tmp_path):
+    start(world, tmp_path)
+    clones = world.folder.parent / "runtime" / "clones"
+    (clones / "livraison").mkdir(parents=True)
+    (clones / "livraison+docs").mkdir()
+    world.boards.rekey(BOARDS, AGENTS)
+    [clone] = [c for c in world.boards.repositories("b4n8vz") if c.default]
+    assert (clone.path, clone.present) == (str(clones / "livraison"), True)
+    assert world.boards.get("b4n8vz").clones[0].designated and not (clones / "b4n8vz").exists()  # designated, nothing moved
+
+
+def test_a_clone_already_designated_is_kept(world, tmp_path):
+    start(world, tmp_path)
+    world.boards.rekey(BOARDS, AGENTS)
+    world.boards.designate("b4n8vz", str(tmp_path / "ailleurs"))
+    (world.folder.parent / "runtime" / "clones" / "livraison").mkdir(parents=True)
+    world.boards.rekey(BOARDS, AGENTS)
+    assert world.boards.repositories("b4n8vz")[0].path == str(tmp_path / "ailleurs")

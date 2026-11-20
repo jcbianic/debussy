@@ -13,13 +13,15 @@ no version). A file of the template's word with no such line counts as pulled fr
     .diff(word)                   the file of the agent from the template against it, line by line
     .resolve(ref)                 the agent a reference names: an id with a file, else the agent from that template, else the word itself
     .cited()                      the commands the instance's files cite (`Citation`), for the CLI to check against its own
-    .unfilled(posts)              the references of `posts` that no agent fills and that name a template"""
+    .unfilled(posts)              the references of `posts` that no agent fills and that name a template
+    .rekey(agents)                the files of `agents/` under the ids the ledger's migration drew (ADR 0071, once): renamed, an id emitted for a file
+                                  the ledger never cited, `template` said for a template's word; the map of the files that moved"""
 
 from __future__ import annotations
 
 import builtins
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent import learning
@@ -117,6 +119,29 @@ class Templates:
             if a in ids and self._file(a) is None and not self._makers(a)
         ]
 
+    def rekey(self, agents: Mapping[str, str]) -> dict[str, str]:
+        """The files of the instance's `agents/` under their emitted ids: `agents/<old>.toml` is `agents/<new>.toml` for each old id the
+        migration drew (`agents`), and a file of a word the ledger never cited (an agent never played) gets an id emitted now; a file at a
+        template's word says `template = "<word>"` first, unless it says where it comes from. The agents with no file are the ledger's alone.
+        The files that moved, by old id; one at an id already emitted stays, so that doing it twice changes nothing."""
+        if self._agents is None or not self._agents.is_dir():
+            return {}
+        files, words, moved = sorted(f.stem for f in self._agents.glob("*.toml")), set(self._ids_of_templates()), {}
+        for old in files:
+            if old in agents:
+                new = agents[old]
+            elif not is_issued(old) and not self._ids.known(old, "agent"):
+                new = self.issue()  # a file the ledger never cited
+            else:
+                continue
+            text = (self._agents / f"{old}.toml").read_text()
+            if old in words and not _says_template(text):
+                text = f'template = "{old}"\n{text}'
+            (self._agents / f"{new}.toml").write_text(text)
+            (self._agents / f"{old}.toml").unlink()
+            moved[old] = new
+        return moved
+
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
 
@@ -174,3 +199,11 @@ def _without_template(text: str) -> str:
     """The text of a file without its first line when that says the template it comes from."""
     first, _, rest = text.partition("\n")
     return rest if first.startswith("template = ") else text
+
+
+def _says_template(text: str) -> bool:
+    """Whether a file already says where it comes from (a file that does not read is left as it is)."""
+    try:
+        return "template" in tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return True

@@ -100,3 +100,13 @@ def test_the_emissions_of_one_instance_never_meet_on_the_ledger(ledger):
     assert len(set(emitted)) == 200 and all(re.fullmatch(FORMAT, i) for i in emitted)
     assert sorted(i for (i,) in ledger.db.execute("SELECT id FROM ids")) == sorted(emitted)
     assert all(row["kind"] == "thing" and row["at"] for row in ledger.db.execute("SELECT * FROM ids"))
+
+
+def test_the_correspondence_a_migration_left_is_read_by_kind_and_settled_once_used(ledger):
+    ledger.db.executemany(
+        "INSERT INTO id_rekey (kind, old, new) VALUES (?, ?, ?)", [("board", "alpha", "b4n8vz"), ("agent", "ravel", "k7m2qx")]
+    )
+    ids = Ids(ledger)
+    assert ids.rekeyed() == {"board": {"alpha": "b4n8vz"}, "agent": {"ravel": "k7m2qx"}}
+    ids.settle()
+    assert ids.rekeyed() == {}
