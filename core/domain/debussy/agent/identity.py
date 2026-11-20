@@ -13,6 +13,7 @@ refused:
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
+    template = "hr"                          # the word of the template it was copied from (ADR 0071): where it comes from, not received, no part of its version
     reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
@@ -22,6 +23,7 @@ refused:
     personality = "…"
 
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
+    template_of(table, where)  the template a file says it was copied from (`template = "hr"`), None when it says none
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
@@ -47,7 +49,6 @@ LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department", "reports_to")  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
     "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
-    "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
     "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
 }
 NAME_MAX = 60
@@ -169,6 +170,17 @@ def an_image(face: str) -> bool:
     return face.lower().endswith(FACES)
 
 
+def template_of(table: Any, where: str) -> str | None:
+    """The word of the template a file says it was copied from (ADR 0071): None when it says none; INVALID when it is no word. It is
+    where the agent comes from: the agent does not receive it and it is no part of its version."""
+    if not isinstance(table, dict) or "template" not in table:
+        return None
+    word = table["template"]
+    if not isinstance(word, str) or KIND.fullmatch(word) is None:
+        raise invalid("BAD_AGENT", f"{where}.template : le mot d'un template est attendu, en minuscules (hr), pas {word!r}")
+    return word
+
+
 def parse(id: str, table: Any, where: str) -> Agent:
     """The agent `table` declares under the id `id`; INVALID (`BAD_AGENT`) saying `where` it is wrong."""
 
@@ -183,7 +195,8 @@ def parse(id: str, table: Any, where: str) -> Agent:
         raise bad("", "une table est attendue")
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
-    known = {"instructions", "brief", "model", "effort", "owns", "persona", *LISTS, *LINE}
+    template_of(table, where)  # a bad word is refused here too
+    known = {"instructions", "brief", "model", "effort", "owns", "persona", "template", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 

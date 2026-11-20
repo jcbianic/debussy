@@ -32,19 +32,19 @@ def test_the_package_carries_a_template_for_each_role_the_core_declares_and_each
     for t in listed:
         world.assignments.templates.pull(t.id, DIRECTOR)
         agent = parse_agent(t.id, tomllib.loads((agents_of(world) / f"{t.id}.toml").read_text()), t.id)
-        assert agent.instructions or agent.brief  # no `function`, no `template`: the copy is the agent's alone
+        assert agent.instructions or agent.brief  # the copy reads as an agent: its `template` is only where it comes from
     assert {t.state for t in world.assignments.templates.list()} == {"pulled"}
     hr = parse_agent("hr", tomllib.loads((agents_of(world) / "hr.toml").read_text()), "hr")
     assert "Bash(debussy agent propose *)" in (hr.allowed_tools or ())
 
 
-def test_a_pull_copies_the_template_verbatim_and_is_refused_over_a_file_to_a_session_and_for_an_unknown_template(world):
+def test_a_pull_copies_the_template_under_its_word_and_is_refused_over_a_file_to_a_session_and_for_an_unknown_template(world):
     t = world.assignments.templates
     assert refusal(lambda: t.pull("hr", Caller("session", "s1"))) == (Kind.REFUSED, "DIRECTOR")
     assert not agents_of(world).exists()  # nothing written without the Director's act
     assert t.pull("hr", DIRECTOR).state == "pulled"
     written = (agents_of(world) / "hr.toml").read_text()
-    assert written == (Path(agent_brick.__file__).parent / "templates" / "hr.toml").read_text()
+    assert written == 'template = "hr"\n' + (Path(agent_brick.__file__).parent / "templates" / "hr.toml").read_text()
     assert refusal(lambda: t.pull("hr", DIRECTOR)) == (Kind.REFUSED, "EXISTS")
     assert (agents_of(world) / "hr.toml").read_text() == written
     assert refusal(lambda: t.pull("ravel", DIRECTOR)) == (Kind.NOT_FOUND, "NO_TEMPLATE")
@@ -124,3 +124,75 @@ def test_an_agents_version_does_not_move_when_only_the_package_changes(world, mo
     after = world.assignments.agent("lead")
     assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]
     assert [(v.number, v.declared) for v in after.versions] == [(1, True)]  # the file did not change: the version is still today's
+
+
+# ---- a file says the template it comes from (ADR 0071, PR 3): the agent is found by it
+
+
+def declare(world, id, text='instructions = "Tu es là."\n'):
+    agents_of(world).mkdir(exist_ok=True)
+    (agents_of(world) / f"{id}.toml").write_text(text)
+
+
+def role_born(world, ref):
+    world.assignments.tell(AssignmentTell(name="n", text="go", birth=Birth(role=ref, owner="ticket:7")), DIRECTOR)
+    return world.assignments.list().assignments[0].role
+
+
+def test_a_file_that_names_its_template_is_the_template_s_pulled_agent_whatever_its_id(world):
+    declare(world, "ravel2", 'template = "archivist"\ninstructions = "Tu es Beethoven."\n')
+    assert {t.id: t.state for t in world.assignments.templates.list()}["archivist"] == "pulled"
+    assert refusal(lambda: world.assignments.templates.pull("archivist", DIRECTOR)) == (Kind.REFUSED, "EXISTS")
+    assert not (agents_of(world) / "archivist.toml").exists()
+
+
+def test_the_transition_counts_a_file_of_the_template_s_word_with_no_template_as_pulled_from_it(world):
+    declare(world, "hr")
+    assert {t.id: t.state for t in world.assignments.templates.list()}["hr"] == "pulled"
+    assert world.assignments.templates.diff("hr")[:1] == ["--- agents/hr.toml"]
+
+
+def test_the_diff_of_a_template_reads_the_file_that_comes_from_it_without_its_template_line(world):
+    t = world.assignments.templates
+    t.pull("hr", DIRECTOR)
+    path = agents_of(world) / "hr.toml"
+    path.rename(agents_of(world) / "freud.toml")
+    assert t.diff("hr") == []  # the line `template = "hr"` is where the file comes from, not a gap
+    freud = agents_of(world) / "freud.toml"
+    freud.write_text(freud.read_text() + "\n# à moi\n")
+    lines = t.diff("hr")
+    assert lines[0] == "--- agents/freud.toml" and "+# à moi" not in lines and any(x.startswith("-# à moi") for x in lines)
+
+
+def test_two_files_from_the_same_template_make_a_reference_to_it_ambiguous(world):
+    declare(world, "ravel2", 'template = "archivist"\n')
+    declare(world, "faure", 'template = "archivist"\n')
+    with pytest.raises(DomainError) as e:
+        role_born(world, "archivist")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
+    assert "ravel2" in e.value.why and "faure" in e.value.why and "par son id" in e.value.why
+    assert role_born(world, "faure") == "faure"  # an id is never ambiguous
+
+
+def test_a_reference_is_the_agent_with_that_id_then_the_agent_from_that_template_then_the_generic_one(world):
+    assert role_born(world, "archivist") == "archivist"  # no file: the generic agent served under the word
+    world.assignments.retire(["ticket:7"], DIRECTOR, "x")
+    declare(world, "ravel2", 'template = "archivist"\n')
+    assert role_born(world, "archivist") == "ravel2"
+    assert role_born(world, "ravel2") == "ravel2"
+
+
+def test_a_file_with_the_id_of_the_word_wins_over_one_that_names_the_template(world):
+    declare(world, "archivist")
+    declare(world, "ravel2", 'template = "archivist"\n')
+    assert role_born(world, "archivist") == "archivist"
+
+
+def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_template(world):
+    def post(agent):
+        return AgentPost(agent=agent, scope="b:1", scope_name="B", post="Poste", function="f", weight=1, share=100)
+
+    a = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world), posts=lambda: [post("archivist")])
+    assert [u.agent for u in a.unfilled()] == ["archivist"]
+    declare(world, "ravel2", 'template = "archivist"\n')
+    assert a.unfilled() == []

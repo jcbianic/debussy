@@ -1,26 +1,29 @@
 """templates: the agent templates the Debussy package carries and the instance pulls (ADR 0032, D6 bis; ADR 0042, D1 bis; ADR 0067). A
-template is only a model: an agent's file, complete (`templates/<id>.toml`). Pulling copies it verbatim into the instance's `agents/`:
-the Director's act, refused where a file is, never done by `init` nor at start; from then on the file is the agent's alone, which
-keeps no link to the template (no reference, no version).
+template is only a model: an agent's file, complete (`templates/<word>.toml`). Pulling copies it into the instance's `agents/<word>.toml`
+under a first line `template = "<word>"` (ADR 0071): the Director's act, refused where an agent already comes from it, never done by
+`init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
+no version). A file of the template's word with no such line counts as pulled from it (transition, until the ids are issued).
 
     Templates(agents, source=)    over the instance's `agents/` folder (None: no instance) and the folder of templates
     .list()                       each template and whether the instance has pulled it (`TemplateView`)
-    .pull(id, caller)             the template copied into `agents/<id>.toml`; not found, refused to a session, to an existing file
-    .diff(id)                     the instance's file against the template, line by line
+    .pull(word, caller)           the template copied into `agents/<word>.toml`; not found, refused to a session, to an agent already from it
+    .diff(word)                   the file of the agent from the template against it, line by line
+    .resolve(ref)                 the agent a reference names: an id with a file, else the agent from that template, else the word itself
     .cited()                      the commands the instance's files cite (`Citation`), for the CLI to check against its own
-    .unfilled(posts)              the agents of `posts` with no file, whose id is a template's"""
+    .unfilled(posts)              the references of `posts` that no agent fills and that name a template"""
 
 from __future__ import annotations
 
 import builtins
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
 from debussy.agent import learning
-from debussy.agent.identity import AGENTS, cited
+from debussy.agent.identity import AGENTS, cited, template_of
 from debussy.agent.views import AgentPost, Citation, TemplateView, Unfilled
 from debussy.kernel.caller import Caller
-from debussy.kernel.errors import not_found, refused
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 PACKAGE = Path(__file__).parent / "templates"
 
@@ -33,26 +36,42 @@ class Templates:
         return [self._view(id) for id in self._ids()]
 
     def pull(self, id: str, caller: Caller) -> TemplateView:
-        """The template `id` written as the instance's agent, not committed. Refused to a session (the Director's act), when no
-        instance runs and when `agents/<id>.toml` exists (it is the agent's: `diff` shows the gap); NOT_FOUND for no such template."""
+        """The template `id` written as the instance's agent, not committed, under `template = "<id>"`. Refused to a session (the
+        Director's act), when no instance runs and when an agent already comes from it (`agents/<id>.toml` or another file: `diff` shows
+        the gap); NOT_FOUND for no such template."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur tire un template d'agent (ADR 0032, D6 bis)")
         text = self._text(id)
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
+        if made := self._makers(id):
+            raise refused(
+                "EXISTS",
+                f"{AGENTS}/{made[0]}.toml existe déjà et vient de ce template : le fichier fait foi : son écart se lit par un diff",
+            )
         path = self._agents / f"{id}.toml"
         if path.exists():
             raise refused("EXISTS", f"{AGENTS}/{id}.toml existe déjà : le fichier fait foi : son écart avec le template se lit par un diff")
         self._agents.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(f'template = "{id}"\n{text}')
         return self._view(id)
 
     def diff(self, id: str) -> builtins.list[str]:
-        """The file of the agent `id` against its template, unified, line by line (empty: identical)."""
-        text, path = self._text(id), self._file(id)
-        if path is None:
-            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : rien à comparer : tirez d'abord le template")
-        return learning.diff(path.read_text(), text, f"{AGENTS}/{id}.toml", "template")
+        """The file of the agent that comes from the template `id` against it, unified, line by line (empty: identical; the line that
+        says where the file comes from is no gap). NOT_FOUND `NO_FILE` when no agent comes from it; INVALID when two do."""
+        text = self._text(id)
+        made = self._one(id)
+        if made is None:
+            raise not_found("NO_FILE", f"aucun agent ne vient du template {id!r} : rien à comparer : tirez d'abord le template")
+        mine = (self._agents or Path()) / f"{made}.toml"
+        return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{made}.toml", "template")
+
+    def resolve(self, ref: str) -> str:
+        """The agent a reference names (ADR 0071): an id that has a file is that agent; a template's word is the agent that comes from
+        it, or, when none does, itself (the generic agent served under that word). INVALID when two agents come from the word."""
+        if self._file(ref) is not None:
+            return ref
+        return self._one(ref) or ref
 
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""
@@ -64,12 +83,17 @@ class Templates:
         ]
 
     def unfilled(self, posts: Sequence[AgentPost]) -> builtins.list[Unfilled]:
-        """The agents holding a post (`posts`) that have no file in the instance but have a template of their id: one each."""
+        """The references of the posts (`posts`) that no agent fills (no file of that id, none from that template) and that name a template:
+        one each."""
         held: dict[str, list[str]] = {}
         for p in posts:
             held.setdefault(p.agent, []).append(f"{p.post} ({p.scope_name})")
         ids: set[str] = set(self._ids())
-        return [Unfilled(agent=a, posts=names) for a, names in sorted(held.items()) if a in ids and self._file(a) is None]
+        return [
+            Unfilled(agent=a, posts=names)
+            for a, names in sorted(held.items())
+            if a in ids and self._file(a) is None and not self._makers(a)
+        ]
 
     def _ids(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
@@ -85,4 +109,39 @@ class Templates:
         return path if path is not None and path.is_file() else None
 
     def _view(self, id: str) -> TemplateView:
-        return TemplateView(id=id, state="pulled" if self._file(id) is not None else "to_pull")
+        return TemplateView(id=id, state="pulled" if self._file(id) is not None or self._makers(id) else "to_pull")
+
+    def _origins(self) -> dict[str, str | None]:
+        """Each agent file of the instance and the template it comes from: its `template` line, or, in transition, its own id when that
+        is a template's word and the line is absent; None for one that comes from none (or that does not read)."""
+        files = sorted(self._agents.glob("*.toml")) if self._agents is not None and self._agents.is_dir() else []
+        words, found = set(self._ids()), {}
+        for f in files:
+            try:
+                word = template_of(tomllib.loads(f.read_text()), f.stem)
+            except DomainError, tomllib.TOMLDecodeError:
+                word = None
+            found[f.stem] = word or (f.stem if f.stem in words else None)
+        return found
+
+    def _makers(self, word: str) -> builtins.list[str]:
+        """The agents of the instance that come from the template `word`, by id."""
+        return [id for id, w in self._origins().items() if w == word]
+
+    def _one(self, word: str) -> str | None:
+        """The agent that comes from the template `word` (None: none does); INVALID when two do, saying to name one by its id."""
+        made = self._makers(word)
+        if word in made:  # the file of that id is the agent, whatever else names the template
+            return word
+        if len(made) > 1:
+            raise invalid(
+                "BAD_AGENT",
+                f"{len(made)} agents viennent du template {word!r} ({', '.join(made)}) : nommez l'un des deux par son id, pas par le mot du template",
+            )
+        return made[0] if made else None
+
+
+def _without_template(text: str) -> str:
+    """The text of a file without its first line when that says the template it comes from."""
+    first, _, rest = text.partition("\n")
+    return rest if first.startswith("template = ") else text

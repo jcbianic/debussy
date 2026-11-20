@@ -438,7 +438,9 @@ INTERFACE = {
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
     # - free_conversation, live_conversation, pick_conversation, + conversations: a thread found and named in the brick, which alone
     # sees the names another owner holds (a board `b.2`'s first thread is a board `b`'s second)
-    "agent": (46, 28),
+    # ADR 0071 (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
+    # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
+    "agent": (46, 29),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (

@@ -391,6 +391,16 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
     assert d.master is not None and d.master.name == "master-b" and [x.name for x in d.sessions] == ["master-b"]
 
 
+def test_a_master_no_file_names_is_the_agent_that_comes_from_the_board_master_template_whatever_its_id(world):
+    (world.folder.parent / "agents").mkdir()
+    (world.folder.parent / "agents" / "beethoven.toml").write_text('template = "board-master"\nmodel = "opus"\ninstructions = "Veille."\n')
+    world.define("b", TWO)  # its file names no master: the core's default, a word of a template
+    world.boards.tell("b", "Où en est-on ?")
+    s = world.sessions.get("master-b")
+    assert (s.session.role, s.session.model) == ("beethoven", "opus")
+    assert world.assignments.get(s.session.owner).assignment.role == "beethoven"
+
+
 def test_the_master_is_the_agent_the_board_names_as_the_instance_declares_it_and_its_post_brief_is_told_first(world):
     roles = world.folder.parent / "agents"
     roles.mkdir()
