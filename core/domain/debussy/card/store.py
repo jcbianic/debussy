@@ -149,7 +149,7 @@ SCHEMA_V14 = """
 
 # What the pass told about a card, once per entry, in one table whatever it told (ADR 0065, tranche 3): `kind` says what (`line`: it waits
 # in line at a state; `stage`: its entry told to the state's stage steward; `wake`: told to whom its state wakes; `watch`: the stop told to
-# a task steward), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
+# a task steward; `children`: the parent card told its sub-cards have all ended, ADR 0069), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
 # a state that names a stage steward and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are
 # copied (a stage row stands for a wake too: it could have been either, and neither is told again for an entry already told), and those
 # tables are left as they are, no longer read; a later migration drops them.
@@ -169,11 +169,32 @@ SCHEMA_V16 = """
     DROP TABLE card_watch_told;
 """
 
-# The card's orchestrator is its handler (ADR 0069): the role the core gives it (`HANDLER_ROLE`) takes the new word in the assignments
+# The card a card was born of by a split (ADR 0069), fixed at birth and never changed; 0: none. No list of sub-cards is kept: they are
+# read by this column, in the order of their numbers.
+SCHEMA_V17 = """
+    ALTER TABLE cards ADD COLUMN parent INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX cards_parent ON cards(parent) WHERE parent != 0;
+"""
+
+# What this machine switched off, one row per board and what (card 56, ADR 0041 D5, ADR 0046 and 0040 amended): `what` is a routine
+# (`routine:<id>`), the guard's task stewards (`watch`) or a state's stage steward (`stage:<state>`, the archivist's among them); `since` the
+# instant it was switched off. The routines already off are copied; `card_routine_off` is left as it is, no longer read, a later migration
+# drops it.
+SCHEMA_V18 = """
+    CREATE TABLE card_off (board TEXT NOT NULL, what TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, what));
+    INSERT INTO card_off (board, what, since) SELECT board, 'routine:' || routine, since FROM card_routine_off;
+"""
+
+# The table SCHEMA_V18 copied into `card_off`, dropped: nothing reads or writes it any more.
+SCHEMA_V19 = """
+    DROP TABLE card_routine_off;
+"""
+
+# The card's orchestrator is its handler (ADR 0073): the role the core gives it (`HANDLER_ROLE`) takes the new word in the assignments
 # and the sessions it was written on, so that a card's assignment and an agent's history by version are found again. The one time Card
 # writes the Agent's and Session's tables, as Agent's first migration did: neither the journal's lines nor `agent_proposals.agent` (the
 # file the instance still has) are rewritten.
-SCHEMA_V17 = """
+SCHEMA_V20 = """
     UPDATE assignments SET role = 'card-handler' WHERE role = 'card-orchestrator';
     UPDATE sessions SET role = 'card-handler' WHERE role = 'card-orchestrator';
 """
@@ -227,8 +248,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -242,9 +263,27 @@ class CardStore:
                 c.type,
                 c.issue,
                 c.routine,
+                c.parent,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
+
+    def sub_states(self, parents: Iterable[int]) -> dict[int, list[tuple[int, str]]]:
+        """Of each of `parents`, its sub-cards not archived, in order, each with its state (a parent with none is left out)."""
+        sql = "SELECT parent, id, state FROM cards WHERE archived_at IS NULL AND parent IN (SELECT value FROM json_each(?)) ORDER BY id"
+        found: dict[int, list[tuple[int, str]]] = {}
+        for r in self._db.execute(sql, (json.dumps(list(parents)),)):
+            found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2])))
+        return found
+
+    def sub_cards(self, parent: int) -> list[int]:
+        """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
+        return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent=? ORDER BY id", (parent,))]
+
+    def sub_cards_of(self, board: str) -> list[CardEntry]:
+        """The cards of the board not archived that are sub-cards, in order."""
+        sql = "SELECT * FROM cards WHERE board=? AND parent<>0 AND archived_at IS NULL ORDER BY id"
+        return [_card(r) for r in self._db.execute(sql, (board,))]
 
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
@@ -316,16 +355,16 @@ class CardStore:
         sql = "SELECT * FROM cards WHERE id IN (SELECT MAX(id) FROM cards WHERE board=? AND routine != '' GROUP BY routine)"
         return {r["routine"]: _card(r) for r in self._db.execute(sql, (board,))}
 
-    def routines_off(self, board: str) -> set[str]:
-        """The routines of the board switched off on this machine."""
-        return {r[0] for r in self._db.execute("SELECT routine FROM card_routine_off WHERE board=?", (board,))}
+    def off(self, board: str) -> dict[str, str]:
+        """What the board has switched off on this machine (a `routine:<id>`, `watch`, a `stage:<state>`), since when."""
+        return {r[0]: r[1] for r in self._db.execute("SELECT what, since FROM card_off WHERE board=?", (board,))}
 
-    def set_routine_off(self, board: str, routine: str, since: str | None) -> None:
-        """The routine switched off since `since`, or, None, on again. Switching off a routine that is off keeps the first time."""
+    def set_off(self, board: str, what: str, since: str | None) -> None:
+        """`what` switched off since `since`, or, None, on again. Switching off what is off keeps the first time."""
         if since is None:
-            self._db.execute("DELETE FROM card_routine_off WHERE board=? AND routine=?", (board, routine))
+            self._db.execute("DELETE FROM card_off WHERE board=? AND what=?", (board, what))
         else:
-            self._db.execute("INSERT OR IGNORE INTO card_routine_off (board, routine, since) VALUES (?, ?, ?)", (board, routine, since))
+            self._db.execute("INSERT OR IGNORE INTO card_off (board, what, since) VALUES (?, ?, ?)", (board, what, since))
 
     def told(self, kind: str, cards: Iterable[int]) -> dict[int, tuple[str, ...]]:
         """Of `cards`, those told what `kind` says: the entry (its key's parts) they were told it at."""
@@ -394,14 +433,14 @@ class CardStore:
         return [str(x) for x in json.loads(row[0])] if row else []
 
     def purge(self, board: str) -> list[int]:
-        """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside), and the routines
-        of the board switched off: the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
+        """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside), and what
+        the board switched off: the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
         gone = [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE board=?", (board,))]
         ids = json.dumps(gone)
         for table in ("card_told", "card_watch", "card_pause"):
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))
-        self._db.execute("DELETE FROM card_routine_off WHERE board=?", (board,))
+        self._db.execute("DELETE FROM card_off WHERE board=?", (board,))
         return gone
 
     def cards(self, ids: Iterable[int]) -> dict[int, CardEntry]:
@@ -425,4 +464,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         type=r["type"],
         issue=r["issue"],
         routine=r["routine"],
+        parent=r["parent"],
     )

@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueBusy, queueEnded, queueMinutes, queueRecent, queueRemaining, queueSince, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { queueBusy, queueEnded, queueGio, queueMinutes, queuePeak, queueRecent, queueRemaining, queueSince, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
-  pid: null, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: 1, held_by: "", lost: false, ...over,
+  pid: null, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: 1, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 const at = (iso: string) => Date.parse(iso);
 
@@ -54,4 +54,22 @@ test("where a ceiling comes from, and a timeout in the minutes the field takes",
   assert.deepEqual((["ledger", "env", "default"] as const).map(queueSourceWords), ["réglé ici", "valeur de l'environnement", "valeur par défaut"]);
   assert.equal(queueMinutes(1800), 30);
   assert.equal(queueMinutes(90), 2);
+});
+
+test("a job the queue killed for its memory says so, with what it weighed and its limit, and is bad whatever its code", () => {
+  const killed = job({ state: "done", returncode: 137, stopped_by: "memory", peak_mib: 12595, mem_limit_mib: 12288 });
+  assert.equal(queueEnded(killed), "tué par la file : mémoire 12,3 Gio au-delà de 12 Gio");
+  assert.equal(queueTone(killed), "bad");
+  assert.equal(queueTone({ ...killed, returncode: 0 }), "bad");
+  assert.equal(queueEnded({ ...killed, peak_mib: null }), "tué par la file : mémoire au-delà de 12 Gio");
+  assert.equal(queueEnded(job({ state: "done", returncode: 137 })), "échoué, code 137");  // killed by another hand
+});
+
+test("a peak is a size in Gio, and a dash for a job that was never measured", () => {
+  assert.equal(queuePeak(job({ peak_mib: 1434 })), "1,4 Gio");
+  assert.equal(queuePeak(job({ peak_mib: 2048 })), "2 Gio");
+  assert.equal(queuePeak(job({ peak_mib: null })), "—");
+  assert.equal(queuePeak(job({ peak_mib: 0 })), "0 Gio");
+  assert.equal(queueGio(512), "0,5 Gio");
+  assert.equal(queueGio(8192), "8 Gio");
 });

@@ -13,6 +13,8 @@ artifacts and by those that declare their types (who read the vocabulary: `FORMS
     artifacts.drop("ticket:12", places)         # then removed, the transaction over
 
     applicable(questions, chosen)  # the questions asked, given the options chosen
+    NODES_MAX, NODE_QUESTIONS_MAX  # a dag's bounds, which its grammar tells whoever writes one
+    dag_states(history, replies)   # a dag's boxes, each in its state (dashed, blocked, ready, done, reopened): one rule for the page, the file and the recap
     versions(held, seals)          # the versions of each type, closed where the owner's seals say: one rule for a page and a recap
     shelves(held, seals, declared) # the same by category and type, as the declared types order them
     ArtifactView.of(artifact, label, names, answers, comments); proofs(version, deposits)   # its views: what an owner shows
@@ -23,12 +25,18 @@ its files kept by `kernel.media`)."""
 from debussy.artifact.model import (
     AXES_MAX,
     AXIS_VALUES_MAX,
+    BACKGROUND_MAX,
+    CONTEXT_MAX,
     FORMS,
     INTERACTIVES,
+    NODE_QUESTIONS_MAX,
+    NODES_MAX,
     Artifact,
     ArtifactType,
+    NodeState,
     Version,
     applicable,
+    dag_states,
     shelves,
     versions,
 )
@@ -39,8 +47,12 @@ from debussy.artifact.views import AnswerView, ArtifactFile, ArtifactSource, Art
 __all__ = [
     "AXES_MAX",
     "AXIS_VALUES_MAX",
+    "BACKGROUND_MAX",
+    "CONTEXT_MAX",
     "FORMS",
     "INTERACTIVES",
+    "NODES_MAX",
+    "NODE_QUESTIONS_MAX",
     "SCHEMA_V1",
     "AnswerView",
     "Artifact",
@@ -50,9 +62,11 @@ __all__ = [
     "ArtifactView",
     "Artifacts",
     "CommentView",
+    "NodeState",
     "ProofView",
     "Version",
     "applicable",
+    "dag_states",
     "proofs",
     "shelves",
     "versions",

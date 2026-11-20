@@ -12,7 +12,7 @@ class View(BaseModel):
 
 
 class Former(View):
-    """Where a file still says a form that is read for one more version, and what it says now (ADR 0069): `place` is where it is
+    """Where a file still says a form that is read for one more version, and what it says now (ADR 0073): `place` is where it is
     (`types[0].orchestrator`), `now` the key or the word that replaces it (`handler`); empty, the form is only to remove. One mechanism for
     every renamed key of a board's file and of the instance's: a definition carries a list of them, the one channel that says them."""
 
