@@ -1,4 +1,4 @@
-"""The missions of an agent on a board (`Cards.served`, card 42): the live cards it serves, as the orchestrator of the card or by a
+"""The missions of an agent on a board (`Cards.served`, card 42): the live cards it serves, as the handler of the card or by a
 delegation at any depth, and whether a session of them runs. Through the interface, on an in-memory ledger; the pure rule alone first."""
 
 from debussy.agent import AssignmentTell, Birth
@@ -12,7 +12,7 @@ name = "Missions"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -40,9 +40,9 @@ def make(world, title="Une carte"):
     return world.cards.create(NewCard(title=title, board="ms")).id
 
 
-def test_the_orchestrator_serves_its_card_and_works_while_its_session_runs(world):
+def test_the_handler_serves_its_card_and_works_while_its_session_runs(world):
     n = make(world)
-    assert world.cards.served("ms") == {"card-orchestrator": ([n], True)}
+    assert world.cards.served("ms") == {"card-handler": ([n], True)}
 
 
 def test_a_delegation_two_levels_down_serves_the_card_too(world):

@@ -262,7 +262,7 @@ class Boards:
             )
 
     def recruit(self, key: str, req: NewRecruit, caller: Caller = DIRECTOR) -> BoardView:
-        """An agent recruited into the board's team (ADR 0075), as an edit is (the file checked whole, journalled; a refusal changes
+        """An agent recruited into the board's team (ADR 0076), as an edit is (the file checked whole, journalled; a refusal changes
         nothing): without `req.post` it is added to the end of `[board] recruits`, a key a file without it gets, so that the team is bounded
         from then on, and it draws for no post; with one, to the posts' agents of that post, which `req.post` must name. Refused when it
         is of the team already (without a post) or holds a post already (with one)."""
@@ -608,8 +608,8 @@ class Boards:
         return held
 
     def recruits(self, key: str) -> builtins.list[Recruit]:
-        """The board's team (ADR 0075): the agents that hold the posts of its active definition, each once with all its posts, in the
-        order of the file (the Board Master's holder first, its head), then those `[board] recruits` lists that hold none, in the list's
+        """The board's team (ADR 0076): the agents that hold the posts of its active definition, each once with all its posts, in the
+        order of the file (the Board Steward's holder first, its head), then those `[board] recruits` lists that hold none, in the list's
         order: none when the definition no longer reads. The agents' files are read, the lock is not
         held for it: a read of its own, dearer than `get`."""
         with self._lock:
