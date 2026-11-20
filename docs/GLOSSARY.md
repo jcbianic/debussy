@@ -193,7 +193,8 @@ owner.
 _Avoid_: Owner, author
 
 **Title**:
-What a session is for, in a few words, for a human to recognise it; it can change, unlike the role.
+What a session is for, in a few words, for a human to recognise it; it can change, unlike the role. A conversation the Director opens is
+born with the first non-empty line of their message as its opening title (the fallback, composed, only when they said no words).
 _Avoid_: Label, description, name (the name is the handle callers use)
 
 **Sub-session**:
@@ -474,13 +475,24 @@ _Avoid_: Gauge (what draws it), health
 ### Cards
 
 **Card**:
-A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its orchestrator may change, and a brief), the **board** it sits on and its
-**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
-levels at most), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
+A piece of work that will be delivered, as the core holds it: what is asked (a title and a brief, one of the two at least; a card made of a brief alone is titled with its first line, cut to 60 characters, and its title is **provisional** until its orchestrator gives it one; a title the Director gave is only theirs to change), the **board** it sits on and its
+**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one **parent card** (fixed at its birth, one level: see *Split*), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
 `card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
+
+**Parent card**:
+A card that was **split**: its sub-cards name it (`parent`, fixed at their birth, never changed), and nothing is stored on it (the sub-cards are read by their `parent`, in the order of their numbers). It has no mother of its own, and is split once. The core knows only that link: what a parent card does next (a type of its board that skips the build, `{ children = "ended" }` to validate once its sub-cards have ended) is the board's, declared in its file (ADR 0069). Not a lane (it has no branch, no destination, no common landing). French: *carte mère*.
+_Avoid_: Family (the former word of the legacy console; `CostFamily` is another thing), epic, parent (alone: an owner's parent is another thing), meta card
+
+**Sub-card**:
+A card born of a **split**, on the board of its **parent card**, whole in its own right: its own type, orchestrator, branch and delivery. It carries its `parent`, fixed at birth, and cannot be split. It counts in its parent's progress while it is not archived, and **ended** when it reaches an end state, whatever its outcome. French: *sous-carte*.
+_Avoid_: Child, subtask, task, family member
+
+**Split**:
+The act, and its result, of cutting a card into 2 to 5 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its orchestrator or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
+_Avoid_: Fork, breakdown, decomposition, subdivision
 
 **Own card**:
 The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
@@ -578,9 +590,8 @@ and the Director sends several at once, all or none, told in one message. It mov
 _Avoid_: Screenshot set, proof, evidence
 
 **Review comment**:
-A comment on one line of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
-(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the line's text and the branch's last
-commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
+A comment on a line, or a range of consecutive lines of one side, of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
+(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the text of its lines and the branch's last commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
 orchestrator in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
 activity. French: *commentaire de revue*, *revue*, *ancre*, *côté*.
 _Avoid_: Annotation, inline comment, code review (a verdict)
