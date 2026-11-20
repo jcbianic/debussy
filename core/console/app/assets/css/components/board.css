@@ -273,3 +273,9 @@
 .board-recruit__count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; text-align: center; }
 .board-talk__title { padding: 0 0 8px; margin: 0; }
 .board-talk__title .sess-title__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.board-quality { margin: 0 0 12px; }
+.board-quality__head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 13px; }
+.board-quality__head > span { flex: 1; min-width: 0; }
+.board-quality__head small { color: var(--sk-ink2); font-size: 12px; }
+.board-quality__path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

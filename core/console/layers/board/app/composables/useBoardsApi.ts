@@ -2,6 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardRecruit, BoardRecruitable, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
@@ -60,6 +61,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** What waits on the board, by reason, whatever its search: the ledger alone, read again and again. */
   waiting: (id: string) => gateway<Schemas["WaitingCards"]>(`/api/cards/board/${encodeURIComponent(id)}/waiting`),
   /** What the board has cost and delivered: the ledger alone, read when its fold is shown and on a slow tick, never with the cards. */
+  /** The repository's quality over the board's cards (ADR 0070): read from the ledger, when its section opens. */
+  quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),
   stats: (id: string) => gateway<BoardStats>(`/api/cards/board/${encodeURIComponent(id)}/stats`),
   /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),

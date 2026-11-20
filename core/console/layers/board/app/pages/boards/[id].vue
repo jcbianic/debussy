@@ -27,6 +27,8 @@ const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that a
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;
 const { dense, folded, fold, foldAll } = useBoardFolds();
+const qualityOpen = ref(false);   // folded: the trend is read when it opens, not on every visit
+const quality = useBoardQuality(computed(() => data.value?.board.id ?? ""), qualityOpen);
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
 const journal = useCardJournal(() => ({ board: id.value, state: at.value }), { poll: true });
@@ -104,6 +106,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseFold>
       <BaseFold v-if="!data.board.problem" title="Stats" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
+      </BaseFold>
+      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" title="Qualité" icon="i-lucide-trending-up">
+        <BoardQuality :trend="quality.trend.value" />
       </BaseFold>
       <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
