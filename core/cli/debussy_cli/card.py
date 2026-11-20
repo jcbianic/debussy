@@ -47,6 +47,9 @@
         gesture, free whatever the instance's `[archive] prune` says: that opt-in only tells the archivist to do it by itself
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
+    debussy card artifact --id N --type T --show [--json]
+        the last version of the type T as it was deposited: the text of each file (a header per file when there are several), where a
+        capture is kept, the address of a link; refused with --file or --url
     debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
         board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it.
@@ -113,6 +116,7 @@ from debussy.card import (
     Commented,
     Decide,
     Decided,
+    Deposited,
     NewCard,
     QualityTrend,
     ReviewComment,
@@ -657,14 +661,35 @@ def artifact(
             help="The deposit waits for an answer: the verdict is not asked until it is answered and the pieces are deposited again.",
         ),
     ] = False,
+    show: Annotated[
+        bool, typer.Option("--show", help="Print the last version of --type as it was deposited, instead of depositing.")
+    ] = False,
     as_json: Json = False,
 ) -> None:
-    """Deposit files, or a link, on a card, as one version of an artifact type its board declares."""
+    """Deposit files, or a link, on a card, as one version of an artifact type its board declares; or --show the last one as deposited."""
+    if show:
+        if file or url or title:
+            raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url ni --title")
+        if not type:
+            raise invalid("ARTIFACT", "--show : donnez --type")
+        output(wiring.debussy().cards.deposited(_needed(id), type), as_json, deposited_text)
+        return
     if not type or not (file or url):
         raise invalid("ARTIFACT", "give --type, and --file or --url")
     debussy = wiring.debussy()
     for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
+
+
+def deposited_text(d: Deposited) -> str:
+    """What a deposit holds, as it is read back: each file's text (a capture: its path; a link: its address), a header per file when
+    there are several."""
+    lines: list[str] = []
+    for f in d.files:
+        if len(d.files) > 1:
+            lines.append(f"== {f.name} ==")
+        lines.append((f.text or f.path or f.url).rstrip("\n"))
+    return "\n".join(lines)
 
 
 @app.command()

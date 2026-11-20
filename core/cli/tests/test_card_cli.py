@@ -791,6 +791,67 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
 
 
+RELIRE = """
+[board]
+name = "Relire"
+[[states]]
+id = "todo"
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "plan"
+label = "Le plan"
+[[types.artifacts]]
+id = "notes"
+label = "Notes"
+[[types.artifacts]]
+id = "screens"
+label = "Captures"
+form = "captures"
+[[types.artifacts]]
+id = "pr"
+form = "link"
+"""
+
+
+def test_a_card_artifact_show_reads_what_was_deposited_for_every_form(world, tmp_path, cli):
+    world.define("relire", RELIRE)
+    cli("card", "create", "--title", "T", "--board", "relire")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    deposit = lambda *a: cli("card", "artifact", "--id", "1", *a, env=orchestrator)  # noqa: E731
+    plan = tmp_path / "plan.md"
+    plan.write_text("# Le plan\n\nDeux étapes.\n")
+    deposit("--type", "plan", "--file", str(plan))
+    shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")
+    assert shown.exit_code == 0 and shown.output == "# Le plan\n\nDeux étapes.\n"  # one file: its text as it is
+    one, two = tmp_path / "a.md", tmp_path / "b.md"
+    one.write_text("un\n")
+    two.write_text("deux\n")
+    deposit("--type", "notes", "--file", str(one), "--file", str(two))
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show").output == "== a.md ==\nun\n== b.md ==\ndeux\n"
+    deposit("--type", "pr", "--url", "https://github.com/acme/p/pull/3")
+    assert cli("card", "artifact", "--id", "1", "--type", "pr", "--show").output.strip() == "https://github.com/acme/p/pull/3"
+    manifest, png = tmp_path / "m.toml", tmp_path / "a.png"
+    manifest.write_text("commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\n")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    deposit("--type", "screens", "--file", str(manifest), "--file", str(png))
+    kept = cli("card", "artifact", "--id", "1", "--type", "screens", "--show").output.strip()
+    assert kept.endswith("a.png") and "/" in kept  # a capture: where it is kept
+    assert json.loads(cli("card", "artifact", "--id", "1", "--type", "plan", "--show", "--json").output)["files"][0]["name"] == "plan.md"
+
+
+def test_a_card_artifact_show_is_refused_with_a_file_a_link_or_nothing_to_read(world, tmp_path, cli):
+    world.define("relire", RELIRE)
+    cli("card", "create", "--title", "T", "--board", "relire")
+    f = tmp_path / "n.md"
+    f.write_text("x")
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show", "--file", str(f)).exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "pr", "--show", "--url", "https://github.com/acme/p/pull/3").exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show").exit_code == 1  # nothing deposited
+    assert cli("card", "artifact", "--id", "1", "--show").exit_code == 2  # no type
+
+
 def test_show_tells_the_seven_metrics_of_the_measure_absent_when_a_card_was_never_measured(world, cli):
     cli("card", "create", "--title", "Une")
     shown = cli("card", "show", "--id", "1").output.splitlines()
