@@ -758,9 +758,7 @@ def test_a_board_that_declares_no_test_step_tells_nothing_of_testing():
     assert "Tester" not in prompts.handler("auto", d, d.cards.types[0])
 
 
-TEAM = GATED.replace('name = "Auto"\n', 'name = "Auto"\nsteward = "ravel"\n').replace(
-    'handler = "card-handler"', 'handler = "lucie"'
-)
+TEAM = GATED.replace('name = "Auto"\n', 'name = "Auto"\nsteward = "ravel"\n').replace('handler = "card-handler"', 'handler = "lucie"')
 
 
 def test_the_team_is_the_holders_then_the_recruits_each_once_and_only_the_holders_without_the_key():
