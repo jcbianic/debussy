@@ -322,7 +322,11 @@ class Pass:
         if s.wake is not None:
             return s.wake(s.text, caller)
         m = s.steward
-        return self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller) if m else bool(self.tell_handler(s.card, s.text, caller)[0])
+        return (
+            self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller, m.thread)
+            if m
+            else bool(self.tell_handler(s.card, s.text, caller)[0])
+        )
 
     def _proved(self, card: int, proof: Proof) -> None:
         if proof.keeper:
@@ -376,7 +380,7 @@ class Pass:
         kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
         self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
 
-    def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller) -> bool:
+    def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller, thread: str = "") -> bool:
         """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
         in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; False when it was refused (the pause)."""
         birth = Birth(
@@ -387,6 +391,7 @@ class Pass:
             brief=o.brief,
             threshold=o.threshold,
             relief=True,
+            thread=thread,
         )
         try:
             self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)

@@ -23,7 +23,7 @@ test("a group's issues are listed, one already armed shows its card and cannot b
   assert.match(free!.textContent!, /#12\s*Le tableau/);
   assert.equal(free!.disabled, false);
   assert.equal(armed!.disabled, true);
-  assert.equal(find("[data-test=board-arm-card]")!.getAttribute("href"), "/boards/p/cards/3");
+  assert.equal(find("[data-test=board-arm-card]")!.getAttribute("href"), "/cards/3");
   assert.equal(find("[data-test=board-arm-submit]"), null);   // nothing chosen: no button that arms
   assert.match(find("[data-test=board-arm-preview]")!.textContent!, /Choisissez une issue/);
 });

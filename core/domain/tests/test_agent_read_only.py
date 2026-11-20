@@ -16,7 +16,7 @@ def declare(world, text):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "dev.toml").write_text(text)
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=folder, reads=READS)
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=folder, reads=READS)
 
 
 def born(world, name, **birth):
@@ -86,7 +86,7 @@ def test_an_assignment_born_before_the_mark_was_kept_is_not_read_only(tmp_path):
     from debussy.schema import MIGRATIONS, open_ledger
 
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V9)], migrate=True)
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V10)], migrate=True)
     old.db.execute(
         "INSERT INTO assignments (name, born_at, role, owner_kind, requester_kind) VALUES ('old', 't', 'dev', 'ticket', 'director')"
     )

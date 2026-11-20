@@ -11,6 +11,8 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # the instance's subjects (assignments of role `instance`, under its steward); who may
                                               # ask the runtime to restart (the Director, a session of the instance) and to update (the
                                               # Director); the state also says what waits for the Director (`attention`)
+    keeper.rekey()                            # once, at start: the ids the ledger's migration drew given to the files, the sessions that kept an
+                                              # old id archived, the runtime's folders renamed, `rekey.md` written (`Upkeep.rekey`)
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
     keeper.icon()                             # the file of the instance's icon
@@ -40,6 +42,7 @@ from pathlib import Path
 
 from debussy.agent import Assignments
 from debussy.board import Boards
+from debussy.ids import Ids
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
@@ -61,6 +64,7 @@ def wire(
     runtime: Runtime,
     *,
     boards: Boards | None = None,
+    ids: Ids | None = None,
     queue_held: Callable[[], str] = lambda: "",
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
 ) -> Keeper:
@@ -69,7 +73,15 @@ def wire(
     says it); `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired.
     It keeps nothing in the ledger (ADR 0064: its mode on this machine went to the runtime)."""
     upkeep = Upkeep(
-        sessions, assignments, settings.instance, runtime, settings.runtime, boards=boards, paused=settings.paused, queue_held=queue_held
+        sessions,
+        assignments,
+        settings.instance,
+        runtime,
+        settings.runtime,
+        boards=boards,
+        ids=ids,
+        paused=settings.paused,
+        queue_held=queue_held,
     )
     return Keeper(settings.instance, runtime, upkeep, folder=settings.runtime, claude_dir=settings.claude_dir, extensions=extensions)
 

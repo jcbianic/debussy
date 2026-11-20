@@ -38,3 +38,9 @@ test("the first line of the instructions is cut with its whole on hover", async 
   assert.deepEqual(heads.slice(0, 2), ["Agent", "Déclaré par"]);
   assert.equal(find(".agent-brief")!.getAttribute("title"), line);   // the cut itself is drawn by the stylesheet
 });
+
+test("each agent has a button that copies its id, exactly", async () => {
+  const { findAll, emitted } = await mount(Roster, { agents: [role({ id: "k7m2qx", name: "Ravel" }), role({ id: "b3xk9d", name: "Ravel" })] });
+  (findAll("[data-test=agent-row] [data-test=copy-id]")[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["b3xk9d"]]);
+});

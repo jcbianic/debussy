@@ -95,6 +95,7 @@
 .instance-pill__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); }
 .instance-pill[data-tone="ok"] .instance-pill__dot { background: var(--sk-ok); }
 .instance-pill[data-tone="warn"] .instance-pill__dot { background: var(--sk-warn); }
+.instance-pill[data-tone="bad"] .instance-pill__dot { background: var(--sk-bad); }
 .instance-pill__lag { display: inline-flex; align-items: center; gap: 2px; color: var(--sk-warn); }
 @media (width < 700px) { .instance-pill__version { display: none; } }
 .instance-pop { display: grid; gap: 10px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
