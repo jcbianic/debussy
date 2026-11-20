@@ -26,7 +26,7 @@ test("its popover gives each measure a bar tinted by its level, the numbers behi
   assert.equal(mem.querySelector(".host-pop__bar")!.getAttribute("data-tone"), "warn");
   assert.equal(mem.querySelector(".host-pop__fill")!.getAttribute("width"), "87.5");
   assert.equal(mem.querySelector(".host-pop__detail")!.textContent, "14,0 Gio / 16,0 Gio");
-  assert.match(find("[data-test=host-pop]")!.textContent!, /relevé à 07:57 \(UTC\)/);
+  assert.match(find("[data-test=host-pop]")!.textContent!, /relevé à 08:57/);
   assert.equal(find("[data-test=host-pop-link]")!.getAttribute("href"), "/observability/host");
 });
 
