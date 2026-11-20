@@ -835,18 +835,27 @@ def test_a_chief_whose_file_does_not_read_is_still_one_and_an_agent_known_by_its
     assert (faure.reports_to, [r.id for r in scout.reports]) == ("scout", ["faure"])
 
 
-def test_the_listing_draws_the_line_as_a_tree_and_by_department_each_agent_with_its_depth(world):
+def test_the_listing_gathers_the_agents_by_department_by_name_those_without_one_last(world):
     declare(world, "ravel", 'department = "Tech"\n')
-    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n')
-    declare(world, "faure", 'department = "Produit"\nreports_to = "ravel"\n')
+    declare(world, "satie", 'department = "Tech"\n')
+    declare(world, "faure", 'department = "Produit"\n')
     declare(world, "lili", "")
     listing = world.assignments.agents()
-    assert [(p.id, p.depth) for p in listing.tree] == [("lili", 0), ("ravel", 0), ("faure", 1), ("satie", 1)]
-    assert [(g.department, [(p.id, p.depth) for p in g.agents]) for g in listing.departments] == [
-        ("Produit", [("faure", 0)]),
-        ("Tech", [("ravel", 0), ("satie", 1)]),
-        ("", [("lili", 0)]),
+    assert not hasattr(listing, "tree")
+    assert [(g.department, g.agents) for g in listing.departments] == [
+        ("Produit", ["faure"]),
+        ("Tech", ["ravel", "satie"]),
+        ("", ["lili"]),
     ]
+
+
+def test_the_agents_of_a_department_are_ordered_by_their_shown_name_then_by_id(world):
+    declare(world, "a", 'department = "Tech"\n[persona]\nname = "Zoé"\n')
+    declare(world, "b", 'department = "Tech"\n[persona]\nname = "Anna"\n')
+    declare(world, "d", 'department = "Tech"\n[persona]\nname = "Anna"\n')
+    declare(world, "c", 'department = "Tech"\n')  # no name: shown by its id
+    [tech] = world.assignments.agents().departments
+    assert tech.agents == ["b", "d", "c", "a"]
 
 
 def test_an_assignment_that_changed_session_at_its_threshold_counts_all_its_sessions(world):

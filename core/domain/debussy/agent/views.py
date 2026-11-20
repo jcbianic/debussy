@@ -311,26 +311,17 @@ class PostBox(View):
         return list(found.values())
 
 
-class Placed(View):
-    """An agent in a tree of the line of the agents: its id and its depth, 0 at the head of a line."""
-
-    id: str
-    depth: int
-
-
 class DepartmentView(View):
-    """A department and its agents, a tree of its own line: an agent whose chief is in another department heads it."""
+    """A department and its agents' ids, by shown name then by id."""
 
     department: str  # empty: the agents that bear none
-    agents: list[Placed]
+    agents: list[str]
 
 
 class AgentListing(View):
-    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the line of the agents as a tree and by department, and
-    the posts they hold."""
+    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the agents by department, and the posts they hold."""
 
     agents: list[AgentView]
-    tree: list[Placed] = []  # depth first, each agent under its chief, heads and siblings by id
     departments: list[DepartmentView] = []  # by name, the agents without one last
     posts: list[PostBox] = []  # every post the bricks above give, in their order, each with its agents
 

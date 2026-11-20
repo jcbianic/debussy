@@ -1,6 +1,6 @@
 """The line of the agents (ADR 0042, D7), pure: who reports to whom, read from what each agent writes, a broken link read and flagged."""
 
-from debussy.agent.model import departments, line, tree
+from debussy.agent.model import line
 
 
 def test_each_agent_has_its_chief_and_those_who_report_to_it_by_id():
@@ -25,18 +25,3 @@ def test_a_cycle_is_read_and_flagged_on_each_agent_in_it_and_its_reports_stay_un
 
 def test_an_agent_under_a_cycle_is_not_in_it():
     assert line({"a": "b", "b": "a", "c": "a", "d": "c"})["d"].broken == ""
-
-
-def test_the_tree_of_the_line_puts_each_agent_under_its_chief_heads_and_siblings_by_id_with_its_depth():
-    places = line({"ravel": "", "satie": "ravel", "faure": "ravel", "poulenc": "satie", "lili": ""})
-    assert tree(places) == [("lili", 0), ("ravel", 0), ("faure", 1), ("satie", 1), ("poulenc", 2)]
-
-
-def test_each_department_is_its_own_tree_a_chief_in_another_one_leaving_its_agent_at_its_head():
-    places = line({"ravel": "", "satie": "ravel", "faure": "ravel", "poulenc": "faure", "lili": "satie"})
-    of = {"ravel": "Tech", "satie": "Tech", "faure": "Produit", "poulenc": "Tech", "lili": ""}
-    assert departments(places, of) == [
-        ("Produit", [("faure", 0)]),
-        ("Tech", [("poulenc", 0), ("ravel", 0), ("satie", 1)]),
-        ("", [("lili", 0)]),  # no department: last
-    ]
