@@ -128,7 +128,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, clipped_title
+from debussy.kernel.text import checked_text, clipped_title, opening_title
 
 
 @lru_cache(maxsize=64)
@@ -211,7 +211,7 @@ class Boards:
             if founding := self._founding(id):
                 raise refused("CREATING", f"le board {id} est déjà en création : agent {founding[0].name}")
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
-        birth = self._master_birth(id, None, brief, clipped_title(f"Master du board {name}"))
+        birth = self._master_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Master du board {name}"))
         born = self._agents.conversations(f"board:{id}", "master", id).name  # none live: `_founding` says so
         told = self._agents.tell(AssignmentTell(name=born, birth=birth), caller)
         with self._lock, self._store.transaction():
@@ -354,7 +354,7 @@ class Boards:
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
-        birth = self._master_birth(b.id, x, brief, clipped_title(f"Master du board {name}"))
+        birth = self._master_birth(b.id, x, brief, opening_title(text) or clipped_title(f"Master du board {name}"))
         return self._agents.tell(AssignmentTell(name=talks.name, text=why + text, birth=birth, files=files or []), caller)
 
     def _master_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
