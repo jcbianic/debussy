@@ -8,6 +8,7 @@
 // it. « Converser » opens the Director's conversations with it in a panel (ADR 0050); « Discuter » opens, for any agent, his discussions about it with the instance's steward. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
+const copy = useCopyId();
 definePageMeta({ crumbs: [{ label: tk("agent.organisation"), to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
 const tongue = useTongue();
 const windows = computed(() => costWindows(tongue.value));
@@ -96,7 +97,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
       <BaseEmpty v-else>{{ $t('agent.page.noInstructions') }}</BaseEmpty>
     </template>
-    <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" /></template>
+    <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" @copy="copy" /></template>
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="data.conversations" :session="talk.session.value"
                  :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
                        @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />

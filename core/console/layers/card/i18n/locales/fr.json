@@ -14,7 +14,8 @@
       "dagNeed": "DAG : la boîte dont dépend la choisie",
       "dagUnblock": "DAG : la boîte que débloque la choisie",
       "dagPrevious": "DAG : la boîte avant, dans le même niveau",
-      "dagAfter": "DAG : la boîte après, dans le même niveau"
+      "dagAfter": "DAG : la boîte après, dans le même niveau",
+      "viewerFull": "Plein écran"
     },
     "artifact": "Artefact"
   }

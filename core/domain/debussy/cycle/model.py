@@ -29,7 +29,7 @@ WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the
 WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says no `pool`
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
-type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
+type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "handed", "unstarted", "idle", "manual"]
 
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
@@ -356,7 +356,8 @@ class Works:
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
     (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
     for none), since when the Director has put it aside (`paused`; empty: it is not, ADR 0059) and what moves for it outside its
-    handler's run (`waits`, card 50)."""
+    handler's run (`waits`, card 50), and whether its stage steward has it in hand (`handed`: the entry it is in was told to the
+    steward of its state, and that post is on)."""
 
     handled: bool = False
     handler_status: str = ""
@@ -367,6 +368,7 @@ class Works:
     turn: int = 0
     paused: str = ""
     waits: tuple[Wait, ...] = ()
+    handed: bool = False
 
     @property
     def wait(self) -> Wait | None:
@@ -388,7 +390,7 @@ class Doing:
     stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046, D2)
     waits_for: str = field(
         default="", compare=False
-    )  # who it waits for: `director`, `handler`, `queue`, `job` or `delegation`; empty: nothing is identified (`CycleRules.doing`)
+    )  # who it waits for: `director`, `handler`, `queue`, `stage`, `job` or `delegation`; empty: nothing is identified (`CycleRules.doing`)
     waits_on: str = field(default="", compare=False)  # what it waits for, in words
 
 
@@ -436,6 +438,7 @@ class Activity:
             waiting=works.sub_waiting + sum(not w.going for w in works.waits),
             moving=any(w.going for w in works.waits),
             paused=bool(works.paused),
+            handed=works.handed,
         )
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
@@ -461,6 +464,7 @@ def activity(
     waiting: int = 0,
     moving: bool = False,
     paused: bool = False,
+    handed: bool = False,
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `paused` when the Director
     put it aside (ADR 0059), whatever it awaits; then `asks` (a waiting line the
@@ -468,7 +472,8 @@ def activity(
     card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
     (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its handler, or when something
     waits a place (`waiting`: a message to a session below its own, to a delegation or to its handler); `running` too when
-    something goes on outside its handler's run (`moving`: a delegation at work, card 50); `unstarted` when its type gives it a handler it does not have; `idle` when its
+    something goes on outside its handler's run (`moving`: a delegation at work, card 50); `handed` when its state's stage steward
+    has it in hand (`handed`), what comes before `unstarted`, `idle` and `manual`; `unstarted` when its type gives it a handler it does not have; `idle` when its
     handler rests; `manual` when its type gives it none. `handler_status` is its handler's status, empty when it has none."""
     if end:
         return "done"
@@ -485,6 +490,8 @@ def activity(
         return "running"
     if handler_status == "held" or waiting:
         return "queued"
+    if handed:
+        return "handed"
     if handler_status:
         return "idle"
     return "unstarted" if handled else "manual"

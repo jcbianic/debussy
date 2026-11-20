@@ -132,7 +132,12 @@ def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_
     agent_file(world, 'skills = ["tdd"]\ninstructions = "Tu mènes."\n')
     library.add(str(local), DIRECTOR)
     assignments = Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", skills=library, clock=world.assignments._clock
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        skills=library,
+        clock=world.assignments._clock,
     )
     assignments.birth("lead-1", Birth(role="lead", owner="ticket:1", cwd=str(repo)), DIRECTOR)
     args = json.loads(assignments._store.assignment("lead-1").entry.args)  # type: ignore[union-attr]
@@ -187,7 +192,12 @@ def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not
     agent_file(world, 'skills = ["tdd"]\ninstructions = "Tu mènes."\n')
     library.add(str(local), DIRECTOR)
     assignments = Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", skills=library, clock=world.assignments._clock
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        skills=library,
+        clock=world.assignments._clock,
     )
     assignments.birth("lead-1", Birth(role="lead", owner="ticket:1", cwd=str(repo)), DIRECTOR)
     first = assignments.terms("assignment:1", "lead")
