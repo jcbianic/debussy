@@ -94,7 +94,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <SessionTalk v-model:open="discuss.open.value" v-model:message="discuss.message.value" v-model:files="discuss.files.value" :title="`Discussion à propos de · ${data.agent.name || data.agent.id}`" :conversations="data.discussions" :session="discuss.session.value"
                  :selected="discuss.selected.value" :fresh="discuss.fresh.value" :chat="discuss.chat.value" :now="now" :busy="discuss.telling.busy.value" :failure="discuss.telling.failure.value"
                  speech="Dire au steward" placeholder="Qu'aimeriez-vous changer chez cet agent ?" fresh-label="+ Nouvelle discussion" bar="Discussions à propos de l'agent"
-                 start="Vous parlez au steward de l'instance, à propos de cet agent (pour parler à l'agent lui-même : « Converser »). Le steward n'édite rien : une évolution décidée devient une demande, suivie à part. Le premier message ouvre la discussion, le master reçoit la fiche de l'agent."
+                 start="Vous parlez au steward de l'instance, à propos de cet agent (pour parler à l'agent lui-même : « Converser »). Le steward n'édite rien : une évolution décidée devient une demande, suivie à part. Le premier message ouvre la discussion, le steward reçoit la fiche de l'agent."
                  @tell="discuss.tell(id)" @pick="discuss.pick" @begin="discuss.begin" />
   </AppPage>
   <AppPage v-else>
