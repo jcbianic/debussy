@@ -111,6 +111,39 @@ def test_an_agent_declares_its_brief_as_text():
     assert why({"brief": " "}).startswith("agents/lead.toml.brief")
 
 
+@pytest.mark.parametrize(
+    ("agent", "denied", "expected"),
+    [
+        (Agent("a", allowed_tools=("Bash(debussy *)", "Read")), (), ("Bash", "Read")),
+        (Agent("a"), ("Bash(x *)",), ("Bash",)),  # a partial ban supposes the tool: nightly.5 lost it
+        (Agent("a", disallowed_tools=("Bash(rm *)",)), (), ("Bash",)),
+        (Agent("a", allowed_tools=("Read", "WebFetch"), disallowed_tools=("WebFetch",)), (), ("Read",)),
+        (Agent("a", allowed_tools=("Bash", "Read"), disallowed_tools=("Bash",)), ("Bash(x *)",), ("Read",)),
+        (Agent("a"), (), ()),
+        (Agent("a", model="opus"), ("WebFetch",), ()),
+        (Agent("a", allowed_tools=("Read", "Grep", "Glob")), (), ("Read",)),  # Claude Code gives them through Bash: never in `init.tools`
+        (Agent("a", allowed_tools=("Agent", "Read")), (), ("Task", "Read")),  # Agent is `Task` in `init.tools`
+        (Agent("a", allowed_tools=("Agent", "Task")), (), ("Task",)),
+        (Agent("a", allowed_tools=("Agent",), disallowed_tools=("Agent",)), (), ()),
+        (Agent("a", allowed_tools=("mcp__docs__search", "Read")), (), ("mcp__docs__search", "Read")),
+        (Agent("a", allowed_tools=("Read", "Bash(a *)", "Bash(b *)")), (), ("Read", "Bash")),
+    ],
+)
+def test_the_tools_an_agent_expects_at_launch_are_those_it_names_less_those_it_never_has(agent, denied, expected):
+    assert agent.expects(denied) == expected
+
+
+def test_an_agent_kept_reads_back_whole():
+    owning = parse_agent("lead", {"owns": ["docs/a/", {"path": "instance:b", "mode": "strict"}]}, "x")
+    for a in (Agent("lead"), parse_agent("lead", FULL, "agents/lead.toml"), Agent("x", brief="Bonjour", skills=()), owning):
+        assert Agent.from_kept(a.kept()) == a
+
+
+def test_an_agent_kept_by_an_earlier_version_reads_with_defaults_and_drops_the_keys_since_removed():
+    old = json.dumps({"id": "lead", "model": "opus", "function": "orchestrator", "template": "lead", "persona": {"name": "Ravel"}})
+    assert Agent.from_kept(old) == Agent("lead", model="opus", persona=Persona(name="Ravel"))
+
+
 def test_an_agent_keeps_paths_by_a_string_or_a_path_and_a_mode_the_repository_and_shared_unwritten():
     a = parse_agent("architect", {"owns": ["docs/a/", "instance:notes", {"path": "repo:./b//c/", "mode": "strict"}]}, "x")
     assert [(o.path, o.mode) for o in a.owns or ()] == [("repo:docs/a", "shared"), ("instance:notes", "shared"), ("repo:b/c", "strict")]

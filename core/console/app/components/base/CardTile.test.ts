@@ -7,7 +7,7 @@ import CardTile from "./CardTile.vue";
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
   word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0,
-  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "",
+  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "",
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
@@ -151,6 +151,24 @@ test("its links are the page's to name: every link to the card goes where `to` s
   assert.deepEqual([text(open.find(".cardtile__cell")), open.find(".cardtile__cell")!.getAttribute("href")], ["Ouvrir", "/elsewhere/cards/12"]);
   const decide = await mount(CardTile, props(placed({ word: "awaits" }), named));
   assert.deepEqual([text(decide.find("[data-test=board-decide]")), decide.find("[data-test=board-decide]")!.getAttribute("href")], ["Trancher", "/elsewhere/cards/12"]);
+});
+
+test("a card stalled and told says who keeps it, a button that emits the card and the keeper; one not told keeps today's mark", async () => {
+  const kept = placed({ word: "idle", stalled: true, kept_by: "task-self-1", orchestrator: "id-12", orchestrator_name: "card-12" });
+  for (const folded of [false, true]) {
+    const { find, emitted } = await mount(CardTile, props(kept, { folded }));
+    const keeper = find("[data-test=board-card-keeper]") as HTMLButtonElement;
+    assert.equal(keeper.tagName, "BUTTON");
+    assert.match(text(keeper)!, /gardée par task-self-1/);
+    assert.equal(find("[data-test=board-card-stalled]"), null);
+    keeper.click();
+    assert.deepEqual(emitted.keeper, [[12, "task-self-1"]]);
+  }
+  const unsaid = await mount(CardTile, props(placed({ word: "idle", stalled: true, orchestrator: "id-12", orchestrator_name: "card-12" })));
+  assert.equal(unsaid.find("[data-test=board-card-keeper]"), null);
+  assert.equal(text(unsaid.find("[data-test=board-card-stalled]")), "sans un mot");
+  const calm = await mount(CardTile, props(placed({ word: "idle", kept_by: "task-self-1" })));   // the brick empties it when the card goes on; the tile reads nothing else
+  assert.equal(calm.find("[data-test=board-card-keeper]"), null);
 });
 
 const SPLIT = (more = {}) => ({

@@ -49,6 +49,8 @@ its verbs:
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
   run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
   switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
+  switch_master(board, post, on, caller)  a master's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
+                                told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its orchestrator, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
@@ -926,6 +928,8 @@ class Cards:
             journal, held = self._journal(c.id)
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
             pause = self._store.paused([c.id]).get(c.id)
+            kept = self._store.watched(c.board).get(c.id, "") if c.board else ""
+            told = self._store.told("watch", [c.id]).get(c.id)
             kids = self._store.sub_states([c.id]).get(c.id, [])
         owned = self._agents.owned(f"card:{c.id}")
         below = [s for _, _, mine in self._pass.delegations({f"card:{c.id}": owned})[f"card:{c.id}"] for s in mine]  # in no session's tree
@@ -970,6 +974,8 @@ class Cards:
             spoke,
             pause,
             below,
+            kept,
+            told,
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -1219,6 +1225,8 @@ class Cards:
             kids = self._store.sub_states(c.id for c in found)  # their sub-cards, by parent: read once for the page
             names = self._names(c.requester for c in found)
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
+            kept = self._store.watched(board)
+            told = self._store.told("watch", (c.id for c in found))
         assignments = self._agents.owned_by(owners)
         now = self._clock()
         delegated = {
@@ -1259,6 +1267,8 @@ class Cards:
                     spoke.get(c.id, ""),
                     aside.get(c.id),
                     delegated[f"card:{c.id}"],
+                    kept.get(c.id, ""),
+                    told.get(c.id),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1318,6 +1328,7 @@ class Cards:
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", (c.id for c, _, _ in candidates))
             stage_told = self._store.told("stage", (c.id for c in live))
+            off = self._store.off(board)
         out = []
         for m in declared:
             key = f"stage:{m.state}" if m.state else "watch"
@@ -1355,7 +1366,8 @@ class Cards:
                     stalled=m.stalled,
                     pool=m.pool,
                     agents=agents,
-                    status=d.master_status(agents),
+                    status="off" if key in off else d.master_status(agents),
+                    off_since=off.get(key, ""),
                     in_charge=sum(x.told for x in found),
                     cards=found,
                     next_card=due.card if due else 0,
@@ -1363,6 +1375,18 @@ class Cards:
                 )
             )
         return Masters(board=board, masters=out)
+
+    def switch_master(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Masters:
+        """A master's post (`watch`: all the guard's task masters, `stage:<state>`: a state's stage master, the archivist's among them)
+        switched on or off on this machine, and what watches the board as it is now (card 56): off, the pass tells it nothing, a session
+        at work goes on, and what is due is told once it is back on. The board's file is not touched. Not the Director's alone (as
+        `switch`), and not written to any journal."""
+        board = checked_id(board)
+        if post not in {m.id for m in self.masters(board).masters}:
+            raise not_found("MASTER", f"le board n'a pas de master {post!r}")
+        with self._lock:
+            self._store.set_off(board, post, None if on else self._clock())
+        return self.masters(board)
 
     def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
         """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its
@@ -1377,7 +1401,7 @@ class Cards:
         board = checked_id(board)
         r = self._declared(self._boards.rules(board), id)
         with self._lock:
-            self._store.set_routine_off(board, r.id, None if on else self._clock())
+            self._store.set_off(board, f"routine:{r.id}", None if on else self._clock())
         return self._pass.routine(board, r, self._cycle_for(board))
 
     def counts(self) -> CardCounts:
@@ -1395,7 +1419,8 @@ class Cards:
 
     def awaiting(self) -> AwaitingCards:
         """The cards not archived that wait for the Director, on every board that has some: those that `asks` an answer first, then
-        those that `awaits` a verdict, the longest wait first in each, on a board that is not paused. Each board's own reading of its
+        those that `awaits` a verdict, the longest wait first in each, then the cards whose orchestrator's run was stopped for a tool it
+        lacks (`failed` with its reason: no other failure), on a board that is not paused. Each board's own reading of its
         cards (`on_board`), so what is listed, and counted by `counts`, is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
         with self._lock:
@@ -1410,11 +1435,12 @@ class Cards:
                 continue
             placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
             waits += [
-                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late)
+                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late, why=p.activity.failure)
                 for p in placed
-                if p.activity.word in ("asks", "awaits")
+                if p.activity.word in ("asks", "awaits") or (p.activity.word == "failed" and p.activity.failure)
             ]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
+        order = {"asks": 0, "awaits": 1}
+        return AwaitingCards(cards=sorted(waits, key=lambda a: (order.get(a.word, 2), a.since, a.card.id)))
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
@@ -1731,13 +1757,17 @@ class Cards:
         spoke: str = "",
         pause: tuple[str, str] | None = None,
         below: Sequence[SessionView] = (),
+        kept: str = "",
+        told: tuple[str, ...] | None = None,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
         (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `below`: the sessions of the delegations under its assignments, owned by
-        assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share)."""
+        assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share). `kept`, `told`: the task
+        master `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
+        stop under way, once told."""
         at_work = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
         sub_waiting = sum(s.tree_pending for s in at_work)  # sub-sessions with a message waiting
@@ -1774,6 +1804,7 @@ class Cards:
             since=doing.since,
             late=doing.late,
             stalled=doing.stalled,
+            kept_by=kept if doing.stalled and d.stop_told(told, doing.since) else "",
             waits_for=doing.waits_for,
             waits_on=doing.waits_on,
             orchestrator=orchestrator.id if orchestrator is not None else "",
@@ -1787,6 +1818,7 @@ class Cards:
             paused=paused,
             paused_since=pause[0] if pause else "",
             paused_reason=pause[1] if pause else "",
+            failure=orchestrator.failure if orchestrator is not None and doing.word == "failed" else "",
         )
 
     def _cycles(self, c: CardEntry) -> Cycles | None:

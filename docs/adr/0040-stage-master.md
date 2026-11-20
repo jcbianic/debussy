@@ -71,3 +71,13 @@ La console le dessine (carte 56) : **chaque état porte sa marque de veille** da
 les cartes en charge, son statut), qui ouvre son panneau ; un état sans stage master porte « sans veille », une marque passive : ni
 bouton, ni survol, ni action. La bande « Veille » de la page résume (« N états veillés sur M ») et mène aux colonnes. La console ne
 porte aucune règle : elle cherche l'entrée `stage:<état>` de `Masters` et dit ce que le core a dit.
+
+## Amendement (carte 56) : suspendre un stage master
+
+Un interrupteur de la machine, par poste (`stage:<état>`, l'archiviste d'un état de fin compris), dans `card_off (board, what, since)` : sans ligne, le poste est allumé. Il ne dit rien du
+fichier du board ; le Directeur le tourne par `PUT /boards/{id}/masters/{post}` (`Cards.switch_master`, qui rend la vue `masters`) ou
+`debussy board master on|off`, sans rien écrire au journal (comme une routine, ADR 0041 D5). Suspendu, le poste ne reçoit aucun avis : la passe retire de `staged` ceux de son état avant `deliver`, et le budget de l'archiviste ne les compte pas.
+
+Ce qui est dû reste dû : la preuve (`card_told`) ne s'écrit qu'à la livraison, donc ce que la suspension a retenu part **une fois** à la reprise,
+d'un coup. Une session déjà au travail continue : on n'arrête rien. La vue dit `off` (qui prime sur le statut) et `off_since` ; la console
+barre la puce ou la pastille, montre le bandeau et le bouton Suspendre / Reprendre, et ne calcule aucun nombre.

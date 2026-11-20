@@ -39,3 +39,15 @@ export function boardMasterNext(m: BoardMasterState, now: number): string {
 
 /** A master's status as a word (the brick's: `unborn`, `idle`, `running`, `failed`). */
 export const BOARD_MASTER_STATUS: Record<string, string> = { running: "en cours", idle: "au repos", unborn: "pas encore né", failed: "en échec", off: "suspendu" };
+
+/** The minute an instant fell in, « 09:05 » (UTC, as the console's day times). */
+const clock = (at: string): string => new Date(at).toISOString().slice(11, 16);
+
+/** What a switched-off master's mark says: « suspendu depuis 09:05 ». */
+export const boardOffText = (m: Pick<BoardMasterState, "off_since">): string => `suspendu depuis ${clock(m.off_since ?? "")}`;
+
+/** The banner of a master switched off on this machine: the two effects, and, for the guard, that task masters may be born (the brick's pool, no count). */
+export function boardOffBanner(m: BoardMasterState): string {
+  const back = m.kind === "task" ? `tout ce qui est dû part d'un coup, et de nouveaux task masters peuvent naître, un par tranche de ${m.pool} cartes` : "tout ce qui est dû part d'un coup";
+  return `Suspendu sur cette machine depuis ${clock(m.off_since ?? "")} : rien ne lui est dit. Une session déjà au travail continue. À la reprise, ${back}.`;
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardMasterDoes, boardMasterFor, boardMasterNext, boardMinutesText, type BoardMasterState } from "./boardMasters.ts";
+import { boardMasterDoes, boardMasterFor, boardMasterNext, boardMinutesText, boardOffBanner, boardOffText, type BoardMasterState } from "./boardMasters.ts";
 
 const master = (more: Partial<BoardMasterState> = {}): BoardMasterState => ({
   id: "watch", kind: "task", state: "", post: { function: "board-master", agents: [] }, brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
@@ -39,4 +39,15 @@ test("the next card is said with its delay, as due, or as the next entry when no
   assert.equal(boardMasterNext(master({ next_card: 57, next_at: "2026-11-19T10:04:00Z" }), NOW), "n° 57 dans 4 min");
   assert.equal(boardMasterNext(master({ next_card: 57, next_at: "2026-11-19T09:59:00Z" }), NOW), "n° 57 · due");
   assert.equal(boardMasterNext(master({ next_card: 0 }), NOW), "à la prochaine entrée");
+});
+
+test("a master switched off says since when, to the minute", () => {
+  assert.equal(boardOffText(master({ status: "off", off_since: "2026-11-19T09:05:30Z" })), "suspendu depuis 09:05");
+});
+
+test("the banner of a switched-off master says its two effects; the guard's adds that new task masters may be born, one per slice of the pool", () => {
+  const stage = boardOffBanner(master({ id: "stage:landing", kind: "stage", status: "off", off_since: "2026-11-19T09:05:00Z" }));
+  assert.equal(stage, "Suspendu sur cette machine depuis 09:05 : rien ne lui est dit. Une session déjà au travail continue. À la reprise, tout ce qui est dû part d'un coup.");
+  const guard = boardOffBanner(master({ status: "off", off_since: "2026-11-19T09:05:00Z", pool: 5 }));
+  assert.match(guard, /part d'un coup, et de nouveaux task masters peuvent naître, un par tranche de 5 cartes\.$/);
 });
