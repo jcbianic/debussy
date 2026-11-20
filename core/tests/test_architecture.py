@@ -445,8 +445,8 @@ INTERFACE = {
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         65,
-        43,
-    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + reader: what the module Journal reads its lines with (ADR 0070); Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0075)
+        44,
+    ),  # + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0075); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + reader: what the module Journal reads its lines with (ADR 0070); Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0075)
     "card": (
         70,
         56,

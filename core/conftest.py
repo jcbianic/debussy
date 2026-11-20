@@ -262,11 +262,15 @@ class World:
             works=lambda id: self.cards.works(id),
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
             places=lambda owners: {o: b.name for b in self.boards.list().boards if (o := f"board:{b.id}") in owners},
+            team=lambda owner: self.team(owner),
             clock=clock,
         )
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
+        self.team: Callable[[str], Any] = lambda owner: (
+            None
+        )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
         self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
         self.missions: Callable[[str], Any] = lambda id: self.cards.served(
             id

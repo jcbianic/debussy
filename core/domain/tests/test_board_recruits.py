@@ -373,3 +373,13 @@ def test_a_team_written_on_several_lines_is_replaced_whole_and_what_follows_it_i
     after = grammar.team(text, ["a", "b", "c"])
     assert after == TWO.replace('name = "Deux"\n', 'name = "Deux"\nrecruits = ["a", "b", "c"]\nicon = "kanban"\n')
     assert grammar.parse(after).recruits == ("a", "b", "c")
+
+
+def test_the_team_a_delegation_is_bounded_to_is_the_holders_and_the_listed_recruits_none_without_the_key_and_none_for_no_board(world):
+    world.define("b", STAFFED)
+    assert world.boards.team("b") is None  # no `recruits` key: nothing is bounded
+    world.define("b", with_recruits(STAFFED, ["cage", "satie"]))
+    assert world.boards.team("b") == ["ravel", "satie", "lucie", "faure", "cage"]  # as `recruits` says them, the ids only
+    world.define("b", with_recruits(TWO, []))
+    assert world.boards.team("b") == ["board-master"]  # an empty list bounds to the holders
+    assert world.boards.team("nope") is None

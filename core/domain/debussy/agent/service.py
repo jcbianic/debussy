@@ -135,6 +135,7 @@ class Assignments:
         denied: Sequence[str] = (),
         reads: Sequence[str] = (),
         places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
+        team: Callable[[str], Sequence[str] | None] = lambda owner: None,
         skills: Library | None = None,
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
@@ -150,6 +151,7 @@ class Assignments:
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
+        self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
@@ -207,10 +209,23 @@ class Assignments:
         if req.to not in known:
             raise refused("UNKNOWN_AGENT", f"l'agent {req.to} n'est déclaré nulle part : les agents connus sont {', '.join(known)}")
         with self._lock:
-            chain = self._chain(mine[0])
+            chain, root = self._chain(mine[0])
+            name = req.name.strip()
+            found = self._store.assignment(name) if name else None
+            resumed = (
+                found is not None and not found.archived and found.entry.name == name and found.entry.owner == d.parse_owner(_own(mine[0]))
+            )
         if req.to in chain:
             raise refused(
                 "IN_CHAIN", f"{req.to} est déjà dans la chaîne ({' → '.join(chain)}) : il ne peut pas la rejoindre une seconde fois"
+            )
+        team = None if resumed else self._team(root)  # the lock released: the port reads the bricks above
+        if team is not None and req.to not in team:
+            allowed = [a for a in team if a not in chain]
+            raise refused(
+                "OUT_OF_TEAM",
+                f"{req.to} n'est pas de l'équipe de {root} : les agents permis sont "
+                f"{', '.join(allowed) or 'aucun'}. Pour un autre agent, pose la question au Directeur.",
             )
         birth = Birth(
             role=req.to,
@@ -259,15 +274,16 @@ class Assignments:
             keys += level
         return self._sessions.retire(keys, caller, reason)
 
-    def _chain(self, held: Listed) -> list[str]:
+    def _chain(self, held: Listed) -> tuple[list[str], str]:
         """Inside the lock: the agents of the chain of owners that ends at `held`, from the furthest owner to `held`'s own: each
-        `assignment:<id>` owner followed up, a set of those seen guarding a loop that cannot be written."""
+        `assignment:<id>` owner followed up, a set of those seen guarding a loop that cannot be written; and the root, the owner
+        (`director`, a brick above's…) where the climb stops."""
         chain, seen, at = [held.entry.role], {held.entry.id}, held
         while True:
             owner = at.entry.owner
             found = self._store.listed(id=int(owner.ref)) if owner.kind == "assignment" and owner.ref.isdigit() else []
             if not found or found[0].entry.id in seen:
-                return chain[::-1]
+                return chain[::-1], f"{owner.kind}:{owner.ref}" if owner.ref else owner.kind
             at = found[0]
             seen.add(at.entry.id)
             chain.append(at.entry.role)

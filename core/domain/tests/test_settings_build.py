@@ -383,3 +383,19 @@ def test_the_end_of_a_detached_job_of_the_director_is_marked_told_with_no_messag
         time.sleep(0.1)
     db.close()
     assert d.sessions.list().sessions == []  # marked told, and nobody to wake
+
+
+def test_a_delegation_is_bounded_by_the_team_of_the_board_its_root_owner_leads_to_and_by_no_other_owner(tmp_path):
+    d = _instance(tmp_path, "")
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "cage.toml").write_text("")
+    d.boards.edit(
+        "a",
+        '[board]\nname = "a"\nrecruits = ["cage"]\n[[states]]\nid = "build"\n[[states]]\nid = "landing"\n[[types]]\nid = "card"\nlabel = "Carte"\n',
+        DIRECTOR,
+    )
+    on_a, on_b = d.cards.create(NewCard(title="x", board="a")).id, d.cards.create(NewCard(title="y", board="b")).id
+    team = build.delegation_team(d.cards, d.boards)
+    assert team(f"card:{on_a}") == ["board-master", "cage"] == team("board:a")  # the card's board, or the board itself
+    assert team(f"card:{on_b}") is None and team("board:b") is None  # a board with no `recruits` key: not bounded
+    assert team("director") is None and team("hr") is None and team("card:999") is None and team("agent:x") is None
