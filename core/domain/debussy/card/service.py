@@ -221,13 +221,15 @@ class Cards:
         jobs: Callable[[], Sequence[Job]] = lambda: (),
         github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str], Pull | None] | None = None,
+        folders: Path | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its own folder, its handler's, and its work folders
+        (`<runtime>/cards`, ADR 0075; None: its handler works in the board's clone, as before)."""
         self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
         gh = Gh()
         self._github = github or issues_by(gh)
@@ -251,6 +253,7 @@ class Cards:
             clock=clock,
             paused=paused,
             quota=quota,
+            folders=folders,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -503,7 +506,8 @@ class Cards:
             s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
-        tell = self._pass.address(c, o, self._boards.workdir(c.board), d.relieving(c), self._pass.repositories_brief(c))
+        cwd, repositories = self._pass.workplace(c)
+        tell = self._pass.address(c, o, cwd, d.relieving(c), repositories)
         told = self._agents.relieve(old.key, tell, reason, caller)
         new = self._pass.handler(c.id)
         with self._lock, self._store.transaction():
@@ -999,10 +1003,9 @@ class Cards:
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([handler])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_HANDLER", f"carte {c.id} : pas de handler, {where}")
+        cwd, told = self._pass.workplace(c)
         return self._agents.tell(
-            self._pass.address(
-                c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c), self._pass.mother(c)
-            ).model_copy(update={"files": files or []}),
+            self._pass.address(c, o, cwd, text, told, self._pass.mother(c)).model_copy(update={"files": files or []}),
             caller,
         )
 

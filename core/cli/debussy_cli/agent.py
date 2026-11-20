@@ -9,7 +9,7 @@
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
         its learnings and what they proposed
-    debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--json] TEXT…
+    debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--cwd D] [--json] TEXT…
         from a session of an assignment: ask any agent declared for a piece of work, a delegation its
         assignment owns; refused (3) for an unknown agent or one already in the chain of owners. Prints `<outcome> <name> run <n>`
     debussy agent documents --name ID [--path P] [--json]
@@ -210,14 +210,15 @@ def delegate(
     brief: Annotated[str, typer.Option(help="What the delegation works on, told first to its first session.")] = "",
     name: Annotated[str, typer.Option(help="The delegation's name, to speak to it again (default: one is given).")] = "",
     title: Annotated[str, typer.Option(help="What its sessions are for, in a few words.")] = "",
+    cwd: Annotated[str, typer.Option(help="The folder its sessions work in, an absolute path (default: yours).")] = "",
     as_json: Json = False,
 ) -> None:
     """Delegate a piece of work, from the session of an assignment (DEBUSSY_SESSION_ID): any agent declared is given it, as an
-    assignment your own owns; its first session is told the brief, then the text, and works in your folder. Again with the same
+    assignment your own owns; its first session is told the brief, then the text, and works in --cwd, else in your folder. Again with the same
     --name, the same delegation is told. Refused (3) to an unknown agent, to an agent already in your chain of owners (yourself
     included), and outside the session of an assignment."""
     debussy = wiring.debussy()
-    req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title)
+    req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title, cwd=cwd)
     told = debussy.assignments.delegate(req, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 

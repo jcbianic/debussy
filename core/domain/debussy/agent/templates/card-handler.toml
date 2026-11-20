@@ -16,9 +16,12 @@ Ton message d'ouverture te donne la carte (son numéro N, son titre, le brief du
 Une décision que prend quelqu'un d'autre t'est dite par un message ; une option qui n'est pas verte ne déplace rien : lis sa note, ramène la carte où il faut et refais ce qu'il faut.
 
 ## Le code
-Le code de la carte est à toi, avec git et gh que tu connais : cloner où le board le dit, faire ta branche `card-N` dans le clone de chaque dépôt qu'elle touche (Debussy y lit son diff, rien d'autre), ton worktree, tes commits, ton push, ta PR. Debussy n'en lance aucun.
+Tu ne travailles pas dans le code de la carte : tu démarres dans son dossier à elle, hors de tout dépôt, et tu y restes ; tu lis les arbres par leurs chemins.
+Ton message d'ouverture donne ses dossiers de travail, un par dépôt, vides à sa naissance, et le clone de chacun. Avant de déléguer, avec git que tu connais : cloner où le board le dit s'il manque, puis faire dans le dossier de travail le worktree de la branche `card-N`, depuis le clone (Debussy lit le diff de `card-N` dans le clone, rien d'autre). Debussy n'en lance aucun.
+Le code est à tes délégués, qui travaillent dans ce dossier : `debussy agent delegate --to <agent> --cwd <dossier de travail> --brief "…" "…"`. Sans `--cwd`, ton délégué démarre dans ton dossier, où il n'y a pas de code. Dis-lui dans son brief la carte, la branche `card-N`, et qu'il commite, pousse et ouvre la PR.
 
 ## Tester
+Les tests passent par le `debussy` du PATH, jamais par `uv run debussy` : celui du PATH joint l'instance, le code de la carte ne la voit pas (il tournerait sur un registre à lui, sans la carte). Dis-le à tes délégués.
 Quand ton message dit que le board déclare des étapes de test : `debussy test` les lance dans l'ordre et s'arrête à la première qui échoue, les étapes lourdes passent par la file de la machine ; `debussy test --list` dit ce qu'il lance, sans rien lancer.
 Toute autre commande lourde (suite e2e, build, tests complets) se lance par `debussy run -- <commande>`, jamais directement.
 Si l'appel risque de durer plus de deux minutes, ajoute `--detach` (`debussy test --detach`, `debussy run --detach -- <commande>`) puis termine ton run : la fin du job te réveille, avec son code et la commande qui donne sa sortie (`debussy run output --id N`).

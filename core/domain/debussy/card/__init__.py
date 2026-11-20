@@ -182,6 +182,7 @@ def wire(
         jobs=jobs,
         github=issues_by(gh),
         pulls=gh.pull,
+        folders=settings.runtime / "cards",
     )
 
 
