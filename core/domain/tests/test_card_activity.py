@@ -817,3 +817,25 @@ def test_a_card_whose_orchestrator_has_every_tool_is_unchanged(act):
     act.sessions.sweep()
     assert act.cards.get(c).activity.word == "running" and act.cards.get(c).activity.failure == ""
     assert act.cards.awaiting().cards == []
+
+
+def test_a_card_shows_the_sessions_of_its_delegations(act):
+    c = new(act)
+    end_run(act)
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    assert {s.name for s in act.cards.get(c).sessions} == {"card-1", "relecture"}
+    act.agent.finish(act.sessions.get("relecture").runs[-1].id)
+    act.sessions.sweep()
+    act.sessions.archive("relecture")
+    assert {s.name for s in act.cards.get(c).sessions} == {"card-1", "relecture"}  # archived, it is still the card's
+
+
+def test_a_delegation_s_waiting_message_counts_once_in_the_activity(act):
+    c = new(act)
+    end_run(act)
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    detail = act.cards.get(c)
+    assert len([s for s in detail.sessions if s.name == "relecture"]) == 1
+    assert detail.activity.active == 1  # the delegation at work, once whether it is listed or not

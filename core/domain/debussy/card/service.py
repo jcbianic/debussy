@@ -1148,7 +1148,7 @@ class Cards:
             board_icon=board.icon if board else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
-            sessions=sessions,
+            sessions=sorted([*sessions, *below], key=lambda s: s.started_at, reverse=True),  # `doing` took `sessions` alone: `below` counts once
             orchestrator=orchestrator,
             type=t,
             outcome=cycles.cards.outcome(c.state) if cycles else "",
