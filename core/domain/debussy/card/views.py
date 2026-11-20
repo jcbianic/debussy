@@ -46,12 +46,27 @@ class NewCard(BaseModel):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
 
-    title: str = Field(min_length=1)
+    title: str = ""  # empty: the card is titled with the first line of its brief, provisionally (a title or a brief is required)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
     type: str = ""  # its card type, one its board declares; default: the board's first
     ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
+
+
+class SubCard(BaseModel):
+    """One piece of a split: its title, its brief and its card type (default: the board's first), as a new card's."""
+
+    title: str = Field(min_length=1)
+    brief: str = ""
+    type: str = ""
+
+
+class Split(BaseModel):
+    """What a card is cut into (ADR 0069): two to five sub-cards, in order, born together on its board. The count is the service's to
+    judge, so that its refusal says why."""
+
+    cards: list[SubCard]
 
 
 class Arm(BaseModel):
@@ -80,6 +95,7 @@ class CardView(View):
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -100,6 +116,7 @@ class CardView(View):
             issue=c.issue,
             issue_url=issue_url(c.issue),
             routine=c.routine,
+            parent=c.parent,
         )
 
 
@@ -235,13 +252,14 @@ class Commented(View):
 
 
 class ReviewComment(BaseModel):
-    """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
-    `old`: what was removed), and the comment."""
+    """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
+    what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
 
     path: str = Field(min_length=1)
     line: int = Field(ge=1)
     side: Literal["new", "old"] = "new"
     text: str = Field(min_length=1)
+    end_line: int | None = Field(default=None, ge=1)
 
 
 class Reviewed(View):
@@ -485,6 +503,34 @@ class CardAgent(View):
     interventions: int
 
 
+class SubCardView(View):
+    """A sub-card in its split (ADR 0069): where it stands (`state`, and the `column` of its board that holds it, empty if none does),
+    how it ended (`outcome`: "success" or "failure" at an end state, "": in progress) and what it is doing now (`word`)."""
+
+    id: int
+    title: str
+    state: str = ""
+    column: str = ""
+    outcome: str = ""
+    word: ActivityWord
+
+
+class CardSplit(View):
+    """A card cut into sub-cards (ADR 0069), read from the parent card or from any of them: the parent (`parent`, her `title`), her
+    sub-cards not archived in order, how many are `done` (at an end state, whatever the outcome), how many in all (`total`) and how
+    many `waiting` for the Director (`asks` or `awaits`). Computed by the brick, never kept. On a board's page (`CardsOnBoard.splits`) it
+    also says the `columns` it spans, by id in the board's order: the parent card's and those holding a grouped sub-card (`SplitGroup`);
+    empty on a card's own page."""
+
+    parent: int
+    title: str
+    cards: list[SubCardView]
+    done: int = 0
+    total: int = 0
+    waiting: int = 0
+    columns: list[str] = []
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -494,6 +540,7 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
     board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
@@ -518,6 +565,7 @@ class CardDetail(View):
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
+    split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
 
 
 class DiffRow(View):
@@ -531,10 +579,12 @@ class DiffRow(View):
 
 
 class DiffComment(View):
-    """A comment of a review on a line of a file's diff, as the card shows it: where, what, when and by whom. `anchor` is the line's
-    text when it was made; `outdated`: that line is no longer in the diff read now (the branch moved), so it is shown at the file's end."""
+    """A comment of a review on a line, or a range of lines, of a file's diff, as the card shows it: where (`end_line` is `line` for one
+    line), what, when and by whom. `anchor` is the text of its lines when it was made; `outdated`: they are no longer, whole and as they
+    were, in the diff read now (the branch moved), so it is shown at the file's end."""
 
     line: int
+    end_line: int
     side: Literal["new", "old"]
     text: str
     at: str
@@ -590,6 +640,7 @@ class PlacedCard(View):
     opening the card)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
@@ -614,11 +665,12 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
-WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
+WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
+    """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
+    when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its orchestrator will be started by the
     next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
@@ -627,13 +679,17 @@ class WaitingCard(View):
     reason: WaitReason
     rank: int = 0
     since: str = ""
+    late: bool = False
 
 
 class WaitingCards(View):
-    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
+    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first),
+    then what the machine holds, those of its board's queue first, by rank, then the others, the oldest first. `paused`: the board is
+    paused, so the cards that wait for the Director are not listed, as `awaiting` leaves them out."""
 
     board: str
     cards: list[WaitingCard]
+    paused: bool = False
 
 
 class BoardStats(View):
@@ -685,6 +741,17 @@ class CardsAtState(View):
     label: str
     start: bool = False
     fold: bool = False  # its board shows its cards folded to a line by default
+    cards: list[PlacedCard]  # the cards at it that are not grouped (`SplitGroup`)
+    grouped: int = 0  # the sub-cards at it drawn in a group of their column, all the split's, whatever is searched or read
+
+
+class SplitGroup(View):
+    """The sub-cards of one split that a column shows together (ADR 0069): the parent card's number (`parent`), how many of the split's sub-cards
+    stand in the column (`here`, all of them, whatever is searched or read) and those of them read (`cards`, newest first). A sub-card is
+    in its group and not among its state's `cards`: never twice."""
+
+    parent: int
+    here: int
     cards: list[PlacedCard]
 
 
@@ -692,7 +759,8 @@ class CardColumn(View):
     id: str
     label: str
     states: list[CardsAtState]
-    count: int = 0  # the cards at its states
+    count: int = 0  # the cards at its states, grouped or not
+    groups: list[SplitGroup] = []  # the splits drawn here, by parent card's number
 
 
 class TurnsView(View):
@@ -738,11 +806,14 @@ class Routines(View):
 
 class CardsOnBoard(View):
     """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
-    works and who waits for a place, among the cards read."""
+    works and who waits for a place, among the cards read; `splits`: the splits drawn on it (ADR 0069), by parent card's number: those
+    whose parent card is neither archived nor at an end state and one of whose sub-cards is among the cards read, counted on all their
+    sub-cards."""
 
     board: str
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
+    splits: list[CardSplit] = []
     total: int = 0
     open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
