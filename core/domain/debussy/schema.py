@@ -120,8 +120,9 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
     card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage steward; card_routine_off copied
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
-    card.SCHEMA_V20,  # 74. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0073)
-    board.SCHEMA_V15,  # 75. the four posts are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0074)
+    queue.SCHEMA_V7,  # 74. jobs.detached and jobs.told_at: a detached job's end is told to its owner, once (ADR 0052)
+    card.SCHEMA_V20,  # 75. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0073)
+    board.SCHEMA_V15,  # 76. the four posts are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0074)
 )
 
 

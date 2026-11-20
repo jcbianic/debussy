@@ -113,6 +113,7 @@ class Posts:
             threshold=w.steward.threshold,
             pool=w.pool,
             stalled=w.stalled,
+            tries=w.tries,
         )
 
 

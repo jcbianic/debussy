@@ -30,7 +30,7 @@ test("on the definition's own page, the rail does not lead to itself", async () 
 
 test("a late card is said, and a board that watches its cards no longer says who keeps them: the Veille does", async () => {
   const watched = detail();
-  watched.board.watch = { steward: post("task-steward", "watcher"), pool: 5, stalled: 30 };
+  watched.board.watch = { steward: post("task-steward", "watcher"), pool: 5, stalled: 30, tries: 2 };
   watched.board.activity.late = 20;
   const { find } = await mount(Rail, { detail: watched });
   assert.match(find("[data-test=board-facts]")!.textContent!, /Retard\s*après 20 min/);

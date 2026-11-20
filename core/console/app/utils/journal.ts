@@ -2,6 +2,7 @@
 // words (the console writes the sentence, from the line's owner and kind), its icon (its role's) and hour, and the lines by day. The pages
 // that show a journal (a card's, a board's, the instance's) share it; the links are theirs. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import { dayLabel, dayOf } from "./format.ts";
 
 /** A line of a journal, as a person reads it: its owner (a card, a board), the state it was at, who wrote it, its data. */
 export type JournalLine = Schemas["Line"];
@@ -91,20 +92,6 @@ const KIND_ICONS: Record<string, string> = {
 /** A line's icon, by its role (a row of a timeline, which has none, by its kind). */
 export const journalLineIcon = (l: { kind: string; role?: JournalLine["role"] }) => (l.role ? ROLE_ICONS[l.role] : KIND_ICONS[l.kind]) ?? "i-lucide-dot";
 
-/** A line's hour, as the ledger writes it (UTC): « 14:02 ». */
-export const journalLineHour = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
-
-const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-/** A day of the ledger (UTC, `2026-11-07`) in words, from `now`: « Aujourd'hui », « Hier », « samedi 7 novembre ». */
-export function journalDayLabel(day: string, now: number): string {
-  const today = new Date(now).toISOString().slice(0, 10);
-  const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
-  if (day === today) return "Aujourd'hui";
-  if (day === yesterday) return "Hier";
-  const t = Date.parse(`${day}T12:00:00Z`);
-  return Number.isNaN(t) ? day : DAY.format(t);
-}
-
 /** The most that separates two lines of one episode. */
 const EPISODE_GAP = 25 * 60_000;
 
@@ -112,13 +99,13 @@ const EPISODE_GAP = 25 * 60_000;
 export type JournalEpisode = { id: number; owner: string; side: "director" | "others"; day: string; lines: JournalLine[] };
 
 /** Lines (given oldest first) as episodes, the newest first (by their last line). A line joins the episode of its owner and side when it
- *  follows that episode's last line by 25 minutes at most, the same UTC day; a line of a board is an episode alone. */
-export function journalEpisodes(lines: readonly JournalLine[]): JournalEpisode[] {
+ *  follows that episode's last line by 25 minutes at most, the same day in the reader's zone; a line of a board is an episode alone. */
+export function journalEpisodes(lines: readonly JournalLine[], zone: string): JournalEpisode[] {
   const all: JournalEpisode[] = [];
   const open = new Map<string, JournalEpisode>();   // the last episode of each owner and side
   for (const l of lines) {
     const side = l.actor === "director" ? "director" : "others";
-    const day = l.at.slice(0, 10);
+    const day = dayOf(l.at, zone);
     const key = `${l.owner}|${side}`;
     const last = open.get(key);
     const prev = last?.lines[last.lines.length - 1];
@@ -220,13 +207,13 @@ export function journalStateStep(l: Pick<JournalLine, "state_rank" | "state_rank
   return l.state_ranks === 1 ? 0 : (Math.round((l.state_rank / (l.state_ranks - 1)) * 5) as JournalStep);
 }
 
-/** A journal's lines (given oldest first) as they are read: by day, the newest day first, each day its episodes, the newest first. */
-export function journalDays(lines: readonly JournalLine[], now: number): { day: string; label: string; episodes: JournalEpisode[] }[] {
+/** A journal's lines (given oldest first) as they are read: by day in the reader's zone, the newest day first, each day its episodes, the newest first. */
+export function journalDays(lines: readonly JournalLine[], now: number, zone: string): { day: string; label: string; episodes: JournalEpisode[] }[] {
   const days: { day: string; label: string; episodes: JournalEpisode[] }[] = [];
-  for (const e of journalEpisodes(lines)) {
+  for (const e of journalEpisodes(lines, zone)) {
     const last = days[days.length - 1];
     if (last && last.day === e.day) last.episodes.push(e);
-    else days.push({ day: e.day, label: journalDayLabel(e.day, now), episodes: [e] });
+    else days.push({ day: e.day, label: dayLabel(e.day, now, zone), episodes: [e] });
   }
   return days;
 }
