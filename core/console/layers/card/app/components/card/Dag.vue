@@ -22,6 +22,8 @@ const open = computed(() => props.nodes.find((n) => n.id === box.value));
 const last = defineModel<string>("last", { default: "" });   // the box entered last, or chosen by the arrows: the map marks it, and the next ready one is the one after it
 watch(box, (id) => { if (id) last.value = id; }, { immediate: true });
 const enter = (id: string) => { last.value = id; box.value = id; };
+// Entering a box takes the Director to the top of the dag: the trail is where he looks, not under the card's sticky header (the CSS leaves room for it, `scroll-margin-top`).
+watch(box, async (id, was) => { if (id && !was) { await nextTick(); root.value?.scrollIntoView({ block: "start" }); } });
 const root = ref<HTMLElement>();
 // The box the arrows chose takes the focus, in the graph and in the list (the one the sheet hides has none to give); Enter on it enters, as a click does.
 watch(last, async (id) => {

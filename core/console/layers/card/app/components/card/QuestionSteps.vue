@@ -7,9 +7,11 @@
 // reopens the steps, the only way to send again. `locked`: the questions are read and nothing is answered or sent (a box of a dag that waits for another). The drafts (`v-model:drafts`, those of one container, by question) and the wider contexts
 // unfolded (`v-model:contexts`, keys of `deposit` and question) are the parent's to keep; a question with no draft starts from the answer it
 // already has. Starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
+// Three optional looks, all off by default (the questionnaire keeps its own): `list` draws the options as a list of radios, the advised one tagged « Conseillée »;
+// `column` lists the questions beside the card (numbered, ticked once answered, the current one marked; a click goes to it); `compact` words the way on (« ‹ Précédente », « Suivante · i/N › ») to fit one line.
 import type { CardAnswerDraft as Draft, CardQuestion } from "../../utils/cards";
 
-const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean }>();
+const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; list?: boolean; column?: boolean; compact?: boolean }>();
 const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string] }>();
 const every = computed(() => props.questions);
 
@@ -80,6 +82,12 @@ const shownAnswer = (id: string) => {
   const label = d.other ? "Autre" : (q?.options.find((o) => o.id === d.option)?.label ?? "");
   return [label, d.note.trim() && (d.other ? `« ${d.note.trim()} »` : `(${d.note.trim()})`)].filter(Boolean).join(" ");
 };
+const nextLabel = computed(() => {
+  const compact = props.compact;
+  const last = step.value === steps.value.length - 1;
+  return compact ? (last ? "Revoir et envoyer ›" : `Suivante · ${step.value + 2}/${steps.value.length} ›`) : last ? "Récapitulatif" : "Suivant";
+});
+const goto = (i: number) => { fromRecap.value = false; step.value = i; };
 function send() {
   if (!complete.value) return;
   emit("send", steps.value.map((q) => { const d = draftOf(q.id); return { question: q.id, option: d.other ? "" : d.option, note: d.note.trim() }; }), closing.value.trim());
@@ -94,11 +102,30 @@ function send() {
       <UButton size="sm" color="neutral" variant="outline" label="Modifier mes réponses" data-test="card-edit" @click="reopen" />
     </div>
   </template>
-  <template v-else>
+  <div v-else class="card-stepper" :data-column="column || undefined">
+    <ol v-if="column" class="card-stepcol" aria-label="Les questions" data-test="card-steps-col">
+      <li v-for="(q, i) in steps" :key="q.id">
+        <button type="button" :aria-current="i === step ? 'step' : undefined" :data-done="answered(q.id) || undefined" @click="goto(i)">
+          <span class="card-stepcol__n">{{ answered(q.id) ? "✓" : i + 1 }}</span><span>{{ q.text }}</span><span v-if="answered(q.id)" class="card-stepcol__a">{{ shownAnswer(q.id) }}</span>
+        </button>
+      </li>
+      <li><button type="button" class="card-stepcol__send" :aria-current="recap ? 'step' : undefined" @click="goto(steps.length)"><span class="card-stepcol__n">→</span><span>Revoir et envoyer</span></button></li>
+    </ol>
+    <div class="card-stepper__main">
     <p class="card-questions__progress" data-test="card-progress">{{ recap ? "Récapitulatif" : `Question ${step + 1} / ${steps.length}` }}</p>
     <article v-if="shown" :key="shown.id" class="card-question" :data-open="!answered(shown.id) || undefined" :data-test="`card-question-${shown.id}`">
       <CardQuestionHead :question="shown" :shortcut="shortcut" :open="unfolded(shown)" @update:open="(o) => unfold(shown!, o)" />
-      <div class="card-options">
+      <fieldset v-if="list" class="card-opts" :aria-label="shown.text">
+        <label v-for="o in shown.options" :key="o.id" class="card-opt" :data-chosen="(!draftOf(shown.id).other && draftOf(shown.id).option === o.id) || undefined">
+          <input type="radio" :name="`opt-${shown.id}`" :checked="!draftOf(shown.id).other && draftOf(shown.id).option === o.id" :disabled="locked" :data-test="`card-answer-${shown.id}-${o.id}`" @click="choose(shown.id, o.id)">
+          <span>{{ o.label }}</span><em v-if="o.id === shown.recommend" class="card-opt__rec">Conseillée</em>
+        </label>
+        <label class="card-opt" :data-chosen="draftOf(shown.id).other || undefined">
+          <input type="radio" :name="`opt-${shown.id}`" :checked="draftOf(shown.id).other" :disabled="locked" :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })">
+          <span>Autre…</span>
+        </label>
+      </fieldset>
+      <div v-else class="card-options">
         <UButton
           v-for="o in shown.options" :key="o.id" size="sm" :color="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'primary' : 'neutral'" :variant="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'solid' : 'outline'"
           :label="o.id === shown.recommend ? `${o.label} (conseillée)` : o.label" :disabled="locked" :data-test="`card-answer-${shown.id}-${o.id}`" @click="choose(shown.id, o.id)"
@@ -108,7 +135,7 @@ function send() {
           :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })"
         />
       </div>
-      <p v-if="shown.recommend && shown.why" class="card-question__why">Conseillée : {{ shown.why }}</p>
+      <p v-if="shown.recommend && shown.why" class="card-question__why"><b>Conseillée :</b> {{ shown.why }}</p>
       <UTextarea
         :model-value="draftOf(shown.id).note" class="field-wide" :rows="draftOf(shown.id).other ? 3 : 1"
         :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'orchestrateur (facultative)'" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
@@ -128,10 +155,12 @@ function send() {
       <UTextarea v-if="!locked" v-model="closing" class="field-wide" :rows="2" placeholder="Un mot de clôture, pour l'orchestrateur (facultatif)" data-test="card-closing" />
     </article>
     <div class="card-steps">
-      <UButton size="sm" color="neutral" variant="outline" label="Précédent" :disabled="step === 0" data-test="card-prev" @click="step--" />
-      <UButton v-if="!recap" size="sm" color="neutral" variant="outline" :label="step === steps.length - 1 ? 'Récapitulatif' : 'Suivant'" data-test="card-next" @click="step++" />
+      <UButton size="sm" color="neutral" variant="outline" 
+        :label="compact ? '‹ Précédente' : 'Précédent'" :disabled="step === 0" data-test="card-prev" @click="step--" />
+      <UButton v-if="!recap" size="sm" color="neutral" variant="outline" :label="nextLabel" data-test="card-next" @click="step++" />
       <UButton v-else-if="!locked" size="sm" color="primary" :label="sendLabel" :disabled="!complete" :loading="busy" data-test="card-send" @click="send" />
       <UButton v-if="editing" size="sm" color="neutral" variant="ghost" label="Annuler" data-test="card-cancel" @click="cancel" />
     </div>
-  </template>
+    </div>
+  </div>
 </template>
