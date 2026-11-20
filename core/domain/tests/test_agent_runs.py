@@ -24,7 +24,7 @@ def work(world, outcomes):
     owners = [OwnerWork(owner=f"ticket:{n}", outcome=o) for n, o in outcomes.items()]
     post = PostWork(scope="desk:1", scope_name="Le guichet", post="Chef", function="chief", owners=owners)
     world.assignments = Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", works=lambda _: [post], clock=world.clock
+        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", works=lambda _: [post], clock=world.clock
     )
 
 

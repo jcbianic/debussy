@@ -50,3 +50,9 @@ test("a post that holds requests leads to them", async () => {
   assert.deepEqual(findAll("[data-test=agent-post-requests]").map((a) => a.getAttribute("href")!.endsWith("/poste-master-flux")), [true]);
   assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Steward, Flux/);
 });
+
+test("its rail gives its id to copy, exactly", async () => {
+  const { find, emitted } = await mount(Rail, { agent: agent({ id: "k7m2qx" }), face: null, posts: [] });
+  (find("[data-test=agent-id] [data-test=copy-id]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["k7m2qx"]]);
+});

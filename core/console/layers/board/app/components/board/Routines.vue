@@ -20,7 +20,7 @@ defineEmits<{ run: [id: string]; switch: [id: string, on: boolean] }>();
       <small v-if="boardRoutineAsks(r.routine)" class="board-routine__asks" data-test="board-routine-asks">Demande : {{ boardRoutineAsks(r.routine) }}</small>
       <small data-test="board-routine-next">{{ boardRoutineNext(r, now) }}</small>
       <small v-if="r.card" data-test="board-routine-last">
-        Dernière carte : <NuxtLink :to="boardCardPath(board, r.card)" class="board-link">n° {{ r.card }}</NuxtLink> · {{ ago(r.last_at, now) }}
+        Dernière carte : <NuxtLink :to="cardPath({ id: r.card })" class="board-link">n° {{ r.card }}</NuxtLink> · {{ ago(r.last_at, now) }}
       </small>
       <small v-else data-test="board-routine-never">Aucune carte ouverte pour l'instant.</small>
       <span class="board-routine__actions">

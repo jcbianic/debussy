@@ -23,7 +23,6 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from itertools import count
 from typing import Literal, Protocol, get_args
 
 from debussy.board import Posting
@@ -335,13 +334,10 @@ def steward_name(board: str, state: str = "", n: int = 1) -> str:
     return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
 
 
-def steward_of(board: str, name: str) -> str | None:
-    """The post whose assignment is called `name` on `board`, the inverse of `steward_name`: `watch` or `stage:<state>`; None for the Board
-    Steward's or a recruit's. Nothing else cuts a name."""
-    if (n := name.removeprefix(f"task-{board}-")) != name and n.isdigit():
-        return "watch"
-    state = name.removeprefix(f"stage-{board}-")
-    return f"stage:{state}" if state and state != name else None
+def post_of(thread: str) -> str | None:
+    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
+    the Board Steward's or a recruit's. A name is never cut."""
+    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
@@ -533,6 +529,7 @@ class Steward:
     name: str
     title: str
     o: Posting
+    thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0076, H6)
 
 
 @dataclass(frozen=True)
@@ -624,7 +621,7 @@ def staged(
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
         title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {board}"
-        steward = Steward(board, steward_name(board, c.state), title, o)
+        steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
 
@@ -703,6 +700,9 @@ def watched(
     asks the Director, a line of the kind `questions` gives for the card (the kind his answer answers; none: no question, and the
     message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
     keepers = Counter(kept.values())
+    numbered = {
+        i: steward_name(board, n=i) for i in range(1, len(kept) + len(stalled) + 2)
+    }  # the number a keeper's name was given: kept, never read back
     out: list[Summons] = []
     for c, since, silent, waits_for, waits_on in sorted(stalled, key=lambda x: x[0].id):
         before = told.get(c.id, ())
@@ -715,7 +715,12 @@ def watched(
         if n > o.tries:
             out.append(Summons(c, "", Proof("watch", key, kept.get(c.id, "")), ask=ask, tell=False))
             continue
-        name = kept.get(c.id) or next(k for k in (steward_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
+        if c.id in kept:
+            name = kept[c.id]
+            number = next((i for i, n in numbered.items() if n == name), 0)  # 0: a name this pass did not number, its thread born with it
+        else:
+            number = next(i for i in range(1, len(keepers) + 2) if keepers[numbered[i]] < o.pool)
+            name = numbered[number]
         ago = round(seconds(since, now) / 60)
         what = "travaille sans un mot" if silent else "est arrêtée"
         why = "" if silent else ", sans explication"
@@ -724,8 +729,7 @@ def watched(
         text += "" if silent else f" Elle attend : {waits}."  # a silent card works: it waits for nothing
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
-        num = next(i for i in count(1) if steward_name(board, n=i) == name)
-        steward = Steward(board, name, f"Task Steward {num} du board {board}", o)
+        steward = Steward(board, name, f"Task Steward {number or name} du board {board}", o, f"task:{number}" if number else "")
         out.append(
             Summons(
                 c,

@@ -73,6 +73,12 @@ def output[V: BaseModel](out: V, as_json: bool, text: Callable[[V], str]) -> Non
     typer.echo(out.model_dump_json(indent=2) if as_json else text(out))
 
 
+def named(id: str, name: str) -> str:
+    """An id with its name beside it (`k7m2qx « Atelier »`): the id is what the next command takes, the name what a person reads. A name
+    that is the id (or none) says nothing more."""
+    return f"{id} « {name} »" if name and name != id else id
+
+
 def duration(s: int) -> str:
     """Seconds in words: `45s`, `12m`, `1h05`, `2d03h`."""
     if s < 60:
