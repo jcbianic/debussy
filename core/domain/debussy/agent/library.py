@@ -2,7 +2,8 @@
 written in its `skills.toml`; the catalogue is the skills they hold; an agent has those installed on it (`skills = [...]` in its file,
 the Director's act) and no other: its session runs with an assembled plugin of them alone, never the skills of the repository it works in.
 
-    Library(agents, runtime)        over the instance's `agents/` folder (None: no instance) and the runtime, where Git sources are kept
+    Library(agents, runtime, claude=)  over the instance's `agents/` folder (None: no instance), the runtime, where Git sources are kept,
+                                    and the instance's Claude folder, whose settings give the hooks a session runs
     .sources()                      the libraries plugged in, each with its skills' number (`SkillSource`)
     .add(ref, caller)               a library plugged in: the Director's; its skills read; refused when it holds none, or is plugged already
     .remove(ref, caller)            a library unplugged
@@ -13,8 +14,9 @@ the Director's act) and no other: its session runs with an assembled plugin of t
     .installed(id)                  the skills an agent's file installs
     .install(id, names, caller)     skills installed on an agent, written in its file (the Director's); refused, saying so, for a name
                                     the catalogue does not hold; `.uninstall(id, names, caller)` the same the other way
-    .isolation(role, cwd)           Claude Code's arguments for a session of `role`: no setting source, a plugin of its installed skills
-                                    and the instructions of `cwd`'s repository given back"""
+    .isolation(role, cwd)           Claude Code's arguments for a session of `role`: no setting source, the instance's hooks (`--settings`,
+                                    nothing else of its settings), a plugin of its installed skills and the instructions of `cwd`'s
+                                    repository given back"""
 
 from __future__ import annotations
 
@@ -78,7 +80,9 @@ class Library:
         *,
         fetch: Callable[[str, Path], None] = git.clone,
         refresh: Callable[[Path], None] = git.update,
+        claude: Path | None = None,
     ):
+        self._claude = claude
         self._agents, self._fetch, self._refresh = agents, fetch, refresh
         self._file = agents.parent / FILE if agents is not None else None
         self._kept, self._plugins, self._context = (
@@ -198,6 +202,8 @@ class Library:
         read), a plugin of the skills installed on it, and what the repository's `CLAUDE.md` files say, given back as a file of the prompt.
         Read at every launch, so it writes a file only when its content is new (a plugin and a context file are named by their content)."""
         args = ["--setting-sources", ""]
+        if hooks := self._hooks():
+            args += ["--settings", json.dumps({"hooks": hooks})]
         known = self._skills()
         names = [n for n in dict.fromkeys(role.skills or ()) if n in known]
         if names:
@@ -213,6 +219,17 @@ class Library:
         return args
 
     # ------------------------------------------------------------------------------------------------------------------ internal
+
+    def _hooks(self) -> dict[str, object]:
+        """The `hooks` of the instance's Claude settings, and nothing else of that file; empty when it is absent, unreadable or has none."""
+        if self._claude is None:
+            return {}
+        try:
+            data = json.loads((self._claude / "settings.json").read_text())
+        except OSError, ValueError:
+            return {}
+        hooks = data.get("hooks") if isinstance(data, dict) else None
+        return hooks if isinstance(hooks, dict) else {}
 
     def _director(self, caller: Caller) -> None:
         if caller.kind != "director":

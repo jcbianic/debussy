@@ -146,7 +146,7 @@ def wire(
     them down."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    library = Library(folder, settings.runtime) if settings.instance else None
+    library = Library(folder, settings.runtime, claude=settings.claude_dir) if settings.instance else None
     return Assignments(
         ledger,
         sessions,

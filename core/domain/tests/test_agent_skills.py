@@ -151,6 +151,48 @@ def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_
     assert "Rule: tests first." in prompt and "imported.md" in prompt
 
 
+def _launch_flags(world, library, local, tmp_path):
+    agent_file(world, 'skills = ["tdd"]\ninstructions = "Tu mènes."\n')
+    library.add(str(local), DIRECTOR)
+    assignments = Assignments(
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        skills=library,
+        clock=world.assignments._clock,
+    )
+    assignments.birth("lead-1", Birth(role="lead", owner="ticket:1", cwd=str(tmp_path)), DIRECTOR)
+    args = json.loads(assignments._store.assignment("lead-1").entry.args)  # type: ignore[union-attr]
+    return {args[i]: args[i + 1] for i in range(len(args) - 1) if args[i].startswith("--")}
+
+
+def test_a_session_of_an_agent_runs_the_instance_s_hooks_and_nothing_else_of_its_settings(world, library, local, tmp_path):
+    hooks = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/abs/guard.sh"}]}]}
+    claude = tmp_path / "instance-claude"
+    claude.mkdir()
+    (claude / "settings.json").write_text(
+        json.dumps(
+            {"hooks": hooks, "enabledPlugins": {"x@y": True}, "permissions": {"allow": ["Bash"]}, "env": {"A": "1"}, "model": "opus"}
+        )
+    )
+    library._claude = claude
+    flag = _launch_flags(world, library, local, tmp_path)
+    assert json.loads(flag["--settings"]) == {"hooks": hooks}
+    assert flag["--setting-sources"] == ""
+
+
+@pytest.mark.parametrize("content", [None, "{}", '{"model": "x"}', "not json", '{"hooks": {}}', "[1]"])
+def test_without_hooks_in_the_instance_s_settings_a_session_gets_no_settings_flag(world, library, local, tmp_path, content):
+    claude = tmp_path / "instance-claude"
+    claude.mkdir()
+    if content is not None:
+        (claude / "settings.json").write_text(content)
+    library._claude = claude
+    flag = _launch_flags(world, library, local, tmp_path)
+    assert "--settings" not in flag and flag["--setting-sources"] == ""
+
+
 def test_without_a_library_a_session_is_launched_as_before(world):
     agent_file(world, 'skills = ["tdd"]\n')
     world.assignments.birth("lead-1", Birth(role="lead", owner="ticket:1"), DIRECTOR)
