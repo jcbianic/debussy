@@ -280,11 +280,11 @@ def refused_as_read_only(w, card, caller, verb):
 @pytest.mark.parametrize("verb", WRITES)
 def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(two, verb):
     talk = Caller("session", two.boards.talk("auto", "card-orchestrator", "Où en est-on ?", DIRECTOR).session)
-    before = two.cards.journal(card="1").model_dump()
+    before = two.journal.page("card:1").model_dump()
     assert two.cards.home(talk.ref).board == "auto" and two.cards.home(talk.ref).card == 0  # what it reads of its home is as ever
     for card in ("1", "2"):
         assert refused_as_read_only(two, card, talk, verb)
-    assert two.cards.journal(card="1").model_dump() == before
+    assert two.journal.page("card:1").model_dump() == before
 
 
 @pytest.mark.parametrize("verb", WRITES)
