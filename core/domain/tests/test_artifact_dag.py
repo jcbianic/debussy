@@ -18,7 +18,7 @@ from debussy.artifact.model import (
 )
 from debussy.kernel.errors import DomainError
 
-Q = "[[nodes.questions]]\nid = '{id}'\ntext = '{text}'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n{extra}"
+Q = "[[nodes.questions]]\nid = '{id}'\ntext = '{text}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n{extra}"
 
 
 def question(id, text="Quoi ?", extra=""):
@@ -134,9 +134,8 @@ BASE = box("a", (), question("q1"), question("q2"), extra="context = 'ctx'\n")
         box("a", (), question("q2"), question("q1"), extra="context = 'ctx'\n"),  # the order
         BASE.replace("Boîte a", "Autre titre"),  # the label
         BASE.replace("needs = []", "needs = []").replace("ctx", "un autre texte"),  # the box's context
-        BASE.replace(
-            "[[nodes.questions]]\nid = 'q1'", "[[nodes.questions]]\nwhy = 'parce que'\nrecommend = 'y'\ncontext = 'aide'\nid = 'q1'"
-        ),
+        BASE.replace("[[nodes.questions]]\nid = 'q1'", "[[nodes.questions]]\nwhy = 'parce que'\nrecommend = 'y'\nid = 'q1'"),
+        BASE.replace("Ce qui est demandé.", "aide"),  # a question's context
     ],
 )
 def test_the_order_the_label_the_needs_and_the_helps_keep_the_fingerprint(same):
@@ -166,7 +165,7 @@ def test_a_question_added_removed_or_rewritten_changes_the_fingerprint(changed):
 def test_a_question_prints_its_id_text_options_and_condition_only():
     a, b = one(BASE).questions
     assert question_print(a) != question_print(b)
-    helped = one(BASE.replace("id = 'q1'", "id = 'q1'\nwhy = 'w'\nrecommend = 'x'\ncontext = 'c'")).questions[0]
+    helped = one(BASE.replace("id = 'q1'", "id = 'q1'\nwhy = 'w'\nrecommend = 'x'")).questions[0]
     assert question_print(helped) == question_print(a)
 
 

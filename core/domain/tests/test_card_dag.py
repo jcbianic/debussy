@@ -45,7 +45,7 @@ form = "captures"
 id = "framing"
 """
 
-Q = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
+Q = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
 V1 = (
     "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
     + Q.format("q1", "Quelle cible ?")

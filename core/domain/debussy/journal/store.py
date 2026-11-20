@@ -5,7 +5,8 @@ is deleted but with its whole owner's (`purge`), which two triggers hold in the 
     store.write(entry)                          # placed: the entry with its place
     store.of_each(["ticket:12", …], kinds)      # each owner's lines, in order (of these kinds)
     store.last(["ticket:12", …], kinds)         # each owner's last line of these kinds
-    store.lines(owners=…, state=, actor=, before=, limit=)   # the last lines at a scope, and whether older ones remain"""
+    store.before(["ticket:12", …], until)      # each owner's last line before a stamp
+    store.lines(owners=…, of_kinds=, state=, actor=, before=, after=, since=, until=, limit=)   # the lines at a scope in a window, and whether more remain"""
 
 from __future__ import annotations
 
@@ -98,33 +99,64 @@ class JournalStore:
             found[e.owner].append(e)
         return found
 
-    def last(self, owners: Iterable[str], kinds: Iterable[str]) -> dict[str, Entry]:
+    def last(self, owners: Iterable[str], kinds: Iterable[str] | None) -> dict[str, Entry]:
         (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
         sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned}{kind} GROUP BY owner_kind, owner_ref)"
         return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, *more]))}
 
+    def before(self, owners: Iterable[str], until: str) -> dict[str, Entry]:
+        """Each of these owners' last line stamped before `until` (an owner that has none is left out)."""
+        owned, args = _owned(owners)
+        sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned} AND at<? GROUP BY owner_kind, owner_ref)"
+        return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, until]))}
+
     def lines(
-        self, *, owners: Iterable[str] | None, of_kind: str, state: str, actor: Caller | None, before: int, limit: int
+        self,
+        *,
+        owners: Iterable[str] | None,
+        of_kinds: Iterable[str],
+        state: str,
+        actor: Caller | None,
+        before: int,
+        after: int,
+        since: str,
+        until: str,
+        limit: int,
     ) -> tuple[list[Entry], bool]:
+        """The lines in scope, in their order: the last `limit` of them (those after `after`: the first `limit`), and whether more remain
+        in that window. The scope is the owners named and every owner of `of_kinds` (neither: any owner), the state, the actor; the
+        window, the places `before` and `after`, and the stamps from `since` (included) to `until` (excluded)."""
         terms: list[str] = []
         args: list[Any] = []
-        if owners is not None:
-            owned, more = _owned(owners)
-            terms.append(owned)
-            args += more
-        for column, value in (("owner_kind", of_kind), ("state", state)):
-            if value:
-                terms.append(f"{column}=?")
-                args.append(value)
+        kinds = sorted(set(of_kinds))
+        if owners is not None or kinds:
+            owned, more = _owned(owners if owners is not None else [])
+            whole = "owner_kind IN (SELECT value FROM json_each(?))"
+            if kinds and owners is not None:
+                terms.append(f"({owned} OR {whole})")
+                args += [*more, json.dumps(kinds)]
+            elif kinds:
+                terms.append(whole)
+                args.append(json.dumps(kinds))
+            else:
+                terms.append(owned)
+                args += more
+        if state:
+            terms.append("state=?")
+            args.append(state)
         if actor is not None:
             terms.append("actor_kind=? AND actor_ref=?")
             args += [actor.kind, actor.ref]
-        if before:
-            terms.append("id<?")
-            args.append(before)
+        for term, value in (("id<?", before), ("id>?", after), ("at>=?", since), ("at<?", until)):
+            if value:
+                terms.append(term)
+                args.append(value)
         where = (" WHERE " + " AND ".join(terms)) if terms else ""
-        rows = self._db.execute(f"SELECT * FROM journal{where} ORDER BY id DESC LIMIT ?", [*args, limit + 1]).fetchall()
-        return [_entry(r) for r in reversed(rows[:limit])], len(rows) > limit
+        rows = self._db.execute(
+            f"SELECT * FROM journal{where} ORDER BY id {'ASC' if after else 'DESC'} LIMIT ?", [*args, limit + 1]
+        ).fetchall()
+        kept = rows[:limit] if after else list(reversed(rows[:limit]))
+        return [_entry(r) for r in kept], len(rows) > limit
 
 
 def _entry(r: sqlite3.Row) -> Entry:

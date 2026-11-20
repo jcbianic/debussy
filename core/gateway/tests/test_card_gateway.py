@@ -40,7 +40,7 @@ label = "Réponse"
 by = "director"
 """
 
-QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
 
 
 def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world):
@@ -117,17 +117,6 @@ def test_the_cards_of_every_board_are_counted_by_state(client, world):
     client.post("/cards", json={"title": "Un", "board": "self"})
     client.post("/cards", json={"title": "Deux", "board": "self"})
     assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
-
-
-def test_a_journal_is_read_at_a_scope(client, world):
-    world.add_board("self", "todo", "draft")
-    client.post("/cards", json={"title": "Le tableau", "board": "self"})
-    world.cards.set_state("1", "draft")
-    scoped = client.get("/cards/journal", params={"board": "self", "state": "draft", "card": "1", "limit": 5}).json()
-    assert [x["kind"] for x in scoped["lines"]] == ["state"]
-    assert client.get("/cards/journal", params={"limit": 0}).status_code == 422
-    assert client.get("/cards/journal", params={"card": "9"}).status_code == 404
-    assert client.get("/cards/1").status_code == 200  # /journal is no card
 
 
 def test_the_orchestrator_the_journal_and_the_relaunch_are_told_as_the_director(client, world):
@@ -578,7 +567,7 @@ interactive = "always"
 [[states]]
 id = "framing"
 """
-BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
+BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
 PLAN = (
     "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
     + BOX.format("q1", "Quelle cible ?")
@@ -606,6 +595,17 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     plan = next(a for a in client.get("/cards/1").json()["artifacts"] if a["type"] == "plan")
     assert {n["id"]: n["state"] for n in plan["nodes"]} == {"a": "done", "b": "ready"}
     assert plan["nodes"][1]["comments"][0]["text"] == "Et le cache ?"
+
+
+def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
+    last = client.get("/cards/1").json()["journal"][-1]
+    assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
 
 
 def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):

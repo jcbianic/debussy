@@ -18,7 +18,11 @@
                      Debussy's own in a checkout of Debussy: ruff (lint, format), lint-imports, mypy, pytest with its coverage floor, then the
                      console's lint, tests, types and its end-to-end run. A light step runs here; a heavy one is a job of the queue
                      (`debussy run`), one per step, waited for here, in line when this runs under a job. `--list` says what would run and runs
-                     nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`).
+                     nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`). When every step
+                     passed in the session of a card, its tree is measured: one line `measured` in the card's journal, which this prints;
+                     a measure that cannot be taken is said on stderr, and the tests still pass (ADR 0070). A step may write a report of
+                     named numbers (`Step.report`, Debussy's own last step does): its file is erased before the steps, its text goes to the
+                     measure as it is, and a failing report step is said and fails nothing.
 
 `apply` prints what it runs as it runs, `test` too; a failure exits 1. `update_steps`, `steps_for` and `default_steps` are pure: they say what runs."""
 
@@ -70,6 +74,9 @@ def update_steps(s: Site) -> list[Command]:
     return [*pull_steps(s), stack.install_step(s), stack.build_step(s)]
 
 
+REPORT_FILE = ".venv/debussy-report.json"  # in `core/`, beside the coverage data the report reads
+
+
 @dataclass(frozen=True)
 class Step:
     """One step of `debussy test`: what to run, where, and whether it is heavy (a job of the queue) or light (run here)."""
@@ -78,11 +85,13 @@ class Step:
     argv: tuple[str, ...]
     cwd: Path
     heavy: bool = False
+    report: Path | None = None  # the file this step writes, a report of named numbers for the measure (ADR 0070); its failure fails nothing
 
 
 def default_steps(root: Path) -> list[Step]:
     """Debussy's own steps in the checkout `root`: what to pass before pushing. Heavy: mypy, pytest, the console's types and its end-to-end
-    run (the one that opens Chromium); light: the rest, each a single quick process."""
+    run (the one that opens Chromium); light: the rest, each a single quick process. The last, `report`, writes the report of named numbers
+    the measure keeps (coverage, complexity, debts: `core/tools/report.py`), after the tests it reads."""
     core, console = root / "core", root / "core" / "console"
     first = [] if (console / "node_modules").is_dir() else [Step("install", ("pnpm", "install", "--frozen-lockfile"), console)]
     return [
@@ -96,6 +105,7 @@ def default_steps(root: Path) -> list[Step]:
         Step("test", ("pnpm", "test"), console),
         Step("typecheck", ("pnpm", "typecheck"), console, True),  # generates the gateway's types first
         Step("e2e", ("pnpm", "e2e"), console, True),
+        Step("report", ("uv", "run", "python", "tools/report.py", REPORT_FILE), core, True, core / REPORT_FILE),
     ]
 
 
@@ -228,11 +238,22 @@ def run_tests(
         typer.echo(job.id)
         return
     for x in steps:
+        if x.report:
+            x.report.unlink(missing_ok=True)  # what an earlier run left is no report of this one
+    report: str | None = None
+    for x in steps:
         failed = _step(s, d, who, x, timeout) if queued else _line(s, x)
-        if failed:
+        if failed and x.report:
+            typer.echo(f"TEST: {failed}: the tree will be measured without its report", err=True)
+            x.report.unlink(missing_ok=True)
+        elif failed:
             typer.echo(f"TEST: {failed}", err=True)
             raise typer.Exit(1)
+        elif x.report and x.report.is_file():
+            report = x.report.read_text(errors="replace")
     typer.echo(f"all {len(steps)} steps passed")
+    assert root is not None  # the steps came from it
+    _measure(d, who, root, report)
 
 
 def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
@@ -241,6 +262,19 @@ def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
         return str(d.cards.home(session).board)
     except DomainError:
         return ""
+
+
+def _measure(d, who, root: Path, report: str | None) -> None:  # type: ignore[no-untyped-def]
+    """Once every step passed in a card's session, the card's tree is measured (ADR 0070): a line of its journal, which this prints. A
+    caller who is no session of a card measures nothing. A measure that cannot be taken is said on stderr and never fails the tests."""
+    if who.kind != "session":
+        return
+    try:
+        card = d.cards.home(who.ref).card
+        if card:
+            typer.echo(d.cards.measure(str(card), root, who, report).text)
+    except DomainError as e:
+        typer.echo(f"TEST: the tree was not measured: {e.why}", err=True)
 
 
 def _line(s: Site, x: Step) -> str:
