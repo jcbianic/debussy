@@ -24,3 +24,9 @@ test("a list starting at another number than one says so", async () => {
   const { find } = await mount(Markdown, { text: "3. trois\n4. quatre" });
   assert.equal(find("ol")?.getAttribute("start"), "3");
 });
+
+test("headings go under the level asked for: `under` shifts them, to h6 at most", async () => {
+  const { findAll } = await mount(Markdown, { text: "# Un\n\n## Deux\n\n##### Cinq", under: 3 });
+  assert.deepEqual(findAll("h4, h5, h6").map((h) => h.tagName), ["H4", "H5", "H6"]);
+  assert.equal(findAll("h3").length, 0);
+});
