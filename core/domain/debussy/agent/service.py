@@ -105,13 +105,13 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, clipped_title
+from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
 TALK_TITLE_BRIEF = (
-    "Cette conversation porte le titre par défaut « {title} », qui n'aide pas le Directeur à s'y retrouver. Après ta première "
+    "Cette conversation porte pour titre la première ligne du message du Directeur, « {title} ». Après ta première "
     "réponse, donne-lui un titre qui dit son sujet, en quelques mots sur une ligne (pour savoir comment : "
     "`debussy session annotate --help`). Ne le fais qu'une fois, et seulement si le titre est encore celui-ci : "
     "n'y reviens pas quand le sujet dérive, et ne remplace jamais un titre que le Directeur a changé."
@@ -156,7 +156,18 @@ class Assignments:
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
+    def resolve(self, ref: str) -> str:
+        """The agent a reference to one names (ADR 0071), whoever gives it (a post, `[instance] master`, `[archive] agent`, a default of
+        the core): an id that has a file; else a template's word, the agent that comes from it, or the generic one served under it when
+        none does. INVALID when two agents come from the word: a reference then names one by its id."""
+        return self.templates.resolve(ref)
+
+    def _born_of(self, birth: Birth | None) -> Birth | None:
+        """`birth` with its role, a reference, resolved to the agent it names."""
+        return birth.model_copy(update={"role": self.resolve(birth.role)}) if birth is not None else None
+
     def tell(self, req: AssignmentTell, caller: Caller = DIRECTOR) -> Told:
+        req = req.model_copy(update={"birth": self._born_of(req.birth)})
         role = self._declared(req.birth)
         launch, kept = self._launch(role, req.birth), self._keeping(role)
         with self._lock, self._store.transaction():
@@ -169,14 +180,17 @@ class Assignments:
         then). Refused while Debussy is paused (PAUSED), before anything is born. The brick above that gives the post says when."""
         if req.birth is None:
             raise invalid("BIRTH", "une relève naît : donnez sa naissance")
-        role = self._declared(req.birth)
+        birth = self._born_of(req.birth)
+        assert birth is not None  # checked above
+        req = req.model_copy(update={"birth": birth})
+        role = self._declared(birth)
         assert role is not None  # a birth was given
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
-        launch, kept = self._launch(role, req.birth), self._keeping(role)
+        launch, kept = self._launch(role, birth), self._keeping(role)
         with self._lock, self._store.transaction():
             old = self._need(key)
-            new = self._born(req.name.strip() or old.entry.name, req.birth, role, caller, launch, kept)
+            new = self._born(req.name.strip() or old.entry.name, birth, role, caller, launch, kept)
         current = self._sessions.held(_own(old), old.entry.role)
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
@@ -265,6 +279,7 @@ class Assignments:
         return (parent[0], role) if parent else None
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AssignmentView:
+        birth = self._born_of(birth) or birth
         role = self._declared(birth)
         launch, kept = self._launch(role, birth), self._keeping(role)
         with self._lock, self._store.transaction():
@@ -313,18 +328,23 @@ class Assignments:
         new: bool = False,
         files: Sequence[Attachment] = (),
         about: str = "",
+        preface: str = "",
     ) -> Told:
         """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
-        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0068). The Director's act alone, refused while Debussy is paused."""
+        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0068). `preface`: a datum that opens the message before the Director's words, and that the title is never born of. The Director's act alone, refused while Debussy is paused."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur converse avec un agent, depuis sa page (ADR 0050)")
         d.checked_agent(id)
         if not files:
             checked_text(text)
+        said = text  # the Director's words alone: the title is born of them
         if about:
-            text = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````\n\n{text}"
+            pointer = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````"
+            preface = f"{preface}\n\n{pointer}" if preface else pointer
+        if preface:
+            text = f"{preface}\n\n{text}"
         mine, error = self._declarations(id)
         if mine is None and not error and not self.list(role=id, archived=None).total:
             raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
@@ -335,12 +355,13 @@ class Assignments:
             return self.tell(AssignmentTell(name=talks.held.key, text=text, files=list(files)), caller)
         name = talks.name
         agent = mine or Agent(id)
+        born = opening_title(said) or clipped_title(f"Conversation avec {agent.persona.name or id}")
         birth = Birth(
             role=id,
             owner="director",
-            title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
+            title=born,
             cwd=str(self._agents.parent) if self._agents is not None else "",
-            brief=TALK_TITLE_BRIEF.format(title=clipped_title(f"Conversation avec {agent.persona.name or id}")),
+            brief=TALK_TITLE_BRIEF.format(title=born),
             thread="talk",
         )
         return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
@@ -648,6 +669,7 @@ class Assignments:
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des assignments, pas {limit}, {offset}")
         o = self._owner(owner) if owner else None
+        role = self._seen(role)
         with self._lock:
             found = self._store.listed(owner=o, role=role, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(owner=o, role=role, archived=archived)
@@ -728,6 +750,13 @@ class Assignments:
         except tomllib.TOMLDecodeError as e:
             raise invalid("BAD_AGENT", f"la proposition : {e}") from None
 
+    def _seen(self, ref: str) -> str:
+        """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it)."""
+        try:
+            return self.resolve(ref) if ref else ref
+        except DomainError:
+            return ref
+
     def _learning(self, caller: Caller) -> Listed:
         """The learning the calling session plays (an assignment of `hr` owned by `agent:<id>`); refused to anyone else."""
         no = refused("LEARNING", "seule une affectation qui apprend propose une version d'un agent (debussy agent learn, ADR 0042, D8)")
@@ -736,7 +765,7 @@ class Assignments:
         owner = self._sessions.get(caller.ref).session.owner
         with self._lock:
             a = self._store.assignment(owner) if owner.startswith("assignment:") else None
-        if a is None or a.entry.owner.kind != learning.LEARNING or a.entry.role != learning.HR:
+        if a is None or a.entry.owner.kind != learning.LEARNING or a.entry.role != self._seen(learning.HR):
             raise no
         return a
 
