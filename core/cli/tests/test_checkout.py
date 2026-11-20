@@ -39,11 +39,12 @@ class Terminal:
     """The stack's `run` for light steps: what ran, in order, with its folder; `fail` names the step that exits 1."""
 
     def __init__(self, fail=""):
-        self.ran, self.fail = [], fail
+        self.ran, self.bases, self.fail = [], [], fail
 
     def run(self, steps, logged=True):
         for st in steps:
             self.ran.append((st.name, st.argv, st.cwd))
+            self.bases.append(st.base)
             if st.name == self.fail:
                 raise stack.StartError(f"{st.name} failed (exit 1)")
 
@@ -118,6 +119,16 @@ def test_a_session_of_a_board_runs_its_boards_steps_the_light_in_line_and_the_he
         ("pnpm e2e", alpha, str(repo)),
     ]
     assert "pytest… (queue)" in r.output
+
+
+def test_a_step_runs_the_trees_code_untied_from_the_instance_and_the_session_that_asked(world, cli, terminal, alpha):
+    tied = {"DEBUSSY_SESSION_ID": alpha, "DEBUSSY_RUNTIME": "/state/inst", "DEBUSSY_INSTANCE": "/inst", "VIRTUAL_ENV": "/inst/.venv"}
+    r = cli("test", env={**tied, "KEPT": "yes"})
+    assert r.exit_code == 0
+    light, heavy = terminal.bases[0], world.executor.envs[1]
+    for env in (light, heavy):
+        assert env is not None and env["KEPT"] == "yes" and not set(tied) & set(env)  # nor its ledger, nor its session, nor its venv
+    assert [j.owner for j in world.queue.list()] == [alpha, alpha]  # the jobs are still the session's
 
 
 def test_the_first_failure_stops_the_rest_with_exit_1_and_names_the_step(world, cli, terminal, alpha):

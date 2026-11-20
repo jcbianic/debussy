@@ -17,7 +17,8 @@
                      The steps are the caller's board's (`[[test]]` in `boards/<id>.toml`: a session of a board's cards, or `--board ID`), else
                      Debussy's own in a checkout of Debussy: ruff (lint, format), lint-imports, mypy, pytest with its coverage floor, then the
                      console's lint, tests, types and its end-to-end run. A light step runs here; a heavy one is a job of the queue
-                     (`debussy run`), one per step, waited for here, in line when this runs under a job. `--list` says what would run and runs
+                     (`debussy run`), one per step, waited for here, in line when this runs under a job. A step runs the tree's code,
+                     untied from the instance and the session that asked (`untied`: no `DEBUSSY_*`, no `VIRTUAL_ENV`). `--list` says what would run and runs
                      nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`). When every step
                      passed in the session of a card, its tree is measured: one line `measured` in the card's journal, which this prints;
                      a measure that cannot be taken is said on stderr, and the tests still pass (ADR 0070). A step may write a report of
@@ -32,7 +33,7 @@ from __future__ import annotations
 import os
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
@@ -119,6 +120,13 @@ def steps_for(declared: Sequence[TestStepView], root: Path) -> list[Step] | None
     if declared:
         return [Step(x.id, tuple(x.argv), root / x.cwd, x.heavy) for x in declared]
     return default_steps(root) if (root / "core" / "cli" / "debussy_cli").is_dir() else None
+
+
+def untied(env: Mapping[str, str]) -> dict[str, str]:
+    """The environment a step runs in: the caller's, less what ties a Debussy to an instance, a session or a checkout (`DEBUSSY_*`, its
+    `VIRTUAL_ENV`), as the e2e does. A step runs the tree's code, which must never open the instance's ledger nor speak as its session;
+    a heavy step's job gets its own mark from the queue."""
+    return {k: v for k, v in env.items() if not (k.startswith("DEBUSSY_") or k == "VIRTUAL_ENV")}
 
 
 def repository(s: Site) -> Path | None:
@@ -289,7 +297,7 @@ def _measure(d, who, root: Path, report: str | None, timings: dict[str, float]) 
 def _line(s: Site, x: Step) -> str:
     """Run a step here, on the terminal; why it failed, empty when it passed."""
     try:
-        wiring.stack(s).run([Command(x.id, x.argv, x.cwd)], logged=False)
+        wiring.stack(s).run([Command(x.id, x.argv, x.cwd, base=untied(os.environ))], logged=False)
     except stack.StartError as e:
         return str(e)
     return ""
@@ -309,7 +317,7 @@ def _step(s: Site, d, who, x: Step, timeout: int | None) -> tuple[str, float | N
     if not x.heavy:
         return _timed(s, x)
     typer.echo(f"{x.id}… (queue)")
-    job = d.queue.submit(list(x.argv), str(x.cwd), who, timeout, os.environ)
+    job = d.queue.submit(list(x.argv), str(x.cwd), who, timeout, untied(os.environ))
     code = follow(d.queue, job)
     ran = d.queue.get(job.id)
     took = seconds(ran.started_at, ran.ended_at) if ran.started_at and ran.ended_at else None
