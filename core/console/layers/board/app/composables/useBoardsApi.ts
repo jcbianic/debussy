@@ -36,6 +36,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The board's steward, by its session's id: its runs and its messages (light, read again while its panel is open). */
   steward: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
+  /** A steward's session with the last step of its latest run (`steps=1`): the panel's « Maintenant », read when its runs change. */
+  stewardRun: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 1 } }),
   stewardTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
   /** The agents that hold a post of the board, its head first: their files are read, so it is read once, never polled. */
   recruits: (id: string) => gateway<BoardRecruit[]>(`${at(id)}/recruits`),

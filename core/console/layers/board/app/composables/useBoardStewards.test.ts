@@ -6,10 +6,12 @@ import { useBoardStewards } from "./useBoardStewards.ts";
 
 startEach(import.meta.url);
 
-const seat = (id: string) => ({ id: 1, name: `task-flux-${id}`, current: { id, name: `task-flux-${id}`, status: "running" } });
-const entry = (id: string, more = {}) => ({ id, kind: id === "watch" ? "task" : "stage", state: "", post: { function: "x", agents: [] }, brief: "", after: 0, archiving: false, stalled: 15, pool: 5, agents: [seat("s1")], status: "running", in_charge: 0, cards: [], next_card: 0, next_at: "", ...more });
-const stewards = { board: "flux", stewards: [entry("watch"), entry("stage:landing", { state: "landing", status: "unborn", agents: [] })] };
+const seat = (id: string) => ({ id: 1, name: `task-flux-${id}`, sessions: 1, current: { id, name: `task-flux-${id}`, status: "running", started_at: "2026-11-19T09:00:00Z", ended_at: null } });
+const keeper = (id: string, status = "idle", more = {}) => ({ name: `task-flux-${id}`, session: id, status, cost_usd: 1, last_said: "", last_card: 0, cards: [], ...more });
+const entry = (id: string, more = {}) => ({ id, kind: id === "watch" ? "task" : "stage", state: "", post: { function: "x", agents: [] }, brief: "", after: 0, archiving: false, stalled: 15, pool: 5, agents: [seat("s1")], keepers: [keeper("s1", "running")], status: "running", in_charge: 0, cards: [], next_card: 0, next_at: "", handled: [], ...more });
+const stewards = { board: "flux", stewards: [entry("watch"), entry("stage:landing", { state: "landing", status: "unborn", agents: [], keepers: [] })] };
 const session = (id: string) => ({ session: { id, name: "talk", status: "done" }, runs: [], messages: [], steps: [] });
+const two = { ...stewards, stewards: [entry("watch", { agents: [seat("s1"), seat("s2")], keepers: [keeper("s1", "running"), keeper("s2", "idle")] }), stewards.stewards[1]] };
 
 test("the stewards are read from the board's own route, and not at all while its definition is unreadable", async () => {
   gateway.on("GET /api/boards/flux/stewards", stewards);
@@ -24,21 +26,22 @@ test("the stewards are read from the board's own route, and not at all while its
   await unmount();
 });
 
-test("showing an entry opens the panel on it, at the tab and the card asked; closing it forgets them", async () => {
-  gateway.on("GET /api/boards/flux/stewards", stewards);
+test("showing an entry opens the panel on its activity; closing it forgets the view and the keeper chosen", async () => {
+  gateway.on("GET /api/boards/flux/stewards", two);
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(0);
   assert.equal(result.open.value, false);
-  result.show("watch", "cards", 53);
+  result.show("watch", "task-flux-s2");
   assert.equal(result.open.value, true);
   assert.equal(result.current.value?.id, "watch");
-  assert.equal(result.tab.value, "cards");
-  assert.equal(result.highlight.value, 53);
+  assert.equal(result.keeperName.value, "task-flux-s2");
+  result.talk();
+  assert.equal(result.view.value, "talk");
   result.open.value = false;
   assert.equal(result.shown.value, "");
-  assert.equal(result.highlight.value, 0);
+  assert.equal(result.keeperName.value, "");
   result.show("stage:landing");
-  assert.equal(result.tab.value, "overview");
+  assert.equal(result.view.value, "activity");
   await unmount();
 });
 
@@ -53,24 +56,59 @@ test("a routine opens the same panel under its own key, which no entry carries",
   await unmount();
 });
 
-test("talking reads the conversation of the session of the post, and says the message to that session by its id", async () => {
-  gateway.on("GET /api/boards/flux/stewards", stewards);
-  gateway.on("GET /api/sessions/s1", session("s1"));
-  gateway.on("POST /api/sessions/s1/messages", { session: "task-flux-s1" });
+test("choosing a keeper filters the queue and picks who is talked to; choosing it again lets the filter go", async () => {
+  gateway.on("GET /api/boards/flux/stewards", two);
+  gateway.on("GET /api/sessions/s2", session("s2"));
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(0);
   result.show("watch");
-  assert.equal(gateway.to("GET /api/sessions/s1").length, 0);   // the panel is not the conversation
+  assert.equal(result.target.value?.name, "task-flux-s1");   // the one at work, by default
+  result.choose("task-flux-s2");
+  assert.equal(result.keeperName.value, "task-flux-s2");
+  assert.equal(result.target.value?.name, "task-flux-s2");
+  assert.equal(result.session.value?.id, "s2");
+  result.choose("task-flux-s2");
+  assert.equal(result.keeperName.value, "");
+  await unmount();
+});
+
+test("the conversation is read while it is shown, and the message is said to the session of the keeper by its id", async () => {
+  gateway.on("GET /api/boards/flux/stewards", stewards);
+  gateway.on("GET /api/sessions/s1", session("s1"));
+  gateway.on("POST /api/sessions/s1/messages", {});
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(0);
+  result.show("watch");
+  assert.equal(gateway.to("GET /api/sessions/s1").filter((c) => !c.query?.steps).length, 0);   // the activity is not the conversation
   result.talk();
   await tick(0);
-  assert.equal(result.talking.value, true);
-  assert.equal(result.title.value, "Conversation · task-flux-s1");
   assert.notEqual(result.chat.value, null);
   result.message.value = "Où en es-tu ?";
   assert.equal(await result.say(), true);
   assert.deepEqual(gateway.to("POST /api/sessions/s1/messages").map((c) => c.body), [{ text: "Où en es-tu ?" }]);
   assert.equal(result.message.value, "");
-  result.talking.value = false;
+  result.open.value = false;
+  await unmount();
+});
+
+test("a message being typed is kept for its keeper when the view goes back to the activity, and from one keeper to another", async () => {
+  gateway.on("GET /api/boards/flux/stewards", two);
+  gateway.on("GET /api/sessions/s1", session("s1"));
+  gateway.on("GET /api/sessions/s2", session("s2"));
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(0);
+  result.show("watch");
+  result.talk();
+  result.message.value = "Pour le premier";
+  result.view.value = "activity";
+  assert.equal(result.message.value, "Pour le premier");
+  result.choose("task-flux-s2");
+  assert.equal(result.message.value, "");
+  result.message.value = "Pour le second";
+  result.choose("task-flux-s1");
+  assert.equal(result.message.value, "Pour le premier");
+  result.open.value = false;
+  assert.equal(result.message.value, "");
   await unmount();
 });
 
@@ -83,29 +121,36 @@ test("a steward not yet born has no session to talk to: nothing is said", async 
   result.message.value = "Bonjour";
   assert.equal(result.session.value, null);
   assert.equal(await result.say(), false);
+  assert.equal(result.view.value, "activity");   // nobody to talk to: the view does not move
   assert.equal(gateway.calls.filter((c) => c.method === "POST").length, 0);
   await unmount();
 });
 
-test("opening on a card's keeper shows the task steward on its Cartes tab, the card lit, and Converser reaches the keeper's session", async () => {
-  const two = { ...stewards, stewards: [entry("watch", { agents: [seat("s1"), seat("s2")] }), stewards[ "stewards" ][1]] };
-  gateway.on("GET /api/boards/flux/stewards", two);
-  gateway.on("GET /api/sessions/s2", session("s2"));
-  gateway.on("GET /api/sessions/s2/runs", []);
-  gateway.on("POST /api/sessions/s2/messages", {});
+test("the run of the keeper at work is read with its last step, and again only when its runs change", async () => {
+  gateway.on("GET /api/boards/flux/stewards", stewards);
+  gateway.on("GET /api/sessions/s1", { ...session("s1"), runs: [{ id: "r1", n: 1, status: "running", started_at: "2026-11-19T09:57:00Z" }], steps: [{ kind: "Read", text: "a.py" }] });
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
-  await tick(2000);
-  result.keeper(57, "task-flux-s2");
-  assert.equal(result.current.value?.id, "watch");
-  assert.equal(result.tab.value, "cards");
-  assert.equal(result.highlight.value, 57);
-  assert.equal(result.session.value?.id, "s2");   // the keeper's
-  result.message.value = "Où en es-tu ?";
-  await result.say();
-  assert.equal(gateway.to("POST /api/sessions/s2/messages").length, 1);
-  result.open.value = false;
+  await tick(0);
   result.show("watch");
-  assert.equal(result.session.value?.id, "s1");   // a plain opening forgets the keeper
+  await tick(0);
+  const reads = () => gateway.to("GET /api/sessions/s1").filter((c) => String(c.query?.steps) === "1").length;
+  assert.equal(reads(), 1);
+  assert.deepEqual(result.run.value?.steps, [{ kind: "Read", text: "a.py" }]);
+  await tick(20_000);   // time passes, the stewards are read again, nothing changed
+  assert.equal(reads(), 1);
+  result.open.value = false;
+  await unmount();
+});
+
+test("a keeper at rest has no run to read", async () => {
+  gateway.on("GET /api/boards/flux/stewards", { ...stewards, stewards: [entry("watch", { status: "idle", keepers: [keeper("s1", "idle")] })] });
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(0);
+  result.show("watch");
+  await tick(0);
+  assert.equal(gateway.calls.filter((c) => c.path.startsWith("/api/sessions/")).length, 0);
+  assert.equal(result.run.value, null);
+  result.open.value = false;
   await unmount();
 });
 
