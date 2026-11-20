@@ -1,0 +1,75 @@
+"""tree: what `debussy test` measures of a tree, read by Debussy itself, since a figure an agent deposited would only be its claim (ADR 0070):
+the commit, whether the tree holds more than that commit, the base it is compared with, what it changed against that base (the working
+tree included, renames followed) and the lines of every tracked file. Text is read here and counted; what a file is the work of
+(source, test) and what the figures mean are its caller's.
+
+    tree(root)   the tree whose root is `root`; None when git says nothing there (no repository, no commit, git that cannot run or
+                 does not answer). Raises nothing."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from debussy.git._process import git
+from debussy.git.repository import head
+
+BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
+
+
+@dataclass(frozen=True)
+class Change:
+    """What a tracked file changed against the base: lines added and removed (its new path, when it was renamed)."""
+
+    path: str
+    added: int
+    removed: int
+
+
+@dataclass(frozen=True)
+class Tree:
+    commit: str  # the short id of HEAD
+    dirty: bool  # the tree holds more than that commit: a change not committed, or a file not tracked (counted nowhere)
+    base: str  # the short id of the merge-base with `origin/HEAD`; empty when git cannot say (nothing to compare with)
+    changes: tuple[Change, ...]  # against the base, binary files left out; empty when there is no base
+    lines: dict[str, int]  # the lines of each tracked file present in the tree, binary files left out
+
+
+def tree(root: Path) -> Tree | None:
+    commit = head(root)
+    status = git("status", "--porcelain", folder=root)
+    tracked = git("ls-files", "-z", folder=root)
+    if commit is None or not status.ok or not tracked.ok:
+        return None
+    lines = {p: n for p in sorted(tracked.out.split("\0")) if p and (n := _count(root / p)) is not None}
+    merged = git("merge-base", "HEAD", "origin/HEAD", folder=root)
+    base = head(root, merged.out.strip()) if merged.ok else None
+    diff = git("diff", "--numstat", "-z", "-M", merged.out.strip(), folder=root) if base else None
+    changes = _changes(diff.out) if diff is not None and diff.ok else ()
+    return Tree(commit, bool(status.out.strip()), base or "", changes, lines)
+
+
+def _count(path: Path) -> int | None:
+    """The lines of a text file; None for what is not one: a binary file, a folder (a submodule), a file that is gone."""
+    try:
+        data = path.read_bytes() if path.is_file() else b"\0"
+    except OSError:
+        return None
+    if b"\0" in data[:BINARY_SNIFF]:
+        return None
+    return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+
+
+def _changes(numstat: str) -> tuple[Change, ...]:
+    """`git diff --numstat -z -M`: `added<TAB>removed<TAB>path<NUL>`, a rename `added<TAB>removed<TAB><NUL>old<NUL>new<NUL>`; `-` for a binary file."""
+    parts, found, i = numstat.split("\0"), [], 0
+    while i < len(parts):
+        record, i = parts[i], i + 1
+        if not record:
+            continue
+        added, removed, path = record.split("\t", 2)
+        if not path:  # a rename: the old path, then the new one, which is the one that stays
+            path, i = parts[i + 1], i + 2
+        if added != "-":
+            found.append(Change(path, int(added), int(removed)))
+    return tuple(found)

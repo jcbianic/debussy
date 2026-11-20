@@ -186,7 +186,7 @@ def test_a_state_that_names_a_stage_master_and_wakes_a_post_tells_both(world):
 
 def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_too(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V15)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V15)], migrate=True)
     for i in (1, 2, 3):
         old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES (?, 't', 't', 'director')", (f"C{i}",))
     old.db.execute("INSERT INTO card_in_line (card_id, state, state_at) VALUES (1, 'landing', 'a')")
@@ -194,7 +194,7 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
     old.db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (3, 'task-x-1')")
     old.db.execute("INSERT INTO card_watch_told (card_id, since) VALUES (3, 'c')")
     del old
-    store = CardStore(open_ledger(path))
+    store = CardStore(open_ledger(path, migrate=True))
     assert store.told("line", [1, 2, 3]) == {1: ("landing", "a")}
     assert store.told("stage", [1, 2, 3]) == {2: ("staging", "b")}
     assert store.told("wake", [1, 2, 3]) == {2: ("staging", "b")}
@@ -212,11 +212,11 @@ def test_a_stalled_card_with_every_pool_full_gets_a_new_task_master():
 
 def test_the_tables_card_told_replaces_are_dropped_and_what_it_holds_stays(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V16)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V16)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('C', 't', 't', 'director')")
     old.db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (1, 'line', '[\"landing\", \"a\"]')")
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"card_in_line", "card_stage_told", "card_watch_told"}.isdisjoint(tables) and "card_told" in tables
     assert CardStore(ledger).told("line", [1]) == {1: ("landing", "a")}
