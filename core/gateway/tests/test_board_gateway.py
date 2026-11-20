@@ -1,6 +1,8 @@
 """The Board brick over HTTP: each route calls `Boards` as the Director and serves its view; refusals become 404, 422, 409. A card moves
 on its board through `/cards`."""
 
+from debussy.card import NewCard
+
 FLOW = (
     '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
     '[[types]]\nid = "card"\n'
@@ -350,3 +352,65 @@ def test_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_is_held
     ]
     assert client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "x", "conversation": "nope"}).status_code == 404
     assert client.post("/boards/absent/recruits/chopin/conversations", json={"text": "x"}).status_code == 404
+
+
+def test_a_boards_masters_are_read(client, world):
+    world.define(
+        "b",
+        FLOW
+        + 'orchestrator = "card-orchestrator"\n'
+        + '[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nmaster = "lander"\nmaster_after = "4h"\n',
+    )
+    got = client.get("/boards/b/masters").json()
+    assert got["board"] == "b" and [m["id"] for m in got["masters"]] == ["watch", "stage:landing"]
+    watch, stage = got["masters"]
+    assert (watch["kind"], watch["status"], watch["stalled"], watch["pool"], watch["cards"]) == ("task", "unborn", 15, 5, [])
+    assert watch["post"]["agents"][0]["agent"] == "gardien" and (stage["after"], stage["state"]) == (240, "landing")
+    world.define("plain", FLOW)
+    assert client.get("/boards/plain/masters").json() == {"board": "plain", "masters": []}
+    assert client.get("/boards/zz/masters").status_code == 404
+
+
+def test_a_master_is_switched_off_and_on(client, world):
+    world.define(
+        "b",
+        FLOW
+        + 'orchestrator = "card-orchestrator"\n'
+        + '[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nmaster = "lander"\n',
+    )
+    off = client.put("/boards/b/masters/watch", json={"on": False})
+    assert off.status_code == 200 and off.json()["board"] == "b"
+    watch, stage = off.json()["masters"]
+    assert (watch["status"], watch["off_since"] != "", stage["status"], stage["off_since"]) == ("off", True, "unborn", "")
+    assert client.get("/boards/b/masters").json()["masters"][0]["status"] == "off"
+    off = client.put("/boards/b/masters/stage%3Alanding", json={"on": False})
+    assert [m["status"] for m in off.json()["masters"]] == ["off", "off"]
+    on = client.put("/boards/b/masters/watch", json={"on": True}).json()
+    assert [m["status"] for m in on["masters"]] == ["unborn", "off"] and on["masters"][0]["off_since"] == ""
+    missing = client.put("/boards/b/masters/stage%3Anowhere", json={"on": True})
+    assert missing.status_code == 404 and missing.json()["code"] == "MASTER"
+    assert client.put("/boards/b/masters/watch", json={}).status_code == 422
+    assert client.put("/boards/zz/masters/watch", json={"on": True}).status_code == 404
+
+
+def test_a_boards_watch_is_read_with_its_keepers_and_their_cards(client, world):
+    world.define(
+        "b",
+        FLOW.replace('[[types]]\nid = "card"\n', "")
+        + '[[types]]\nid = "card"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n',
+    )
+    assert client.get("/boards/b/watch").json() == {"board": "b", "keepers": [], "unsaid": []}
+    card = world.cards.create(NewCard(title="Une carte", board="b"))
+    world.agent.finish(world.sessions.get(world.cards.get(str(card.id)).orchestrator.name).runs[-1].id)
+    world.sessions.sweep()
+    for _ in range(60):
+        world.clock()
+    assert client.get("/boards/b/watch").json()["unsaid"] == [card.id]
+    world.cards.sweep()
+    got = client.get("/boards/b/watch").json()
+    (keeper,) = got["keepers"]
+    assert (keeper["name"], got["unsaid"]) == ("task-b-1", [])
+    assert (keeper["cards"][0]["id"], keeper["cards"][0]["n"], keeper["cards"][0]["tries"]) == (card.id, 1, 2)
+    assert client.get("/boards/zz/watch").status_code == 404

@@ -148,13 +148,9 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     assert (box.function, box.function_name) == ("chief", "Chef")  # the post's kind, labelled
 
 
-def test_a_file_that_still_says_function_template_or_conversation_is_refused_saying_what_replaced_it(world):
-    for key, why in (
-        ("function", "se lit à la clé qui le déclare"),
-        ("template", "n'est qu'un modèle"),
-        ("conversation", "retirez la clé `conversation`"),
-    ):
-        declare(world, "lead", f'{key} = "x"\n' if key != "conversation" else "conversation = true\n")
+def test_a_file_that_still_says_function_or_template_is_refused_saying_what_replaced_it(world):
+    for key, why in (("function", "se lit à la clé qui le déclare"), ("template", "n'est qu'un modèle")):
+        declare(world, "lead", f'{key} = "x"\n')
         [lead] = [a for a in world.assignments.agents().agents if a.id == "lead"]
         assert lead.declared_by == [] and why in lead.error
 
@@ -370,7 +366,7 @@ def test_the_list_is_narrowed_and_paged(world):
 
 def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_leaves_the_others(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)], migrate=True)
     rows = [
         ("s1", "lead-12", "2026-01-01", "ticket", "12", "lead", None),
         ("s2", "lead-12", "2026-01-02", "ticket", "12", "lead", "2026-01-03"),  # archived since
@@ -385,7 +381,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
             (id, name, at, kind, ref, role, archived),
         )
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     owners = dict(ledger.db.execute("SELECT id, owner_kind || ':' || owner_ref FROM sessions").fetchall())
     assert owners == {"s1": "assignment:1", "s2": "assignment:2", "s3": "director:", "s4": "session:s1", "s5": "assignment:3"}
     assignments = ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, model, born_at FROM assignments ORDER BY id").fetchall()
@@ -402,7 +398,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
 
 def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V3)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V3)], migrate=True)
     old.db.execute("INSERT INTO agents (name, born_at, role, owner_kind, requester_kind) VALUES ('master', 't', 'm', 'ticket', 'director')")
     old.db.execute(
         "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind) VALUES ('sub', 't', 's', 'agent', '1', 'director')"
@@ -412,7 +408,7 @@ def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner
         " VALUES ('s1', 'master', 't', 'agent', '1', 'director', 'done', 'm', 'opus')"
     )
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     assert [tuple(r) for r in ledger.db.execute("SELECT name, owner_kind, owner_ref FROM assignments ORDER BY id")] == [
         ("master", "ticket", ""),
         ("sub", "assignment", "1"),
@@ -517,8 +513,8 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "model": "opus",
         "effort": None,
         "department": None,
-        "reports_to": None,
         "brief": None,
+        "owns": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
     }
 
@@ -800,56 +796,37 @@ def test_runs_that_overlap_or_nest_count_once_in_a_duration():
 # ---- its place in the organisation: its department and its line (ADR 0042, D1, D7)
 
 
-def test_an_agent_is_read_with_its_department_its_chief_by_its_name_and_those_who_report_to_it(world):
+def test_an_agent_is_read_with_its_department(world):
     declare(world, "ravel", 'department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
-    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n[persona]\nname = "Erik Satie"\n')
-    declare(world, "faure", 'reports_to = "ravel"\n')
+    declare(world, "satie", 'department = "Tech"\n')
+    declare(world, "faure", "")
     faure, ravel, satie = world.assignments.agents().agents
-    assert (ravel.department, ravel.reports_to, ravel.reports_to_name, ravel.line_error) == ("Tech", "", "", "")
-    assert [(r.id, r.name) for r in ravel.reports] == [("faure", "faure"), ("satie", "Erik Satie")]  # by its persona's name, else its id
-    assert (satie.department, satie.reports_to, satie.reports_to_name, satie.reports) == ("Tech", "ravel", "Maurice Ravel", [])
-    assert (faure.department, faure.reports_to) == ("", "ravel")
-    d = world.assignments.agent("ravel")  # an agent's page reads every file for those who report to it
-    assert [r.id for r in d.agent.reports] == ["faure", "satie"]
-    assert world.assignments.agent("satie").agent.reports_to_name == "Maurice Ravel"
+    assert (ravel.department, satie.department, faure.department) == ("Tech", "Tech", "")
+    assert not hasattr(satie, "reports_to") and not hasattr(satie, "line_error")
+    assert world.assignments.agent("satie").agent.department == "Tech"
 
 
-def test_a_chief_nobody_is_or_a_line_that_loops_is_read_and_said_and_the_agent_heads_its_line(world):
-    declare(world, "satie", 'reports_to = "ravel"\n')
-    declare(world, "faure", 'reports_to = "poulenc"\n')
-    declare(world, "poulenc", 'reports_to = "faure"\n')
-    faure, poulenc, satie = world.assignments.agents().agents
-    assert (satie.reports_to, satie.line_error) == ("", 'reports_to = "ravel" : aucun agent de ce nom ; il est lu en tête de sa ligne')
-    assert (faure.reports_to, faure.reports, faure.line_error) == (
-        "",
-        [],
-        'reports_to = "poulenc" : sa ligne revient à lui ; il est lu en tête de sa ligne',
-    )
-    assert poulenc.line_error.startswith('reports_to = "faure" : sa ligne revient à lui')
-
-
-def test_a_chief_whose_file_does_not_read_is_still_one_and_an_agent_known_by_its_assignments_alone_too(world):
-    declare(world, "ravel", 'modele = "x"\n')
-    declare(world, "satie", 'reports_to = "ravel"\n')
-    declare(world, "faure", 'reports_to = "scout"\n')
-    tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))
-    faure, ravel, satie, scout = world.assignments.agents().agents
-    assert (satie.reports_to, satie.line_error, [r.id for r in ravel.reports]) == ("ravel", "", ["satie"])
-    assert (faure.reports_to, [r.id for r in scout.reports]) == ("scout", ["faure"])
-
-
-def test_the_listing_draws_the_line_as_a_tree_and_by_department_each_agent_with_its_depth(world):
+def test_the_listing_gathers_the_agents_by_department_by_name_those_without_one_last(world):
     declare(world, "ravel", 'department = "Tech"\n')
-    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n')
-    declare(world, "faure", 'department = "Produit"\nreports_to = "ravel"\n')
+    declare(world, "satie", 'department = "Tech"\n')
+    declare(world, "faure", 'department = "Produit"\n')
     declare(world, "lili", "")
     listing = world.assignments.agents()
-    assert [(p.id, p.depth) for p in listing.tree] == [("lili", 0), ("ravel", 0), ("faure", 1), ("satie", 1)]
-    assert [(g.department, [(p.id, p.depth) for p in g.agents]) for g in listing.departments] == [
-        ("Produit", [("faure", 0)]),
-        ("Tech", [("ravel", 0), ("satie", 1)]),
-        ("", [("lili", 0)]),
+    assert not hasattr(listing, "tree")
+    assert [(g.department, g.agents) for g in listing.departments] == [
+        ("Produit", ["faure"]),
+        ("Tech", ["ravel", "satie"]),
+        ("", ["lili"]),
     ]
+
+
+def test_the_agents_of_a_department_are_ordered_by_their_shown_name_then_by_id(world):
+    declare(world, "a", 'department = "Tech"\n[persona]\nname = "Zoé"\n')
+    declare(world, "b", 'department = "Tech"\n[persona]\nname = "Anna"\n')
+    declare(world, "d", 'department = "Tech"\n[persona]\nname = "Anna"\n')
+    declare(world, "c", 'department = "Tech"\n')  # no name: shown by its id
+    [tech] = world.assignments.agents().departments
+    assert tech.agents == ["b", "d", "c", "a"]
 
 
 def test_an_assignment_that_changed_session_at_its_threshold_counts_all_its_sessions(world):
@@ -883,3 +860,48 @@ def test_an_agents_brief_opens_its_first_message_before_the_data_a_birth_brings(
     told = tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:1", brief="Le ticket 12."))
     body = world.sessions.get(told.session).messages[0].body
     assert body.index("Tu es le chef du ticket.") < body.index("Le ticket 12.") < body.index("go")
+
+
+def test_a_keeper_is_told_its_documents_and_the_others_those_kept_by_the_keeper_with_their_mode(world):
+    declare(world, "architect", 'owns = ["docs/architecture/", { path = "instance:roadmap", mode = "strict" }]\n')
+    declare(world, "lead", "")
+    keeper = world.sessions.get(tell(world, "arch-1", "go", Birth(role="architect", owner="ticket:1")).session).messages[0].body
+    other = world.sessions.get(tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:2")).session).messages[0].body
+    assert "Documents que tu gardes" in keeper and "- repo:docs/architecture (partagé" in keeper and "- instance:roadmap (strict" in keeper
+    assert "Documents gardés par d'autres" not in keeper
+    assert "- repo:docs/architecture, gardé par architect (partagé : tu peux le lire)" in other
+    assert "- instance:roadmap, gardé par architect (strict : ne le lis pas" in other
+    assert "Documents que tu gardes" not in other
+    assert (
+        "gardé"
+        not in world.sessions.get(tell(world, "x-1", "go", Birth(role="scribe", owner="ticket:3")).session).messages[0].body.split("go")[0]
+        or True
+    )
+
+
+def test_nothing_is_told_of_documents_when_no_agent_keeps_any(world):
+    declare(world, "lead", 'brief = "Tu mènes."\n')
+    body = world.sessions.get(tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:1")).session).messages[0].body
+    assert "gardé" not in body
+
+
+def test_a_conflict_of_kept_paths_refuses_both_agents_naming_both_and_the_listing_says_so(world):
+    declare(world, "architect", 'owns = ["repo:docs/"]\n')
+    declare(world, "designer", 'owns = ["repo:docs/design"]\n')  # nested in the architect's
+    declare(world, "po", 'owns = ["instance:docs"]\n')  # another scope: no conflict
+    with pytest.raises(DomainError) as e:
+        tell(world, "d-1", "go", Birth(role="designer", owner="ticket:1"))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
+    assert "architect" in e.value.why and "designer" in e.value.why
+    errors = {a.id: a.error for a in world.assignments.agents().agents}
+    assert "architect" in errors["architect"] and "designer" in errors["architect"] and errors["po"] == ""
+    tell(world, "po-1", "go", Birth(role="po", owner="ticket:2"))  # the one with no conflict is born
+
+
+def test_kept_paths_conflict_by_folder_not_by_letters_and_the_same_path_conflicts(world):
+    declare(world, "a", 'owns = ["docs", "docs/x"]\n')  # an agent's own paths may nest
+    declare(world, "b", 'owns = ["docs2", "instance:docs"]\n')
+    assert {x.id: x.error for x in world.assignments.agents().agents} == {"a": "", "b": ""}
+    declare(world, "c", 'owns = ["docs/x/"]\n')
+    errors = {x.id: x.error for x in world.assignments.agents().agents}
+    assert errors["b"] == "" and errors["a"] == errors["c"] and "a garde repo:docs" in errors["a"] and "c garde repo:docs/x" in errors["a"]

@@ -210,6 +210,12 @@ SCHEMA_V12 = """
     ALTER TABLE messages ADD COLUMN lead INTEGER NOT NULL DEFAULT 0;
 """
 
+# 68. what a run's owner expected of it, and the tools it lacked: the run is launched in one process and judged in another (the pass).
+SCHEMA_V13 = """
+    ALTER TABLE runs ADD COLUMN expects TEXT NOT NULL DEFAULT '';
+    ALTER TABLE runs ADD COLUMN missing TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -226,7 +232,10 @@ _LISTED = (
     " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
     " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
     " COALESCE((SELECT r.result <> '' FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1), 0) AS said,"
+    " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS pending_since,"
     " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
+    " (SELECT r.result FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_result,"
+    " (SELECT r.missing FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_missing,"
     " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
 )
 # The orders a list can take: a column, read so that descending is the natural way (the newest, the dearest, what needs an eye first).
@@ -422,9 +431,11 @@ class SessionStore:
                 runs=r["n_runs"],
                 pending=r["n_pending"],
                 said=bool(r["said"]),
+                pending_since=r["pending_since"],
                 sub_sessions=r["n_sub_sessions"],
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],
+                failure=r["last_result"] if r["last_missing"] else "",
                 tree_active=trees[r["id"]][0],
                 tree_pending=trees[r["id"]][1],
                 tree_cost=trees[r["id"]][2],

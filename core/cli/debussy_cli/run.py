@@ -8,7 +8,7 @@ debussy run list [--json]                            the jobs, in the order they
 debussy run show --id N [--json]                     a job: its state, its place in line and why it waits, its instants, its return code
 debussy run output --id N [--offset B]               what the job wrote, from byte B on
 debussy run wait --id N [--timeout S]                wait for a job to end: its return code (124: still running after S seconds)
-debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME…] [--json]
+debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--mem SIZE] [--reset NAME…] [--json]
                                                      the cap on the jobs at once, the timeout a job gets when it asks for none, the
                                                      machine's level that holds the line; with an option, the Director sets them
 debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL);
@@ -29,7 +29,7 @@ import typer.core
 from typer._click.core import Context
 
 from debussy.kernel.errors import invalid
-from debussy.queue import JobView, Queue, QueueCeilings, SetQueueCeilings, duration, inside_a_job
+from debussy.queue import JobView, Queue, QueueCeilings, SetQueueCeilings, duration, inside_a_job, size
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.common import duration as words
@@ -65,6 +65,13 @@ def jobs_text(jobs: list[JobView]) -> str:
     return "\n".join(job_line(j) for j in jobs) or "no job"
 
 
+def _size(mib: int) -> str:
+    """A size in MiB as a person reads it: `700 MiB` under a GiB, else `1.4 GiB` (`4 GiB` when whole)."""
+    if mib < 1024:
+        return f"{mib} MiB"
+    return f"{mib // 1024} GiB" if mib % 1024 == 0 else f"{mib / 1024:.1f} GiB"
+
+
 def job_text(j: JobView) -> str:
     lines = [
         f"job {j.id}  {j.state}{'  (lost)' if j.lost else ''}",
@@ -81,6 +88,12 @@ def job_text(j: JobView) -> str:
         lines.append(f"ended     {j.ended_at}")
     if j.returncode is not None:
         lines.append(f"return    {j.returncode}")
+    if j.started_at:
+        lines.append(
+            f"memory    peak {'—' if j.peak_mib is None else _size(j.peak_mib)}, {'no limit' if not j.mem_limit_mib else 'limit ' + _size(j.mem_limit_mib)}"
+        )
+    if j.stopped_by:
+        lines.append(f"stopped   by the queue: {j.stopped_by}")
     return "\n".join(lines)
 
 
@@ -100,7 +113,13 @@ def follow(queue: Queue, job: JobView) -> int:
         offset = said.offset
     said = queue.output(job.id, offset)  # what it wrote between the last read and its end
     typer.echo(said.text, nl=False)
-    if job.lost:
+    if job.stopped_by == "memory":
+        typer.echo(
+            f"job {job.id}: killed by the queue, memory {_size(job.peak_mib or 0)} over its {_size(job.mem_limit_mib)} limit;"
+            " make the test lighter (the limit is the Director's)",
+            err=True,
+        )
+    elif job.lost:
         typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
     elif job.state in ("expired", "cancelled"):
         typer.echo(f"job {job.id}: {'past its timeout' if job.state == 'expired' else 'cancelled'}", err=True)
@@ -139,7 +158,7 @@ def run(
     if inside_a_job(os.environ):
         raise typer.Exit(_in_line(argv, detach, timeout))
     queue = wiring.debussy().queue
-    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout, os.environ)
+    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout, os.environ, detached=detach)
     if detach:
         typer.echo(job.id)
         return
@@ -171,7 +190,8 @@ def job_output(id: IdOption, offset: Annotated[int, typer.Option(help="Read from
 def ceilings_text(c: QueueCeilings) -> str:
     return (
         f"cap {c.cap} ({c.cap_source}), from {c.cap_min} to {c.cap_max}; timeout {words(c.timeout_s)} ({c.timeout_source});"
-        f" hold at {c.hold_at} ({c.hold_at_source})"
+        f" hold at {c.hold_at} ({c.hold_at_source});"
+        f" memory {'no limit' if c.mem_mib == 0 else _size(c.mem_mib) + ' a job'} ({c.mem_source})"
     )
 
 
@@ -185,18 +205,29 @@ def ceilings(
     hold_at: Annotated[
         str | None, typer.Option("--hold-at", help="Set the machine's level from which the line holds: warn or bad.")
     ] = None,
+    mem: Annotated[
+        str | None,
+        typer.Option("--mem", help="Set the memory a job's whole tree may weigh: 8G, 512M, or MiB (64 MiB to 1 TiB); 0 is no limit."),
+    ] = None,
     reset: Annotated[
-        list[str] | None, typer.Option("--reset", help="Hand a ceiling back to the environment's, else the code's: cap, timeout, hold_at.")
+        list[str] | None,
+        typer.Option("--reset", help="Hand a ceiling back to the environment's, else the code's: cap, timeout, hold_at, mem."),
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """The ceilings of the line (the cap, the default timeout, the holding level); with an option, the Director sets them."""
+    """The ceilings of the line (the cap, the default timeout, the holding level, the memory limit); with an option, the Director sets them."""
     debussy = wiring.debussy()
     queue = debussy.queue
-    if cap is None and timeout is None and hold_at is None and not reset:
+    if cap is None and timeout is None and hold_at is None and mem is None and not reset:
         shown = queue.ceilings()
     else:
-        req = SetQueueCeilings(cap=cap, timeout_s=None if timeout is None else duration(timeout), hold_at=hold_at, reset=reset or [])
+        req = SetQueueCeilings(
+            cap=cap,
+            timeout_s=None if timeout is None else duration(timeout),
+            hold_at=hold_at,
+            mem_mib=None if mem is None else size(mem),
+            reset=reset or [],
+        )
         shown = queue.set_ceilings(req, caller_of(debussy))
     output(shown, as_json, ceilings_text)
 

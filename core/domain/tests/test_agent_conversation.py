@@ -100,9 +100,21 @@ def test_while_debussy_is_paused_nothing_is_born(world):
     assert world.assignments.agent("air").conversations == []
 
 
-def test_an_agent_with_no_conversation_key_is_conversed_with(world):
+def test_every_agent_converses_whatever_its_file_writes_or_not(world):
     declare(world)
     assert world.assignments.converse("air", "x", DIRECTOR).outcome == "started"
+    declare(world, "lead", "")
+    assert world.assignments.converse("lead", "y", DIRECTOR).outcome == "started"
+    assert not hasattr(world.assignments.agent("lead").agent, "conversation")  # no flag to read
+
+
+def test_a_file_that_still_writes_the_former_conversation_flag_is_refused_saying_to_remove_it(world):
+    for id, line in (("old", "conversation = true\n"), ("off", "conversation = false\n")):
+        declare(world, id, line)
+        error = world.assignments.agent(id).agent.error
+        assert ".conversation" in error and "retirez la clé" in error  # said, not silently ignored (ADR 0067's way for a former key)
+    declare(world, "odd", "weather = true\n")
+    assert ".weather" in world.assignments.agent("odd").agent.error
 
 
 def test_a_conversation_takes_files_and_a_message_may_be_only_files(world):
@@ -129,7 +141,7 @@ def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(wor
     assert "session annotate --help" in first and "qu'une fois" in first and "dérive" in first
 
 
-# ---- a conversation held somewhere other than the instance (ADR 0068): `at` gives its owner, its folder, its brief and its mark
+# ---- a conversation held somewhere other than the instance (ADR 0075): `at` gives its owner, its folder, its brief and its mark
 
 
 def at_place(place="b", **extra):

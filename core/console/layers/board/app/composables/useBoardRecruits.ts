@@ -1,7 +1,6 @@
 // The recruits of a board, how one more is recruited or sent away (a list of the agents it could recruit, one click), and the panel that converses with one: the agents that hold its posts (read once: their files are read, and
 // again only when its definition changes), and, for the one whose panel is open, its conversations as the Agent brick says them (ADR 0050),
-// each an assignment: the one shown, a new one begun, the read and the trace of the one shown through the Session brick's routes, the chat
-// built from both by the Session layer's own rule (`buildChat`). Read while the panel is open only. The same panel as the agent's page
+// each an assignment: the one shown, a new one begun, and the chat of the one shown (`useBoardSessionChat`). Read while the panel is open only. The same panel as the agent's page
 // draws (SessionTalk); the layer reads the same routes by its own relay, for a layer calls no other's composable.
 /** `board`: the board's id; `changed`: what says its definition changed (its stamp), so the recruits are read again; `bounded`: whether its
  *  file already says `recruits` (the brick says so), which the first recruitment changes and the panel then warns of. */
@@ -63,14 +62,7 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const context = computed(() => (detail.value ? boardTalkContext(detail.value.read_only) : ""));
 
   const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
-  const read = usePolledRead(() => `board-recruit-talk-${id.value}`, () => (id.value ? api.master(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value });
-  const live = computed(() => !!read.data.value && isOngoing(read.data.value.session.status));
-  const traced = usePolledRead(() => `board-recruit-trace-${id.value}`, () => (id.value ? api.masterTrace(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value && live.value });
-  // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more, and when the first read
-  // finds the runs already over (under load, one may end between two reads: nothing is « live » then for the trace to follow).
-  const runs = computed(() => read.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
-  watch(runs, (now, before) => { if (now && now !== before) void traced.refresh(); });
-  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null) : null));
+  const { read, chat } = useBoardSessionChat(id, "board-recruit");
 
   /** Open the panel on a recruit, at its default conversation. */
   const show = (who: string) => { picked.value = ""; fresh.value = false; message.value = ""; agent.value = who; };

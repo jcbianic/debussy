@@ -54,11 +54,13 @@ CORE_KINDS = (
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -68,9 +70,12 @@ CORE_KINDS = (
     "closing",
     "comment",
     "progress",
+    "measured",
+    "watch",
 )  # the kinds the Card brick writes itself
 
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+TRIES_MAX = 5  # the most `[watch] tries` may be
 POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every

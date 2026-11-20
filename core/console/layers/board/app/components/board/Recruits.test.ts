@@ -5,7 +5,7 @@ import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ conversation: boolean; working: boolean; awaits: boolean; posts: string[]; department: string; missions: number; reliefs: number; has_face: boolean }> = {}) =>
+const recruit = (agent: string, o: Partial<{ working: boolean; awaits: boolean; posts: string[]; department: string; missions: number; reliefs: number; has_face: boolean }> = {}) =>
   ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
@@ -72,36 +72,43 @@ test("a line says it all to a screen reader: the name, at work, the cards in pro
   ]);
 });
 
-test("every recruit's line asks for its panel", async () => {
+test("every recruit leads to its page by its face and asks for its panel by « Converser »", async () => {
   const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel"), recruit("lucie")], head: "ravel" });
-  const talks = findAll("[data-test=board-recruit-talk]");
-  assert.equal(talks.length, 2);
-  assert.equal(findAll("[data-test=board-recruit-page]").length, 0);
-  (talks[1] as HTMLElement).click();
+  const rows = findAll("[data-test=board-recruit]");
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=board-recruit-page]")!.getAttribute("href")), ["/organisation/ravel", "/organisation/lucie"]);
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=talk-button]")!.getAttribute("aria-label")), ["Converser avec RAVEL", "Converser avec LUCIE"]);
+  (rows[1]!.querySelector("[data-test=talk-button]") as HTMLElement).click();
   assert.deepEqual(emitted.open, [["lucie"]]);
 });
 
-test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover", async () => {
+test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover; each has « Converser »", async () => {
   const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { working: true, posts: ["Stage Master todo"] }), recruit("lucie")], more: [recruit("faure"), recruit("debussy")] });
-  const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+  const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-item] > [data-test=board-recruit-pill]");
   assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
-  assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Converser avec SATIE", "Converser avec LUCIE"]);
-  assert.equal(faces[0]!.tagName, "BUTTON");   // a real button: focusable, Enter and click alike
+  assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Voir SATIE : sa page", "Voir LUCIE : sa page"]);
+  assert.deepEqual(faces.map((p) => p.getAttribute("href")), ["/organisation/satie", "/organisation/lucie"]);   // the pill keeps its link
   assert.equal(faces[0]!.getAttribute("data-working"), "true");
   assert.equal(faces[0]!.querySelector("[data-test=board-recruit-tip]")!.textContent, "SATIEStage Master todo");   // the name and the posts, on hover and focus
-  (faces[0] as HTMLElement).click();
+  (find("[data-test=board-recruit-pills] > [data-test=board-recruit-item] [data-test=talk-button]") as HTMLElement).click();
   assert.deepEqual(emitted.open, [["satie"]]);
-  assert.equal(faces[1]!.tagName, "BUTTON");   // every recruit opens the conversation
   assert.equal(find("[data-test=board-recruit-more]")!.textContent, "+2");
   const named = findAll("[data-test=board-recruit-more-list] [data-test=board-recruit-pill]");
   assert.deepEqual(named.map((p) => p.textContent!.trim()), ["FAURE", "DEBUSSY"]);
-  (named[1] as HTMLElement).click();
+  (findAll("[data-test=board-recruit-more-list] [data-test=talk-button]")[1] as HTMLElement).click();
   assert.deepEqual(emitted.open, [["satie"], ["debussy"]]);
 });
 
 test("the header draws nothing for a master alone, and no +N when everything fits", async () => {
   assert.equal((await mount(RecruitPills, { shown: [], more: [] })).find("[data-test=board-recruit-pills]"), null);
   assert.equal((await mount(RecruitPills, { shown: [recruit("satie")], more: [] })).find("[data-test=board-recruit-more]"), null);
+});
+
+test("the head is crowned, leads to its page and asks for the master's panel like the others", async () => {
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("board-master"), recruit("lucie")], head: "board-master" });
+  assert.equal(findAll("[data-head]").length, 1);
+  assert.equal(findAll("[data-test=board-recruit-page]").length, 2);
+  (find("[data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["board-master"]]);
 });
 
 const option = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false });
@@ -139,7 +146,7 @@ test("each line's ⋯ menu offers its page and a dismissal that asks to be confi
   assert.equal(find("[data-test=board-recruit-menu]"), null);
   (findAll("[data-test=board-recruit-more]")[1] as HTMLElement).click();
   await nextTick();
-  assert.equal(find("[data-test=board-recruit-page]")!.getAttribute("href"), "/organisation/farrenc");
+  assert.equal(find("[data-test=board-recruit-menu-page]")!.getAttribute("href"), "/organisation/farrenc");
   const dismiss = find("[data-test=board-recruit-dismiss]") as HTMLButtonElement;
   assert.equal(dismiss.textContent!.trim(), "Renvoyer du board");
   dismiss.click();
@@ -187,16 +194,14 @@ test("the number is a button, pressed while its agent's cards are the ones shown
   assert.deepEqual(emitted.filter, [["farrenc"], ["farrenc"]]);   // the page reads the second click: same agent, filter off
 });
 
-test("a line is three neighbouring buttons, none inside another: the conversation (the face and the name), the filter (the number), the menu", async () => {
-  const { find, findAll, emitted } = await mount(Recruits, { recruits: [recruit("farrenc", { missions: 2 })], head: "ravel" });
+test("a line is a link and three neighbouring buttons, none inside another: the page (the face), « Converser », the filter (the number), the menu", async () => {
+  const { find, emitted } = await mount(Recruits, { recruits: [recruit("farrenc", { missions: 2 })], head: "ravel" });
   const row = find("[data-test=board-recruit]")!;
   const buttons = [...row.querySelectorAll("button")];
-  assert.deepEqual(buttons.map((b) => b.getAttribute("data-test")), ["board-recruit-talk", "board-recruit-missions", "board-recruit-more"]);
+  assert.deepEqual(buttons.map((b) => b.getAttribute("data-test")), ["talk-button", "board-recruit-missions", "board-recruit-more"]);
   assert.equal(buttons.filter((b) => b.querySelector("button")).length, 0);
-  const talk = buttons[0]!;
-  assert.match(talk.textContent!, /FARRENC\s*Board Master/);   // the name and the posts are the button's, with the face
-  assert.equal(talk.querySelector(".board-recruit__name")!.textContent, "FARRENC");   // the name too: one gesture for both
-  (findAll("[data-test=board-recruit-talk] .board-recruit__name")[0] as HTMLElement).click();
+  assert.equal(row.querySelector("[data-test=board-recruit-page]")!.getAttribute("href"), "/organisation/farrenc");   // the face, with the name and the posts beside it
+  (buttons[0] as HTMLElement).click();
   assert.deepEqual(emitted.open, [["farrenc"]]);
 });
 
@@ -207,9 +212,9 @@ test("a recruit a conversation of the board waits on is marked « vous attend »
   assert.deepEqual(rows.map((r) => r.querySelector("[data-working]") !== null), [true, false, true]);   // two marks, two attributes: never one dot for both
   assert.deepEqual(rows.map((r) => r.getAttribute("aria-label")), ["RAVEL, au travail", "SATIE, vous attend", "LUCIE, au travail, vous attend, 1 carte en cours"]);
   const header = await mount(RecruitPills, { shown: [recruit("satie", { awaits: true }), recruit("lucie")], more: [recruit("faure", { awaits: true })] });
-  const faces = header.findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+  const faces = header.findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-item] > [data-test=board-recruit-pill]");
   assert.equal(faces[0]!.getAttribute("data-awaits"), "true");
   assert.equal(faces[1]!.getAttribute("data-awaits"), null);
-  assert.equal(faces[0]!.getAttribute("aria-label"), "Converser avec SATIE : vous attend");
+  assert.equal(faces[0]!.getAttribute("aria-label"), "Voir SATIE : sa page : vous attend");
   assert.equal(header.find("[data-test=board-recruit-more]")!.getAttribute("data-awaits"), "true");   // a recruit in the fold still shows it on « +N »
 });

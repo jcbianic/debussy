@@ -129,6 +129,7 @@ WRITES = {
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
     "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
+    "measure": lambda w, k, c: w.cards.measure(k, w.file.parent, c),
 }
 
 
@@ -156,10 +157,10 @@ def test_a_session_of_no_card_is_not_held_to_one():
 @pytest.mark.parametrize("verb", WRITES)
 def test_every_write_is_refused_to_the_orchestrator_of_another_card_and_leaves_the_journal_as_it_was(two, verb):
     mine = session_of(two, 1)
-    before = two.cards.journal(card="2").model_dump()
+    before = two.journal.page("card:2").model_dump()
     e = refusal(lambda: WRITES[verb](two, "2", mine))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
-    assert two.cards.journal(card="2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
+    assert two.journal.page("card:2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
 
 
 @pytest.mark.parametrize("verb", WRITES)
@@ -180,7 +181,7 @@ def test_the_director_and_the_engine_write_on_any_card(two, verb):
 
 def test_the_orchestrator_of_a_card_reads_every_other(two):
     assert two.cards.get("2").card.id == 2 and two.cards.timeline("2").card == 2 and two.cards.list().total == 2
-    assert [x.kind for x in two.cards.journal(card="2").lines] == ["created", "state"]  # reads take no caller: nothing to refuse
+    assert [x.kind for x in two.journal.page("card:2").lines] == ["created", "state"]  # reads take no caller: nothing to refuse
     assert not held_to_its_card(two, "2", DIRECTOR)
 
 
@@ -265,7 +266,7 @@ def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_
     assert "À toi" in world.sessions.get(f"card-{b}").messages[-1].body
 
 
-# ---- a conversation of a board is read-only (ADR 0068, D7): it writes on no card, the board's master keeps its rights
+# ---- a conversation of a board is read-only (ADR 0075, D7): it writes on no card, the board's master keeps its rights
 
 
 def refused_as_read_only(w, card, caller, verb):
@@ -279,11 +280,11 @@ def refused_as_read_only(w, card, caller, verb):
 @pytest.mark.parametrize("verb", WRITES)
 def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(two, verb):
     talk = Caller("session", two.boards.talk("auto", "card-orchestrator", "Où en est-on ?", DIRECTOR).session)
-    before = two.cards.journal(card="1").model_dump()
+    before = two.journal.page("card:1").model_dump()
     assert two.cards.home(talk.ref).board == "auto" and two.cards.home(talk.ref).card == 0  # what it reads of its home is as ever
     for card in ("1", "2"):
         assert refused_as_read_only(two, card, talk, verb)
-    assert two.cards.journal(card="1").model_dump() == before
+    assert two.journal.page("card:1").model_dump() == before
 
 
 @pytest.mark.parametrize("verb", WRITES)

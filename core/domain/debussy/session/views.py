@@ -7,6 +7,7 @@ filter matches (`kernel.caller.key`: a session by its id, `director`, `ticket:12
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Literal
 
@@ -47,16 +48,21 @@ class Attachment(BaseModel):
     data: bytes
 
 
-class Renewal(BaseModel):
-    """When a session gives way to a new one, as a brick above says it at each launch (ADR 0042, D5): a run about to start on a session
-    whose context reached `at` (a share of its window, read at the end of its last run) starts instead on a new session of the same
-    owner, role, name and options, told `instructions` first, then where its predecessor stopped, then what waited for it; the old one
-    is archived. Never during a run: a run going ends as it is, and the next one is the new session's. With `hold`, past `at` what
-    waits is held instead, no run and no new session: the brick above relieves it (`Sessions.hand_over`)."""
+class LaunchTerms(BaseModel):
+    """What the owner of a session says at each launch of one of its runs, as a brick above gives it to Session once, at its wiring
+    (`terms`), read before every act that may launch (ADR 0042, D5): the session whose context reached `at` (a share of its window, read
+    at the end of its last run) starts instead on a new session of the same owner, role, name and options, told `instructions` first,
+    then where its predecessor stopped, then what waited for it; the old one is archived. Never during a run: a run going ends as it
+    is, and the next one is the new session's. With `hold`, past `at` what waits is held instead, no run and no new session: the brick
+    above relieves it (`Sessions.hand_over`). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
+    one missing, the run fails naming it and stops (empty: none expected). `args`: the arguments every run of the owner's sessions is
+    launched with, worked out again by the owner at each launch; None, the session's own as its starter gave them."""
 
     at: float = Field(gt=0, le=1)
     instructions: str = ""
     hold: bool = False
+    expects: tuple[str, ...] = ()
+    args: tuple[str, ...] | None = None
 
 
 class Tell(BaseModel):
@@ -71,7 +77,6 @@ class Tell(BaseModel):
     owner: str = ""  # the address by owner and role: both or neither, same words as `Start.owner`
     role: str = ""
     files: list[Attachment] = []  # kept with the message, which then needs no text; `FILES_MAX` at most, none over `FILE_MAX`
-    renew: Renewal | None = None  # the session this tell would launch a run of gives way to a new one past its threshold; None: never
 
     @field_validator("owner")
     @classmethod
@@ -124,7 +129,14 @@ class RunView(View):
     turns: int | None = None
     result: str = ""
     stop_reason: str = ""
+    expects: list[str] = []  # the tools its owner expected of it when it was launched
+    missing: list[str] = []  # those its `init` lacked: why the engine failed it
     models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
+
+    @field_validator("expects", "missing", mode="before")
+    @classmethod
+    def _tools(cls, v: object) -> object:
+        return json.loads(v) if isinstance(v, str) and v else [] if isinstance(v, str) else v
 
 
 class RateWindowView(View):
@@ -241,6 +253,7 @@ class SessionView(View):
     runs: int = 0
     pending: int = 0
     awaits: bool = False  # it spoke last: its run ended on something said and nothing is left for it to read (`model.awaits`)
+    pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
     sub_sessions: int = 0  # its sub-sessions not archived
     tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
     tree_pending: int = 0  # the sessions below it, at any depth, with a message waiting (archived ones too)
@@ -248,6 +261,7 @@ class SessionView(View):
     archived: bool = False
     archived_reason: str = ""
     context: ContextView | None = None  # how full its context was at the end of its last run that said so; None before
+    failure: str = ""  # why the engine stopped its last run, a tool missing at launch (its result); "" when it did not
 
     @property
     def live(self) -> bool:
@@ -277,6 +291,7 @@ class SessionView(View):
             runs=x.runs,
             pending=x.pending,
             awaits=d.awaits(s.status, x.pending, x.said),
+            pending_since=x.pending_since,
             sub_sessions=x.sub_sessions,
             tree_active=x.tree_active,
             tree_pending=x.tree_pending,
@@ -284,6 +299,7 @@ class SessionView(View):
             archived=s.archived,
             archived_reason=s.archived_reason,
             context=ContextView.of(s.context) if s.context.used else None,
+            failure=x.failure,
         )
 
 
