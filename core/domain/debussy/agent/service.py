@@ -10,9 +10,9 @@
                              there is none (then its first session started with its brief and the message); told through its current
                              session, which `Sessions.tell` starts, resumes, queues or holds
   delegate(req, caller)      a delegation (ADR 0042, D2, D7): the caller, a session of an assignment, asks an agent below its own in
-                             the line (`model.under`) for a piece of work: an assignment of that agent born, owned by the caller's,
-                             working where it works, told the brief then the text; refused out of the line, and to whoever is not
-                             the session of an assignment
+                             any agent declared for a piece of work: an assignment of that agent born, owned by the caller's,
+                             working where it works, told the brief then the text; refused to an unknown agent, to one already in
+                             the chain of owners, and to whoever is not the session of an assignment
   birth(name, birth, caller) the agent of that name, role and owner, or one born: an agent that owns before it speaks, with no session
   get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
@@ -22,11 +22,10 @@
                              checks the agents it puts at a post against (a read of files: not for a page that polls)
   kinds()                    the kind of post each agent holds, by id: what the instance's `[priority]` orders sessions by
   agents()                   every agent declared, by the instance, or played, or at a post, each completed, with its
-                             assignments and what they cost, its department and its place in the line of the agents; the posts (a read of files: not for a page
-                             that polls)
+                             assignments and what they cost, its department; the posts (a read of files: not for a page that polls)
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
-                             every file, for who reports to it, and of the bricks above's: the same)
+                             the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads every stream:
                              never polled)
@@ -96,7 +95,6 @@ from debussy.agent.views import (
     DepartmentView,
     Learning,
     Owned,
-    Placed,
     PostBox,
     PostComparison,
     PostWork,
@@ -188,29 +186,26 @@ class Assignments:
 
     def delegate(self, req: Delegation, caller: Caller) -> Told:
         """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
-        the text), working in the folder the caller's works in. The line bounds it (ADR 0042, D7): only an agent below the caller's,
-        directly or further down, as the agents' files say it now; a declared right, never a security boundary (ADR 0018). What
-        a brick above gives an assignment (the Instance Master's subjects) is no delegation through the line and goes through `tell`."""
+        the text), working in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
+        an agent already in the chain of owners of the caller's assignment, the caller's own included, is refused, so that a chain
+        always ends (ADR 0071, D2); a declared right, never a security boundary (ADR 0018). What a brick above gives an assignment
+        (the Instance Master's subjects) is no delegation and goes through `tell`."""
         if caller.kind != "session":
-            raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID), à un agent sous le sien")
+            raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID)")
         session = self._sessions.get(caller.ref).session
         kind, _, ref = session.owner.partition(":")
         with self._lock:
             mine = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
         if not mine:
+            raise refused("NO_ASSIGNMENT", f"la session {session.name} n'est celle d'aucune affectation : elle n'a pas d'où déléguer")
+        known = self.declared()
+        if req.to not in known:
+            raise refused("UNKNOWN_AGENT", f"l'agent {req.to} n'est déclaré nulle part : les agents connus sont {', '.join(known)}")
+        with self._lock:
+            chain = self._chain(mine[0])
+        if req.to in chain:
             raise refused(
-                "NO_ASSIGNMENT", f"la session {session.name} n'est celle d'aucune affectation : elle n'a pas de ligne d'où déléguer"
-            )
-        chief = mine[0].entry.role
-        below = d.under(self._organisation({chief}).places, chief)
-        if not below:
-            raise refused(
-                "NO_LINE", f"l'agent {chief} n'a personne sous lui dans la ligne des agents (reports_to) : il ne délègue à personne"
-            )
-        if req.to not in below:
-            raise refused(
-                "OUT_OF_LINE",
-                f"{req.to} n'est pas sous {chief} dans la ligne des agents (reports_to) : {chief} délègue à {', '.join(below)}",
+                "IN_CHAIN", f"{req.to} est déjà dans la chaîne ({' → '.join(chain)}) : il ne peut pas la rejoindre une seconde fois"
             )
         birth = Birth(
             role=req.to,
@@ -247,7 +242,7 @@ class Assignments:
 
     def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
         """The sessions of these owners (`<kind>:<ref>`), of the assignments they hold and of the delegations below those, down the
-        line, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
+        chain, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
         archived with their sessions; nothing is destroyed."""
         keys = list(dict.fromkeys(owners))
         level = keys
@@ -258,6 +253,19 @@ class Assignments:
                 break
             keys += level
         return self._sessions.retire(keys, caller, reason)
+
+    def _chain(self, held: Listed) -> list[str]:
+        """Inside the lock: the agents of the chain of owners that ends at `held`, from the furthest owner to `held`'s own: each
+        `assignment:<id>` owner followed up, a set of those seen guarding a loop that cannot be written."""
+        chain, seen, at = [held.entry.role], {held.entry.id}, held
+        while True:
+            owner = at.entry.owner
+            found = self._store.listed(id=int(owner.ref)) if owner.kind == "assignment" and owner.ref.isdigit() else []
+            if not found or found[0].entry.id in seen:
+                return chain[::-1]
+            at = found[0]
+            seen.add(at.entry.id)
+            chain.append(at.entry.role)
 
     def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
         """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the
@@ -448,11 +456,7 @@ class Assignments:
         known = self._organisation({*(x.entry.role for x in held), *(p.agent for p in posts)})
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
-            tree=[Placed(id=id, depth=n) for id, n in d.tree(known.places)],
-            departments=[
-                DepartmentView(department=name, agents=[Placed(id=id, depth=n) for id, n in placed])
-                for name, placed in d.departments(known.places, known.department)
-            ],
+            departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
             posts=PostBox.boxes(posts, known.names, self._labels),
         )
 
@@ -461,7 +465,7 @@ class Assignments:
         and its current session, the posts it holds (as the bricks above say them), its versions (`model.versions`), newest first, and
         its delegations: those its assignments gave (`given`), those it received (`received`), each with its current session.
         An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. The files are read with the lock
-        released: who reports to it is written in the others'."""
+        released."""
         d.checked_agent(id)
         with self._lock:
             held = self._store.listed(role=id, archived=None)
@@ -836,8 +840,7 @@ class Assignments:
             return None, e.why
 
     def _organisation(self, played: set[str]) -> _Organisation:
-        """Every agent the instance declares, or an assignment plays (`played`), as declared, and the line they make (a read of
-        every file: who reports to an agent is written in the others')."""
+        """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids = sorted({*self._files(), *played})
         return _Organisation({id: self._declarations(id) for id in ids})
 
@@ -1002,19 +1005,18 @@ class Assignments:
 
 
 class _Organisation:
-    """The agents known, each as the instance declares it, and their places in the line (`model.line`)."""
+    """The agents known, each as the instance declares it,"""
 
     def __init__(self, declared: dict[str, tuple[Agent | None, str]]):
         self.declared = declared
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
-        self.places = d.line({id: a.reports_to or "" for id, a in agents.items()})
         self.department = {id: a.department or "" for id, a in agents.items()}
         self.names = {id: a.persona.name or id for id, a in agents.items()}
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
-        """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
+        """The agent `id` as declared, with the assignments that play it (`held`) and what they cost."""
         mine, error = self.declared[id]
-        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names)
+        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held))
 
 
 def _own(a: Listed) -> str:
