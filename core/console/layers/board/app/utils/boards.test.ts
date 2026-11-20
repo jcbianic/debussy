@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -176,6 +176,23 @@ test("the cards that await the Director are read from the board's cards", () => 
   const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 4, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits"), placed(3, "asks")] }] }] } as unknown as BoardCards;
   assert.deepEqual(boardAwaiting(cards), [2, 3]);   // a card that asks and one that awaits are both the Director's
   assert.deepEqual(boardAwaiting(null), []);
+});
+
+test("the board's cards to decide are the verdicts awaited and the answers asked, counted apart; a card due its orchestrator's deposit is neither", () => {
+  const placed = (id: number, word: string, at = "") => ({ card: { id, board: "flux" }, activity: { word, turn: 0, since: at } });
+  const on = (...cards: ReturnType<typeof placed>[]) => ({ board: "flux", total: cards.length, turns: TURNS, strays: cards.slice(-1),
+    columns: [{ id: "all", label: "Tout", count: 0, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: cards.slice(0, -1) }] }] }) as unknown as BoardCards;
+  const cards = on(placed(1, "awaits"), placed(2, "idle"), placed(3, "asks"), placed(4, "awaits"), placed(5, "running"), placed(6, "awaits"));   // the last one is a stray
+  assert.deepEqual(boardToDecide(cards), { verdicts: 3, answers: 1 });
+  assert.deepEqual(boardToDecide(on(placed(2, "idle"))), { verdicts: 0, answers: 0 });
+  assert.deepEqual(boardToDecide(null), { verdicts: 0, answers: 0 });
+  const timed = on(placed(1, "asks", "2026-11-19T09:00:00Z"), placed(2, "awaits", "2026-11-19T11:00:00Z"), placed(3, "awaits", "2026-11-19T10:00:00Z"), placed(4, "awaits", "2026-11-19T12:00:00Z"));
+  assert.equal(boardLongestAwaiting(timed)!.id, 3);   // the oldest verdict, a stray's too; an answer asked is not one
+  assert.equal(boardLongestAwaiting(on(placed(1, "asks", "")))?.id, undefined);
+  assert.equal(boardLongestAwaiting(null), undefined);
+  // The sidebar's badge is the brick's count of the same cards: asks and awaits together, so the header's two numbers add up to it.
+  const { verdicts, answers } = boardToDecide(cards);
+  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 6 } }, awaiting: { flux: 4 } })[0]!.badge, verdicts + answers);   // the brick's count: every card that asks or awaits, a stray too
 });
 
 test("what waits is grouped by reason, in the order the Director reads them, the brick's order kept in each; a reason with none is left out", () => {

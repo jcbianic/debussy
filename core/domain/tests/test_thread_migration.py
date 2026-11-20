@@ -1,4 +1,4 @@
-"""`agent.SCHEMA_V9` gives each assignment of a ledger from before it the thread its name said (ADR 0071, H6): the last reading of the
+"""`agent.SCHEMA_V9` gives each assignment of a ledger from before it the thread its name said (ADR 0073, H6): the last reading of the
 names, frozen in a migration. One case per category."""
 
 from debussy import agent

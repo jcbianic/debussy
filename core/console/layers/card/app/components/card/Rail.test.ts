@@ -9,7 +9,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null,
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -32,10 +32,10 @@ test("a card is archived in two steps, and an archived card is unarchived in one
 test("the rail answers « where is it? » first: its head, its agents, what it holds, its cost, then what the Director asked, its sessions and its settings", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), demands: [], ask_steps: [] }, busy: false, failure: "" });
   const titles = findAll(".fold__title").map((t) => t.textContent);
-  assert.deepEqual(titles, ["En cours", "Agents", "Artefacts", "Coût", "Métriques", "Sessions", "Réglages"]);
+  assert.deepEqual(titles, ["En cours", "Agents", "Artefacts", "Coût", "Métriques", "Qualité", "Sessions", "Réglages"]);
   const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
   assert.deepEqual(["En cours", "Agents", "Artefacts", "Coût"].map(open), ["true", "true", "true", "true"]);   // open
-  assert.deepEqual(["Métriques", "Sessions", "Réglages"].map(open), [null, null, null]);   // folded
+  assert.deepEqual(["Métriques", "Qualité", "Sessions", "Réglages"].map(open), [null, null, null, null]);   // folded
   assert.equal(findAll(".fold__title").some((t) => /Carte|Orchestrateur|Où elle peut aller/.test(t.textContent!)), false);
 });
 

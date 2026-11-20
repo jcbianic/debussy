@@ -127,6 +127,7 @@
 .md { color: var(--sk-ink); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
+.md [tabindex="-1"]:focus { outline: none; }   /* a heading takes the focus after a jump, to carry Tab on: it is not a control */
 .md p { margin: 0 0 .75em; }
 .md h3, .md h4, .md h5, .md h6 { margin: 1.15em 0 .35em; font-size: 1em; font-weight: 600; line-height: 1.3; }
 .md h3 { font-size: 1.2em; }
@@ -367,7 +368,8 @@
 .viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .viewer__zoom { display: inline-flex; align-items: center; margin-left: auto; }
 .viewer__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
-.viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; }
+.viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; background: var(--sk-surface); }
+html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .viewer img { display: block; width: 100%; max-width: none; height: auto; }
 .viewer[data-zoom="150"] img { width: 150%; }
 .viewer[data-zoom="200"] img { width: 200%; }

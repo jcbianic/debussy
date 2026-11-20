@@ -58,7 +58,7 @@ Doc: `docs/operating/verify-queue.md`; code `core/src/guildery/service/verificat
   - tick release steps and sync skipped (`_tick_release.py:15`, `:116`, `:152`);
   - verify requests of that release/lot (release, `auto`, `deps` or a `base` of `release/<v>`) stay queued, not taken (`core/src/guildery/domain/verification.py:40-47`; `_verify_worker.py:92-98`);
   - conversations go on (`_release_lines.py:42-43`). Data dir `operating/RELEASE_OFF` is moved by `bin/data-move` (`core/src/guildery/service/data_move.py:19`) and listed in `core/etc/layers.json:10`.
-- Other flags in `operating/`: `PAUSE`, `NO_BUILD`, `DISCORD_OFF`, `NO_IMPROVE`, `VOICE_OFF`, `REMOTE_HOLD` (`switches.py:23-28`, `layers.json:10`). `NO_IMPROVE` (AGENTS.md, 2026-10-08) stops all self-improvement of the Guildery, i.e. any landing of Guildery code; this checkout has no `operating/` folder.
+- Other flags in `operating/`: `PAUSE`, `NO_BUILD`, `DISCORD_OFF`, `NO_IMPROVE`, `REMOTE_HOLD` (`switches.py:23-28`, `layers.json:10`). `NO_IMPROVE` (AGENTS.md, 2026-10-08) stops all self-improvement of the Guildery, i.e. any landing of Guildery code; this checkout has no `operating/` folder.
 
 ## 6. Landing (`bin/land`, Guildery repo only)
 

@@ -126,6 +126,16 @@ test("the page draws what holds a state's cards back in the head of a column tha
   assert.ok(find("[data-test=board-state-doing] .columns__state-head .slot-limit"));   // several: in each state's head
 });
 
+test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
+  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], states: [
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, cards: [placed(7, "review", [], [validation], { word: "awaits" })] },
+  ] }];
+  const { find, emitted } = await mount(Columns, props({ columns }));
+  (find("[data-test=board-decide]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide, [[7]]);
+});
+
 test("a card's keeper is told by its tile, and the page is told by the columns", async () => {
   const kept = placed(2, "doing", [move("todo")], [], { word: "idle", stalled: true, kept_by: "task-flux-1", orchestrator: "id-2", orchestrator_name: "card-2" });
   const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [kept] }] }];

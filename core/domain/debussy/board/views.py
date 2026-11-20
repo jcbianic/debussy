@@ -23,7 +23,7 @@ type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
 class NewBoard(BaseModel):
     """What the Director asks for a new board: its name, what it is for, in free text, the repository its cards move forward and the
-    path of its clone on this machine. Its id is not asked: the system emits it (ADR 0071). A session writes its file in the instance's
+    path of its clone on this machine. Its id is not asked: the system emits it (ADR 0073). A session writes its file in the instance's
     repository from that."""
 
     name: str = Field(min_length=1)  # what the console shows; two boards may bear the same

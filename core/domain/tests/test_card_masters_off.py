@@ -127,11 +127,11 @@ def test_a_kept_card_that_ends_while_off_frees_its_place(world):
 
 def test_the_switch_survives_a_reopened_ledger(tmp_path):
     path = tmp_path / "ledger.sqlite"
-    first = open_ledger(path)
+    first = open_ledger(path, migrate=True)
     with first.lock, first.transaction():
         CardStore(first).set_off("veille", "watch", T0)
     first.db.close()
-    again = CardStore(open_ledger(path))
+    again = CardStore(open_ledger(path, migrate=True))
     assert again.off("veille") == {"watch": T0} and again.off("autre") == {}
 
 

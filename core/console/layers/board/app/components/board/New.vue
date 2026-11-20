@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The form of a new board: its name (the only field required; the system emits its id, which names its file, ADR 0071), what it must do,
+// The form of a new board: its name (the only field required; the system emits its id, which names its file, ADR 0073), what it must do,
 // in words, and, folded, its repository (the instance's Product by default) and the path of its clone (Debussy's by default). Its Board
 // Master is born and writes its file in the instance's repository from there. Presenter: the page holds the form (v-model:form) and
 // sends it (useBoardCreation).

@@ -23,7 +23,7 @@ const groupsOf = (col: CardColumn) => {
   return [...col.groups].sort((a, b) => row(a.parent) - row(b.parent) || a.parent - b.parent);
 };
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
-const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; keeper: [card: number, by: string] }>();
+const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; keeper: [card: number, by: string]; decide: [card: number] }>();
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
 /** Whether the state of a halo's card is folded by its board by default, and the state's name when the column has several. */
 const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
@@ -43,7 +43,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         <template #default="{ placed: p }">
           <BaseCardTile :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
                         :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
-                        @relaunch="(card) => emit('relaunch', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))" />
+                        @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))" />
         </template>
       </BaseSplitGroup>
       <div v-for="s in col.states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
@@ -54,7 +54,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         <slot v-if="s.start" name="start" />
         <BaseCardTile v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
-                      @relaunch="(card) => emit('relaunch', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
+                      @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
         <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ s.grouped }} plus haut, avec {{ s.grouped > 1 ? "leur mère" : "sa mère" }}</p>
         <p v-else-if="!s.cards.length && !s.grouped" class="columns__state-empty">—</p>
       </div>
@@ -65,6 +65,6 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
     <p>Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.</p>
     <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || 'sans état'" stray :now="now" :busy="busy" :folded="isFolded(p)"
                   :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
-                  @relaunch="(card) => emit('relaunch', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p))" />
+                  @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>
 </template>
