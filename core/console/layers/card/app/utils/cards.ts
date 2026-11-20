@@ -718,6 +718,12 @@ export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas[
   return [...last.values()];
 }
 
+/** The tabs of the panel's reading zone: one per piece (its name), then « Réponses » when the Director answered something. The ids are `piece:<id>` and `answers`. */
+export function cardDecideTabs(pieces: readonly { id: number; name: string }[], answers: readonly unknown[]): { id: string; label: string }[] {
+  const tabs = pieces.map((p) => ({ id: `piece:${p.id}`, label: p.name }));
+  return answers.length ? [...tabs, { id: "answers", label: "Réponses" }] : tabs;
+}
+
 /** The answers given to the card's questionnaires (the last deposit of each one's current version): what the Director said, read beside the pieces. */
 export function cardDecideAnswers(groups: readonly Schemas["ArtifactGroup"][]): Schemas["QuestionView"][] {
   return groups.flatMap((g) => g.types).filter((s) => s.form === "questionnaire")
