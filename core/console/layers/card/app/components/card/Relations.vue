@@ -106,6 +106,7 @@ const onRingKey = (e: KeyboardEvent, g: { who: string; kind: CardInstrumentKind;
 const askPill = (id: string) => emit("pill", props.pill === id ? null : id);
 const onPillKey = (e: KeyboardEvent, id: string) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); askPill(id); } };
 const parties = computed(() => new Map(props.relations.parties.map((p) => [p.key, p])));
+const hues = computed(() => cardHues(props.relations));   // the card's colours, the same as the Tree's
 const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
   const p = parties.value.get(target.key);
   if (!p) return [];
@@ -113,13 +114,13 @@ const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
   const full = cardRelationsLabel(props.relations, props.centre, n.key, zone.value);
   const state = cardPartyState(p), mark = cardPartyMark(p), d = n.r * 0.74;
   return [{
-    ...n, i, p, hue: cardPartyHue(p), state, mark, d, face: p.has_face && p.agent ? agentFaceUrl(p.agent) : "",
+    ...n, i, p, hue: cardPartyHue(p, hues.value), state, mark, d, face: p.has_face && p.agent ? agentFaceUrl(p.agent) : "",
     lines: full.slice(0, n.label.lines), aria: cardRelationsAria(props.relations, props.centre, n.key),
     tip: [...full, [CARD_STATE_WORD[state]].filter(Boolean)].flat().join("\n"),
     dim: props.selected !== null && props.selected !== props.centre && n.key !== props.centre && n.key !== props.selected,
   }];
 }));
-const edges = computed(() => layout.value.edges.map((target) => ({ ...target, ...pose.value[`e:${target.key}`] })).map((e) => ({ ...e, hue: cardPartyHue(parties.value.get(e.key)), dim: props.selected !== null && props.selected !== props.centre && e.key !== props.selected })));
+const edges = computed(() => layout.value.edges.map((target) => ({ ...target, ...pose.value[`e:${target.key}`] })).map((e) => ({ ...e, hue: cardPartyHue(parties.value.get(e.key), hues.value), dim: props.selected !== null && props.selected !== props.centre && e.key !== props.selected })));
 /** The signs now drawn: the spark on its way, then the waves (or, still, one fixed ring), at the pose of the bubbles. */
 const marks = computed(() => {
   const at = new Map(bubbles.value.map((b) => [b.key, b])), out: { id: string; cls: string; x: number; y: number; r: number; o?: number; test?: string }[] = [];

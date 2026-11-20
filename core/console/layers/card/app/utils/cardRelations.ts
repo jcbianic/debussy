@@ -4,7 +4,7 @@
 // (who is a party, what an exchange is, a state) are the brick's: the console draws them. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { hour, minutes, usd } from "../../../../app/utils/format.ts";
-import { DIRECTOR, roleHue } from "../../../../app/utils/role.ts";
+import { DIRECTOR, roleHue, roleHues } from "../../../../app/utils/role.ts";
 
 export type CardRelationsRead = Schemas["CardRelations"];
 export type CardRelationParty = Schemas["RelationParty"];
@@ -18,13 +18,23 @@ export const cardLecture = (asked: unknown): CardLecture => (asked === "tree" ||
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const party = (r: CardRelationsRead, key: string) => r.parties.find((p) => p.key === key);
-/** The colour slot of a party: the Director's, or its role's. */
-export const cardPartyHue = (p: CardRelationParty | undefined) => (p?.key === DIRECTOR ? "director" : roleHue(p?.role ?? ""));
+/** The colour of each role of the card, in the order its parties come (the Director's none, the others outside the card's, which the star does not draw
+ * and the tree keeps without a role): the very order of the tree's columns, so a role has one colour in both views (`roleHues`). */
+export const cardHues = (r: CardRelationsRead | null | undefined): Map<string, string> => roleHues((r?.parties ?? []).map((p) => (p.kind === "assignment" ? p.role : "")));
+/** The colour slot of a party: the Director's, or its role's as the card's `hues` gave it. */
+export const cardPartyHue = (p: CardRelationParty | undefined, hues: Map<string, string>) => (p?.key === DIRECTOR ? "director" : hues.get(p?.role ?? "") ?? roleHue(p?.role ?? ""));
 /** Where a party stands now: the last step of its function of time (the Director has none: ""). */
 export const cardPartyState = (p: CardRelationParty): string => p.states.at(-1)?.state ?? "";
 export const CARD_STATE_WORD: Record<string, string> = { running: "actif", idle: "en pause", done: "fait", failed: "en échec", archived: "archivé" };
 /** What a label says beside the name for the states that move: « ● actif », « en pause ». */
 export const cardPartyMark = (p: CardRelationParty) => (cardPartyState(p) === "running" ? "● actif" : cardPartyState(p) === "idle" ? "en pause" : "");
+/** The exchange chosen, held above the star and the tree: its two ends in a fixed order (`a|b`), whichever is named first. */
+export const cardPairKey = (a: string, b: string) => [a, b].sort().join("|");
+/** What the star calls the exchange chosen from its centre: the other end of the pair, null when none is chosen or the pair is not the centre's. */
+export const cardPickedOf = (pair: string | null, centre: string): string | null => {
+  const ends = pair?.split("|") ?? [];
+  return ends.length === 2 && ends.includes(centre) ? ends.find((k) => k !== centre) ?? null : null;
+};
 /** The agents that run now, whose reading is read again. */
 export const cardRelationsRunning = (r: CardRelationsRead | null | undefined) => !!r?.parties.some((p) => cardPartyState(p) === "running");
 
@@ -73,8 +83,8 @@ export function cardRelationsNote(r: CardRelationsRead, centre: string): string 
 }
 /** The legend of the colours: the roles present around the centre, once each (the Director's own). */
 export function cardRelationsLegend(r: CardRelationsRead, centre: string): { label: string; hue: string }[] {
-  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, string>();
-  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? "Directeur" : p.role, cardPartyHue(p));
+  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, string>(), hues = cardHues(r);
+  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? "Directeur" : p.role, cardPartyHue(p, hues));
   return [...seen].map(([label, hue]) => ({ label, hue }));
 }
 
@@ -191,7 +201,7 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
   const x = exchangeOf(r, centre, key);
   const index = cardRelationsPartners(r, centre).indexOf(key);
   if (!x || index < 0) return null;
-  const said = new Map(r.messages.map((m) => [m.id, m]));
+  const said = new Map(r.messages.map((m) => [m.id, m])), hues = cardHues(r);
   const items = x.messages.flatMap((id): ItemView[] => {
     const m = said.get(id);
     if (!m) return [];
@@ -202,7 +212,7 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
     return [{
       id: m.id, kind: journal ? "journal" : "msg", dir: down ? "↓" : "↑", time: hour(m.at, zone), wait, pending: m.delivered_at === null,
       route: `${m.sender_name} → ${journal ? `journal${m.label ? ` · ${m.label}` : ""}` : m.to_name}${m.run ? ` · run ${m.run}` : ""} · ${nature}`,
-      hue: cardPartyHue(party(r, m.sender)), body: m.text, ...(m.preamble ? { brief: { label: "brief de naissance", text: m.preamble } } : {}),
+      hue: cardPartyHue(party(r, m.sender), hues), body: m.text, ...(m.preamble ? { brief: { label: "brief de naissance", text: m.preamble } } : {}),
     }];
   });
   const other = party(r, x.a === centre ? x.b : x.a);
@@ -326,11 +336,12 @@ const TOUCH = 2.2;   // % of the frieze under which two rings touch
 export function cardFrieze(r: CardRelationsRead, end: number): CardFrieze {
   const start = stamp(r.start), span = Math.max(1, end - start), place = (t: number) => Math.max(0, Math.min(100, ((t - start) / span) * 100));
   let before = -99, row = 0;
+  const hues = cardHues(r);
   const ticks = r.parties.filter((p) => p.entered > 0 && Number.isFinite(stamp(p.first_at))).sort((a, b) => a.entered - b.entered).map((p): CardFriezeTick => {
     const x = place(stamp(p.first_at));
     row = x - before < TOUCH ? row + 1 : 0;
     before = x;
-    return { key: p.key, n: p.entered, name: p.name, hue: cardPartyHue(p), at: stamp(p.first_at), x, row };
+    return { key: p.key, n: p.entered, name: p.name, hue: cardPartyHue(p, hues), at: stamp(p.first_at), x, row };
   });
   return { start, end, marks: r.messages.map((m) => place(stamp(m.at))), ticks };
 }

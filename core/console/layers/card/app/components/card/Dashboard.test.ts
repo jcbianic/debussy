@@ -133,14 +133,9 @@ test("the talk tab of a card with no handler says the first message starts it; w
   assert.ok(find("[data-test=card-tell]"));
 });
 
-const FAMILY = {
-  root: "s1", focus: "s1", partial: false, counts: { sessions: 1, runs: 0, running: 0, cost_usd: 0 },
-  sessions: [{ id: "s1", name: "card-42", title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: "2026-11-08T10:00:00Z", ended_at: null, cost_usd: 0, runs: [], link: null }],
-  messages: [], links: [],
-};
 
-test("the talk tab switches between the conversation and the tree of the handler's family; its tabs stay in their column, as on every tab", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
+test("the talk tab switches between the conversation and the tree of the card, drawn from its relations; its tabs stay in their column, as on every tab", async () => {
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, relations: relationsFixture.card(2) as never }));
   assert.equal(find(".card-split")!.getAttribute("data-talk"), "true", "the talk is the one panel the page does not scroll (card.css)");
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=tree]"), null);
@@ -149,21 +144,21 @@ test("the talk tab switches between the conversation and the tree of the handler
   assert.ok(find("[data-test=tree]"));
   assert.equal(find("[data-test=tree]")!.getAttribute("data-inline"), "true", "no sheet over the card's page");
   assert.equal(find("[data-test=thread]"), null);
-  assert.ok(find("[data-test=tree-empty]"), "alone in its tree, it says so");
+  assert.equal(findAll("[data-test=column]").length, 4, "the Director, card-42 and its two delegations: the relations' parties, not the sessions' tree");
+  assert.equal(find("[data-test=tree-empty]"), null);
 });
 
 test("a click on a session of the tree asks the page to open that session, by its id", async () => {
-  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
-  (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
-  await nextTick();
-  find("[data-test=tree]")!.querySelector("[data-session=s1]")!.dispatchEvent(new Event("click", { bubbles: true }));
+  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(2) as never, chat: { runs: [], queue: [] } }));
+  assert.ok(findAll("[data-test=card-talk-view] button").length > 0);
+  find("[data-test=tree]")!.querySelector("[data-session=\"assignment:1\"]")!.dispatchEvent(new Event("click", { bubbles: true }));
   assert.deepEqual(emitted.session, [["s1"]]);
 });
 
-test("with no tree read yet, the tree view says so; another tab keeps its columns", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
-  (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
-  await nextTick();
+test("an handler alone in its tree says so; with no relations read yet, the tree view says it is being read; another tab keeps its columns", async () => {
+  const alone = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(0) as never }));
+  assert.ok(alone.find("[data-test=tree-empty]"));
+  const { find } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /L'arbre se lit/);
   const other = await mount(Dashboard, props({ tab: "journal" }));
   assert.equal(other.find(".card-split")!.getAttribute("data-talk"), null);
@@ -438,6 +433,53 @@ test("the cursor of the frieze reads the card at that time: only who had come in
   await nextTick();
   assert.equal(findAll("[data-test=relations-node]").length, 5);
   assert.equal(find("[data-test=relations-lecture]"), null);
+});
+
+// One exchange chosen for the two views: the page holds it (`?`-less, in its state), the star and the tree both show it.
+test("« Voir dans l'arbre » opens the Tree on the exchange chosen in the star, and the Tree's choice is still there when the star comes back", async () => {
+  const { find, emitted, set } = await mount(Dashboard, relating());
+  assert.equal(find("[data-test=relations-in-tree]"), null, "no exchange, nothing to see in the tree");
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  clicked(find("[data-test=relations-in-tree]"));
+  await nextTick();
+  assert.deepEqual(emitted["update:lecture"]?.at(-1), ["tree"]);
+  assert.deepEqual(emitted["update:pair"]?.at(-1), ["assignment:1|assignment:2"]);
+  await set({ lecture: "tree", pair: "assignment:1|assignment:2" });
+  assert.match(find("[data-test=link-panel]")!.textContent!, /card-42 ⇄ d1.*do it/s, "the tree opens on card-42 ⇄ d1");
+  await set({ pair: "assignment:1|assignment:3" });
+  assert.match(find("[data-test=link-panel]")!.textContent!, /card-42 ⇄ d2/);
+  await set({ lecture: "relations" });
+  assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d2", "chosen in the tree, still chosen in the star");
+});
+
+test("a click on the tree's message tells the page the pair it belongs to; with no pair held, the tree shows its first, as ever", async () => {
+  const { find, emitted } = await mount(Dashboard, relating({ lecture: "tree" }));
+  assert.match(find("[data-test=link-panel]")!.textContent!, /card-42 ⇄ d1/);
+  clicked(find("[data-test=arrow]"));
+  await nextTick();
+  assert.deepEqual(emitted["update:pair"]?.at(-1), ["assignment:1|director"], "the first message of the card is the Director's");
+});
+
+test("moving the centre lets go of the exchange chosen", async () => {
+  const { find, emitted } = await mount(Dashboard, relating({ pair: "assignment:1|assignment:2" }));
+  assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d1");
+  clicked(bubble(find, "assignment:1"));
+  await nextTick();
+  assert.deepEqual(emitted["update:pair"]?.at(-1), [null]);
+});
+
+test("the tree draws the Director's column and the engine's, and what a delegation wrote to the Director joins the Director's own exchange", async () => {
+  const r = star();
+  r.parties.push(relationsFixture.party("engine:sweep", { name: "balayage", kind: "other", depth: 0, runs: [] }) as never);
+  r.messages.push(relationsFixture.message("m8", "engine:sweep", "assignment:1", { sender_name: "balayage", text: "réveil", at: relationsFixture.T(8) }) as never);
+  r.exchanges.push(relationsFixture.exchange("engine:sweep", "assignment:1", ["m8"]) as never);
+  r.messages.push(relationsFixture.message("j9", "assignment:1", "director", { kind: "journal", text: "plan prêt", at: relationsFixture.T(9) }) as never);
+  r.exchanges[0]!.messages.push("j9");
+  const { find, findAll } = await mount(Dashboard, relating({ lecture: "tree", relations: r, pair: "assignment:1|director" }));
+  assert.equal(findAll("[data-test=column]").length, 5, "the Director, card-42, its two delegations, and the engine, outside the tree");
+  assert.match(find("[data-test=link-panel]")!.textContent!, /Directeur ⇄ card-42.*↓1 ↑1/s);
+  assert.match(find("[data-test=link-panel]")!.textContent!, /plan prêt/);
 });
 
 test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {

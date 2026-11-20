@@ -12,3 +12,21 @@ export function roleHue(role: string): string {
   for (const ch of role) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
   return String(1 + (h % ROLE_HUES));
 }
+
+/** The colour slot of each role of a view, given in the order they arrive in it: a role keeps the slot its word hashes to (`roleHue`), unless
+ * a role that came before took it, and then takes the next free one after it. So a card has the same colours in every view that lists its
+ * roles in one order, and a newcomer repaints nobody. Past ROLE_HUES roles, slots are shared (the hashed one). No role is neutral and takes none. */
+export function roleHues(roles: readonly string[]): Map<string, string> {
+  const hues = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const role of roles) {
+    if (hues.has(role)) continue;
+    let hue = roleHue(role);
+    if (hue !== "none" && taken.size < ROLE_HUES) {
+      while (taken.has(hue)) hue = String((Number(hue) % ROLE_HUES) + 1);
+    }
+    if (hue !== "none") taken.add(hue);
+    hues.set(role, hue);
+  }
+  return hues;
+}

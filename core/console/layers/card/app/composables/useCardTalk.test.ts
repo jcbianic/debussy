@@ -43,30 +43,13 @@ test("a card with no handler reads nothing; its trace is read while a run goes, 
   await unmount();
 });
 
-test("the family's tree is read with the conversation, and again when a run starts or ends", async () => {
-  gateway.on("GET /api/sessions/s1", session("running"));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  gateway.on("GET /api/cards/1/tree", { sessions: [{ id: "s1", status: "running" }], messages: [], links: [] });
-  const open = ref(false);
-  const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => open.value, () => "1"));
-  await tick(0);
-  assert.equal(result.tree.value, null);
-  assert.equal(gateway.to("GET /api/cards/1/tree").length, 0, "another tab is open");
-  open.value = true;
-  await tick(0);
-  assert.equal(gateway.to("GET /api/cards/1/tree").length, 1, "the card's tree, its delegations drawn in it");
-  assert.equal(gateway.to("GET /api/sessions/s1/tree").length, 0);
-  assert.notEqual(result.tree.value, null);
-  await unmount();
-});
-
-test("without a card, no tree is read: a session that is not a handler has none to draw", async () => {
+test("the card's tree is not read here: it is drawn from the relations, so no route of the session's tree is asked", async () => {
   gateway.on("GET /api/sessions/s1", session("running"));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => true));
   await tick(0);
-  assert.equal(result.tree.value, null);
-  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/tree")).length, 0);
+  assert.equal("tree" in result, false);
+  assert.equal(gateway.calls.some((c) => c.path.endsWith("/tree")), false);
   await unmount();
 });
 

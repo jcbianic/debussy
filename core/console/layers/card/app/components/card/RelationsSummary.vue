@@ -6,11 +6,12 @@ import type { CardRelationsRead } from "../../utils/cardRelations";
 const props = defineProps<{ relations: CardRelationsRead; centre: string }>();
 const emit = defineEmits<{ select: [key: string] }>();
 
+const hues = computed(() => cardHues(props.relations));
 const { hour } = useFormat();
 const me = computed(() => props.relations.parties.find((p) => p.key === props.centre));
 const talks = computed(() => cardRelationsPartners(props.relations, props.centre).flatMap((key) => {
   const p = props.relations.parties.find((x) => x.key === key);
-  return p ? [{ key, p, hue: cardPartyHue(p), live: cardPartyState(p) === "running", ...cardExchangeCounts(props.relations, props.centre, key) }] : [];
+  return p ? [{ key, p, hue: cardPartyHue(p, hues.value), live: cardPartyState(p) === "running", ...cardExchangeCounts(props.relations, props.centre, key) }] : [];
 }));
 const runs = computed(() => {
   const all = me.value?.runs ?? [], first = all[0], last = all.at(-1);
@@ -20,7 +21,7 @@ const runs = computed(() => {
 
 <template>
   <aside v-if="me" class="card-rel__summary" data-test="relations-summary" aria-label="Le résumé de l'agent au centre">
-    <header class="card-rel__sumhead" :data-hue="cardPartyHue(me)">
+    <header class="card-rel__sumhead" :data-hue="cardPartyHue(me, hues)">
       <b>{{ me.name }}<template v-if="me.persona"> · {{ me.persona }}</template></b>
       <span>au centre · {{ me.role }}</span>
     </header>
