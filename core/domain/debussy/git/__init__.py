@@ -7,7 +7,7 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
     Issue, IssueProject, Pull, is_pull       what GitHub says, and whether an address is a pull request's
     branch_changes(repo, name)               what a branch of a card changed against `origin/HEAD` in a clone, as files of numbered rows
                                              (`FilePatch`) with its last commit (`BranchChanges`), or None
-    locate(files, path, side, line)          where a line of those files is: what a comment on the diff is made on
+    locate(files, path, side, line, end=None)  where a line (or a range of lines) of those files is: what a comment on the diff is made on
     head(repo, ref)                          the short id of a commit, or None when git cannot say
     publish_pin(folder, version)             the instance's pin committed and pushed: "pushed", "unchanged" or "none"
     tags(url); run(checkout, *args); PULL    Debussy's own versions: the tags its repository publishes, and, for the dev mode that goes
