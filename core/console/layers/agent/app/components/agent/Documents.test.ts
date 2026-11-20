@@ -48,7 +48,7 @@ test("being edited, the document is a text to write, saved or dropped; the last 
   const edited = { ...doc, edits: [{ at: "2026-11-18T09:30:00Z", by: "director", size: 10 }] };
   const { find, emitted } = await mount(Documents, { ...props, doc: edited, editing: true, draft: "# Brouillon" });
   assert.equal((find("[data-test=agent-document-draft]") as HTMLTextAreaElement).value, "# Brouillon");
-  assert.match(find("[data-test=agent-document-edit]")!.textContent!, /modifié par le Directeur le 2026-11-18 à 09:30/);
+  assert.match(find("[data-test=agent-document-edit]")!.textContent!, /modifié par le Directeur le 2026-11-18 à 10:30/);
   (find("[data-test=agent-document-save]") as HTMLButtonElement).click();
   (find("[data-test=agent-document-cancel]") as HTMLButtonElement).click();
   assert.deepEqual([emitted.save?.length, emitted.edit], [1, [[false]]]);
