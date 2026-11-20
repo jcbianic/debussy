@@ -44,7 +44,7 @@ html.dark[data-palette="clavier"] {
   --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .55);
   /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
   --sk-role-director: #bfbab0; --sk-role-none: #a19c92;
-  --sk-role-1: #ff7b36; --sk-role-2: #84adff; --sk-role-3: #6fd58c; --sk-role-4: #b69cff; --sk-role-5: #ff8fc0; --sk-role-6: #4fd1c5; --sk-role-7: #f2c94c;
+  --sk-role-1: #ff7b36; --sk-role-2: #84adff; --sk-role-3: #6fd58c; --sk-role-4: #cf9bff; --sk-role-5: #ff8fc0; --sk-role-6: #4fd1c5; --sk-role-7: #f2c94c;
   /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
   --sk-tint-red: #ff7f7a; --sk-tint-orange: #ff7b36; --sk-tint-yellow: #f2c94c; --sk-tint-green: #6fd58c; --sk-tint-teal: #4fd1c5; --sk-tint-blue: #84adff; --sk-tint-violet: #b69cff; --sk-tint-pink: #ff8fc0; --sk-tint-on: #1b1b1d;
   --sk-family: #b69cff; --sk-family-2: #4fd1c5;

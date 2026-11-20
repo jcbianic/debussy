@@ -5,6 +5,7 @@
 l'ADR 0040 (le stage master), l'ADR 0042 (le type de poste, `[instance] master`), l'ADR 0046 (le task master), l'ADR 0038 (`[priority]
 functions`) et l'ADR 0051 (le nom du board de poste). Les ADR passés restent tels quels : ils disent « master », et c'était le mot de
 leur temps.
+**Amendé par l'ADR 0076 (2026-11-19), D4** : un id de board de poste est émis comme les autres, et `for` dit à qui il est ; les ids `poste-master-<board>` ne sont plus gardés que le temps de la transition, lus par `poste.master_of` seul.
 
 ## Le contexte
 

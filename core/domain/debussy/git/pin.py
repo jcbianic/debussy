@@ -16,7 +16,13 @@ from debussy.git._process import Done, git
 from debussy.kernel.errors import refused
 
 TIMEOUT = 60.0  # a push is the network: twice the launcher's default
-FILES = ("pyproject.toml", "uv.lock")  # the pin, and the lock that follows it
+FILES = (
+    "pyproject.toml",
+    "uv.lock",
+    "debussy.toml",
+    "boards",
+    "agents",
+)  # the pin, the lock that follows it, and the files the ids' step moved
 Published = Literal["pushed", "unchanged", "none"]
 
 
@@ -31,7 +37,7 @@ def publish_pin(folder: Path, version: str) -> Published:
     if _git(folder, "rev-parse", "--show-toplevel", code="PIN_NOT_COMMITTED").code != 0:
         return "none"
     files = [
-        f for f in FILES if (folder / f).is_file() and _git(folder, "check-ignore", "--quiet", "--", f, code="PIN_NOT_COMMITTED").code == 1
+        f for f in FILES if (folder / f).exists() and _git(folder, "check-ignore", "--quiet", "--", f, code="PIN_NOT_COMMITTED").code == 1
     ]
     if not files or not (r := _git(folder, "add", "--", *files, code="PIN_NOT_COMMITTED")).ok:
         raise refused(
@@ -42,7 +48,10 @@ def publish_pin(folder: Path, version: str) -> Published:
         )
     if _git(folder, "diff", "--cached", "--quiet", "--", *files, code="PIN_NOT_COMMITTED").ok:
         return "unchanged"
-    subject, body = f"Pin Debussy {version}", "The runtime moved the pin when it updated (ADR 0064)."
+    subject, body = (
+        f"Pin Debussy {version}",
+        "The runtime moved the pin when it updated (ADR 0064), and the ids of the boards and agents when they were emitted (ADR 0076).",
+    )
     if not (r := _git(folder, "commit", "--quiet", "-m", subject, "-m", body, "--", *files, code="PIN_NOT_COMMITTED")).ok:
         raise refused("PIN_NOT_COMMITTED", f"l'épingle n'a pas pu être commitée : {r.said or 'sans un mot'}")
     if not (r := _git(folder, "push", "--quiet", code="PIN_NOT_PUSHED")).ok:

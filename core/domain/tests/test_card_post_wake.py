@@ -14,12 +14,12 @@ LIVRAISON = '[board]\nname = "Livraison"\n[[types]]\nid = "carte"\n[[states]]\ni
 
 @pytest.fixture
 def post(world):
-    world.define("livraison", LIVRAISON)  # the pass writes poste-instance and poste-master-livraison
+    world.define("livraison", LIVRAISON)  # the pass writes the boards of post of the instance and of livraison
     return world
 
 
-def request(w, board="poste-master-livraison", title="Un état des lieux"):
-    return w.cards.create(NewCard(title=title, board=board)).id
+def request(w, board=None, title="Un état des lieux"):
+    return w.cards.create(NewCard(title=title, board=board or w.post_of("livraison"))).id
 
 
 def steward_said(w):
@@ -75,10 +75,10 @@ def test_two_requests_are_told_in_the_order_they_entered(post):
 
 
 def test_the_request_of_the_instance_is_told_to_the_instance_steward(post):
-    n = request(post, "poste-instance")
+    n = request(post, post.post_of())
     post.cards.sweep()
     (said,) = post.instance_subjects
-    assert f"La requête {n}" in said and "poste-instance" in said
+    assert f"La requête {n}" in said and post.post_of() in said
     post.cards.sweep()
     assert len(post.instance_subjects) == 1 and steward_said(post) == []
 
@@ -91,6 +91,6 @@ def test_a_card_of_an_ordinary_board_wakes_nobody(post):
 
 def test_a_request_is_not_told_by_a_board_whose_definition_is_unreadable(post):
     request(post)
-    post.outdate("poste-master-livraison", "[board\n")
+    post.outdate(post.post_of("livraison"), "[board\n")
     post.cards.sweep()
     assert steward_said(post) == []

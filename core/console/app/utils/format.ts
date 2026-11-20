@@ -69,6 +69,9 @@ export function dayLabel(day: string, now: number, zone: string): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
+/** Whole minutes from a stamp to another stamp, or to a time in ms. */
+export const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : Date.parse(b)) - Date.parse(a)) / 60000);
+
 /** An amount in dollars, two decimals. */
 export const usd = (n: number) => `$${n.toFixed(2)}`;
 

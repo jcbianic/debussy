@@ -1,10 +1,11 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
-    debussy board create --id ID [--name N] [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
-        a board initiated, in an instance only: its Board Steward, the agent of the board, is born in the instance's repository and
-        writes `boards/<id>.toml` from the brief; the pass then registers the board. Its repository is the
-        instance's Product unless --repository names another; --clone designates the path of its clone. Prints
-        `creating <id>: <outcome> <session> run <n>`
+    debussy board create --name N [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
+        a board initiated, in an instance only: the system emits its id (ADR 0076: none is typed, two boards may bear the same name),
+        its Board Steward, the agent of the board, is born in the instance's repository and writes `boards/<id>.toml` from the brief;
+        the pass then registers the board. Its repository is the instance's Product unless --repository names another; --clone
+        designates the path of its clone. Prints `creating <id> « <name> »: <outcome> <session> run <n>`: the id is what every other
+        command asks for (`--id`)
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition | --workflow | --card-type TYPE] [--json]
@@ -109,7 +110,7 @@ from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
 
 app = typer.Typer(
     help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its steward, note its journal, its clone, its issue groups, its capacity, its routines.",
@@ -167,7 +168,7 @@ def board_text(b: BoardView) -> str:
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
-        agents = ", ".join(h.agent for h in b.watch.steward.agents)
+        agents = ", ".join(named(h.agent, h.agent_name) for h in b.watch.steward.agents)
         lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
@@ -198,7 +199,7 @@ def type_lines(t: CardTypeView) -> list[str]:
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.handler:
-        held = ", ".join(f"{a.agent} ({a.share} %)" for a in t.handler.agents)
+        held = ", ".join(f"{named(a.agent, a.agent_name)} ({a.share} %)" for a in t.handler.agents)
         lines.append(f"  handler: each card is given one, its agent drawn among {held}")
     return lines
 
@@ -220,8 +221,7 @@ def clone_text(c: CloneView, named: bool = False) -> str:
 @app.command()
 @guarded
 def create(
-    id: Id = "",
-    name: Annotated[str, typer.Option(help="Its name (default: the id).")] = "",
+    name: Annotated[str, typer.Option(help="Its name, what the console shows: the system emits its id.")],
     brief: Annotated[str, typer.Option(help="What the board is for: its states, what it takes to enter them…")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     repository: Annotated[
@@ -233,12 +233,16 @@ def create(
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Initiate a board: its Board Steward, an agent of the board, is born and writes its file in the instance's repository."""
+    """Initiate a board: its id is emitted, its Board Steward, an agent of the board, is born and writes its file in the instance's repository."""
     brief = read_text(brief_file) if brief_file else brief
-    req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
+    req = NewBoard.model_validate({"name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()
-    told = debussy.boards.create(req, caller_of(debussy))
-    output(told, as_json, lambda t: f"creating {req.id.strip()}: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
+    made = debussy.boards.create(req, caller_of(debussy))
+    output(
+        made,
+        as_json,
+        lambda t: f"creating {t.board} « {req.name.strip()} »: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""),
+    )
 
 
 def migration_text(migration: str) -> str:
@@ -624,7 +628,7 @@ def every_text(minutes: int) -> str:
 def stewards_text(x: Stewards) -> str:
     out = []
     for m in x.stewards:
-        post = ", ".join(f"{h.agent} ({h.share}%)" for h in m.post.agents)
+        post = ", ".join(f"{named(h.agent, h.agent_name)} ({h.share}%)" for h in m.post.agents)
         if m.kind == "task":
             head = f"{m.id}: task steward, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
         else:
