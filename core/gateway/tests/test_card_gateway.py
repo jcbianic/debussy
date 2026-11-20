@@ -69,6 +69,15 @@ def test_the_listing_passes_its_filters_and_the_archive_flags_to_the_brick(clien
     assert client.get("/cards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
 
 
+def test_the_listing_carries_what_each_card_is_doing(client, world):
+    world.add_board("self", "todo")
+    client.post("/cards", json={"title": "Un", "board": "self"})
+    client.post("/cards", json={"title": "Deux", "board": "self"})
+    client.post("/cards/2/archive")
+    listing = client.get("/cards", params={"all": True}).json()
+    assert list(listing["activity"]) == ["1"] and listing["activity"]["1"]["word"]  # the archived one has none
+
+
 def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})

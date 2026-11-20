@@ -1277,17 +1277,38 @@ class Cards:
         ids: Sequence[int] | None = None,
         limit: int = 0,
         offset: int = 0,
+        activity: bool = False,
     ) -> CardListing:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
         default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none). A page:
-        `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page."""
+        `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
+        of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
+        or whose board no longer reads has none."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
         with self._lock:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset)
             total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
             names = self._names(c.requester for c in found)
-            return CardListing(cards=[CardView.of(c, names) for c in found], total=total)
+        shown = CardListing(cards=[CardView.of(c, names) for c in found], total=total)
+        if activity:
+            shown.activity = self._activities(found)
+        return shown
+
+    def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
+        """What each of `found` is doing, by number: the board's reading of its cards, one per board."""
+        by_board: dict[str, list[int]] = {}
+        for c in found:
+            if c.board and not c.archived_at:
+                by_board.setdefault(c.board, []).append(c.id)
+        doing: dict[int, CardActivity] = {}
+        for board, ids in by_board.items():
+            try:
+                on = self.on_board(board, only=ids)
+            except DomainError:
+                continue
+            doing |= {p.card.id: p.activity for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]}
+        return doing
 
     def armable(self, board: str, group: str = "") -> ArmableIssues:
         """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
