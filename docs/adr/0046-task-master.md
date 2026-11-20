@@ -48,3 +48,8 @@ rôles de task master par board ; un plafond du nombre de task masters.
 calcule dessus (D2 : une seule règle). La vue `masters` liste les candidates avec leur instant, dites ou non ; la passe garde celles dont
 l'instant est venu, son comportement ne change pas. Lire ne tire aucun agent et ne fait naître personne (D3 : la garde commence toujours
 au premier signalement).
+
+Qui garde une carte arrêtée se lit sur son activité (`kept_by`, le nom de l'affectation du task master à qui l'arrêt en cours a été
+dit, tel que `card_watch` le garde) : vide quand la carte n'est pas arrêtée, pas encore dite, ou qu'elle a repris, même si `card_watch`
+la garde encore (même règle que `stop_told`). La console le montre sur la tuile et y mène : le clic ouvre le panneau du task master sur
+Cartes. Elle ne calcule rien.

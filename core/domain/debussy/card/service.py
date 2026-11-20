@@ -926,6 +926,8 @@ class Cards:
             journal, held = self._journal(c.id)
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
             pause = self._store.paused([c.id]).get(c.id)
+            kept = self._store.watched(c.board).get(c.id, "") if c.board else ""
+            told = self._store.told("watch", [c.id]).get(c.id)
             kids = self._store.sub_states([c.id]).get(c.id, [])
         owned = self._agents.owned(f"card:{c.id}")
         below = [s for _, _, mine in self._pass.delegations({f"card:{c.id}": owned})[f"card:{c.id}"] for s in mine]  # in no session's tree
@@ -970,6 +972,8 @@ class Cards:
             spoke,
             pause,
             below,
+            kept,
+            told,
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -1219,6 +1223,8 @@ class Cards:
             kids = self._store.sub_states(c.id for c in found)  # their sub-cards, by parent: read once for the page
             names = self._names(c.requester for c in found)
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
+            kept = self._store.watched(board)
+            told = self._store.told("watch", (c.id for c in found))
         assignments = self._agents.owned_by(owners)
         now = self._clock()
         delegated = {
@@ -1259,6 +1265,8 @@ class Cards:
                     spoke.get(c.id, ""),
                     aside.get(c.id),
                     delegated[f"card:{c.id}"],
+                    kept.get(c.id, ""),
+                    told.get(c.id),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1733,13 +1741,17 @@ class Cards:
         spoke: str = "",
         pause: tuple[str, str] | None = None,
         below: Sequence[SessionView] = (),
+        kept: str = "",
+        told: tuple[str, ...] | None = None,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
         (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `below`: the sessions of the delegations under its assignments, owned by
-        assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share)."""
+        assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share). `kept`, `told`: the task
+        master `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
+        stop under way, once told."""
         at_work = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
         sub_waiting = sum(s.tree_pending for s in at_work)  # sub-sessions with a message waiting
@@ -1776,6 +1788,7 @@ class Cards:
             since=doing.since,
             late=doing.late,
             stalled=doing.stalled,
+            kept_by=kept if doing.stalled and d.stop_told(told, doing.since) else "",
             waits_for=doing.waits_for,
             waits_on=doing.waits_on,
             orchestrator=orchestrator.id if orchestrator is not None else "",

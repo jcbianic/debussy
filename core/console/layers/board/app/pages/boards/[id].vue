@@ -6,7 +6,7 @@
 // to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. Above both, under its tools, the Veille: a band of
 // who watches the board (its master, whose pill opens a panel with the conversation, a post's board having none; its task master; the
 // summary of its stage masters, which leads to the columns; its routines), and in the head of every state of the columns its watch mark
-// (its stage master's pill, or « sans veille »); a click on a master, a mark or a routine opens its panel (BoardMastersPanel), where one
+// (its stage master's pill, or « sans veille »); a click on a master, a mark, a routine or a stalled card's keeper opens its panel (BoardMastersPanel), where one
 // converses with its session. In the rail, which folds to give its width back to the columns,
 // its master first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states). « Supprimer » (a board of its own, never a post's), in its
@@ -114,7 +114,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :strays="strays" :splits="splits" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @fold="fold">
+                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @fold="fold" @keeper="veille.keeper">
         <template #limit="{ state }">
           <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :master="boardMasterFor(veille.masters.value, state)" :ping="pinged && (!anyStage || !!boardMasterFor(veille.masters.value, state))" @open="veille.show" />
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
