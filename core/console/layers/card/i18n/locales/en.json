@@ -7,7 +7,15 @@
       "diffNext": "Next file, in the diff",
       "diffPrevious": "Previous file, in the diff",
       "artifactOpen": "Open the artifact full page",
-      "pause": "Pause the card, or resume it"
-    }
+      "pause": "Pause the card, or resume it",
+      "questionContext": "Wider context: unfold, fold all",
+      "dagBack": "Back to the DAG",
+      "dagNext": "Next box ready",
+      "dagNeed": "DAG: the box the chosen one depends on",
+      "dagUnblock": "DAG: the box the chosen one unblocks",
+      "dagPrevious": "DAG: the box before, in the same level",
+      "dagAfter": "DAG: the box after, in the same level"
+    },
+    "artifact": "Artifact"
   }
 }

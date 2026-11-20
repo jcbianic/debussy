@@ -7,7 +7,7 @@ const props = defineProps<{ detail: CardDetail; links: Readonly<Record<number, C
 const emit = defineEmits<{ open: [tab: string] }>();
 const activity = computed(() => tileActivity(props.detail.activity.word));
 const title = computed(() => activity.value.label || props.detail.card.state);
-const sub = computed(() => tileAwaitedText(props.detail) || props.detail.activity.progress);
+const sub = computed(() => tileAwaitedText(props.detail) || props.detail.activity.failure || tileWait(props.detail.activity) || props.detail.activity.progress);
 const action = computed(() => cardRailAction(props.detail, props.links));
 const course = computed(() => cardRailCourse(props.detail.course));
 const steps = computed(() => props.detail.course.flatMap((g) => g.steps));

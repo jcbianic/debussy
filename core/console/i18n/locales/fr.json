@@ -232,9 +232,15 @@
         "queuedPaused": "Son état est en pause : elle attend, en file, la reprise (n° {turn}).",
         "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
         "queuedBoard": "Le board est plein : son orchestrateur part dès qu'une place se libère (n° {turn}).",
-        "queued": "Son orchestrateur attend un créneau : la capacité est pleine.",
         "unstarted": "Son type lui donne un orchestrateur ; il n'a pas démarré."
-      }
+      },
+      "wait": {
+        "orchestrator": "Son orchestrateur doit {on}",
+        "job": "Job {on}",
+        "delegation": "Attend le {on}"
+      },
+      "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
+      "keptBy": "gardée par {by}"
     },
     "home": {
       "title": "Accueil",
@@ -255,6 +261,7 @@
       "resume": "Reprendre le board {name}",
       "noBoard": "Aucun board : en définir un sur la page Instance",
       "health": "Ça tourne ?",
+      "look": "Voir pourquoi",
       "healthOk": "Ça tourne.",
       "healthUnknown": "État inconnu : {part}, {said}.",
       "healthBad": "Ça coince : {part}, {said}.",
