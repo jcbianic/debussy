@@ -4365,14 +4365,15 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
   await page.locator("[data-test=skill-save]").click();
   await page.locator("[data-test=skill-text]", { hasText: "Deux passes." }).waitFor();
   assert.match(readFileSync(join(instance, "skills", "relecture", "SKILL.md"), "utf8"), /Relire deux fois/);   // written in the instance's repository
-  await page.locator("[data-test=skill-agent] input").first().check();
+  const scribe = page.locator("[data-test=skill-agent]", { hasText: /^scribe$/ }).locator("input");
+  await scribe.check();
   for (let i = 0; i < 50 && !readFileSync(join(instance, "agents", "scribe.toml"), "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(readFileSync(join(instance, "agents", "scribe.toml"), "utf8"), /^skills = \["relecture"\]/);
   await page.click("[data-test=skill-drop-open]");
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
   await page.getByText("relecture est installé sur scribe").waitFor();   // refused while an agent has it
   await page.keyboard.press("Escape");
-  await page.locator("[data-test=skill-agent] input").first().uncheck();
+  await scribe.uncheck();
   for (let i = 0; i < 50 && readFileSync(join(instance, "agents", "scribe.toml"), "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
   await page.click("[data-test=skill-drop-open]");
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
