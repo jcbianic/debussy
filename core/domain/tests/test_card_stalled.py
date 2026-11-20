@@ -148,6 +148,16 @@ def test_a_card_whose_orchestrator_waits_for_a_place_is_never_stalled(watched):
     assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
 
 
+def test_a_card_whose_resting_orchestrator_has_a_message_waiting_a_place_is_never_stalled(watched):
+    c = new(watched)
+    end_run(watched)
+    for name in "abcd":  # the capacity is full
+        watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    watched.cards.tell(c, "reprends")
+    tick(watched, 5)  # well beyond the minute the board allows
+    assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
+
+
 def test_a_board_without_a_watch_has_no_stalled_card(watched):
     watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\n', ""))
     c = new(watched, "libre")
