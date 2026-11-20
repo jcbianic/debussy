@@ -92,3 +92,15 @@ test("the version leads to its page, on its board or none", async () => {
   for (const form of ["prototype", "questionnaire"] as const)
     assert.equal((await stage({ ...FRAMING, form }, 2)).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/cards/1/artifacts/framing/2", form);
 });
+
+test("the image of an SVG carries data-svg, in the thumbnail and in the viewer; a PNG's never does", async () => {
+  const svg = { ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [{ ...DEMO.versions[0]!.deposits[0]!, name: "archi.svg" }, DEMO.versions[0]!.deposits[1]!] }] };
+  const { find, findAll } = await stage(svg, 1);
+  assert.deepEqual(findAll("img").map((i) => i.hasAttribute("data-svg")), [true, false]);
+  click(findAll("[data-test=card-image-open]")[0]!);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=card-viewer] img")!.hasAttribute("data-svg"), true);
+  click(find("[data-test=viewer-next]"));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=card-viewer] img")!.hasAttribute("data-svg"), false);
+});

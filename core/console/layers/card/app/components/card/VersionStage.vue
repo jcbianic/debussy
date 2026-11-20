@@ -31,7 +31,7 @@ const decision = computed(() => props.version.decision);
       </template>
       <template #default>
         <figure class="card-file">
-          <div class="viewer__stage"><img :src="cardArtifactUrl(card, images[viewing]!.id)" :alt="images[viewing]!.name"></div>
+          <div class="viewer__stage"><img :src="cardArtifactUrl(card, images[viewing]!.id)" :alt="images[viewing]!.name" :data-svg="cardArtifactIsSvg(images[viewing]!) || undefined"></div>
           <figcaption>{{ images[viewing]!.name }}</figcaption>
         </figure>
       </template>
@@ -43,7 +43,7 @@ const decision = computed(() => props.version.decision);
         </figure>
         <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || cardArtifactIsVideo(d) || shelf.form === 'prototype' || undefined">
           <button v-if="cardArtifactIsImage(d)" type="button" class="card-file__open" aria-label="Agrandir l'image" data-test="card-image-open" @click="viewing = images.indexOf(d)">
-            <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" loading="lazy">
+            <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" :data-svg="cardArtifactIsSvg(d) || undefined" loading="lazy">
           </button>
           <video v-else-if="cardArtifactIsVideo(d)" :src="cardArtifactUrl(card, d.id)" controls preload="metadata" :aria-label="d.name" data-test="card-video" />
           <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />

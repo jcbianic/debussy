@@ -402,7 +402,7 @@ export function cardFileName(path: string): { name: string; dir: string } {
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
 /** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
-export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv)$/i.test(a.name);
+export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv|mmd)$/i.test(a.name);
 
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);
@@ -412,6 +412,9 @@ export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|d
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
+
+/** Whether an image artifact is an SVG, the one kind that follows the palette (inverted in dark mode). */
+export const cardArtifactIsSvg = (a: Pick<CardArtifact, "name">) => /\.svg$/i.test(a.name);
 
 /** Whether an artifact is shown as a video in a player, by its name. */
 export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(a.name);
