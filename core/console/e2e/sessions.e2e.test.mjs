@@ -3687,6 +3687,51 @@ test("the instructions a session was started with are folded above the Director'
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-deplie.png") });
 });
 
+test("the reader chooses their language in Apparence: no reload, it survives a reload and a new context, another instance's cookie is ignored", async () => {
+  const [name, value] = [cookie.split("=")[0], cookie.slice(cookie.indexOf("=") + 1)];
+  const session = { name, value, url: BASE, httpOnly: true };
+  const seen = [];
+  const watch = (p) => { p.on("pageerror", (e) => seen.push(e.message)); p.on("console", (m) => ["error", "warning"].includes(m.type()) && seen.push(m.text())); };
+  const open = async (context) => {
+    const p = await context.newPage();
+    watch(p);
+    await p.goto(`${BASE}/observability/sessions`);
+    await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    return p;
+  };
+  const lang = (p) => p.locator("html").getAttribute("lang");
+  const choose = async (p, language) => { await p.click("[data-test=appearance]"); await p.locator("[data-test=appearance-language] button", { hasText: language }).click(); await p.keyboard.press("Escape"); };
+  const mine = await browser.newContext();
+  await mine.addCookies([session]);
+  const p = await open(mine);
+  assert.equal(await lang(p), "fr");
+  await p.evaluate(() => { window.__same = true; });   // a reload would lose it: no `load` event
+  await choose(p, "English");
+  await p.locator("[data-test=tab-Cards]").waitFor();   // the tabs, the palette's text and the title follow, at once
+  assert.equal(await lang(p), "en");
+  assert.equal(await p.evaluate(() => window.__same), true, "the page was not reloaded");
+  assert.equal(await p.title(), "Sessions · Observability · Démo");
+  assert.ok((await mine.cookies()).some((c) => c.name === "debussy-lang-demo" && c.value === "en"));
+  await p.reload();
+  await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  assert.equal(await lang(p), "en");   // the server drew it in English: kept across the reload
+  const other = await browser.newContext();   // a new context carrying the same cookies, and one with none
+  await other.addCookies([session, ...(await mine.cookies()).filter((c) => c.name === "debussy-lang-demo").map((c) => ({ name: c.name, value: c.value, url: BASE }))]);
+  const bare = await browser.newContext();
+  await bare.addCookies([session]);
+  const [a, b] = [await open(other), await open(bare)];
+  assert.deepEqual([await lang(a), await lang(b)], ["en", "fr"], "two contexts, each its own language");
+  await a.context().close();
+  const foreign = await browser.newContext();   // the cookie of an instance with another id counts for nothing
+  await foreign.addCookies([session, { name: "debussy-lang-elsewhere", value: "en", url: BASE }]);
+  assert.equal(await lang(await open(foreign)), "fr");
+  await choose(p, "Français");
+  await p.locator("[data-test=tab-Cartes]").waitFor();
+  assert.equal(await lang(p), "fr");   // and back
+  assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration warning");
+  for (const c of [mine, bare, foreign]) await c.close();
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

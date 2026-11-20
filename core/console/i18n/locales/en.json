@@ -30,6 +30,11 @@
       "palette": "Palette",
       "style": "Style",
       "mode": "Mode",
+      "language": "Language",
+      "languages": {
+        "fr": "Français",
+        "en": "English"
+      },
       "palettes": {
         "strip": {
           "hint": "muted verdigris, vivid at night"

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { observabilityTabs } from "./observability.ts";
+import { countsByLabel, observabilityTabs } from "./observability.ts";
 import { tk } from "./i18n.ts";
 import { tongueOf } from "../../test/i18n.ts";
 
@@ -22,4 +22,10 @@ test("the tabs are the routes that declare one, by their order then their label,
   ]);
   assert.deepEqual(observabilityTabs(routes, tongueOf("en")).map((t) => t.label), ["Sessions", "Machine", "Queue", "Quota"]);
   assert.deepEqual(observabilityTabs([], tongueOf("fr")), []);
+});
+
+test("the counts of the tabs are given by key and worn by label, in the reader's language", () => {
+  const counts = { [tk("session.title")]: 2, [tk("card.title")]: null, [tk("agent.assignments")]: undefined };
+  assert.deepEqual(countsByLabel(counts, tongueOf("fr")), { Sessions: 2, Cartes: null, Affectations: undefined });
+  assert.deepEqual(countsByLabel(counts, tongueOf("en")), { Sessions: 2, Cards: null, Assignments: undefined });
 });

@@ -3,7 +3,7 @@
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label") }] });
 const { t } = useI18n();
 useHead({ title: () => t("shell.observability.label") });
-const [first] = useObservabilityTabs();
+const [first] = useObservabilityTabs().value;
 if (first) await navigateTo(first.to, { replace: true });
 </script>
 

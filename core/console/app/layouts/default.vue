@@ -26,10 +26,11 @@ const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? tra
 
 const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
+const { language, languages } = useLanguage();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
+provideObservabilityCounts({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(), [tk("agent.assignments")]: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
@@ -54,10 +55,11 @@ const palette = usePalette();
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
-const observability = useObservabilityTabs().map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon }));
+const observabilityTabs = useObservabilityTabs();
+const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
 const bound = useKeymap({
-  destinations: () => [...navItems(sections.value), ...observability, instanceLink.value, EXTENSIONS_NAV, SHORTCUTS_PAGE, ACCOUNT_PAGE],
+  destinations: () => [...navItems(sections.value), ...observability.value, instanceLink.value, EXTENSIONS_NAV, SHORTCUTS_PAGE, ACCOUNT_PAGE],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
@@ -82,7 +84,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
         <AppRailLink :item="navWithKeys([EXTENSIONS_NAV], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" :palettes="palettes" :styles="styles" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" v-model:language="language" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />

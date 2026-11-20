@@ -30,6 +30,11 @@
       "palette": "Palette",
       "style": "Style",
       "mode": "Mode",
+      "language": "Langue",
+      "languages": {
+        "fr": "Français",
+        "en": "English"
+      },
       "palettes": {
         "strip": {
           "hint": "vert-de-gris sobre, vif la nuit"

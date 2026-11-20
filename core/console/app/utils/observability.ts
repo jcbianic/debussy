@@ -18,3 +18,7 @@ export function observabilityTabs(routes: readonly { path: string; meta: { obser
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.label.localeCompare(b.label, language))
     .map(({ to, label, command, keys }) => ({ to, label, command, keys }));
 }
+
+/** The counts the tabs wear, given by message key (what a tab declares) and worn by label (what `BaseTabs` looks up), in the reader's language. */
+export const countsByLabel = <N>(counts: Readonly<Record<string, N>>, { label }: Tongue): Record<string, N> =>
+  Object.fromEntries(Object.entries(counts).map(([key, n]) => [label(key as MessageKey), n]));
