@@ -43,6 +43,7 @@ import json
 import mimetypes
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from statistics import median
 from typing import Literal, cast
 
 from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
@@ -59,6 +60,9 @@ from debussy.card.views import (
     JournalLine,
     MeasureFigure,
     MeasureRow,
+    QualityHot,
+    QualityPoint,
+    QualityTrend,
     VersionView,
     Visit,
     WaitingLine,
@@ -279,6 +283,24 @@ def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
             if found := [f for f in row.repo or [] if f"{metric}.{f.name}" in m.deltas or f.name in m.deltas]:
                 row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
     return list(rows.values())
+
+
+def quality(board: str, ended: Sequence[tuple[CardEntry, Entry]], durations: Sequence[float]) -> QualityTrend:
+    """A board's trend: a point per card that ended in success (with the line holding its final measure), the oldest end first, the five
+    hot spots of the last point, and the median of the durations given (seconds). The figures are the ones a card's page shows as the
+    repository's, so that the two never differ."""
+    points, hot, share = [], [], 0.0
+    for c, e in sorted(ended, key=lambda x: (x[0].state_at, x[0].id))[-ms.WINDOW :]:
+        m = measurement(e)
+        points.append(QualityPoint(card=c.id, at=c.state_at, commit=m.commit, values=_repo_values(m)))
+        hot, share = [QualityHot(path=p, cards=n, lines=n_lines) for p, n, n_lines in m.hot], m.hot_share
+    return QualityTrend(
+        board=board, points=points, hot=hot, hot_share=share, time_median_s=round(median(durations), 1) if durations else None
+    )
+
+
+def _repo_values(m: ms.Measure) -> dict[str, int | float]:
+    return {f"{r.metric}.{f.name}": f.value for r in measure_rows(m) for f in r.repo or []}
 
 
 def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[MeasureFigure] | None:

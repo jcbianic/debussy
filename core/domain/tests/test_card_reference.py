@@ -213,3 +213,81 @@ def test_the_hot_spots_read_the_last_fifty_cards_that_ended_in_success(board, re
     take(board, repo, current, None, "hot")
     hot = j.measurement(last(board, current)).hot
     assert [(p, n) for p, n, _ in hot] == [("src/hot.py", 50)]  # old.py is out of the window of fifty
+
+
+def measured_at(w, repo, n, at, rep=None, *touching):
+    w.at = at
+    take(w, repo, n, rep, *touching)
+
+
+def test_the_trend_is_the_final_measures_of_the_cards_ended_in_success_in_the_order_of_their_end(board, repo):
+    late, early, failed, no_measure, under_way = (card(board) for _ in range(5))
+    measured_at(board, repo, late, "2026-11-03T08:00:00Z", report(30, **{"debts.lists": 90}), "a")
+    measured_at(board, repo, late, "2026-11-03T09:00:00Z", report(31, **{"debts.lists": 91}), "a")  # its last measure is the point
+    measured_at(board, repo, early, "2026-11-01T08:00:00Z", report(20), "b")
+    measured_at(board, repo, failed, "2026-11-02T08:00:00Z", report(99), "c")
+    measured_at(board, repo, under_way, "2026-11-04T08:00:00Z", report(98), "d")
+    finish(board, late, "2026-11-03T12:00:00Z")  # ends after `early`, though it was measured first
+    finish(board, early, "2026-11-02T12:00:00Z")
+    finish(board, failed, "2026-11-02T13:00:00Z", "dropped")
+    finish(board, no_measure, "2026-11-02T14:00:00Z")  # ended in success with no measure: no point
+    t = board.cards.trend("reference")
+    assert [p.card for p in t.points] == [int(early), int(late)] and [p.at for p in t.points] == [
+        "2026-11-02T12:00:00Z",
+        "2026-11-03T12:00:00Z",
+    ]
+    first, second = t.points
+    assert first.commit and first.values["lines.source"] == 47 and first.values["complexity.python"] == 20
+    assert second.values["complexity.python"] == 31 and second.values["debts.lists"] == 91  # the repository's reading, not the card's
+    assert "complexity.python_delta" not in second.values and "lines.source_added" not in second.values
+    assert "coverage.patch_covered" not in first.values  # a figure the report did not give is absent, never 0
+
+
+def test_the_trend_gives_the_five_hot_spots_of_its_last_point_and_their_share(board, repo):
+    for touching, day in ((("a", "b", "d"), 1), (("a", "b", "e"), 2), (("a", "c", "f", "g"), 3)):
+        c = card(board)
+        measured_at(board, repo, c, f"2026-11-0{day}T08:00:00Z", None, *touching)
+        finish(board, c, f"2026-11-0{day}T12:00:00Z")
+    t = board.cards.trend("reference")
+    final = j.measurement(last(board, str(t.points[-1].card)))
+    assert [(h.path, h.cards, h.lines) for h in t.hot] == list(final.hot) and t.hot_share == final.hot_share
+    assert [h.path for h in t.hot] == [
+        "src/a.py",
+        "src/b.py",
+        "src/d.py",
+        "src/e.py",
+    ]  # the two cards before it: c, f and g were not touched then
+
+
+def test_the_trend_of_a_board_with_no_measure_is_empty_and_a_ghost_board_is_not_found(board):
+    t = board.cards.trend("reference")
+    assert (t.board, t.points, t.hot, t.hot_share, t.time_median_s) == ("reference", [], [], 0.0, None)
+    with pytest.raises(Exception, match="ghost"):
+        board.cards.trend("ghost")
+
+
+def test_the_median_duration_reads_every_measure_of_the_board_of_the_last_seven_days(board, repo):
+    cards = [card(board) for _ in range(5)]
+    for n, at, total in zip(
+        cards,
+        ("2026-11-01T08:00:00Z", "2026-11-14T08:00:00Z", "2026-11-15T08:00:00Z", "2026-11-18T08:00:00Z", "2026-11-19T08:00:00Z"),
+        (999, 100, 300, 200, 400),
+        strict=True,
+    ):
+        measured_at(board, repo, n, at, json.dumps({"time.total": total}), "a")
+    measured_at(board, repo, cards[4], "2026-11-19T09:00:00Z", json.dumps({}), "a")  # no duration: counts for none
+    finish(board, cards[1], "2026-11-16T12:00:00Z")  # one ended, the others under way: the median reads them all
+    board.at = "2026-11-20T10:00:00Z"
+    # seven days before now is 11-13T10:00: the measure of 11-01 is out
+    assert board.cards.trend("reference").time_median_s == 250  # 100, 200, 300, 400
+    board.at = "2026-11-27T10:00:00Z"
+    assert board.cards.trend("reference").time_median_s is None  # all older than a week
+
+
+def test_the_trend_keeps_the_last_fifty_points(board, repo):
+    for i in range(52):
+        c = card(board)
+        measured_at(board, repo, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z", None, "a")
+        finish(board, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:30:00Z")
+    t = board.cards.trend("reference")
+    assert len(t.points) == 50 and t.points[-1].at == "2026-11-03T03:30:00Z"

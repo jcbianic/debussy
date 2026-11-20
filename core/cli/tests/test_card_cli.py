@@ -366,6 +366,16 @@ def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
     assert (stats["board"], stats["running"], stats["delivery_median_s"]) == ("auto", 1, None)
 
 
+def test_trend_tells_what_the_repository_did_over_a_boards_cards(world, cli):
+    world.define("auto", AUTO)
+    assert cli("card", "trend").exit_code == 2
+    out = cli("card", "trend", "--board", "auto").output
+    assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
+    trend = json.loads(cli("card", "trend", "--board", "auto", "--json").output)
+    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None}
+    assert cli("card", "trend", "--board", "ghost").exit_code == 1
+
+
 def test_awaiting_lists_the_cards_that_await_the_director(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Le tableau", "--board", "auto")
