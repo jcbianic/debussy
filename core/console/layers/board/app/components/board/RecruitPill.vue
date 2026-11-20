@@ -6,8 +6,9 @@ import type { BoardRecruit } from "../../utils/boards";
 
 const props = defineProps<{ recruit: BoardRecruit; named?: boolean }>();
 defineEmits<{ open: [agent: string] }>();
+const tongue = useTongue();
 const persona = computed(() => ({ id: props.recruit.agent, name: props.recruit.agent_name, has_face: props.recruit.has_face }));
-const label = computed(() => boardRecruitText(props.recruit));
+const label = computed(() => boardRecruitText(props.recruit, tongue.value));
 const posts = computed(() => props.recruit.posts.join(", "));
 </script>
 

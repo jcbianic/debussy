@@ -8,15 +8,16 @@ const open = defineModel<boolean>("open", { required: true });
 const board = defineModel<string>("board", { required: true });
 const form = defineModel<NewBoardCard>("form", { required: true });
 const chosen = computed(() => props.boards.find((b) => b.id === board.value));
+const { t } = useI18n();
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
   <div v-if="boards.length">
-    <button type="button" class="card-fab" aria-label="Nouvelle carte" title="Nouvelle carte" data-test="card-fab" @click="open = true"><UIcon name="i-lucide-plus" /></button>
+    <button type="button" class="card-fab" :aria-label="t('board.fab.new')" :title="t('board.fab.new')" data-test="card-fab" @click="open = true"><UIcon name="i-lucide-plus" /></button>
     <BoardNewCard v-model:open="open" v-model:form="form" :types="chosen?.types ?? []" :states="chosen?.states ?? []" :born="chosen?.states.find((s) => s.start)?.label" :busy="busy" :error="error" trigger="" @submit="$emit('submit')">
       <template #top>
-        <BaseSegmented v-model="board" :options="boards.map((b) => ({ id: b.id, label: b.name }))" label="Board de la carte" class="card-fab__boards" data-test="card-fab-boards" />
+        <BaseSegmented v-model="board" :options="boards.map((b) => ({ id: b.id, label: b.name }))" :label="t('board.fab.board')" class="card-fab__boards" data-test="card-fab-boards" />
       </template>
     </BoardNewCard>
   </div>

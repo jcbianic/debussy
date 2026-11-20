@@ -10,20 +10,23 @@ defineProps<{
 }>();
 defineEmits<{ set: [value: number]; pause: [paused: boolean]; apply: [id: string]; tab: [tab: BoardTab]; fold: [] }>();
 const search = defineModel<string>("search", { required: true });
+const { t } = useI18n();
+const tongue = useTongue();
+const tabs = computed(() => boardTabs(tongue.value));
 </script>
 
 <template>
-  <div class="board-tools" role="toolbar" aria-label="Outils du board" data-test="board-tools">
-    <div class="board-tools__state" role="group" aria-label="État du board">
+  <div class="board-tools" role="toolbar" :aria-label="t('board.tools.label')" data-test="board-tools">
+    <div class="board-tools__state" role="group" :aria-label="t('board.tools.state')">
       <template v-if="!problem">
         <BoardCapacity :turns="turns" :awaiting="awaiting" :busy="busy" @set="$emit('set', $event)" @pause="$emit('pause', $event)" />
         <BoardPresets :presets="presets" :current="preset" :modified="modified" :busy="busy" @apply="$emit('apply', $event)" />
       </template>
     </div>
-    <div class="board-tools__view" role="group" aria-label="Outils de la vue">
-      <BaseSearch v-if="!problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
-      <UButton v-if="!problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :aria-label="dense ? 'Déplier les cartes' : 'Replier les cartes'" :title="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="$emit('fold')" />
-      <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="$emit('tab', $event)" />
+    <div class="board-tools__view" role="group" :aria-label="t('board.tools.view')">
+      <BaseSearch v-if="!problem && tab === 'cards'" v-model="search" :label="t('board.tools.search')" :placeholder="t('board.tools.placeholder')" data-test="board-search" />
+      <UButton v-if="!problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :aria-label="dense ? t('board.tools.unfold') : t('board.tools.fold')" :title="dense ? t('board.tools.unfold') : t('board.tools.fold')" color="neutral" variant="outline" data-test="board-dense" @click="$emit('fold')" />
+      <BaseSegmented :model-value="tab" :options="tabs" :label="t('board.tools.tab')" data-test="board-tab" @update:model-value="$emit('tab', $event)" />
     </div>
   </div>
 </template>

@@ -4,40 +4,41 @@
 // in a fold that starts folded (its page's rail has them as the recruits). Its steward is the rail's head (StewardRail). Presenter.
 import type { BoardDetail, BoardWatch } from "../../utils/boards";
 const { shortTime } = useFormat();
+const { t } = useI18n();
 
 const props = defineProps<{ detail: BoardDetail; here?: boolean; watch?: BoardWatch | null }>();
 const kept = computed(() => (props.watch?.keepers ?? []).reduce((n, k) => n + k.cards.length, 0));
 const board = computed(() => props.detail.board);
 const facts = computed(() => [
-  { label: "Définition", value: shortTime(board.value.updated_at) },
-  ...(board.value.activity.late ? [{ label: "Retard", value: `après ${board.value.activity.late} min d'attente du Directeur` }] : []),
+  { label: t("board.rail.definition"), value: shortTime(board.value.updated_at) },
+  ...(board.value.activity.late ? [{ label: t("board.rail.late"), value: t("board.rail.lateText", { n: board.value.activity.late }) }] : []),
 ]);
 const agents = computed(() => boardAgents(board.value));
 const agentsOpen = ref(false);
 </script>
 
 <template>
-  <BaseFold title="Définition" icon="i-lucide-kanban">
-    <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">Voir la définition</NuxtLink></p>
+  <BaseFold :title="t('board.rail.definition')" icon="i-lucide-kanban">
+    <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">{{ t('board.rail.see') }}</NuxtLink></p>
     <BaseFacts :facts="facts" data-test="board-facts" />
   </BaseFold>
-  <BaseFold v-if="board.watch && watch" title="Garde" icon="i-lucide-shield-check" :count="kept">
+  <BaseFold v-if="board.watch && watch" :title="t('board.rail.watch')" icon="i-lucide-shield-check" :count="kept">
     <div data-test="board-watch">
       <section v-for="k in watch.keepers" :key="k.name" class="board-watch__keeper" data-test="board-watch-keeper">
         <b>{{ k.name }}</b>
-        <small v-if="!k.cards.length">ne garde aucune carte</small>
+        <small v-if="!k.cards.length">{{ t('board.rail.keepsNone') }}</small>
         <ul v-else class="board-watch__cards">
           <li v-for="c in k.cards" :key="c.id" data-test="board-watch-card">
             <NuxtLink :to="boardCardPath(board.id, c.id)" class="board-link">{{ c.title }}</NuxtLink>
-            <small>{{ c.state }} · arrêtée depuis {{ shortTime(c.since) }}</small>
-            <small>{{ c.told_at ? `essai ${c.n}/${c.tries}, signalée ${shortTime(c.told_at)}` : "pas encore signalée" }}<template v-if="c.asks"> · le Directeur est interrogé</template></small>
+            <small>{{ t('board.rail.stalledSince', { state: c.state, since: shortTime(c.since) }) }}</small>
+            <small>{{ c.told_at ? t('board.rail.tried', { n: c.n, tries: c.tries, at: shortTime(c.told_at) }) : t('board.rail.notTold') }}<template v-if="c.asks"> · {{ t('board.rail.asks') }}</template></small>
           </li>
         </ul>
       </section>
-      <p v-if="watch.unsaid.length" class="board-watch__unsaid" data-test="board-watch-unsaid">{{ watch.unsaid.length }} carte{{ watch.unsaid.length > 1 ? "s" : "" }} arrêtée{{ watch.unsaid.length > 1 ? "s" : "" }}, pas encore signalée{{ watch.unsaid.length > 1 ? "s" : "" }}</p>
+      <p v-if="watch.unsaid.length" class="board-watch__unsaid" data-test="board-watch-unsaid">{{ t('board.rail.unsaid', watch.unsaid.length) }}</p>
     </div>
   </BaseFold>
-  <BaseFold v-if="here && agents.length" v-model:open="agentsOpen" title="Agents du board" icon="i-lucide-users" :count="agents.length">
+  <BaseFold v-if="here && agents.length" v-model:open="agentsOpen" :title="t('board.rail.agents')" icon="i-lucide-users" :count="agents.length">
     <ul class="board-agents" data-test="board-agents">
       <li v-for="a in agents" :key="a.agent">
         <NuxtLink :to="agentPath(a.agent)" class="board-link">{{ a.agent }}</NuxtLink>

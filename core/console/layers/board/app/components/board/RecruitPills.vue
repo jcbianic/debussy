@@ -6,13 +6,14 @@ import type { BoardRecruit } from "../../utils/boards";
 
 defineProps<{ shown: BoardRecruit[]; more: BoardRecruit[] }>();
 defineEmits<{ open: [agent: string] }>();
+const { t } = useI18n();
 </script>
 
 <template>
-  <span v-if="shown.length || more.length" class="recruit-pills" role="group" aria-label="Recrues du board" data-test="board-recruit-pills">
+  <span v-if="shown.length || more.length" class="recruit-pills" role="group" :aria-label="t('board.recruitPills.label')" data-test="board-recruit-pills">
     <BoardRecruitPill v-for="r in shown" :key="r.agent" :recruit="r" @open="$emit('open', $event)" />
     <UPopover v-if="more.length" :content="{ side: 'bottom', align: 'end' }">
-      <button type="button" class="recruit-avatar recruit-avatar--more num" :aria-label="`${more.length} autre${more.length > 1 ? 's' : ''} recrue${more.length > 1 ? 's' : ''}`" data-test="board-recruit-more">+{{ more.length }}</button>
+      <button type="button" class="recruit-avatar recruit-avatar--more num" :aria-label="t('board.recruitPills.more', more.length)" data-test="board-recruit-more">+{{ more.length }}</button>
       <template #content>
         <ul class="recruit-more" data-test="board-recruit-more-list">
           <li v-for="r in more" :key="r.agent"><BoardRecruitPill :recruit="r" named @open="$emit('open', $event)" /></li>

@@ -19,6 +19,8 @@ import type { JournalLine } from "~/utils/journal";
 definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const router = useRouter();
+const tongue = useTongue();
+const tabs = computed(() => boardTabs(tongue.value));
 const id = computed(() => String(route.params.id));
 const tab = computed(() => boardTab(route.query));
 // What is searched among its cards lives in the URL (`?q=`), like the view.
@@ -86,17 +88,17 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
 
 <template>
-  <AppPage v-if="data" rail-label="Board">
-    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="`${openCards} carte(s) ouverte(s)`">{{ openCards }}</BasePill></template>
+  <AppPage v-if="data" :rail-label="$t('board.one')">
+    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ openCards }}</BasePill></template>
     <template #meta>
-      <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>définition illisible</span></BaseMeta>
+      <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>{{ $t('board.unreadableShort') }}</span></BaseMeta>
     </template>
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
       <BoardToDecide v-if="!data.board.problem" :verdicts="toDecide.verdicts" :answers="toDecide.answers" :first="longest" @open="decide" />
       <BoardRecruitPills :shown="pills.shown" :more="pills.more" @open="recruited.show" />
-      <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" aria-label="Chercher une carte du board" title="Chercher une carte" data-test="board-search-jump" @click="focusSearch" />
-      <BaseSegmented class="page-head__compact" :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab-compact" @update:model-value="showTab" />
+      <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
+      <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
       <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @remove="removal.open.value = true" />
     </template>
     <template #tools>
@@ -111,14 +113,14 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
       <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
       <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
-                   empty="Rien n'est encore arrivé au board." @older="older">
+                   :empty="$t('board.page.journalEmpty')" @older="older">
         <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
       </BaseJournal>
     </template>
-    <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
+    <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <template v-else>
-      <BaseNotice v-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">Aucune carte ne correspond à « {{ search.trim() }} ».</BaseNotice>
-      <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.</BaseNotice>
+      <BaseNotice v-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">{{ $t('board.page.noMatch', { search: search.trim() }) }}</BaseNotice>
+      <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
@@ -129,7 +131,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         </template>
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
-          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board).new" :title="boardCardWord(data.board).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
+          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board, tongue).new" :title="boardCardWord(data.board, tongue).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
           <BoardArm
             v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
             :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues" @submit="b.arm"
@@ -141,22 +143,22 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
                      :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" />
-      <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
+      <BaseFold v-if="!data.board.problem" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" title="Stats" icon="i-lucide-chart-column">
+      <BaseFold v-if="!data.board.problem" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" title="Qualité" icon="i-lucide-trending-up">
+      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
         <BoardQuality :trend="quality.trend.value" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
+      <BaseFold v-if="!data.board.problem && routines.length" :title="$t('board.page.routines')" icon="i-lucide-repeat" :count="routines.length">
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
       <BoardRail :detail="data" :watch="b.watching.value" />
-      <BaseFold v-if="tab !== 'journal'" title="Journal" icon="i-lucide-scroll-text">
+      <BaseFold v-if="tab !== 'journal'" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
-                     empty="Rien n'est écrit ici." @older="older">
+                     :empty="$t('board.page.railEmpty')" @older="older">
           <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
         </BaseJournal>
       </BaseFold>
@@ -173,6 +175,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
                  @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />
   </AppPage>
   <AppPage v-else>
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ $t('board.page.notFound', { id }) }}</BaseNotice>
   </AppPage>
 </template>

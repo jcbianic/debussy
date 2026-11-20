@@ -137,7 +137,7 @@ test("a layer calls neither the composable nor the component of another layer, w
 });
 
 test("a layer's own composables and components, the shell's and the base's, are not another layer's", async () => {
-  assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const b = useBoard(ref('x'));\nconst folds = useBoardFolds();", "<AppPage><p>{{ b }}{{ folds }}</p><BoardRail /><BaseColumns /><BaseFold title='x' /><UButton /><NuxtLink to='/' /></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const b = useBoard(ref('x'));\nconst folds = useBoardFolds();", "<AppPage><p>{{ b }}{{ folds }}</p><BoardRail /><BaseColumns /><BaseFold :title='folds' /><UButton /><NuxtLink to='/' /></AppPage>")), []);
   assert.deepEqual(await eslintRules("layers/card/app/composables/useGood.ts", "export const useGood = () => useCardsApi();\n"), []);   // « Cards… » is the card layer's own
   assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const n = useCardinality();\nconst h = useHostname();", "<AppPage><p>{{ n }}{{ h }}</p><LazyBoardRail /></AppPage>")), []);   // only a name that is a layer's, up to a plural, is its
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav(), useAgentNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks

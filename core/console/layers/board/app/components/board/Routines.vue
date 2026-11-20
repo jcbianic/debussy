@@ -7,6 +7,9 @@ import type { BoardRoutine } from "../../utils/boards";
 
 defineProps<{ board: string; routines: BoardRoutine[]; now: number; busy: boolean; failure: string }>();
 defineEmits<{ run: [id: string]; switch: [id: string, on: boolean] }>();
+const { t } = useI18n();
+const tongue = useTongue();
+const { ago } = useFormat();
 </script>
 
 <template>
@@ -14,18 +17,18 @@ defineEmits<{ run: [id: string]; switch: [id: string, on: boolean] }>();
     <li v-for="r in routines" :key="r.routine.id" class="board-routine" :data-held="r.held || undefined" :data-test="`board-routine-${r.routine.id}`">
       <p class="board-routine__head">
         <b>{{ r.routine.label }}</b>
-        <span class="num">toutes les {{ boardEveryText(r.routine.every) }}</span>
-        <BasePill v-if="r.held" :tone="r.held === 'waiting' || r.held === 'running' ? undefined : 'warn'" data-test="board-routine-held">{{ BOARD_ROUTINE_HELD[r.held] ?? r.held }}</BasePill>
+        <span class="num">{{ t('board.routines.every', { every: boardEveryText(r.routine.every, tongue) }) }}</span>
+        <BasePill v-if="r.held" :tone="r.held === 'waiting' || r.held === 'running' ? undefined : 'warn'" data-test="board-routine-held">{{ boardRoutineHeld(r.held, tongue) }}</BasePill>
       </p>
-      <small v-if="boardRoutineAsks(r.routine)" class="board-routine__asks" data-test="board-routine-asks">Demande : {{ boardRoutineAsks(r.routine) }}</small>
-      <small data-test="board-routine-next">{{ boardRoutineNext(r, now) }}</small>
+      <small v-if="boardRoutineAsks(r.routine)" class="board-routine__asks" data-test="board-routine-asks">{{ t('board.routines.asks', { asks: boardRoutineAsks(r.routine, tongue) }) }}</small>
+      <small data-test="board-routine-next">{{ boardRoutineNext(r, now, tongue) }}</small>
       <small v-if="r.card" data-test="board-routine-last">
-        Dernière carte : <NuxtLink :to="boardCardPath(board, r.card)" class="board-link">n° {{ r.card }}</NuxtLink> · {{ ago(r.last_at, now) }}
+        <i18n-t keypath="board.routines.last" tag="span"><template #card><NuxtLink :to="boardCardPath(board, r.card)" class="board-link">{{ t('board.line.rank', { rank: r.card }) }}</NuxtLink></template><template #ago>{{ ago(r.last_at, now) }}</template></i18n-t>
       </small>
-      <small v-else data-test="board-routine-never">Aucune carte ouverte pour l'instant.</small>
+      <small v-else data-test="board-routine-never">{{ t('board.routines.never') }}</small>
       <span class="board-routine__actions">
-        <button type="button" :disabled="busy" data-test="board-routine-run" @click="$emit('run', r.routine.id)">Lancer maintenant</button>
-        <button type="button" :disabled="busy" data-test="board-routine-switch" @click="$emit('switch', r.routine.id, !r.on)">{{ r.on ? "Couper" : "Réactiver" }}</button>
+        <button type="button" :disabled="busy" data-test="board-routine-run" @click="$emit('run', r.routine.id)">{{ t('board.routines.run') }}</button>
+        <button type="button" :disabled="busy" data-test="board-routine-switch" @click="$emit('switch', r.routine.id, !r.on)">{{ r.on ? t('board.routines.switchOff') : t('board.routines.switchOn') }}</button>
       </span>
     </li>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-routine-error">{{ failure }}</BaseNotice>

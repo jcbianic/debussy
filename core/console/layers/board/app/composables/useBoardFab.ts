@@ -5,6 +5,7 @@ export function useBoardFab() {
   const api = useBoardsApi();
   const route = useRoute();
   const toast = useToast();
+  const { t } = useI18n();
   const targets = computed(() => boardsOpenToCards(boards.value));
   const open = ref(false);
   const board = ref("");
@@ -18,7 +19,7 @@ export function useBoardFab() {
   const add = () => adding.run(async () => {
     const card = await api.addCard(board.value, form.value);
     const name = targets.value.find((b) => b.id === board.value)?.name ?? board.value;
-    toast.add({ title: `Carte n° ${card.id} posée sur ${name}`, description: card.title, actions: [{ label: "Voir", to: boardCardPath(board.value, card.id) }] });
+    toast.add({ title: t("board.fab.added", { id: card.id, name }), description: card.title, actions: [{ label: t("board.fab.see"), to: boardCardPath(board.value, card.id) }] });
     open.value = false;
     form.value = emptyNewBoardCard();
   });
