@@ -1,7 +1,7 @@
-// An open card: its read (read again and again) and its acts (change its type or its title (never its state: its orchestrator moves it), archive it, unarchive it, decide,
-// ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
+// An open card: its read (read again and again) and its acts (change its type or its title (never its state: its handler moves it), archive it, unarchive it, decide,
+// ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, comment a capture, write to its journal, tell its handler).
 // The detail page speaks to the gateway only through here.
-import type { CardAnswer, CardAnswers, CardChoice, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
+import type { CardAnswer, CardAnswers, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
 import { CARD_PROTOTYPE_NOTE, emptyCardWrite } from "../utils/cards";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -21,8 +21,7 @@ export function useCard(id: Ref<string>) {
   /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
   const unarchive = () => run(async () => { await api.unarchive(id.value); await refresh(); });
 
-  const deciding = useAct();
-  const decide = (choice: CardChoice) => deciding.run(async () => { await api.decide(id.value, choice); await refresh(); });
+  const { deciding, decide } = useCardDecide(() => id.value, refresh);
   const asking = useAct();
   const demand = (ask: Schemas["Ask"]) => asking.run(async () => { await api.demand(id.value, ask); await refresh(); });
   const answering = useAct();
@@ -36,7 +35,7 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
   const commenting = useAct();
-  /** Feedback on captures, one or a batch (all or none), told once to the orchestrator. */
+  /** Feedback on captures, one or a batch (all or none), told once to the handler. */
   const comment = (c: CardComment | CardComment[]) => commenting.run(async () => { await api.comment(id.value, c); await refresh(); });
   const replying = useAct();
   /** The line it answers is named by its place; once written, it no longer waits. */

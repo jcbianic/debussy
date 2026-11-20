@@ -26,7 +26,7 @@ id = "framing"
 label = "Cadrage"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def two(world, tmp_path):
         c = world.cards.create(NewCard(title="Une carte", board=board)).id
         ids.setdefault(board, []).append(c)
         (tmp_path / f"a{c}.md").write_text("x")
-        world.cards.deposit(str(c), "framing", tmp_path / f"a{c}.md", ORCHESTRATOR)
+        world.cards.deposit(str(c), "framing", tmp_path / f"a{c}.md", HANDLER)
         world.cards.progress(str(c), "en cours", Caller("director"))
     return world, ids
 
@@ -60,7 +60,9 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     db = w.ledger.db
     db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (?, 'line', '[\"framing\", \"\"]')", (gone[1],))
     db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (?, 'gardien')", (gone[1],))
-    db.execute("INSERT INTO card_routine_off (board, routine, since) VALUES ('doomed', 'nuit', ''), ('kept', 'nuit', '')")
+    db.execute(
+        "INSERT INTO card_off (board, what, since) VALUES ('doomed', 'routine:nuit', ''), ('doomed', 'watch', ''), ('kept', 'routine:nuit', '')"
+    )
     assert w.cards.purge("doomed") == 2
     assert w.cards.held("doomed") == 0 and [c.id for c in w.cards.list(board="doomed", archived=None).cards] == []
     marks = f"({gone[0]}, {gone[1]})"
@@ -68,7 +70,7 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
         assert count(w, table, f"owner_kind = 'card' AND CAST({column} AS INTEGER) IN {marks}") == 0
     for table in ("card_pause", "card_told", "card_watch"):
         assert count(w, table, f"card_id IN {marks}") == 0
-    assert count(w, "card_routine_off", "board = 'doomed'") == 0 and count(w, "card_routine_off", "board = 'kept'") == 1
+    assert count(w, "card_off", "board = 'doomed'") == 0 and count(w, "card_off", "board = 'kept'") == 1
     assert [e.kind for e in w.cards.get(str(kept)).journal if e.kind in ("artifact", "progress")] == ["artifact", "progress"]
     assert list(Artifacts(w.ledger, media=w.media).of(f"card:{kept}")) and (w.media / str(kept)).is_dir()
     assert not any((w.media / str(c)).exists() for c in gone)  # their files went too

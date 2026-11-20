@@ -82,11 +82,11 @@ def test_a_run_that_saw_nothing_keeps_nothing(world):
 
 def test_migration_9_adds_the_reading_to_the_runs_already_there(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[:8])
+    old = Ledger(path, MIGRATIONS[:8], migrate=True)
     old.db.execute(
         "INSERT INTO sessions (id, name, started_at, owner_kind, requester_kind, status) VALUES ('id-a', 'alpha', 't', 'director', 'director', 'done')"
     )
     old.db.execute("INSERT INTO runs (id, session_id, n, status, started_at, by_kind) VALUES ('r1', 'id-a', 1, 'done', 't', 'director')")
     old.db.close()
-    new = Ledger(path, MIGRATIONS)
+    new = Ledger(path, MIGRATIONS, migrate=True)
     assert tuple(new.db.execute("SELECT rate_limits, rate_limits_at FROM runs").fetchone()) == ("", None)

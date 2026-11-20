@@ -3,6 +3,7 @@
 // a gate holds it), each card a link to its card with its place in line and since when. The brick listed and ordered them; this draws them.
 // Presenter: it takes the cards, it draws them.
 import type { BoardWaiting } from "../../utils/boards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ board: string; cards: BoardWaiting[] }>();
 const groups = computed(() => boardWaitingGroups(props.cards));

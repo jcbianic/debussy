@@ -15,7 +15,7 @@ import mimetypes
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Literal, get_args
+from typing import TYPE_CHECKING, Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import seconds
@@ -38,6 +38,9 @@ KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 FILE_MAX = 25 * 1024 * 1024  # a file attached to a message, in bytes
 FILES_MAX = 5  # the files one message carries
+
+if TYPE_CHECKING:
+    from debussy.session.trace import Init
 
 
 CAP_MIN, CAP_MAX = 1, 99  # the cap on the runs of the machine, the Director's to set (`session_ceilings`, ADR 0049)
@@ -138,6 +141,8 @@ class Run:
     stop_reason: str = ""
     rate_limits: str = ""  # the account's rate-limit windows Claude Code last reported in this run, as JSON (`RateWindow`s); "" none
     rate_limits_at: str | None = None  # when they were read
+    expects: str = ""  # the tools its owner expected of it at launch, as a JSON list; "" none
+    missing: str = ""  # those its `init` lacked, as a JSON list: the engine failed it for them; "" none
 
     @property
     def live(self) -> bool:
@@ -179,6 +184,16 @@ def filled(before: Context, used: int, window: int, served: str) -> Context:
         return before
     model = served or before.model
     return Context(used, window or (before.window if model == before.model else 0), model)
+
+
+def missing(expects: Sequence[str], init: Init) -> tuple[str, ...]:
+    """The tools a run expected that its `init` lacks, in the order expected. None before the `init` was read: nothing is judged."""
+    return tuple(t for t in expects if t not in init.tools) if init.seen else ()
+
+
+def missing_why(tools: Sequence[str]) -> str:
+    """Why a run was stopped for the tools it lacked: what its result says, and what its owner and the Director read."""
+    return f"outils manquants : {', '.join(tools)}"
 
 
 def renews(c: Context, at: float) -> bool:
@@ -271,12 +286,14 @@ class Listed:
     entry: SessionEntry
     runs: int = 0
     pending: int = 0
+    pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
     sub_sessions: int = 0  # its sub-sessions not archived
     owner_name: str = ""
     requester_name: str = ""
     tree_active: int = 0  # the sessions below it in a run now, archived ones too
     tree_pending: int = 0  # the sessions below it with a message waiting, archived ones too
     tree_cost: float = 0.0  # what its whole tree cost, itself included
+    failure: str = ""  # the result of its last run when the engine failed it for a tool missing at launch; "" otherwise
 
 
 @dataclass(frozen=True)

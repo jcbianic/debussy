@@ -2,7 +2,7 @@
 handed what the registry holds of the card's assignments (`Member`: their sessions, runs and the messages their sessions received) and
 the lines of its journal, and returns the brick's view (`CardRelations`).
 
-    parties      the Director; the card's assignments, each with its depth (its orchestrator at 0, a delegation at 1, 2…), one party
+    parties      the Director; the card's assignments, each with its depth (its handler at 0, a delegation at 1, 2…), one party
                  whatever its number of sessions; and any other sender (the engine, a session of no card), by its key and its name
     messages     what each session of each assignment received, put on the parties of its sender and its receiver; a line of the
                  journal signed by a session of a party goes from that party to the Director. A message between two sessions of one
@@ -117,7 +117,7 @@ def relations(
     lines: Iterable[Line] = (),
     ignored: Collection[str] = (),
 ) -> CardRelations:
-    """The card's relations. `members`: its assignments, the card's own first (the oldest is its orchestrator), then the delegations;
+    """The card's relations. `members`: its assignments, the card's own first (the oldest is its handler), then the delegations;
     `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (sub-sessions, given by hand)."""
     of = {s: m for m in members for s in m.sessions}
     names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in members}}

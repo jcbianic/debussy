@@ -1,4 +1,4 @@
-"""The fiche of an agent (`agent/fiche.py`): what the instance's master is told, when the Director opens a discussion about it. Pure: it
+"""The fiche of an agent (`agent/fiche.py`): what the instance's steward is told, when the Director opens a discussion about it. Pure: it
 reads an `AgentDetail` and the agent's file, and says them in a bounded page that points back to `debussy agent show` for the rest."""
 
 from debussy.agent import AssignmentTell, Birth, agent_fiche
@@ -26,6 +26,13 @@ def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_a
     assert "1 version" in page
     assert page.index("lead-2") < page.index("lead-1")  # newest first
     assert "debussy agent show --id lead" in page
+
+
+def test_the_fiche_says_the_department_alone_else_no_attachment(world):
+    assert "rattachement : aucun" in agent_fiche(played(world)) and "rend compte" not in agent_fiche(played(world))
+    (world.folder.parent / "agents" / "lead.toml").write_text('department = "Tech"\n' + FILE)
+    page = agent_fiche(world.assignments.agent("lead"))
+    assert "- service Tech" in page and "rattachement" not in page
 
 
 def test_the_fiche_is_bounded_and_says_how_many_more_there_are(world):

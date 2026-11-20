@@ -12,7 +12,7 @@ name = "Chiffres"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"
@@ -34,7 +34,7 @@ def at(day: int, hour: int = 12) -> str:
 
 
 def card(w, born, ended=None, to="done", cost=0.0) -> int:
-    """A card born at `born`, its orchestrator's run (started with it) costing `cost`, moved to `to` at `ended`."""
+    """A card born at `born`, its handler's run (started with it) costing `cost`, moved to `to` at `ended`."""
     w.at = born
     n: int = w.cards.create(NewCard(title="Une carte", board="stats")).id
     run = w.sessions.get(f"card-{n}").runs[0].id

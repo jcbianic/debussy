@@ -6,7 +6,7 @@ import Output from "./Output.vue";
 
 const job = (state: QueueJob["state"]): QueueJob => ({
   id: 4, owner: "director", owner_name: "director", command: "make test", cwd: "/w", state, requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
-  pid: null, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false,
+  pid: null, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "",
 });
 
 test("with no job chosen it says how to read one", async () => {

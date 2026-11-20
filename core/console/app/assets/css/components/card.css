@@ -61,6 +61,7 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 @media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-files { max-height: 200px; overflow-y: auto; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
+.card-dash .journal { --sk-journal-top: calc(var(--sk-dock-compact) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h)); }   /* a day's header under the course and the tabs */
 .card-tabs { position: sticky; top: calc(var(--sk-dock-compact) + var(--sk-card-course-h)); z-index: 8; display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--sk-dock-compact) - var(--sk-card-course-h) - 16px); overflow-y: auto; }
 .card-tabs ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-tabs__label { margin: 0 0 6px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
@@ -115,25 +116,36 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 /* Tabs in a row (under 900 px) stand in the scroll padding too: a focus clears them. */
 @media (max-width: 900px) { html:has(.card-dash) { --sk-card-tabs-row-h: 44px; } }
 
-/* The talk (`data-talk`) is one panel the page does not scroll (the window's height less the bar): the header, the course and the brief keep
-   their height, the thread takes what is left and alone scrolls, its composer at the panel's foot; the tabs, in their column, scroll by
-   themselves, and so do the tree and an empty panel. On a window shorter than 700 px that would leave the thread and its foot
-   less than they need (the foot alone is 200 px with its notice): the page scrolls, as it does on any tab, and the foot sticks to the window's bottom. */
+/* A filled panel (`data-fill`) is one panel the page does not scroll (the window's height less the bar): the talk, and a type the stage shows
+   (`data-talk` keeps what is the thread's alone). The header, the course and the brief keep their height, the panel takes what is left and its
+   one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the tabs, in their column, scroll by themselves, and so do
+   the tree and an empty panel. On a window shorter than 700 px that would leave the thread and its foot less than they need (the foot alone
+   is 200 px with its notice): the page scrolls, as it does on any tab, and the foot sticks to the window's bottom. The stage alone is filled
+   only from 901 px wide too: under it, its tabs are a row above it and the page scrolls (the undo below). */
 @media (min-height: 700px) {
-  .page:has(.card-split[data-talk]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
-  .page:has(.card-split[data-talk]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
-  .page:has(.card-split[data-talk]) .page-head { flex: none; }
-  .page__main > .card-dash:has(.card-split[data-talk]) { flex: 1; min-height: 0; }
-  .card-dash:has(.card-split[data-talk]) > * { flex: none; }
-  .card-dash:has(.card-split[data-talk]) > .card-brief { max-height: 20dvh; overflow-y: auto; }
-  .card-dash:has(.card-split[data-talk]) > .card-totals { flex-wrap: nowrap; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card-dash:has(.card-split[data-talk]) > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
-  .card-dash > .card-split[data-talk] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
-  .card-split[data-talk] .card-tabs { position: static; max-height: none; min-height: 0; }
-  .card-split[data-talk] .card-panel { min-height: 0; overflow-y: auto; }
-  .card-split[data-talk] .card-panel > header { flex: none; }
+  .page:has(.card-split[data-fill]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
+  .page:has(.card-split[data-fill]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+  .page:has(.card-split[data-fill]) .page-head { flex: none; }
+  .page__main > .card-dash:has(.card-split[data-fill]) { flex: 1; min-height: 0; }
+  .card-dash:has(.card-split[data-fill]) > * { flex: none; }
+  .card-dash:has(.card-split[data-fill]) > .card-brief { max-height: 20dvh; overflow-y: auto; }
+  .card-dash:has(.card-split[data-fill]) > .card-totals { flex-wrap: nowrap; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-dash:has(.card-split[data-fill]) > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
+  .card-dash > .card-split[data-fill] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .card-split[data-fill] .card-tabs { position: static; max-height: none; min-height: 0; }
+  .card-split[data-fill] .card-panel { min-height: 0; overflow-y: auto; }
+  .card-split[data-fill] .card-panel > header { flex: none; }
   .card-split[data-talk] .card-panel .chat { flex: 1; height: auto; min-height: 0; }
-  @media (max-width: 900px) { .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); } }
+  @media (max-width: 900px) {
+    .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
+    .page:has(.card-split[data-fill]:not([data-talk])) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
+    .card-dash:has(.card-split[data-fill]:not([data-talk])) > .card-brief { max-height: none; overflow-y: visible; }
+    .card-dash:has(.card-split[data-fill]:not([data-talk])) > .card-totals { flex-wrap: wrap; overflow: visible; white-space: normal; }
+    .card-dash:has(.card-split[data-fill]:not([data-talk])) > .card-pieces { flex-wrap: wrap; overflow-x: visible; }
+    .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
+    .card-split[data-fill]:not([data-talk]) .card-tabs { position: sticky; }
+    .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
+  }
 }
 
 /* CardVersions: a type's versions, the newest open; each deposit drawn (an image, a text as it is) and named. */
@@ -145,9 +157,33 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-version__head::-webkit-details-marker { display: none; }
 .card-version__head b { color: var(--sk-ink); font-size: 13.5px; }
 .card-version__files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+/* CardVersionRow and CardVersionStage: the versions of a type as a row of chips, the newest on the left, and the one shown under it. */
+/* The row never wraps: thirty versions scroll sideways (snapping loosely to a chip, the vertical wheel left to the page), with a chevron laid over each edge that has more. */
+.card-version-bar { position: relative; min-width: 0; }
+.card-version-row { display: flex; gap: 6px; padding-bottom: 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+.card-version-row::-webkit-scrollbar { display: none; }
+.card-version-bar__more { position: absolute; top: 0; bottom: 4px; z-index: 1; display: flex; align-items: center; padding: 0 6px; border: 0; color: var(--sk-ink); font-size: 16px; cursor: pointer; }
+.card-version-bar__more[data-side="newer"] { left: 0; background: linear-gradient(to right, var(--sk-docked) 55%, transparent); }
+.card-version-bar__more[data-side="older"] { right: 0; background: linear-gradient(to left, var(--sk-docked) 55%, transparent); }
+.card-version-chip { flex: none; scroll-snap-align: start; min-width: 64px; justify-content: center; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.card-version-chip b { color: var(--sk-ink); font-size: 13px; }
+.card-version-chip:hover { background: var(--sk-surface); color: var(--sk-ink); }
+.card-version-chip[aria-selected="true"] { background: var(--sk-raised); box-shadow: inset 0 -2px 0 var(--sk-accent); color: var(--sk-ink); }
+@media (max-width: 900px) { .card-version-chip__time, .card-version-chip__new, .card-version-chip__latest { display: none; } }
+.card-version-chip__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink2); }
+.card-version-chip__dot[data-state="ok"] { background: var(--sk-ok); }
+.card-version-chip__dot[data-state="bad"] { background: var(--sk-bad); }
+.card-version-chip__dot[data-state="awaited"] { background: var(--sk-warn); }
+.card-version-chip__latest { color: var(--sk-ink2); font-size: 11px; }
+.card-version-chip__new { padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; }
+.card-version-old__latest { flex: none; margin-left: auto; padding: 2px 10px; border: var(--sk-stroke) solid currentColor; border-radius: var(--sk-round); background: transparent; color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.card-version-stage .card-version__head { cursor: default; }
+.card-version-stage { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .card-file { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
 .card-file[data-wide] { grid-column: 1 / -1; }
-.card-file__open { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.card-file__open { padding: 0; border: 0; background: var(--sk-surface); cursor: zoom-in; }
+/* An SVG draws its own colours for a light page: in dark mode it is inverted, hues kept. A raster never is. */
+html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file video { display: block; width: 100%; max-height: 70vh; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
 .card-file figcaption { font-size: 12.5px; }
@@ -168,6 +204,37 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-open:hover { opacity: 0.85; }
 .card-doc { max-height: 480px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 13px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-doc--md { font: inherit; white-space: normal; }
+/* The stage's body: a text has no frame of its own here (the page, or the stage's files, scroll it) and a prototype stands 70dvh tall. From 700 px tall
+   and 901 px wide the panel is filled (`data-fill`): the stage takes what is left, its meta line stays, its files are the one thing that scrolls, and
+   a lone deposit (a prototype, a video, the viewer's image) takes all of them, down to a floor (the body scrolls under it). The artifact's page (`.card-artifact`) keeps its own 480 px. */
+.card-version-stage .card-doc { max-height: none; overflow: visible; }
+.card-version-stage .card-prototype { height: 70dvh; }
+@media (min-height: 700px) and (min-width: 901px) {
+  .card-split[data-fill] .card-panel > .card-versions { flex: 1; min-height: 0; }
+  .card-split[data-fill] .card-version-stage { flex: 1; min-height: 0; }
+  .card-split[data-fill] .card-version-stage > * { flex: none; }
+  .card-split[data-fill] .card-version-stage > :is(.card-version__files, .viewer) { flex: 1; min-height: 0; }
+  .card-split[data-fill] .card-version__files { overflow-y: auto; }
+  .card-split[data-fill] .card-version__files:has(> .card-file:only-child) { display: flex; flex-direction: column; }
+  .card-split[data-fill] .card-version__files > .card-file:only-child { flex: 1; min-height: 0; }
+  .card-split[data-fill] .card-version-stage > .viewer { overflow-y: auto; }
+  .card-split[data-fill] .card-version-stage .card-prototype { flex: 1; height: auto; min-height: 360px; }
+  .card-split[data-fill] .card-version-stage .viewer > .card-file { flex: 1; min-height: 0; }
+  .card-split[data-fill] .card-version-stage .viewer__stage { flex: 1; max-height: none; min-height: 240px; }
+  .card-split[data-fill] .card-version-stage .card-file video { flex: 1; min-height: 200px; max-height: none; object-fit: contain; }
+}
+/* On the page of a version the formatted document is the page: it flows in it (no 480px box), and a jump to one of its sections stops under
+   the bar and the docked header, softly unless motion is unwelcome. The card's tab keeps its box. */
+.card-artifact > .card-doc--md { max-height: none; overflow: visible; }
+html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact) + 12px); }
+@media (prefers-reduced-motion: no-preference) { html:has(.card-artifact > .md) { scroll-behavior: smooth; } }
+
+/* CardOutline: the sections of a document, the second level indented; the one being read has a rule of accent on its left, its text in full ink. */
+.card-outline ul { margin: 0; padding: 0; list-style: none; }
+.card-outline ul ul { padding-left: 12px; }
+.card-outline a { display: -webkit-box; overflow: hidden; padding: 3px 0 3px 10px; border-left: 2px solid transparent; color: var(--sk-ink2); font-size: 13px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.card-outline a:hover { color: var(--sk-ink); }
+.card-outline a[aria-current="location"] { border-left-color: var(--sk-accent); color: var(--sk-ink); }
 
 /* CardQuestionnaire: its questions, each with its options (the recommended one said), its last answer and the Director's note. */
 .card-questionnaire { display: flex; flex-direction: column; gap: 14px; }
@@ -176,7 +243,13 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-question { display: flex; flex-direction: column; gap: 8px; max-width: 78ch; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .card-question[data-open] { border-left: 4px solid var(--sk-human); }
 .card-question h3 { margin: 0; font-size: 14.5px; }
-.card-question__context, .card-question__why { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.card-question__head { display: flex; flex-direction: column; gap: 8px; }
+.card-question__why { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.card-question__context, .card-question .disclosure__body { color: var(--sk-ink2); }
+.card-question__context .md, .card-question .disclosure__body .md { color: inherit; font-size: 13px; line-height: 1.5; }
+.card-question .disclosure__body { margin: 4px 0 2px; padding-left: 14px; border-left: 2px solid var(--sk-line); }
+.card-question .disclosure__key { margin-left: auto; }
+@media (pointer: coarse) { .card-question .disclosure__head { min-height: 44px; } }
 .card-question__answer { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ok); font-size: 13px; }
 .card-question__answer b { color: var(--sk-ink); }
 
@@ -211,32 +284,6 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-ticket__title small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-ticket__text { max-height: 40vh; overflow: auto; font-size: 13.5px; }
 .card-ticket__other { margin: 0; color: var(--sk-ink2); font-size: 13px; }
-
-/* CardJournal: by day, the newest first; a line per fact (its hour, its icon, who and what, the state the card was at), the Director's
-   lines tinted as a person's, a decision's note quoted. In a rail, the state goes under the line. */
-.card-journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
-.card-journal__day h3 { margin: 0; padding: 4px 0; color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
-.card-journal__day ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.card-line { display: grid; grid-template-columns: 42px 22px minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; padding: 7px 0; border-bottom: 1px solid var(--sk-line); }
-.card-line time { color: var(--sk-ink2); font: 500 12px/22px var(--sk-font-mono); }
-.card-line__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
-.card-line__icon > * { width: 13px; height: 13px; }
-.card-line[data-director] .card-line__icon { background: var(--sk-human-bg); color: var(--sk-human); }
-.card-line[data-green] .card-line__icon { background: color-mix(in oklab, var(--sk-ok) 22%, transparent); color: var(--sk-ok); }
-.card-line__what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.card-line__what p { margin: 0; line-height: 22px; overflow-wrap: anywhere; }
-.card-line__what small { color: var(--sk-ink2); font-size: 12px; }
-.card-line__card { color: var(--sk-ink2); font-size: 12px; text-decoration: none; }
-.card-line__card:hover { color: var(--sk-ink); text-decoration: underline; text-underline-offset: 3px; }
-.card-line__note { margin: 0; padding: 5px 10px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human-bg) 45%, transparent); color: var(--sk-ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
-.card-line__note::before { content: "« "; color: var(--sk-human); }
-.card-line__note::after { content: " »"; color: var(--sk-human); }
-.card-line__state { justify-self: end; margin-top: 2px; }
-@container (width < 420px) {
-  .card-line { grid-template-columns: 40px 22px minmax(0, 1fr); }
-  .card-line__state { grid-column: 3; justify-self: start; margin-top: 0; }
-}
-.card-journal__more { display: flex; justify-content: center; }
 
 /* CardRail: the sessions owned. */
 .card-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
@@ -279,7 +326,7 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .rail-bar { display: flex; gap: 2px; height: 8px; margin-bottom: 8px; }
 .rail-bar i, .rail-legend i { border-radius: var(--sk-round); background: var(--sk-role-none); }
 .rail-bar i { flex-basis: 0; }
-.rail-bar i[data-part="orchestrator"], .rail-legend i[data-part="orchestrator"] { background: var(--sk-accent); }
+.rail-bar i[data-part="handler"], .rail-legend i[data-part="handler"] { background: var(--sk-accent); }
 .rail-bar i[data-part="delegation"], .rail-legend i[data-part="delegation"] { background: var(--sk-info); }
 .rail-legend { display: flex; flex-direction: column; gap: 3px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
 .rail-legend li { display: flex; align-items: center; gap: 6px; }
@@ -393,6 +440,22 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 /* CardQuestionnaire: one question at a time, its progress, the steps, the recap before the send. */
 .card-questions__progress { margin: 0; color: var(--sk-ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .card-steps { display: flex; gap: 8px; }
+/* The looks CardQuestionSteps takes on request (`list`, `column`): the options as radios, the questions listed beside the card. Plain, both are invisible wrappers. */
+.card-stepper, .card-stepper__main { display: contents; }
+.card-opts { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.card-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; min-height: 44px; padding: 10px 11px; border: var(--sk-stroke, 1px) solid var(--sk-line2); border-radius: var(--sk-panel-radius, 6px); background: var(--sk-surface); cursor: pointer; line-height: 1.35; }
+.card-opt input { margin: 2px 0 0; accent-color: var(--sk-accent); }
+.card-opt[data-chosen] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 10%, var(--sk-surface)); }
+.card-opt:has(input:disabled) { cursor: default; }
+.card-opt__rec { color: var(--sk-accent); font: 650 10px/1.8 var(--sk-mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.card-stepcol { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.card-stepcol button { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-panel-radius, 6px); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-stepcol button:hover { border-color: var(--sk-line2); }
+.card-stepcol button[aria-current="step"] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 9%, transparent); font-weight: 650; }
+.card-stepcol__n { grid-row: 1 / 3; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--sk-line2); border-radius: 50%; font: 600 11px var(--sk-mono, ui-monospace, monospace); }
+.card-stepcol [data-done] .card-stepcol__n { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
+.card-stepcol__send .card-stepcol__n { border-style: dashed; }
+.card-stepcol__a { grid-column: 2; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
 .card-recap { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; }
 .card-recap li { padding-left: 4px; }
 .card-recap li span { display: block; color: var(--sk-ink2); font-size: 13px; }
@@ -482,3 +545,15 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 
 /* The header of a card keeps its metadata on one line: its actions (the state, the pause, the age) stand close. */
 .page:has(.card-dash) .page-head__actions { gap: 8px; }
+
+/* CardDecidePanel: a card's verdict in a panel: its pieces, the answers given, the decisions; the whole screen on a small one. */
+.card-decide { width: min(var(--sk-talk-width), 100vw); max-width: 100vw; }
+.card-decide__body { overflow-y: auto; }
+.card-decide__layout { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card-decide__piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card-decide__name { margin: 0; font: 600 12px var(--sk-font-mono); color: var(--sk-ink2); }
+.card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-decide__answers { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 768px) {
+  .card-decide { width: 100vw; }
+}
