@@ -40,7 +40,7 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
@@ -353,11 +353,11 @@ class Pass:
             return
         candidates = self._stalled(board, cycles)
         now = self._clock()  # read once: what is due and what is told are judged on the same instant
-        stalled = [(c, since, silent) for c, since, at, silent in candidates if at <= now]
+        stalled = [(c, since, silent, waits_for, waits_on) for c, since, at, silent, waits_for, waits_on in candidates if at <= now]
         with self._lock:
-            told = self._store.told("watch", (c.id for c, _, _ in stalled))
+            told = self._store.told("watch", (c.id for c, *_ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
-        kinds = {c.id: q for c, _, _ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
+        kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
         self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
 
     def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller) -> bool:

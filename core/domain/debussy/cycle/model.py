@@ -364,7 +364,6 @@ class Works:
     ended_at: str = ""
     active: int = 0
     sub_waiting: int = 0
-    jobs: int = 0
     turn: int = 0
     paused: str = ""
     waits: tuple[Wait, ...] = ()

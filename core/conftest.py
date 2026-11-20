@@ -312,7 +312,6 @@ class World:
             ),  # the queue is on the ledger: no process, no file
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
-            jobs=lambda owners: Counter(j.owner for j in self.queue.list(history=0) if j.owner in owners),
         )
         self.journal = Journal(
             ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock

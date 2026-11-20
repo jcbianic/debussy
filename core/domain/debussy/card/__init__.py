@@ -182,7 +182,6 @@ def wire(
         jobs=jobs,
         github=issues_by(gh),
         pulls=gh.pull,
-        jobs=jobs,
     )
 
 
