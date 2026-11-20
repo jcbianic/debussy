@@ -46,7 +46,7 @@ class NewCard(BaseModel):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
 
-    title: str = ""  # empty: the card is titled with the first line of its brief, provisionally (a title or a brief is required)
+    title: str = Field(min_length=1)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
@@ -252,14 +252,13 @@ class Commented(View):
 
 
 class ReviewComment(BaseModel):
-    """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
-    what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
+    """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
+    `old`: what was removed), and the comment."""
 
     path: str = Field(min_length=1)
     line: int = Field(ge=1)
     side: Literal["new", "old"] = "new"
     text: str = Field(min_length=1)
-    end_line: int | None = Field(default=None, ge=1)
 
 
 class Reviewed(View):
@@ -540,7 +539,6 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
-    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
     board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
@@ -579,12 +577,10 @@ class DiffRow(View):
 
 
 class DiffComment(View):
-    """A comment of a review on a line, or a range of lines, of a file's diff, as the card shows it: where (`end_line` is `line` for one
-    line), what, when and by whom. `anchor` is the text of its lines when it was made; `outdated`: they are no longer, whole and as they
-    were, in the diff read now (the branch moved), so it is shown at the file's end."""
+    """A comment of a review on a line of a file's diff, as the card shows it: where, what, when and by whom. `anchor` is the line's
+    text when it was made; `outdated`: that line is no longer in the diff read now (the branch moved), so it is shown at the file's end."""
 
     line: int
-    end_line: int
     side: Literal["new", "old"]
     text: str
     at: str
@@ -640,7 +636,6 @@ class PlacedCard(View):
     opening the card)."""
 
     card: CardView
-    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
@@ -665,12 +660,11 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
-WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
+WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
-    when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its orchestrator will be started by the
+    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
     next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
@@ -679,17 +673,13 @@ class WaitingCard(View):
     reason: WaitReason
     rank: int = 0
     since: str = ""
-    late: bool = False
 
 
 class WaitingCards(View):
-    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first),
-    then what the machine holds, those of its board's queue first, by rank, then the others, the oldest first. `paused`: the board is
-    paused, so the cards that wait for the Director are not listed, as `awaiting` leaves them out."""
+    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
 
     board: str
     cards: list[WaitingCard]
-    paused: bool = False
 
 
 class BoardStats(View):
