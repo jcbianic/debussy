@@ -59,6 +59,9 @@ export function cardDagLayout(nodes: readonly Shape[], orient: CardDagOrient, mi
   return { pos, w, h, W, Ht };
 }
 
+/** The scale at which a drawing `width` wide fits a zone `zone` wide: 1 when it already does (or the zone is not measured), never below `floor`, past which the sheet scrolls instead. Rounded down, so that it never overflows by a pixel. */
+export const cardDagFit = (zone: number, width: number, floor = 0.6) => (zone <= 0 || width <= zone ? 1 : Math.max(floor, Math.floor((zone / width) * 100) / 100));
+
 /** The links, one per need: a curve from the box needed to the box that needs it; dashed towards a dashed box, tinted once the need is done. */
 export function cardDagLinks(nodes: readonly Shape[], layout: CardDagLayout, orient: CardDagOrient): CardDagLink[] {
   const { pos, W, Ht } = layout;
@@ -111,11 +114,11 @@ export function cardDagSub(n: CardDagNode, nodes: readonly CardDagNode[], drafte
   if (n.progress === "taken") return `Prise en compte (v${n.taken})`;
   if (n.progress === "working") return "L'agent y travaille";
   if (n.progress === "sent" || n.state === "done") return sentWord(n);
-  const N = n.questions.length;
+  const N = n.questions.length, asked = `${N} question${N > 1 ? "s" : ""}`;
   const missing = cardDagMissing(n, nodes);
   if (n.state === "dashed") return missing.length ? `après : ${missing.join(", ")}` : "L'agent va la préciser";
-  if (n.state === "blocked") return `${N} questions${missing.length ? ` · après : ${missing.join(", ")}` : ""}`;
-  return drafted ? `${drafted}/${N} répondues · pas encore envoyée` : `${N} questions`;
+  if (n.state === "blocked") return `${asked}${missing.length ? ` · après : ${missing.join(", ")}` : ""}`;
+  return drafted ? `${drafted}/${N} répondues · pas encore envoyée` : asked;
 }
 
 /** The follow-up of a box's send, three steps (sent, the agent working on it, taken into account), each done, current or still to come; none for a box never sent. */

@@ -48,7 +48,7 @@ watch(() => props.commenting, (now, was) => { if (was && !now && !props.commentF
       <BaseNotice v-if="waits" icon="i-lucide-lock" data-test="card-dag-waits">{{ waits }}</BaseNotice>
       <CardQuestionSteps
         v-if="node.questions.length && node.state !== 'dashed'" :key="node.id" v-model:drafts="drafts" v-model:contexts="contexts" :questions="node.questions" :deposit="deposit" :shortcut="shortcut" :busy="busy"
-        :locked="node.state === 'blocked'" send-label="Envoyer la boîte" done-label="Boîte traitée" @send="(a, c) => emit('send', a, c)"
+        :locked="node.state === 'blocked'" list column compact send-label="Envoyer la boîte" done-label="Boîte traitée" @send="(a, c) => emit('send', a, c)"
       />
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-failure">{{ failure }}</BaseNotice>
     </div>

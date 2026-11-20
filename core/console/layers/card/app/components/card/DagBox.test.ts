@@ -117,3 +117,10 @@ test("a refusal is told and the draft stays", async () => {
   assert.match(find("[data-test=card-dag-failure]")!.textContent!, /réécrite/);
   assert.match(find("[data-test=card-dag-box-head]")!.textContent!, /Brouillon 1\/2/);
 });
+
+test("the questions of a box are a list of radios with « Conseillée », a column of them at the left, and a foot that says « Suivante · i/N › »", async () => {
+  const { find, findAll } = await mount(DagBox, base("donnees"));
+  assert.equal(findAll("[data-test=card-question-donnees1] input[type=radio]").length > 2, true);
+  assert.equal(find("[data-test=card-steps-col]")!.querySelectorAll("button").length, 4);   // three questions, then « Revoir et envoyer »
+  assert.match(find("[data-test=card-next]")!.textContent!, /^Suivante · 2\/3 ›$/);
+});
