@@ -40,6 +40,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 from pydantic import computed_field
 
@@ -103,7 +104,9 @@ class Keeper:
         self._folder, self._claude_dir = folder, claude_dir
 
     def about(self) -> About:
-        runs = self._runtime.about()
+        return self._about(self._runtime.about())
+
+    def _about(self, runs: Any) -> About:  # `runs`: a `RuntimeView`, which its module does not export
         return About(
             debussy=runs.debussy,
             checkout=runs.checkout,
@@ -118,9 +121,10 @@ class Keeper:
 
     def state(self) -> UpkeepState:
         st = self._upkeep.state()
+        runs = self._runtime.about()  # read once: the ledger's version and the rest are of the same moment
         waits = attention(
             instance=self.definition,
-            updatable=self.about().updatable,
+            updatable=self._about(runs).updatable,
             problem=st.problem,
             changed=st.changes,
             sessions=st.sessions,
@@ -131,8 +135,10 @@ class Keeper:
             queue_held=st.queue_held,
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),
+            ledger=runs.ledger,
+            reads=runs.reads,
         )
-        return st.model_copy(update={"attention": waits})
+        return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads})
 
     def icon(self) -> Path:
         i = self._need()
