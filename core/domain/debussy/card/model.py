@@ -392,6 +392,21 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
+def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
+    """What a card's handler is told of the card's work folders (ADR 0075, D4): one per repository of its board, its own, out of the
+    board's clone, empty at its birth, with the clone it is made from. Data only: what to do with them is the handler's file."""
+    if not places:
+        return ""
+    lines = [
+        "## Ses dossiers de travail",
+        f"Un par dépôt, à la carte {c.id} seule, hors du clone du board, vides à sa naissance ; sa branche `card-{c.id}` est dans le clone.",
+    ]
+    for r, work in places:
+        clone = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        lines.append(f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository} ; dossier de travail : {work} ; clone : {clone}")
+    return "\n".join(lines)
+
+
 def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
