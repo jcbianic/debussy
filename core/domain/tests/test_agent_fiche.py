@@ -28,6 +28,13 @@ def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_a
     assert "debussy agent show --id lead" in page
 
 
+def test_the_fiche_says_the_department_alone_else_no_attachment(world):
+    assert "rattachement : aucun" in agent_fiche(played(world)) and "rend compte" not in agent_fiche(played(world))
+    (world.folder.parent / "agents" / "lead.toml").write_text('department = "Tech"\n' + FILE)
+    page = agent_fiche(world.assignments.agent("lead"))
+    assert "- service Tech" in page and "rattachement" not in page
+
+
 def test_the_fiche_is_bounded_and_says_how_many_more_there_are(world):
     page = agent_fiche(played(world, SHOWN + 3))
     assert f"lead-{SHOWN + 3}" in page and "lead-1 " not in page

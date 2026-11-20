@@ -35,7 +35,7 @@ STEWARD_TALK = "steward"  # the head of the names of a board steward's conversat
 HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
 FORMER_ORCHESTRATOR = (
-    "orchestrator"  # the former word of the handler's post, read for a version (ADR 0069): a card type's key, a priority's function
+    "orchestrator"  # the former word of the handler's post, read for a version (ADR 0073): a card type's key, a priority's function
 )
 BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
     "board-steward",
@@ -43,8 +43,8 @@ BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
     "task-steward",
     "handler",
 )
-STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0070), and of a stage steward's delay
-FORMER_MASTER, FORMER_MASTER_AFTER = "master", "master_after"  # their former keys, read for a version and said (ADR 0070)
+STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0074), and of a stage steward's delay
+FORMER_MASTER, FORMER_MASTER_AFTER = "master", "master_after"  # their former keys, read for a version and said (ADR 0074)
 FUNCTIONS = {
     BOARD_STEWARD: "Board Steward",
     STAGE_STEWARD: "Stage Steward",
@@ -57,11 +57,13 @@ CORE_KINDS = (
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -71,6 +73,7 @@ CORE_KINDS = (
     "closing",
     "comment",
     "progress",
+    "measured",
 )  # the kinds the Card brick writes itself
 
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most

@@ -14,7 +14,7 @@ def line(world):
     folder = world.folder.parent / "agents"
     folder.mkdir()
     (folder / "ravel.toml").write_text("")
-    (folder / "satie.toml").write_text('reports_to = "ravel"\n')
+    (folder / "satie.toml").write_text("")
     world.assignments.report()  # the first pass reads from now on
     return world
 

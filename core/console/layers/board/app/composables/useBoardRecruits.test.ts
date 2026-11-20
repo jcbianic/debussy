@@ -6,7 +6,7 @@ import { useBoardRecruits } from "./useBoardRecruits.ts";
 
 startEach(import.meta.url);
 
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], on_duty: false, conversation: true, has_face: false, assignments: 0 });
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], on_duty: false, has_face: false, assignments: 0 });
 const talk = (name: string, id: string) => ({ name, archived: false, current: { id, name, status: "done" } });
 const agent = (conversations: ReturnType<typeof talk>[]) => ({ agent: { id: "satie", name: "Satie" }, conversations, conversation: conversations[0] ?? null });
 const session = (id: string) => ({ session: { id, name: "talk", status: "done" }, runs: [], messages: [], steps: [] });
