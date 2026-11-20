@@ -37,10 +37,10 @@ from collections.abc import Callable
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue.fake import FakeExecutor
-from debussy.queue.model import Pressure, Terms, duration, inside_a_job
+from debussy.queue.model import Pressure, Terms, duration, inside_a_job, size
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
-from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.queue.views import JobView, OutputView, QueueCeilings, SetQueueCeilings, Swept
 
 
@@ -63,6 +63,7 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "SCHEMA_V5",
+    "SCHEMA_V6",
     "FakeExecutor",
     "JobView",
     "OutputView",
@@ -74,5 +75,6 @@ __all__ = [
     "Terms",
     "duration",
     "inside_a_job",
+    "size",
     "wire",
 ]
