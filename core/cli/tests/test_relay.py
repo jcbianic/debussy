@@ -1,14 +1,18 @@
 """An instance's commands go to the Debussy it runs on this machine (`debussy_cli.relay`), whichever `debussy` they were started
 with: a dev instance's checkout, or, from an installed Debussy, the version the instance pins."""
 
+import sqlite3
 import sys
 
 import pytest
+import typer
 
 from debussy.build import build
+from debussy.kernel.errors import Kind
 from debussy.kernel.instance import FILE
 from debussy.kernel.settings import Settings
 from debussy_cli import app, relay, wiring
+from debussy_cli.common import EXIT
 
 
 @pytest.fixture
@@ -113,3 +117,34 @@ def test_the_pinned_debussy_runs_the_command_itself_and_a_checkout_runs_its_own_
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env, "UV_PROJECT_ENVIRONMENT": str(elsewhere)}))
     site.handover("start", installed=True, prefix=elsewhere)  # the environment uv was told to use
     assert site.ran == []
+
+
+def test_a_session_whose_cli_is_not_the_ledger_s_debussy_is_refused_before_anything_runs_and_the_director_is_not(
+    site, tmp_path, capsys, monkeypatch
+):
+    build(site.s).runtime.serve()
+    with sqlite3.connect(site.s.ledger) as db:
+        db.execute("UPDATE debussy_engine SET root = ?", (str(tmp_path / "engine"),))
+    branch, session = tmp_path / "branch", Settings.from_env({**site.s.env, "DEBUSSY_SESSION_ID": "s-1"})
+
+    def go(code):
+        relay.handover(["session", "list"], where=lambda: branch, code=code, run=lambda *a: site.ran.append(a))
+
+    monkeypatch.setattr(wiring, "settings", lambda: session)
+    with pytest.raises(typer.Exit) as e:
+        go(branch / "core" / "x.py")  # another root
+    assert e.value.exit_code == EXIT[Kind.REFUSED] == 3 and "NOT_ITS_DEBUSSY" in capsys.readouterr().err and site.ran == []
+    go(tmp_path / "engine" / "x.py")  # the engine's own code
+    monkeypatch.setattr(wiring, "settings", lambda: site.s)
+    go(branch / "core" / "x.py")  # the Director: no session declared
+    assert site.ran == []
+
+
+def test_a_session_s_command_handed_to_the_instance_s_debussy_is_not_refused_here(site, tmp_path, monkeypatch):
+    build(site.s).runtime.serve()
+    with sqlite3.connect(site.s.ledger) as db:
+        db.execute("UPDATE debussy_engine SET root = ?", (str(tmp_path / "engine"),))
+    (site.s.instance.folder / "pyproject.toml").write_text("")
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env, "DEBUSSY_SESSION_ID": "s-1"}))
+    site.handover("session", "list", installed=True)  # an installed `debussy` on the PATH: it lands where it is checked
+    assert len(site.ran) == 1
