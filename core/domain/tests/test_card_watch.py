@@ -1,11 +1,11 @@
-"""A board's watch (ADR 0046, D3, D4): the pass tells the task masters, once per stop, of each card stalled; each keeps `pool` cards
+"""A board's watch (ADR 0046, D3, D4): the pass tells the task stewards, once per stop, of each card stalled; each keeps `pool` cards
 at most, a new one is born when all are full, a card finished or archived frees its place. A message, never a barrier; one the pause
 refused is told by a later pass. Through the interface, on an in-memory ledger."""
 
 import pytest
 
 from conftest import World
-from debussy.card import Decide, NewCard, Write
+from debussy.card import NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -14,10 +14,10 @@ name = "Veille"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [watch]
-master = "gardien"
+steward = "gardien"
 stalled = "1m"
 pool = 5
 
@@ -30,9 +30,9 @@ end = "success"
 """
 
 ASKING = WATCHED.replace("pool = 5\n", "pool = 5\n\n[activity]\nlate = 60\n").replace(
-    'id = "idea"\norchestrator = "card-orchestrator"\n',
+    'id = "idea"\nhandler = "card-handler"\n',
     """id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.journal]]
 id = "question"
@@ -45,12 +45,12 @@ answers = "question"
 """,
 )
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
 def watched(tmp_path):
-    w = World(cap=40, folder=tmp_path / "boards")  # room for the orchestrators and the task masters
+    w = World(cap=40, folder=tmp_path / "boards")  # room for the handlers and the task stewards
     w.define("veille", WATCHED)
     return w
 
@@ -60,10 +60,10 @@ def new(w, title="Une carte"):
 
 
 def stall(w, n=1):
-    """`n` new cards, whose orchestrators rest, a minute ago: stalled."""
+    """`n` new cards, whose handlers rest, a minute ago: stalled."""
     cards = [new(w, f"Carte {i}") for i in range(n)]
     for c in cards:
-        w.agent.finish(w.sessions.get(w.cards.get(c).orchestrator.name).runs[-1].id)
+        w.agent.finish(w.sessions.get(w.cards.get(c).handler.name).runs[-1].id)
     w.sessions.sweep()
     tick(w, 1)
     return cards
@@ -74,8 +74,8 @@ def tick(w, minutes):
         w.clock()
 
 
-def masters(w):
-    """Each task master born, by name, with the cards it was told, in order."""
+def stewards(w):
+    """Each task steward born, by name, with the cards it was told, in order."""
     found = {}
     for a in w.assignments.list(owner="board:veille").assignments:
         if a.role == "gardien" and a.current is not None:  # one the pause refused has no session yet
@@ -85,10 +85,10 @@ def masters(w):
     return found
 
 
-def test_seven_stalled_cards_with_a_pool_of_five_are_kept_by_two_task_masters(watched):
+def test_seven_stalled_cards_with_a_pool_of_five_are_kept_by_two_task_stewards(watched):
     cards = stall(watched, 7)
     watched.cards.sweep()
-    kept = masters(watched)
+    kept = stewards(watched)
     assert {name: len(told) for name, told in kept.items()} == {"task-veille-1": 5, "task-veille-2": 2}
     assert sorted(c for told in kept.values() for c in told) == sorted(int(c) for c in cards)
     (first, *_) = watched.assignments.list(owner="board:veille").assignments
@@ -104,20 +104,20 @@ def test_the_message_names_the_card_since_when_and_where_to_read_it_not_what_to_
     assert f"La carte {c} « Carte 0 » est arrêtée depuis {since} (il y a 1 min), sans explication" in said
     assert (
         f"debussy card show --id {c}" in said and "relaunch" not in said and "dire pourquoi" not in said
-    )  # the task master's template says
+    )  # the task steward's template says
     assert "Tu gardes au plus" in watched.agent.launches[-1][0].prompt  # its opening: the data of its post
 
 
 def test_the_pass_replayed_tells_nothing_twice(watched):
     stall(watched, 3)
     watched.cards.sweep()
-    before = masters(watched)
+    before = stewards(watched)
     watched.cards.sweep()
     watched.cards.sweep()
-    assert masters(watched) == before
+    assert stewards(watched) == before
 
 
-def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_master(watched):
+def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_steward(watched):
     (c,) = stall(watched)
     watched.cards.sweep()
     watched.cards.relaunch(c)
@@ -125,7 +125,22 @@ def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_mast
     watched.sessions.sweep()
     tick(watched, 1)
     watched.cards.sweep()
-    assert masters(watched) == {"task-veille-1": [int(c), int(c)]}
+    assert stewards(watched) == {"task-veille-1": [int(c), int(c)]}
+
+
+def test_a_card_waiting_for_a_job_is_not_told_while_the_job_lasts_but_once_it_ended_without_a_word(watched):
+    c = new(watched)
+    watched.executor.stay = True
+    job = watched.queue.submit(["debussy", "test"], "/w", Caller("session", "id-0001"))
+    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id)
+    watched.sessions.sweep()
+    tick(watched, 7)  # a job of seven minutes, a threshold of one
+    watched.cards.sweep()
+    assert stewards(watched) == {}
+    watched.executor.finish(job.id, 0)
+    watched.queue.sweep()
+    watched.cards.sweep()
+    assert stewards(watched) == {"task-veille-1": [int(c)]}  # its stop dates from its handler's rest: nothing explains it now
 
 
 def test_a_card_waiting_for_a_job_is_not_told_while_the_job_lasts_but_once_it_ended_without_a_word(watched):
@@ -145,20 +160,20 @@ def test_a_card_waiting_for_a_job_is_not_told_while_the_job_lasts_but_once_it_en
 
 def test_a_card_that_said_why_is_not_told(watched):
     (c,) = stall(watched)
-    watched.cards.progress(c, "J'attends la CI.", ORCHESTRATOR)
+    watched.cards.progress(c, "J'attends la CI.", HANDLER)
     watched.cards.sweep()
-    assert masters(watched) == {}
+    assert stewards(watched) == {}
 
 
-def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_task_master(watched):
+def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_task_steward(watched):
     cards = stall(watched, 5)
     watched.cards.sweep()
     watched.cards.set_state(cards[0], "done")  # its place is free
     watched.cards.sweep()
     (late,) = stall(watched)
     watched.cards.sweep()
-    kept = masters(watched)
-    assert list(kept) == ["task-veille-1"] and kept["task-veille-1"][-1] == int(late)  # no second task master
+    kept = stewards(watched)
+    assert list(kept) == ["task-veille-1"] and kept["task-veille-1"][-1] == int(late)  # no second task steward
 
 
 def test_a_card_archived_frees_its_place_too(watched):
@@ -168,24 +183,24 @@ def test_a_card_archived_frees_its_place_too(watched):
     watched.cards.sweep()
     (late,) = stall(watched)
     watched.cards.sweep()
-    assert list(masters(watched)) == ["task-veille-1"]
-    assert masters(watched)["task-veille-1"][-1] == int(late)
+    assert list(stewards(watched)) == ["task-veille-1"]
+    assert stewards(watched)["task-veille-1"][-1] == int(late)
 
 
 def test_a_message_the_pause_refused_is_told_by_a_later_pass(watched):
     (c,) = stall(watched)
     watched.paused = True
     watched.cards.sweep()
-    assert masters(watched) == {}
+    assert stewards(watched) == {}
     watched.paused = False
     watched.cards.sweep()
-    assert masters(watched) == {"task-veille-1": [int(c)]}
+    assert stewards(watched) == {"task-veille-1": [int(c)]}
 
 
 def test_a_board_without_a_watch_tells_no_one(watched):
-    watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\npool = 5\n', ""))
+    watched.define("libre", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\npool = 5\n', ""))
     c = watched.cards.create(NewCard(title="Libre", board="libre")).id
-    watched.agent.finish(watched.sessions.get(watched.cards.get(str(c)).orchestrator.name).runs[-1].id)
+    watched.agent.finish(watched.sessions.get(watched.cards.get(str(c)).handler.name).runs[-1].id)
     watched.sessions.sweep()
     tick(watched, 60)
     watched.cards.sweep()
@@ -198,11 +213,34 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
     w.define("veille", WATCHED.replace("pool = 5", "pool = 1") + '\n[[types]]\nid = "plain"\n')
     (first,) = stall(w)
     w.cards.sweep()
-    for i in range(500):  # newer cards, which give no orchestrator: the first is now out of the page's 500
+    for i in range(500):  # newer cards, which give no handler: the first is now out of the page's 500
         w.cards.create(NewCard(title=f"Pleine {i}", board="veille", type="plain"))
     (second,) = stall(w)
     w.cards.sweep()
-    assert masters(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}
+    assert stewards(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}
+
+
+def kept_on_board(w, card):
+    """The `kept_by` of the card's activity, as the board's page reads it."""
+    placed = [p for col in w.cards.on_board("veille").columns for at in col.states for p in at.cards]
+    return next(p.activity.kept_by for p in placed if str(p.card.id) == card)
+
+
+def test_a_stalled_card_says_who_keeps_it_once_told(watched):
+    (c,) = stall(watched)
+    assert watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""  # stalled, not told yet
+    watched.cards.sweep()
+    assert watched.cards.get(c).activity.kept_by == "task-veille-1"
+    assert kept_on_board(watched, c) == "task-veille-1"  # the same field, whoever reads the view
+
+
+def test_a_card_that_goes_on_loses_its_keeper_though_the_watch_still_keeps_it(watched):
+    (c,) = stall(watched)
+    watched.cards.sweep()
+    watched.cards.progress(c, "Je reprends.", HANDLER)
+    assert not watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""
 
 
 @pytest.fixture
@@ -222,10 +260,10 @@ def stop_again(w, c, relaunch=True):
 
 
 def questions(w, c):
-    return [x for x in w.cards.journal(card=c).lines if x.kind == "question"]
+    return [x for x in w.journal.of(f"card:{c}") if x.kind == "question"]
 
 
-def test_the_first_try_tells_the_task_master_and_the_second_asks_the_director_too(asking):
+def test_the_first_try_tells_the_task_steward_and_the_second_asks_the_director_too(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     assert "Essai 1/2" in asking.sessions.get(asking.assignments.list(owner="board:veille").assignments[0].current.id).messages[-1].body
@@ -233,9 +271,9 @@ def test_the_first_try_tells_the_task_master_and_the_second_asks_the_director_to
     stop_again(asking, c)
     asking.cards.sweep()
     (q,) = questions(asking, c)
-    assert q.actor == "engine:sweep"
+    assert (q.actor.kind, q.actor.ref) == ("engine", "sweep")
     assert asking.cards.get(c).activity.word == "asks"
-    assert masters(asking) == {"task-veille-1": [int(c), int(c)]}
+    assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
     assert not asking.cards.get(c).activity.late
     asking.at = "2026-11-08T12:00:00Z"  # the clock counts seconds from 10:00: an hour and more after the question
     assert asking.cards.get(c).activity.late
@@ -260,7 +298,7 @@ def test_after_the_directors_answer_the_card_stops_again_and_the_question_is_ask
     stop_again(asking, c, relaunch=False)
     asking.cards.sweep()
     assert len(questions(asking, c)) == 2
-    assert masters(asking) == {"task-veille-1": [int(c), int(c)]}
+    assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
 
 
 def test_a_card_that_enters_a_new_state_starts_its_tries_again(asking):
@@ -288,22 +326,22 @@ def test_an_old_key_of_the_same_stop_tells_nothing_and_one_of_another_counts_for
     since = asking.cards.get(c).activity.since
     asking.cards._store.set_told(int(c), "watch", (since,))
     asking.cards.sweep()
-    assert masters(asking) == {}
+    assert stewards(asking) == {}
     asking.cards._store.set_told(int(c), "watch", ("2000-01-01T00:00:00Z",))
     asking.cards.sweep()
-    assert masters(asking) == {"task-veille-1": [int(c)]}
+    assert stewards(asking) == {"task-veille-1": [int(c)]}
     assert questions(asking, c) == []
 
 
 def watch_lines(w, c):
-    return [x for x in w.cards.journal(card=c).lines if x.kind == "watch"]
+    return [x for x in w.journal.lines(owners=[f"card:{c}"], limit=50)[0] if x.kind == "watch"]
 
 
 def test_every_signal_writes_a_watch_line_that_keeps_the_card_stalled(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     (line,) = watch_lines(asking, c)
-    assert line.actor == "engine:sweep"
+    assert (line.actor.kind, line.actor.ref) == ("engine", "sweep")
     assert "task-veille-1" in line.text and "essai 1/2" in line.text and "arrêtée depuis" in line.text
     assert asking.cards.get(c).activity.stalled  # the line is the core's, not an explanation
     stop_again(asking, c)
@@ -355,80 +393,5 @@ def test_a_card_finished_leaves_the_watch(asking):
 
 def test_a_board_without_a_watch_has_none_to_show(tmp_path):
     w = World(folder=tmp_path / "boards")
-    w.define("veille", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\npool = 5\n', ""))
+    w.define("veille", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\npool = 5\n', ""))
     assert w.cards.watch("veille").keepers == []
-
-
-SHIPPING = """
-[board]
-name = "Veille"
-
-[[types]]
-id = "work"
-orchestrator = "card-orchestrator"
-
-[[types.artifacts]]
-id = "demo"
-label = "La démo"
-
-[[types.artifacts]]
-id = "pr"
-label = "La PR"
-
-[[types.decisions]]
-id = "validation"
-label = "Validation"
-on = ["demo"]
-options = [{ id = "ok", label = "Validé", green = true }]
-
-[watch]
-master = "gardien"
-stalled = "1m"
-pool = 5
-
-[[states]]
-id = "validation"
-
-[[states]]
-id = "landing"
-from = ["validation"]
-when = [{ decision = "validation" }, { artifact = "pr" }]
-
-[[states]]
-id = "delivered"
-end = "success"
-"""
-
-
-def told(w):
-    a = w.assignments.get("task-veille-1").assignment
-    return w.sessions.get(a.current.id).messages[-1].body
-
-
-def test_the_message_names_who_a_card_waits_for_and_what_it_owes(tmp_path):
-    w = World(cap=40, folder=tmp_path / "boards")
-    w.define("veille", SHIPPING)
-    c = str(w.cards.create(NewCard(title="Livrer", board="veille", type="work")).id)
-    demo = tmp_path / "demo.md"
-    demo.write_text("la démo")
-    w.cards.deposit(c, "demo", demo, ORCHESTRATOR)
-    w.agent.finish(w.sessions.get("card-1").runs[-1].id)
-    w.sessions.sweep()
-    w.cards.decide(c, Decide(decision="validation", option="ok"))  # it wakes the orchestrator: which rests again
-    w.agent.finish(w.sessions.get("card-1").runs[-1].id)
-    w.sessions.sweep()
-    tick(w, 1)
-    assert w.cards.get(c).activity.word == "idle"
-    w.cards.sweep()
-    assert "Elle attend : orchestrator : déposer « La PR »." in told(w)
-
-
-def test_the_message_says_nothing_is_identified_for_a_failed_card_that_owes_nothing(watched):
-    (c,) = stall(watched)
-    watched.cards.relaunch(c)
-    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id, rc=1, error=True)
-    watched.sessions.sweep()
-    tick(watched, 1)
-    assert watched.cards.get(c).activity.word == "failed"
-    watched.cards.sweep()
-    assert "Elle attend : rien d'identifié." in told(watched)

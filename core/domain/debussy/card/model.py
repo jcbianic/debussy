@@ -4,7 +4,7 @@ A **card** carries a piece of work that will be delivered: what is asked (`title
 at creation), its current **state** (one word the core keeps without understanding it), and its **journal** (the ordered, append-only
 list of what happened to it, the only truth, kept by the module Journal for its owner `card:<id>`: Card writes its lines, of its
 kinds, and reads them back, ADR 0062). The sessions that work on it are those whose owner it is (`card:<id>`); nothing about
-them is stored on the card; its board may give it one, its **orchestrator** (`card-<id>`), started with it, which makes it move
+them is stored on the card; its board may give it one, its **handler** (`card-<id>`), started with it, which makes it move
 forward. Its **artifacts** (files deposited on it) and the **decisions** taken on it are lines of its journal, with their data; the
 board says which types and which decisions exist, and what they open. A card is never destroyed: **archiving** takes it out of the
 default lists and off its board, keeps it and its journal (whose line says who archived it and why), and freezes its state;
@@ -12,7 +12,7 @@ default lists and off its board, keeps it and its journal (whose line says who a
 works on it says where it is. Its **activity** is what it is doing now, one word computed and never kept (ADR 0023). A card may be
 **armed** from an issue of one of its board's issue groups: the issue's title and text become its own, and it keeps the issue it comes
 from (`owner/name#12`), fixed. An **intervention** of the Director is a line of its journal he wrote on its work (`interventions`):
-what the agents of its orchestrator's post are compared on, with its outcome (ADR 0042, D9).
+what the agents of its handler's post are compared on, with its outcome (ADR 0042, D9).
 
 The core gives a state no meaning: which states exist, which one comes first and what it takes to enter one are the board's, declared
 by the instance (the Board brick, which the service asks). On no board, any word is a state. The form of a state and of a board's
@@ -21,11 +21,13 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import count
 from typing import Literal, Protocol, get_args
 
-from debussy.board import Orchestration
+from debussy.board import Posting
+from debussy.cycle import PostView
 from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -38,11 +40,13 @@ type EntryKind = Literal[
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -52,6 +56,7 @@ type EntryKind = Literal[
     "closing",
     "comment",
     "progress",
+    "measured",
     "watch",
 ]
 
@@ -89,6 +94,7 @@ class CardEntry:
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
 
 @dataclass(frozen=True)
@@ -134,7 +140,7 @@ def own_card(home: int, card: int) -> None:
         raise refused(
             "NOT_YOURS",
             f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
-            "(le Directeur, ou le master du board, peut le faire)",
+            "(le Directeur, ou le steward du board, peut le faire)",
         )
 
 
@@ -169,8 +175,8 @@ def branch(card: int) -> str:
     return f"card-{card}"
 
 
-def orchestrator(card: int) -> str:
-    """The name of a card's orchestrator."""
+def handler(card: int) -> str:
+    """The name of a card's handler."""
     return f"card-{card}"
 
 
@@ -185,7 +191,7 @@ def checked_progress(text: str) -> str:
 
 
 def resumed(c: CardEntry, held: Sequence[str]) -> str:
-    """What a card's orchestrator is told when the card resumes: the messages that came while it was put aside (ADR 0059), in the order
+    """What a card's handler is told when the card resumes: the messages that came while it was put aside (ADR 0059), in the order
     they came, in one message. Empty when none came."""
     if not held:
         return ""
@@ -198,9 +204,23 @@ def due_at(last: str, every: int) -> str:
 
 
 @dataclass(frozen=True)
+class Job:
+    """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
+    for it; `running`, whether it goes (else it waits its place, `place`, 1 the next to start); `since`, when it was asked if it waits,
+    when it started if it runs. Card attaches it to the card its session belongs to."""
+
+    id: int
+    owner: str
+    command: str
+    running: bool
+    since: str
+    place: int = 0
+
+
+@dataclass(frozen=True)
 class Turns:
-    """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose orchestrator
-    works (`active`: a run, a gate, a sub-session or a message to read; a card whose orchestrator rests holds no place, even awaiting the Director) and those that need theirs
+    """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose handler
+    works (`active`: a run, a gate, a sub-session or a message to read; a card whose handler rests holds no place, even awaiting the Director) and those that need theirs
     started (`waiting`), both by card number, oldest first. A card waits its turn, in the order of their numbers: `starts` are the
     waiting ones a free place is left for, `queue` the others, whose place is their `rank`. A board `paused` (ADR 0048) leaves no
     place: the cards at work finish, those that wait queue, and its capacity, whatever it is, is untouched."""
@@ -265,13 +285,80 @@ def lined(capacity: int, entered: Iterable[tuple[int, str]], paused_since: str =
     return StateLine(capacity, tuple(before[:room]), tuple(before[room:] + held), bool(paused_since))
 
 
+def relieving(c: CardEntry) -> str:
+    """What a card's new handler is told first when the Director relieves the former one: whose place it takes (data, no order),
+    then what a relaunched handler is told."""
+    return f"Tu prends la relève du handler précédent de la carte {c.id}. {relaunched(c)}"
+
+
 def relaunched(c: CardEntry) -> str:
-    """What a card's orchestrator is told when the card is relaunched: say where it is, then go on."""
+    """What a card's handler is told when the card is relaunched: say where it is, then go on."""
     n = c.id
     return (
         f"Où en est ta carte {n} « {c.title} » ? Relis-la (`debussy card show --id {n}`), dis où elle en est en une ligne "
         f'(`debussy card progress --id {n} "…"`), puis reprends où tu en étais.'
     )
+
+
+class Played(Protocol):
+    """A session as `steward_status` reads it."""
+
+    @property
+    def status(self) -> str: ...
+
+    @property
+    def tree_active(self) -> int: ...
+
+
+class Seat(Protocol):
+    """An assignment of a steward (`Assignments.owned`), as `steward_status` reads it."""
+
+    @property
+    def current(self) -> Played | None: ...
+
+
+class Declared(Protocol):
+    """A steward a board declares, read without drawing (`Posts.stewards`), as Card reads it: Board's own type is not exported."""
+
+    state: str
+    post: PostView
+    brief: str
+    after: int
+    archiving: bool
+    stalled: int
+    pool: int
+
+
+def steward_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
+    `task-<board>-<n>` for the n-th task steward. Nothing else composes one."""
+    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def steward_of(board: str, name: str) -> str | None:
+    """The post whose assignment is called `name` on `board`, the inverse of `steward_name`: `watch` or `stage:<state>`; None for the Board
+    Steward's or a recruit's. Nothing else cuts a name."""
+    if (n := name.removeprefix(f"task-{board}-")) != name and n.isdigit():
+        return "watch"
+    state = name.removeprefix(f"stage-{board}-")
+    return f"stage:{state}" if state and state != name else None
+
+
+def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
+    """Whether the stop that began at `since` was told to a task steward: the key of what the card was last told (`card_told`, `watch`)
+    ends with this stop's stamp (a try's key is its state, its count, then the stamp)."""
+    return key is not None and key[-1:] == (since,)
+
+
+def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
+    """Where a steward is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
+    or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
+    if not agents:
+        return "unborn"
+    if any(a.current and (a.current.status in ("held", "starting", "running") or a.current.tree_active) for a in agents):
+        return "running"
+    last = agents[0].current
+    return "failed" if last and last.status in ("failed", "lost") else "idle"
 
 
 class Cloned(Protocol):
@@ -286,7 +373,7 @@ class Cloned(Protocol):
 
 
 def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
-    """What an orchestrator is told of the repositories of its card's board, when it has several (ADR 0056): where each one's clone is,
+    """What a handler is told of the repositories of its card's board, when it has several (ADR 0056): where each one's clone is,
     and the branch Debussy reads the card's diff on in each, `card-<n>`. How to make it is the agent's (ADR 0063). Empty for one
     repository: its brief is what it always was."""
     if len(repositories) < 2:
@@ -305,9 +392,11 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
-def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
-    """What a card's orchestrator is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `orchestration`),
-    the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
+def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None) -> str:
+    """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
+    the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
+    when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
+    with it is its agent's instructions, never here (ADR 0017, A12)."""
     n = c.id
     return "\n".join(
         [
@@ -317,14 +406,28 @@ def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
             f"## Ta carte : {n} « {c.title} »",
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
             *_armed(c),
+            *_mothered(mother),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
         ]
     )
 
 
+def _mothered(m: CardEntry | None) -> list[str]:
+    """The parent card of a sub-card, for its handler: what she is and where to read her (what to do with it is the agent's)."""
+    if m is None:
+        return []
+    return [
+        "",
+        f"## Ta carte mère : {m.id} « {m.title} »",
+        "Ta carte est une sous-carte, née du découpage de cette carte mère.",
+        m.brief or "(pas de brief : le titre dit ce qui est demandé)",
+        f"Relis-la : `debussy card show --id {m.id}`.",
+    ]
+
+
 def _armed(c: CardEntry) -> list[str]:
-    """The issue a card was armed from, for its orchestrator: where it is (how to read it is the agent's, ADR 0063)."""
+    """The issue a card was armed from, for its handler: where it is (how to read it is the agent's, ADR 0063)."""
     if not c.issue:
         return []
     return ["", f"Elle est armée depuis l'issue {c.issue} : {issue_url(c.issue)}."]
@@ -337,14 +440,14 @@ def interventions(journal: Sequence[Entry]) -> int:
     return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
 
 
-type Part = Literal["orchestrator", "delegation", "direct"]
+type Part = Literal["handler", "delegation", "direct"]
 PARTS: tuple[Part, ...] = get_args(Part.__value__)
 
 
 @dataclass(frozen=True)
 class Spend:
     """What one assignment working for a card cost, its sessions and their sub-sessions together. `depth`: 0 for an assignment the card
-    owns, 1 for one its orchestrator delegated to, 2 for one that one delegated to…; None for a session given to the card by hand
+    owns, 1 for one its handler delegated to, 2 for one that one delegated to…; None for a session given to the card by hand
     (outside an agent), which has no agent."""
 
     depth: int | None
@@ -363,13 +466,13 @@ class Intervener:
 
 
 def part_of(depth: int | None) -> Part:
-    """The part a spend plays on a card: its orchestrator (the assignments it owns), a delegation (those below them, at any depth: the
-    masters of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
-    return "direct" if depth is None else "orchestrator" if depth == 0 else "delegation"
+    """The part a spend plays on a card: its handler (the assignments it owns), a delegation (those below them, at any depth: the
+    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
+    return "direct" if depth is None else "handler" if depth == 0 else "delegation"
 
 
 def interveners(spends: Iterable[Spend]) -> list[Intervener]:
-    """The spends by part then by agent (a delegation to each agent delegated to has a line of its own), the orchestrator's first, then
+    """The spends by part then by agent (a delegation to each agent delegated to has a line of its own), the handler's first, then
     the delegations', then the hand's; the dearest first within a part. Their costs add up to the spends'."""
     by: dict[tuple[Part, str], list[float]] = {}
     for s in spends:
@@ -408,22 +511,22 @@ def workers(served: Iterable[Served]) -> list[Worker]:
 
 
 @dataclass(frozen=True)
-class Master:
-    """A board's agent a card is told to (a stage master, the archivist, a task master): its name, its title, and the post's `o`."""
+class Steward:
+    """A board's agent a card is told to (a stage steward, the archivist, a task steward): its name, its title, and the post's `o`."""
 
     board: str
     name: str
     title: str
-    o: Orchestration
+    o: Posting
 
 
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake` or `watch`. `keeper`: the task
-    master that keeps the card, for a `watch`."""
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch` or `children` (the stamp
+    at which its last sub-card ended). `keeper`: the task steward that keeps the card, for a `watch`."""
 
-    kind: Literal["line", "stage", "wake", "watch"]
+    kind: Literal["line", "stage", "wake", "watch", "children"]
     key: tuple[str, ...] | None
     keeper: str = ""
 
@@ -433,17 +536,17 @@ Wake = Callable[[str, Caller], bool]  # text, caller -> told: whom a card enteri
 
 @dataclass(frozen=True)
 class Summons:
-    """What the pass tells about a card, once per entry: `text`, to its orchestrator, to `master` or by `wake`, and the `proof` kept
+    """What the pass tells about a card, once per entry: `text`, to its handler, to `steward` or by `wake`, and the `proof` kept
     when it was told. `archiving`: it counts on the archivist's budget of the pass."""
 
     card: CardEntry
     text: str
     proof: Proof
-    master: Master | None = None
+    steward: Steward | None = None
     archiving: bool = False
     wake: Wake | None = None
     ask: tuple[str, str] | None = None  # (kind, text): the line the core writes to the Director's journal with the proof, as `engine`
-    tell: bool = True  # False: nobody is told (a task master past its tries), only `ask` is written
+    tell: bool = True  # False: nobody is told (a task steward past its tries), only `ask` is written
     line: str = ""  # the core's own `watch` line, written with the proof once told: who was told, and which try
 
 
@@ -481,13 +584,13 @@ def staged(
     board: str,
     live: Sequence[CardEntry],
     told: Mapping[int, tuple[str, ...]],
-    stage: Callable[[str], Orchestration | None],
+    stage: Callable[[str], Posting | None],
     now: str,
     outcome: Callable[[str], str],
     entered: Callable[[int], Sequence[str]],
 ) -> list[Summons]:
-    """What each card that entered a state naming a stage master is told, in the order they entered, once per entry: to the master
-    (when its state says `master_after`, once the card has stayed that long); a final state that names the archivist tells it the
+    """What each card that entered a state naming a stage steward is told, in the order they entered, once per entry: to the steward
+    (when its state says `steward_after`, once the card has stayed that long); a final state that names the archivist tells it the
     card's data. `entered`: the states a card went through, the last one this."""
     out: list[Summons] = []
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
@@ -505,9 +608,9 @@ def staged(
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
-        title = f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}"
-        master = Master(board, f"stage-{board}-{c.state}", title, o)
-        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), master, o.archiving))
+        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {board}"
+        steward = Steward(board, steward_name(board, c.state), title, o)
+        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
 
 
@@ -532,58 +635,100 @@ def woken(
     return out
 
 
+def reunited(
+    live: Sequence[CardEntry],
+    outcome: Callable[[str], str],
+    told: Mapping[int, tuple[str, ...]],
+    aside: Iterable[int],
+) -> list[Summons]:
+    """What each parent card alive is told, once, when each of its sub-cards not archived (`live`, the cards not archived of a board)
+    has ended (ADR 0069, D7): to its handler, the data and where to read it, no verdict. `outcome`: how a state ends a card
+    (empty: it does not); `told`: where each was told, the stamp at which its last sub-card ended, so a sub-card that ends again tells
+    it again; `aside`: the cards put aside, told nothing (a later pass tells it once it resumes)."""
+    away = set(aside)
+    by_id = {c.id: c for c in live}
+    subs: dict[int, list[CardEntry]] = {}
+    for c in live:
+        if c.parent:
+            subs.setdefault(c.parent, []).append(c)
+    out: list[Summons] = []
+    for id in sorted(subs):
+        mother = by_id.get(id)
+        mine = sorted(subs[id], key=lambda c: c.id)
+        if mother is None or id in away or outcome(mother.state) or not all(outcome(c.state) for c in mine):
+            continue
+        key = (max(c.state_at for c in mine),)
+        if told.get(id) == key:
+            continue
+        ended = ", ".join(f"{c.id} ({outcome(c.state)})" for c in mine)
+        text = (
+            f"Les sous-cartes de ta carte {id} « {mother.title} » sont toutes terminées : {ended}. "
+            f"Relis-la : `debussy card show --id {id}`."
+        )
+        out.append(Summons(mother, text, Proof("children", key)))
+    return out
+
+
 def watched(
     board: str,
-    stalled: Sequence[tuple[CardEntry, str, str, str]],
+    stalled: Sequence[tuple[CardEntry, str, bool]],
     told: Mapping[int, tuple[str, ...]],
     kept: Mapping[int, str],
-    o: Orchestration,
+    o: Posting,
     now: str,
     questions: Mapping[int, str] = {},
 ) -> list[Summons]:
-    """What each card stalled (`stalled`: each with the stamp since it stands still, whom it waits for and what) is told to a task master of the board, once per
-    stop: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its
-    first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass.
+    """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
+    line, and whether it is silent, ADR 0046 D2 bis) is told to a task steward of the board, once per stop or silence: the agent that
+    already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its first card. The places
+    are counted as if every summons were told; one that is not is chosen again by the next pass.
 
     A try (ADR 0046, D5) counts the stops of one entry in a state: its key is (`state_at`, n, `since`), a key of the old form (`since`)
-    standing for none before. From the first to the last of `o.tries` the task master is told, « essai n/N »; at the last the core also
+    standing for none before. From the first to the last of `o.tries` the task steward is told, « essai n/N »; at the last the core also
     asks the Director, a line of the kind `questions` gives for the card (the kind his answer answers; none: no question, and the
     message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
     keepers = Counter(kept.values())
     out: list[Summons] = []
-    for c, since, waits_for, waits_on in sorted(stalled, key=lambda x: x[0].id):
+    for c, since, silent in sorted(stalled, key=lambda x: x[0].id):
         before = told.get(c.id, ())
-        if before[-1:] == (since,):
+        if stop_told(before, since):
             continue
         n = int(before[1]) + 1 if len(before) == 3 and before[0] == c.state_at else 1
         key = (c.state_at, str(n), since)
         kind = questions.get(c.id, "")
-        ask = (kind, _stopped(c, since, now)) if kind and n >= o.tries else None
+        ask = (kind, _stopped(c, since, now, silent)) if kind and n >= o.tries else None
         if n > o.tries:
             out.append(Summons(c, "", Proof("watch", key, kept.get(c.id, "")), ask=ask, tell=False))
             continue
-        name = kept.get(c.id) or next(k for k in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
+        name = kept.get(c.id) or next(k for k in (steward_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
         ago = round(seconds(since, now) / 60)
-        text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
-        waits = f"{waits_for} : {waits_on}" if waits_for and waits_on else waits_for or waits_on or "rien d'identifié"
-        text += f" Elle attend : {waits}."
+        what = "travaille sans un mot" if silent else "est arrêtée"
+        why = "" if silent else ", sans explication"
+        text = f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min){why}. Relis-la : `debussy card show --id {c.id}`."
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
-        master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)
+        num = next(i for i in count(1) if steward_name(board, n=i) == name)
+        steward = Steward(board, name, f"Task Steward {num} du board {board}", o)
         out.append(
             Summons(
-                c, text, Proof("watch", key, name), master, ask=ask, line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})"
+                c,
+                text,
+                Proof("watch", key, name),
+                steward,
+                ask=ask,
+                line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})",
             )
         )
         keepers[name] += c.id not in kept
     return out
 
 
-def _stopped(c: CardEntry, since: str, now: str) -> str:
+def _stopped(c: CardEntry, since: str, now: str, silent: bool = False) -> str:
     """The question the core asks the Director of a card stalled for good: that it stopped, and what he may do."""
     ago = round(seconds(since, now) / 60)
+    what = "travaille sans un mot" if silent else "est arrêtée"
     return (
-        f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min) et le task master n'a pas pu la relancer. "
+        f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min) et le task steward n'a pas pu la relancer. "
         "Que faire : la relancer, la déplacer, ou la fermer ?"
     )
 
@@ -595,3 +740,23 @@ def archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
     head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}."
     ask = " L'instance demande l'élagage de ses artefacts (`[archive] prune`)." if pruning else ""
     return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
+
+
+def split_counts(pieces: Iterable[tuple[str, str]]) -> tuple[int, int, int]:
+    """What a split's bar says (ADR 0069), from its sub-cards not archived, each as (its outcome, its activity word): how many are done
+    (at an end state, whatever its outcome: a closed card counts), how many in all, and how many wait for the Director (`asks` or
+    `awaits`). An archived sub-card is left out by the caller: it is out of the split's counts."""
+    seen = list(pieces)
+    return sum(1 for o, _ in seen if o), len(seen), sum(1 for _, w in seen if w in ("asks", "awaits"))
+
+
+def split_drawn(mother_open: bool, members: Iterable[int], read: Container[int]) -> bool:
+    """Whether a board draws a split (ADR 0069): its parent card is neither archived nor at an end state (`mother_open`), and one of its
+    sub-cards (`members`, not archived) is among the cards read."""
+    return mother_open and any(m in read for m in members)
+
+
+def grouped(on_path: bool, ended: bool) -> bool:
+    """Whether a sub-card of a drawn split is shown in its group (ADR 0069): it stands on its type's path and not at an end state; the
+    others are drawn as any card."""
+    return on_path and not ended

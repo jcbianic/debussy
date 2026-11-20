@@ -30,20 +30,26 @@ ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fe
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
-MASTER_ROLE = "board-master"
-ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
+STEWARD_ROLE = "board-steward"
+STEWARD_TALK = "steward"  # the head of the names of a board steward's conversations: `steward-<board>`, `steward-<board>.2`…
+HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-BOARD_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
-    "board-master",
-    "stage-master",
-    "task-master",
-    "orchestrator",
+FORMER_ORCHESTRATOR = (
+    "orchestrator"  # the former word of the handler's post, read for a version (ADR 0073): a card type's key, a priority's function
 )
+BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
+    "board-steward",
+    "stage-steward",
+    "task-steward",
+    "handler",
+)
+STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0074), and of a stage steward's delay
+FORMER_MASTER, FORMER_MASTER_AFTER = "master", "master_after"  # their former keys, read for a version and said (ADR 0074)
 FUNCTIONS = {
-    BOARD_MASTER: "Board Master",
-    STAGE_MASTER: "Stage Master",
-    TASK_MASTER: "Task Master",
-    ORCHESTRATOR: "Orchestrateur",
+    BOARD_STEWARD: "Board Steward",
+    STAGE_STEWARD: "Stage Steward",
+    TASK_STEWARD: "Task Steward",
+    HANDLER: "Handler",
 }  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
 WEIGHT_MAX = 99  # the most an agent may weigh at a post
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans [agents.<id>] ou dans agents/<id>.toml de l\'instance'
@@ -51,11 +57,13 @@ CORE_KINDS = (
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -65,12 +73,13 @@ CORE_KINDS = (
     "closing",
     "comment",
     "progress",
+    "measured",
     "watch",
 )  # the kinds the Card brick writes itself
 
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 TRIES_MAX = 5  # the most `[watch] tries` may be
-POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
+POOL_MAX = 20  # the most cards `[watch] pool` may give a task steward
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
 # palette of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
@@ -98,9 +107,9 @@ def handed_over(result: str) -> str:
     return said or "(son dernier run n'a rien dit)"
 
 
-MASTER_POST = Post(
-    BOARD_MASTER, ((MASTER_ROLE, 1),)
-)  # a board's Board Master when its file names none: the agent of that name, the instance's
+STEWARD_POST = Post(
+    BOARD_STEWARD, ((STEWARD_ROLE, 1),)
+)  # a board's Board Steward when its file names none: the agent of that name, the instance's
 
 
 @dataclass(frozen=True)

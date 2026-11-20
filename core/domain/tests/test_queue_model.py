@@ -3,7 +3,9 @@
 import pytest
 
 from debussy.kernel.errors import DomainError
-from debussy.queue.model import Facts, Go, Held, Pressure, Refused, admit, baseline, duration
+from debussy.queue.model import Facts, Go, Held, Pressure, Refused, admit, baseline, checked_mem, duration, mem_default, size
+
+GIB = 1 << 30
 
 
 def test_a_job_goes_when_a_place_is_free():
@@ -44,12 +46,15 @@ def test_the_pause_refuses_before_the_capacity_holds():
 
 
 def test_the_baseline_is_the_environments_within_the_bounds_or_the_code_defaults():
-    nothing = baseline({})
-    assert (nothing.cap, nothing.timeout_s, nothing.hold_at) == (1, 1800, "bad")
-    assert {nothing.source(n) for n in ("cap", "timeout", "hold_at")} == {"default"}
-    said = baseline({"DEBUSSY_QUEUE_CAP": "3", "DEBUSSY_QUEUE_TIMEOUT": "45m", "DEBUSSY_QUEUE_HOLD_AT": "warn"})
-    assert (said.cap, said.timeout_s, said.hold_at) == (3, 2700, "warn")
-    assert {said.source(n) for n in ("cap", "timeout", "hold_at")} == {"env"}
+    nothing = baseline({}, GIB * 16)
+    assert (nothing.cap, nothing.timeout_s, nothing.hold_at, nothing.mem_mib) == (1, 1800, "bad", 4096)
+    assert {nothing.source(n) for n in ("cap", "timeout", "hold_at", "mem")} == {"default"}
+    said = baseline(
+        {"DEBUSSY_QUEUE_CAP": "3", "DEBUSSY_QUEUE_TIMEOUT": "45m", "DEBUSSY_QUEUE_HOLD_AT": "warn", "DEBUSSY_QUEUE_MEM": "8G"}, GIB * 16
+    )
+    assert (said.cap, said.timeout_s, said.hold_at, said.mem_mib) == (3, 2700, "warn", 8192)
+    assert {said.source(n) for n in ("cap", "timeout", "hold_at", "mem")} == {"env"}
+    assert baseline({"DEBUSSY_QUEUE_MEM": "0"}, GIB * 16).mem_mib == 0  # no limit
     for var, bad in (
         ("DEBUSSY_QUEUE_CAP", "0"),
         ("DEBUSSY_QUEUE_CAP", "9"),
@@ -59,9 +64,12 @@ def test_the_baseline_is_the_environments_within_the_bounds_or_the_code_defaults
         ("DEBUSSY_QUEUE_TIMEOUT", "25h"),
         ("DEBUSSY_QUEUE_TIMEOUT", "soon"),
         ("DEBUSSY_QUEUE_HOLD_AT", "hot"),
+        ("DEBUSSY_QUEUE_MEM", "32M"),
+        ("DEBUSSY_QUEUE_MEM", "2T"),
+        ("DEBUSSY_QUEUE_MEM", "abc"),
     ):
         with pytest.raises(DomainError, match=var):
-            baseline({var: bad})
+            baseline({var: bad}, GIB * 16)
 
 
 def test_a_duration_is_seconds_with_an_optional_unit():
@@ -69,3 +77,21 @@ def test_a_duration_is_seconds_with_an_optional_unit():
     for bad in ("", "m", "1.5h", "-5m", "5 m", "5d"):
         with pytest.raises(DomainError, match="durée"):
             duration(bad)
+
+
+def test_a_size_is_mebibytes_from_a_number_or_with_a_unit():
+    assert [size(x) for x in ("512M", "8G", "100", "0", "1T")] == [512, 8192, 100, 0, 1 << 20]
+    for bad in ("", "abc", "1.5G", "-1G", "8 G", "8K", "G"):
+        with pytest.raises(DomainError, match="taille"):
+            size(bad)
+
+
+def test_the_memory_ceiling_is_zero_or_from_64_mib_to_1_tib():
+    assert [checked_mem(x) for x in (0, 64, 8192, 1 << 20)] == [0, 64, 8192, 1 << 20]
+    for bad in (-1, 1, 63, (1 << 20) + 1):
+        with pytest.raises(DomainError, match="MEM"):
+            checked_mem(bad)
+
+
+def test_the_memory_default_is_a_quarter_of_the_ram_in_mebibytes():
+    assert mem_default(16 * GIB) == 4096

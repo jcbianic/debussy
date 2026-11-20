@@ -10,11 +10,14 @@ export type MdInline =
   | { kind: "em"; children: MdInline[] }
   | { kind: "link"; href: string; children: MdInline[] };
 
+/** One entry of a document's outline: a section's id and title, the sections of the next level under it. */
+export interface MdOutlineEntry { id: string; text: string; under: MdOutlineEntry[] }
+
 export interface MdList { kind: "list"; ordered: boolean; start: number; items: MdItem[] }
 export interface MdItem { inline: MdInline[]; sub: MdList | null }
 
 export type MdBlock =
-  | { kind: "heading"; level: number; inline: MdInline[] }
+  | { kind: "heading"; level: number; id: string; inline: MdInline[] }
   | { kind: "paragraph"; inline: MdInline[] }
   | { kind: "code"; lang: string; text: string }
   | { kind: "quote"; inline: MdInline[] }
@@ -31,6 +34,15 @@ const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const ESCAPED = /[\\`*_[\]()#+\-.!|>~]/;
 const WORD = /[\p{L}\p{N}]/u;
 const SAFE = /^(https?:\/\/|mailto:)/i;
+
+/** What a heading says, marks off, code kept. */
+const plain = (nodes: MdInline[]): string => nodes.map((n) => (n.kind === "text" || n.kind === "code" ? n.text : n.kind === "br" ? " " : plain(n.children))).join("");
+
+/** A title as an id: no accent, lowercase, anything but a letter or a digit one dash (as GitHub writes a fragment), `md-` first. */
+const slug = (s: string) => `md-${s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section"}`;
+
+/** A fragment as written, its percent-escapes read (one that does not read stays as it is). */
+const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
 /** The inline marks of one line: code spans, strong, emphasis (an underscore only at a word's edge), links, bare web addresses. */
 export function parseInline(s: string): MdInline[] {
@@ -59,7 +71,9 @@ export function parseInline(s: string): MdInline[] {
       push({ kind: "em", children: parseInline(m[2]!) });
       i += m[0].length;
     } else if ((m = /^\[([^\]]+)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)/.exec(rest))) {
+      const frag = m[2]!.startsWith("#") ? decoded(m[2]!.slice(1)) : "";
       if (SAFE.test(m[2]!)) push({ kind: "link", href: m[2]!, children: parseInline(m[1]!) });
+      else if (frag) push({ kind: "link", href: `#${slug(frag)}`, children: parseInline(m[1]!) });
       else text += m[1];
       i += m[0].length;
     } else if (edge(i - 1) && (m = /^https?:\/\/[^\s<>]+/.exec(rest))) {
@@ -118,6 +132,15 @@ function parseList(lines: string[], start: number): [MdList, number] {
 export function parseMarkdown(source: string): MdBlock[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: MdBlock[] = [];
+  const taken = new Set<string>();
+  /** The id of a heading: its slug, and `-1`, `-2`… after it while another heading has it. */
+  const idOf = (title: string) => {
+    const base = slug(title);
+    let id = base;
+    for (let n = 1; taken.has(id); n++) id = `${base}-${n}`;
+    taken.add(id);
+    return id;
+  };
   let para: string[] = [];
   const flush = () => {
     if (para.length) blocks.push({ kind: "paragraph", inline: joined(para) });
@@ -144,7 +167,8 @@ export function parseMarkdown(source: string): MdBlock[] {
       blocks.push({ kind: "code", lang: m[2] ?? "", text: code.join("\n") });
       i++;
     } else if ((m = HEADING.exec(line))) {
-      blocks.push({ kind: "heading", level: m[1]!.length, inline: parseInline(m[2]!) });
+      const inline = parseInline(m[2]!);
+      blocks.push({ kind: "heading", level: m[1]!.length, id: idOf(plain(inline)), inline });
       i++;
     } else if (RULE.test(line)) {
       blocks.push({ kind: "rule" });
@@ -170,3 +194,21 @@ export function parseMarkdown(source: string): MdBlock[] {
 
 /** Line `i` starts a table: it has cells, and the line after it is a divider (`| --- | :-: |`). */
 const table = (lines: string[], i: number) => lines[i]!.includes("|") && (lines[i + 1] ?? "").includes("|") && DIVIDER.test(lines[i + 1]!);
+
+/** The outline of a text: its sections as two levels, each with the id of its heading. The lone heading at the top (the document's title)
+ * is left out; the highest level left and the next one are kept, deeper ones are not; a heading of the next level with no section above
+ * it is a section itself. Under 3 entries in all, there is no outline. */
+export function markdownOutline(source: string): MdOutlineEntry[] {
+  let heads = parseMarkdown(source).flatMap((b) => (b.kind === "heading" ? [b] : []));
+  const highest = Math.min(...heads.map((h) => h.level));
+  if (heads[0]?.level === highest && heads.filter((h) => h.level === highest).length === 1) heads = heads.slice(1);
+  const top = Math.min(...heads.map((h) => h.level));
+  const out: MdOutlineEntry[] = [];
+  for (const h of heads) {
+    if (h.level > top + 1) continue;
+    const entry = { id: h.id, text: plain(h.inline), under: [] };
+    if (h.level === top || !out.length) out.push(entry);
+    else out[out.length - 1]!.under.push(entry);
+  }
+  return out.length + out.reduce((n, e) => n + e.under.length, 0) < 3 ? [] : out;
+}

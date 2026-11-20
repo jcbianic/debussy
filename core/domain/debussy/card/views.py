@@ -9,10 +9,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from debussy.agent import AssignmentView
 from debussy.artifact import ArtifactView, ProofView
 from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
+from debussy.card.measure import Metric
 from debussy.card.model import CardEntry, Part, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
@@ -21,6 +23,7 @@ from debussy.cycle import (
     DemandedView,
     JournalKindView,
     MoveView,
+    PostView,
     RetypeView,
     StepView,
     WaitingView,
@@ -54,6 +57,21 @@ class NewCard(BaseModel):
     ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
 
 
+class SubCard(BaseModel):
+    """One piece of a split: its title, its brief and its card type (default: the board's first), as a new card's."""
+
+    title: str = Field(min_length=1)
+    brief: str = ""
+    type: str = ""
+
+
+class Split(BaseModel):
+    """What a card is cut into (ADR 0069): two to five sub-cards, in order, born together on its board. The count is the service's to
+    judge, so that its refusal says why."""
+
+    cards: list[SubCard]
+
+
 class Arm(BaseModel):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
     repository, and its card type (default: the board's first)."""
@@ -80,6 +98,7 @@ class CardView(View):
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -100,6 +119,7 @@ class CardView(View):
             issue=c.issue,
             issue_url=issue_url(c.issue),
             routine=c.routine,
+            parent=c.parent,
         )
 
 
@@ -190,14 +210,6 @@ class JournalLine(View):
     to: int = 0
 
 
-class JournalPage(View):
-    """A journal read at a scope: a page of its lines, in the journal's order (oldest first), and whether older ones remain (`more`: the
-    next page is `before` the first line's id)."""
-
-    lines: list[JournalLine]
-    more: bool = False
-
-
 class Write(BaseModel):
     """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
     answers, when its kind answers another, and for no other kind."""
@@ -208,7 +220,7 @@ class Write(BaseModel):
 
 
 class Written(View):
-    """A line written, and what telling the card's orchestrator came to (as for a decision, `Decided`)."""
+    """A line written, and what telling the card's handler came to (as for a decision, `Decided`)."""
 
     entry: JournalLine
     told: str = ""
@@ -217,16 +229,18 @@ class Written(View):
 
 class Comment(BaseModel):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a verdict (`validated`,
-    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text."""
+    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text; on a box of a
+    dag (`box`: its id, `line` 0, no verdict), a text, which sends nothing and settles nothing."""
 
     artifact: int
     text: str = ""
     validated: bool = False
     line: int = Field(default=0, ge=0)
+    box: str = ""
 
 
 class Commented(View):
-    """Comments written in the journal (one line each: what each says, per capture), and what telling the card's orchestrator came to (as `Answered`)."""
+    """Comments written in the journal (one line each: what each says, per capture), and what telling the card's handler came to (as `Answered`)."""
 
     text: str
     count: int = 1
@@ -245,7 +259,7 @@ class ReviewComment(BaseModel):
 
 
 class Reviewed(View):
-    """A review written in the journal (`count` comments), and what telling the card's orchestrator came to, once for all of them
+    """A review written in the journal (`count` comments), and what telling the card's handler came to, once for all of them
     (as `Answered`)."""
 
     count: int
@@ -381,15 +395,37 @@ class Answer(BaseModel):
 
 
 class Answers(BaseModel):
-    """A batch of answers with a closing word for the card's orchestrator, said once for all of them (empty: none)."""
+    """A batch of answers with a closing word for the card's handler, said once for all of them (empty: none)."""
 
     answers: list[Answer]
     closing: str = ""
 
 
+class DepositedFile(View):
+    """A file of a deposit as it was deposited: its name and its text; a file that is not text (a capture) says where it is kept
+    (`path`); a link, its address (`url`)."""
+
+    name: str
+    text: str = ""
+    path: str = ""
+    url: str = ""
+
+
+class Deposited(View):
+    """The last version of a type of artifact as it was deposited: the type and its label as its board declares it, its form, the
+    version's number, and its files (a link, its address)."""
+
+    card: int
+    type: str
+    label: str
+    form: str
+    version: int
+    files: list[DepositedFile]
+
+
 class Answered(View):
     """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
-    telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
+    telling the card's handler came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
 
     text: str
     count: int = 1
@@ -398,8 +434,8 @@ class Answered(View):
 
 
 class Decided(View):
-    """A decision taken, and what its telling the card's orchestrator came to (`told`: started, resumed, queued, held; empty: not told,
-    no orchestrator or it took the decision itself, or refused, `why` says why)."""
+    """A decision taken, and what its telling the card's handler came to (`told`: started, resumed, queued, held; empty: not told,
+    no handler or it took the decision itself, or refused, `why` says why)."""
 
     taken: DecisionTaken
     told: str = ""
@@ -448,18 +484,21 @@ class DepositCount(View):
 
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
-    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its orchestrator (its session's id, what a link
+    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its handler (its session's id, what a link
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
     word: ActivityWord
     since: str = ""
     late: bool = False
-    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
-    waits_for: str = ""  # who it waits for (`director`, `orchestrator`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
+    stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046)
+    kept_by: str = (
+        ""  # the task steward its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
+    )
+    waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
-    orchestrator: str = ""
-    orchestrator_name: str = ""
+    handler: str = ""
+    handler_name: str = ""
     active: int = 0
     cost_usd: float = 0.0
     deposited: list[DepositCount] = []
@@ -469,13 +508,14 @@ class CardActivity(View):
     turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
+    failure: str = ""  # word `failed`: why the engine stopped its handler's run, a tool missing at launch; empty for any other failure
 
 
 class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
     it has a face to fetch (`Assignments.face`), its newest session on the
-    card and that session's status, and its interventions: how many of its sessions worked there (orchestrator, delegations, and any
-    agent whose session wrote on the card, a master or an archivist among them)."""
+    card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
+    agent whose session wrote on the card, a steward or an archivist among them)."""
 
     id: str
     name: str
@@ -485,9 +525,84 @@ class CardAgent(View):
     interventions: int
 
 
+class SubCardView(View):
+    """A sub-card in its split (ADR 0069): where it stands (`state`, and the `column` of its board that holds it, empty if none does),
+    how it ended (`outcome`: "success" or "failure" at an end state, "": in progress) and what it is doing now (`word`)."""
+
+    id: int
+    title: str
+    state: str = ""
+    column: str = ""
+    outcome: str = ""
+    word: ActivityWord
+
+
+class CardSplit(View):
+    """A card cut into sub-cards (ADR 0069), read from the parent card or from any of them: the parent (`parent`, her `title`), her
+    sub-cards not archived in order, how many are `done` (at an end state, whatever the outcome), how many in all (`total`) and how
+    many `waiting` for the Director (`asks` or `awaits`). Computed by the brick, never kept. On a board's page (`CardsOnBoard.splits`) it
+    also says the `columns` it spans, by id in the board's order: the parent card's and those holding a grouped sub-card (`SplitGroup`);
+    empty on a card's own page."""
+
+    parent: int
+    title: str
+    cards: list[SubCardView]
+    done: int = 0
+    total: int = 0
+    waiting: int = 0
+    columns: list[str] = []
+
+
+class MeasureFigure(View):
+    """A named number of a measure (ADR 0070): `name` is its word, `value` an integer or a ratio."""
+
+    name: str
+    value: int | float
+
+
+class MeasureRow(View):
+    """One of the seven metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
+    `repo` the repository's own reading; each is None when the measure does not give it (never 0)."""
+
+    metric: Metric
+    card: list[MeasureFigure] | None = None
+    repo: list[MeasureFigure] | None = None
+    files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
+
+
+class QualityHot(View):
+    """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
+
+    path: str
+    cards: int
+    lines: int
+
+
+class QualityPoint(View):
+    """The repository as a card's final measure reads it, the card ended in success at `at`: `values` are the repository's own figures,
+    by `<metric>.<figure>` (`lines.source`, `complexity.python`…), those the measure gives and no other (absent, never 0)."""
+
+    card: int
+    at: str
+    commit: str
+    values: dict[str, int | float]
+
+
+class QualityTrend(View):
+    """What a board's repository did over its cards (ADR 0070): `points`, the final measures of the cards that ended in success, in the
+    order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
+    `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
+
+    board: str
+    points: list[QualityPoint]
+    hot: list[QualityHot]
+    hot_share: float = 0.0
+    time_median_s: float | None = None
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
-    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
+    handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
     state of it with why the board refuses it now (empty on no board: any word is a state), the decisions it awaits (since when, on
     which deposits) and the lines of its journal that wait for an answer (`waiting`). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
@@ -499,10 +614,10 @@ class CardDetail(View):
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]
-    orchestrator: SessionView | None = None
+    handler: SessionView | None = None
     type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
     outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
-    stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
+    stray: bool = False  # off its type's path (or its type no longer declared): its board's steward puts it back
     retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
     writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal on his own (not an answer: `waiting`)
     artifacts: list[ArtifactView] = []
@@ -518,6 +633,8 @@ class CardDetail(View):
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
+    split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
+    measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
 
 
 class DiffRow(View):
@@ -570,7 +687,7 @@ class CardDiff(View):
 
 class SessionHome(View):
     """Where a session belongs (`Cards.home`): the card whose work it is part of, and that card's board (`card` 0 and an empty
-    title: none, the board's master is the board's own, so only the board), or nothing at all: a session of no card or board."""
+    title: none, the board's steward is the board's own, so only the board), or nothing at all: a session of no card or board."""
 
     card: int = 0
     card_title: str = ""
@@ -581,6 +698,7 @@ class SessionHome(View):
 class CardListing(View):
     cards: list[CardView]  # the page asked for, newest first
     total: int = 0  # how many cards match, whatever the page
+    activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
 
 
 class PlacedCard(View):
@@ -598,18 +716,19 @@ class PlacedCard(View):
 
 
 class AwaitingCard(View):
-    """A card that waits for the Director: `word`, `asks` (an answer) or `awaits` (a verdict), since when (its activity's), and whether
-    it is late."""
+    """A card that waits for the Director: `word`, `asks` (an answer), `awaits` (a verdict) or `failed` (its handler's run was
+    stopped for a tool it lacks: `why` says which; no other failure is listed), since when (its activity's), and whether it is late."""
 
     card: CardView
     word: str
     since: str
     late: bool = False
+    why: str = ""
 
 
 class AwaitingCards(View):
     """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
-    wait first in each."""
+    wait first in each, then those whose handler was stopped for a missing tool."""
 
     cards: list[AwaitingCard]
 
@@ -618,8 +737,8 @@ WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
-    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
+    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its handler will be started by the
+    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its handler
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
     card: int
@@ -685,6 +804,17 @@ class CardsAtState(View):
     label: str
     start: bool = False
     fold: bool = False  # its board shows its cards folded to a line by default
+    cards: list[PlacedCard]  # the cards at it that are not grouped (`SplitGroup`)
+    grouped: int = 0  # the sub-cards at it drawn in a group of their column, all the split's, whatever is searched or read
+
+
+class SplitGroup(View):
+    """The sub-cards of one split that a column shows together (ADR 0069): the parent card's number (`parent`), how many of the split's sub-cards
+    stand in the column (`here`, all of them, whatever is searched or read) and those of them read (`cards`, newest first). A sub-card is
+    in its group and not among its state's `cards`: never twice."""
+
+    parent: int
+    here: int
     cards: list[PlacedCard]
 
 
@@ -692,7 +822,8 @@ class CardColumn(View):
     id: str
     label: str
     states: list[CardsAtState]
-    count: int = 0  # the cards at its states
+    count: int = 0  # the cards at its states, grouped or not
+    groups: list[SplitGroup] = []  # the splits drawn here, by parent card's number
 
 
 class TurnsView(View):
@@ -736,13 +867,56 @@ class Routines(View):
     routines: list[RoutineState] = []
 
 
+class StewardCard(View):
+    """A card told, or to tell, to a steward (`StewardState.cards`)."""
+
+    card: int
+    title: str
+    since: str  # the watch's: stalled since; a state's: in the state since (`state_at`)
+    at: str  # the instant the pass tells it (or told it): `since` + `stalled`, or `state_at` + `after`
+    told: bool  # told for this stop, or this entry
+    kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
+
+
+class StewardState(View):
+    """A steward of a board and what it has to watch (card 56): the guard's task stewards (`id` `watch`) or the stage steward of a state
+    (`stage:<state>`, the archivist's among them): its post read without drawing, its assignments, the cards told and to tell, the next due."""
+
+    id: str
+    kind: Literal["task", "stage"]
+    state: str = ""
+    post: PostView
+    brief: str = ""
+    after: int = 0
+    archiving: bool = False
+    stalled: int = 0
+    pool: int = 0
+    agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
+    status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
+    off_since: str = ""
+    in_charge: int = 0  # the cards told to it
+    cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
+    next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
+    next_at: str = ""
+
+
+class Stewards(View):
+    """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward."""
+
+    board: str
+    stewards: list[StewardState] = []
+
+
 class CardsOnBoard(View):
     """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
-    works and who waits for a place, among the cards read."""
+    works and who waits for a place, among the cards read; `splits`: the splits drawn on it (ADR 0069), by parent card's number: those
+    whose parent card is neither archived nor at an end state and one of whose sub-cards is among the cards read, counted on all their
+    sub-cards."""
 
     board: str
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
+    splits: list[CardSplit] = []
     total: int = 0
     open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
@@ -892,7 +1066,7 @@ class Timeline(View):
 
 
 class CostPart(View):
-    """What an agent cost a card in one part (`orchestrator`, `delegation`, or `direct`: a session given to the card by hand, no agent):
+    """What an agent cost a card in one part (`handler`, `delegation`, or `direct`: a session given to the card by hand, no agent):
     how many assignments of it, and their cost with their sub-sessions' (USD)."""
 
     part: Part
@@ -926,8 +1100,8 @@ class CostPhase(View):
 
 
 class CardCost(View):
-    """What a card cost (USD) and how it splits, three ways that each add up to `total_usd` (the orchestrator and the delegations below it,
-    the sessions given to the card by hand: the masters of its board are not imputed to it): by who worked (`parts`: one line per
+    """What a card cost (USD) and how it splits, three ways that each add up to `total_usd` (the handler and the delegations below it,
+    the sessions given to the card by hand: the stewards of its board are not imputed to it): by who worked (`parts`: one line per
     agent, delegations to each agent delegated to apart), by model (`models`, and `families` of them), and by phase of its timeline."""
 
     card: int
@@ -939,7 +1113,7 @@ class CardCost(View):
 
 
 class WatchedCard(View):
-    """A card a task master keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
+    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
     try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
     asked (`asks`: a question of his is open on it)."""
 
@@ -954,7 +1128,7 @@ class WatchedCard(View):
 
 
 class Keeper(View):
-    """A task master of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
+    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
     and that session's `status`."""
 
     name: str
@@ -964,7 +1138,7 @@ class Keeper(View):
 
 
 class BoardWatch(View):
-    """A board's watch (ADR 0046, D6): its task masters and the cards each keeps, and `unsaid`, the cards stalled and not yet told (the
+    """A board's watch (ADR 0046, D6): its task stewards and the cards each keeps, and `unsaid`, the cards stalled and not yet told (the
     pause holds them back, or the next pass is due). Empty when the board declares no `[watch]`."""
 
     board: str

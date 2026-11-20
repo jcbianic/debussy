@@ -192,7 +192,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)
     def discuss(id: str, body: Talk) -> Told:
-        """A message to the instance's master ABOUT the agent (`conversations` speaks to the agent itself), in one of its threads."""
+        """A message to the instance's steward ABOUT the agent (`conversations` speaks to the agent itself), in one of its threads."""
         return bricks().instance.discuss(
             id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
         )

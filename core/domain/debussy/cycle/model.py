@@ -2,7 +2,7 @@
 the ledger, nor names a brick.
 
 The parts of a cycle (`State`, `Column`, `CardType` and what a type carries: its types of artifact, its decisions, the kinds of line of
-its journal, the `Post` of its orchestrators), the conditions of a state (`Deposited`, `Decided`, `Demanded`)
+its journal, the `Post` of its handlers), the conditions of a state (`Deposited`, `Decided`, `Demanded`)
 and their judgement (`holds`), the facts a cycle judges a card on (`Facts`, folded from its journal by `fold`), what it waits
 for and what it is doing (`Waiting`, `Doing`), and how a board weighs its activity (`Activity`, `activity`, `Watch`). The cycle they make
 up, and its judgement, are `judge`'s."""
@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from debussy.artifact import ArtifactType
-from debussy.kernel.clock import seconds
+from debussy.kernel.clock import seconds, shifted
 
 OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
 DIRECTOR_ONLY = "director"  # a journal kind's `by`: the Director only
@@ -24,9 +24,9 @@ AWAITS, FAILED = (
     "awaits",
     "failed",
 )  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
-STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose orchestrator stopped without a word, a watch's matter (ADR 0046)
-WATCH_TRIES = 2  # the times a card stalled is told to a task master before the Director is asked, when `[watch]` says no `tries`
-WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
+STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose handler stopped without a word, a watch's matter (ADR 0046)
+WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the Director is asked, when `[watch]` says no `tries`
+WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says no `pool`
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
@@ -56,7 +56,13 @@ class Demanded:
     demand. A card's condition only; it holds when nothing was demanded for the state. It adds to the board's other conditions."""
 
 
-type Condition = Deposited | Decided | Demanded
+@dataclass(frozen=True)
+class ChildrenEnded:
+    """`{ children = "ended" }`: every sub-card of the card, those not archived, is at an end state, whatever its outcome (ADR 0069, D7). It
+    holds for a card with no sub-card."""
+
+
+type Condition = Deposited | Decided | Demanded | ChildrenEnded
 
 
 @dataclass(frozen=True)
@@ -108,8 +114,11 @@ class Facts:
     demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
     type: str = ""  # its card type; empty: the board's first
     lines: tuple[Line, ...] = ()
-    interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
+    interactive_at: int = (
+        0  # the place of the last interactive deposit or answer (0: none); a verdict is asked on pieces deposited after it
+    )
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
+    children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
 
 
 class Journaled(Protocol):
@@ -186,30 +195,47 @@ class State:
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: Post | None = None  # its Stage Master's post, the agents told each card that enters it (ADR 0040, 0042); None: none
-    master_after: int = (
-        0  # minutes a card must have stayed in the state before its stage master is told (ADR 0040, D3 amended); 0: on entry
+    steward: Post | None = None  # its Stage Steward's post, the agents told each card that enters it (ADR 0040, 0042); None: none
+    steward_after: int = (
+        0  # minutes a card must have stayed in the state before its stage steward is told (ADR 0040, D3 amended); 0: on entry
     )
     demandable: tuple[str, ...] = ()  # the artifact types the Director may demand for the entry into it (ADR 0044, D4); none: none
 
 
 @dataclass(frozen=True)
 class Watch:
-    """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
-    told to one of them, `pool` the cards each keeps at most and `tries` the times a card is told to one for the same entry in a state
-    (at the last, the core asks the Director)."""
+    """A board's watch (ADR 0046): the post of its task stewards, `stalled` the minutes a card must have stood still, unexplained, to be
+    told to one of them, `pool` the cards each keeps at most, `silent` the minutes a card at work may go without a line (0: the
+    board does not watch for it, ADR 0046, D2 bis) and `tries` the times a card is told to one for the same entry in a state (at the
+    last, the core asks the Director)."""
 
-    master: Post
+    steward: Post
     stalled: int
     pool: int = WATCH_POOL
+    silent: int = 0
     tries: int = WATCH_TRIES
 
+    def stalls_at(self, word: str, since: str, spoke: str) -> str:
+        """The instant a card doing `word` since `since` is stalled (ADR 0046, D2): `stalled` minutes after its handler stopped
+        (`STOPPED`), and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type declares;
+        empty: none) was written since. Empty when it is no candidate. No state's name enters it."""
+        if word not in STOPPED or (spoke and seconds(since, spoke) > 0):
+            return ""
+        return shifted(since, self.stalled * 60)
+
     def stalls(self, word: str, since: str, spoke: str, now: str, active: int = 0) -> bool:
-        """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
-        `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
-        declares; empty: none) was written since. `active`: what still works for the card (runs, delegations, jobs): above 0, it is never
-        stalled, whatever the word (`failed` comes before `running`). No state's name enters it."""
-        return not active and word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
+        """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come. `active`: what still works
+        for the card (runs, delegations, waits, jobs): above 0, it is never stalled, whatever the word (`failed` comes before `running`)."""
+        at = self.stalls_at(word, since, spoke)
+        return not active and bool(at) and seconds(at, now) >= 0
+
+    def silences_at(self, word: str, last: str) -> str:
+        """The instant a card doing `word` is silent (ADR 0046, D2 bis): `silent` minutes after `last`, the stamp of the last line of its
+        journal, whoever wrote it, while it is `running`. Empty when it is no candidate or the board gives no `silent`. No state's name
+        enters it."""
+        if not self.silent or word != "running" or not last:
+            return ""
+        return shifted(last, self.silent * 60)
 
 
 @dataclass(frozen=True)
@@ -253,7 +279,7 @@ class JournalKind:
 
 @dataclass(frozen=True)
 class CardType:
-    """What a card of this type carries (its types of artifact, its decisions, the kinds of line of its journal, its orchestrator) and
+    """What a card of this type carries (its types of artifact, its decisions, the kinds of line of its journal, its handler) and
     where it goes: its path among the board's states, in their order, and the `from` it gives some of them in place of the board's."""
 
     id: str
@@ -261,7 +287,7 @@ class CardType:
     artifacts: tuple[ArtifactType, ...] = ()
     decisions: tuple[Decision, ...] = ()
     journal: tuple[JournalKind, ...] = ()
-    orchestrator: Post | None = None  # the post of its cards' orchestrators; None: none
+    handler: Post | None = None  # the post of its cards' handlers; None: none
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
 
@@ -312,15 +338,28 @@ class Waiting:
 
 
 @dataclass(frozen=True)
+class Wait:
+    """What moves for a card outside its handler's run, and that the card tells its cycle (card 50): `who` it waits for (`job`, a
+    `delegation` at work, or the `queue`: a message that waits a place), `what` in words, `since` when (a stamp: queued, started, the
+    message's arrival) and whether it `going` on (false: it waits its place)."""
+
+    who: Literal["job", "delegation", "queue"]
+    what: str
+    since: str
+    going: bool = False
+
+
+@dataclass(frozen=True)
 class Works:
     """What a card tells its board of the agent that makes it move forward and of its sessions, for its activity (`Activity.doing`):
-    whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
+    whether its type gives it a handler (`handled`), that handler's status (`handler_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
-    (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`), how many jobs of those sessions wait or run (`jobs`, ADR 0046, D2) and its place in its board's queue (`turn`; 0: it waits
-    for none), and since when the Director has put it aside (`paused`; empty: it is not, ADR 0059)."""
+    (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
+    for none), since when the Director has put it aside (`paused`; empty: it is not, ADR 0059) and what moves for it outside its
+    handler's run (`waits`, card 50)."""
 
-    orchestrated: bool = False
-    orchestrator_status: str = ""
+    handled: bool = False
+    handler_status: str = ""
     started_at: str = ""
     ended_at: str = ""
     active: int = 0
@@ -328,6 +367,15 @@ class Works:
     jobs: int = 0
     turn: int = 0
     paused: str = ""
+    waits: tuple[Wait, ...] = ()
+
+    @property
+    def wait(self) -> Wait | None:
+        """The wait it shows: none while its handler is in a run (that run is its work); else the first that goes on, then the
+        oldest. The one place that chooses."""
+        if self.handler_status in ("starting", "running") or not self.waits:
+            return None
+        return min(self.waits, key=lambda w: (not w.going, w.since))
 
 
 @dataclass(frozen=True)
@@ -338,16 +386,16 @@ class Doing:
     word: ActivityWord
     since: str
     late: bool = False
-    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046, D2)
+    stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046, D2)
     waits_for: str = field(
         default="", compare=False
-    )  # who it waits for: `director`, `orchestrator` or `queue`; empty: nothing is identified (`CycleRules.doing`)
+    )  # who it waits for: `director`, `handler`, `queue`, `job` or `delegation`; empty: nothing is identified (`CycleRules.doing`)
     waits_on: str = field(default="", compare=False)  # what it waits for, in words
 
 
 @dataclass(frozen=True)
 class Activity:
-    """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
+    """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its handler
     failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never). `doing` weighs a
     card by them: the weighing is the board's, not its cycle's."""
 
@@ -382,15 +430,18 @@ class Activity:
             asks=bool(asked),
             awaits=bool(on),
             failed_first=self.first == FAILED,
-            orchestrated=works.orchestrated,
-            orchestrator=works.orchestrator_status,
+            handled=works.handled,
+            handler_status=works.handler_status,
             active=works.active,
             turn=works.turn,
-            sub_waiting=works.sub_waiting,
+            waiting=works.sub_waiting + sum(not w.going for w in works.waits),
+            moving=any(w.going for w in works.waits),
             paused=bool(works.paused),
         )
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
+        if word in ("running", "queued") and not works.turn and (w := works.wait):
+            since = w.since
         since = works.paused if word == "paused" else since
         return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
@@ -404,38 +455,40 @@ def activity(
     asks: bool = False,
     awaits: bool,
     failed_first: bool,
-    orchestrated: bool,
-    orchestrator: str,
+    handled: bool,
+    handler_status: str,
     active: int,
     turn: int = 0,
-    sub_waiting: int = 0,
+    waiting: int = 0,
+    moving: bool = False,
     paused: bool = False,
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `paused` when the Director
     put it aside (ADR 0059), whatever it awaits; then `asks` (a waiting line the
-    Director may answer), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
+    Director may answer), `awaits` (a decision he alone takes) and `failed` (its handler failed or was lost): a
     card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
-    (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below
-    its own has a message waiting (`sub_waiting`); `unstarted` when its type gives it an orchestrator it does not have; `idle` when its
-    orchestrator rests; `manual` when its type gives it none. `orchestrator` is its orchestrator's status, empty when it has none."""
+    (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its handler, or when something
+    waits a place (`waiting`: a message to a session below its own, to a delegation or to its handler); `running` too when
+    something goes on outside its handler's run (`moving`: a delegation at work, card 50); `unstarted` when its type gives it a handler it does not have; `idle` when its
+    handler rests; `manual` when its type gives it none. `handler_status` is its handler's status, empty when it has none."""
     if end:
         return "done"
     if paused:
         return "paused"
     you: list[tuple[ActivityWord, bool]] = [("asks", asks), ("awaits", awaits)]
-    failed: tuple[ActivityWord, bool] = ("failed", orchestrator in ("failed", "lost"))
+    failed: tuple[ActivityWord, bool] = ("failed", handler_status in ("failed", "lost"))
     for word, holds in [failed, *you] if failed_first else [*you, failed]:
         if holds:
             return word
     if turn:
         return "queued"
-    if active:
+    if active or moving:
         return "running"
-    if orchestrator == "held" or sub_waiting:
+    if handler_status == "held" or waiting:
         return "queued"
-    if orchestrator:
+    if handler_status:
         return "idle"
-    return "unstarted" if orchestrated else "manual"
+    return "unstarted" if handled else "manual"
 
 
 def awaiting_since(
@@ -445,7 +498,10 @@ def awaiting_since(
     deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
     answer it was given (`replies`). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
     last = max((at[n] for n in replies if n in at), default="")
-    return min((max(last, *(at[deposits[a]] for a in x)) if x else max(last, default) for x in on), default="")
+    return min(
+        (max(last, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) if x else max(last, default) for x in on),
+        default="",
+    )
 
 
 def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
@@ -457,6 +513,12 @@ def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
 def minutes(since: str, now: str) -> float:
     """The minutes from one of the ledger's stamps to another."""
     return seconds(since, now) / 60
+
+
+def pieces(t: CardType, x: Decision, f: Facts) -> tuple[str, ...]:
+    """What a decision covers on this card: the artifact types of its `on` that the card must carry, and those it may go without
+    once deposited; an optional one not deposited is ignored (ADR 0021, card 67)."""
+    return tuple(a for a in x.on if f.deposits.get(a) or not ((d := t.artifact(a)) and d.optional))
 
 
 def green(x: Decision, f: Facts) -> bool:
@@ -488,6 +550,8 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
             return dx is None or green(dx, f)
         case Demanded():
             return not lacking(t, f, to)
+        case ChildrenEnded():
+            return all(outcome for _, outcome in f.children)
 
 
 def may_write(k: JournalKind, author: str) -> bool:

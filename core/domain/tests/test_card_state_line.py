@@ -1,5 +1,5 @@
 """A board's capacity for one of its states (ADR 0034, completed): at most that many cards at the state at once, the others at it in line,
-in the order they entered it. A card in line is told by its orchestrator's messages: its rank when it enters, then its turn when the
+in the order they entered it. A card in line is told by its handler's messages: its rank when it enters, then its turn when the
 place frees (the engine's pass, `Cards.sweep`, tells it once). Through the interface, on an in-memory ledger."""
 
 import pytest
@@ -15,7 +15,7 @@ name = "Livraison"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"

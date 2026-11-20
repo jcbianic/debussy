@@ -2,8 +2,9 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, journal=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
+    debussy.journal.page("board:self")  # the journal at a scope (a card, a board, `*`): its lines as a person reads them, a UTC day a page
     debussy.instance.about()  # which Debussy runs, for which instance; its session, who may restart it (`debussy.instance`)
     debussy.runtime.updates()  # the Debussy that runs on this host: its versions, its restart and update cycle (`debussy.runtime`)
     debussy.extensions.report  # the extensions the instance declares, and how each loaded (`kernel.extension`)
@@ -11,7 +12,8 @@ Debussy builds a brick.
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
 `queue_pressure(host)`: how loaded the machine is, as the queue reads it (Host's strain). `queue_terms(cards, boards)`: what
-an owner's board asks of its jobs (its id, its share of the queue).
+an owner's board asks of its jobs (its id, its share of the queue). `card_jobs(line)`: the live jobs of the queue, as Card is handed them
+(each a wait of the card its session belongs to).
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
@@ -25,19 +27,22 @@ from pathlib import Path
 from debussy import account, agent, board, card, host, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
-from debussy.kernel.caller import Caller
-from debussy.kernel.errors import DomainError
+from debussy.journal import Journal
+from debussy.kernel.caller import Caller, engine
+from debussy.kernel.clock import seconds
+from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.queue import Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
+from debussy.queue import JobView, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
+from debussy.session import Tell
 
 
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
-    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
+    both: a board owns its steward; `cards` above them: a card owns its handler and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), the instance they run for (`debussy.instance`: its definition, its subjects, who may restart it), and the Debussy that runs it on
     this host (`debussy.runtime`: its version, its versions to take, its restart and update cycle, ADR 0064).
     An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
@@ -46,6 +51,7 @@ class Debussy:
     assignments: agent.Assignments
     boards: board.Boards
     cards: card.Cards
+    journal: Journal  # the journal read at any scope, by the readers of Card and of Board (ADR 0070)
     host: Host
     queue: Queue
     instance: instance.Keeper
@@ -67,7 +73,7 @@ class Debussy:
 
         def function(role: str) -> str:
             nonlocal kinds
-            if not priority.functions:
+            if not priority.posts:
                 return ""
             if kinds is None:
                 kinds = self.assignments.kinds()
@@ -86,22 +92,33 @@ class Debussy:
 
         return lambda owner, role: priority.rank(function(role), *place(owner))
 
-    def renewal(self, owner: str, role: str) -> session.Renewal | None:
-        """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
-        return self.assignments.renewal(owner, role)
-
     def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
-        """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
-        (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
+        """The engine's pass over every brick, in order. Idempotent. An agent tells Session, at the wiring, what its sessions are told at each launch
+        (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
-            "sessions": self.sessions.sweep(self.ranking(), self.renewal),
+            "sessions": self.sessions.sweep(self.ranking()),
             "assignments": self.assignments.report(),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
+            "jobs": self.queue.report(self._told),
             "quota": self.account.sample(),
         }
+
+    def _told(self, job: JobView) -> bool:
+        """The end of a detached job, told to its owner when that is a session (its key is its id): it wakes, as at the end of a delegation's
+        run. Any other owner (the Director, an engine entry) has no one to wake: it is marked told. False: refused (the pause), said again."""
+        if ":" in job.owner or job.owner in ("director", "external"):
+            return True
+        lasted = f", en {round(seconds(job.started_at, job.ended_at) / 60)} min" if job.started_at and job.ended_at else ""
+        how = "perdu" if job.lost else "expiré" if job.state == "expired" else f"code {job.returncode}"
+        text = f"Ton job {job.id} (`{job.command}`) a fini : {how}{lasted}. Sa sortie : `debussy run output --id {job.id}`."
+        try:
+            self.sessions.tell(Tell(name=job.owner, text=text), engine("sweep"))
+        except DomainError:
+            return False
+        return True
 
 
 def queue_pressure(machine: Host) -> Callable[[], Pressure]:
@@ -116,7 +133,7 @@ def queue_pressure(machine: Host) -> Callable[[], Pressure]:
 
 def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Terms]:
     """What an owner's board asks of its jobs, for the queue (which names no board): the board its session works for, through Card's home
-    (the card it belongs to, or the board whose master it is), and that board's share of the queue, which Board keeps. The Director, an
+    (the card it belongs to, or the board whose steward it is), and that board's share of the queue, which Board keeps. The Director, an
     engine entry, a session of no board or one that does not exist: no group."""
 
     def terms(owner: str) -> Terms:
@@ -144,10 +161,31 @@ def product_clone(boards: board.Boards, s: Settings) -> Path | None:
     return None
 
 
+def card_jobs(line: queue.Queue) -> Callable[[], list[card.Job]]:
+    """The jobs that wait or run, for Card (which names no Queue): read at each ask, by the queue's own list, none that ended."""
+
+    def jobs() -> list[card.Job]:
+        return [
+            card.Job(
+                j.id,
+                j.owner,
+                j.command,
+                j.state == "running",
+                (j.started_at if j.state == "running" else j.requested_at) or "",
+                j.place or 0,
+            )
+            for j in line.list(history=0)
+        ]
+
+    return jobs
+
+
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
-    sessions = session.wire(ledger, s)
+    sessions = session.wire(
+        ledger, s, terms=lambda owner, role: assignments.terms(owner, role)
+    )  # an assignment says at each launch of its sessions when they give way and the tools they must have
     assignments = agent.wire(
         ledger,
         s,
@@ -176,8 +214,9 @@ def build(settings: Settings | None = None) -> Debussy:
         cycle_for=lambda b: boards.cycles(b),
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
-        jobs=lambda owners: Counter(j.owner for j in line.list(history=0) if j.owner in owners),
-    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
+        jobs=lambda: card_jobs(line)(),
+    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
+    journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
@@ -187,6 +226,7 @@ def build(settings: Settings | None = None) -> Debussy:
         assignments=assignments,
         boards=boards,
         cards=cards,
+        journal=journal,
         host=machine,
         queue=line,
         instance=keeper,
@@ -201,8 +241,8 @@ def build(settings: Settings | None = None) -> Debussy:
 
 def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
     """Whom a card entering `state` of the board `id` is told to (ADR 0051): the post whose requests the board holds, when the state is
-    where a request is born and reopened: the Instance Master (a new subject of it), or the Board Master (its conversation). Card names no
-    post; it is handed this (`start`: the Instance Master's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
+    where a request is born and reopened: the Instance Steward (a new subject of it), or the Board Steward (its conversation). Card names no
+    post; it is handed this (`start`: the Instance Steward's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
     if state != board.REQUEST_ENTRY or (to := boards.addressee(id)) is None:
         return None
     kind, ref = to
@@ -233,7 +273,29 @@ class LedgerState:
 
 
 def init_ledger(settings: Settings | None = None) -> LedgerState:
-    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent."""
+    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent. The one opener that migrates: `debussy start`
+    calls it before the services start, and at each restart while they are down (an update is one). A ledger behind this code is
+    migrated by the instance's own Debussy alone (`its_own_debussy`): a checkout started on it is refused, the file left as it was."""
     s = settings or Settings.from_env()
-    ledger = open_ledger(s.ledger)
+    try:
+        ledger = open_ledger(s.ledger)
+    except DomainError as e:
+        if e.code != "LEDGER_BEHIND":
+            raise
+        its_own_debussy(s, Path(__file__))
+        ledger = open_ledger(s.ledger, migrate=True)
     return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
+
+
+def its_own_debussy(s: Settings, code: Path) -> None:
+    """Refused (LEDGER_NOT_ITS_DEBUSSY) when the instance installs its own Debussy (a `.venv` in its folder, where its version is
+    pinned) and `code`, a file of the Debussy that runs, is not inside it: the schema of an instance's ledger moves with the version it
+    pins, never with a branch's code. Without an instance, or one that installs none, any Debussy migrates its ledger."""
+    own = s.instance.folder / ".venv" if s.instance else None
+    if own is None or not own.is_dir() or own.resolve() in code.resolve().parents:
+        return
+    raise refused(
+        "LEDGER_NOT_ITS_DEBUSSY",
+        f"{s.ledger} is behind this code, which is not the Debussy the instance installs ({own}): only that one migrates its "
+        "ledger, when the instance updates. Run this code on a ledger of its own (DEBUSSY_RUNTIME=$(mktemp -d))",
+    )

@@ -1,5 +1,5 @@
 """The description of a type of artifact (card 27): what a board says an artifact must hold, read from its file, told to the
-orchestrator where it needs it (a demand, a refused entry, `board show --card-type`) and shown by `card show`. Through the grammar,
+handler where it needs it (a demand, a refused entry, `board show --card-type`) and shown by `card show`. Through the grammar,
 `prompts` and `Cards`, on an in-memory ledger."""
 
 import pytest
@@ -16,7 +16,7 @@ name = "Décrit"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -39,7 +39,7 @@ when = [{{ artifact = "framing" }}, {{ demanded = true }}]
 demandable = ["framing", "plain", "proto"]
 
 """
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 def parse(artifacts: str):
@@ -83,7 +83,7 @@ def new(w):
     return str(w.cards.create(NewCard(title="Une carte", board="dec")).id)
 
 
-def test_a_demand_tells_the_orchestrator_the_description_and_the_journal_keeps_it(world_):
+def test_a_demand_tells_the_handler_the_description_and_the_journal_keeps_it(world_):
     c = new(world_)
     w = world_.cards.demand(c, Ask(required=["framing"], optional=["proto", "plain"]))
     told = world_.sessions.get("card-1").messages[-1].body
@@ -111,7 +111,7 @@ def test_a_refused_entry_for_a_demand_says_what_each_missing_artifact_must_hold(
     c = new(world_)
     f = tmp_path / "framing.txt"
     f.write_text("x")
-    world_.cards.deposit(c, "framing", f, ORCHESTRATOR)
+    world_.cards.deposit(c, "framing", f, HANDLER)
     world_.cards.demand(c, Ask(required=["proto"]))
     with pytest.raises(DomainError) as e:
         world_.cards.set_state(c, "build")

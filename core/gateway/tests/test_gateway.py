@@ -202,6 +202,12 @@ def test_the_console_starts_sessions_of_the_instance_and_reads_what_its_upkeep_s
     assert [s["id"] for s in demo.get("/instance/upkeep").json()["sessions"]] == [second["session"], first.json()["session"]]
 
 
+def test_the_instance_steward_is_read_at_its_assignment_and_the_former_name_no_longer_answers(demo):
+    demo.post("/instance/sessions", json={"text": "Bonjour"})
+    assert demo.get("/assignments/instance-steward").status_code == 200
+    assert demo.get("/assignments/instance-master").status_code in (404, 405)
+
+
 def test_the_console_asks_a_restart_and_a_definition_that_does_not_read_is_a_422(demo, demo_folder):
     r = demo.post("/instance/restart")
     assert r.status_code == 202 and r.json()["asked_at"] and demo.get("/instance/upkeep").json()["phase"]["state"] == "asked"

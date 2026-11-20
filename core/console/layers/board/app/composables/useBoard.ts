@@ -1,9 +1,9 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
-// the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
+// the form of a new card (or, on a board without a card type, of a type asked of its steward), the arming dialog (the issues of one of its
 // groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and what waits, whatever the reason (read apart, whatever its search) and its figures (cost, delivery: read apart, on a slow tick) and set a card at a time,
-// and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its orchestrator does, ADR 0065), speak to its master from the rail or its panel),
-// its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
-// conversation, through useBoardMaster. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
+// and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its handler does, ADR 0065), speak to its steward from the rail or its panel),
+// its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
+// conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
 export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
@@ -43,12 +43,15 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
 
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
+  const splits = computed(() => cards.data.value?.splits ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
   /** The cards not at an end of the board, whatever is searched: the badge by its title. */
   const openCards = computed(() => cards.data.value?.open ?? 0);
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
+  const toDecide = computed(() => boardToDecide(cards.data.value));
+  const longest = computed(() => boardLongestAwaiting(cards.data.value));
   const waiting = computed<BoardWaiting[]>(() => waited.data.value?.cards ?? []);
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
@@ -86,7 +89,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
 
   /** The form's card put on the board: the dialog closes and the form empties. */
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
-  /** A card's orchestrator asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
+  /** A card's handler asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
   const relaunch = (card: number) => relaunching.run(async () => { await api.relaunch(card); await refresh(); });
   /** The issues of the form's group, read on GitHub now: when the dialog opens, when its group changes, on « Relire ». A read for a
    * group the form has left since is dropped. */
@@ -99,14 +102,14 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   watch(() => arming.value.group, () => { armable.value = null; if (armOpen.value) void readIssues(); });
   /** The issue chosen armed into a card of the board: the dialog closes and the form empties. */
   const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
-  /** The message to the board's master, which the first one starts. */
+  /** The message to the board's steward, which the first one starts. */
   const tell = (talk?: BoardTalk) => telling.run(async () => {
     await api.tell(id.value, message.value, talk, await Promise.all(files.value.map(toUpload)));
     message.value = ""; files.value = [];
     await detail.refresh();
   });
 
-  /** The form's type asked of the board's master; the page goes to the master's session, where it writes it with the Director. */
+  /** The form's type asked of the board's steward; the page goes to the steward's session, where it writes it with the Director. */
   const askType = () => asking.run(async () => {
     const told = await api.askType(id.value, toBoardTypeRequest(newType.value));
     typing.value = false;
@@ -117,7 +120,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready, watched.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, watching, watchedByCard, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, watching, watchedByCard, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

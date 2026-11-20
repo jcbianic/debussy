@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Literal
 
 from debussy.artifact import ArtifactType
@@ -40,7 +41,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    steward: PostView | None = None  # its Stage Steward's post (ADR 0040, 0042); None: none
     demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
 
     @classmethod
@@ -53,7 +54,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
-            master=PostView.of(s.master) if s.master else None,
+            steward=PostView.of(s.steward) if s.steward else None,
             demandable=list(s.demandable),
         )
 
@@ -138,11 +139,12 @@ class DecisionView(View):
     options: list[OptionView]
 
     @classmethod
-    def of(cls, x: d.Decision) -> DecisionView:
+    def of(cls, x: d.Decision, on: Sequence[str] | None = None) -> DecisionView:
+        """`on`: the pieces it covers on a card (`model.pieces`), the types it is declared on by default."""
         return cls(
             id=x.id,
             label=x.label,
-            on=list(x.on),
+            on=list(x.on if on is None else on),
             options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note) for o in x.options],
         )
 
@@ -179,7 +181,7 @@ class WaitingView(View):
 
 class CardTypeView(View):
     """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
-    orchestrator it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
+    handler it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
     gives some of them in place of the board's."""
 
     id: str
@@ -190,11 +192,11 @@ class CardTypeView(View):
     artifacts: list[ArtifactTypeView] = []
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
-    orchestrator: PostView | None = None
+    handler: PostView | None = None
 
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
-        o = t.orchestrator
+        o = t.handler
         return cls(
             id=t.id,
             label=t.label,
@@ -204,7 +206,7 @@ class CardTypeView(View):
             artifacts=[ArtifactTypeView.of(a) for a in x.staged(t)],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
-            orchestrator=PostView.of(o) if o else None,
+            handler=PostView.of(o) if o else None,
         )
 
 

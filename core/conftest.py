@@ -9,8 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
@@ -20,10 +19,11 @@ import pytest
 from debussy import account, instance, runtime
 from debussy.agent import Assignments
 from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
-from debussy.build import Debussy, waking
+from debussy.build import Debussy, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
+from debussy.journal import Journal
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
@@ -99,14 +99,15 @@ class Watched:
         return getattr(self._db, name)
 
 
-def outside(ledger: Ledger, what: str, f: Any) -> Any:
+def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True) -> Any:
     """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach; called
-    while `touching()` is open, noted there."""
+    while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, which only the first
+    watch applies to)."""
 
     def call(*args: Any, **kwargs: Any) -> Any:
         if held(ledger.lock):
             FAULTS.append(f"{what} called with the ledger's lock held")
-        if TOUCHED:
+        if noted and TOUCHED:
             TOUCHED[-1].append(what)
         return f(*args, **kwargs)
 
@@ -244,6 +245,7 @@ class World:
         self.sessions = Sessions(
             ledger,
             self.agent,
+            terms=lambda owner, role: self.terms_of(owner, role),
             media=self.folder.parent / "runtime" / "media" / "sessions",
             cap=cap,
             paused=lambda: self.paused,
@@ -260,7 +262,10 @@ class World:
             works=lambda id: self.cards.works(id),
             clock=clock,
         )
-        self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
+        self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
+            owner, role
+        )  # what an owner says at each launch
+        self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
@@ -302,24 +307,36 @@ class World:
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
+            jobs=outside(
+                ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False
+            ),  # the queue is on the ledger: no process, no file
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
             jobs=lambda owners: Counter(j.owner for j in self.queue.list(history=0) if j.owner in owners),
         )
+        self.journal = Journal(
+            ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock
+        )  # the journal read at any scope (ADR 0070)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
         for verb in (
             "start",
             "alive",
-            "exit_code",
+            "ending",
             "output",
             "stop",
         ):  # processes and files: never with the ledger's lock held, noted when touched
             setattr(self.executor, verb, outside(ledger, f"the queue's {verb}", getattr(self.executor, verb)))
         self.pressure = Pressure()  # how loaded the machine is, for the queue: unloaded, unless a test says otherwise
-        self.queue = Queue(
-            ledger, self.executor, paused=lambda: self.paused, pressure=lambda: self.pressure, clock=clock, sleep=lambda s: None
+        self.queue: Queue = Queue(
+            ledger,
+            self.executor,
+            paused=lambda: self.paused,
+            pressure=lambda: self.pressure,
+            clock=clock,
+            sleep=lambda s: None,
+            ram=16 << 30,  # a quarter: 4 GiB a job
         )
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
@@ -332,6 +349,7 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
+            journal=self.journal,
             host=self.host,
             queue=self.queue,
             instance=self.instance,
@@ -405,6 +423,7 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
+            journal=self.journal,
             host=self.host,
             queue=self.queue,
             instance=self.keeper(settings, lambda: extensions.report),
@@ -448,7 +467,7 @@ class World:
         return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
-        """The board `id` defined by `text`, as its Board Master would: its file written in the instance's folder, then the pass."""
+        """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
         self.declare_agents(text)
@@ -498,6 +517,19 @@ class World:
         other.start()
         other.join()
         return got[0]
+
+
+@pytest.fixture
+def ask():
+    """A builder of a questionnaire's `[[questions]]` table, with a `context` by default (a deposit refuses a question without one, card
+    61): `context=None` leaves it out, for the tests of the refusal; `extra` is TOML lines added to the table."""
+
+    def build(id="a", text="t", context="Ce qui est demandé, et ce qu'engage chaque option.", extra=""):
+        head = f"[[questions]]\nid = '{id}'\ntext = {text!r}\n"
+        ctx = "" if context is None else f"context = {context!r}\n"
+        return head + ctx + "options = [{id='x',label='X'},{id='y',label='Y'}]\n" + extra
+
+    return build
 
 
 @pytest.fixture

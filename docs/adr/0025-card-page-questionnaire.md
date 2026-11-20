@@ -36,6 +36,17 @@ posées) et n'envoie que celles-là. **Le domaine refuse** (`QUESTION`, invalide
 les réponses du lot comptant avec les précédentes : c'est le plus simple, et un envoi de la console ne s'y heurte jamais. Une
 réponse donnée avant que son option parente change reste au journal, sans effet : la question cachée n'est plus ouverte.
 
+**D2 ter (amendement, carte 61). Une question a quatre éléments, bornés au dépôt.** Le titre (`text`, une ligne, 300 caractères
+au plus, sans numéro en tête), la description (`context`, **obligatoire**, `CONTEXT_MAX` = 600 caractères au plus ; la cible, environ
+250, est écrite dans la grammaire `QUESTIONNAIRE` seulement, aucune règle ne la lit), le contexte élargi (`background`, facultatif,
+Markdown, `BACKGROUND_MAX` = 4000) et les options. Le titre et la description se suffisent, contexte élargi replié : le Directeur
+répond souvent plus tard, sans la session ni le cadrage sous les yeux. **Seul le dépôt vérifie ces bornes** : `held` ne revalide
+rien, et une ligne d'avant se relit et s'affiche telle quelle, avec un `context` vide ou trop long. La console a un présenteur
+unique, `CardQuestionHead` (question à l'étape et question répondue) : titre, description, puis le contexte élargi dans un
+`BaseDisclosure` replié ; le Récapitulatif garde le seul titre. La commande `c` (`card.question.context`) déplie ou replie tous les
+contextes élargis du **dépôt courant** ; elle n'a d'acte que si ce dépôt en contient un, sinon `c` reste « Nouvelle carte ». L'état
+déplié est celui de la page (clés `<dépôt>:<question>`), jamais persisté.
+
 **D3. Le Directeur répond question par question, et une réponse ne déplace rien.** `debussy card answer --id N --artifact L
 --question Q [--option O] [--note …]` (`POST /cards/{id}/answers` ; la console : un bouton par option, une note) écrit une ligne
 `reply` au journal, signée, et la transmet à l'orchestrateur, comme une décision (ADR 0021, D7). `reply` est un genre du core : un type
@@ -59,6 +70,60 @@ note, sans option) vaut réponse à toute question, avec ou sans options. Tant q
 attendue, pas un verdict), datée de la plus ancienne question ouverte ; elle cesse quand tout est répondu. Ce n'est **pas** un gate : aucun
 déplacement n'en dépend, et l'ADR 0044 ou le board restent seuls à en poser.
 
+**D2 quater (amendement, carte 55). Le DAG : des boîtes reliées par leurs besoins, chacune avec ses questions.** Une troisième forme
+d'artefact, `form = "dag"`, pour un cadrage long où les questions dépendent les unes des autres et où l'agent précise la suite au fil
+des réponses. Elle exige `interactive = "always"` : les boîtes non traitées suspendent toujours le verdict.
+
+*Le vocabulaire.* La **boîte** (`node` dans le fichier et le code) porte un groupe de questions et ses **besoins** (`needs` : les boîtes
+qu'elle attend). Son **empreinte** dit ce que le Directeur a eu sous les yeux. L'**envoi** est la réponse du Directeur à une boîte
+entière. Une boîte a cinq états, chacun avec son id : **en pointillé** (`dashed`, que la console affiche « À préciser » : sans question),
+**bloquée** (`blocked`), **prête** (`ready`), **traitée** (`done`), **rouverte** (`reopened`). « Traitée » remplace « validée ».
+
+*Les deux niveaux.* Le fichier est TOML : des `[[nodes]]` (`id`, `label`, `needs`, `context`) et leurs `[[nodes.questions]]`, au format
+du questionnaire (D2). `after` (D2 bis) n'est permis qu'entre les questions d'une même boîte ; les ids de question sont uniques dans
+tout le fichier. Bornes : 16 boîtes au plus, 6 questions au plus par boîte ; une boîte sans question est en pointillé. La grammaire demande
+3 besoins au plus par boîte (ce que le fil d'Ariane de la console peut montrer) : **demandés, non contrôlés**. Le dépôt refuse, avec une
+place qui nomme le fautif, un cycle, un besoin inconnu, un id en double (de boîte ou de question), un dépassement des bornes, un `after`
+qui vise une autre boîte.
+
+*L'empreinte.* Celle d'une **question** est `(id, text, options, after)` ; celle d'une **boîte** est l'ensemble de celles de ses
+questions, triées par id. L'ordre des questions, `label`, `needs`, `context`, `why` et `recommend` changent sans rien rouvrir. L'empreinte
+d'une question découle de celle de la boîte : la console reçoit la première toute faite.
+
+*Le report des réponses.* Une question **compte** si sa dernière réponse a été donnée sur une version où sa boîte avait la même
+empreinte. Une boîte est **traitée** quand chacune de ses questions posées (D2 bis) compte. Une question dont la propre empreinte n'a
+pas changé garde sa dernière réponse dans la vue : c'est le préremplissage d'une boîte rouverte, qui se renvoie entière.
+
+*La règle d'état, calculée par la brique, une fois.* Par priorité : **en pointillé** (sans question), puis **traitée**, puis **bloquée**
+(un besoin n'est pas traité), puis **rouverte** (déjà envoyée, plus traitée), puis **prête**. Une boîte traitée le reste quand l'un de
+ses besoins est rouvert : **pas de cascade**, c'est à l'agent de rouvrir ce qui ne tient plus. Le verdict, « attend le Directeur », le
+contrôle d'un envoi, la console, `card show` et le message à l'agent lisent tous cette règle ; l'agent ne garde aucun état.
+
+*L'envoi.* Le Directeur seul envoie, une boîte à la fois, entière : toutes ses questions posées, sinon l'envoi est refusé (« la boîte
+attend 5 réponses, l'envoi en porte 3 »). Une réponse de session est refusée. Une boîte bloquée ou en pointillé s'ouvre en lecture et se
+commente (`comment`, avec `box`), mais ne s'envoie pas. L'envoi est refusé si la boîte a été réécrite depuis la version que le Directeur a
+sous les yeux (« réécrite depuis, relisez-la »), sinon il est porté sur la version courante. Un renvoi est permis (« renvoyée »). Une note
+seule est une réponse (D3 bis) ; si l'agent y lit un refus, il rouvre la boîte. Un envoi réveille l'orchestrateur une fois, avec un seul
+message : la boîte, ses réponses, ce qu'elle débloque.
+
+*Le redépôt.* L'agent redépose le fichier entier. Pour changer l'empreinte d'une boîte traitée, il écrit `reopen = true` sur la boîte, ou
+`dropped = ["id"]` pour retirer une question ; sinon le dépôt est refusé. Un `reopen` ou un `dropped` sans objet est refusé aussi. Ces
+contrôles se font sous le verrou.
+
+*Le rédacteur.* L'orchestrateur est le seul à rédiger le DAG ; un délégué fournit du contenu et ne dépose rien. C'est le contrat de
+l'agent, donné par la grammaire : la brique ne le contrôle pas.
+
+*Le verdict et l'attente.* Le verdict n'est demandé que lorsque chaque boîte est traitée et que les pièces ont été redéposées après le
+dernier envoi. La carte attend le Directeur s'il existe une boîte prête ou rouverte, sinon l'agent. Cela garde la règle actuelle d'`interactive_at` :
+un redépôt du DAG compte comme tout dépôt interactif.
+
+*La lecture.* `debussy card artifact --show` relit le fichier déposé, pour toutes les formes (un verbe de la brique : la CLI reste
+mince et le verrou est relâché).
+
+*Les coutures pour l'analyse.* Le contrôle du graphe ignore les questions ; le dessin ne connaît que des boîtes avec un état ; « en
+pointillé = sans question » reste dans la couche interactive. Un graphe d'analyse viendra plus tard comme une forme `graph` avec un
+`status`, **pas** comme un mode de `dag`.
+
 ## Options écartées
 
 - **Une question comme décision dynamique** (une décision dont l'orchestrateur donne les options) : la décision reste ce que le board
@@ -68,6 +133,10 @@ déplacement n'en dépend, et l'ADR 0044 ou le board restent seuls à en poser.
 - **Des catégories tirées des colonnes** : une colonne range des états, pas des artefacts ; un cadrage peut servir à plusieurs états.
 - **Relire le fichier d'un questionnaire à chaque lecture de la carte** : la page relit la carte souvent ; ce qui touche un fichier est
   un verbe à part. Les questions sont lues une fois, au dépôt.
+- **Le prototype HTML comme produit** (D2 quater) : l'état serait calculé par la page, et rien ne se garderait d'une version à l'autre.
+- **Le questionnaire étendu** (D2 quater) : il repart de zéro à chaque dépôt et ne donne qu'un parent par question.
+- **Un patch au lieu du redépôt entier** (D2 quater) : le fichier entier se contrôle sous le verrou d'un coup ; `reopen` et `dropped`
+  disent ce qui change.
 
 ## Ce qui suit
 
