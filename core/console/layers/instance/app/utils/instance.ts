@@ -72,6 +72,13 @@ export function debussyVersion(a: About, u?: UpdateCheck | null): string {
   return u?.by === "tag" ? u.running : a.debussy;
 }
 
+/** The attention's element that says the ledger and the code are at odds, if there is one: its words are the domain's, shown as they come. */
+export const ledgerMismatch = (u: Pick<Upkeep, "attention"> | null | undefined): Attention | null =>
+  u?.attention.find((a) => a.kind === "ledger_mismatch") ?? null;
+
+/** The tone of the header's pill: a ledger at odds with the code is bad, whatever the check of the versions says. */
+export const instancePillTone = (verdict: Tone | null | undefined, mismatch: Attention | null): Tone => (mismatch ? "bad" : (verdict ?? "neutral"));
+
 /** What Debussy's lag is, said in the header's pill; null: nothing to say (up to date, nothing published, not checked yet). */
 export function updatePill(c: UpdateCheck | null | undefined): string | null {
   if (!c?.behind.length) return null;
