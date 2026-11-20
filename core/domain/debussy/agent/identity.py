@@ -159,7 +159,7 @@ class Agent:
         (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the
         whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
 
-        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0076): it loses `WRITERS`, and Bash, where it has it, is
+        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0077): it loses `WRITERS`, and Bash, where it has it, is
         read as these patterns. Declared, not proven: under `bypassPermissions` a Bash pattern leaves Bash whole (measured), the agent's
         brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
         tools = self.allowed_tools
