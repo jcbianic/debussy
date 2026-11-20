@@ -662,11 +662,13 @@ const QUALITY_REPORTED: Record<string, Record<string, string>> = {
   coverage: { total: "globale", lines: "lignes", branches: "branches", patch_covered: "lignes du patch couvertes", patch_total: "lignes du patch" },
   complexity: { python: "Python", console: "console" },
   debts: { lists: "listes", escapes: "échappatoires" },
+  tests: { pytest: "pytest", console: "console", e2e: "e2e", slow: "de plus d'1 s" },
 };
 const QUALITY_PERCENT = new Set(["total", "lines", "branches"]);
 
 /** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
 function cardQualityFigure(f: Schemas["MeasureFigure"], metric = ""): string {
+  if (f.name.startsWith("time.")) return `durée ${f.name === "time.total" ? "totale" : f.name.slice(5)} ${String(f.value).replace(".", ",")} s`;
   const word = QUALITY_REPORTED[metric]?.[f.name];
   if (word) return `${word} ${String(f.value).replace(".", ",")}${metric === "coverage" && QUALITY_PERCENT.has(f.name) ? " %" : ""}`;
   const [kind, change] = f.name.split("_");

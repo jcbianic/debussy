@@ -477,7 +477,7 @@ test("the quality rows say each reading in words, an absent one « absente », n
     { metric: "coverage", card: [{ name: "patch_covered", value: 9 }, { name: "patch_total", value: 10 }], repo: [{ name: "total", value: 98.4 }, { name: "lines", value: 98.8 }, { name: "branches", value: 96.4 }], files: [] },
     { metric: "complexity", card: null, repo: [{ name: "python", value: 22 }, { name: "console", value: 15 }], files: [] },
     { metric: "debts", card: null, repo: [{ name: "lists", value: 92 }, { name: "escapes", value: 30 }], files: [] },
-    { metric: "tests", card: null, repo: null, files: [] },
+    { metric: "tests", card: null, repo: [{ name: "pytest", value: 2985 }, { name: "slow", value: 12 }, { name: "time.total", value: 412.5 }, { name: "time.e2e", value: 323 }], files: [] },
   ]);
   assert.deepEqual(r[0], { metric: "lines", label: "Lignes", card: "source +120 · source −0 · test +80", repo: "source 49010 · ratio 1,15" });
   assert.deepEqual(r[1], {
@@ -494,5 +494,10 @@ test("the quality rows say each reading in words, an absent one « absente », n
   });
   assert.deepEqual(r[3], { metric: "complexity", label: "Complexité", card: "absente", repo: "Python 22 · console 15" });
   assert.deepEqual(r[4], { metric: "debts", label: "Dettes", card: "absente", repo: "listes 92 · échappatoires 30" });
-  assert.deepEqual(r[5], { metric: "tests", label: "Tests", card: "absente", repo: "absente" });
+  assert.deepEqual(r[5], {
+    metric: "tests",
+    label: "Tests",
+    card: "absente",
+    repo: "pytest 2985 · de plus d'1 s 12 · durée totale 412,5 s · durée e2e 323 s",
+  });
 });

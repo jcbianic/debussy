@@ -249,6 +249,8 @@ def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
         )
         for metric, (card, repo) in ms.REPORTED.items():
             rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
+        if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
+            rows["tests"].repo = [*(rows["tests"].repo or []), *times]
     return list(rows.values())
 
 
@@ -256,6 +258,12 @@ def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[Measur
     """The figures of a metric the report gives, in the order of the vocabulary; None when it gives none."""
     found = {f: m.report[f"{metric}.{f}"] for f in figures if f"{metric}.{f}" in m.report}
     return _figures(found) if found else None
+
+
+def _timed(m: ms.Measure) -> list[MeasureFigure]:
+    """The durations of the measure (`time.total`, then each step's), in seconds; none when the CLI gave none."""
+    found = sorted((n, v) for n, v in m.report.items() if n.startswith(ms.TIME))
+    return _figures(dict(sorted(found, key=lambda x: x[0] != f"{ms.TIME}total")))
 
 
 def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:

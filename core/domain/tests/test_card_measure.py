@@ -286,3 +286,16 @@ def test_a_measure_taken_without_a_report_keeps_none(two, repo):
     two.cards.measure("1", repo)
     m = j.measurement(lines_of(two, 1)[0])
     assert m.report == {} and not m.unreadable
+
+
+def test_the_durations_and_the_test_counts_ride_on_the_tests_row_whatever_the_report(two, repo):
+    two.cards.measure("1", repo, report='{"tests.pytest": 3, "tests.slow": 1}', timings={"pytest": 7.0, "e2e": 323.04, "total": 330.04})
+    assert named(rows_of(two)["tests"].repo) == {"pytest": 3, "slow": 1, "time.total": 330.0, "time.e2e": 323.0, "time.pytest": 7.0}
+    assert rows_of(two)["tests"].card is None
+
+
+def test_the_durations_are_kept_when_the_report_is_unreadable_and_absent_when_none_were_taken(two, repo):
+    two.cards.measure("1", repo, report="not json", timings={"total": 5})
+    assert named(rows_of(two)["tests"].repo) == {"time.total": 5.0}
+    two.cards.measure("1", repo)
+    assert rows_of(two)["tests"].repo is None  # a measure without durations shows none, never 0
