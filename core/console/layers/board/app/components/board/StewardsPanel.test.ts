@@ -28,6 +28,8 @@ test("a task steward's panel gives its context and title, who it is, its status 
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");
   assert.equal(find("[data-description]")!.textContent, "Board Flux · gardien de cartes");
   assert.equal(text(find("[data-test=steward-who]")), "2 gardiens · board-steward");
+  assert.ok(find(".steward-who__id [data-test=steward-who]"), "the name sits in the identity column the stylesheet lays out");
+  assert.ok(find(".steward-who__cost [data-test=steward-cost]"), "the cost sits in its own column, whose line wraps");
   assert.equal(find("[data-test=stewards-status]")!.getAttribute("data-status"), "running");
   assert.equal(text(find("[data-test=steward-since]")), "1 au travail · 1 au repos");
   assert.equal(text(find("[data-test=steward-cost]")), "$4.20");
@@ -200,4 +202,10 @@ test("a post switched off says so in « Maintenant » with the notices it holds,
 test("a failure of the switch is shown at the foot", async () => {
   const { find } = await mount(StewardsPanel, { ...base, failure: "Refusé." });
   assert.equal(text(find("[role=alert]")), "Refusé.");
+});
+
+test("a post is named by its agent's name, never by its raw id", async () => {
+  const entry = task({ post: { function: "board-steward", agents: [{ agent: "nch03g", agent_name: "Watcher", weight: 1, share: 100 }] } as never });
+  const { find } = await mount(StewardsPanel, { ...base, entry });
+  assert.equal(text(find("[data-test=steward-who]")), "2 gardiens · Watcher");
 });

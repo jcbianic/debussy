@@ -38,7 +38,7 @@ const card = computed(() => (m.value && props.target ? boardQueue(m.value, props
 const who = computed(() => {
   const e = m.value;
   if (!e) return { name: "", sub: "", initial: "" };
-  const agents = [...new Set(e.post.agents.map((a) => a.agent))];
+  const agents = [...new Set(e.post.agents.map((a) => a.agent_name || a.agent))];
   if (e.kind === "task") return { name: e.keepers.length ? `${e.keepers.length} ${e.keepers.length > 1 ? "gardiens" : "gardien"} · ${agents.join(", ")}` : "Aucun gardien", sub: e.keepers.map((k) => k.name).join(" · ") || "aucun gardien encore", initial: String(e.keepers.length || "·") };
   return { name: agents[0] ?? "", sub: e.keepers[0]?.name ?? "à naître", initial: (agents[0] ?? "?").slice(0, 1).toUpperCase() };
 });
@@ -58,8 +58,8 @@ const views = computed(() => [
       <header class="steward-head">
         <div class="steward-who">
           <span class="steward-avatar" :data-status="m.status" aria-hidden="true">{{ who.initial }}</span>
-          <div class="steward-relievedKeeper_id"><b data-test="steward-who">{{ who.name }}</b><small>{{ who.sub }}</small></div>
-          <div class="steward-relievedKeeper_cost" title="Coût cumulé du poste, relèves comprises"><b class="num" data-test="steward-cost">{{ usd(m.cost_usd) }}</b><small>{{ boardSessionsText(m) }}</small></div>
+          <div class="steward-who__id"><b data-test="steward-who">{{ who.name }}</b><small>{{ who.sub }}</small></div>
+          <div class="steward-who__cost" title="Coût cumulé du poste, relèves comprises"><b class="num" data-test="steward-cost">{{ usd(m.cost_usd) }}</b><small>{{ boardSessionsText(m) }}</small></div>
         </div>
         <p class="steward-state">
           <BasePill :data-status="m.status" data-test="stewards-status"><span class="steward-dot" :data-status="m.status" />{{ BOARD_STEWARD_STATUS[m.status] }}</BasePill>
