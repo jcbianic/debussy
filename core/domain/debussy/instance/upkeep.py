@@ -96,7 +96,7 @@ class UpkeepState(View):
 
 
 class Rekeyed(View):
-    """What the step that gives the boards and the agents their emitted ids did (ADR 0071): how many files it renamed, how many sessions it
+    """What the step that gives the boards and the agents their emitted ids did (ADR 0073): how many files it renamed, how many sessions it
     archived, the folders of the runtime it renamed, the mentions of an old id it found in the instance's texts (`<runtime>/rekey.md`
     lists them), and whether `debussy.toml` changed (`restart`: a restart applies it)."""
 
@@ -220,7 +220,7 @@ class Upkeep:
         return st.model_copy(update={"defined": defined, "changed": defined != self._instance, "changes": changes(self._instance, defined)})
 
     def rekey(self) -> Rekeyed:
-        """The one migration that gives the boards and the agents emitted ids, past the ledger (ADR 0071): it runs only while the ledger holds
+        """The one migration that gives the boards and the agents emitted ids, past the ledger (ADR 0073): it runs only while the ledger holds
         the correspondence (`id_rekey`) and empties it last, so that a step that stopped is done again whole, and changes nothing the second
         time. The agents' files, then the boards' (they cite the agents'), `debussy.toml`; the sessions that keep an old id archived (the
         masters', the stage and task masters', the talks and discussions: every assignment that holds a thread; the card orchestrators stay);
@@ -239,7 +239,7 @@ class Upkeep:
                 path.write_text(said, encoding="utf-8")
                 restart = True
         held = [a.key for a in self._agents.list(archived=False).assignments if a.thread]
-        archived = self._agents.retire(held, reason="ids émis (ADR 0071) : cette session garde un ancien id en mémoire") if held else 0
+        archived = self._agents.retire(held, reason="ids émis (ADR 0073) : cette session garde un ancien id en mémoire") if held else 0
         moves = rekey.moved(self._folder, files)
         listed = rekey.mentions(self._instance.folder, boards, agents) if self._instance is not None else []
         self._folder.mkdir(parents=True, exist_ok=True)

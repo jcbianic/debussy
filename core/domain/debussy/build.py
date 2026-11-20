@@ -254,7 +254,7 @@ class LedgerState:
     path: Path
     version: int
     migrated_from: int
-    rekeying: bool = False  # the ledger holds the correspondence old id -> emitted id (ADR 0071): the files are not rewritten yet
+    rekeying: bool = False  # the ledger holds the correspondence old id -> emitted id (ADR 0073): the files are not rewritten yet
 
     @property
     def what(self) -> str:
