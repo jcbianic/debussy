@@ -13,12 +13,13 @@ const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], b
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
 const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard> = {}): PlacedCard => ({
   card: { id: 12, title: "Le tableau des sessions", state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", brief: "", requester: "director",
-    requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "" },
+    requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity },
   moves: [{ state: "build", label: "Construction", refused: "il faut une décision verte" }, { state: "closed", label: "Fermée", refused: "" }],
   awaited: [],
   waiting: [],
   outcome: "",
+  title_provisional: false,
   ...more,
 });
 /** A tile as a page draws it: the card's page and its orchestrator's are the page's to name (props), not the tile's. */
@@ -151,4 +152,13 @@ test("its links are the page's to name: every link to the card goes where `to` s
   assert.deepEqual([text(open.find(".cardtile__cell")), open.find(".cardtile__cell")!.getAttribute("href")], ["Ouvrir", "/elsewhere/cards/12"]);
   const decide = await mount(CardTile, props(placed({ word: "awaits" }), named));
   assert.deepEqual([text(decide.find("[data-test=board-decide]")), decide.find("[data-test=board-decide]")!.getAttribute("href")], ["Trancher", "/elsewhere/cards/12"]);
+});
+
+test("a card whose title is provisional says so for the style to dim it, and a titled one does not", async () => {
+  const m = await mount(CardTile, props(placed({}, { title_provisional: true })));
+  assert.equal(m.find("[data-test=board-card]")!.hasAttribute("data-provisional"), true);
+  m.unmount();
+  const titled = await mount(CardTile, props(placed({}, { title_provisional: false })));
+  assert.equal(titled.find("[data-test=board-card]")!.hasAttribute("data-provisional"), false);
+  titled.unmount();
 });
