@@ -296,16 +296,6 @@ def test_the_former_master_key_of_the_instance_gives_the_same_post_and_names_its
     assert "instance.master : l'agent 'nadia' n'est déclaré ni" in defined(world, folder, '"nadia"', key="master").state().problem
 
 
-def test_the_former_master_key_of_the_instance_gives_the_same_post_and_names_itself_when_it_does_not_read(world, tmp_path):
-    for key, wanted in (("steward", ""), ("master", "")):
-        folder = tmp_path / key
-        folder.mkdir()
-        assert defined(world, folder, "{ ravel = 2, satie = 1 }", key=key).state().problem == wanted
-    folder = tmp_path / "bad"
-    folder.mkdir()
-    assert "instance.master : l'agent 'nadia' n'est déclaré ni" in defined(world, folder, '"nadia"', key="master").state().problem
-
-
 def archived(world, tmp_path, agent):
     """An instance whose `[archive]` names `agent`; nadia is declared by the instance, in its `agents/`."""
     folder = tmp_path / "archiving"

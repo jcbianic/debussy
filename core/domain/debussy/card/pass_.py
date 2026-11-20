@@ -47,7 +47,7 @@ class Pass:
         quota: Callable[[str], bool],
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task master may be
+        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
         told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
         reads their activity)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
@@ -263,7 +263,7 @@ class Pass:
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def stage(self, board: str, caller: Caller, archivable: int) -> int:
-        """Each card that entered a state naming a stage master is told to it once per entry (the master is an agent the board owns,
+        """Each card that entered a state naming a stage steward is told to it once per entry (the steward is an agent the board owns,
         born on the first, in the board's workdir), and a final state that names none has the instance's archivist (ADR 0056), told at
         most `archivable` cards; how many it was told. A message, never a barrier."""
         try:
@@ -305,7 +305,7 @@ class Pass:
     def _told(self, s: Summons, caller: Caller) -> bool:
         if s.wake is not None:
             return s.wake(s.text, caller)
-        m = s.master
+        m = s.steward
         return self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller) if m else bool(self.tell_handler(s.card, s.text, caller)[0])
 
     def _proved(self, card: int, proof: Proof) -> None:
@@ -335,7 +335,7 @@ class Pass:
         self.deliver(reunited(live, cycles.cards.outcome, told, aside), caller)
 
     def watch(self, board: str, caller: Caller) -> None:
-        """Each card stalled or silent (ADR 0046) is told to a task master of the board, once per stop or silence. A card finished or archived frees its
+        """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived frees its
         place, the guard switched off or not: switched off (`card_off`), it tells nothing and judges nothing, what is due is told once it
         is back on. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:

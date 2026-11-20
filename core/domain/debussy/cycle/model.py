@@ -25,8 +25,8 @@ AWAITS, FAILED = (
     "failed",
 )  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
 STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose handler stopped without a word, a watch's matter (ADR 0046)
-WATCH_TRIES = 2  # the times a card stalled is told to a task master before the Director is asked, when `[watch]` says no `tries`
-WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
+WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the Director is asked, when `[watch]` says no `tries`
+WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says no `pool`
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
@@ -195,21 +195,21 @@ class State:
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: Post | None = None  # its Stage Master's post, the agents told each card that enters it (ADR 0040, 0042); None: none
-    master_after: int = (
-        0  # minutes a card must have stayed in the state before its stage master is told (ADR 0040, D3 amended); 0: on entry
+    steward: Post | None = None  # its Stage Steward's post, the agents told each card that enters it (ADR 0040, 0042); None: none
+    steward_after: int = (
+        0  # minutes a card must have stayed in the state before its stage steward is told (ADR 0040, D3 amended); 0: on entry
     )
     demandable: tuple[str, ...] = ()  # the artifact types the Director may demand for the entry into it (ADR 0044, D4); none: none
 
 
 @dataclass(frozen=True)
 class Watch:
-    """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
+    """A board's watch (ADR 0046): the post of its task stewards, `stalled` the minutes a card must have stood still, unexplained, to be
     told to one of them, `pool` the cards each keeps at most, `silent` the minutes a card at work may go without a line (0: the
     board does not watch for it, ADR 0046, D2 bis) and `tries` the times a card is told to one for the same entry in a state (at the
     last, the core asks the Director)."""
 
-    master: Post
+    steward: Post
     stalled: int
     pool: int = WATCH_POOL
     silent: int = 0

@@ -1180,7 +1180,7 @@ def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[As
     them (`_birth_of` reads them the same way): a conversation of its steward, a state's stage steward. Another post has no relief."""
     if label == d.FUNCTIONS[d.BOARD_STEWARD]:
         return {a.role for a in live if is_conversation_of(a.name, d.STEWARD_TALK, board)}
-    stage = next((s.id for s in x.cards.states if s.master and label == definition.stage_post(s.label)), None)
+    stage = next((s.id for s in x.cards.states if s.steward and label == definition.stage_post(s.label)), None)
     return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}
 
 

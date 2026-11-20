@@ -200,7 +200,7 @@ class WatchView(View):
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled, tries=w.tries)
+        return cls(master=PostView.of(w.steward), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
 class IssueGroupView(View):

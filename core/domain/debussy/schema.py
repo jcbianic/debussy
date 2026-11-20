@@ -74,7 +74,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
     board.SCHEMA_V7,  # 26. board_state_pause: a state paused, since when, this machine's
     account.SCHEMA_V3,  # 27. quota_probe: the probe's last reading and how it went, once in <runtime>/quota.json
-    card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage master of the state it entered, once per entry
+    card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage steward of the state it entered, once per entry
     board.SCHEMA_V8,  # 29. board_issue_groups.status: the status on a GitHub Project an arming dialog first shows
     card.SCHEMA_V10,  # 30. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
     _LANES_V1,  # 31. lanes, lane_journal
@@ -89,7 +89,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
     agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
     board.SCHEMA_V9,  # 42. board_pause: a board paused, since when, this machine's
-    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
+    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task steward that keeps a stalled card, and the stop it was last told of (ADR 0046)
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
     _LANES_V4,  # 46. lanes.seen: the last state of a lane settled toward the handler of the lane it lands in
@@ -118,11 +118,11 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V5,  # 69. jobs.mem_limit_mib, peak_mib, stopped_by: a job's memory limit, its peak and why the queue stopped it (ADR 0052, D9)
     queue.SCHEMA_V6,  # 70. queue_ceilings.mem_mib: the memory limit the Director sets for the jobs queued next (ADR 0052, D9)
     session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
-    card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
+    card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage steward; card_routine_off copied
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
     queue.SCHEMA_V7,  # 74. jobs.detached and jobs.told_at: a detached job's end is told to its owner, once (ADR 0052)
     card.SCHEMA_V20,  # 75. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0073)
-    board.SCHEMA_V15,  # 76. the masters are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0074)
+    board.SCHEMA_V15,  # 76. the four posts are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0074)
 )
 
 

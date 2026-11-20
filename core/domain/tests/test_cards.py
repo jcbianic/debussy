@@ -597,7 +597,7 @@ def test_a_card_at_an_end_state_says_how_it_finished(world):
     assert (placed.card.id, placed.outcome) == (int(c), "failure")
 
 
-def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(world):
+def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_steward_puts_back(world):
     world.define("flux", TYPED)
     c = card(world, board="flux")
     world.cards.set_state(str(c.id), "doing")

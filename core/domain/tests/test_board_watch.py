@@ -47,7 +47,7 @@ def test_a_board_declares_its_watch_and_a_board_without_watches_nothing():
 
 def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
     w = parse('[watch]\nsteward = { agents = "gardien", threshold = 60 }\nstalled = "2h"\n').watch
-    assert w is not None and (w.pool, w.stalled, w.master.threshold) == (c.WATCH_POOL, 120, 60)
+    assert w is not None and (w.pool, w.stalled, w.steward.threshold) == (c.WATCH_POOL, 120, 60)
 
 
 @pytest.mark.parametrize(
@@ -107,7 +107,7 @@ def test_a_boards_view_and_its_rules_carry_its_watch(world):
 
 
 def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
-    w = c.Watch(master=c.Post("task-steward", (("gardien", 1),)), stalled=15)
+    w = c.Watch(steward=c.Post("task-steward", (("gardien", 1),)), stalled=15)
     since = "2026-11-19T10:00:00Z"
     assert w.stalls_at("idle", since, "") == "2026-11-19T10:15:00Z"
     assert w.stalls_at("failed", since, "2026-11-19T09:00:00Z") == "2026-11-19T10:15:00Z"  # a line from before the stop explains nothing

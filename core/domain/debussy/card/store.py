@@ -81,7 +81,7 @@ SCHEMA_V8 = """
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
 """
 
-# A card told to the stage master of the state it entered, for the entry it was told at (`state_at`): one row per card, each entry told once.
+# A card told to the stage steward of the state it entered, for the entry it was told at (`state_at`): one row per card, each entry told once.
 SCHEMA_V9 = """
     CREATE TABLE card_stage_told (
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
@@ -95,7 +95,7 @@ SCHEMA_V10 = """
     CREATE TABLE card_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
 """
 
-# The task master that keeps a card stalled once (ADR 0046): the agent's name, until the card ends, which frees its place in the pool; and
+# The task steward that keeps a card stalled once (ADR 0046): the agent's name, until the card ends, which frees its place in the pool; and
 # the stop it was last told of, the stamp its activity says it since: one row per card, replaced by the stop that follows.
 SCHEMA_V11 = """
     CREATE TABLE card_watch (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, watcher TEXT NOT NULL);
@@ -148,9 +148,9 @@ SCHEMA_V14 = """
 """
 
 # What the pass told about a card, once per entry, in one table whatever it told (ADR 0065, tranche 3): `kind` says what (`line`: it waits
-# in line at a state; `stage`: its entry told to the state's stage master; `wake`: told to whom its state wakes; `watch`: the stop told to
-# a task master; `children`: the parent card told its sub-cards have all ended, ADR 0069), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
-# a state that names a stage master and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are
+# in line at a state; `stage`: its entry told to the state's stage steward; `wake`: told to whom its state wakes; `watch`: the stop told to
+# a task steward; `children`: the parent card told its sub-cards have all ended, ADR 0069), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
+# a state that names a stage steward and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are
 # copied (a stage row stands for a wake too: it could have been either, and neither is told again for an entry already told), and those
 # tables are left as they are, no longer read; a later migration drops them.
 SCHEMA_V15 = """
@@ -177,7 +177,7 @@ SCHEMA_V17 = """
 """
 
 # What this machine switched off, one row per board and what (card 56, ADR 0041 D5, ADR 0046 and 0040 amended): `what` is a routine
-# (`routine:<id>`), the guard's task masters (`watch`) or a state's stage master (`stage:<state>`, the archivist's among them); `since` the
+# (`routine:<id>`), the guard's task stewards (`watch`) or a state's stage steward (`stage:<state>`, the archivist's among them); `since` the
 # instant it was switched off. The routines already off are copied; `card_routine_off` is left as it is, no longer read, a later migration
 # drops it.
 SCHEMA_V18 = """
@@ -382,12 +382,12 @@ class CardStore:
             )
 
     def watched(self, board: str) -> dict[int, str]:
-        """The cards of the board kept by a task master, each with its name (archived cards too: freeing them is the pass's)."""
+        """The cards of the board kept by a task steward, each with its name (archived cards too: freeing them is the pass's)."""
         sql = "SELECT w.card_id, w.watcher FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"
         return {int(r[0]): r[1] for r in self._db.execute(sql, (board,))}
 
     def watch_ended(self, board: str, ends: Iterable[str]) -> list[int]:
-        """The cards of the board kept by a task master that are archived or at one of these end states: their places are free."""
+        """The cards of the board kept by a task steward that are archived or at one of these end states: their places are free."""
         ends = list(ends)
         sql = (
             "SELECT w.card_id FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"

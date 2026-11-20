@@ -177,7 +177,7 @@ class CycleRules:
 
     @property
     def watched(self) -> bool:
-        """Whether the board watches its cards (ADR 0046): it has task masters, and a card's `stalled` is worth computing."""
+        """Whether the board watches its cards (ADR 0046): it has task stewards, and a card's `stalled` is worth computing."""
         return self._watch is not None
 
     def kinds(self, facts: d.Facts) -> tuple[str, ...]:
@@ -232,7 +232,7 @@ class CycleRules:
         if not self._cycle.types:
             raise refused(
                 "NO_TYPE",
-                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite",
+                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son Board Steward, une carte ne s'y pose qu'ensuite",
             )
         t = self._cycle.type(type)
         if t is None:

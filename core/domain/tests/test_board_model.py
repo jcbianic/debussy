@@ -410,7 +410,7 @@ def test_a_post_takes_any_agent_the_instance_declares_whatever_the_post():
         "handler", (("satie", 1), ("ravel", 1))
     )
     stage = minimal().replace('id = "todo"\n', 'id = "todo"\nsteward = "satie"\n', 1)
-    assert grammar.parse(stage, agents=["board-steward", "satie"]).cards.states[0].master == c.Post("stage-steward", (("satie", 1),))
+    assert grammar.parse(stage, agents=["board-steward", "satie"]).cards.states[0].steward == c.Post("stage-steward", (("satie", 1),))
     assert "states[0].steward : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-steward"])
 
 
@@ -1451,7 +1451,7 @@ def test_a_board_says_its_stewards_at_each_scope_and_no_former_form():
         ("Stage Steward de l'état « todo »", "stage-steward", ["veilleur"]),
         ("Task Steward", "task-steward", ["gardien"]),
     ]
-    assert d.cards.states[0].master_after == 7 * 24 * 60 and d.former == ()
+    assert d.cards.states[0].steward_after == 7 * 24 * 60 and d.former == ()
     assert {k: v for k, v in m.FUNCTIONS.items() if "steward" in k} == {
         "board-steward": "Board Steward",
         "stage-steward": "Stage Steward",
@@ -1462,7 +1462,7 @@ def test_a_board_says_its_stewards_at_each_scope_and_no_former_form():
 def test_the_former_master_keys_read_as_the_steward_and_say_where_they_are():
     old = STEWARDED.replace("steward", "master")
     assert grammar.parse(old).posts() == grammar.parse(STEWARDED).posts()  # the same posts, whose functions are the stewards'
-    assert grammar.parse(old).cards.states[0].master_after == 7 * 24 * 60
+    assert grammar.parse(old).cards.states[0].steward_after == 7 * 24 * 60
     assert grammar.parse(old).former == (
         Former("board.master", "steward"),
         Former("states[0].master", "steward"),

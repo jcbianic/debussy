@@ -23,7 +23,7 @@ id = "note"
 label = "Une note"
 
 [watch]
-master = "gardien"
+steward = "gardien"
 stalled = "1m"
 
 [[states]]
@@ -159,7 +159,7 @@ def test_a_card_whose_resting_handler_has_a_message_waiting_a_place_is_never_sta
 
 
 def test_a_board_without_a_watch_has_no_stalled_card(watched):
-    watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\n', ""))
+    watched.define("libre", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\n', ""))
     c = new(watched, "libre")
     end_run(watched)
     tick(watched, 60)

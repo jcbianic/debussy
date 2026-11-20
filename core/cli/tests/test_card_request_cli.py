@@ -1,5 +1,5 @@
 """A request made from a session, end to end through the CLI (ADR 0051): any caller makes one on a post's board, the post is told, and its
-master reads and moves its requests with `card list|state`."""
+steward reads and moves its requests with `card list|state`."""
 
 from debussy.session import Start, Tell
 
@@ -14,10 +14,10 @@ def test_a_session_makes_a_request_and_the_master_reads_and_moves_it(world, cli)
     world.cards.sweep()
     told = [m.body for m in world.sessions.get("steward-livraison").messages if "t'attend" in m.body]
     assert len(told) == 1 and "`debussy card show --id 1`" in told[0]
-    master = {"DEBUSSY_SESSION_ID": world.sessions.get("steward-livraison").session.id}
-    shown = cli("card", "show", "--id", "1", env=master).output
+    steward = {"DEBUSSY_SESSION_ID": world.sessions.get("steward-livraison").session.id}
+    shown = cli("card", "show", "--id", "1", env=steward).output
     assert "board poste-master-livraison  type requete  state cadrage  by orch" in shown and "Où en est-on ?" in shown
-    assert "Un état des lieux" in cli("card", "list", "--board", "poste-master-livraison", env=master).output
-    assert cli("card", "state", "--id", "1", "--to", "en-cours", env=master).output.strip() == "state 1 en-cours"
-    assert cli("card", "state", "--id", "1", "--to", "fait", env=master).exit_code == 0
-    assert cli("card", "state", "--id", "1", "--to", "cadrage", env=master).exit_code == 3  # fait: only back to en-cours
+    assert "Un état des lieux" in cli("card", "list", "--board", "poste-master-livraison", env=steward).output
+    assert cli("card", "state", "--id", "1", "--to", "en-cours", env=steward).output.strip() == "state 1 en-cours"
+    assert cli("card", "state", "--id", "1", "--to", "fait", env=steward).exit_code == 0
+    assert cli("card", "state", "--id", "1", "--to", "cadrage", env=steward).exit_code == 3  # fait: only back to en-cours

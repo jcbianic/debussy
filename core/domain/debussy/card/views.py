@@ -493,7 +493,7 @@ class CardActivity(View):
     late: bool = False
     stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046)
     kept_by: str = (
-        ""  # the task master its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
+        ""  # the task steward its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
     )
     waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
@@ -515,7 +515,7 @@ class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
     it has a face to fetch (`Assignments.face`), its newest session on the
     card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
-    agent whose session wrote on the card, a master or an archivist among them)."""
+    agent whose session wrote on the card, a steward or an archivist among them)."""
 
     id: str
     name: str
@@ -617,7 +617,7 @@ class CardDetail(View):
     handler: SessionView | None = None
     type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
     outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
-    stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
+    stray: bool = False  # off its type's path (or its type no longer declared): its board's steward puts it back
     retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
     writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal on his own (not an answer: `waiting`)
     artifacts: list[ArtifactView] = []
@@ -687,7 +687,7 @@ class CardDiff(View):
 
 class SessionHome(View):
     """Where a session belongs (`Cards.home`): the card whose work it is part of, and that card's board (`card` 0 and an empty
-    title: none, the board's master is the board's own, so only the board), or nothing at all: a session of no card or board."""
+    title: none, the board's steward is the board's own, so only the board), or nothing at all: a session of no card or board."""
 
     card: int = 0
     card_title: str = ""
@@ -868,18 +868,18 @@ class Routines(View):
 
 
 class MasterCard(View):
-    """A card told, or to tell, to a master (`MasterState.cards`)."""
+    """A card told, or to tell, to a steward (`MasterState.cards`)."""
 
     card: int
     title: str
     since: str  # the watch's: stalled since; a state's: in the state since (`state_at`)
     at: str  # the instant the pass tells it (or told it): `since` + `stalled`, or `state_at` + `after`
     told: bool  # told for this stop, or this entry
-    kept_by: str = ""  # the watch's: the task master that keeps it (`card_watch`); empty: none
+    kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
 
 
 class MasterState(View):
-    """A master of a board and what it has to watch (card 56): the guard's task masters (`id` `watch`) or the stage master of a state
+    """A steward of a board and what it has to watch (card 56): the guard's task stewards (`id` `watch`) or the stage steward of a state
     (`stage:<state>`, the archivist's among them): its post read without drawing, its assignments, the cards told and to tell, the next due."""
 
     id: str
@@ -896,12 +896,12 @@ class MasterState(View):
     off_since: str = ""
     in_charge: int = 0  # the cards told to it
     cards: list[MasterCard] = []  # those told first (by `since`), then those to tell (by `at`)
-    next_card: int = 0  # the first card to tell; 0: none known (a stage master's: at the next entry)
+    next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
 
 
 class Masters(View):
-    """What watches a board: its masters, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage master."""
+    """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward."""
 
     board: str
     masters: list[MasterState] = []
@@ -1101,7 +1101,7 @@ class CostPhase(View):
 
 class CardCost(View):
     """What a card cost (USD) and how it splits, three ways that each add up to `total_usd` (the handler and the delegations below it,
-    the sessions given to the card by hand: the masters of its board are not imputed to it): by who worked (`parts`: one line per
+    the sessions given to the card by hand: the stewards of its board are not imputed to it): by who worked (`parts`: one line per
     agent, delegations to each agent delegated to apart), by model (`models`, and `families` of them), and by phase of its timeline."""
 
     card: int
@@ -1113,7 +1113,7 @@ class CardCost(View):
 
 
 class WatchedCard(View):
-    """A card a task master keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
+    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
     try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
     asked (`asks`: a question of his is open on it)."""
 
@@ -1128,7 +1128,7 @@ class WatchedCard(View):
 
 
 class Keeper(View):
-    """A task master of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
+    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
     and that session's `status`."""
 
     name: str
@@ -1138,7 +1138,7 @@ class Keeper(View):
 
 
 class BoardWatch(View):
-    """A board's watch (ADR 0046, D6): its task masters and the cards each keeps, and `unsaid`, the cards stalled and not yet told (the
+    """A board's watch (ADR 0046, D6): its task stewards and the cards each keeps, and `unsaid`, the cards stalled and not yet told (the
     pause holds them back, or the next pass is due). Empty when the board declares no `[watch]`."""
 
     board: str

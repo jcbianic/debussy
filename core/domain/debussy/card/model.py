@@ -140,7 +140,7 @@ def own_card(home: int, card: int) -> None:
         raise refused(
             "NOT_YOURS",
             f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
-            "(le Directeur, ou le master du board, peut le faire)",
+            "(le Directeur, ou le steward du board, peut le faire)",
         )
 
 
@@ -301,7 +301,7 @@ def relaunched(c: CardEntry) -> str:
 
 
 class Played(Protocol):
-    """A session as `master_status` reads it."""
+    """A session as `steward_status` reads it."""
 
     @property
     def status(self) -> str: ...
@@ -311,14 +311,14 @@ class Played(Protocol):
 
 
 class Seat(Protocol):
-    """An assignment of a master (`Assignments.owned`), as `master_status` reads it."""
+    """An assignment of a steward (`Assignments.owned`), as `steward_status` reads it."""
 
     @property
     def current(self) -> Played | None: ...
 
 
 class Declared(Protocol):
-    """A master a board declares, read without drawing (`Posts.masters`), as Card reads it: Board's own type is not exported."""
+    """A steward a board declares, read without drawing (`Posts.masters`), as Card reads it: Board's own type is not exported."""
 
     state: str
     post: PostView
@@ -329,14 +329,14 @@ class Declared(Protocol):
     pool: int
 
 
-def master_name(board: str, state: str = "", n: int = 1) -> str:
-    """The name of the assignment a master has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage master (`state`),
-    `task-<board>-<n>` for the n-th task master. Nothing else composes one."""
+def steward_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
+    `task-<board>-<n>` for the n-th task steward. Nothing else composes one."""
     return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
 
 
-def master_of(board: str, name: str) -> str | None:
-    """The post whose assignment is called `name` on `board`, the inverse of `master_name`: `watch` or `stage:<state>`; None for the Board
+def steward_of(board: str, name: str) -> str | None:
+    """The post whose assignment is called `name` on `board`, the inverse of `steward_name`: `watch` or `stage:<state>`; None for the Board
     Master's or a recruit's. Nothing else cuts a name."""
     if (n := name.removeprefix(f"task-{board}-")) != name and n.isdigit():
         return "watch"
@@ -345,13 +345,13 @@ def master_of(board: str, name: str) -> str | None:
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
-    """Whether the stop that began at `since` was told to a task master: the key of what the card was last told (`card_told`, `watch`)
+    """Whether the stop that began at `since` was told to a task steward: the key of what the card was last told (`card_told`, `watch`)
     ends with this stop's stamp (a try's key is its state, its count, then the stamp)."""
     return key is not None and key[-1:] == (since,)
 
 
-def master_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
-    """Where a master is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
+def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
+    """Where a steward is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
     or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
     if not agents:
         return "unborn"
@@ -467,7 +467,7 @@ class Intervener:
 
 def part_of(depth: int | None) -> Part:
     """The part a spend plays on a card: its handler (the assignments it owns), a delegation (those below them, at any depth: the
-    masters of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
+    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
     return "direct" if depth is None else "handler" if depth == 0 else "delegation"
 
 
@@ -511,8 +511,8 @@ def workers(served: Iterable[Served]) -> list[Worker]:
 
 
 @dataclass(frozen=True)
-class Master:
-    """A board's agent a card is told to (a stage master, the archivist, a task master): its name, its title, and the post's `o`."""
+class Steward:
+    """A board's agent a card is told to (a stage steward, the archivist, a task steward): its name, its title, and the post's `o`."""
 
     board: str
     name: str
@@ -524,7 +524,7 @@ class Master:
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
     told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch` or `children` (the stamp
-    at which its last sub-card ended). `keeper`: the task master that keeps the card, for a `watch`."""
+    at which its last sub-card ended). `keeper`: the task steward that keeps the card, for a `watch`."""
 
     kind: Literal["line", "stage", "wake", "watch", "children"]
     key: tuple[str, ...] | None
@@ -536,17 +536,17 @@ Wake = Callable[[str, Caller], bool]  # text, caller -> told: whom a card enteri
 
 @dataclass(frozen=True)
 class Summons:
-    """What the pass tells about a card, once per entry: `text`, to its handler, to `master` or by `wake`, and the `proof` kept
+    """What the pass tells about a card, once per entry: `text`, to its handler, to `steward` or by `wake`, and the `proof` kept
     when it was told. `archiving`: it counts on the archivist's budget of the pass."""
 
     card: CardEntry
     text: str
     proof: Proof
-    master: Master | None = None
+    steward: Steward | None = None
     archiving: bool = False
     wake: Wake | None = None
     ask: tuple[str, str] | None = None  # (kind, text): the line the core writes to the Director's journal with the proof, as `engine`
-    tell: bool = True  # False: nobody is told (a task master past its tries), only `ask` is written
+    tell: bool = True  # False: nobody is told (a task steward past its tries), only `ask` is written
     line: str = ""  # the core's own `watch` line, written with the proof once told: who was told, and which try
 
 
@@ -589,8 +589,8 @@ def staged(
     outcome: Callable[[str], str],
     entered: Callable[[int], Sequence[str]],
 ) -> list[Summons]:
-    """What each card that entered a state naming a stage master is told, in the order they entered, once per entry: to the master
-    (when its state says `master_after`, once the card has stayed that long); a final state that names the archivist tells it the
+    """What each card that entered a state naming a stage steward is told, in the order they entered, once per entry: to the steward
+    (when its state says `steward_after`, once the card has stayed that long); a final state that names the archivist tells it the
     card's data. `entered`: the states a card went through, the last one this."""
     out: list[Summons] = []
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
@@ -608,9 +608,9 @@ def staged(
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
-        title = f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}"
-        master = Master(board, master_name(board, c.state), title, o)
-        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), master, o.archiving))
+        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {board}"
+        steward = Steward(board, steward_name(board, c.state), title, o)
+        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
 
 
@@ -679,12 +679,12 @@ def watched(
     questions: Mapping[int, str] = {},
 ) -> list[Summons]:
     """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
-    line, and whether it is silent, ADR 0046 D2 bis) is told to a task master of the board, once per stop or silence: the agent that
+    line, and whether it is silent, ADR 0046 D2 bis) is told to a task steward of the board, once per stop or silence: the agent that
     already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its first card. The places
     are counted as if every summons were told; one that is not is chosen again by the next pass.
 
     A try (ADR 0046, D5) counts the stops of one entry in a state: its key is (`state_at`, n, `since`), a key of the old form (`since`)
-    standing for none before. From the first to the last of `o.tries` the task master is told, « essai n/N »; at the last the core also
+    standing for none before. From the first to the last of `o.tries` the task steward is told, « essai n/N »; at the last the core also
     asks the Director, a line of the kind `questions` gives for the card (the kind his answer answers; none: no question, and the
     message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
     keepers = Counter(kept.values())
@@ -700,18 +700,18 @@ def watched(
         if n > o.tries:
             out.append(Summons(c, "", Proof("watch", key, kept.get(c.id, "")), ask=ask, tell=False))
             continue
-        name = kept.get(c.id) or next(k for k in (master_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
+        name = kept.get(c.id) or next(k for k in (steward_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
         ago = round(seconds(since, now) / 60)
         what = "travaille sans un mot" if silent else "est arrêtée"
         why = "" if silent else ", sans explication"
         text = f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min){why}. Relis-la : `debussy card show --id {c.id}`."
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
-        num = next(i for i in count(1) if master_name(board, n=i) == name)
-        master = Master(board, name, f"Task master {num} du board {board}", o)
+        num = next(i for i in count(1) if steward_name(board, n=i) == name)
+        steward = Steward(board, name, f"Task Steward {num} du board {board}", o)
         out.append(
             Summons(
-                c, text, Proof("watch", key, name), master, ask=ask, line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})"
+                c, text, Proof("watch", key, name), steward, ask=ask, line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})"
             )
         )
         keepers[name] += c.id not in kept
@@ -723,7 +723,7 @@ def _stopped(c: CardEntry, since: str, now: str, silent: bool = False) -> str:
     ago = round(seconds(since, now) / 60)
     what = "travaille sans un mot" if silent else "est arrêtée"
     return (
-        f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min) et le task master n'a pas pu la relancer. "
+        f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min) et le task steward n'a pas pu la relancer. "
         "Que faire : la relancer, la déplacer, ou la fermer ?"
     )
 

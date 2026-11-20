@@ -46,13 +46,13 @@ its verbs:
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit; none at all while it is paused, `Boards.paused`); then the card of each routine of the boards
                                 that is due opened (ADR 0041)
-  masters(board)                what watches a board: each task master and stage master (the archivist among them), its post read without
+  masters(board)                what watches a board: each task steward and stage steward (the archivist among them), its post read without
                                 drawing, its assignments, the cards told and to tell, the next due (card 56); reads no card's activity without a [watch]
   routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
   run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
   switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
-  switch_master(board, post, on, caller)  a master's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
+  switch_master(board, post, on, caller)  a steward's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its handler, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
@@ -74,8 +74,8 @@ active definition, read once a verb, which the composition root hands Card: ADR 
 first state and enters another only when its board admits it (`cycles.cards.admit`: a state it declares, from where the card is, what
 it takes to enter holding on what the card gathered from its journal, its deposits and its decisions); the moves a card is shown are its
 board's judgement of each state (`cycles.cards.moves`), the same rule; its activity is weighed by its board's cycle
-(`cycles.cards.doing`: its end states, how the board weighs it). What the board's posts give (a handler, a stage master, a task
-master) and its routines are its own (`Boards.rules`). A board's capacity is how many of its
+(`cycles.cards.doing`: its end states, how the board weighs it). What the board's posts give (a handler, a stage steward, a task
+steward) and its routines are its own (`Boards.rules`). A board's capacity is how many of its
 cards work at once: a card whose handler works (a run, a gate, a sub-session, a message to read) holds a place; one whose handler rests holds none; a card born when the board is
 full is written whole but its handler waits, in the order of the cards' numbers, for the pass to start it (`Turns`); a board paused waits all of them (ADR 0048). Its
 handler works where its board says (`Boards.workdir`). The core moves no card of itself: its handler does (ADR 0021). Every
@@ -1336,7 +1336,7 @@ class Cards:
         """A board's cards not archived (the 500 newest; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
-        are `strays`, which the board's master puts back. Its board's cycles are asked once (`cycle_for`), from
+        are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
         the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them)."""
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity, halted = self._boards.capacity(board), self._boards.paused(board)
@@ -1535,7 +1535,7 @@ class Cards:
         return live, {c.id: placed[c.id].activity for c in live}, spoke
 
     def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool]]:
-        """The cards of the board a task master may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
+        """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
         due (told or not) and whether it is silent rather than stalled (D2 bis): the live ones, read for their activity alone, whatever
         the page of the board shows. A stalled card is keyed by the stamp it stands still since (`stalls_at`); a silent one, by its
         journal's last line, whoever wrote it (`silences_at`)."""
@@ -1556,7 +1556,7 @@ class Cards:
         return out
 
     def watch(self, board: str) -> BoardWatch:
-        """The board's watch (ADR 0046, D6): each task master and the cards it keeps, with the stop it was told of, when, the try it is at
+        """The board's watch (ADR 0046, D6): each task steward and the cards it keeps, with the stop it was told of, when, the try it is at
         (n of `tries`) and whether the Director is asked; and the cards stalled not yet told. Read from the pass's own keys and the
         journal's `watch` lines, never told: a board with no `[watch]` shows none."""
         board = checked_id(board)
@@ -1614,7 +1614,7 @@ class Cards:
         return Routines(board=board, routines=[self._pass.routine(board, r, cycles) for r in rules.routines])
 
     def masters(self, board: str) -> Masters:
-        """What watches a board (card 56): each master it declares, the guard's task masters (`watch`) then each state's stage master
+        """What watches a board (card 56): each steward it declares, the guard's task stewards (`watch`) then each state's stage steward
         (`stage:<state>`, the archivist's among them), its post read without drawing, its assignments, the cards told and to tell, and
         the next due. Reading births no assignment and draws no agent. Only a board with a `[watch]` reads its cards' activity."""
         board = checked_id(board)
@@ -1624,7 +1624,7 @@ class Cards:
             return Masters(board=board)
         theirs: dict[str, builtins.list[AssignmentView]] = {}
         for a in self._agents.owned(f"board:{board}").assignments:  # the newest first
-            if (post := d.master_of(board, a.name)) is not None:
+            if (post := d.steward_of(board, a.name)) is not None:
                 theirs.setdefault(post, []).append(a)
         guarded = cycles.cards.watched
         candidates = self._stalled(board, cycles) if guarded else []
@@ -1671,7 +1671,7 @@ class Cards:
                     stalled=m.stalled,
                     pool=m.pool,
                     agents=agents,
-                    status="off" if key in off else d.master_status(agents),
+                    status="off" if key in off else d.steward_status(agents),
                     off_since=off.get(key, ""),
                     in_charge=sum(x.told for x in found),
                     cards=found,
@@ -1682,7 +1682,7 @@ class Cards:
         return Masters(board=board, masters=out)
 
     def switch_master(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Masters:
-        """A master's post (`watch`: all the guard's task masters, `stage:<state>`: a state's stage master, the archivist's among them)
+        """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)
         switched on or off on this machine, and what watches the board as it is now (card 56): off, the pass tells it nothing, a session
         at work goes on, and what is due is told once it is back on. The board's file is not touched. Not the Director's alone (as
         `switch`), and not written to any journal."""
@@ -1823,7 +1823,7 @@ class Cards:
         if board:
             try:
                 name = self._boards.get(board).board.name
-            except DomainError:  # a board not registered (yet): its master's session belongs to nothing shown
+            except DomainError:  # a board not registered (yet): its steward's session belongs to nothing shown
                 board = ""
         return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
 
@@ -1847,7 +1847,7 @@ class Cards:
 
     def cost(self, key: str) -> CardCost:
         """What the card cost and how it splits (`CardCost`): by who worked (its handler, the delegations below it one line per
-        agent delegated to, the sessions given it by hand; the masters of its board and states are not imputed to it), by model (what a
+        agent delegated to, the sessions given it by hand; the stewards of its board and states are not imputed to it), by model (what a
         run says each model served, else the model asked for, estimated; and by family), and by phase of its timeline (read there, not
         computed again). Each adds up to the total. From the ledger alone: no file, no process."""
         with self._lock:
@@ -1922,7 +1922,7 @@ class Cards:
 
     def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
         """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations
-        below them) and those whose session wrote a line of its journal (a master, an archivist). A session of no agent is none."""
+        below them) and those whose session wrote a line of its journal (a steward, an archivist). A session of no agent is none."""
         seen = {s.id: s for s in self._reach(card).sessions}
         for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
             try:
@@ -2219,7 +2219,7 @@ class Cards:
             raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
     def _splitter(self, m: CardEntry, caller: Caller) -> None:
-        """Cutting a card is the Director's and its own handler's: a session of no card (a master), another caller, is refused."""
+        """Cutting a card is the Director's and its own handler's: a session of no card (a steward), another caller, is refused."""
         if caller.kind == "director" or (caller.kind == "session" and self.home(caller.ref).card == m.id):
             return
         raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
