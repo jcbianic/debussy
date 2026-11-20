@@ -345,6 +345,7 @@ def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_modul
     d = _instance(tmp_path, "")
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "dev.toml").write_text('allowed_tools = ["Read", "Write", "Bash"]\n')
+    d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: nothing emitted it, the test's registry adopts it
     d.assignments.tell(AssignmentTell(name="talk-1", text="go", birth=Birth(role="dev", owner="board:a", read_only=True)), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'talk-1'").fetchone()[0])
