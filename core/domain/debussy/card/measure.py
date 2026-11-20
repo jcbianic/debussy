@@ -4,6 +4,7 @@ journal's line `measured` keeps and says. The same tree always gives the same fi
 
     measure(tree)   a `Measure`: the commit, whether the tree is dirty, its base, the files touched (`Touched`) and the lines by kind
     kind_of(path)   `source`, `test`, or empty (docs, lockfiles, configuration: not measured), by one rule for every language
+    grown(m)        the files above the p95 of their kind that the card makes grow (the card's reading of the concentration)
     read_report(text)   the report of named numbers a repository's step wrote (`name -> number`), read without knowing any tool's format: what
                         is no finite number is ignored, and a text that is no flat JSON object is unreadable
     said(m)         the line's text, in French: « mesure 3f2a1c : source +120 -30, test +80 -0 (non commité), the minus being U+2212 »"""
@@ -58,6 +59,8 @@ class Measure:
     lines: dict[str, int]  # the lines of the tree, by kind
     added: dict[str, int]
     removed: dict[str, int]
+    p95: dict[str, int] = field(default_factory=dict)  # the nearest-rank 95 % file size, by kind (none: no file)
+    top5: dict[str, float] = field(default_factory=dict)  # the lines share of the largest 5 % of files (rounded up), by kind
     report: dict[str, Number] = field(default_factory=dict)  # the named numbers of the repository's report, as it gave them
     unreadable: bool = False  # a report was given and could not be read: the metrics it feeds are absent
 
@@ -67,6 +70,20 @@ def kind_of(path: str) -> str:
     if posixpath.splitext(name)[1] not in CODE:
         return ""
     return "test" if TEST_FOLDERS & set(folders) or any(fnmatch.fnmatchcase(name, g) for g in TEST_NAMES) else "source"
+
+
+def _concentration(sizes: list[int]) -> tuple[int, float]:
+    """The p95 at the nearest rank and the share of the lines the largest 5 % of files (rounded up) hold, of a kind's file sizes."""
+    ordered = sorted(sizes)
+    n = len(ordered)
+    top = ordered[n - -(-n * 5 // 100) :]
+    total = sum(ordered)
+    return ordered[-(-n * 95 // 100) - 1], round(sum(top) / total, 2) if total else 0.0
+
+
+def grown(m: Measure) -> tuple[str, ...]:
+    """The files of the card above the p95 of their kind (in the tree measured) whose net growth is positive."""
+    return tuple(t.path for t in m.files if t.kind in m.p95 and t.lines > m.p95[t.kind] and t.added > t.removed)
 
 
 def read_report(text: str) -> tuple[dict[str, Number], bool]:
@@ -82,10 +99,12 @@ def read_report(text: str) -> tuple[dict[str, Number], bool]:
 
 
 def measure(tree: Tree, report: str | None = None) -> Measure:
-    lines = dict.fromkeys(KINDS, 0)
+    sizes: dict[str, list[int]] = {k: [] for k in KINDS}
     for path, n in tree.lines.items():
         if kind := kind_of(path):
-            lines[kind] += n
+            sizes[kind].append(n)
+    lines = {k: sum(v) for k, v in sizes.items()}
+    spread = {k: _concentration(v) for k, v in sizes.items() if v}
     touched = sorted(
         (Touched(c.path, k, tree.lines.get(c.path, 0), c.added, c.removed) for c in tree.changes if (k := kind_of(c.path))),
         key=lambda t: t.path,
@@ -99,6 +118,8 @@ def measure(tree: Tree, report: str | None = None) -> Measure:
         lines,
         {k: sum(t.added for t in touched if t.kind == k) for k in KINDS},
         {k: sum(t.removed for t in touched if t.kind == k) for k in KINDS},
+        {k: p for k, (p, _) in spread.items()},
+        {k: share for k, (_, share) in spread.items()},
         numbers,
         unreadable,
     )
@@ -106,4 +127,9 @@ def measure(tree: Tree, report: str | None = None) -> Measure:
 
 def said(m: Measure) -> str:
     by_kind = ", ".join(f"{k} +{m.added[k]} {MINUS}{m.removed[k]}" for k in KINDS)
-    return f"mesure {m.commit} : {by_kind} ({'non commité' if m.dirty else 'commité'})" + (", rapport illisible" if m.unreadable else "")
+    big = grown(m)
+    return (
+        f"mesure {m.commit} : {by_kind} ({'non commité' if m.dirty else 'commité'})"
+        + (f" ; au-dessus du p95 et en croissance : {', '.join(big)}" if big else "")
+        + (", rapport illisible" if m.unreadable else "")
+    )

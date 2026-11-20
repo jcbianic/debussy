@@ -421,11 +421,29 @@ test("an artifact is a video by its name, never an image or a text", () => {
 
 test("the quality rows say each reading in words, an absent one « absente », never 0", () => {
   const r = cardQualityRows([
-    { metric: "lines", card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 80 }], repo: [{ name: "source", value: 49010 }, { name: "ratio", value: 1.15 }] },
-    { metric: "debts", card: null, repo: null },
+    { metric: "lines", card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 80 }], repo: [{ name: "source", value: 49010 }, { name: "ratio", value: 1.15 }], files: [] },
+    { metric: "concentration", card: [{ name: "source_grown", value: 1 }], repo: [{ name: "source_p95", value: 340 }, { name: "test_top5", value: 0.35 }], files: ["core/a.py"] },
+    { metric: "coverage", card: [{ name: "patch_covered", value: 9 }, { name: "patch_total", value: 10 }], repo: [{ name: "total", value: 98.4 }, { name: "lines", value: 98.8 }, { name: "branches", value: 96.4 }], files: [] },
+    { metric: "complexity", card: null, repo: [{ name: "python", value: 22 }, { name: "console", value: 15 }], files: [] },
+    { metric: "debts", card: null, repo: [{ name: "lists", value: 92 }, { name: "escapes", value: 30 }], files: [] },
+    { metric: "tests", card: null, repo: null, files: [] },
   ]);
   assert.deepEqual(r[0], { metric: "lines", label: "Lignes", card: "source +120 · source −0 · test +80", repo: "source 49010 · ratio 1,15" });
-  assert.deepEqual(r[1], { metric: "debts", label: "Dettes", card: "absente", repo: "absente" });
+  assert.deepEqual(r[1], {
+    metric: "concentration",
+    label: "Concentration",
+    card: "source grossit au-dessus du p95 1 (core/a.py)",
+    repo: "source p95 340 · test top 5 % 35 %",
+  });
+  assert.deepEqual(r[2], {
+    metric: "coverage",
+    label: "Couverture",
+    card: "lignes du patch couvertes 9 · lignes du patch 10",
+    repo: "globale 98,4 % · lignes 98,8 % · branches 96,4 %",
+  });
+  assert.deepEqual(r[3], { metric: "complexity", label: "Complexité", card: "absente", repo: "Python 22 · console 15" });
+  assert.deepEqual(r[4], { metric: "debts", label: "Dettes", card: "absente", repo: "listes 92 · échappatoires 30" });
+  assert.deepEqual(r[5], { metric: "tests", label: "Tests", card: "absente", repo: "absente" });
 });
 
 const wide = QUESTIONS_WIDE.versions[0]!.deposits[0]!;

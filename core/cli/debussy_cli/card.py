@@ -184,7 +184,10 @@ def measure_lines(d: CardDetail) -> list[str]:
     def reading(figures: list[Any] | None) -> str:
         return "  ".join(f"{f.name} {f.value}" for f in figures) if figures else "absent"
 
-    return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}  repo: {reading(r.repo)}" for r in d.measure)]
+    def named(files: list[str]) -> str:
+        return f" ({', '.join(files)})" if files else ""
+
+    return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in d.measure)]
 
 
 def activity_lines(a: CardActivity) -> list[str]:

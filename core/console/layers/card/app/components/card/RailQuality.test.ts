@@ -6,8 +6,8 @@ import RailQuality from "./RailQuality.vue";
 
 const metrics = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"] as const;
 const rows = metrics.map((metric): CardMeasureRow => (metric === "lines"
-  ? { metric, card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 30 }], repo: [{ name: "source", value: 4000 }, { name: "ratio", value: 1.15 }] }
-  : { metric, card: null, repo: null }));
+  ? { metric, card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 30 }], repo: [{ name: "source", value: 4000 }, { name: "ratio", value: 1.15 }], files: [] }
+  : { metric, card: null, repo: null, files: [] }));
 
 test("the seven metrics, the card's reading and the repository's, in words", async () => {
   const { find } = await mount(RailQuality, { rows });

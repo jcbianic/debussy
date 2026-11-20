@@ -162,6 +162,61 @@ def test_a_card_that_does_not_exist_is_not_found(two, repo):
     assert e.value.kind == Kind.NOT_FOUND
 
 
+def write(repo, **files):
+    """Write files of `n` lines each, named by their path with `__` for `/` and `_dot_` for `.`."""
+    for name, n in files.items():
+        path = repo / name.replace("__", "/").replace("_dot_", ".")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n" * n)
+
+
+def git(repo, *args):
+    subprocess.run(["git", "-C", str(repo), *IDENT, *args], check=True, capture_output=True)
+
+
+def test_the_concentration_of_a_kind_is_its_p95_at_the_nearest_rank_and_the_share_of_its_top_5_percent(two, repo):
+    # source files: 1 (b.ts), 6 (a.py) and 18 of 7..24 lines: 20 files, the nearest rank of 95 % is the 19th (23), the top 5 % one file (24)
+    write(repo, **{f"lib__f{i}_dot_py": i for i in range(7, 25)})
+    git(repo, "add", "-A")  # a file not tracked is not counted
+    two.cards.measure("1", repo)
+    m = j.measurement(lines_of(two, 1)[0])
+    assert m.p95 == {"source": 23, "test": 2} and m.top5 == {"source": round(24 / 286, 2), "test": round(2 / 3, 2)}
+
+
+def test_a_kind_with_no_file_has_no_concentration_rather_than_a_zero(two, repo):
+    for path in ("tests/test_a.py", "web/b.test.ts"):
+        git(repo, "rm", "-q", "-f", path)
+    two.cards.measure("1", repo)
+    m = j.measurement(lines_of(two, 1)[0])
+    assert "test" not in m.p95 and "test" not in m.top5 and "source" in m.p95
+    rows = {r.metric: r for r in two.cards.get("1").measure}
+    assert [f.name for f in rows["concentration"].repo] == ["source_p95", "source_top5"]
+    assert [f.name for f in rows["concentration"].card] == ["source_grown"]
+
+
+def test_the_card_names_the_files_above_the_p95_of_their_kind_that_it_makes_grow(two, repo):
+    # 40 source files (36 of 2 lines, b.ts 1, a.py 6, and two of 30): the 38th is a.py, p95 6; the two large ones are above it
+    write(repo, **{f"lib__f{i}_dot_py": 2 for i in range(36)}, src__big_dot_py=30, src__shrink_dot_py=30, tests__test_t_dot_py=8)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "more")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")  # the card starts here
+    write(repo, src__big_dot_py=45, src__shrink_dot_py=25, tests__test_t_dot_py=10)  # a test of 10 lines: more than the source p95 of 6
+    write(repo, src__a_dot_py=9)  # a.py grows too, but sits at the p95: not above it
+    line = two.cards.measure("1", repo, session_of(two, 1))
+    m = j.measurement(lines_of(two, 1)[0])
+    assert m.p95["source"] == 9  # shrink.py (25) is above it but loses lines, a.py (9) is at it
+    assert line.text.endswith(" ; au-dessus du p95 et en croissance : src/big.py")
+    rows = {r.metric: r for r in two.cards.get("1").measure}
+    assert rows["concentration"].files == ["src/big.py"] and {f.name: f.value for f in rows["concentration"].card} == {
+        "source_grown": 1,
+        "test_grown": 0,  # judged against the p95 of the tests (itself the largest): not named
+    }
+
+
+def test_a_measure_with_nothing_above_the_p95_says_no_file_in_its_text(two, repo):
+    assert " ; " not in two.cards.measure("1", repo).text
+
+
 # ---- the report of named numbers (ADR 0070): the repository's step writes it, Card keeps it without reading any tool's format
 
 REPORT = (
