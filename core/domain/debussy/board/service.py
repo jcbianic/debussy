@@ -78,9 +78,6 @@ from debussy.agent import (
     Attachment,
     Birth,
     Told,
-    free_conversation,
-    live_conversation,
-    pick_conversation,
 )
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
@@ -214,7 +211,8 @@ class Boards:
                 raise refused("CREATING", f"le board {id} est déjà en création : agent {founding[0].name}")
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._master_birth(id, None, brief, clipped_title(f"Master du board {name}"))
-        told = self._agents.tell(AssignmentTell(name=f"master-{id}", birth=birth), caller)
+        born = self._agents.conversations(f"board:{id}", "master", "master", id).name  # none live: `_founding` says so
+        told = self._agents.tell(AssignmentTell(name=born, birth=birth), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return told
@@ -339,8 +337,10 @@ class Boards:
         name = x.name if x else b.name
         brief = prompts.brief(b.id, x, groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
-        if (held := pick_conversation(talks, conversation, new, "le master de ce board")) is not None:
+        talks = self._agents.conversations(
+            f"board:{b.id}", "master", "master", b.id, conversation=conversation, new=new, whom="le master de ce board"
+        )
+        if (held := talks.held) is not None:
             if held.due:  # its context reached its threshold: its post passes the hand before its next run
                 return self._relieve(
                     b.id,
@@ -353,9 +353,8 @@ class Boards:
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
-        born = free_conversation("master", b.id, talks)
         birth = self._master_birth(b.id, x, brief, clipped_title(f"Master du board {name}"))
-        return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
+        return self._agents.tell(AssignmentTell(name=talks.name, text=why + text, birth=birth, files=files or []), caller)
 
     def _master_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
         """A conversation of the board's master, a relief of its Board Master's post (ADR 0039, 0042): its agent drawn by the post
@@ -795,14 +794,14 @@ class Boards:
             applied = self._store.preset(b.id)
             journal = self._journals.of(f"board:{b.id}")
         owned = self._agents.owned(f"board:{b.id}")
-        talks = _conversations(owned.assignments, b.id)
+        talks = self._agents.conversations(f"board:{b.id}", "master", "master", b.id)
         names = self._actors(journal)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
-            master=(a.current if (a := live_conversation(talks)) else None),
-            conversations=talks,
+            master=(talks.held.current if talks.held else None),
+            conversations=talks.threads,
             sessions=owned.sessions,
             journal=[BoardLineView.of(line, names) for line in journal],
         )
@@ -1068,7 +1067,7 @@ class Boards:
 
     def _founding(self, id: str) -> builtins.list[AssignmentView]:
         """The conversations of the Board Master of `id`, not archived: of a board not registered, those writing its file."""
-        return _conversations(self._agents.list(owner=f"board:{id}").assignments, id)
+        return [a for a in self._agents.conversations(f"board:{id}", "master", "master", id).threads if not a.archived]
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
@@ -1163,11 +1162,6 @@ def _checked_path(text: str) -> str:
     if not path.is_absolute():
         raise invalid("PATH", f"le chemin d'un clone est absolu, pas {text!r}")
     return str(path)
-
-
-def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
-    """The board's conversations with its master, newest first: its assignments born with the thread `master`."""
-    return [a for a in assignments if a.thread == "master"]
 
 
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:

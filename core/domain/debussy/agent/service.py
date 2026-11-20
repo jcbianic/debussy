@@ -59,8 +59,7 @@ from typing import cast
 from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent import skills as words
-from debussy.agent.conversation import free, live
-from debussy.agent.conversation import pick as chosen
+from debussy.agent.conversation import free, live, pick
 from debussy.agent.documents import Documents
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
@@ -85,6 +84,7 @@ from debussy.agent.views import (
     Birth,
     ComparedAgent,
     ComparedVersion,
+    Conversations,
     CostDay,
     DelegatedCosts,
     Delegation,
@@ -326,17 +326,14 @@ class Assignments:
         if about:
             text = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````\n\n{text}"
         mine, error = self._declarations(id)
-        talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if a.thread == "talk"]
         if mine is None and not error and not self.list(role=id, archived=None).total:
             raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
-        held = None
-        if not new:
-            held = chosen(talks, conversation, False, f"l'agent {id!r}")
-        if held is not None:
-            return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
-        name = free("talk", id, talks)
+        talks = self.conversations("director", "talk", "talk", id, role=id, conversation=conversation, new=new, whom=f"l'agent {id!r}")
+        if talks.held is not None:
+            return self.tell(AssignmentTell(name=talks.held.key, text=text, files=list(files)), caller)
+        name = talks.name
         agent = mine or Agent(id)
         birth = Birth(
             role=id,
@@ -655,6 +652,25 @@ class Assignments:
             found = self._store.listed(owner=o, role=role, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(owner=o, role=role, archived=archived)
             return AssignmentListing(assignments=[self._view(a) for a in found], total=total)
+
+    def conversations(
+        self, owner: str, thread: str, prefix: str, id: str, *, role: str = "", conversation: str = "", new: bool = False, whom: str = ""
+    ) -> Conversations:
+        """The conversations `owner` holds for `id` (of `role` when given): those it gave the `thread` (ADR 0071, H6), newest first,
+        whatever their names, which a new one takes as `<prefix>-<id>`, `<prefix>-<id>.2`…; and
+        where a message goes (ADR 0039, 0050): the one named (woken even archived; NOT_FOUND `CONVERSATION`, said to be `whom`'s), none
+        if `new`, else the newest not archived; with none, the name of the one to be born, never one another owner holds live."""
+        o = self._owner(owner)
+        with self._lock:
+            threads = [self._view(a) for a in self._store.listed(owner=o, role=role, thread=thread, archived=None)]
+        held = pick(threads, conversation, new, whom)
+        if held is not None:
+            return Conversations(threads=threads, held=held)
+        with self._lock:
+            name = free(
+                prefix, id, threads, lambda n: (a := self._store.assignment(n)) is not None and not a.archived and a.entry.owner != o
+            )
+        return Conversations(threads=threads, name=name)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these session ids (`Sessions.names`), for a brick above that names no Session and shows a party signed
