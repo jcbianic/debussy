@@ -823,7 +823,7 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
 
 
 def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli):
-    world.define("self", '[board]\nname = "self"\n[[types]]\nid = "work"\norchestrator = "bach"\n[[states]]\nid = "draft"\n')
+    world.define("self", '[board]\nname = "self"\n[[types]]\nid = "work"\nhandler = "bach"\n[[states]]\nid = "draft"\n')
     for t in ("Une", "Deux", "Trois"):
         cli("card", "create", "--title", t, "--board", "self")
     served = "bach"
