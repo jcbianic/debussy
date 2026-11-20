@@ -5,6 +5,7 @@
 // choice of source belong to the version: the assembly keys it by the version, so that another version starts afresh.
 import type { CardArtifact, CardShelf, CardVersion } from "../../utils/cards";
 
+const { shortTime } = useFormat();
 const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>> }>();
 const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean] }>();
 
