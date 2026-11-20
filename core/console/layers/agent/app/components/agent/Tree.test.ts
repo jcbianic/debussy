@@ -7,7 +7,7 @@ import Tree from "./Tree.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", conversation: false, reports: [], line_error: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
   }) as AgentView;
 const agents = [
   agent("ravel", { name: "Maurice Ravel", department: "Tech", reports: [{ id: "satie", name: "satie" }], assignments: 3, cost_usd: 1.5 }),
@@ -27,3 +27,11 @@ test("the tree: each agent under its chief with its numbers, the first previewed
   assert.match(find("[data-test=org-preview]")!.textContent!, /satie[\s\S]*Tech[\s\S]*Maurice Ravel/);
 });
 
+test("« Converser » on a row, or on the preview, asks for the agent's conversation, and does not choose the row", async () => {
+  const { find, findAll, emitted } = await mount(Tree, { tree, agents });
+  (findAll("[data-test=org-tree-row]")[2]!.querySelector("[data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.talk, [["satie"]]);
+  assert.match(find("[data-test=org-preview]")!.textContent!, /lili/);   // the preview did not move
+  (find("[data-test=org-preview] [data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.talk, [["satie"], ["lili"]]);
+});

@@ -92,16 +92,17 @@ def test_a_session_of_no_agent_that_wrote_on_the_card_is_none(card, world):
 
 
 def test_the_director_talks_to_an_agent_told_which_card_it_is_about(card, world):
-    declare(world, "reviewer", 'instructions = "Tu relis."\nconversation = true\n')
+    declare(world, "reviewer", 'instructions = "Tu relis."\n')
     told = world.cards.converse(card, "reviewer", "Qu'en penses-tu ?")
     assert told.outcome == "started"
     [talk] = world.assignments.agent("reviewer").conversations
     body = world.sessions.get(talk.current.id).messages[0].body
     assert f"carte {card}" in body and f"debussy card show --id {card}" in body and body.endswith("Qu'en penses-tu ?")
+    assert talk.title == "Qu'en penses-tu ?"
 
 
 def test_the_context_names_no_order(card, world):
-    declare(world, "reviewer", 'instructions = "Tu relis."\nconversation = true\n')
+    declare(world, "reviewer", 'instructions = "Tu relis."\n')
     world.cards.converse(card, "reviewer", "Salut")
     [talk] = world.assignments.agent("reviewer").conversations
     first = world.sessions.get(talk.current.id).messages[0].body.split("---\n\n")[-1].split("\n")[0]
@@ -109,7 +110,7 @@ def test_the_context_names_no_order(card, world):
 
 
 def test_only_the_director_converses_and_the_card_must_exist(card, world):
-    declare(world, "reviewer", 'instructions = "Tu relis."\nconversation = true\n')
+    declare(world, "reviewer", 'instructions = "Tu relis."\n')
     with pytest.raises(DomainError) as e:
         world.cards.converse(card, "reviewer", "x", Caller("session", "id-0001"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
