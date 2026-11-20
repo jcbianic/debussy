@@ -5,7 +5,7 @@ refused is told by a later pass. Through the interface, on an in-memory ledger."
 import pytest
 
 from conftest import World
-from debussy.card import NewCard, Write
+from debussy.card import Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -380,3 +380,78 @@ def test_a_board_without_a_watch_has_none_to_show(tmp_path):
     w = World(folder=tmp_path / "boards")
     w.define("veille", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\npool = 5\n', ""))
     assert w.cards.watch("veille").keepers == []
+
+
+SHIPPING = """
+[board]
+name = "Veille"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
+
+[watch]
+steward = "gardien"
+stalled = "1m"
+pool = 5
+
+[[states]]
+id = "validation"
+
+[[states]]
+id = "landing"
+from = ["validation"]
+when = [{ decision = "validation" }, { artifact = "pr" }]
+
+[[states]]
+id = "delivered"
+end = "success"
+"""
+
+
+def told(w):
+    a = w.assignments.get("task-veille-1").assignment
+    return w.sessions.get(a.current.id).messages[-1].body
+
+
+def test_the_message_names_who_a_card_waits_for_and_what_it_owes(tmp_path):
+    w = World(cap=40, folder=tmp_path / "boards")
+    w.define("veille", SHIPPING)
+    c = str(w.cards.create(NewCard(title="Livrer", board="veille", type="work")).id)
+    demo = tmp_path / "demo.md"
+    demo.write_text("la démo")
+    w.cards.deposit(c, "demo", demo, HANDLER)
+    w.agent.finish(w.sessions.get("card-1").runs[-1].id)
+    w.sessions.sweep()
+    w.cards.decide(c, Decide(decision="validation", option="ok"))  # it wakes the handler: which rests again
+    w.agent.finish(w.sessions.get("card-1").runs[-1].id)
+    w.sessions.sweep()
+    tick(w, 1)
+    assert w.cards.get(c).activity.word == "idle"
+    w.cards.sweep()
+    assert "Elle attend : handler : déposer « La PR »." in told(w)
+
+
+def test_the_message_says_nothing_is_identified_for_a_failed_card_that_owes_nothing(watched):
+    (c,) = stall(watched)
+    watched.cards.relaunch(c)
+    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id, rc=1, error=True)
+    watched.sessions.sweep()
+    tick(watched, 1)
+    assert watched.cards.get(c).activity.word == "failed"
+    watched.cards.sweep()
+    assert "Elle attend : rien d'identifié." in told(watched)

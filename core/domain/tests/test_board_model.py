@@ -340,7 +340,7 @@ def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core()
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (master := grammar.parse(text).steward) is not None and master.agents == (
+    assert (steward := grammar.parse(text).steward) is not None and steward.agents == (
         ("chef", 1),
     )  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'handler = "card-handler"\n')
@@ -502,7 +502,6 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
         (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler.prompt : le poids d'un agent"),
         (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator.prompt : le poids d'un agent"),
-        (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler.prompt : le poids d'un agent"),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),
@@ -1432,7 +1431,7 @@ def test_a_recruit_is_written_at_the_key_the_file_says():
     for key in ("handler", "orchestrator"):
         text = minimal(TYPE + f'{key} = "satie"\n')
         d = grammar.parse(text)
-        assert d.posts()[1][0].startswith("Handler")  # after the Board Master's
+        assert d.posts()[1][0].startswith("Handler")  # after the Board Steward's
         assert f'{key} = ["satie", "ravel"]' in grammar.recruit(text, d, 1, "ravel")
 
 
@@ -1502,8 +1501,6 @@ def test_a_board_whose_posts_name_an_agent_the_instance_lacks_says_the_key_it_wr
 def test_a_steward_delay_without_a_stage_steward_says_to_add_the_steward_key():
     why = refused('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward_after = "1d"\n')
     assert "steward_after" in why and 'steward = "<agent>"' in why
-
-
 
 
 def test_the_grammar_of_a_dag_cites_its_bounds_the_self_standing_rule_and_names_no_command():

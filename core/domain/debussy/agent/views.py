@@ -61,13 +61,15 @@ class AssignmentTell(BaseModel):
 class Delegation(BaseModel):
     """What a session of an assignment asks an agent declared, not already in its chain of owners (ADR 0071, D2): `to`, that agent's id; `brief`, what the
     delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
-    brick names it); `title`, what its sessions are for."""
+    brick names it); `title`, what its sessions are for; `cwd`, the folder its sessions work in, absolute (none: the caller's
+    assignment's; ADR 0075 D4)."""
 
     to: str
     text: str = ""
     brief: str = ""
     name: str = ""
     title: str = ""
+    cwd: str = ""
 
     model_config = ConfigDict(extra="forbid")
 
