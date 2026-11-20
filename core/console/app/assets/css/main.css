@@ -30,6 +30,7 @@
 @import "./components/topbar.css";
 @import "./components/page.css";
 @import "./components/base.css";
+@import "./components/journal.css";
 @import "./components/session.css";
 @import "./components/agent.css";
 @import "./components/board.css";
@@ -37,7 +38,6 @@
 @import "./components/host.css";
 @import "./components/queue.css";
 @import "./components/instance.css";
-@import "./components/curtain.css";
 @import "./components/home.css";
 @import "./components/account.css";
 @import "./components/capacity.css";

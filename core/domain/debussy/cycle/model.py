@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from debussy.artifact import ArtifactType
-from debussy.kernel.clock import seconds
+from debussy.kernel.clock import seconds, shifted
 
 OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
 DIRECTOR_ONLY = "director"  # a journal kind's `by`: the Director only
@@ -29,10 +29,6 @@ WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says 
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
-DIRECTOR_WORDS: tuple[ActivityWord, ...] = (
-    "asks",
-    "awaits",
-)  # the activities of a card that waits for the Director (ADR 0023), in the order he reads them: an answer before a verdict
 
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
@@ -59,7 +55,13 @@ class Demanded:
     demand. A card's condition only; it holds when nothing was demanded for the state. It adds to the board's other conditions."""
 
 
-type Condition = Deposited | Decided | Demanded
+@dataclass(frozen=True)
+class ChildrenEnded:
+    """`{ children = "ended" }`: every sub-card of the card, those not archived, is at an end state, whatever its outcome (ADR 0069, D7). It
+    holds for a card with no sub-card."""
+
+
+type Condition = Deposited | Decided | Demanded | ChildrenEnded
 
 
 @dataclass(frozen=True)
@@ -113,6 +115,7 @@ class Facts:
     lines: tuple[Line, ...] = ()
     interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
+    children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
 
 
 class Journaled(Protocol):
@@ -207,11 +210,18 @@ class Watch:
     pool: int = WATCH_POOL
     silent: int = 0
 
+    def stalls_at(self, word: str, since: str, spoke: str) -> str:
+        """The instant a card doing `word` since `since` is stalled (ADR 0046, D2): `stalled` minutes after its orchestrator stopped
+        (`STOPPED`), and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type declares;
+        empty: none) was written since. Empty when it is no candidate. No state's name enters it."""
+        if word not in STOPPED or (spoke and seconds(since, spoke) > 0):
+            return ""
+        return shifted(since, self.stalled * 60)
+
     def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
-        """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
-        `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
-        declares; empty: none) was written since. No state's name enters it."""
-        return word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
+        """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come."""
+        at = self.stalls_at(word, since, spoke)
+        return bool(at) and seconds(at, now) >= 0
 
     def silences(self, word: str, last: str, now: str) -> bool:
         """Whether a card doing `word` is silent at `now` (ADR 0046, D2 bis): it is `running`, and `last`, the stamp of the last line of
@@ -393,7 +403,7 @@ class Activity:
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
         since = works.paused if word == "paused" else since
-        return Doing(word, since, word in DIRECTOR_WORDS and bool(self.late) and minutes(since, now) >= self.late)
+        return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
@@ -446,7 +456,10 @@ def awaiting_since(
     deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
     answer it was given (`replies`). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
     last = max((at[n] for n in replies if n in at), default="")
-    return min((max(last, *(at[deposits[a]] for a in x)) if x else max(last, default) for x in on), default="")
+    return min(
+        (max(last, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) if x else max(last, default) for x in on),
+        default="",
+    )
 
 
 def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
@@ -458,6 +471,12 @@ def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
 def minutes(since: str, now: str) -> float:
     """The minutes from one of the ledger's stamps to another."""
     return seconds(since, now) / 60
+
+
+def pieces(t: CardType, x: Decision, f: Facts) -> tuple[str, ...]:
+    """What a decision covers on this card: the artifact types of its `on` that the card must carry, and those it may go without
+    once deposited; an optional one not deposited is ignored (ADR 0021, card 67)."""
+    return tuple(a for a in x.on if f.deposits.get(a) or not ((d := t.artifact(a)) and d.optional))
 
 
 def green(x: Decision, f: Facts) -> bool:
@@ -489,6 +508,8 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
             return dx is None or green(dx, f)
         case Demanded():
             return not lacking(t, f, to)
+        case ChildrenEnded():
+            return all(outcome for _, outcome in f.children)
 
 
 def may_write(k: JournalKind, author: str) -> bool:
