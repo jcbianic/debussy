@@ -1120,6 +1120,7 @@ class Cards:
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         working = orchestrator is not None and orchestrator.status in ("starting", "running")  # a box sent is being taken in
+        shown = sorted([*sessions, *below], key=lambda s: s.started_at, reverse=True)  # `doing` takes `sessions` alone: `below` counts once
         doing = self._activity(
             c,
             journal,
@@ -1148,7 +1149,7 @@ class Cards:
             board_icon=board.icon if board else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
-            sessions=sorted([*sessions, *below], key=lambda s: s.started_at, reverse=True),  # `doing` took `sessions` alone: `below` counts once
+            sessions=shown,
             orchestrator=orchestrator,
             type=t,
             outcome=cycles.cards.outcome(c.state) if cycles else "",
