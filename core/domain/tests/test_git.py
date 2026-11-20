@@ -5,7 +5,22 @@ import subprocess
 
 import pytest
 
-from debussy.git import PULL, BranchChanges, Gh, Issue, IssueProject, Pull, branch_changes, head, is_pull, publish_pin, root, run, tags
+from debussy.git import (
+    PULL,
+    BranchChanges,
+    Gh,
+    Issue,
+    IssueProject,
+    Pull,
+    branch_changes,
+    head,
+    is_pull,
+    publish_pin,
+    root,
+    run,
+    tags,
+    tree,
+)
 from debussy.kernel.errors import DomainError, Kind
 
 
@@ -305,3 +320,74 @@ def test_a_pin_that_cannot_be_committed_or_git_that_cannot_run_is_refused(pinned
     with pytest.raises(DomainError) as e:
         publish_pin(clone, "0.2.0")
     assert e.value.code == "PIN_NOT_COMMITTED" and "git" in e.value.why
+
+
+# --- the tree `debussy test` measures
+
+
+def a_tree(tmp_path):
+    """A clone whose `origin/HEAD` is `main`, with a base commit holding `a.py` (3 lines), `b.py` (2) and a binary file; `(clone, git)`."""
+    clone, g = a_clone(tmp_path)
+    (clone / "a.py").write_text("1\n2\n3\n")
+    (clone / "b.py").write_text("x\ny")  # no newline at its end: still 2 lines
+    (clone / "logo.png").write_bytes(b"\x89PNG\0\0")
+    g("add", "-A")
+    g("commit", "-q", "-m", "base")
+    g("update-ref", "refs/remotes/origin/main", "HEAD")  # origin is a checked-out repository: it takes no push
+    g("remote", "set-head", "origin", "main")
+    g("checkout", "-q", "-b", "card-7")
+    return clone, g
+
+
+def test_a_tree_gives_its_commit_its_base_and_the_lines_of_each_tracked_file_binary_left_out(tmp_path):
+    clone, g = a_tree(tmp_path)
+    t = tree(clone)
+    assert t is not None and t.commit == g("rev-parse", "--short", "HEAD") and t.base == t.commit
+    assert t.lines == {"a.py": 3, "b.py": 2} and t.changes == () and not t.dirty
+
+
+def test_what_a_tree_changed_against_its_base_counts_the_commits_and_the_working_tree(tmp_path):
+    clone, g = a_tree(tmp_path)
+    (clone / "a.py").write_text("1\n2\n3\n4\n5\n")
+    g("commit", "-q", "-am", "grow")
+    (clone / "b.py").write_text("x\n")  # not committed: removes a line
+    (clone / "logo.png").write_bytes(b"\x89PNG\0\0\0")  # binary: no count
+    t = tree(clone)
+    assert t is not None and t.dirty and t.base != t.commit
+    assert [(c.path, c.added, c.removed) for c in t.changes] == [("a.py", 2, 0), ("b.py", 0, 1)]
+    assert t.lines == {"a.py": 5, "b.py": 1}
+
+
+def test_a_file_not_tracked_makes_the_tree_dirty_and_is_counted_nowhere(tmp_path):
+    clone, _ = a_tree(tmp_path)
+    (clone / "new.py").write_text("1\n2\n")
+    t = tree(clone)
+    assert t is not None and t.dirty and "new.py" not in t.lines and t.changes == ()
+
+
+def test_a_rename_is_followed_to_its_new_path_and_a_deleted_file_is_gone_from_the_lines(tmp_path):
+    clone, g = a_tree(tmp_path)
+    g("mv", "a.py", "c.py")
+    (clone / "c.py").write_text("1\n2\n3\n4\n")
+    g("rm", "-q", "-f", "b.py")
+    t = tree(clone)
+    assert t is not None
+    assert [(c.path, c.added, c.removed) for c in t.changes] == [("b.py", 0, 2), ("c.py", 1, 0)]
+    assert t.lines == {"c.py": 4}
+
+
+def test_a_tree_with_no_origin_head_has_no_base_and_so_no_changes(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("remote", "remove", "origin")
+    (clone / "a.py").write_text("1\n")
+    t = tree(clone)
+    assert t is not None and t.base == "" and t.changes == () and t.dirty
+
+
+def test_outside_a_repository_or_with_no_commit_or_with_no_git_a_tree_is_none_and_raises_nothing(tmp_path, monkeypatch):
+    clone, _ = a_tree(tmp_path)
+    (tmp_path / "empty").mkdir()
+    subprocess.run(["git", "init", "-q", str(tmp_path / "empty")], check=True)
+    assert tree(tmp_path / "nowhere") is None and tree(tmp_path / "empty") is None  # no folder; a repository with no commit
+    monkeypatch.setenv("PATH", "")
+    assert tree(clone) is None

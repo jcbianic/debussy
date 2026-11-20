@@ -10,6 +10,7 @@ const COLUMNS: TableColumn[] = [
   { id: "cost", label: "Coût", class: "num" },
 ];
 const rowAttrs = () => ({ "data-test": "agent-version" });
+const { shortTime } = useFormat();
 </script>
 
 <template>

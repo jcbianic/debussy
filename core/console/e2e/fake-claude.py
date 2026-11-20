@@ -3,7 +3,7 @@
 reads a file, uses a skill, edits a file, writes one and runs a command that fails (with their tool results and the context usage),
 then the result with the context window. `claude auth …` plays Claude Code's account (the page Compte); every run reports the quota (`rate_limit_event`), the probe's too.
 A prompt with a line `DELEGATE name=<n> title=<t> role=<r> brief=<text>` also delegates, as an agent would: it runs `debussy session tell
---create --name <n> --title <t> --role <r> "<text>"`; it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates through the line of agents: `debussy agent delegate --to … --name … --brief …`. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
+--create --name <n> --title <t> --role <r> "<text>"`; it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
 import json
 import os
 import re
@@ -42,8 +42,23 @@ def usage(used):
     return {"input_tokens": 1000, "cache_read_input_tokens": used - 1000 - 500, "cache_creation_input_tokens": 0, "output_tokens": 500}
 
 
+def tools_of(argv):
+    """What Claude Code lists in `init.tools` for the command line it was given: the definition's `tools` less its `disallowedTools` (all
+    the tools when it names none), `Agent` as `Task`, no `Grep` nor `Glob` (this Claude Code gives them through Bash); `--disallowedTools=<name>`
+    removes a tool whole, a pattern (`Bash(rm *)`) none."""
+    every = ["Read", "Edit", "Write", "Bash", "Skill", "Task", "Grep", "Glob", "ToolSearch", "WebFetch", "WebSearch"]
+    named, banned = None, set()
+    if "--agents" in argv:
+        defined = next(iter(json.loads(argv[argv.index("--agents") + 1]).values()))
+        named, banned = defined.get("tools"), set(defined.get("disallowedTools") or [])
+    banned |= {a.split("=", 1)[1] for a in argv if a.startswith("--disallowedTools=") and "(" not in a}
+    chosen = [t.split("(")[0] for t in named] if named is not None else ["Read", "Edit", "Write", "Bash", "Skill"]
+    listed = ["Task" if t == "Agent" else t for t in chosen if t not in banned and t not in ("Grep", "Glob")]
+    return [t for t in dict.fromkeys(listed) if t in every or t.startswith("mcp__")]
+
+
 emit({"type": "system", "subtype": "init", "cwd": "/work", "model": "claude-opus-5-5", "permissionMode": "bypassPermissions",
-      "tools": ["Read", "Edit", "Write", "Bash", "Skill"], "mcp_servers": [{"name": "github", "status": "connected"}, {"name": "gmail", "status": "connected"}]})
+      "tools": tools_of(sys.argv), "mcp_servers": [{"name": "github", "status": "connected"}, {"name": "gmail", "status": "connected"}]})
 for m in re.finditer(r"^DELEGATE name=(\S+) title=(.+?) role=(\S+) brief=(.*)$", prompt, re.M):
     name, title, role, brief = m.groups()
     cmd = ["uv", "run", "--project", str(CORE), "debussy", "session", "tell", "--create", "--name", name, "--title", title, "--role", role, brief]

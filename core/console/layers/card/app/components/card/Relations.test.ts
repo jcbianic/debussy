@@ -8,7 +8,7 @@ const { card, T } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const nodes = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
-test("the orchestrator is at the centre, the Director on top and a bubble per delegation, numbered in the order they came in", async () => {
+test("the handler is at the centre, the Director on top and a bubble per delegation, numbered in the order they came in", async () => {
   const { find, findAll } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
   assert.equal(findAll("[data-test=relations-node]").length, 5);
   assert.equal(nodes(find, "assignment:1")!.getAttribute("data-center"), "true");

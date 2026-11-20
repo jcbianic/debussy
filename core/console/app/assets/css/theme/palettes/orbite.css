@@ -24,6 +24,7 @@ html[data-palette="orbite"] {
   --sk-role-1: #5b3df5; --sk-role-2: #a21caf; --sk-role-3: #0e7490; --sk-role-4: #1d5bc9; --sk-role-5: #04724f; --sk-role-6: #be2449; --sk-role-7: #845d00;
   /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
   --sk-tint-red: #be2449; --sk-tint-orange: #b0470d; --sk-tint-yellow: #845d00; --sk-tint-green: #04724f; --sk-tint-teal: #0e7490; --sk-tint-blue: #1d5bc9; --sk-tint-violet: #5b3df5; --sk-tint-pink: #a21caf; --sk-tint-on: #ffffff;
+  --sk-family: #5b3df5; --sk-family-2: #0e7490;
   color-scheme: light;
 }
 html.dark[data-palette="orbite"] {
@@ -46,5 +47,6 @@ html.dark[data-palette="orbite"] {
   --sk-role-1: #3ee6ff; --sk-role-2: #ff6bd6; --sk-role-3: #8b7bff; --sk-role-4: #6aa8ff; --sk-role-5: #4dffb0; --sk-role-6: #ff8a5c; --sk-role-7: #ffd75e;
   /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
   --sk-tint-red: #ff6b8b; --sk-tint-orange: #ff8a5c; --sk-tint-yellow: #ffd75e; --sk-tint-green: #4dffb0; --sk-tint-teal: #3ee6ff; --sk-tint-blue: #6aa8ff; --sk-tint-violet: #8b7bff; --sk-tint-pink: #ff6bd6; --sk-tint-on: #04050d;
+  --sk-family: #8b7bff; --sk-family-2: #3ee6ff;
   color-scheme: dark;
 }

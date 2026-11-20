@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseInline, parseMarkdown } from "./markdown.ts";
+import { markdownOutline, parseInline, parseMarkdown, type MdBlock, type MdOutlineEntry } from "./markdown.ts";
 
 const text = (t: string) => ({ kind: "text", text: t });
 
@@ -13,7 +13,7 @@ test("a paragraph keeps its line breaks, and a blank line starts another", () =>
 
 test("headings keep their level, and a fenced block keeps its text as it is", () => {
   assert.deepEqual(parseMarkdown("## Diagnostic\n```sql\nSELECT * FROM t WHERE a < 2\n\n  ORDER BY id\n```"), [
-    { kind: "heading", level: 2, inline: [text("Diagnostic")] },
+    { kind: "heading", level: 2, id: "md-diagnostic", inline: [text("Diagnostic")] },
     { kind: "code", lang: "sql", text: "SELECT * FROM t WHERE a < 2\n\n  ORDER BY id" },
   ]);
 });
@@ -63,4 +63,64 @@ test("a link goes only to the web or a mail; a bare address is a link, without i
   assert.deepEqual(parseInline("[la PR](https://example.org/pr/1)"), [{ kind: "link", href: "https://example.org/pr/1", children: [text("la PR")] }]);
   assert.deepEqual(parseInline("[clic](javascript:alert(1))"), [text("clic")]);
   assert.deepEqual(parseInline("voir https://example.org/a."), [text("voir "), { kind: "link", href: "https://example.org/a", children: [text("https://example.org/a")] }, text(".")]);
+});
+
+const ids = (source: string) => parseMarkdown(source).flatMap((b) => (b.kind === "heading" ? [b.id] : []));
+const leaves = (entries: MdOutlineEntry[]): MdOutlineEntry[] => entries.flatMap((e) => [e, ...leaves(e.under)]);
+const linkOf = (source: string) => parseInline(source).find((n) => n.kind === "link");
+
+test("a heading's id is md- and its slug: accents gone, marks off, code kept, a leading digit kept", () => {
+  assert.deepEqual(ids("# Périmètre\n## **Gras** et `code`\n## 1. Contexte\n## Où : la page"), ["md-perimetre", "md-gras-et-code", "md-1-contexte", "md-ou-la-page"]);
+});
+
+test("a heading with no latin letter is md-section", () => {
+  assert.deepEqual(ids("## ???\n## 日本"), ["md-section", "md-section-1"]);
+});
+
+test("twins get -1, -2, and a suffix already taken is skipped", () => {
+  assert.deepEqual(ids("## Titre\n## Titre\n## Titre 1\n## Titre"), ["md-titre", "md-titre-1", "md-titre-1-1", "md-titre-2"]);
+});
+
+test("an internal link is written GitHub's way and leads to the id of its heading", () => {
+  assert.equal((linkOf("[voir](#problème)") as { href: string }).href, "#md-probleme");
+  assert.equal((linkOf("[voir](#1-contexte)") as { href: string }).href, "#md-1-contexte");
+  assert.equal((linkOf("[voir](#où--la-pleine-page)") as { href: string }).href, "#md-ou-la-pleine-page");
+  assert.equal((linkOf("[voir](#probl%C3%A8me)") as { href: string }).href, "#md-probleme");
+});
+
+test("an empty fragment and an unsafe scheme stay text", () => {
+  assert.deepEqual(parseInline("[x](#)"), [text("x")]);
+  assert.deepEqual(parseInline("[x](javascript:alert(1))"), [text("x")]);
+});
+
+const DOC = "# Cadrage\n## Problème\n## Solution **proposée**\n### Détail\n#### Trop profond\n## Périmètre\n### Détail";
+
+test("the lone # at the top is the document's title, left out of the outline", () => {
+  assert.deepEqual(markdownOutline(DOC).map((e) => e.text), ["Problème", "Solution proposée", "Périmètre"]);
+});
+
+test("several # are kept as the first level", () => {
+  assert.deepEqual(markdownOutline("# A\n# B\n# C").map((e) => e.text), ["A", "B", "C"]);
+});
+
+test("## and ### nest, #### is left out, an orphan ### is a first-level entry", () => {
+  const outline = markdownOutline("### Orphelin\n## A\n### a1\n#### deep\n## B");
+  assert.deepEqual(outline.map((e) => [e.text, e.under.map((u) => u.text)]), [["Orphelin", []], ["A", ["a1"]], ["B", []]]);
+  assert.equal(outline[1]!.under[0]!.id, "md-a1");
+});
+
+test("under 3 entries, whatever their level, there is no outline", () => {
+  assert.deepEqual(markdownOutline("# T\n## A\n### a1"), []);
+  assert.equal(leaves(markdownOutline("# T\n## A\n### a1\n## B")).length, 3);
+});
+
+test("every id of the outline is the id of a heading", () => {
+  const all = new Set(ids(DOC));
+  assert.ok(leaves(markdownOutline(DOC)).length >= 4);
+  for (const e of leaves(markdownOutline(DOC))) assert.ok(all.has(e.id), e.id);
+});
+
+test("a heading block carries its id", () => {
+  const [h] = parseMarkdown("## A") as Extract<MdBlock, { kind: "heading" }>[];
+  assert.equal(h!.id, "md-a");
 });

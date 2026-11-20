@@ -13,7 +13,6 @@ refused:
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
-    reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
     [persona]                                # optional: who the agent presents itself as
@@ -34,21 +33,22 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from typing import Any
 
-from debussy.agent.model import KIND, checked_role
+from debussy.agent.model import checked_role
 from debussy.kernel.errors import DomainError, invalid
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
-LINE = ("department", "reports_to")  # where an agent sits in the organisation
+LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
-    "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
+    "function": "le type d'un poste se lit à la clé qui le déclare (steward, handler…) : retirez la clé",
     "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
     "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
+    "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0071) : retirez la clé",
 }
 NAME_MAX = 60
 SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
@@ -98,7 +98,6 @@ class Agent:
     model: str | None = None
     effort: str | None = None
     department: str | None = None
-    reports_to: str | None = None  # the id of the agent it reports to
     owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
     brief: str | None = None  # what its session is told first, before the data of its birth
     persona: Persona = Persona()
@@ -113,6 +112,31 @@ class Agent:
         """The agent whole, as JSON: what an assignment keeps of the agent it was born of, to read its version again (`model.fingerprint`)
         and what it was."""
         return json.dumps(asdict(self), ensure_ascii=False)
+
+    @classmethod
+    def from_kept(cls, text: str) -> Agent:
+        """The agent `kept` wrote, read back. An assignment keeps the agent of its birth for good, whatever version wrote it: a key absent
+        takes its default, a key since removed (`FORMER_KEYS`) is history and is dropped, never refused. Its version is never computed
+        from this: the fingerprint is the one kept."""
+        data = json.loads(text)
+        names = {f.name for f in fields(cls)}
+        kept: dict[str, Any] = {
+            k: tuple(v) if isinstance(v, list) else v for k, v in data.items() if k in names and k not in ("persona", "owns")
+        }
+        if data.get("owns") is not None:
+            kept["owns"] = tuple(Kept(**{k: v for k, v in o.items() if k in ("path", "mode")}) for o in data["owns"])
+        return cls(
+            **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
+        )
+
+    def expects(self, denied: Sequence[str] = ()) -> tuple[str, ...]:
+        """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
+        first, a pattern (`Bash(debussy *)`) for its tool, then the tools a pattern bans in part (`disallowed_tools`, `denied`: a partial
+        ban supposes the tool); less every tool banned whole (`WebFetch`). `Grep` and `Glob` are not expected (this Claude Code gives them
+        through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all."""
+        banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
+        named = (*(self.allowed_tools or ()), *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
+        return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
 
     def args(self, denied: Sequence[str] = ()) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
@@ -145,6 +169,15 @@ class Agent:
         if prompt := self.prompt():
             args += ["--append-system-prompt", prompt]
         return args
+
+
+UNLISTED = ("Grep", "Glob")  # named by an agent, never in Claude Code's `init.tools` (measured on 2.1.328): its Bash gives them
+
+
+def _tool(name: str) -> str:
+    """The tool a name or a pattern speaks of, as Claude Code's `init` says it (`Bash(rm *)` is `Bash`, `Agent` is `Task`)."""
+    tool = name.split("(")[0].strip()
+    return "Task" if tool == "Agent" else tool
 
 
 COMMAND = re.compile(r"\bdebussy((?: [^`\n]*)?)")  # a command a text cites, up to the end of its line or its code span
@@ -204,12 +237,6 @@ def parse(id: str, table: Any, where: str) -> Agent:
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
-    chief = table.get("reports_to")
-    if chief is not None:
-        if not isinstance(chief, str) or KIND.fullmatch(chief.strip()) is None:
-            raise bad(".reports_to", f"l'id d'un agent est attendu, un mot en minuscules (ravel), pas {chief!r}")
-        if (chief := chief.strip()) == id:
-            raise bad(".reports_to", "un agent ne rend pas compte à lui-même")
     return Agent(
         id=id,
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
@@ -220,7 +247,6 @@ def parse(id: str, table: Any, where: str) -> Agent:
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
         department=department,
-        reports_to=chief,
         owns=owns,
         persona=_persona(table.get("persona", {}), bad),
     )

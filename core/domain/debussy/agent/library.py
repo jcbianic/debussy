@@ -195,16 +195,20 @@ class Library:
 
     def isolation(self, role: Agent, cwd: str) -> builtins.list[str]:
         """The arguments that keep a session of `role` to its own skills: no setting source (the repository's skills and settings are not
-        read), a plugin of the skills installed on it, and what the repository's `CLAUDE.md` files say, given back as a file of the prompt."""
+        read), a plugin of the skills installed on it, and what the repository's `CLAUDE.md` files say, given back as a file of the prompt.
+        Read at every launch, so it writes a file only when its content is new (a plugin and a context file are named by their content)."""
         args = ["--setting-sources", ""]
         known = self._skills()
         names = [n for n in dict.fromkeys(role.skills or ()) if n in known]
         if names:
             args += ["--plugin-dir", str(self._assemble({n: known[n][1] for n in names}))]
         if text := context.gathered(Path(cwd or (self._agents.parent if self._agents else "."))):
-            self._context.mkdir(parents=True, exist_ok=True)
             file = self._context / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
-            file.write_text(text)
+            if not file.is_file():  # named by what it says: one that is there says it already (read at every launch, written once)
+                self._context.mkdir(parents=True, exist_ok=True)
+                building = file.with_suffix(".building")
+                building.write_text(text)
+                building.replace(file)
             args += ["--append-system-prompt-file", str(file)]
         return args
 

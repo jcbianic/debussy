@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// A card's relations as a star: the orchestrator at the centre, the Director on top, the delegations on the right in the order they came
+// A card's relations as a star: the handler at the centre, the Director on top, the delegations on the right in the order they came
 // in (the brick's `relations`; the layout is `cardRelationsLayout`). A click on a bubble or a line asks for that exchange (`select`), a
 // click on the centre is named too (the dashboard takes it as letting go), Escape lets go. It draws what it is given and reads nothing: the page reads, the dashboard holds
 // the choice and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
 import type { CardRelationsRead } from "../../utils/cardRelations";
 
 const props = defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null }>();
+const { zone } = useFormat();
 const emit = defineEmits<{ select: [key: string | null] }>();
 
 const stage = ref<HTMLElement | null>(null);
@@ -24,7 +25,7 @@ const parties = computed(() => new Map(props.relations.parties.map((p) => [p.key
 const bubbles = computed(() => layout.value.nodes.flatMap((n, i) => {
   const p = parties.value.get(n.key);
   if (!p) return [];
-  const full = cardRelationsLabel(props.relations, props.centre, n.key);
+  const full = cardRelationsLabel(props.relations, props.centre, n.key, zone.value);
   const state = cardPartyState(p), mark = cardPartyMark(p), d = n.r * 0.74;
   return [{
     ...n, i, p, hue: cardPartyHue(p), state, mark, d, face: p.has_face && p.agent ? agentFaceUrl(p.agent) : "",

@@ -12,6 +12,7 @@
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
     debussy host …        the Host brick: the machine now, and its history (host.py)
+    debussy journal …     the module Journal: the lines at a scope, a card's, a board's, the instance's (journal.py, ADR 0070)
     debussy run …         the Queue brick: the line of long commands (run.py)
     debussy account …     the Claude Code account the sessions run under: show, login, logout (account.py)
     debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)
@@ -27,7 +28,7 @@ import sys
 import typer
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import account, agent, board, card, checkout, director, host, instance, relay, run, session, skill, start, wiring
+from debussy_cli import account, agent, board, card, checkout, director, host, instance, journal, relay, run, session, skill, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
@@ -49,6 +50,7 @@ app.add_typer(skill.skills, name="skills")
 app.add_typer(board.app, name="board")
 app.add_typer(card.app, name="card")
 app.add_typer(host.app, name="host")
+app.add_typer(journal.app, name="journal")
 app.add_typer(run.app, name="run")
 app.add_typer(instance.app, name="instance")
 app.add_typer(account.app, name="account")
