@@ -106,6 +106,15 @@ mot, les questions de la version courante d'un questionnaire, et la console qui 
 l'ordre (D15 la met après `running`), son retard, sa file, et la tuile (« Réponse attendue » / « Verdict attendu », le pied
 « Répondre » / « Trancher »). Le mot « verdict » est donc tranché : c'est `awaits`.
 
+**D17 (amendement, carte 50). Une attente légitime fait `running` ou `queued`, jamais `idle`.** Une carte dit à son cycle ce qui avance pour elle
+hors du run de son orchestrateur (`cycle.Wait`) : une délégation au travail (`running`, « rapport de reviewer (session relecture) »), un
+message qui attend une place pour l'une de ses sessions (`queued`, « message à card-7, attend une place »), un job de la file qu'une de ses
+sessions a demandé (`queued`, « 415 « debussy test », en file n° 2 », ou `running`, « …, en cours » ; `build.py` passe à Card les jobs vivants, qui les
+rattache à la carte de leur session, la file lue verrou relâché). Le « depuis » est celui de
+l'attente (le départ de la délégation, l'arrivée du message), non celui du repos de l'orchestrateur. `failed` reste premier (le Directeur,
+carte 50, Q2) : une délégation au travail ne l'efface pas. Un `idle` qui doit un dépôt reste `idle` (Q3). La veille (ADR 0046) n'est pas
+touchée : elle lit le mot, et ne signale donc plus ces cartes.
+
 ## Ce que la vue d'une carte porte de plus
 
 La vue d'une carte sur son board (`PlacedCard`) et son détail (`CardDetail`) portent la même `activity`, un `CardActivity` : `word`

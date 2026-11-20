@@ -6,6 +6,7 @@ its verbs:
   arm(req, caller)              a new card armed from an issue of one of its board's groups: its title and text the issue's, which
                                 it keeps; an issue arms one card not archived at most
   armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
+  deposited(key, type)          the last version of a type of artifact as it was deposited: the text of each file, a link's address (card 55)
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its orchestrator's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
@@ -15,6 +16,8 @@ its verbs:
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
+  measure(key, root, caller, report, timings)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
+                                the repository's report kept as they are; told to no one (ADR 0070)
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
   pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
@@ -89,16 +92,18 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from debussy import git
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state
+from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
+from debussy.card import measure as ms
 from debussy.card import model as d
-from debussy.card import prune, recap
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import CardEntry, Choice, Reply
+from debussy.card.model import CardEntry, Choice, Job, Reply
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -134,6 +139,8 @@ from debussy.card.views import (
     Decide,
     Decided,
     DepositCount,
+    Deposited,
+    DepositedFile,
     IssueView,
     JournalLine,
     LinkState,
@@ -143,6 +150,7 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Pruned,
+    QualityTrend,
     RecapView,
     Released,
     ReviewComment,
@@ -163,10 +171,11 @@ from debussy.card.views import (
     Written,
 )
 from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.clock import now, shifted
+from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -206,6 +215,7 @@ class Cards:
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
         wake: Awake = lambda board, state: None,
+        jobs: Callable[[], Sequence[Job]] = lambda: (),
         github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str], Pull | None] | None = None,
     ):
@@ -213,9 +223,9 @@ class Cards:
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
-        composition root's: Card names no post); `github`: the issues of a board's group in a repository, read on GitHub by its filters
+        composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
-        self._wake, self._cycle_for = wake, cycle_for
+        self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
         gh = Gh()
         self._github = github or issues_by(gh)
         self._pulls = pulls or gh.pull
@@ -618,6 +628,10 @@ class Cards:
             self._store.transaction(),
         ):
             c = self._live(key)
+            if a.form == "dag":  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
+                lines, rows = self._journal(c.id)
+                for name, what in ready:
+                    boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
             for name, what in ready:
                 e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state))
                 assert e.id is not None  # written: placed
@@ -659,15 +673,28 @@ class Cards:
                 raise refused("NOT_YOURS", "seul le Directeur valide une clé et sa config")
             if r.validated and r.line:
                 raise invalid("COMMENT", "on ne valide pas une ligne : un verdict porte sur une capture")
+            if r.box and (r.validated or r.line or not r.text.strip()):
+                raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni verdict, ni ligne")
         sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
         with self._lock, self._store.transaction():
             c = self._live(key)
             said: list[str] = []
             entries = []
             held = self._held(c.id)
+            boxed = 0
             for r in batch:
                 a = held.get(r.artifact)
                 text = r.text.strip()
+                if r.box:
+                    node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
+                    if node is None:
+                        raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
+                    said.append(
+                        f"Commentaire du Directeur sur la boîte `{node.id}` « {node.label} » de ta carte {c.id} « {c.title} » : {text}"
+                    )
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id))
+                    boxed += 1
+                    continue
                 if r.line:
                     lines = sources[r.artifact]
                     if r.line > len(lines):
@@ -688,6 +715,8 @@ class Cards:
             for e in entries:
                 self._journals.write(e)
         body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
+        if boxed == len(said):  # boxes only: each line already says whose it is and where
+            body = "\n".join(said)
         told, why = self._pass.tell_orchestrator(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
@@ -840,10 +869,13 @@ class Cards:
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
             cycles = self._cycle_for(c.board)
-            k = cycles.cards.allow_write(self._facts(c, *self._journal(c.id)), req.kind, caller.kind, req.to)
+            before = self._facts(c, *self._journal(c.id))
+            k = cycles.cards.allow_write(before, req.kind, caller.kind, req.to)
             e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
+            after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
         to = f" (à la ligne {req.to})" if req.to else ""
-        told, why = self._pass.tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
+        body = f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}" + (f"\n{after}" if after else "")
+        told, why = self._pass.tell_orchestrator(c, body, caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
@@ -861,6 +893,12 @@ class Cards:
             said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
             entries = []
             journal, held = self._journal(c.id)
+            sent = None
+            if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
+                sent = boxes.sendable(
+                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], caller.kind == "director"
+                )
+                batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
             chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
             for a in batch:  # the batch's own answers say which questions are asked
                 chosen[a.artifact][a.question] = a.option
@@ -875,22 +913,47 @@ class Cards:
                 entries.append(j.closing(c.id, self._clock(), caller, word, c.state))
             for e in entries:
                 self._journals.write(e)
+            due = self._after_answers(c)
+            if sent:
+                after = j.box_states(*self._journal(c.id), sent.type)
         texts = [t for t, _ in said]
-        if len(said) == 1:
+        if sent:
+            before = j.box_states(journal, held, sent.type)
+            body = boxes.message(c.id, c.title, sent, said, word, before, after)
+        elif len(said) == 1:
             body = f"Réponse sur ta carte {c.id} « {c.title} » : {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
         else:
             lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
             body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
-        if word:
+        if due:
+            body += f"\n{due}"
+        if word and not sent:
             body += f"\nMessage du Directeur : {word}"
         told, why = self._pass.tell_orchestrator(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
+
+    def _after_answers(self, c: CardEntry) -> str:
+        """What the card's decisions will be taken on, read after an answer was written (the lock held): for each decision it is due
+        whose pieces are all deposited, hence before the answers, the line that says they will be taken on those pieces deposited after
+        them. A fact, not an order. Empty while an interactive deposit still waits (nothing is due) or when no decision is on such pieces."""
+        if not c.board:
+            return ""
+        cycle = self._cycle_for(c.board).cards
+        facts = self._facts(c, *self._journal(c.id))
+        labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
+        lines = []
+        for x in cycle.due(facts):
+            if x.on and all(a in facts.deposits for a in x.on):
+                pieces = [f"« {labels.get(a, a)} »" for a in x.on]
+                what = pieces[0] if len(pieces) == 1 else f"{', '.join(pieces[:-1])} et {pieces[-1]}"
+                lines.append(f"Le « {x.label} » se prendra sur {what} déposé{'s' if len(pieces) > 1 else ''} après ces réponses.")
+        return "\n".join(lines)
 
     def _answered(self, c: CardEntry, req: Answer, chosen: dict[str, str], held: Mapping[int, Artifact]) -> tuple[str, str]:
         """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
         A question whose condition is not met, given the answers `chosen` (the batch's with the earlier ones), is refused."""
         note = req.note.strip()
-        questions = x.deposit.questions if (x := held.get(req.artifact)) else ()
+        questions = x.deposit.every_question if (x := held.get(req.artifact)) else ()
         if not questions:
             raise not_found("QUESTIONNAIRE", f"carte {c.id} : pas de questionnaire à la ligne {req.artifact}")
         q = next((x for x in questions if x.id == req.question), None)
@@ -961,6 +1024,64 @@ class Cards:
             e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
+    def measure(
+        self,
+        key: str,
+        root: Path,
+        caller: Caller = DIRECTOR,
+        report: str | None = None,
+        timings: Mapping[str, float] | None = None,
+    ) -> JournalLine:
+        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
+        the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
+        says nothing of `root`. `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
+        that is no finite number ignored, a text that cannot be read noted on the line. `timings` are the seconds each step of the suite took,
+        by step, and `total`: kept as `time.<name>`, the one figure two measures of the same tree do not share."""
+        self._own(key, caller)
+        with self._lock:
+            self._live(key)
+        found = git.tree(root)
+        if found is None:
+            raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            m = ms.measure(found, report, timings, self._ended_measures(c))
+            e = self._journals.write(j.measured(c.id, self._clock(), caller, m, c.state))
+        return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
+
+    def _ended_measures(self, card: CardEntry) -> builtins.list[ms.Measure]:
+        """The last measure of each card of the board, but this one, that ended in success (as its cycle says), the last to end first and
+        no more than the window of the hot spots: what a measure is compared with. Read in the transaction that writes it."""
+        return [j.measurement(e) for _, e in self._final_measures(card.board, card.id)]
+
+    def _final_measures(self, board: str, but: int = 0) -> builtins.list[tuple[CardEntry, Entry]]:
+        """The cards of the board (not `but`) that ended in success and have a measure, the last to end first, no more than the window of
+        the hot spots, each with the line of its last measure: its final one."""
+        if not board:
+            return []
+        outcome = self._cycle_for(board).cards.outcome
+        ended = [x for x in self._store.listed(board=board, archived=None) if x.id != but and outcome(x.state) == "success"]
+        ended.sort(key=lambda x: (x.state_at, x.id), reverse=True)
+        found = self._journals.last([d.owner(x.id) for x in ended], ["measured"])
+        return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found][: ms.WINDOW]
+
+    def trend(self, board: str) -> QualityTrend:
+        """What the board's repository did over its cards (`QualityTrend`, ADR 0070): the final measures of its cards that ended in
+        success, in the order of their end, and the median duration of `debussy test` over the measures of the last 7 days. Read from
+        the ledger alone, no run and no file; NOT_FOUND on a board that does not exist."""
+        self._cycle_for(board)
+        with self._lock:
+            ended = self._final_measures(board)
+            every = self._journals.of_each([d.owner(x.id) for x in self._store.listed(board=board, archived=None)], ["measured"])
+        now_ = self._clock()
+        times = [
+            m.report[f"{ms.TIME}total"]
+            for lines in every.values()
+            for e in lines
+            if seconds(e.at, now_) <= st.WEEK and f"{ms.TIME}total" in (m := j.measurement(e)).report
+        ]
+        return j.quality(board, ended, times)
+
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> CardDetail:
@@ -977,6 +1098,7 @@ class Cards:
         sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
         orchestrator = owned.current()  # the agent it owns, of the role its type named at its birth
         facts, cycles = self._facts(c, journal, held, kids=kids), self._cycle_for(c.board) if c.board else None  # read once
+        jobs = self._jobs({s.id: c.id for s in [*sessions, *below]}).get(c.id, [])  # the queue, read with the lock released
         t = cycles.cards.type_of(facts) if cycles else None
         cycle_rules = cycles.cards if cycles and c.archived_at is None else None  # its board's, while it is on it (not archived)
         names = self._names([c.requester, *(e.actor for e in journal)])
@@ -997,6 +1119,7 @@ class Cards:
             )
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
+        working = orchestrator is not None and orchestrator.status in ("starting", "running")  # a box sent is being taken in
         doing = self._activity(
             c,
             journal,
@@ -1017,6 +1140,7 @@ class Cards:
             below,
             kept,
             told,
+            jobs,
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -1031,7 +1155,7 @@ class Cards:
             stray=cycle_rules is not None and not cycle_rules.on_path(facts),
             retypes=cycle_rules.retypes(facts) if cycle_rules else [],
             writable=cycle_rules.writable(facts, "director") if cycle_rules else [],
-            artifacts=j.artifacts(journal, held, w, names),
+            artifacts=j.artifacts(journal, held, w, names, working),
             decisions=j.decisions(journal, names),
             ask_steps=cycle_rules.ask_steps(facts) if cycle_rules else [],
             demands=cycle_rules.demands(facts) if cycle_rules else [],
@@ -1040,10 +1164,11 @@ class Cards:
             waiting=j.waiting(asked, journal, names),
             course=j.course(journal, w, c.state, now),
             since=j.since(journal),
-            groups=j.groups(journal, held, w, names, awaited),
+            groups=j.groups(journal, held, w, names, awaited, working),
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
+            measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_of(c),
         )
 
@@ -1108,6 +1233,37 @@ class Cards:
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
         return ArtifactFile(path=str(path), name=a.name, form=self._form(c, a.deposit.type))
 
+    def deposited(self, key: str, type: str) -> Deposited:
+        """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept; a link:
+        its address). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
+        by hand), is not found."""
+        with self._lock:
+            c = self._need(key)
+            journal, held = self._journal(c.id)
+            words = self._words([c]).get((c.board, c.type), Words())
+        found = versions([a for a in held.values() if a.deposit.type == type], j.seals(journal, words)).get(type, [])
+        if not found:
+            raise not_found("ARTIFACT", f"carte {c.id} : rien n'est déposé sous le type {type!r}")
+        form = self._form(c, type)
+        files = []
+        for a in found[-1].artifacts:
+            if not a.deposit.file:
+                files.append(DepositedFile(name=a.name, url=a.deposit.url))
+                continue
+            path = self._artifacts.path(f"card:{c.id}", a)
+            if a.pruned or not path.is_file():
+                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} n'est plus là (élagué ou retiré)")
+            if form == "captures":
+                files.append(DepositedFile(name=a.name, path=str(path)))
+                continue
+            try:
+                files.append(DepositedFile(name=a.name, text=path.read_text(encoding="utf-8")))
+            except UnicodeDecodeError:
+                files.append(DepositedFile(name=a.name, path=str(path)))  # not text: where it is kept
+            except OSError as e:
+                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} ne se lit pas ({e.strerror})") from None
+        return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=len(found), files=files)
+
     def _form(self, c: CardEntry, artifact: str) -> str:
         """The form of an artifact's type on the card's board; a file when the board no longer declares it."""
         try:
@@ -1125,17 +1281,38 @@ class Cards:
         ids: Sequence[int] | None = None,
         limit: int = 0,
         offset: int = 0,
+        activity: bool = False,
     ) -> CardListing:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
         default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none). A page:
-        `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page."""
+        `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
+        of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
+        or whose board no longer reads has none."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
         with self._lock:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset)
             total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
             names = self._names(c.requester for c in found)
-            return CardListing(cards=[CardView.of(c, names) for c in found], total=total)
+        shown = CardListing(cards=[CardView.of(c, names) for c in found], total=total)
+        if activity:
+            shown.activity = self._activities(found)
+        return shown
+
+    def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
+        """What each of `found` is doing, by number: the board's reading of its cards, one per board."""
+        by_board: dict[str, list[int]] = {}
+        for c in found:
+            if c.board and not c.archived_at:
+                by_board.setdefault(c.board, []).append(c.id)
+        doing: dict[int, CardActivity] = {}
+        for board, ids in by_board.items():
+            try:
+                on = self.on_board(board, only=ids)
+            except DomainError:
+                continue
+            doing |= {p.card.id: p.activity for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]}
+        return doing
 
     def armable(self, board: str, group: str = "") -> ArmableIssues:
         """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
@@ -1259,7 +1436,7 @@ class Cards:
         from the ledger alone; with their facts, the board's turns, the lines of its states and when each last spoke (`_spoke`)."""
         with self._lock:
             owners = [d.owner(c.id) for c in found]
-            weighed = self._journals.of_each(owners, (*j.WEIGHED, *cycles.cards.weighed))
+            weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed))
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
             aside = self._store.paused(c.id for c in found)
@@ -1277,6 +1454,8 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
+        at_work = {s.id: int(o.removeprefix("card:")) for o in owners for s in [*owned[o], *delegated[o]]}
+        jobs = self._jobs(at_work)  # the queue, read with the lock released
         turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
         lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"], kids.get(c.id, ()), cycles) for c in found}
@@ -1310,6 +1489,7 @@ class Cards:
                     delegated[f"card:{c.id}"],
                     kept.get(c.id, ""),
                     told.get(c.id),
+                    jobs.get(c.id, ()),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1319,6 +1499,28 @@ class Cards:
             for c in found
         }
         return placed, facts, turns, lines, spoke
+
+    def _jobs(self, known: Mapping[str, int]) -> dict[int, builtins.list[Job]]:
+        """The live jobs of the queue by the card they belong to, read once, with the lock released (the queue has its own reads and
+        processes). `known`: the sessions this read has, by id, with their card; any other session id is placed by its home (the card
+        a sub-session works for), once per read. The Director, an engine entry, another brick's party (`kind:ref`) and a session the ledger
+        does not know belong to no card."""
+        homes: dict[str, int] = dict(known)
+        by_card: dict[int, builtins.list[Job]] = {}
+        for job in self._jobs_of():
+            if job.owner not in homes:
+                homes[job.owner] = self._card_of(job.owner)
+            if homes[job.owner]:
+                by_card.setdefault(homes[job.owner], []).append(job)
+        return by_card
+
+    def _card_of(self, owner: str) -> int:
+        if ":" in owner or owner in ("director", "external"):
+            return 0
+        try:
+            return self.home(owner).card
+        except DomainError:
+            return 0
 
     def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool]]:
         """The cards of the board a task master may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
@@ -1810,12 +2012,13 @@ class Cards:
         below: Sequence[SessionView] = (),
         kept: str = "",
         told: tuple[str, ...] | None = None,
+        jobs: Sequence[Job] = (),
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
-        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `below`: the sessions of the delegations under its assignments, owned by
+        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `jobs`: its live jobs in the queue, each a wait (running, or in line). `below`: the sessions of the delegations under its assignments, owned by
         assignments and in no session's tree: they count as work, not in its cost (the orchestrator's share). `kept`, `told`: the task
         master `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
         stop under way, once told."""
@@ -1826,6 +2029,21 @@ class Cards:
         entered = c.state_at or c.created_at
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
         status = "held" if waiting else orchestrator.status if orchestrator is not None else ""  # a message waits for a place
+        waits = [
+            CycleWait("delegation", f"rapport de {s.role} (session {s.name})", s.started_at, going=True)
+            if s.status in ("starting", "running") or s.tree_active
+            else CycleWait("queue", f"message à {s.name}, attend une place", s.pending_since or s.started_at)
+            for s in below
+            if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
+        ]
+        waits += [
+            CycleWait("job", f"{x.id} « {_clipped(x.command)} », en cours", x.since, going=True)
+            if x.running
+            else CycleWait("job", f"{x.id} « {_clipped(x.command)} », en file n° {x.place}", x.since)
+            for x in jobs
+        ]
+        if orchestrator is not None and orchestrator.pending and orchestrator.status not in ("starting", "running"):
+            waits.append(CycleWait("queue", f"message à {orchestrator.name}, attend une place", orchestrator.pending_since))
         works = Works(
             orchestrated=type is not None and type.orchestrator is not None,
             orchestrator_status=status,
@@ -1835,6 +2053,7 @@ class Cards:
             sub_waiting=sub_waiting,
             turn=turn,
             paused=pause[0] if pause else "",
+            waits=tuple(waits),
         )
         at = {e.id: e.at for e in journal if e.id is not None}
         opened = j.unanswered(journal, held, facts.deposits.values()) if cycles is not None and c.archived_at is None else []
@@ -1978,6 +2197,18 @@ class Cards:
         if c is None:
             raise not_found("UNKNOWN", f"pas de carte {key!r}")
         return c
+
+
+def _last_measured(journal: Sequence[Entry]) -> Entry | None:
+    """The last line of a journal that keeps a measure."""
+    return next((e for e in reversed(journal) if e.kind == "measured"), None)
+
+
+JOB_WORDS = 60  # a job's command in its wait, cut here
+
+
+def _clipped(command: str) -> str:
+    return command if len(command) <= JOB_WORDS else command[: JOB_WORDS - 1] + "…"
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:

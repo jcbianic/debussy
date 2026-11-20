@@ -66,7 +66,7 @@ def kind_of(fn):
 def test_a_board_initiated_makes_its_board_master_born_an_agent_of_the_board_working_in_the_instances_repository(world):
     told = world.boards.create(NewBoard(name="Livraison", brief="Trois états, la revue exige un diff."))
     id = told.board
-    assert is_issued(id) and world.registry.known(id, "board")  # emitted by the system, in the registry from its birth (ADR 0071)
+    assert is_issued(id) and world.registry.known(id, "board")  # emitted by the system, in the registry from its birth (ADR 0073)
     assert (told.outcome, told.name) == ("started", f"master-{id}")
     s = world.sessions.get(f"master-{id}").session
     master = world.assignments.get(s.owner).assignment
@@ -115,7 +115,7 @@ def test_a_board_is_asked_for_by_a_name_and_no_id_is_taken(world):
     assert kind_of(lambda: world.boards.create(NewBoard(name="  "))) == (Kind.INVALID, "NAME")
     with pytest.raises(ValidationError):
         NewBoard(name="")
-    assert "id" not in NewBoard.model_fields  # the creation reads no id typed (ADR 0071, D1)
+    assert "id" not in NewBoard.model_fields  # the creation reads no id typed (ADR 0073, D1)
     assert world.sessions.list().total == 0
 
 
@@ -721,7 +721,7 @@ def test_the_masters_opening_message_is_the_board_and_where_to_read_it_never_wha
 
 def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V5)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V5)], migrate=True)
     old.db.execute(
         "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind, requester_ref) "
         "VALUES ('b', 'Deux', ?, '2026-11-01T10:00:00Z', 't', 'engine', 'sweep')",
@@ -734,7 +734,7 @@ def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(t
 
 def test_the_migration_hands_each_boards_journal_to_the_module_journal_in_its_order_with_no_state(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V14)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V14)], migrate=True)
     for id, name in (("a", "Un"), ("b", "Deux")):
         old.db.execute(
             "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind, requester_ref) "
@@ -927,7 +927,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
     assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
 
 
-# ---- adoption: only the files whose id was emitted (ADR 0071, D1, D7)
+# ---- adoption: only the files whose id was emitted (ADR 0073, D1, D7)
 
 
 def test_a_file_written_by_hand_at_the_form_of_an_id_is_refused_with_its_reason(world):
@@ -1390,7 +1390,7 @@ def test_the_pause_of_a_state_is_apart_from_the_pause_of_the_board(world):
 
 
 def test_pausing_a_paused_board_keeps_its_first_time(tmp_path):
-    store = BoardStore(open_ledger(tmp_path / "p.sqlite"))
+    store = BoardStore(open_ledger(tmp_path / "p.sqlite", migrate=True))
     assert store.board_paused("b") == ""
     store.set_board_pause("b", "2026-11-01T10:00:00Z")
     store.set_board_pause("b", "2026-11-02T10:00:00Z")
@@ -1414,10 +1414,10 @@ def test_an_unreadable_board_still_says_it_is_paused(world):
 
 def test_a_ledger_before_the_pause_gets_its_table_and_its_boards_run(tmp_path):
     path = tmp_path / "d.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V9)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V9)], migrate=True)
     assert not old.db.execute("SELECT 1 FROM sqlite_master WHERE name='board_pause'").fetchall()
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     assert ledger.version == len(MIGRATIONS)
     assert BoardStore(ledger).board_paused("any") == ""
 
@@ -1425,7 +1425,7 @@ def test_a_ledger_before_the_pause_gets_its_table_and_its_boards_run(tmp_path):
 def _ledger_before_the_repository_clones(path):
     """A real ledger as it was before `board_repository_clones`, with two boards: `a` has a path designated for its clone and an issue
     group, `b` has neither; and `board_clones` rows for boards that are no board's (a path is designated before the board exists)."""
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V12)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V12)], migrate=True)
     assert old.version == MIGRATIONS.index(board_brick.SCHEMA_V12)
     for id in ("a", "b"):
         old.db.execute(
@@ -1469,11 +1469,11 @@ def test_opening_the_migrated_ledger_again_changes_nothing(tmp_path):
     path = tmp_path / "d.sqlite"
     _ledger_before_the_repository_clones(path)
     tables = "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-    once = open_ledger(path)
+    once = open_ledger(path, migrate=True)
     first = [(_rows(once, f"SELECT * FROM {t}")) for t in ("board_repository_clones", "board_clones", "board_issue_groups", "boards")]
     shape, version = _rows(once, tables), once.version
     del once
-    twice = open_ledger(path)
+    twice = open_ledger(path, migrate=True)
     assert (twice.version, _rows(twice, tables)) == (version, shape)
     assert [
         (_rows(twice, f"SELECT * FROM {t}")) for t in ("board_repository_clones", "board_clones", "board_issue_groups", "boards")
@@ -1486,8 +1486,8 @@ def test_a_failing_repository_clones_migration_leaves_the_file_at_the_version_be
     _ledger_before_the_repository_clones(path)
     broken = (*MIGRATIONS[:before], board_brick.SCHEMA_V12 + " BOGUS;")
     with pytest.raises(sqlite3.Error):
-        Ledger(path, broken)
-    after = Ledger(path, MIGRATIONS[:before])
+        Ledger(path, broken, migrate=True)
+    after = Ledger(path, MIGRATIONS[:before], migrate=True)
     assert after.version == before
     assert not _rows(after, "SELECT 1 FROM sqlite_master WHERE name='board_repository_clones'")
     assert _rows(after, "SELECT board, path FROM board_clones ORDER BY board") == [("a", "/srv/a"), ("later", "/srv/later")]
@@ -1499,7 +1499,7 @@ GROUP_FIELDS = "SELECT board, id, label, state, assignee, milestone, status FROM
 def _ledger_before_the_groups_name_a_repository(path):
     """A real ledger as it was before `board_issue_groups.repository`: two boards, `a` with two groups (one with every filter) and `b`
     with one."""
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V13)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V13)], migrate=True)
     assert old.version == MIGRATIONS.index(board_brick.SCHEMA_V13)
     for id in ("a", "b"):
         old.db.execute(
@@ -1545,12 +1545,12 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
 def test_opening_the_ledger_whose_groups_were_migrated_again_changes_nothing(tmp_path):
     path = tmp_path / "d.sqlite"
     _ledger_before_the_groups_name_a_repository(path)
-    once = open_ledger(path)
+    once = open_ledger(path, migrate=True)
     tables = ("board_issue_groups", "board_repository_clones", "boards")
     first = [_rows(once, f"SELECT * FROM {t}") for t in tables]
     shape, version = _rows(once, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"), once.version
     del once
-    twice = open_ledger(path)
+    twice = open_ledger(path, migrate=True)
     assert (twice.version, _rows(twice, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")) == (version, shape)
     assert [_rows(twice, f"SELECT * FROM {t}") for t in tables] == first
 
@@ -1560,8 +1560,8 @@ def test_a_failing_group_repository_migration_leaves_the_file_at_the_version_bef
     before = MIGRATIONS.index(board_brick.SCHEMA_V13)
     _ledger_before_the_groups_name_a_repository(path)
     with pytest.raises(sqlite3.Error):
-        Ledger(path, (*MIGRATIONS[:before], board_brick.SCHEMA_V13 + " BOGUS;"))
-    after = Ledger(path, MIGRATIONS[:before])
+        Ledger(path, (*MIGRATIONS[:before], board_brick.SCHEMA_V13 + " BOGUS;"), migrate=True)
+    after = Ledger(path, MIGRATIONS[:before], migrate=True)
     assert after.version == before
     assert [r[1] for r in after.db.execute("PRAGMA table_info(board_issue_groups)").fetchall()] == [
         "board", "id", "label", "state", "assignee", "milestone", "status",
