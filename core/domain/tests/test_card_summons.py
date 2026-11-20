@@ -62,7 +62,7 @@ def test_the_stage_steward_is_told_in_the_order_the_cards_entered_what_is_there_
     out = d.staged("b", [b, a], {}, stage_of({"staging": STAGE}), "2026-11-10T11:00:00Z", lambda s: "", lambda n: ["build", "staging"])
     assert [s.card.id for s in out] == [2, 1]  # by the time they entered, then their number
     assert "venue de `build`" in out[0].text and "Les cartes déjà là : 1." in out[0].text
-    assert out[0].steward == d.Steward("b", "stage-b-staging", "Stage steward de l'état staging du board b", STAGE, "stage:staging")
+    assert out[0].steward == d.Steward("b", "stage-b-staging", "Stage Steward de l'état staging du board b", STAGE, "stage:staging")
     assert out[0].proof == d.Proof("stage", ("staging", a.state_at)) and not out[0].archiving
 
 
@@ -144,7 +144,7 @@ def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_steward_with_a_pl
     assert [s.card.id for s in out] == [1, 2, 4, 5]  # 3 was told this stop
     assert out[0].proof == d.Proof("watch", (card(1).state_at, "1", "2026-11-10T09:01:00Z"), "task-b-1")
     assert "il y a 59 min" in out[0].text and "Essai 1/2" in out[0].text
-    assert out[0].steward is not None and out[0].steward.title == "Task steward 1 du board b"
+    assert out[0].steward is not None and out[0].steward.title == "Task Steward 1 du board b"
     assert [(s.steward.name, s.steward.thread) for s in out if s.steward] == [
         ("task-b-1", "task:1"),
         ("task-b-2", "task:2"),
