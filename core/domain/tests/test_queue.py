@@ -7,7 +7,7 @@ import pytest
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.queue import FakeExecutor, Queue
+from debussy.queue import FakeExecutor, JobView, Queue
 from debussy.queue.model import STATES
 from debussy.schema import open_ledger
 
@@ -331,6 +331,70 @@ def test_the_list_keeps_the_jobs_that_wait_or_run_and_the_last_few_that_ended(wo
     assert [j.id for j in world.queue.list(history=2)] == [3, 4, running.id, waiting.id]
     assert [j.id for j in world.queue.list(history=0)] == [running.id, waiting.id]
     assert len(world.queue.list()) == 6 and len(world.queue.list(history=99)) == 6
+
+
+def _reported(world):
+    """Run the owner's telling of the pass: the jobs said, each a `JobView`."""
+    said: list[JobView] = []
+
+    def tell(job):
+        said.append(job)
+        return True
+
+    return world.queue.report(tell), said
+
+
+def test_a_detached_job_that_ended_is_told_once(world):
+    world.executor.answers["make"] = ("", 3)
+    job = world.queue.submit(["make"], "/w", DIRECTOR, detached=True)
+    world.queue.sweep()
+    count, said = _reported(world)
+    assert (count, ids(said), said[0].returncode) == (1, [job.id], 3)
+    assert _reported(world) == (0, [])  # idempotent: a second pass says nothing
+
+
+def test_a_job_that_runs_in_line_is_never_told(world):
+    world.queue.submit(["make"], "/w", DIRECTOR)
+    world.queue.sweep()
+    assert _reported(world) == (0, [])
+
+
+def test_a_detached_job_that_still_runs_is_not_told_yet(world):
+    world.executor.stay = True
+    job = world.queue.submit(["make"], "/w", DIRECTOR, detached=True)
+    assert _reported(world) == (0, [])
+    world.executor.finish(job.id, 0)
+    world.queue.sweep()
+    assert _reported(world)[0] == 1
+
+
+def test_a_refused_telling_is_made_again_by_the_next_pass(world):
+    world.queue.submit(["make"], "/w", DIRECTOR, detached=True)
+    world.queue.sweep()
+    assert world.queue.report(lambda job: False) == 0
+    assert _reported(world)[0] == 1
+    assert _reported(world)[0] == 0
+
+
+def test_an_expired_and_a_lost_detached_job_are_told_and_a_cancelled_one_is_not(world):
+    world.executor.stay = True
+    at = ["2026-01-01T00:00:00Z"]
+    queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_CAP": "3"}, clock=lambda: at[0])
+    lost = queue.submit(["a"], "/w", DIRECTOR, detached=True)
+    expired = queue.submit(["b"], "/w", DIRECTOR, timeout_s=60, detached=True)
+    cancelled = queue.submit(["c"], "/w", DIRECTOR, detached=True)
+    world.executor.vanish(lost.id)
+    queue.cancel(cancelled.id)
+    at[0] = "2026-01-01T00:05:00Z"
+    queue.sweep()
+    said = []
+
+    def tell(job):
+        said.append((job.id, job.state, job.lost))
+        return True
+
+    queue.report(tell)
+    assert sorted(said) == [(lost.id, "done", True), (expired.id, "expired", False)]
 
 
 # --- the memory limit, the peak and the cause (ADR 0052, D9)

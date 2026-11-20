@@ -337,7 +337,7 @@ test("a board's agents are those who hold one of its posts, once each, with the 
   const board: BoardView = {
     ...BOARD,
     master: post("board-master", "lead"),
-    watch: { master: post("task-master", "watcher", "lead"), pool: 5, stalled: 30 },
+    watch: { master: post("task-master", "watcher", "lead"), pool: 5, stalled: 30, tries: 2 },
     types: [{ id: "carte", label: "Carte", orchestrator: post("orchestrator", "builder") } as BoardView["types"][number]],
     states: [{ ...state("todo"), master: post("stage-master", "builder") }, state("doing")],
   };

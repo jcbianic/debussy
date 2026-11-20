@@ -1,7 +1,7 @@
 """service: `Queue`, the deep module of the Queue brick: the long commands the instance's sessions and Director ask to run, in line
 (ADR 0052).
 
-  submit(argv, cwd, caller, timeout_s, env)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
+  submit(argv, cwd, caller, timeout_s, env, detached)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
                                          at once; its view. `env` is the caller's environment, kept by the ledger (never shown) and given back to the job whichever process starts it
   get(id) / list(history)                a job / the jobs that wait or run and the last `history` that ended (None: every one): its state, its place in line and why it waits. `list` reads the ledger alone (the console
                                          polls it) and says the capacity and what the last pass saw of the machine; `get` reads the machine now
@@ -12,6 +12,7 @@
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
   held()                                 why the machine holds the line now (what the last pass saw), empty when it holds none or nothing waits
+  report(tell)                           the engine's pass after `sweep`: each detached job that ended is handed once to `tell` (its owner's word); marked told only when it says yes
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
 
@@ -79,7 +80,13 @@ class Queue:
         self._seen = d.Pressure()  # what the last pass saw of the machine, which `list` says without reading it
 
     def submit(
-        self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None, env: Mapping[str, str] | None = None
+        self,
+        argv: Sequence[str],
+        cwd: str,
+        caller: Caller,
+        timeout_s: int | None = None,
+        env: Mapping[str, str] | None = None,
+        detached: bool = False,
     ) -> JobView:
         if not argv or not argv[0]:
             raise invalid("COMMAND", "aucune commande à lancer")
@@ -102,6 +109,7 @@ class Queue:
                 terms.share,
                 json.dumps(dict(env or {})),
                 now_.mem_mib,
+                detached,
             )
         self.sweep()
         return self.get(id)
@@ -201,6 +209,21 @@ class Queue:
         ended, lost = self._reap()
         expired = self._expire()
         return Swept(started=self._start(paused, machine), ended=ended, lost=lost, expired=expired)
+
+    def report(self, tell: Callable[[JobView], bool]) -> int:
+        """The pass, after `sweep`: each detached job that ended (`done`, lost, `expired`; a cancelled one's owner knows) and was not told is
+        handed to `tell`, which says whether it reached its owner (False: the pause, or no one to tell yet); it is marked told then only,
+        so that a later pass says it again. The ledger is released while `tell` runs. How many were told; a second pass tells none."""
+        with self._lock:
+            ids = [r["id"] for r in self._store.untold()]
+            views = {j.id: j for j in self._views()}
+        told = 0
+        for id in ids:
+            if not tell(views[id]):
+                continue
+            with self._lock, self._store.transaction():
+                told += self._store.told(id, self._clock())
+        return told
 
     # --------------------------------------------------------------- internal
 
