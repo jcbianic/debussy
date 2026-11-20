@@ -15,7 +15,8 @@ its verbs:
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
-  measure(key, root, caller)    the card's tree measured: a line `measured` of its journal, read by the module Git, told to no one (ADR 0070)
+  measure(key, root, caller, report)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
+                                the repository's report kept as they are; told to no one (ADR 0070)
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
   pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
@@ -964,17 +965,18 @@ class Cards:
             e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
-    def measure(self, key: str, root: Path, caller: Caller = DIRECTOR) -> JournalLine:
+    def measure(self, key: str, root: Path, caller: Caller = DIRECTOR, report: str | None = None) -> JournalLine:
         """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
         the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
-        says nothing of `root`."""
+        says nothing of `root`. `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
+        that is no finite number ignored, a text that cannot be read noted on the line."""
         self._own(key, caller)
         with self._lock:
             self._live(key)
         found = git.tree(root)
         if found is None:
             raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
-        m = ms.measure(found)
+        m = ms.measure(found, report)
         with self._lock, self._store.transaction():
             c = self._live(key)
             e = self._journals.write(j.measured(c.id, self._clock(), caller, m, c.state))

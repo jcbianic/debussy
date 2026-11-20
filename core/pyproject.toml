@@ -33,7 +33,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "../extensions/*/tests"]
+testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "tools/tests", "../extensions/*/tests"]
 addopts = "-p no:cacheprovider --import-mode=importlib"
 
 # `uv run pytest --cov` measures every line and branch of the three packages, and fails under the floor below.
@@ -252,7 +252,7 @@ allowed_importers = ["debussy.account"]
 
 # Strict; every function of the three packages is annotated, the tests are checked without annotating each test function.
 [tool.mypy]
-files = ["domain/debussy", "cli/debussy_cli", "gateway/debussy_gateway", "domain/tests", "cli/tests", "gateway/tests", "tests", "conftest.py"]
+files = ["domain/debussy", "cli/debussy_cli", "gateway/debussy_gateway", "domain/tests", "cli/tests", "gateway/tests", "tests", "conftest.py", "tools"]
 python_version = "3.14"
 strict = true
 disallow_untyped_defs = false
