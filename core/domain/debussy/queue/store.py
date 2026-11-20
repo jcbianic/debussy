@@ -7,6 +7,7 @@ its own table, `jobs`.
     store.get(id)       a job, or None
     store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
     store.ceilings()    the ceilings the Director set (a row of `queue_ceilings`, or None); store.set_ceiling(name, value|None)
+    store.untold()      the detached jobs that ended and were not told to their owner; store.told(id, at) marks one told (False: it was)
     store.end(id, state, at, rc, was=, peak_mib=, stopped_by=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
 
 from __future__ import annotations
@@ -58,6 +59,12 @@ SCHEMA_V6 = """
     ALTER TABLE queue_ceilings ADD COLUMN mem_mib INTEGER CHECK (mem_mib = 0 OR mem_mib BETWEEN 64 AND 1048576);
 """
 
+# A job asked with `--detach` (its owner left to do something else, and is told when it ends), and when it was told (null: not yet).
+SCHEMA_V7 = """
+    ALTER TABLE jobs ADD COLUMN detached INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE jobs ADD COLUMN told_at TEXT;
+"""
+
 _CEILING_COLUMNS = {
     "cap": "cap",
     "timeout": "timeout_s",
@@ -86,11 +93,12 @@ class QueueStore:
         share: int = 0,
         env: str = "{}",
         mem_limit_mib: int = 0,
+        detached: bool = False,
     ) -> int:
         cursor = self._db.execute(
-            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env, mem_limit_mib)"
-            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)",
-            (owner, command, cwd, requested_at, timeout_s, group, share, env, mem_limit_mib),
+            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env, mem_limit_mib, detached)"
+            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)",
+            (owner, command, cwd, requested_at, timeout_s, group, share, env, mem_limit_mib, int(detached)),
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid
@@ -117,6 +125,15 @@ class QueueStore:
 
     def queued(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM jobs WHERE state = 'queued' ORDER BY id").fetchall()
+
+    def untold(self) -> list[sqlite3.Row]:
+        """The detached jobs that ended (and were not cancelled) and were not told to their owner yet, in the order they were asked."""
+        return self._db.execute(
+            "SELECT * FROM jobs WHERE detached = 1 AND told_at IS NULL AND state IN ('done', 'expired') ORDER BY id"
+        ).fetchall()
+
+    def told(self, id: int, at: str) -> bool:
+        return self._db.execute("UPDATE jobs SET told_at = ? WHERE id = ? AND told_at IS NULL", (at, id)).rowcount == 1
 
     def claim(self, id: int, at: str) -> bool:
         return (
