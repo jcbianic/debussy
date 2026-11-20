@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
+import { QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -416,4 +417,38 @@ test("an artifact is a video by its name, never an image or a text", () => {
   assert.equal(cardArtifactIsVideo({ name: "parcours.webm" }), true);
   assert.equal(cardArtifactIsVideo({ name: "demo.gif" }), false);
   assert.equal(cardArtifactIsVideo({ name: "cadrage.md" }), false);
+});
+
+const wide = QUESTIONS_WIDE.versions[0]!.deposits[0]!;
+const keys = ["12:a", "12:b", "12:c"];
+
+test("a wider context is kept open by the deposit and the question it belongs to", () => {
+  assert.equal(cardContextKey({ id: 12 }, { id: "mobile" }), "12:mobile");
+  assert.deepEqual(cardContextKeys(wide), ["12:mobile"]);   // only the question that has a background
+  assert.deepEqual(cardContextKeys(QUESTIONS.versions[0]!.deposits[0]!), []);
+});
+
+test("the key unfolds every wider context when one is folded, and folds them all otherwise", () => {
+  assert.deepEqual([...cardContextsToggled(new Set(), keys)].sort(), keys);   // all folded
+  assert.deepEqual([...cardContextsToggled(new Set(["12:b"]), keys)].sort(), keys);   // mixed: unfold all
+  assert.deepEqual([...cardContextsToggled(new Set(keys), keys)], []);   // all unfolded
+  assert.deepEqual([...cardContextsToggled(new Set(["9:x", ...keys]), keys)], ["9:x"]);   // another deposit's stay as they were
+  assert.deepEqual([...cardContextsToggled(new Set(["9:x"]), [])], ["9:x"]);   // no key: nothing moves
+});
+
+test("the current deposit is the last one of the last version, of a questionnaire only", () => {
+  assert.equal(cardContextDeposit(QUESTIONS_WIDE)?.id, 12);
+  const more = { ...QUESTIONS_WIDE, versions: [...QUESTIONS_WIDE.versions, { ...QUESTIONS_WIDE.versions[0]!, n: 2, deposits: [{ ...wide, id: 15 }, { ...wide, id: 16 }] }] };
+  assert.equal(cardContextDeposit(more)?.id, 16);
+  assert.equal(cardContextDeposit({ ...QUESTIONS_WIDE, form: "file" }), undefined);
+  assert.equal(cardContextDeposit(undefined), undefined);
+});
+
+test("card.question.context is on the card and on the artifact page, given only with an act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.question.context")?.keys, ["c"]);
+  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id), ["card.question.context"]);
+  assert.equal(CARD_ARTIFACT_COMMANDS.page, "Artefact");
+  assert.equal(cardActs()["card.question.context"], undefined);   // no act: `c` stays « Nouvelle carte »
+  const toggle = () => {};
+  assert.equal(cardActs(undefined, undefined, undefined, toggle)["card.question.context"], toggle);
 });

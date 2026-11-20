@@ -1387,6 +1387,12 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
 
 
+def test_the_questionnaire_grammar_describes_the_background_and_cites_its_bound():
+    from debussy.artifact import BACKGROUND_MAX
+
+    assert "`background`" in prompts.QUESTIONNAIRE and str(BACKGROUND_MAX) in prompts.QUESTIONNAIRE
+
+
 # ---- { children = "ended" } (ADR 0069, D7)
 
 SPLIT = minimal(

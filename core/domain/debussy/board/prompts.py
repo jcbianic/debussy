@@ -8,6 +8,7 @@ master (`task_master`). In French, as the Director reads them. The board is desc
 
 from __future__ import annotations
 
+from debussy.artifact import BACKGROUND_MAX
 from debussy.board import grammar
 from debussy.board.definition import (
     Definition,
@@ -23,7 +24,9 @@ from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType
 
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
-    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
+    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `background`, `recommend` (l\'option que tu conseilles) et `why`.'
+    f" `background` est le contexte élargi : du Markdown, {BACKGROUND_MAX} caractères au plus, que la console replie sous la question et"
+    " que le Directeur ouvre s'il en a besoin ; une question simple n'en a pas. Le Directeur répond"
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
     " dépôt suspend le verdict tant qu'une question n'a pas de réponse ; après la réponse, redépose les pièces du verdict."
 )

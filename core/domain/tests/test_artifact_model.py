@@ -1,10 +1,13 @@
 """The module Artefact's rules of form, through its interface (ADR 0060): a questionnaire read and checked whole, which of its
 questions are asked, what an image starts with, a link's address."""
 
+import json
+
 import pytest
 
-from debussy.artifact import Artifact, ArtifactType, applicable, shelves, versions
-from debussy.artifact.model import Deposit, checked_url, is_image, questionnaire  # the forms' rules, behind `Artifacts.prepare`
+from debussy.artifact import BACKGROUND_MAX, Artifact, ArtifactType, ArtifactView, applicable, shelves, versions
+from debussy.artifact.model import Deposit, checked_url, content, is_image, questionnaire  # the forms' rules, behind `Artifacts.prepare`
+from debussy.artifact.model import held as held_row
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 
@@ -135,3 +138,52 @@ def test_shelves_follow_the_declared_types_by_category_an_optional_one_from_its_
         "": [("notes", 0), ("gone", 1)],
     }  # every type declared, but the optional one with nothing yet; one no longer declared after, with no category
     assert [t for t, _ in shelves([held(5, "extra")], {}, declared)["framing"]] == ["plan", "extra"]
+
+
+_ASK = "[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
+
+
+def test_a_background_is_kept_as_markdown_and_stripped():
+    [q] = questionnaire(_ASK + 'background = """\n# Titre\n\nUn paragraphe.\n\n- un\n- deux\n"""')
+    assert q.background == "# Titre\n\nUn paragraphe.\n\n- un\n- deux"
+
+
+def test_a_question_has_no_background_unless_it_is_given():
+    [q] = questionnaire(_ASK)
+    assert q.background == ""
+
+
+def test_a_background_is_bounded_and_refused_with_its_place():
+    [q] = questionnaire(_ASK + f"background = '{'x' * BACKGROUND_MAX}'")
+    assert len(q.background) == BACKGROUND_MAX
+    with pytest.raises(DomainError) as e:
+        questionnaire(_ASK + f"background = '{'x' * (BACKGROUND_MAX + 1)}'")
+    assert e.value.code == "QUESTIONNAIRE" and "questions[0].background" in e.value.why
+
+
+def test_a_background_that_is_not_text_is_refused():
+    with pytest.raises(DomainError) as e:
+        questionnaire(_ASK + "background = 3")
+    assert e.value.code == "QUESTIONNAIRE" and "questions[0].background" in e.value.why
+
+
+def test_an_unknown_key_lists_background_among_the_known_ones():
+    with pytest.raises(DomainError) as e:
+        questionnaire(_ASK + "voir = 1")
+    assert "background" in e.value.why
+
+
+def test_a_background_is_held_as_it_was_deposited_and_a_line_from_before_reads_without_one():
+    [q] = questionnaire(_ASK + "background = '# Plus large'")
+    d = held_row("questions", "q.toml", "", "", True, content(Deposit("questions", "q.toml", (q,))), "", "")
+    assert d.questions[0].background == "# Plus large"
+    old = json.dumps({"questions": [{"id": "a", "text": "t", "options": [["x", "X"], ["y", "Y"]], "context": "c"}]})
+    [r] = held_row("questions", "q.toml", "", "", True, old, "", "").questions
+    assert (r.background, r.context) == ("", "c")
+
+
+def test_a_view_of_a_questionnaire_carries_the_background_of_each_question():
+    wide, plain = questionnaire(_ASK + "background = '# Plus large'\n" + _ASK.replace("'a'", "'b'"))
+    a = Artifact(2, "t", Caller("engine", "x"), "q.toml", Deposit("questions", "q.toml", (wide, plain), interactive=True))
+    view = ArtifactView.of(a, "Questions", {}, {}, [])
+    assert [q.background for q in view.questions] == ["# Plus large", ""]
