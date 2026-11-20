@@ -305,6 +305,126 @@
     "titleIn": "{page} · {section}",
     "crumbs": {
       "instance": "Instance"
+    },
+    "journal": {
+      "line": {
+        "boardCreated": "recorded the board « {text} »",
+        "boardDefined": "adopted a definition: states {text}",
+        "boardDefinedBare": "adopted a definition, its states unchanged",
+        "boardTold": "told the master: {text}",
+        "boardHandover": "handed over to its relief: {text}",
+        "boardNoted": "noted: {text}",
+        "created": "created the card « {text} »",
+        "renamed": "renamed the card: « {text} »",
+        "split": "cut the card into sub-cards: {text}",
+        "archived": "archived the card: {text}",
+        "archivedBare": "archived the card",
+        "unarchived": "unarchived the card: {text}",
+        "unarchivedBare": "unarchived the card",
+        "paused": "paused the card: {text}",
+        "pausedBare": "paused the card",
+        "resumed": "resumed the card",
+        "relieved": "relieved the orchestrator: {text}",
+        "recap": "wrote the recap: {text}",
+        "pruned": "pruned the old versions: {text}",
+        "measured": "measured the tree: {text}",
+        "artifact": "deposited « {text} »",
+        "decision": "decided: {text}",
+        "reply": "replied: {text}",
+        "progress": "said where the card stands: {text}",
+        "state": "moved the card to {state}",
+        "type": "changed the card's type: {text}",
+        "closing": "closed the card: {text}",
+        "demand": "asked: {text}",
+        "comment": "commented: {text}",
+        "other": "{kind} : {text}"
+      },
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "duration": {
+        "under": "under a minute",
+        "daysHours": "{d} d {h} h",
+        "days": "{d} d",
+        "hoursMinutes": "{h} h {m}",
+        "hours": "{h} h",
+        "minutes": "{m} min"
+      },
+      "fold": {
+        "deposits": "{n} deposit | {n} deposits",
+        "progress": "{n} « where the card stands »",
+        "others": "{n} other trace | {n} other traces"
+      },
+      "who": {
+        "all": "All",
+        "director": "The Director",
+        "label": "Lines shown"
+      },
+      "foldAll": "Fold all",
+      "unfoldAll": "Unfold all",
+      "emptyDirector": "The Director has written nothing here.",
+      "empty": "Nothing is written.",
+      "cardOwner": "no. {ref} · {name}",
+      "cardRef": "no. {id}",
+      "since": "from {hour}",
+      "rest": "and {n} other | and {n} others",
+      "waitOpen": "has been waiting for you for",
+      "waitPast": "waited for you",
+      "versions": "{n} versions",
+      "older": "Older lines",
+      "deposited": "deposited",
+      "green": "green",
+      "sentBack": "sent back to the orchestrator",
+      "facts": {
+        "movedTitle": "Cards that changed state",
+        "moved": "{n} moved",
+        "greenTitle": "Green verdicts",
+        "sentBackTitle": "Cards sent back",
+        "endedTitle": "Delivered and closed",
+        "closed": ", {n} closed | , {n} closed",
+        "longest": "The longest: {duration}",
+        "waits": "{n} wait, max {duration} | {n} waits, max {duration}"
+      },
+      "delivered": "{n} delivered | {n} delivered",
+      "closed": "{n} closed | {n} closed",
+      "rhythm": {
+        "title": "The rhythm",
+        "legend": "Per day. Each cell is an hour, darker with more lines.",
+        "go": "Go to this day",
+        "none": "No line this day"
+      },
+      "glance": {
+        "lines": "{n} line | {n} lines",
+        "traces": "{n} deposit or progress note | {n} deposits and progress notes",
+        "summary": "{lines}, of which {traces}",
+        "moved": "changed state | changed state",
+        "verdict": "verdict | verdicts",
+        "green": "{n} green | {n} green",
+        "sentBack": "{n} sent back | {n} sent back",
+        "verdicts": "{verdicts} · {green} · {sent}",
+        "ended": "{delivered} · {closed}",
+        "waiting": "waits for you now | wait for you now",
+        "nobody": "nobody waits for you",
+        "waitsToday": "· today, {n} wait, the longest {duration} | · today, {n} waits, the longest {duration}",
+        "sinceWhen": "for {duration}"
+      }
+    },
+    "split": {
+      "mother": "Mother card {parent}",
+      "motherLabel": "Mother card",
+      "motherNo": "Mother card no. {parent}",
+      "number": "no. {n}",
+      "progress": "{n} ended of {total} | {n} ended of {total}",
+      "waiting": "{n} waits for you | {n} wait for you",
+      "ended": "{n} ended | {n} ended",
+      "ghost": "{who} : {title}, {count}",
+      "groupAria": "Mother card {parent}: {here} of {total} in this column",
+      "here": "{here} of {total} here",
+      "subTitle": "no. {id} · {title}",
+      "above": "{n} higher up, with its mother | {n} higher up, with their mother"
+    },
+    "talk": {
+      "with": "Talk with {name}",
+      "label": "Talk"
     }
   }
 }
