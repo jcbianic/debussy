@@ -436,9 +436,7 @@ INTERFACE = {
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
-    # - free_conversation, live_conversation, pick_conversation, + conversations: a thread found and named in the brick, which alone
-    # sees the names another owner holds (a board `b.2`'s first thread is a board `b`'s second)
-    "agent": (46, 28),
+    "agent": (49, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -450,7 +448,7 @@ INTERFACE = {
         48,
     ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it
     "host": (8, 3),
-    "queue": (16, 10),
+    "queue": (17, 10),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54)
     "account": (12, 10),
     "instance": (
         13,
@@ -463,10 +461,7 @@ INTERFACE = {
         18,
         0,
     ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
-    "cycle": (
-        42,
-        0,
-    ),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12); + DIRECTOR_WORDS: one definition of what waits for the Director, used by card (card 49)
+    "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
 }
 
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The conversations with a board's master, in a panel that opens from its pill in the board's page header: the conversations in a
-// column beside it (BoardTalks: a new one to begin, the archived ones when asked, a live one archived from its row), its title at its head, with a pencil for the Director to rename it (his title is his: the master does not overwrite it), what was said and done in it, run by run,
+// column beside it (BoardTalks: a new one to begin, the archived ones when asked, a live one archived from its row), what was said and done in it, run by run,
 // drawn by the Session layer's components (a session is shown only through them), what to tell it below (the first message makes it
 // born, told the board's instructions), and its session page one click away. Presenter: the page reads the conversation
 // (useBoardMaster).
@@ -15,7 +15,7 @@ const open = defineModel<boolean>("open", { required: true });
 const message = defineModel<string>("message", { required: true });
 const files = defineModel<File[]>("files", { required: true });
 const archived = defineModel<boolean>("archived", { required: true });
-defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]; retitle: [title: string] }>();
+defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string] }>();
 </script>
 
 <template>
@@ -29,7 +29,6 @@ defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]
         <BoardTalks v-model:archived="archived" :conversations="conversations" :selected="selected" :fresh="fresh"
                     @pick="$emit('pick', $event)" @begin="$emit('begin')" @archive="$emit('archive', $event)" />
         <div class="board-talk__chat">
-          <SessionTitle v-if="master && chat && !fresh" class="board-talk__title" :title="master.title" :busy="busy" :failure="failure" @save="$emit('retitle', $event)" />
           <SessionChat v-if="master && chat" :chat="chat" :session="master.name" :now="now">
             <template #footer>
               <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" label="Dire au master"
