@@ -35,12 +35,12 @@ def test_two_agents_may_bear_the_same_name_and_a_name_is_quoted_as_it_is(world):
     one = world.assignments.create(NewAgent(name="Farrenc"), DIRECTOR)
     two = world.assignments.create(NewAgent(name='Louise "la" Farrenc'), DIRECTOR)
     assert one.id != two.id
-    assert sorted(a.name for a in world.assignments.agents().agents) == ['Farrenc', 'Louise "la" Farrenc']
+    assert sorted(a.name for a in world.assignments.agents().agents) == ["Farrenc", 'Louise "la" Farrenc']
 
 
 def test_a_name_that_is_empty_or_on_two_lines_is_refused_and_nothing_is_born(world):
     for name in ("", "  ", "un\ndeux", "x" * 61):
-        assert refusal(lambda: world.assignments.create(NewAgent(name=name), DIRECTOR))[0] == Kind.INVALID
+        assert refusal(lambda n=name: world.assignments.create(NewAgent(name=n), DIRECTOR))[0] == Kind.INVALID
     assert not agents_of(world).exists() or not list(agents_of(world).glob("*.toml"))
 
 
@@ -84,7 +84,9 @@ def test_a_file_at_the_form_of_an_emitted_id_that_nothing_emitted_is_refused_wit
     [listed] = world.assignments.agents().agents
     assert listed.id == "p3d9ra" and "émis" in listed.error and listed.declared_by == []
     assert "p3d9ra" not in world.assignments.declared()  # no post may name it
-    code = refusal(lambda: world.assignments.tell(AssignmentTell(name="n", text="go", birth=Birth(role="p3d9ra", owner="ticket:7")), DIRECTOR))
+    code = refusal(
+        lambda: world.assignments.tell(AssignmentTell(name="n", text="go", birth=Birth(role="p3d9ra", owner="ticket:7")), DIRECTOR)
+    )
     assert code[0] == Kind.INVALID
     assert world.assignments.list().assignments == []  # nothing was born
 

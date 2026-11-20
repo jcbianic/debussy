@@ -44,7 +44,9 @@ def pull(template: Template, as_json: Json = False) -> None:
     """Copy a template into the instance's agents/. Refused when the file exists."""
     d = wiring.debussy()
     output(
-        d.assignments.templates.pull(template, caller_of(d)), as_json, lambda t: f"pulled {t.id} as {t.agent} (agents/{t.agent}.toml, not committed)"
+        d.assignments.templates.pull(template, caller_of(d)),
+        as_json,
+        lambda t: f"pulled {t.id} as {t.agent} (agents/{t.agent}.toml, not committed)",
     )
 
 

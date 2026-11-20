@@ -3,17 +3,17 @@ the gateway takes has an `id` field."""
 
 import typer
 import typer.main
-from fastapi.routing import APIRoute
 
-from debussy_gateway.app import create_app
 from debussy_cli import app as debussy
+from debussy_gateway.app import create_app
 
 CREATING = ("create", "pull")
 
 
 def creators_with_an_id(command, path: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
     """The creating verbs found under `command` (their paths) and those among them that declare `--id`."""
-    found, wrong = [], []
+    found: list[str] = []
+    wrong: list[str] = []
     if hasattr(command, "commands"):  # typer builds its own click: a group is read by what it holds
         for name, sub in command.commands.items():
             f, w = creators_with_an_id(sub, (*path, name))
