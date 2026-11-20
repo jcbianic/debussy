@@ -341,11 +341,11 @@ A model: an agent's file, complete (instructions, tools, **brief**), that the De
 agent it makes (`hr`, `instance-steward`, `instance`, `board-steward`, `card-handler`, `stage-steward`,
 `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
 not an agent, is no layer of one and has no post: once copied, the agent keeps only its word, `template`, as a provenance with no version, and
-no resolution at loading (ADR 0032, 0042, 0067, amended by 0073). French: *template d'agent*.
+no resolution at loading (ADR 0032, 0042, 0067, amended by 0076). French: *template d'agent*.
 _Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint
 
 **Pull** (a template):
-Copy an agent template into a new agent of the instance, `agents/<id>.toml`, where the system emits the id (ADR 0073) and the file says
+Copy an agent template into a new agent of the instance, `agents/<id>.toml`, where the system emits the id (ADR 0076) and the file says
 `template = "<word>"`: the Director's act, refused if an agent already comes from it, never done by `init` or at start. From then on the
 file is the agent's alone; `diff` shows its gap with the template today. An agent with no template is born by its name (`debussy agent
 create --name`). French: *tirer*.

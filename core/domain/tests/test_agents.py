@@ -108,7 +108,7 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
         "lead",
         'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
     )
-    declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0073)
+    declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0076)
     declare(world, "scribe", 'effort = "low"\n')
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     lead, keeper, scribe = world.assignments.agents().agents  # by id

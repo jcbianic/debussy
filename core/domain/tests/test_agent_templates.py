@@ -128,7 +128,7 @@ def test_an_agents_version_does_not_move_when_only_the_package_changes(world, mo
     assert [(v.number, v.declared) for v in after.versions] == [(1, True)]  # the file did not change: the version is still today's
 
 
-# ---- a file says the template it comes from (ADR 0073, PR 3): the agent is found by it
+# ---- a file says the template it comes from (ADR 0076, PR 3): the agent is found by it
 
 
 def declare(world, id, text='instructions = "Tu es là."\n'):
