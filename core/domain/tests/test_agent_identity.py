@@ -57,17 +57,20 @@ def test_what_a_role_cannot_be_is_refused_saying_where():
     assert why({"persona": {"personality": ""}}).startswith("agents/lead.toml.persona.personality")
 
 
-def test_an_agent_says_its_department_and_who_it_reports_to_and_neither_changes_its_version():
-    r = parse_agent("satie", {"department": " Tech ", "reports_to": "ravel"}, "agents/satie.toml")
-    assert (r.department, r.reports_to) == ("Tech", "ravel")
+def test_an_agent_says_its_department_and_it_does_not_change_its_version():
+    r = parse_agent("satie", {"department": " Tech "}, "agents/satie.toml")
+    assert r.department == "Tech"
     assert r.args() == Agent("satie").args()  # where an agent sits says nothing to Claude Code
 
 
-def test_a_department_or_a_chief_one_file_can_tell_wrong_is_refused():
+def test_a_reports_to_is_refused_saying_to_remove_it():
+    error = why({"reports_to": "ravel"})
+    assert ".reports_to" in error and "retirez la clé" in error and "ADR 0071" in error
+
+
+def test_a_department_one_file_can_tell_wrong_is_refused():
     assert why({"department": "deux\nlignes"}).startswith("agents/lead.toml.department : un texte d'une ligne")
     assert why({"department": "D" * 61}).startswith("agents/lead.toml.department")
-    assert why({"reports_to": "Ravel"}).startswith("agents/lead.toml.reports_to : l'id d'un agent")
-    assert why({"reports_to": "lead"}) == "agents/lead.toml.reports_to : un agent ne rend pas compte à lui-même"
 
 
 def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_to_the_system_prompt():

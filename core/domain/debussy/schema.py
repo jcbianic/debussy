@@ -118,6 +118,8 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V5,  # 69. jobs.mem_limit_mib, peak_mib, stopped_by: a job's memory limit, its peak and why the queue stopped it (ADR 0052, D9)
     queue.SCHEMA_V6,  # 70. queue_ceilings.mem_mib: the memory limit the Director sets for the jobs queued next (ADR 0052, D9)
     session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
+    card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
+    card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
 )
 
 

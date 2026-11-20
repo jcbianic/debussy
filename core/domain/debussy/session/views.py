@@ -55,12 +55,14 @@ class LaunchTerms(BaseModel):
     then where its predecessor stopped, then what waited for it; the old one is archived. Never during a run: a run going ends as it
     is, and the next one is the new session's. With `hold`, past `at` what waits is held instead, no run and no new session: the brick
     above relieves it (`Sessions.hand_over`). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
-    one missing, the run fails naming it and stops (empty: none expected)."""
+    one missing, the run fails naming it and stops (empty: none expected). `args`: the arguments every run of the owner's sessions is
+    launched with, worked out again by the owner at each launch; None, the session's own as its starter gave them."""
 
     at: float = Field(gt=0, le=1)
     instructions: str = ""
     hold: bool = False
     expects: tuple[str, ...] = ()
+    args: tuple[str, ...] | None = None
 
 
 class Tell(BaseModel):

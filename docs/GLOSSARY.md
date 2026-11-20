@@ -294,7 +294,7 @@ _Avoid_: Rank (what a brick above computes from it), preemption
 **Agent**:
 An identity the instance declares, one file each in its repository: a name, a face (an image of the repository) and a personality,
 its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its
-**department** and the agent it **reports to**. The core declares none: the instance writes them, copying the **templates** the core
+**department** (a label: no agent reports to another, ADR 0071). The core declares none: the instance writes them, copying the **templates** the core
 offers. The file is the whole of the agent: no board completes it, and it knows no template, no post and no board; a **post** names
 it, and what is particular to a post is that post's **brief** (ADR 0067). A post whose agent has no file is served by the **generic agent**. An agent plays **assignments**; it keeps no memory from
 one to another, and learns only when the Director asks it to read its assignments and to propose a new version of itself (ADR 0042).
@@ -371,8 +371,8 @@ _Avoid_: Artifact (an artifact is deposited on a card)
 _Avoid_: Owner (an owner is what an assignment is held for), lock
 
 **Department**:
-A label an agent bears, which groups the organisation for the Director; the agents of a department report to its head, and the line
-of who **reports to** whom says to whom an agent may delegate. French: *département*.
+A label an agent bears, which groups the organisation for the Director. It gives no rank and no right: any agent may delegate to any
+other (ADR 0071). French: *département*.
 _Avoid_: Team, division, board (a board is a line of work, a department a group of agents)
 
 **Post**:
@@ -409,8 +409,8 @@ _Avoid_: Version alone (a card's artifacts have theirs), revision, release
 
 **Delegation**:
 An assignment whose owner is another assignment: a subject the Director opens under the Instance Master, a review an orchestrator asks
-for. A session of an assignment delegates only to an agent below its own in the line of who **reports to** whom, directly or further
-down (`debussy agent delegate`); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
+for. A session of an assignment delegates to any agent declared that is not already in its chain of owners, itself included
+(`debussy agent delegate`, ADR 0071); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
 the Agent brick's pass tells its owner's current session, which goes on; an owner with no session (the Instance Master) is told
 nothing. French: *délégation*.
 _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
@@ -576,8 +576,9 @@ _Avoid_: Attachment, deliverable, proof
 
 **Optional artifact**:
 An artifact type its board declares with `optional = true`: a card may never carry it (screenshots, for a change with no screen). Its
-page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`) or
-a decision (`on`) asks for it, since it would be hidden and blocking at once. French: *artefact optionnel*.
+page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`)
+asks for it, since it would be hidden and blocking at once. A decision's `on` may name it: the decision covers it once deposited (a deposit
+after the verdict makes the verdict stale, the first one too) and ignores it while it is not. French: *artefact optionnel*.
 _Avoid_: Facultative artifact, hidden artifact
 
 **Link**:

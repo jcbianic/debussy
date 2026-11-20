@@ -176,6 +176,20 @@ SCHEMA_V17 = """
     CREATE INDEX cards_parent ON cards(parent) WHERE parent != 0;
 """
 
+# What this machine switched off, one row per board and what (card 56, ADR 0041 D5, ADR 0046 and 0040 amended): `what` is a routine
+# (`routine:<id>`), the guard's task masters (`watch`) or a state's stage master (`stage:<state>`, the archivist's among them); `since` the
+# instant it was switched off. The routines already off are copied; `card_routine_off` is left as it is, no longer read, a later migration
+# drops it.
+SCHEMA_V18 = """
+    CREATE TABLE card_off (board TEXT NOT NULL, what TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, what));
+    INSERT INTO card_off (board, what, since) SELECT board, 'routine:' || routine, since FROM card_routine_off;
+"""
+
+# The table SCHEMA_V18 copied into `card_off`, dropped: nothing reads or writes it any more.
+SCHEMA_V19 = """
+    DROP TABLE card_routine_off;
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -332,16 +346,16 @@ class CardStore:
         sql = "SELECT * FROM cards WHERE id IN (SELECT MAX(id) FROM cards WHERE board=? AND routine != '' GROUP BY routine)"
         return {r["routine"]: _card(r) for r in self._db.execute(sql, (board,))}
 
-    def routines_off(self, board: str) -> set[str]:
-        """The routines of the board switched off on this machine."""
-        return {r[0] for r in self._db.execute("SELECT routine FROM card_routine_off WHERE board=?", (board,))}
+    def off(self, board: str) -> dict[str, str]:
+        """What the board has switched off on this machine (a `routine:<id>`, `watch`, a `stage:<state>`), since when."""
+        return {r[0]: r[1] for r in self._db.execute("SELECT what, since FROM card_off WHERE board=?", (board,))}
 
-    def set_routine_off(self, board: str, routine: str, since: str | None) -> None:
-        """The routine switched off since `since`, or, None, on again. Switching off a routine that is off keeps the first time."""
+    def set_off(self, board: str, what: str, since: str | None) -> None:
+        """`what` switched off since `since`, or, None, on again. Switching off what is off keeps the first time."""
         if since is None:
-            self._db.execute("DELETE FROM card_routine_off WHERE board=? AND routine=?", (board, routine))
+            self._db.execute("DELETE FROM card_off WHERE board=? AND what=?", (board, what))
         else:
-            self._db.execute("INSERT OR IGNORE INTO card_routine_off (board, routine, since) VALUES (?, ?, ?)", (board, routine, since))
+            self._db.execute("INSERT OR IGNORE INTO card_off (board, what, since) VALUES (?, ?, ?)", (board, what, since))
 
     def told(self, kind: str, cards: Iterable[int]) -> dict[int, tuple[str, ...]]:
         """Of `cards`, those told what `kind` says: the entry (its key's parts) they were told it at."""
@@ -410,14 +424,14 @@ class CardStore:
         return [str(x) for x in json.loads(row[0])] if row else []
 
     def purge(self, board: str) -> list[int]:
-        """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside), and the routines
-        of the board switched off: the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
+        """Every card of the board removed, archived ones too, with what Card kept of each (told, watched, put aside), and what
+        the board switched off: the numbers of the cards. Their journals and deposits are their modules', purged by the caller."""
         gone = [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE board=?", (board,))]
         ids = json.dumps(gone)
         for table in ("card_told", "card_watch", "card_pause"):
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))
-        self._db.execute("DELETE FROM card_routine_off WHERE board=?", (board,))
+        self._db.execute("DELETE FROM card_off WHERE board=?", (board,))
         return gone
 
     def cards(self, ids: Iterable[int]) -> dict[int, CardEntry]:

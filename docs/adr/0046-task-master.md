@@ -53,3 +53,13 @@ Qui garde une carte arrêtée se lit sur son activité (`kept_by`, le nom de l'a
 dit, tel que `card_watch` le garde) : vide quand la carte n'est pas arrêtée, pas encore dite, ou qu'elle a repris, même si `card_watch`
 la garde encore (même règle que `stop_told`). La console le montre sur la tuile et y mène : le clic ouvre le panneau du task master sur
 Cartes. Elle ne calcule rien.
+
+## Amendement (carte 56) : suspendre la garde
+
+Un interrupteur de la machine, par poste (`watch` : tous les task masters du pool), dans `card_off (board, what, since)` : sans ligne, le poste est allumé. Il ne dit rien du
+fichier du board ; le Directeur le tourne par `PUT /boards/{id}/masters/{post}` (`Cards.switch_master`, qui rend la vue `masters`) ou
+`debussy board master on|off`, sans rien écrire au journal (comme une routine, ADR 0041 D5). Suspendue, la passe ne dit rien à la garde et ne juge rien (ni `stalled`, ni `deliver`) ; les gardes et la marque « arrêtée » restent, et `clear_watch` tourne toujours : une carte gardée qui finit pendant la suspension libère sa place. Reprise, de nouveaux task masters peuvent naître, un par tranche de `pool` cartes.
+
+Ce qui est dû reste dû : la preuve (`card_told`) ne s'écrit qu'à la livraison, donc ce que la suspension a retenu part **une fois** à la reprise,
+d'un coup. Une session déjà au travail continue : on n'arrête rien. La vue dit `off` (qui prime sur le statut) et `off_since` ; la console
+barre la puce ou la pastille, montre le bandeau et le bouton Suspendre / Reprendre, et ne calcule aucun nombre.
