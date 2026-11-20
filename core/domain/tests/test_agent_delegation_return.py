@@ -52,7 +52,8 @@ def test_a_run_stopped_on_purpose_tells_no_one_and_a_run_of_an_assignment_that_i
 
 
 def test_an_owner_that_never_spoke_is_told_nothing(line):
-    keeper = line.assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"))  # the Instance Master's case: it owns, has no session
+    # the Instance Steward's case: it owns, has no session
+    keeper = line.assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"))
     subject = line.assignments.tell(AssignmentTell(text="x", birth=Birth(role="subject", owner=keeper.key)))
     line.agent.finish(subject.run)
     line.sessions.sweep()

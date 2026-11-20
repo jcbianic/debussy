@@ -1,4 +1,4 @@
-"""fiche: what the instance's master is told about an agent when the Director opens a discussion about it (pure). Built by the Agent
+"""fiche: what the instance's steward is told about an agent when the Director opens a discussion about it (pure). Built by the Agent
 brick, which knows the agent: its file whole, its model, effort and tools, its place, its versions and what they cost, its latest assignments,
 and what waits (the proposals and learnings open). Bounded; `debussy agent show` gives the rest."""
 

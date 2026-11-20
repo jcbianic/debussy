@@ -7,13 +7,15 @@ from __future__ import annotations
 import json
 
 NAME = "poste"
-INSTANCE = "poste-instance"  # the board of the Instance Master's requests
+INSTANCE = "poste-instance"  # the board of the Instance Steward's requests
 PREFIX = "poste-"  # what no board of the instance's own may begin with: the core's
+STORED = "master-"  # what follows the prefix in the id of a Board Steward's board, `poste-master-<board>`: a board's id is its key in the ledger, its file and its
+# owner (`board:<id>`), so it keeps the word it was born with (ADR 0074, the one exception to the word steward); read and written by `master_of` alone
 
 TEXT = """[board]
 name = "Requêtes"
 icon = "inbox"
-master = false
+steward = false
 
 [[types]]
 id = "requete"
@@ -65,8 +67,8 @@ OWN = ("name", "description", "icon", "color")  # what a file that takes a model
 
 
 def master_of(board: str) -> str:
-    """The id of the board of `board`'s Board Master's requests."""
-    return f"{PREFIX}master-{board}"
+    """The id of the board of `board`'s Board Steward's requests: its stored id, which keeps the former word (`STORED`)."""
+    return f"{PREFIX}{STORED}{board}"
 
 
 def stub(name: str) -> str:
@@ -75,8 +77,8 @@ def stub(name: str) -> str:
 
 
 def addressee(board: str) -> tuple[str, str] | None:
-    """Whose requests the core's board `board` holds: `("instance", "")`, or `("master", <board>)` for a Board Master's; None for another id."""
+    """Whose requests the core's board `board` holds: `("instance", "")`, or `("steward", <board>)` for a Board Steward's; None for another id."""
     if board == INSTANCE:
         return ("instance", "")
     head = master_of("")
-    return ("master", board.removeprefix(head)) if board.startswith(head) and len(board) > len(head) else None
+    return ("steward", board.removeprefix(head)) if board.startswith(head) and len(board) > len(head) else None

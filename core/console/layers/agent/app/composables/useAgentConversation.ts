@@ -3,10 +3,10 @@
 // routes, and the chat built from both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again
 // and again, its trace while a run goes and when a run starts or ends. Which conversation a message reaches by default is the brick's
 // (`AgentDetail.conversation`): nothing is picked until the Director picks one.
-// With `about = "master"` it is the discussion about the agent with the instance's master: its threads (`AgentDetail.discussions`,
+// With `about = "steward"` it is the discussion about the agent with the instance's steward: its threads (`AgentDetail.discussions`,
 // `discussion` by default), told through its own route; the agent's own conversations are left alone.
-/** `detail`: the agent as read; `reload`: reads it again (after a conversation is born); `about`: who is spoken to, the agent or the master. */
-export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>, reload: () => Promise<unknown>, about: "agent" | "master" = "agent") {
+/** `detail`: the agent as read; `reload`: reads it again (after a conversation is born); `about`: who is spoken to, the agent or the steward. */
+export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>, reload: () => Promise<unknown>, about: "agent" | "steward" = "agent") {
   const api = useAssignmentsApi();
   const open = ref(false);
   const message = ref("");
@@ -17,7 +17,7 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
 
   // The agent's page lists every conversation, with its place; the panel holds the Director's own (ADR 0050), the only ones a message by name reaches here.
   const conversations = computed(() => (about === "steward" ? detail.value?.discussions : detail.value?.conversations.filter((c) => c.owner === "director")) ?? []);
-  const byDefault = computed(() => (about === "master" ? detail.value?.discussion : detail.value?.conversation) ?? null);
+  const byDefault = computed(() => (about === "steward" ? detail.value?.discussion : detail.value?.conversation) ?? null);
   const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : byDefault.value?.current ?? null));
   /** The name of the conversation shown ("": a new one, or none yet). */
   const selected = computed(() => (fresh.value ? "" : picked.value || byDefault.value?.name || ""));
@@ -45,7 +45,7 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   /** Say what is written to the conversation aimed at (`doc`: a document the agent keeps, which it is about, ADR 0068), then read the agent again: a conversation born by it is the one shown. */
   const tell = async (id_: string, doc = ""): Promise<boolean> => {
     if (!message.value.trim() && !files.value.length) return false;
-    if (!(await telling.run(async () => (about === "master" ? api.discuss : api.talk)(id_, message.value, doc ? { ...target.value, document: doc } : target.value, await Promise.all(files.value.map(toUpload)))))) return false;
+    if (!(await telling.run(async () => (about === "steward" ? api.discuss : api.talk)(id_, message.value, doc ? { ...target.value, document: doc } : target.value, await Promise.all(files.value.map(toUpload)))))) return false;
     message.value = ""; files.value = [];
     await reload();
     if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }

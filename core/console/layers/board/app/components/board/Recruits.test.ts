@@ -13,8 +13,8 @@ test("the rail lists every recruit with its posts, the head crowned, its count i
   const { find, findAll } = await mount(Recruits, { recruits, head: "ravel" });
   const rows = findAll("[data-test=board-recruit]");
   assert.equal(rows.length, 2);
-  assert.match(rows[0]!.textContent!, /RAVEL\s*Board Master/);
-  assert.match(rows[1]!.textContent!, /SATIE\s*Stage Master todo, Stage Master done/);
+  assert.match(rows[0]!.textContent!, /RAVEL\s*Board Steward/);
+  assert.match(rows[1]!.textContent!, /SATIE\s*Stage Steward todo, Stage Steward done/);
   assert.ok(rows[0]!.querySelector("[data-head]"));
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
   assert.equal(rows[0]!.querySelector("[data-working]"), null);
@@ -88,7 +88,7 @@ test("the header draws the recruits that fit as a stack of faces, then +N with t
   assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Voir SATIE : sa page", "Voir LUCIE : sa page"]);
   assert.deepEqual(faces.map((p) => p.getAttribute("href")), ["/organisation/satie", "/organisation/lucie"]);   // the pill keeps its link
   assert.equal(faces[0]!.getAttribute("data-working"), "true");
-  assert.equal(faces[0]!.querySelector("[data-test=board-recruit-tip]")!.textContent, "SATIEStage Master todo");   // the name and the posts, on hover and focus
+  assert.equal(faces[0]!.querySelector("[data-test=board-recruit-tip]")!.textContent, "SATIEStage Steward todo");   // the name and the posts, on hover and focus
   (find("[data-test=board-recruit-pills] > [data-test=board-recruit-item] [data-test=talk-button]") as HTMLElement).click();
   assert.deepEqual(emitted.open, [["satie"]]);
   assert.equal(find("[data-test=board-recruit-more]")!.textContent, "+2");
@@ -98,17 +98,17 @@ test("the header draws the recruits that fit as a stack of faces, then +N with t
   assert.deepEqual(emitted.open, [["satie"], ["debussy"]]);
 });
 
-test("the header draws nothing for a master alone, and no +N when everything fits", async () => {
+test("the header draws nothing for a steward alone, and no +N when everything fits", async () => {
   assert.equal((await mount(RecruitPills, { shown: [], more: [] })).find("[data-test=board-recruit-pills]"), null);
   assert.equal((await mount(RecruitPills, { shown: [recruit("satie")], more: [] })).find("[data-test=board-recruit-more]"), null);
 });
 
-test("the head is crowned, leads to its page and asks for the master's panel like the others", async () => {
-  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("board-master"), recruit("lucie")], head: "board-master" });
+test("the head is crowned, leads to its page and asks for the steward's panel like the others", async () => {
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("board-steward"), recruit("lucie")], head: "board-steward" });
   assert.equal(findAll("[data-head]").length, 1);
   assert.equal(findAll("[data-test=board-recruit-page]").length, 2);
   (find("[data-test=talk-button]") as HTMLElement).click();
-  assert.deepEqual(emitted.open, [["board-master"]]);
+  assert.deepEqual(emitted.open, [["board-steward"]]);
 });
 
 const option = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false });

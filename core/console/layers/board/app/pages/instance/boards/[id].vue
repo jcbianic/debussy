@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Orchestrator: a board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit, under the workflow it draws (and,
 // when it no longer reads, why, to repair it) and its issue groups (this machine's, kept by the ledger: what its cards are armed from);
-// in the rail, its master's conversations (which open its panel), its facts and the agents that hold a post of it,
-// its repository and its clone. Its master has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
+// in the rail, its steward's conversations (which open its panel), its facts and the agents that hold a post of it,
+// its repository and its clone. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
 import { BOARD_COMMANDS } from "../../../utils/boards";
 
@@ -12,8 +12,8 @@ const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const now = useNow();
 const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
-// Its master's conversation, read while the panel is open; what is told is read again once told.
-const talk = useBoardMaster(data, c.refresh);
+// Its steward's conversation, read while the panel is open; what is told is read again once told.
+const talk = useBoardSteward(data, c.refresh);
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
@@ -21,7 +21,7 @@ const beginTalk = () => { talk.begin(); talk.open.value = true; };
 // Its team, for the posts held (the Postes fold of the rail): the same read as the board's page, from the board's own route.
 const team = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
 await Promise.all([c.ready, team.ready]);
-// Its commands' acts (ADR 0031): the previous and the next conversation with its master, while the panel is open with two or more.
+// Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
 </script>
@@ -38,7 +38,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardMasterPill v-if="data.board.master" :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" label="Relire le fichier" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
     </template>
@@ -56,11 +56,11 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       <BaseFold title="Workflow" icon="i-lucide-workflow">
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </BaseFold>
-      <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
+      <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" :recruits="team.recruits.value" here />
       <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
     </template>
-    <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+    <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>
