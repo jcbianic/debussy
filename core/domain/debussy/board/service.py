@@ -743,7 +743,7 @@ class Boards:
     def rekey(self, boards: Mapping[str, str], agents: Mapping[str, str]) -> builtins.list[str]:
         """The boards' files under the ids the ledger's migration drew (ADR 0073, the one migration; `Ids.rekeyed`, new id by old id): each
         `boards/<old>.toml` becomes `boards/<new>.toml`, every file of the folder cites the new ids of its agents and of the board it is for
-        (comments and free text as they were), the boards are read again, and a board that had no clone designated is given the one at its
+        (comments and free text as they were; a post's board at the id the core composed, which says no `for`, is given the one that id said), the boards are read again, and a board that had no clone designated is given the one at its
         old place, `<runtime>/clones/<old>` (nothing is moved). The ids renamed now. Doing it twice changes nothing. A verb of that migration
         alone, removed once every instance has passed it."""
         if self._files is None:
@@ -751,6 +751,8 @@ class Boards:
         renamed = []
         for old, new in boards.items():
             if (text := self._readable(old)) is not None:
+                if poste.takes_model(text) and poste.addressee_of(text) is None and (said := poste.composed_for(old, boards)):
+                    text = poste.with_for(text, said) or text  # a post's board that predates `for` is given the one its old id said
                 self._files.write(new, text)
                 self._files.delete(old)
                 renamed.append(new)
