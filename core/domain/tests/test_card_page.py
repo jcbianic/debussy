@@ -80,6 +80,7 @@ why = "Elle sert à trier."
 [[questions]]
 id = "default"
 text = "Quel tri par défaut ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "activity", label = "Activité" }, { id = "created", label = "Création" }]
 """
 
@@ -514,6 +515,7 @@ BRANCH = (
 [[questions]]
 id = "why"
 text = "Pourquoi la retirer ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "wide", label = "Trop large" }, { id = "ugly", label = "Peu lisible" }]
 after = { question = "mobile", option = "drop" }
 """
