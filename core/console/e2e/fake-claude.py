@@ -69,7 +69,8 @@ for m in re.finditer(r"^ASSIGN_OR_ASK to=(\S+) name=(\S+) ask=(.*)$", prompt, re
     to, name, ask = m.groups()
     r = subprocess.run(["debussy", "agent", "delegate", "--to", to, "--name", name, "--brief", "Fais-le."], check=False, capture_output=True, text=True)
     if r.returncode == 3:
-        subprocess.run(["debussy", "card", "write", "--kind", "question", ask], check=False, capture_output=True, text=True)
+        card = re.search(r"card show --id (\d+)", prompt)  # its card, as the first message names it
+        subprocess.run(["debussy", "card", "write", "--id", card.group(1) if card else "", "--kind", "question", ask], check=False, capture_output=True, text=True)
 emit({"type": "assistant", "message": {"usage": usage(60_000), "content": [
     {"type": "text", "text": "Je lis : " + prompt[:40]},
     {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/work/notes.md"}},
