@@ -54,3 +54,25 @@ test("a link type keeps its stack: each deposit as a row with its state, opened 
   assert.ok(find("[role=tablist]") === null);
   assert.ok(find("[data-test^=card-version-open]") === null);
 });
+
+test("an older version warns that a newer one was deposited, and « Voir la dernière » asks for the newest", async () => {
+  const { find, emitted, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, shown: 1 });
+  assert.match(find("[data-test=card-version-old]")!.textContent!, /Ancienne version : une plus récente a été déposée/);
+  (find("[data-test=card-version-latest]") as HTMLElement).click();
+  assert.deepEqual(emitted.show, [[2]]);
+  await set({ shown: 2 });
+  assert.ok(find("[data-test=card-version-old]") === null, "no warning on the newest");
+});
+
+test("a version that arrives is told new and the warning appears, with the version shown and its prototype frame untouched", async () => {
+  const dep = { ...DEMO.versions[0]!.deposits[0]!, id: 21, name: "variantes.html" };
+  const v1 = { ...DEMO.versions[0]!, n: 1, deposits: [dep] };
+  const proto = { ...DEMO, type: "maquette", form: "prototype" as const, versions: [v1] };
+  const { find, findAll, set } = await mount(Versions, { shelf: proto, card: 1, texts: {}, shown: 1, fresh: [] });
+  const frame = find("iframe");
+  assert.ok(frame && find("[data-test=card-version-old]") === null);
+  await set({ shelf: { ...proto, versions: [v1, { ...v1, n: 2, deposits: [{ ...dep, id: 22 }] }] }, fresh: [2] });
+  assert.equal(find("iframe"), frame, "the same node: the prototype does not reload");
+  assert.match(findAll("[role=tab]")[0]!.textContent!, /nouvelle/);
+  assert.ok(find("[data-test=card-version-old]"));
+});

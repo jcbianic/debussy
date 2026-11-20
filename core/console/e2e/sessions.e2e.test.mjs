@@ -2733,6 +2733,36 @@ test("a type with two versions shows one at a time: a chip chooses it, the addre
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+test("a version that arrives while one is read is told new and moves nothing: the older one warns, and « Voir la dernière » shows the newest", async () => {
+  const id = await prototypeCard("Une version arrive pendant la lecture");
+  const deposit = (name, text) => {
+    const note = join(tmp, name);
+    writeFileSync(note, `# Note\n\n${text}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  };
+  deposit("arrive-1.md", "Premier jet.");
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+  await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-version-old]").count(), 0);
+  const shot = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `demo-65-${name}-nouvelle-1440x900.png`) });   // for a demo, not a check
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shot("avant");
+  deposit("arrive-2.md", "Second jet.");
+  await page.locator("[data-test=card-version-tab-2]", { hasText: "nouvelle" }).waitFor({ timeout: 30_000 });   // the next read of the card
+  await page.locator("[data-test=card-version-old]", { hasText: "Ancienne version : une plus récente a été déposée" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-version-tab-1]").getAttribute("aria-selected"), "true");
+  assert.ok(await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).count(), "the text of the first stays");
+  await shot("apres");
+  await page.click("[data-test=card-version-latest]");
+  await page.locator("[data-test=card-versions] .md", { hasText: "Second jet." }).waitFor();
+  await shot("derniere");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  assert.equal(await page.locator("[data-test=card-version-old]").count(), 0);
+  assert.doesNotMatch(await page.locator("[data-test=card-version-tab-2]").innerText(), /nouvelle/);
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("a line of a text artifact is commented from the margin of its page, queued then sent in one batch, and u leads back to the card", async () => {
   const id = await prototypeCard("Un texte commenté ligne à ligne");
   const note = join(tmp, "lignes.txt");

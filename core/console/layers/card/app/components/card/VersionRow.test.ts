@@ -63,3 +63,13 @@ test("the arrows stop at the ends and do not wrap", async () => {
   key(at(1), "ArrowRight");
   assert.equal(emitted.show, undefined);
 });
+
+test("a version that arrived while reading says « nouvelle », and the newest says « dernière » only when it is not new", async () => {
+  const { findAll, set } = await mount(VersionRow, { shelf: three, shown: 2, fresh: [3] });
+  assert.match(chips(findAll)[0]!.textContent!, /v3.*nouvelle/);
+  assert.doesNotMatch(chips(findAll)[0]!.textContent!, /dernière/);
+  assert.equal(chips(findAll)[0]!.querySelector(".card-version-chip__new")?.textContent, "nouvelle");
+  assert.doesNotMatch(chips(findAll)[1]!.textContent!, /nouvelle|dernière/);
+  await set({ fresh: [] });
+  assert.match(chips(findAll)[0]!.textContent!, /dernière/);
+});

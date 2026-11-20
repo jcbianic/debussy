@@ -661,10 +661,16 @@ export function cardRailMetrics(t: CardTimelineView): { label: string; value: st
   ];
 }
 
-/** The version a type shows: the one `?v=` asks for (as the address says it, a string, or as a number) when the type has it, else the newest (0 when nothing is deposited). */
-export function cardVersionShown(asked: unknown, versions: readonly { n: number }[]): number {
+/** The version a type shows: the one `?v=` asks for (as the address says it, a string, or as a number) when the type has it, else the one pinned (`known`: the newest the page knew when the type opened, so that a version that arrives moves nothing), else the newest (0 when nothing is deposited). */
+export function cardVersionShown(asked: unknown, versions: readonly { n: number }[], known = 0): number {
   const n = typeof asked === "number" ? asked : typeof asked === "string" && /^\d+$/.test(asked) ? Number(asked) : 0;
-  return versions.some((v) => v.n === n) ? n : (versions.at(-1)?.n ?? 0);
+  if (versions.some((v) => v.n === n)) return n;
+  return versions.some((v) => v.n === known) ? known : (versions.at(-1)?.n ?? 0);
+}
+
+/** The versions that arrived while the type was read: those numbered above the newest known (nothing is new while nothing is known). */
+export function cardVersionsFresh(versions: readonly { n: number }[], known: number): number[] {
+  return known ? versions.filter((v) => v.n > known).map((v) => v.n) : [];
 }
 
 /** What a version says of itself: `ok` (its decision is green), `bad` (it is not), `awaited` (the current one, while a decision awaits on it), else nothing. */

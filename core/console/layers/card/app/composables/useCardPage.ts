@@ -32,7 +32,7 @@ export function useCardPage(id: Ref<string>) {
   const moved = () => data.value && [data.value.activity.word, data.value.activity.active, data.value.activity.cost_usd, data.value.journal.length];
   const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
-  const version = useCardVersion(() => shelf.value);
+  const version = useCardVersion(() => shelf.value, () => `${id.value}/${tab.value}`);
   /** The page of the open tab's artifact, the version shown: given when the tab holds a version that has a page. */
   const openArtifact = () => {
     const n = version.shown.value;
@@ -91,5 +91,5 @@ export function useCardPage(id: Ref<string>) {
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, shown: version.shown, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

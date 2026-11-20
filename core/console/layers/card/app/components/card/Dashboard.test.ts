@@ -231,3 +231,10 @@ test("the version shown is given to the open type, and the one a chip asks for i
   (find("[data-test=card-version-tab-2]") as HTMLElement).click();
   assert.deepEqual(emitted.version, [[2]]);
 });
+
+test("the fresh versions are given to the open type", async () => {
+  const framing = answered({ awaited: [] });
+  const { find } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, fresh: [2], texts: {} }));
+  assert.match(find("[data-test=card-version-tab-2]")!.textContent!, /nouvelle/);
+  assert.ok(find("[data-test=card-version-old]"));
+});
