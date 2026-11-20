@@ -5,6 +5,8 @@ import subprocess
 
 import pytest
 
+from debussy.card import NewCard
+from debussy.journal import Journal
 from debussy.session import Start, Tell
 from debussy_cli import checkout, stack, wiring
 
@@ -96,9 +98,10 @@ def test_debussys_own_steps_are_the_checks_with_the_heavy_ones_marked(tmp_path):
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)  # installed: no install step
     steps = checkout.default_steps(root)
-    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e"]
-    assert {s.id for s in steps if s.heavy} == {"mypy", "pytest", "typecheck", "e2e"}
-    assert steps[0].cwd == root / "core" and steps[-1].cwd == root / "core" / "console"
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e", "report"]
+    assert {s.id for s in steps if s.heavy} == {"mypy", "pytest", "typecheck", "e2e", "report"}
+    assert [(s.id, s.report) for s in steps if s.report] == [("report", root / "core" / ".venv" / "debussy-report.json")]  # the last step
+    assert steps[0].cwd == root / "core" and steps[-2].cwd == root / "core" / "console"
 
 
 # --- running
@@ -187,6 +190,9 @@ def test_detach_queues_one_job_for_the_whole_suite_and_prints_its_id(world, cli,
     assert (r.exit_code, r.output.strip()) == (0, "1")
     (job,) = world.queue.list()
     assert (job.command, job.owner, job.timeout_s) == ("debussy test --board alpha", alpha, 3600)
+    assert (
+        world.ledger.db.execute("SELECT detached FROM jobs WHERE id = ?", (job.id,)).fetchone()[0] == 1
+    )  # its end wakes the session that asked
     assert terminal.ran == []
 
 
@@ -209,3 +215,190 @@ def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world
     out = " ".join(cli("test", "--help").output.split())
     assert "board's" in out and "heavy" in out and "--list" in out and "--detach" in out and "debussy run wait --id N" in out
     assert "debussy run -- <command>" in out  # what is heavy and no step of the board goes through the line as well
+
+
+# --- the measure taken once every step passed in a card's session (ADR 0070)
+
+WORK = """
+[board]
+name = "Travail"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+
+[[states]]
+id = "build"
+
+[[test]]
+id = "lint"
+run = "uv run ruff check"
+cwd = "core"
+
+[[test]]
+id = "pytest"
+run = "uv run pytest --cov"
+cwd = "core"
+heavy = true
+"""
+
+
+@pytest.fixture
+def work(world):
+    """A card on a board that declares test steps, and the environment of its orchestrator's session."""
+    world.define("work", WORK)
+    world.cards.create(NewCard(title="Une", board="work"))
+    return {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+
+
+def measures(world):
+    return [e for e in Journal(world.ledger).of("card:1") if e.kind == "measured"]
+
+
+def untimed(line):
+    """The named numbers of a measure's line but the durations, the one figure two runs do not share."""
+    return {k: v for k, v in j_measure(line).report.items() if not k.startswith("time.")}
+
+
+def committed(repo):
+    """The repository of `repo` with one commit holding a 2-line source file."""
+    (repo / "a.py").write_text("1\n2\n")
+    for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def test_when_every_step_passed_in_a_cards_session_its_tree_is_measured_once_and_said(world, cli, terminal, work, repo):
+    committed(repo)
+    r = cli("test", env=work)
+    [line] = measures(world)
+    assert r.exit_code == 0 and "all 2 steps passed" in r.output and line.text in r.output and line.text.startswith("mesure ")
+    assert line.actor.ref == work["DEBUSSY_SESSION_ID"]
+
+
+def test_a_step_that_fails_leaves_the_card_unmeasured(world, cli, terminal, work, repo):
+    committed(repo)
+    terminal.fail = "lint"
+    assert cli("test", env=work).exit_code == 1 and measures(world) == []
+
+
+def test_the_director_and_a_session_of_no_card_measure_nothing_and_the_tests_still_pass(world, cli, terminal, alpha, work, repo):
+    committed(repo)
+    assert cli("test", "--board", "work").exit_code == 0  # the Director's
+    assert cli("test", env={"DEBUSSY_SESSION_ID": alpha}).exit_code == 0  # a board master's: no card
+    assert measures(world) == []
+
+
+def test_listing_the_steps_or_detaching_the_suite_measures_nothing(world, cli, terminal, work, repo):
+    committed(repo)
+    world.executor.stay = True
+    assert cli("test", "--list", env=work).exit_code == 0 and cli("test", "--detach", env=work).exit_code == 0
+    assert measures(world) == []
+
+
+def test_a_job_that_runs_the_suite_measures_the_card_of_its_session(world, cli, terminal, work, repo):
+    committed(repo)
+    assert cli("test", env={**work, "DEBUSSY_JOB_ID": "9"}).exit_code == 0 and len(measures(world)) == 1
+
+
+def test_a_measure_that_cannot_be_taken_is_said_and_the_tests_still_pass(world, cli, terminal, work, repo):
+    r = cli("test", env=work)  # the repository has no commit: git says nothing of its tree
+    assert r.exit_code == 0 and "all 2 steps passed" in r.output and "the tree was not measured" in r.output
+    assert measures(world) == []
+    world.cards.archive("1")
+    committed(repo)
+    r = cli("test", env=work)
+    assert r.exit_code == 0 and "the tree was not measured" in r.output and measures(world) == []
+
+
+# --- the report of named numbers (ADR 0070): a step writes it, it is erased before the suite and kept by the measure as it was written
+
+REPORT_STEP = "report"
+
+
+@pytest.fixture
+def reporting(world, terminal, work, repo, monkeypatch):
+    """Steps of the card's board with a last one, `report`, that writes a file; what the terminal says of the file as each step starts."""
+    path = repo / "report.json"
+    monkeypatch.setattr(
+        checkout,
+        "steps_for",
+        lambda declared, root: [
+            checkout.Step("lint", ("lint",), root),
+            checkout.Step(REPORT_STEP, ("report",), root, report=path),
+        ],
+    )
+    seen: list[bool] = []
+    run = terminal.run
+
+    def write(steps, logged=True):
+        seen.append(path.exists())
+        if steps[0].name == REPORT_STEP and terminal.fail != REPORT_STEP:
+            path.write_text(terminal.report)
+        run(steps, logged)
+
+    terminal.report = '{"complexity.python": 22, "made.up": 1}'
+    monkeypatch.setattr(terminal, "run", write)
+    committed(repo)
+    return type("Reporting", (), {"path": path, "seen": seen})
+
+
+def test_the_report_file_is_erased_before_the_suite_and_its_text_goes_to_the_measure(world, cli, terminal, work, reporting):
+    reporting.path.write_text('{"debts.lists": 1}')  # what an earlier run left
+    assert cli("test", env=work).exit_code == 0
+    assert reporting.seen == [False, False]  # not there when the first step starts, nor when the report step does
+    [line] = measures(world)
+    assert untimed(line) == {"complexity.python": 22, "made.up": 1}
+
+
+def test_a_report_that_fails_does_not_fail_the_suite_and_the_tree_is_measured_without_it(world, cli, terminal, work, reporting):
+    terminal.fail = REPORT_STEP
+    reporting.path.write_text('{"debts.lists": 1}')
+    r = cli("test", env=work)
+    assert r.exit_code == 0 and "report failed (exit 1)" in r.output and "without its report" in r.output
+    [line] = measures(world)
+    assert untimed(line) == {} and not j_measure(line).unreadable
+
+
+def test_an_empty_report_is_one_that_cannot_be_read(world, cli, terminal, work, reporting):
+    terminal.report = ""
+    assert cli("test", env=work).exit_code == 0  # an empty file is a report that cannot be read, and the line says so
+    assert j_measure(measures(world)[0]).unreadable
+
+
+def test_a_step_before_the_report_that_fails_writes_no_measure(world, cli, terminal, work, reporting):
+    terminal.fail = "lint"
+    assert cli("test", env=work).exit_code == 1 and measures(world) == [] and not reporting.path.exists()
+
+
+def j_measure(line):
+    from debussy.card import journal
+
+    return journal.measurement(line)
+
+
+# --- the durations of the steps (ADR 0070): a light step timed here, a heavy one by its job's run, never its wait in line
+
+
+def test_each_step_is_timed_and_a_heavy_one_counts_its_run_not_its_wait(world, cli, terminal, work, repo, monkeypatch):
+    committed(repo)
+    ticks = iter([100.0, 102.5])  # the light step starts, ends
+    monkeypatch.setattr(checkout, "_timer", lambda: next(ticks))
+    get = world.queue.get
+
+    def waited(id):  # asked at 10:00:00, waited five minutes in line, ran seven seconds
+        return get(id).model_copy(
+            update={"requested_at": "2026-11-08T10:00:00Z", "started_at": "2026-11-08T10:05:00Z", "ended_at": "2026-11-08T10:05:07Z"}
+        )
+
+    monkeypatch.setattr(world.queue, "get", waited)
+    assert cli("test", env=work).exit_code == 0
+    [line] = measures(world)
+    assert j_measure(line).report == {"time.lint": 2.5, "time.pytest": 7.0, "time.total": 9.5}
+
+
+def test_a_job_that_never_ran_leaves_its_step_without_a_duration(world, cli, terminal, work, repo, monkeypatch):
+    committed(repo)
+    get = world.queue.get
+    monkeypatch.setattr(world.queue, "get", lambda id: get(id).model_copy(update={"started_at": None}))
+    assert cli("test", env=work).exit_code == 0
+    assert "time.pytest" not in j_measure(measures(world)[0]).report
