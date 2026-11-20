@@ -2459,6 +2459,181 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
+// The cold start: `/` is drawn in the browser behind the curtain (routeRules `ssr: false`, the template of nuxt.config.ts), the other pages on the server.
+/** A browser of its own, with the Director's session (`login: false`: without it), `options` of a context, `cookies` set before the first page. */
+async function visitor({ login = true, cookies = [], ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...options });
+  const own = login ? [{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }] : [];
+  await context.addCookies([...own, ...cookies.map((c) => ({ ...c, url: BASE }))]);
+  return { context, page: await context.newPage() };
+}
+
+test("cold start: the curtain stands from the first byte until the Accueil is drawn, with no bare page in between", async () => {
+  const demo = process.env.DEBUSSY_DEMO_DIR;   // a demo: the same walk, filmed and shot
+  const { context, page: cold } = await visitor(demo ? { recordVideo: { dir: `${demo}/video-froid`, size: { width: 1200, height: 800 } } } : {});
+  const shot = (name) => (demo ? cold.screenshot({ path: `${demo}/${name}.png` }) : undefined);
+  try {
+    // Slow reads: the layout waits for them (`master.ready`, `settledReads`), so that the curtain has a wait to cover.
+    await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page.
+    await cold.addInitScript(() => {
+      window.__frames = [];
+      const look = () => {
+        const curtain = !!document.querySelector("[data-test=curtain]"), title = /^Accueil$/.test(document.querySelector("h1.page-title")?.textContent?.trim() ?? "");
+        const last = window.__frames.at(-1);
+        if (!last || last.curtain !== curtain || last.title !== title) window.__frames.push({ curtain, title, at: Math.round(performance.now()) });
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const started = Date.now();
+    await cold.goto(BASE, { waitUntil: "commit" });
+    await cold.locator("[data-test=curtain]").waitFor({ state: "attached" });   // the first bytes carry it
+    assert.ok(Date.now() - started < 1_400, "it is there before any read answered");
+    await cold.waitForTimeout(300);
+    await shot("froid-1-rideau-apparait");
+    await cold.waitForTimeout(600);
+    await shot("froid-2-rideau-attend");
+    assert.equal(await cold.locator("[data-test=curtain]").count(), 1, "still there while the layout waits");
+    assert.equal(await cold.locator("h1.page-title").count(), 0, "and the Accueil is not drawn yet");
+    await cold.locator("h1.page-title", { hasText: "Accueil" }).waitFor({ timeout: 30_000 });
+    await cold.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
+    await shot("froid-3-accueil");
+    const frames = await cold.evaluate(() => window.__frames);
+    assert.ok(frames.every((f) => f.curtain || f.title), `a frame had neither the curtain nor the title: ${JSON.stringify(frames)}`);
+    assert.ok(frames.some((f) => f.curtain && !f.title), "the curtain was seen alone");
+    assert.equal(await cold.locator("body > [data-test=curtain]").count() + await cold.locator("#__nuxt [data-test=curtain]").count(), 0, "and it is gone, template included");
+  } finally {
+    await context.close();
+  }
+});
+
+// Only for a demo: a load that is quick shows no curtain at all (its 300 ms lag), which a shot cannot prove by itself: its opacity is read each frame.
+test("a quick load never shows the curtain: it is kept off for 300 ms and the Accueil comes first", { skip: !process.env.DEBUSSY_DEMO_DIR }, async () => {
+  const { context, page: quick } = await visitor();
+  try {
+    await quick.addInitScript(() => {
+      window.__seen = 0;
+      const look = () => { const c = document.querySelector("[data-test=curtain]"); if (c && Number(getComputedStyle(c).opacity) > 0) window.__seen++; requestAnimationFrame(look); };
+      requestAnimationFrame(look);
+    });
+    await quick.goto(BASE, { waitUntil: "commit" });
+    await quick.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    await quick.waitForTimeout(400);
+    await quick.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/rapide-accueil.png` });
+    assert.equal(await quick.evaluate(() => window.__seen), 0, "no frame showed the curtain");
+  } finally {
+    await context.close();
+  }
+});
+
+test("cold start without the scripts: the curtain is drawn by the template alone, after 400 ms, and it moves; still under reduced motion", async () => {
+  const { context, page: bare } = await visitor();
+  try {
+    await bare.route("**/_nuxt/**/*.js", (route) => route.abort());   // the console never starts: only the template is there
+    await bare.goto(BASE);
+    await bare.waitForTimeout(400);
+    const curtain = bare.locator("[data-test=curtain]");
+    assert.equal(await curtain.isVisible(), true);
+    assert.equal(Number(await curtain.evaluate((el) => getComputedStyle(el).opacity)) > 0, true, "faded in");
+    const motion = (selector) => bare.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName);
+    assert.notEqual(await motion(".curtain__moon"), "none");
+    assert.notEqual(await motion(".curtain__art--rise"), "none");
+    assert.equal(await bare.locator("[data-test=curtain] .curtain__art").count(), 23, "the whole drawing: six images, nine of the rise, eight of the sway");
+    assert.equal(await bare.locator("[data-test=curtain] .curtain__word").innerText(), "debussy");
+    assert.equal(await bare.locator("[data-test=curtain] [role=status]").innerText(), "Debussy démarre…", "a start, not a restart");
+  } finally {
+    await context.close();
+  }
+  const still = await visitor({ reducedMotion: "reduce" });
+  try {
+    await still.page.route("**/_nuxt/**/*.js", (route) => route.abort());
+    await still.page.goto(BASE);
+    await still.page.locator("[data-test=curtain]").waitFor();
+    await still.page.waitForTimeout(400);
+    for (const selector of [".curtain__moon", ".curtain__art--rise", ".curtain__art--sway"]) {
+      assert.equal(await still.page.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName), "none", selector);
+    }
+  } finally {
+    await still.context.close();
+  }
+});
+
+test("cold start without the scripts: the curtain takes the palette and the style of the cookies, and the mode", async () => {
+  const ground = async (target, setup = {}) => {
+    const { context, page: p } = await visitor(setup);
+    try {
+      await p.route("**/_nuxt/**/*.js", (route) => route.abort());
+      await p.goto(`${BASE}${target}`);
+      await p.locator("[data-test=curtain]").waitFor();
+      const read = (selector, property) => p.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], property);
+      return {
+        palette: await p.evaluate(() => document.documentElement.dataset.palette), style: await p.evaluate(() => document.documentElement.dataset.style),
+        dark: await p.evaluate(() => document.documentElement.classList.contains("dark")),
+        ground: await read(".curtain", "backgroundColor"), ink: await read(".curtain__word", "color"), moon: await read(".curtain__art--moon", "color"),
+      };
+    } finally {
+      await context.close();
+    }
+  };
+  const none = await ground("/");   // nothing chosen: the defaults, dark
+  assert.deepEqual([none.palette, none.style, none.dark], ["orbite", "orbite", true]);
+  const chosen = await ground("/", { cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
+  assert.deepEqual([chosen.palette, chosen.style], ["estampe", "contraste"]);
+  assert.notEqual(chosen.ground, none.ground, "the palette's ground");
+  assert.notEqual(chosen.ink, none.ink, "the palette's ink");
+  const unknown = await ground("/", { cookies: [{ name: "debussy-palette", value: "nope" }, { name: "debussy-style", value: "nope" }] });
+  assert.deepEqual([unknown.palette, unknown.style, unknown.ground], ["orbite", "orbite", none.ground], "an unknown value is the default");
+  // The mode: the system's light, chosen as « Auto », is the page's too (color-mode's own script, in the template's head).
+  const { context, page: light } = await visitor({ colorScheme: "light" });
+  try {
+    await light.addInitScript(() => localStorage.setItem("nuxt-color-mode", "system"));
+    await light.route("**/_nuxt/**/*.js", (route) => route.abort());
+    await light.goto(BASE);
+    await light.locator("[data-test=curtain]").waitFor();
+    assert.equal(await light.evaluate(() => document.documentElement.classList.contains("dark")), false);
+    assert.notEqual(await light.locator(".curtain").evaluate((el) => getComputedStyle(el).backgroundColor), none.ground, "the light mode's ground");
+  } finally {
+    await context.close();
+  }
+  // And the console itself, with the same cookies, has the curtain's ground: no jump when it takes over.
+  const { context: real, page: full } = await visitor({ cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
+  try {
+    await full.goto(BASE);
+    await full.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    assert.equal(await full.evaluate(() => getComputedStyle(document.body).backgroundColor), chosen.ground);
+  } finally {
+    await real.close();
+  }
+});
+
+test("cold start: `/` without a session leads to the door, and the login brings back to the Accueil", async () => {
+  const { context, page: door } = await visitor({ login: false });
+  try {
+    await door.goto(BASE);
+    await door.waitForURL((u) => u.pathname === "/login");
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await door.fill("[data-test=director-name]", "jc");
+    await door.fill("[data-test=director-password]", "un mot de passe");
+    await door.click("[data-test=director-give]");
+    await door.waitForURL((u) => u.pathname === "/");
+    await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
+  } finally {
+    await context.close();
+  }
+});
+
+test("the other pages stay drawn by the server: `/instance` carries its title in the HTML, with no curtain", async () => {
+  const html = await (await fetch(`${BASE}/instance`, { headers: { cookie } })).text();
+  assert.match(html, /<h1[^>]*page-title[^>]*>[\s\S]*Démo/, "its title is in the first bytes");
+  assert.doesNotMatch(html, /data-test="curtain"/);
+  const home = await (await fetch(`${BASE}/`, { headers: { cookie } })).text();
+  assert.match(home, /data-test="curtain"/, "while `/` is the browser's, behind the curtain");
+  assert.doesNotMatch(home, /home-health/);
+});
+
 test("the Organisation page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
