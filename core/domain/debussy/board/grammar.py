@@ -28,7 +28,7 @@ whose grammar is this module's:
                                         # `master` is the former key of `steward` here, at a state's and at the watch's (and `master_after`
                                         # of `steward_after`): read for one more version and said (`Definition.former`); both at once
                                         # are refused: keep `steward` (ADR 0074)
-    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0076), each declared by the
+    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0077), each declared by the
                                         # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
                                         # of the team; an empty list says the holders alone
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its

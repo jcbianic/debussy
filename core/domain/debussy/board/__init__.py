@@ -17,7 +17,7 @@ another brick, an extension):
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team (`post` to hold a post)
     boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
-    boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0076): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
+    boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0077): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it

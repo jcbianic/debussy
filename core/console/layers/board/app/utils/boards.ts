@@ -77,7 +77,7 @@ export function boardAgents(board: BoardView): { agent: string; functions: strin
   }
   return [...held].map(([agent, functions]) => ({ agent, functions }));
 }
-/** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0076): the posts it holds, or its department when it holds none,
+/** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0077): the posts it holds, or its department when it holds none,
  * whether a relief of it lives, whether its file lets the Director converse with it. The Board Steward's holder is the first, the head;
  * the brick's order is the console's, never sorted. */
 export type BoardRecruit = Schemas["Recruit"];
