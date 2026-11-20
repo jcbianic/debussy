@@ -40,7 +40,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
-        <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active }}</span>
+        <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>

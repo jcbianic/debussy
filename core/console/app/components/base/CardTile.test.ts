@@ -222,3 +222,24 @@ test("a tile may name its state, for a halo that holds several of a column's sta
   await set({ labelled: true });
   assert.equal(text(find("[data-test=board-card-state]")), "Cadrage");
 });
+
+test("a card whose job is in line says « En file » and the job's place, and offers to open it, not to relaunch", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "queued", orchestrator: "id-12", orchestrator_name: "card-12", waits_for: "job", waits_on: "415 « debussy test », en file n° 2" })));
+  assert.deepEqual(parts(find("[data-test=board-card-band]")).slice(0, 1), ["En file"]);
+  const message = find("[data-test=board-card-message]")!;
+  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["quiet", "Job 415 « debussy test », en file n° 2"]);
+  assert.equal(text(find(".cardtile__cell")), "Ouvrir");
+  assert.equal(find("[data-test=board-relaunch]"), null);
+});
+
+test("an idle card that owes a deposit says what its orchestrator must deposit, and still offers to relaunch", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "idle", orchestrator: "id-12", orchestrator_name: "card-12", waits_for: "orchestrator", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" })));
+  assert.equal(text(find("[data-test=board-card-message]")), "Son orchestrateur doit redéposer « Le cadrage » (antérieur aux réponses)");
+  assert.equal(text(find("[data-test=board-relaunch]")), "Relancer");
+});
+
+test("folded, a card running only a job shows its LED without a « 0 »", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", active: 0, waits_for: "job", waits_on: "415 « x », en cours depuis 3 min" }), { folded: true }));
+  assert.equal(text(find(".cardtile__live")), "");
+  assert.notEqual(find(".cardtile__led"), null);
+});
