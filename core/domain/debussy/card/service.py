@@ -16,7 +16,7 @@ its verbs:
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
-  measure(key, root, caller, report)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
+  measure(key, root, caller, report, timings)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0070)
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
@@ -150,6 +150,7 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Pruned,
+    QualityTrend,
     RecapView,
     Released,
     ReviewComment,
@@ -173,7 +174,7 @@ from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles,
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.clock import now, shifted
+from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -998,22 +999,63 @@ class Cards:
             e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
-    def measure(self, key: str, root: Path, caller: Caller = DIRECTOR, report: str | None = None) -> JournalLine:
+    def measure(
+        self,
+        key: str,
+        root: Path,
+        caller: Caller = DIRECTOR,
+        report: str | None = None,
+        timings: Mapping[str, float] | None = None,
+    ) -> JournalLine:
         """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
         the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
         says nothing of `root`. `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
-        that is no finite number ignored, a text that cannot be read noted on the line."""
+        that is no finite number ignored, a text that cannot be read noted on the line. `timings` are the seconds each step of the suite took,
+        by step, and `total`: kept as `time.<name>`, the one figure two measures of the same tree do not share."""
         self._own(key, caller)
         with self._lock:
             self._live(key)
         found = git.tree(root)
         if found is None:
             raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
-        m = ms.measure(found, report)
         with self._lock, self._store.transaction():
             c = self._live(key)
+            m = ms.measure(found, report, timings, self._ended_measures(c))
             e = self._journals.write(j.measured(c.id, self._clock(), caller, m, c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
+
+    def _ended_measures(self, card: CardEntry) -> builtins.list[ms.Measure]:
+        """The last measure of each card of the board, but this one, that ended in success (as its cycle says), the last to end first and
+        no more than the window of the hot spots: what a measure is compared with. Read in the transaction that writes it."""
+        return [j.measurement(e) for _, e in self._final_measures(card.board, card.id)]
+
+    def _final_measures(self, board: str, but: int = 0) -> builtins.list[tuple[CardEntry, Entry]]:
+        """The cards of the board (not `but`) that ended in success and have a measure, the last to end first, no more than the window of
+        the hot spots, each with the line of its last measure: its final one."""
+        if not board:
+            return []
+        outcome = self._cycle_for(board).cards.outcome
+        ended = [x for x in self._store.listed(board=board, archived=None) if x.id != but and outcome(x.state) == "success"]
+        ended.sort(key=lambda x: (x.state_at, x.id), reverse=True)
+        found = self._journals.last([d.owner(x.id) for x in ended], ["measured"])
+        return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found][: ms.WINDOW]
+
+    def trend(self, board: str) -> QualityTrend:
+        """What the board's repository did over its cards (`QualityTrend`, ADR 0070): the final measures of its cards that ended in
+        success, in the order of their end, and the median duration of `debussy test` over the measures of the last 7 days. Read from
+        the ledger alone, no run and no file; NOT_FOUND on a board that does not exist."""
+        self._cycle_for(board)
+        with self._lock:
+            ended = self._final_measures(board)
+            every = self._journals.of_each([d.owner(x.id) for x in self._store.listed(board=board, archived=None)], ["measured"])
+        now_ = self._clock()
+        times = [
+            m.report[f"{ms.TIME}total"]
+            for lines in every.values()
+            for e in lines
+            if seconds(e.at, now_) <= st.WEEK and f"{ms.TIME}total" in (m := j.measurement(e)).report
+        ]
+        return j.quality(board, ended, times)
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 

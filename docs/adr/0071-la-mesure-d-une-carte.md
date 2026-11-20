@@ -39,7 +39,9 @@ part : il faut que Debussy mesure.
    total ; la carte montre ceux qu'elle touche ou fait grossir.
 8. **La tendance du dépôt ne coûte aucun run de plus.** Le dernier `debussy test` d'une carte passe sur la PR fusionnée avec `next` :
    sa mesure finale est `next` après la fusion. La tendance se lit sur les mesures finales des cartes finies en succès, dans l'ordre
-   de leur fin ; la médiane de la durée porte sur toutes les mesures des 7 derniers jours.
+   de leur fin ; la médiane de la durée porte sur toutes les mesures des 7 derniers jours. « Finies en succès » se lit comme pour la référence (parmi
+   celles qui ont une mesure), et la tendance garde les 50 dernières. Elle se lit du ledger seul (`Cards.trend`, `GET /cards/board/{board}/quality`,
+   `debussy card trend`) : un point donne les valeurs de *dépôt* de la mesure finale, jamais le delta de la carte.
 9. **On observe sans seuil pendant 4 semaines**, à compter de la fusion de T8 (la tendance dans la console). **Aucune transition n'est
    refusée à cause d'une mesure.** Ensuite seulement, deux conditions candidates du module Cycle, les seules assez déterministes et
    difficiles à tricher : la couverture du patch ≥ 90 %, et des dettes déclarées qui ne montent pas. Elles feront l'objet d'une

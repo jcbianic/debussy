@@ -367,6 +367,16 @@ def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
     assert (stats["board"], stats["running"], stats["delivery_median_s"]) == ("auto", 1, None)
 
 
+def test_trend_tells_what_the_repository_did_over_a_boards_cards(world, cli):
+    world.define("auto", AUTO)
+    assert cli("card", "trend").exit_code == 2
+    out = cli("card", "trend", "--board", "auto").output
+    assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
+    trend = json.loads(cli("card", "trend", "--board", "auto", "--json").output)
+    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None}
+    assert cli("card", "trend", "--board", "ghost").exit_code == 1
+
+
 def test_awaiting_lists_the_cards_that_await_the_director(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Le tableau", "--board", "auto")
@@ -946,7 +956,8 @@ def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
         "ratio",
         "0.0",
     ]
-    assert block[1].endswith("card: absent  repo: absent")
+    assert block[1].split() == ["concentration", "card:", "source_grown", "0", "repo:", "source_p95", "3", "source_top5", "0.6"]
+    assert block[2].endswith("card: absent  repo: absent")
 
 
 def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_tool(world, cli):

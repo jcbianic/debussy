@@ -252,6 +252,11 @@ def measures(world):
     return [e for e in Journal(world.ledger).of("card:1") if e.kind == "measured"]
 
 
+def untimed(line):
+    """The named numbers of a measure's line but the durations, the one figure two runs do not share."""
+    return {k: v for k, v in j_measure(line).report.items() if not k.startswith("time.")}
+
+
 def committed(repo):
     """The repository of `repo` with one commit holding a 2-line source file."""
     (repo / "a.py").write_text("1\n2\n")
@@ -339,7 +344,7 @@ def test_the_report_file_is_erased_before_the_suite_and_its_text_goes_to_the_mea
     assert cli("test", env=work).exit_code == 0
     assert reporting.seen == [False, False]  # not there when the first step starts, nor when the report step does
     [line] = measures(world)
-    assert j_measure(line).report == {"complexity.python": 22, "made.up": 1}
+    assert untimed(line) == {"complexity.python": 22, "made.up": 1}
 
 
 def test_a_report_that_fails_does_not_fail_the_suite_and_the_tree_is_measured_without_it(world, cli, terminal, work, reporting):
@@ -348,7 +353,7 @@ def test_a_report_that_fails_does_not_fail_the_suite_and_the_tree_is_measured_wi
     r = cli("test", env=work)
     assert r.exit_code == 0 and "report failed (exit 1)" in r.output and "without its report" in r.output
     [line] = measures(world)
-    assert j_measure(line).report == {} and not j_measure(line).unreadable
+    assert untimed(line) == {} and not j_measure(line).unreadable
 
 
 def test_an_empty_report_is_one_that_cannot_be_read(world, cli, terminal, work, reporting):
@@ -366,3 +371,31 @@ def j_measure(line):
     from debussy.card import journal
 
     return journal.measurement(line)
+
+
+# --- the durations of the steps (ADR 0070): a light step timed here, a heavy one by its job's run, never its wait in line
+
+
+def test_each_step_is_timed_and_a_heavy_one_counts_its_run_not_its_wait(world, cli, terminal, work, repo, monkeypatch):
+    committed(repo)
+    ticks = iter([100.0, 102.5])  # the light step starts, ends
+    monkeypatch.setattr(checkout, "_timer", lambda: next(ticks))
+    get = world.queue.get
+
+    def waited(id):  # asked at 10:00:00, waited five minutes in line, ran seven seconds
+        return get(id).model_copy(
+            update={"requested_at": "2026-11-08T10:00:00Z", "started_at": "2026-11-08T10:05:00Z", "ended_at": "2026-11-08T10:05:07Z"}
+        )
+
+    monkeypatch.setattr(world.queue, "get", waited)
+    assert cli("test", env=work).exit_code == 0
+    [line] = measures(world)
+    assert j_measure(line).report == {"time.lint": 2.5, "time.pytest": 7.0, "time.total": 9.5}
+
+
+def test_a_job_that_never_ran_leaves_its_step_without_a_duration(world, cli, terminal, work, repo, monkeypatch):
+    committed(repo)
+    get = world.queue.get
+    monkeypatch.setattr(world.queue, "get", lambda id: get(id).model_copy(update={"started_at": None}))
+    assert cli("test", env=work).exit_code == 0
+    assert "time.pytest" not in j_measure(measures(world)[0]).report
