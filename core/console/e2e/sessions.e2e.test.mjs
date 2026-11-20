@@ -70,7 +70,7 @@ before(async () => {
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
-    ...cleanEnv(process.env), DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
+    ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
@@ -973,6 +973,61 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.click("[data-test=card-tab-journal]");   // back to the journal, where the next tests read the card
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
+});
+
+test("the reader's time zone is the browser's from the first render: Tokyo's hours from a Debussy in UTC, and no hydration warning", async () => {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, timezoneId: "Asia/Tokyo" });
+  const jar = [{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }];   // the Director's session, and no cookie of zone
+  const tokyo = (iso) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  const times = (html) => [...html.matchAll(/<time[^>]*datetime="([^"]+)"[^>]*>(\d\d:\d\d)/g)].map(([, at, shown]) => [at, shown]);
+  try {
+    await context.addCookies(jar);
+    const visit = await context.newPage();
+    const problems = [];
+    visit.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+    visit.on("pageerror", (e) => problems.push(e.message));
+    await visit.goto(`${BASE}/boards/self/cards/1`);
+    await visit.locator("[data-test=journal] time").first().waitFor();
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    // (a) the browser's zone is kept, once the page is hydrated
+    await visit.waitForFunction(() => document.cookie.includes("debussy-zone="));   // useCookie encodes the value: « Asia%2FTokyo »
+    assert.equal(decodeURIComponent((await context.cookies()).find((c) => c.name === "debussy-zone")?.value ?? ""), "Asia/Tokyo");
+    // after the correction, the page shows Tokyo's hours
+    const shownNow = await visit.locator("[data-test=journal] time").evaluateAll((els) => els.map((e) => [e.getAttribute("datetime"), e.textContent.slice(0, 5)]));
+    assert.ok(shownNow.length > 0);
+    for (const [at, shown] of shownNow) assert.equal(shown, tokyo(at), at);
+    // (b) the server's own HTML, asked with the cookie the browser now holds, already draws Tokyo's hours
+    const html = await (await context.request.get(`${BASE}/boards/self/cards/1`)).text();
+    const drawn = times(html);
+    assert.ok(drawn.length > 0, "the server draws the journal's times");
+    for (const [at, shown] of drawn) assert.equal(shown, tokyo(at), `server: ${at}`);
+    // (c) a reload draws the same on both sides: no hydration mismatch
+    await visit.reload();
+    await visit.locator("[data-test=journal] time").first().waitFor();
+    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    assert.deepEqual(problems.filter((m) => /hydrat|mismatch/i.test(m)), []);
+    assert.equal(await visit.locator("[data-test=journal] time").first().innerText().then((t) => t.slice(0, 5)), tokyo(await visit.locator("[data-test=journal] time").first().getAttribute("datetime")));
+  } finally {
+    await context.close();
+  }
+});
+
+// For a demo, not a check (E2E_SHOTS, E2E_SHOT_PREFIX): the screens a browser in Tokyo reads, drawn by a Debussy in UTC.
+test("demo: the card's journal and the machine, read from Tokyo", { skip: !process.env.E2E_SHOTS }, async () => {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, timezoneId: "Asia/Tokyo" });
+  try {
+    await context.addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
+    const shot = await context.newPage();
+    for (const [screen, path, ready] of [["carte", "/boards/self/cards/1", "[data-test=journal] time"], ["hote", "/observability/host", "text=relevé le"]]) {
+      await shot.goto(`${BASE}${path}`);
+      await shot.locator(ready).first().waitFor();
+      await shot.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await new Promise((r) => setTimeout(r, 1000));   // the zone is applied after hydration
+      await shot.screenshot({ path: join(process.env.E2E_SHOTS, `demo-73-${process.env.E2E_SHOT_PREFIX}-${screen}.png`) });
+    }
+  } finally {
+    await context.close();
+  }
 });
 
 test("the rail offers no move: the state is changed by the CLI, as an orchestrator does, and the journal says so", async () => {
