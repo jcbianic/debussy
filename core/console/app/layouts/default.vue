@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
+// The front's composition root: the only part of the shell that knows the bricks (it holds the floating panels they open from any page: the new-card button, the verdict panel). It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, palette, style and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below when it has one, in the section it belongs to (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
@@ -8,7 +8,8 @@
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
-const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Master closes it)
+const sections = computed<NavSection[]>(() => [   // the sidebar's groups: the home alone, with no header, then, each under one, the boards and what the instance runs on (the Master closes it)
+  { id: "home", items: [HOME_NAV] },
   { id: "boards", label: "Boards", items: [...boardsNav.value, BOARDS_NAV] },
   { id: "operation", label: "Opération", items: [...operationNav.map((b) => b.value), INSTANCE_MASTER_NAV] },
 ]);
@@ -50,6 +51,7 @@ useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ 
 
 const palette = usePalette();
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
+const decide = useCardDecidePanel();   // the verdict of a card, in a panel any page opens with `?decide=N` (the board's tiles do)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observability = useObservabilityTabs().map((t) => ({ ...t, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
@@ -101,6 +103,10 @@ await settledReads();   // what the header and the sidebar draw is read before t
     </div>
     <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
+    <ClientOnly>
+      <CardDecidePanel v-model:open="decide.open.value" :detail="decide.detail.value" :pieces="decide.pieces.value" :texts="decide.texts.value" :answers="decide.answers.value" :left="decide.remaining.value"
+                       :busy="decide.deciding.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
+    </ClientOnly>
     <AppPalette v-model:open="palette" :commands="bound" @run="run" />
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>

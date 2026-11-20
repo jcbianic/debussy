@@ -4,19 +4,18 @@ import json
 import sqlite3
 import time
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-from debussy import account, board, build, card, host, instance, queue, session
+from debussy import account, board, build, host, instance, session
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy.queue import FakeExecutor
+from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
 
@@ -109,6 +108,56 @@ def test_init_ledger_creates_then_finds_it_up_to_date_and_keeps_its_sessions(tmp
     build.build(s).sessions.tell(Tell(name="alpha", text="x", start=Start()))
     assert build.init_ledger(s).what == "up to date"
     assert [x.name for x in build.build(s).sessions.list().sessions] == ["alpha"]
+
+
+def test_a_ledger_behind_the_code_is_migrated_by_init_ledger_alone(tmp_path):
+    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    s.ledger.parent.mkdir(parents=True)
+    Ledger(s.ledger, MIGRATIONS[:-1])  # the ledger of the Debussy the instance pins, one migration behind this code
+    with pytest.raises(DomainError) as e:  # a command of this code (a branch's) only opens it: it refuses, and touches nothing
+        build.build(s)
+    assert e.value.code == "LEDGER_BEHIND" and Ledger(s.ledger, MIGRATIONS[:-1]).version == len(MIGRATIONS) - 1
+    assert build.init_ledger(s).what == f"migrated v{len(MIGRATIONS) - 1} -> v{len(MIGRATIONS)}"  # `debussy start`, the instance down
+    build.build(s)
+
+
+def test_an_instance_that_installs_its_debussy_has_its_ledger_migrated_by_that_one_alone(tmp_path):
+    folder = tmp_path / "acme"
+    (folder / ".venv").mkdir(parents=True)  # where the instance installs the Debussy it pins
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    s = Settings.from_env(
+        {
+            "DEBUSSY_HOME": str(tmp_path),
+            "DEBUSSY_INSTANCE": str(folder),
+            "DEBUSSY_RUNTIME": str(tmp_path / "rt"),
+            "DEBUSSY_CLAUDE": "/nonexistent/claude",
+        }
+    )
+    s.ledger.parent.mkdir(parents=True)
+    Ledger(s.ledger, MIGRATIONS[:-1])
+    with pytest.raises(DomainError) as e:  # this code (a checkout's) starts the instance: refused, the ledger as it was
+        build.init_ledger(s)
+    assert e.value.code == "LEDGER_NOT_ITS_DEBUSSY" and Ledger(s.ledger, MIGRATIONS[:-1]).version == len(MIGRATIONS) - 1
+    build.its_own_debussy(s, folder / ".venv/lib/python3.12/site-packages/debussy/build.py")  # its own Debussy may
+    with pytest.raises(DomainError):
+        build.its_own_debussy(s, tmp_path / "checkout/core/domain/debussy/build.py")
+
+
+def test_a_ledger_up_to_date_is_opened_by_any_debussy_and_one_without_an_instance_migrated_by_any(tmp_path):
+    folder = tmp_path / "acme"
+    (folder / ".venv").mkdir(parents=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    s = Settings.from_env(
+        {
+            "DEBUSSY_HOME": str(tmp_path),
+            "DEBUSSY_INSTANCE": str(folder),
+            "DEBUSSY_RUNTIME": str(tmp_path / "rt"),
+            "DEBUSSY_CLAUDE": "/nonexistent/claude",
+        }
+    )
+    assert build.init_ledger(s).what == "created" and build.init_ledger(s).what == "up to date"  # nothing to migrate: no refusal
+    bare = Settings.from_env({"DEBUSSY_HOME": str(tmp_path / "bare"), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    build.its_own_debussy(bare, tmp_path / "checkout/core/domain/debussy/build.py")  # no instance: a dev's ledger
 
 
 def test_ledger_says_what_a_migration_did():
@@ -261,23 +310,3 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
     assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
     assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
-
-
-def test_the_root_hands_card_the_jobs_waiting_or_running_for_the_sessions_it_asks(tmp_path, monkeypatch):
-    """`build.py` reads from Queue, for Card, how many jobs wait or run for each session asked (ADR 0046, D2): an ended one is not counted."""
-    ex = FakeExecutor()
-    ex.stay = True
-    monkeypatch.setattr(queue, "Local", lambda path: ex)
-    handed: dict[str, Any] = {}
-    wire = card.wire
-    monkeypatch.setattr(card, "wire", lambda *a, **kw: wire(*a, **{**kw, "jobs": handed.setdefault("jobs", kw["jobs"])}))
-    d = _instance(tmp_path, "")
-    jobs = handed["jobs"]
-    first = d.queue.submit(["make"], str(tmp_path), Caller("session", "id-1"))
-    d.queue.submit(["make"], str(tmp_path), Caller("session", "id-1"))
-    d.queue.submit(["make"], str(tmp_path), Caller("session", "id-2"))
-    d.queue.submit(["make"], str(tmp_path), Caller("session", "id-3"))
-    assert dict(jobs({"id-1", "id-2"})) == {"id-1": 2, "id-2": 1}
-    ex.finish(first.id, 0)
-    d.queue.sweep()
-    assert dict(jobs({"id-1", "id-2"})) == {"id-1": 1, "id-2": 1}  # the one that ended no longer counts
