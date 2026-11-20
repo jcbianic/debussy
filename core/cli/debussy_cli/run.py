@@ -8,7 +8,7 @@ debussy run list [--json]                            the jobs, in the order they
 debussy run show --id N [--json]                     a job: its state, its place in line and why it waits, its instants, its return code
 debussy run output --id N [--offset B]               what the job wrote, from byte B on
 debussy run wait --id N [--timeout S]                wait for a job to end: its return code (124: still running after S seconds)
-debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME…] [--json]
+debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--mem SIZE] [--reset NAME…] [--json]
                                                      the cap on the jobs at once, the timeout a job gets when it asks for none, the
                                                      machine's level that holds the line; with an option, the Director sets them
 debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL);
@@ -29,7 +29,7 @@ import typer.core
 from typer._click.core import Context
 
 from debussy.kernel.errors import invalid
-from debussy.queue import JobView, Queue, QueueCeilings, SetQueueCeilings, duration, inside_a_job
+from debussy.queue import JobView, Queue, QueueCeilings, SetQueueCeilings, duration, inside_a_job, size
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.common import duration as words
@@ -190,7 +190,8 @@ def job_output(id: IdOption, offset: Annotated[int, typer.Option(help="Read from
 def ceilings_text(c: QueueCeilings) -> str:
     return (
         f"cap {c.cap} ({c.cap_source}), from {c.cap_min} to {c.cap_max}; timeout {words(c.timeout_s)} ({c.timeout_source});"
-        f" hold at {c.hold_at} ({c.hold_at_source})"
+        f" hold at {c.hold_at} ({c.hold_at_source});"
+        f" memory {'no limit' if c.mem_mib == 0 else _size(c.mem_mib) + ' a job'} ({c.mem_source})"
     )
 
 
@@ -204,18 +205,29 @@ def ceilings(
     hold_at: Annotated[
         str | None, typer.Option("--hold-at", help="Set the machine's level from which the line holds: warn or bad.")
     ] = None,
+    mem: Annotated[
+        str | None,
+        typer.Option("--mem", help="Set the memory a job's whole tree may weigh: 8G, 512M, or MiB (64 MiB to 1 TiB); 0 is no limit."),
+    ] = None,
     reset: Annotated[
-        list[str] | None, typer.Option("--reset", help="Hand a ceiling back to the environment's, else the code's: cap, timeout, hold_at.")
+        list[str] | None,
+        typer.Option("--reset", help="Hand a ceiling back to the environment's, else the code's: cap, timeout, hold_at, mem."),
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """The ceilings of the line (the cap, the default timeout, the holding level); with an option, the Director sets them."""
+    """The ceilings of the line (the cap, the default timeout, the holding level, the memory limit); with an option, the Director sets them."""
     debussy = wiring.debussy()
     queue = debussy.queue
-    if cap is None and timeout is None and hold_at is None and not reset:
+    if cap is None and timeout is None and hold_at is None and mem is None and not reset:
         shown = queue.ceilings()
     else:
-        req = SetQueueCeilings(cap=cap, timeout_s=None if timeout is None else duration(timeout), hold_at=hold_at, reset=reset or [])
+        req = SetQueueCeilings(
+            cap=cap,
+            timeout_s=None if timeout is None else duration(timeout),
+            hold_at=hold_at,
+            mem_mib=None if mem is None else size(mem),
+            reset=reset or [],
+        )
         shown = queue.set_ceilings(req, caller_of(debussy))
     output(shown, as_json, ceilings_text)
 
