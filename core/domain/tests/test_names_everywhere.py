@@ -1,4 +1,4 @@
-"""A party is shown by its id and its name, whatever the view (ADR 0071): an id is what a command takes, the name is what a person reads,
+"""A party is shown by its id and its name, whatever the view (ADR 0073): an id is what a command takes, the name is what a person reads,
 and renaming changes the name alone. The board and the agent are named by the views of Board, Card and Agent."""
 
 from pydantic import BaseModel

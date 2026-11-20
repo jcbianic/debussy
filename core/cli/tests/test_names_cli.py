@@ -1,4 +1,4 @@
-"""The CLI shows an id with its name beside it wherever it shows a board or an agent (ADR 0071): the id is what the next command takes, the
+"""The CLI shows an id with its name beside it wherever it shows a board or an agent (ADR 0073): the id is what the next command takes, the
 name what a person reads. A name that is the id says nothing more, and is not repeated. Renaming changes the name alone."""
 
 import json
