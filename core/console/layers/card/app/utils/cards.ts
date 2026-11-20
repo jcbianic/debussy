@@ -4,7 +4,7 @@
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
-import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
+import { dayOf, hour, lasting, shortTime, usd } from "../../../../app/utils/format.ts";
 import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
@@ -479,10 +479,10 @@ export const cardFrictionChips = (t: CardTimelineView): CardFrictionChip[] =>
 export const cardPhaseLabel = (p: CardPhase): string => (p.state ? p.label : "Avant son premier état");
 
 /** When a phase began and ended, to the minute (« maintenant » while the card is in it; its end's hour alone, the same day). */
-export function cardPhaseWindow(p: CardPhase): string {
-  const start = shortTime(p.start);
-  const end = shortTime(p.end);
-  return `${start} → ${p.open ? "maintenant" : end.slice(0, 5) === start.slice(0, 5) ? end.slice(6) : end}`;
+export function cardPhaseWindow(p: CardPhase, zone: string): string {
+  const start = shortTime(p.start, zone);
+  if (p.open) return `${start} → maintenant`;
+  return `${start} → ${dayOf(p.end, zone) === dayOf(p.start, zone) ? hour(p.end, zone) : shortTime(p.end, zone)}`;
 }
 
 /** A phase is unfolded at first when it is the card's last (it is in it, or ended there), or when it met friction. */

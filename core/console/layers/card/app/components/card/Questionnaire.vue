@@ -11,6 +11,7 @@
 // contexts unfolded are the page's too (`v-model:contexts`, keys of deposit and question: nothing is kept past the visit); only the questions of the
 // current deposit name the key that unfolds them all.
 import type { CardAnswerDraft as Draft, CardAnswerDrafts, CardAnswers, CardShelf } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ shelf: CardShelf; busy: boolean; failure: string }>();
 const emit = defineEmits<{ answer: [a: CardAnswers] }>();
