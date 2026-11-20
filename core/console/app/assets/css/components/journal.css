@@ -1,0 +1,25 @@
+/* BaseJournal: by day, the newest first; a line per fact (its hour, its icon, who and what, the state the card was at), the Director's
+   lines tinted as a person's, a decision's note quoted. In a rail, the state goes under the line. */
+.journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
+.journal__day h3 { margin: 0; padding: 4px 0; color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
+.journal__day ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.journal-line { display: grid; grid-template-columns: 42px 22px minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; padding: 7px 0; border-bottom: 1px solid var(--sk-line); }
+.journal-line time { color: var(--sk-ink2); font: 500 12px/22px var(--sk-font-mono); }
+.journal-line__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
+.journal-line__icon > * { width: 13px; height: 13px; }
+.journal-line[data-director] .journal-line__icon { background: var(--sk-human-bg); color: var(--sk-human); }
+.journal-line[data-green] .journal-line__icon { background: color-mix(in oklab, var(--sk-ok) 22%, transparent); color: var(--sk-ok); }
+.journal-line__what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.journal-line__what p { margin: 0; line-height: 22px; overflow-wrap: anywhere; }
+.journal-line__what small { color: var(--sk-ink2); font-size: 12px; }
+.journal-line__card { color: var(--sk-ink2); font-size: 12px; text-decoration: none; }
+.journal-line__card:hover { color: var(--sk-ink); text-decoration: underline; text-underline-offset: 3px; }
+.journal-line__note { margin: 0; padding: 5px 10px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human-bg) 45%, transparent); color: var(--sk-ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+.journal-line__note::before { content: "« "; color: var(--sk-human); }
+.journal-line__note::after { content: " »"; color: var(--sk-human); }
+.journal-line__state { justify-self: end; margin-top: 2px; }
+@container (width < 420px) {
+  .journal-line { grid-template-columns: 40px 22px minmax(0, 1fr); }
+  .journal-line__state { grid-column: 3; justify-self: start; margin-top: 0; }
+}
+.journal__more { display: flex; justify-content: center; }

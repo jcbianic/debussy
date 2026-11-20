@@ -12,7 +12,7 @@ const upkept = useInstanceUpkeep();
 const avatar = useInstanceAvatar();   // the Director's image
 const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
-const journal = useCardJournal(() => ({}), { poll: true });
+const journal = useJournal(() => ({}), { poll: true });
 const { who, lines, more, older } = journal;
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
@@ -72,7 +72,7 @@ async function act(a: AttentionAct) {
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>Journal des cartes</h2></header>
-            <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
+            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :line-to="(l) => cardPath({ id: l.card, board: l.board })" :file-to="(l) => cardArtifactUrl(l.card, l.id)"
                          empty="Aucune carte n'a encore de journal." @older="older" />
           </section>
         </div>
