@@ -1,0 +1,63 @@
+"""What an assignment says at each launch: the tools its run must have, read from the agent it keeps (never from the file now), with the
+tools this instance never gives (ADR 0042, D9). Through `Assignments`, the ledger's world and a FakeAgent."""
+
+from debussy.agent import Assignments, AssignmentTell, Birth
+from debussy.session import LaunchTerms
+
+LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.")
+
+
+def write(world, toml):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text(toml)
+
+
+def assignments(world, denied=()):
+    a = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", denied=denied)
+    world.terms_of = a.terms
+    return a
+
+
+def tell(a, text="Commence."):
+    return a.tell(AssignmentTell(name="lead-7", text=text, birth=LEAD))
+
+
+def test_an_assignment_expects_the_tools_its_agent_names_and_answers_before_its_first_session(world):
+    write(world, 'allowed_tools = ["Bash(debussy *)", "Read", "Grep", "Agent"]\n')
+    a = assignments(world)
+    tell(a)
+    terms = a.terms("assignment:1", "lead")
+    assert isinstance(terms, LaunchTerms) and terms.expects == ("Bash", "Read", "Task")
+    assert world.sessions.get(world.sessions.held("assignment:1", "lead").id).runs[-1].expects == ["Bash", "Read", "Task"]
+
+
+def test_what_the_instance_denies_in_part_makes_the_assignment_expect_the_tool(world):
+    write(world, 'model = "opus"\n')
+    a = assignments(world, denied=("Bash(debussy decide *)",))
+    tell(a)
+    assert a.terms("assignment:1", "lead").expects == ("Bash",)
+
+
+def test_the_agent_the_assignment_keeps_decides_not_the_file_as_it_is_now(world):
+    write(world, 'allowed_tools = ["Read"]\n')
+    a = assignments(world)
+    tell(a)
+    write(world, 'allowed_tools = ["Read", "WebFetch"]\n')  # the file changed after the birth
+    assert a.terms("assignment:1", "lead").expects == ("Read",)
+
+
+def test_an_agent_that_names_nothing_expects_nothing(world):
+    write(world, 'model = "opus"\n')
+    a = assignments(world)
+    tell(a)
+    assert a.terms("assignment:1", "lead").expects == ()
+
+
+def test_a_run_of_an_assignment_launched_without_bash_fails_naming_it(world):
+    write(world, 'allowed_tools = ["Bash(debussy *)", "Read"]\n')
+    a = assignments(world)
+    told = tell(a)
+    world.agent.init(told.run, mode="bypassPermissions", model="opus", tools=("Read",))
+    world.sessions.sweep()
+    run = world.sessions.get(told.session).runs[-1]
+    assert run.status == "failed" and run.result == "outils manquants : Bash"
