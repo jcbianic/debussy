@@ -100,3 +100,14 @@ def test_a_boards_view_and_its_rules_carry_its_watch(world):
     assert "Veille" in o.brief
     world.define("plain", BOARD)
     assert world.boards.get("plain").board.watch is None and world.boards.rules("plain").cards.watch() is None
+
+
+def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
+    w = c.Watch(master=c.Post("task-master", (("gardien", 1),)), stalled=15)
+    since = "2026-11-19T10:00:00Z"
+    assert w.stalls_at("idle", since, "") == "2026-11-19T10:15:00Z"
+    assert w.stalls_at("failed", since, "2026-11-19T09:00:00Z") == "2026-11-19T10:15:00Z"  # a line from before the stop explains nothing
+    assert w.stalls_at("working", since, "") == "" and w.stalls_at("done", since, "") == ""  # not a stop
+    assert w.stalls_at("idle", since, "2026-11-19T10:05:00Z") == ""  # a line since the stop explains it
+    for now, at in (("2026-11-19T10:14:59Z", False), ("2026-11-19T10:15:00Z", True), ("2026-11-19T10:16:00Z", True)):
+        assert w.stalls("idle", since, "", now) is at

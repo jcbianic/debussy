@@ -2,8 +2,9 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, journal=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
+    debussy.journal.page("board:self")  # the journal at a scope (a card, a board, `*`): its lines as a person reads them, a UTC day a page
     debussy.instance.about()  # which Debussy runs, for which instance; its session, who may restart it (`debussy.instance`)
     debussy.runtime.updates()  # the Debussy that runs on this host: its versions, its restart and update cycle (`debussy.runtime`)
     debussy.extensions.report  # the extensions the instance declares, and how each loaded (`kernel.extension`)
@@ -24,6 +25,7 @@ from pathlib import Path
 from debussy import account, agent, board, card, host, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
+from debussy.journal import Journal
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.kernel.extension import Extensions
@@ -45,6 +47,7 @@ class Debussy:
     assignments: agent.Assignments
     boards: board.Boards
     cards: card.Cards
+    journal: Journal  # the journal read at any scope, by the readers of Card and of Board (ADR 0070)
     host: Host
     queue: Queue
     instance: instance.Keeper
@@ -176,6 +179,7 @@ def build(settings: Settings | None = None) -> Debussy:
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
     )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
+    journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
@@ -185,6 +189,7 @@ def build(settings: Settings | None = None) -> Debussy:
         assignments=assignments,
         boards=boards,
         cards=cards,
+        journal=journal,
         host=machine,
         queue=line,
         instance=keeper,

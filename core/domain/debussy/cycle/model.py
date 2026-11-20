@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from debussy.artifact import ArtifactType
-from debussy.kernel.clock import seconds
+from debussy.kernel.clock import seconds, shifted
 
 OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
 DIRECTOR_ONLY = "director"  # a journal kind's `by`: the Director only
@@ -55,7 +55,13 @@ class Demanded:
     demand. A card's condition only; it holds when nothing was demanded for the state. It adds to the board's other conditions."""
 
 
-type Condition = Deposited | Decided | Demanded
+@dataclass(frozen=True)
+class ChildrenEnded:
+    """`{ children = "ended" }`: every sub-card of the card, those not archived, is at an end state, whatever its outcome (ADR 0069, D7). It
+    holds for a card with no sub-card."""
+
+
+type Condition = Deposited | Decided | Demanded | ChildrenEnded
 
 
 @dataclass(frozen=True)
@@ -109,6 +115,7 @@ class Facts:
     lines: tuple[Line, ...] = ()
     interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
+    children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
 
 
 class Journaled(Protocol):
@@ -201,11 +208,18 @@ class Watch:
     stalled: int
     pool: int = WATCH_POOL
 
+    def stalls_at(self, word: str, since: str, spoke: str) -> str:
+        """The instant a card doing `word` since `since` is stalled (ADR 0046, D2): `stalled` minutes after its orchestrator stopped
+        (`STOPPED`), and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type declares;
+        empty: none) was written since. Empty when it is no candidate. No state's name enters it."""
+        if word not in STOPPED or (spoke and seconds(since, spoke) > 0):
+            return ""
+        return shifted(since, self.stalled * 60)
+
     def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
-        """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
-        `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
-        declares; empty: none) was written since. No state's name enters it."""
-        return word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
+        """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come."""
+        at = self.stalls_at(word, since, spoke)
+        return bool(at) and seconds(at, now) >= 0
 
 
 @dataclass(frozen=True)
@@ -478,6 +492,8 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
             return dx is None or green(dx, f)
         case Demanded():
             return not lacking(t, f, to)
+        case ChildrenEnded():
+            return all(outcome for _, outcome in f.children)
 
 
 def may_write(k: JournalKind, author: str) -> bool:

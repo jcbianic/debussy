@@ -1,7 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from conftest import card_branch
-from debussy.card import NewCard, Write
+from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
@@ -40,7 +40,7 @@ label = "Réponse"
 by = "director"
 """
 
-QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
 
 
 def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world):
@@ -117,17 +117,6 @@ def test_the_cards_of_every_board_are_counted_by_state(client, world):
     client.post("/cards", json={"title": "Un", "board": "self"})
     client.post("/cards", json={"title": "Deux", "board": "self"})
     assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
-
-
-def test_a_journal_is_read_at_a_scope(client, world):
-    world.add_board("self", "todo", "draft")
-    client.post("/cards", json={"title": "Le tableau", "board": "self"})
-    world.cards.set_state("1", "draft")
-    scoped = client.get("/cards/journal", params={"board": "self", "state": "draft", "card": "1", "limit": 5}).json()
-    assert [x["kind"] for x in scoped["lines"]] == ["state"]
-    assert client.get("/cards/journal", params={"limit": 0}).status_code == 422
-    assert client.get("/cards/journal", params={"card": "9"}).status_code == 404
-    assert client.get("/cards/1").status_code == 200  # /journal is no card
 
 
 def test_the_orchestrator_the_journal_and_the_relaunch_are_told_as_the_director(client, world):
@@ -573,3 +562,36 @@ def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(
     assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
     last = client.get("/cards/1").json()["journal"][-1]
     assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
+
+
+def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Regrouper", "board": "self"})
+    assert client.get("/cards/1").json()["split"] is None
+    world.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    world.cards.archive("3")
+    mother, sub = client.get("/cards/1").json(), client.get("/cards/2").json()
+    assert mother["card"]["parent"] == 0 and sub["card"]["parent"] == 1
+    for s in (mother["split"], sub["split"]):
+        assert (s["parent"], s["title"], s["done"], s["total"], s["waiting"]) == (1, "Regrouper", 0, 1, 0)
+        assert [(c["id"], c["title"], c["state"], c["column"], c["outcome"], c["word"]) for c in s["cards"]] == [
+            (2, "Lien", "todo", "todo", "", s["cards"][0]["word"])
+        ]
+
+
+def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(client, world):
+    world.add_board("self", "todo", "draft")
+    for title in ("Mère", "Seule"):
+        client.post("/cards", json={"title": title, "board": "self"})
+    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    world.cards.set_state("4", "draft")
+    on = client.get("/cards/board/self").json()
+    (split,) = on["splits"]
+    assert (split["parent"], split["title"], split["done"], split["total"], split["waiting"]) == (1, "Mère", 0, 2, 0)
+    assert [x["id"] for x in split["cards"]] == [3, 4] and split["columns"] == ["todo", "draft"]
+    todo, draft = on["columns"]
+    assert [c["card"]["id"] for c in todo["states"][0]["cards"]] == [2] and todo["states"][0]["grouped"] == 1
+    assert [(g["parent"], g["here"], [c["card"]["id"] for c in g["cards"]]) for g in todo["groups"]] == [(1, 1, [1, 3])]
+    assert [(g["here"], [c["card"]["id"] for c in g["cards"]]) for g in draft["groups"]] == [(1, [4])] and draft["states"][0]["cards"] == []
+    narrowed = client.get("/cards/board/self", params={"query": "B"}).json()
+    assert narrowed["splits"][0]["total"] == 2 and narrowed["columns"][0]["groups"] == []
