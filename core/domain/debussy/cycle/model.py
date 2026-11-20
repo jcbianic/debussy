@@ -113,7 +113,9 @@ class Facts:
     demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
     type: str = ""  # its card type; empty: the board's first
     lines: tuple[Line, ...] = ()
-    interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
+    interactive_at: int = (
+        0  # the place of the last interactive deposit or answer (0: none); a verdict is asked on pieces deposited after it
+    )
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
     children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
 

@@ -722,6 +722,13 @@ state. The cards that *await* the Director are those whose activity is *awaits* 
 *asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
+**Due decision**:
+A decision asked by the board and not taken whose pieces the Director cannot judge yet: they are absent, or were deposited before his last
+answer (*stale*: an answer makes the pieces before it obsolete). It is the orchestrator's to deposit them (again); a decision whose pieces are
+fresh is *awaited*, the Director's. There is no third case. A card that is due something stays *idle* and says so: `waits_for` is
+*orchestrator*, `waits_on` « redéposer « Le cadrage » (antérieur aux réponses) ». It is not in « À vous », and `Cycle.due` lists it. French: *décision due*.
+_Avoid_: pending, blocked
+
 **Capacity**:
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
 orchestrator has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on

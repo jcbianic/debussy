@@ -4,7 +4,7 @@ it. Through `Cards`, on an in-memory ledger; the grammar's `interactive` is read
 
 import pytest
 
-from debussy.card import Answer, NewCard, Write
+from debussy.card import Answer, Decide, NewCard, Write
 from debussy.cycle import Facts
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -204,6 +204,52 @@ def test_a_framing_deposited_after_a_prototype_is_not_awaited_once_it_is_answere
     assert awaited(card) == []
     put(card, "framing", tmp_path, "cadrage-v2.md")
     assert awaited(card) == ["framing"]
+
+
+def rest(w):
+    """The orchestrator ends its run (and the one an answer started) without depositing anything more."""
+    while (run := w.sessions.get("card-1").runs[-1]).status != "done":
+        w.agent.finish(run.id)
+        w.sessions.sweep()
+
+
+def waits(w):
+    a = w.cards.get("1").activity
+    return a.word, a.waits_for, a.waits_on
+
+
+def listed(w):
+    return [x.card.id for x in w.cards.awaiting().cards]
+
+
+def test_answered_and_the_orchestrator_stopped_without_the_framing_the_card_is_idle_and_says_what_is_due(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    rest(card)
+    assert waits(card) == ("idle", "orchestrator", "redéposer « Le cadrage » (antérieur aux réponses)")
+    assert listed(card) == []  # the Director is not the one who waits
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert listed(card) == [1]
+    assert waits(card)[:2] == ("awaits", "director")
+    assert [m.refused != "" for m in card.cards.get("1").moves if m.state == "build"] == [True]
+    card.cards.decide("1", Decide(decision="framing", option="go"), DIRECTOR)
+    assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]  # the Go opens `build`
+
+
+def test_the_same_with_a_prototype_and_its_answer(card, tmp_path):
+    put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
+    put(card, "framing", tmp_path, "cadrage.md")
+    card.cards.write("1", Write(kind="prototype-answer", text="Plutôt la variante B."), DIRECTOR)
+    rest(card)
+    assert waits(card) == ("idle", "orchestrator", "redéposer « Le cadrage » (antérieur aux réponses)")
+    assert listed(card) == []
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert listed(card) == [1]
+    assert [m.refused != "" for m in card.cards.get("1").moves if m.state == "build"] == [True]
+    card.cards.decide("1", Decide(decision="framing", option="go"), DIRECTOR)
+    assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]  # the Go opens `build`
 
 
 def test_a_plan_deposited_before_the_questionnaire_must_be_deposited_again_to_be_covered(world, tmp_path):
