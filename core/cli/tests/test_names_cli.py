@@ -1,4 +1,4 @@
-"""The CLI shows an id with its name beside it wherever it shows a board or an agent (ADR 0073): the id is what the next command takes, the
+"""The CLI shows an id with its name beside it wherever it shows a board or an agent (ADR 0076): the id is what the next command takes, the
 name what a person reads. A name that is the id says nothing more, and is not repeated. Renaming changes the name alone."""
 
 import json
@@ -8,8 +8,8 @@ from debussy.card import NewCard
 from debussy_cli.common import named
 
 BOARD = (
-    '[board]\nname = "Atelier"\nmaster = "ravel"\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\norchestrator = "lucie"\n'
-    '[watch]\nmaster = "faure"\nstalled = "30m"\n'
+    '[board]\nname = "Atelier"\nsteward = "ravel"\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\nhandler = "lucie"\n'
+    '[watch]\nsteward = "faure"\nstalled = "30m"\n'
 )
 
 
@@ -54,4 +54,4 @@ def test_a_board_shows_the_agents_of_its_posts_by_id_and_name(world, cli):
     persona(world, "faure", "Fauré")
     world.define("k7m2qx", BOARD)
     shown = cli("board", "show", "--id", "k7m2qx").output
-    assert "watch: faure « Fauré »" in shown and "orchestrator: each card is given one, its agent drawn among lucie (" in shown
+    assert "watch: faure « Fauré »" in shown and "handler: each card is given one, its agent drawn among lucie (" in shown

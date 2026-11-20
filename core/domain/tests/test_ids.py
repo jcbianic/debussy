@@ -1,4 +1,4 @@
-"""The module Ids, through its interface (ADR 0073): an id is emitted by the system, in one format, and written to the registry as it
+"""The module Ids, through its interface (ADR 0076): an id is emitted by the system, in one format, and written to the registry as it
 is born; a draw that meets an id already taken (in the registry or among those to avoid) is drawn again; a registry adopts the ids a
 caller says it holds. The kinds are made up (`thing`, `other`): the module reads neither."""
 
@@ -9,7 +9,7 @@ import pytest
 from debussy.ids import Ids, is_issued
 from debussy.schema import open_ledger
 
-# The format (ADR 0073, D4): six characters of Crockford's base32, in lower case, the first a letter.
+# The format (ADR 0076, D4): six characters of Crockford's base32, in lower case, the first a letter.
 LETTERS, SYMBOLS = "abcdefghjkmnpqrstvwxyz", "0123456789abcdefghjkmnpqrstvwxyz"
 FORMAT = re.compile(rf"[{LETTERS}][{SYMBOLS}]{{5}}")
 
@@ -36,7 +36,7 @@ def test_the_format_tells_an_id_from_a_word_a_number_or_a_longer_one():
     assert is_issued("k7m2qx") and is_issued("a00000") and is_issued("zzzzzz")
     for not_one in ("", "k7m2q", "k7m2qxx", "7k2mqx", "k7m2qi", "k7m2ql", "k7m2qo", "k7m2qu", "K7m2qx", "livraison", "123456"):
         assert not is_issued(not_one), not_one
-    assert is_issued("master")  # a word may be of the format: what a draw must avoid is the caller's to name (`avoid`)
+    assert is_issued("agents")  # a word may be of the format: what a draw must avoid is the caller's to name (`avoid`)
 
 
 def test_an_id_emitted_is_in_the_registry_from_its_birth(ledger):

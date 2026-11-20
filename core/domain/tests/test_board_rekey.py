@@ -1,4 +1,4 @@
-"""The boards' files under emitted ids (ADR 0073, PR 5b): `grammar.translated` rewrites the ids a file cites and nothing else, and `Boards.rekey`
+"""The boards' files under emitted ids (ADR 0076, PR 5b): `grammar.translated` rewrites the ids a file cites and nothing else, and `Boards.rekey`
 renames each `boards/<old>.toml`, translates what the files cite, and designates the clone a board had at its old place."""
 
 from debussy.board import grammar, poste
@@ -9,24 +9,24 @@ BOARDS = {"livraison": "b4n8vz", "poste-master-livraison": "c5q7wm"}
 FILE = """# Le board de livraison : ravel le tient.
 [board]
 name = "Livraison"
-master = { ravel = 2, satie = 1 }  # ravel d'abord
+steward = { ravel = 2, satie = 1 }  # ravel d'abord
 
 [[types]]
 id = "carte"
-orchestrator = { agents = ["ravel"], brief = "ravel et satie, sur livraison" }
+handler = { agents = ["ravel"], brief = "ravel et satie, sur livraison" }
 
 [[states]]
 id = "todo"
-master = "satie"
+steward = "satie"
 [[states]]
 id = "doing"
 
 [watch]
-master = ["ravel", "satie"]
+steward = ["ravel", "satie"]
 stalled = "30m"
 """
 
-POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"\nfor = "master:livraison"\n'
+POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"\nfor = "steward:livraison"\n'
 
 
 def test_a_file_cites_its_new_ids_and_its_comments_and_its_brief_stay():
@@ -36,8 +36,16 @@ def test_a_file_cites_its_new_ids_and_its_comments_and_its_brief_stay():
     assert 'brief = "ravel et satie, sur livraison"' in out and 'name = "Livraison"' in out
 
 
+def test_a_file_that_still_says_the_former_keys_is_translated_all_the_same():
+    former = FILE.replace("steward", "master").replace("handler", "orchestrator")  # read for a version (ADR 0073, 0074)
+    assert former != FILE
+    assert grammar.translated(former, BOARDS, AGENTS) == grammar.translated(FILE, BOARDS, AGENTS).replace("steward", "master").replace(
+        "handler", "orchestrator"
+    )
+
+
 def test_the_board_a_post_s_board_is_for_is_translated():
-    assert grammar.translated(POSTE, BOARDS, AGENTS) == POSTE.replace("master:livraison", "master:b4n8vz")
+    assert grammar.translated(POSTE, BOARDS, AGENTS) == POSTE.replace("steward:livraison", "steward:b4n8vz")
     assert (
         grammar.translated('[board]\nmodel = "poste"\nfor = "instance"\n', BOARDS, AGENTS) == '[board]\nmodel = "poste"\nfor = "instance"\n'
     )
@@ -70,7 +78,7 @@ def test_the_step_renames_the_files_translates_them_and_the_boards_come_up(world
         world.folder / "livraison.toml"
     ).exists()
     assert (world.folder / "b4n8vz.toml").read_text() == grammar.translated(FILE, BOARDS, AGENTS)
-    assert world.boards.get("b4n8vz").board.name == "Livraison" and world.boards.addressee("c5q7wm") == ("master", "b4n8vz")
+    assert world.boards.get("b4n8vz").board.name == "Livraison" and world.boards.addressee("c5q7wm") == ("steward", "b4n8vz")
 
 
 def test_the_step_twice_changes_nothing(world, tmp_path):
@@ -108,8 +116,8 @@ OLD_POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"  # ses demandes\n'
 
 def test_the_for_an_old_composed_id_said_is_written_with_the_new_ids():
     assert poste.composed_for("poste-instance", BOARDS) == "instance"
-    assert poste.composed_for("poste-master-livraison", BOARDS) == "master:b4n8vz"
-    assert poste.composed_for("poste-master-disparu", BOARDS) == "master:disparu"  # its board is gone: cited as it was
+    assert poste.composed_for("poste-master-livraison", BOARDS) == "steward:b4n8vz"
+    assert poste.composed_for("poste-master-disparu", BOARDS) == "steward:disparu"  # its board is gone: cited as it was
     assert poste.composed_for("livraison", BOARDS) is None and poste.composed_for("poste-master-", BOARDS) is None
 
 
@@ -126,11 +134,11 @@ def start_old(world, tmp_path):
 def test_the_step_gives_an_old_post_s_board_its_for_and_no_second_one_is_made(world, tmp_path):
     boards = start_old(world, tmp_path)
     world.boards.rekey(boards, AGENTS)
-    assert 'model = "poste"\nfor = "master:b4n8vz"\n' in (world.folder / "c5q7wm.toml").read_text()  # after the model line
+    assert 'model = "poste"\nfor = "steward:b4n8vz"\n' in (world.folder / "c5q7wm.toml").read_text()  # after the model line
     assert [world.boards.addressee(i) for i in ("c5q7wm", "d6r2ty", "e7s3uv")] == [
-        ("master", "b4n8vz"),
+        ("steward", "b4n8vz"),
         ("instance", ""),
-        ("master", "disparu"),
+        ("steward", "disparu"),
     ]
     before = {p.name for p in world.folder.glob("*.toml")}
     world.boards.sync()

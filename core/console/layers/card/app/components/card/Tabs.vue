@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A card's tabs, by category: its types of artifact as its board files them (a count each, a dot when a decision awaits on it or a
-// question is open, a mark when the Director asked for it: how, deposited or not), then, as Observabilité, what every card has: its talk with its orchestrator, its diff (the files its sessions changed), its journal and its timeline (the journal told
+// question is open, a mark when the Director asked for it: how, deposited or not), then, as Observabilité, what every card has: its talk with its handler, its diff (the files its sessions changed), its journal and its timeline (the journal told
 // as time). The page says which is open; a click asks for another.
 import type { CardDemand, CardGroup } from "../../utils/cards";
 
@@ -12,11 +12,11 @@ const emit = defineEmits<{ select: [id: string] }>();
 <template>
   <nav class="card-tabs" aria-label="Vues de la carte" data-test="card-tabs">
     <div class="card-tabs__group card-tabs__group--talk">
-      <p class="card-tabs__label">Orchestrateur</p>
+      <p class="card-tabs__label">Handler</p>
       <ul role="tablist">
         <li>
           <button type="button" role="tab" class="card-tab card-tab--talk" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
-            <UIcon name="i-lucide-messages-square" /><span class="card-tab__label">Échange</span><span v-if="live" class="card-tab__live" title="L'orchestrateur travaille" /><span v-if="unread && active !== CARD_TALK_TAB" class="card-tab__dot" title="Un message de l'orchestrateur n'est pas lu" data-test="card-talk-unread" />
+            <UIcon name="i-lucide-messages-square" /><span class="card-tab__label">Échange</span><span v-if="live" class="card-tab__live" title="Le handler travaille" /><span v-if="unread && active !== CARD_TALK_TAB" class="card-tab__dot" title="Un message du handler n'est pas lu" data-test="card-talk-unread" />
           </button>
         </li>
       </ul>

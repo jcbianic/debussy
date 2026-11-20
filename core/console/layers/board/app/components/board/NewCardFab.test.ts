@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import NewCardFab from "./NewCardFab.vue";
 
-const type = (id: string, label: string) => ({ id, label, artifacts: [], decisions: [], journal: [], orchestrator: null });
+const type = (id: string, label: string) => ({ id, label, artifacts: [], decisions: [], journal: [], handler: null });
 const board = (id: string, name: string, birth: string, types = [type("card", "Carte")]) => ({
   id, name, types, states: [{ id: "a", label: "Ailleurs", start: false }, { id: "b", label: birth, start: true }],
 });

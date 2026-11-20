@@ -5,7 +5,7 @@
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
         the card cut into 2 to 5 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
-        (none, or one per title; one --type is for all). Once, while the card is at its birth state; the Director's and its orchestrator's
+        (none, or one per title; one --type is for all). Once, while the card is at its birth state; the Director's and its handler's
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
     debussy card waiting --board B [--json]
@@ -17,13 +17,13 @@
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
         awaits and the lines of its journal that wait for an answer, its artifacts and decisions, its journal, and its assignments' sessions
-        (its orchestrator's among them)
+        (its handler's among them)
     debussy card timeline --id N [--json]
         its journal told as time: a phase per state it went through, its time as work (its sessions' runs), the Director's wait (a
         decision only he takes, awaited) and system (the rest), what its runs cost, and what happened in each phase
     debussy card cost --id N [--json]
-        what the card cost and how that splits, each way adding up to the total: by who worked (its orchestrator, each agent it
-        delegated to; the masters of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
+        what the card cost and how that splits, each way adding up to the total: by who worked (its handler, each agent it
+        delegated to; the stewards of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
         not say which served it), and by phase of its timeline
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
@@ -37,7 +37,7 @@
         put the card aside (the Director's alone, exit 3 from a session): Debussy starts and tells nothing for it, what is told meanwhile is
         kept and told in one message when it resumes; a run under way finishes, and a message sent straight to its session still wakes it
     debussy card resume --id N [--json]
-        back at work: its orchestrator is told what was kept, and a card that waited takes its turn by its number
+        back at work: its handler is told what was kept, and a card that waited takes its turn by its number
     debussy card recap --id N --file F | --show [--json]
         the recap of a finished (or archived) card: the file F, the words of whoever archives it, kept by Debussy with the figures it
         computes (cost, time, runs, artifacts) after them; the last one stands. --show: print the last one instead
@@ -57,35 +57,35 @@
     debussy card links --id N [--json]
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
     debussy card decide --id N --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
-        a decision its board declares taken on the card; told to its orchestrator. --ask: a demand written with it (see `card demand`),
+        a decision its board declares taken on the card; told to its handler. --ask: a demand written with it (see `card demand`),
         both or neither
     debussy card demand --id N --ask TYPE[:optional] … [--for S] [--json]
         the Director's demand for a step ahead of the card (S; default: the next one of its type's path): artifacts of its type, each
         required (the board keeps the card out of the step until it is deposited after the demand) or `:optional` (asked, never in the
-        way); the last demand of a step replaces the one before. Told to its orchestrator (exit 3 for a session)
+        way); the last demand of a step replaces the one before. Told to its handler (exit 3 for a session)
     debussy card write --id N --kind K [--to L] TEXT… | --file F [--json]
-        a line of a kind its type declares written to its journal; told to its orchestrator. A kind that answers another (card show
+        a line of a kind its type declares written to its journal; told to its handler. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--closing TEXT] [--json]
     debussy card review --id N --path P --line L [--side new|old] TEXT... [--json]
     debussy card review --id N --batch FILE [--json]
         a comment on a line of the diff of the card's branch (--side old: a removed line), or several in one go (--batch: a JSON file, a
-        list of {path, line, side, text}), all or none, as the diff shows them now; the orchestrator is told once, in one message, and
+        list of {path, line, side, text}), all or none, as the diff shows them now; the handler is told once, in one message, and
         nothing moves
     debussy card answer --id N --batch FILE [--closing TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal (an option, a note, or both: a note alone is a
         free answer), or several in one go (--batch: a JSON file, a list of {artifact, question, option, note} or {answers, closing}), all or none, a
-        journal line each; --closing: a word for the orchestrator, a line of its own, ending the one message; it moves nothing
+        journal line each; --closing: a word for the handler, a line of its own, ending the one message; it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
-        a message to its orchestrator (the first one makes it born, if it has none)
+        a message to its handler (the first one makes it born, if it has none)
     debussy card talk --id N --with A [--conversation C] [--new] [--json] TEXT…
         a message to an agent, in one of its conversations (`debussy agent talk`), the card in its context: it is told where to read it
     debussy card relaunch --id N [--json]
-        its orchestrator asked where the card is, then to go on (born if it has none)
+        its handler asked where the card is, then to go on (born if it has none)
     debussy card progress --id N TEXT… [--json]
         where the card is, in a few words on one line: a line of its journal, the last one shown with its activity
 
-A card is its number (`--id 12`); its orchestrator is an assignment it owns (`debussy assignment list --owner card:12`)."""
+A card is its number (`--id 12`); its handler is an assignment it owns (`debussy assignment list --owner card:12`)."""
 
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ from debussy_cli.common import Json, caller_of, duration, guarded, named, output
 app = typer.Typer(
     help=(
         "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact (a file or a link), take a"
-        " decision, answer a question, write to its journal, tell or relaunch its orchestrator, say where it is."
+        " decision, answer a question, write to its journal, tell or relaunch its handler, say where it is."
     ),
     no_args_is_help=True,
 )
@@ -297,7 +297,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         if d.outcome:
             lines.append(f"finished: {d.outcome}")
         if d.stray:
-            lines.append("stray: off its type's path; its board's master puts it back")
+            lines.append("stray: off its type's path; its board's steward puts it back")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
         for g in d.course:  # a line per stage (a column of the board), then its states with the visits
@@ -309,8 +309,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
         for w in d.waiting:
             who = {"director": "the Director", "session": "a session"}.get(w.by, "the Director or a session")
             lines.append(f"waits for an answer to the line {w.id} « {w.label} » from {who}: {w.text}")
-        if d.orchestrator:
-            lines.append(f"orchestrator {d.orchestrator.name} {d.orchestrator.status}")
+        if d.handler:
+            lines.append(f"handler {d.handler.name} {d.handler.status}")
         if d.type and d.type.journal:
             kinds = ", ".join(
                 k.id
@@ -442,7 +442,7 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each, then those whose orchestrator was stopped for a missing tool."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each, then those whose handler was stopped for a missing tool."""
 
     def text(waits: AwaitingCards) -> str:
         rows = [
@@ -540,7 +540,7 @@ def rename(
     title: Annotated[str, typer.Option("--title", help="The new title: one line, 120 characters at most.")] = "",
     as_json: Json = False,
 ) -> None:
-    """Change a card's title; the journal keeps the old one and says who renamed it. Its number, branch and orchestrator stay."""
+    """Change a card's title; the journal keeps the old one and says who renamed it. Its number, branch and handler stay."""
     debussy = wiring.debussy()
     output(debussy.cards.rename(_needed(id), title, caller_of(debussy)), as_json, lambda c: f"renamed {c.id} « {c.title} »")
 
@@ -591,7 +591,7 @@ def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the jo
 @app.command()
 @guarded
 def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
-    """Relieve a card's orchestrator, the Director's alone: a new one of its agent's file as it is now, told what waited; refused while it works."""
+    """Relieve a card's handler, the Director's alone: a new one of its agent's file as it is now, told what waited; refused while it works."""
     debussy = wiring.debussy()
     output(debussy.cards.relieve(_needed(id), reason, caller_of(debussy)), as_json, lambda t: f"relieved {t.name} (session {t.session})")
 
@@ -599,7 +599,7 @@ def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
 @app.command()
 @guarded
 def resume(id: Id = "", as_json: Json = False) -> None:
-    """Resume a card put aside: its orchestrator is told, in one message, what was kept for it; the Director's alone."""
+    """Resume a card put aside: its handler is told, in one message, what was kept for it; the Director's alone."""
     debussy = wiring.debussy()
     output(debussy.cards.resume(_needed(id), caller_of(debussy)), as_json, lambda c: f"resumed {c.id} « {c.title} »")
 
@@ -720,18 +720,18 @@ def decide(
     id: Id = "",
     decision: Annotated[str, typer.Option("--decision", help="The decision, which the card's board declares.")] = "",
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
-    note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (some options ask for one).")] = "",
+    note: Annotated[str, typer.Option("--note", help="A note, for the handler (some options ask for one).")] = "",
     ask: AskTypes = None,
     to: AskFor = "",
     as_json: Json = False,
 ) -> None:
     """Take a decision on a card, the Director's alone (a session asks for one), with a demand for its next step if asked; it is told
-    to its orchestrator."""
+    to its handler."""
     req = Decide.model_validate({"decision": decision, "option": option, "note": note, "ask": asked(ask, to)})
     debussy = wiring.debussy()
 
     def text(x: Decided) -> str:
-        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         return f"decided {x.taken.text}" + (" (green)" if x.taken.green else "") + (f"  {told}" if told else "")
 
     output(debussy.cards.decide(_needed(id), req, caller_of(debussy)), as_json, text)
@@ -740,14 +740,14 @@ def decide(
 @app.command()
 @guarded
 def demand(id: Id = "", ask: AskTypes = None, to: AskFor = "", as_json: Json = False) -> None:
-    """Ask for artifacts for a step ahead of a card, each required or optional; it is told to its orchestrator. The Director alone."""
+    """Ask for artifacts for a step ahead of a card, each required or optional; it is told to its handler. The Director alone."""
     req = asked(ask, to)
     if req is None:
         raise invalid("ASK", "give --ask TYPE[:optional]")
     debussy = wiring.debussy()
 
     def shown(w: Written) -> str:
-        told = f"told to the orchestrator ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
+        told = f"told to the handler ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
         return f"demanded {w.entry.id} {w.entry.text}" + (f"  {told}" if told else "")
 
     output(debussy.cards.demand(_needed(id), req, caller_of(debussy)), as_json, shown)
@@ -765,7 +765,7 @@ def write(
     file: Annotated[Path | None, typer.Option("--file", help="Read what to write from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Write a line to a card's journal, of a kind its type declares; it is told to its orchestrator. An answer names its line (--to)."""
+    """Write a line to a card's journal, of a kind its type declares; it is told to its handler. An answer names its line (--to)."""
     body = read_text(file) if file else " ".join(text or [])
     if not kind:
         raise invalid("KIND", "give --kind")
@@ -773,7 +773,7 @@ def write(
     debussy = wiring.debussy()
 
     def shown(w: Written) -> str:
-        told = f"told to the orchestrator ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
+        told = f"told to the handler ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
         return f"written {w.entry.id} {w.entry.kind}" + (f"  {told}" if told else "")
 
     output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, shown)
@@ -788,17 +788,17 @@ def answer(
     ] = 0,
     question: Annotated[str, typer.Option("--question", help="The question, by its id.")] = "",
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
-    note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (with an option, or alone: a free answer).")] = "",
+    note: Annotated[str, typer.Option("--note", help="A note, for the handler (with an option, or alone: a free answer).")] = "",
     batch: Annotated[
         Path | None,
         typer.Option(
             "--batch", help="Several answers in one go: a JSON file, a list of {artifact, question, option, note} or {answers, closing}."
         ),
     ] = None,
-    closing: Annotated[str, typer.Option("--closing", help="A closing word for the orchestrator, written after the answers.")] = "",
+    closing: Annotated[str, typer.Option("--closing", help="A closing word for the handler, written after the answers.")] = "",
     as_json: Json = False,
 ) -> None:
-    """Answer questions of a questionnaire deposited on a card (one, or a --batch); the orchestrator is told once, and nothing moves."""
+    """Answer questions of a questionnaire deposited on a card (one, or a --batch); the handler is told once, and nothing moves."""
     req: Answer | list[Answer]
     if batch is not None:
         try:
@@ -817,7 +817,7 @@ def answer(
     debussy = wiring.debussy()
 
     def text(x: Answered) -> str:
-        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         if x.count == 1:
             return f"answered {x.text}" + (f"  {told}" if told else "")
         return "\n".join([f"answered {x.count}:", *(f"  {t}" for t in x.text.split("\n")), *([told] if told else [])])
@@ -843,7 +843,7 @@ def review(
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the orchestrator is told once, and nothing moves."""
+    """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the handler is told once, and nothing moves."""
     req: ReviewComment | list[ReviewComment]
     if batch is not None:
         if text or path or line:
@@ -857,7 +857,7 @@ def review(
     debussy = wiring.debussy()
 
     def lines(x: Reviewed) -> str:
-        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         return f"reviewed {x.count}" + (f"  {told}" if told else "")
 
     output(debussy.cards.review(_needed(id), req, caller_of(debussy)), as_json, lines)
@@ -884,7 +884,7 @@ def comment(
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line of a file's text (--line), or a box of a dag (--box); one, or a --batch; the orchestrator is told once, and nothing moves."""
+    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line of a file's text (--line), or a box of a dag (--box); one, or a --batch; the handler is told once, and nothing moves."""
     req: Comment | list[Comment]
     if batch is not None:
         try:
@@ -900,7 +900,7 @@ def comment(
     debussy = wiring.debussy()
 
     def line(x: Commented) -> str:
-        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         head = f"commented {x.text}" if x.count == 1 else "\n".join([f"commented {x.count}:", *(f"  {t}" for t in x.text.split("\n"))])
         return head + (f"  {told}" if told and x.count == 1 else f"\n{told}" if told else "")
 
@@ -915,7 +915,7 @@ def tell(
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Say something to the card's orchestrator; when it has none, the message makes it born, an agent the card owns."""
+    """Say something to the card's handler; when it has none, the message makes it born, an agent the card owns."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.cards.tell(_needed(id), body, caller_of(debussy))
@@ -944,7 +944,7 @@ def talk(
 @app.command()
 @guarded
 def relaunch(id: Id = "", as_json: Json = False) -> None:
-    """Ask the card's orchestrator where the card is, then to go on; when it has none, the orchestrator its type gives is started."""
+    """Ask the card's handler where the card is, then to go on; when it has none, the handler its type gives is started."""
     debussy = wiring.debussy()
     told = debussy.cards.relaunch(_needed(id), caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))

@@ -8,8 +8,8 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, board_name: board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "",
   board_icon: "",
-  activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
+  activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" },
+  journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -36,7 +36,7 @@ test("the rail answers « where is it? » first: its head, its agents, what it h
   const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
   assert.deepEqual(["En cours", "Agents", "Artefacts", "Coût"].map(open), ["true", "true", "true", "true"]);   // open
   assert.deepEqual(["Métriques", "Qualité", "Sessions", "Réglages"].map(open), [null, null, null, null]);   // folded
-  assert.equal(findAll(".fold__title").some((t) => /Carte|Orchestrateur|Où elle peut aller/.test(t.textContent!)), false);
+  assert.equal(findAll(".fold__title").some((t) => /Carte|Handler|Où elle peut aller/.test(t.textContent!)), false);
 });
 
 test("a card off a board has no agents section; the metrics are read when their section opens", async () => {
@@ -51,7 +51,7 @@ test("a card off a board has no agents section; the metrics are read when their 
 
 test("what the sections ask is passed on: a tab to open, a conversation to begin", async () => {
   const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, session: "s2", status: "done", interventions: 1 }] } as CardDetail;
-  const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "orchestrator", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
+  const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
   (find("[data-test=rail-cost-open]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["timeline"]]);
   (find("[data-test=rail-agent-reviewer]") as HTMLButtonElement).click();
@@ -111,7 +111,7 @@ test("a stray says so, and a card on no board has no type to change", async () =
   assert.doesNotMatch(find("[data-test=card-facts]")!.textContent!, /Type/);
 });
 
-test("the Director moves no card, on a board or on none: its orchestrator does (ADR 0065)", async () => {
+test("the Director moves no card, on a board or on none: its handler does (ADR 0065)", async () => {
   const moves = [{ state: "doing", label: "En cours", refused: "" }];
   const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), moves }, busy: false, failure: "" });
   assert.equal(find("[data-test=card-move]"), null);

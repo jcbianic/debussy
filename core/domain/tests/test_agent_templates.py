@@ -27,7 +27,7 @@ def agents_of(world):
 
 def test_the_package_carries_a_template_for_each_role_the_core_declares_and_each_reads_as_an_agent(world):
     listed = world.assignments.templates.list()
-    assert len(listed) == 8 and {"hr", "instance", "instance-master"} <= {t.id for t in listed}
+    assert len(listed) == 8 and {"hr", "instance", "instance-steward"} <= {t.id for t in listed}
     assert {t.state for t in listed} == {"to_pull"}
     for t in listed:
         id = world.assignments.templates.pull(t.id, DIRECTOR).agent
@@ -128,7 +128,7 @@ def test_an_agents_version_does_not_move_when_only_the_package_changes(world, mo
     assert [(v.number, v.declared) for v in after.versions] == [(1, True)]  # the file did not change: the version is still today's
 
 
-# ---- a file says the template it comes from (ADR 0073, PR 3): the agent is found by it
+# ---- a file says the template it comes from (ADR 0076, PR 3): the agent is found by it
 
 
 def declare(world, id, text='instructions = "Tu es là."\n'):
