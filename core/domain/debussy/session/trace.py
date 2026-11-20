@@ -9,6 +9,7 @@ stream); `Sessions.trace` digests them."""
 from __future__ import annotations
 
 import difflib
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -28,6 +29,7 @@ from debussy.session.views import (
     TraceStep,
 )
 
+MCP_TOOL = re.compile(r"mcp__(.*?)__")  # a tool of an MCP server, as the runtime names it: `mcp__<server>__<tool>`
 DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
 
 
@@ -128,7 +130,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], cwd: str) -> Trac
         if t.init.mode or t.init.servers or t.init.tools:
             init = t.init
         context = filled(context, t.usage.used, t.usage.window, t.init.model)
-    calls = Counter(c.name.split("__")[1] for _, t in runs for c in t.calls if c.name.startswith("mcp__") and c.name.count("__") >= 2)
+    calls = Counter(m[1] for _, t in runs for c in t.calls if (m := MCP_TOOL.match(c.name)))
     return Trace(
         session=session,
         runs=[TracedRun(id=r.id, n=r.n, steps=_steps(t)) for r, t in runs],

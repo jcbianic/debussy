@@ -3,7 +3,8 @@
 // and the results of its runs) are made by the brick (`tree.links`): the console only shows them, and itself groups only what was said outside
 // any link (the Director, a sister, someone from elsewhere). Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { FRENCH, hour, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { FRENCH, hour, minutes, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { DIRECTOR, roleHue, roleHues } from "../../../../app/utils/role.ts";
 
 export type TreeRun = Schemas["TreeRun"];
 export type TreeNode = Schemas["TreeNode"];
@@ -11,24 +12,11 @@ export type TreeMessage = Schemas["TreeMessage"];
 export type TreeLink = Schemas["TreeLink"];
 export type Tree = Schemas["Tree"];
 
-export const DIRECTOR = "director";
-/** How many colours a palette gives to roles (`--sk-role-1` … `--sk-role-N`), besides the Director's and the neutral one. */
-export const ROLE_HUES = 7;
-
-/** The colour slot of a role, knowing none: a role is a free word, so the same word always lands in the same of the ROLE_HUES slots
- * (FNV-1a of its characters); no role is neutral (`none`). */
-export function roleHue(role: string): string {
-  if (!role) return "none";
-  let h = 0x811c9dc5;
-  for (const ch of role) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
-  return String(1 + (h % ROLE_HUES));
-}
-
 /** What a session cost alone, and what its tree cost when that is more (a session with nothing below it says one figure). */
 const nodeCost = (s: TreeNode, { t }: Tongue): string => (s.tree_cost_usd > s.cost_usd ? t("session.tree.subTree", { cost: usd(s.cost_usd), tree: usd(s.tree_cost_usd) }) : usd(s.cost_usd));
 
-/** The colour slot of a party: the Director keeps its own, a session or an outsider takes its role's. */
-const partyHue = (p: Party | undefined): string => (p?.id === DIRECTOR ? "director" : roleHue(p?.role ?? ""));
+/** The colour slot of a party: the Director keeps its own, a session or an outsider takes its role's, as the view's `hues` gave it. */
+const partyHue = (p: Party | undefined, hues: Map<string, string>): string => (p?.id === DIRECTOR ? "director" : hues.get(p?.role ?? "") ?? roleHue(p?.role ?? ""));
 
 /** Who speaks or is spoken to: the Director, a session of the tree, or someone outside the tree (their name, without a role). */
 export interface Party { id: string; name: string; role: string; title: string; inTree: boolean; cost?: string }
@@ -40,6 +28,10 @@ export function partiesOf(tree: Tree, tongue: Tongue = FRENCH): Map<string, Part
   for (const m of tree.messages) if (!out.has(m.sender)) out.set(m.sender, { id: m.sender, name: m.sender_name, role: "", title: t("session.tree.outside"), inTree: false });
   return out;
 }
+
+/** The colour of each role of a tree, in the order the roles arrive in its columns (the sessions depth first, then those from outside): the
+ * same family, read as relations, gives the same colours (`roleHues`). */
+export const treeHues = (tree: Tree): Map<string, string> => roleHues([...partiesOf(tree).values()].map((p) => p.role));
 
 export type PairKind = "link" | "director" | "side";
 /** Two parties and what they said to each other. A link of the brick: (owner, sub-session), `link` its index in `tree.links`.
@@ -73,7 +65,6 @@ export type Item =
 export const messageId = (m: TreeMessage) => `m${m.id}`;
 export const resultId = (s: TreeNode, r: TreeRun) => `${s.id}-r${r.n}`;
 const ms = (iso: string) => Date.parse(iso);
-const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : ms(b)) - ms(a)) / 60000);
 
 const byTime = (x: { at: string; kind: string }, y: { at: string; kind: string }) =>
   ms(x.at) - ms(y.at) || (x.kind === y.kind ? 0 : x.kind === "msg" ? -1 : 1);
@@ -109,7 +100,7 @@ export function pairCounts(tree: Tree, p: Pair): { down: number; up: number; res
 export const countsText = (c: { down: number; up: number; res: number }, { t }: Tongue = FRENCH) => `↓${c.down} ↑${c.up}` + (c.res ? ` · ${t("session.tree.results", { n: c.res })}` : "");
 
 /** How long a message waited: « en attente · 3 min » (without `now`, just « en attente »), « lu 14:45 par r2 (+15 min) », « lu par r2 ». */
-export function waitText(m: TreeMessage, zone: string, now?: number, { t }: Tongue = FRENCH): string {
+export function waitText(m: { at: string; delivered_at: string | null; run: number | null }, zone: string, now?: number, { t }: Tongue = FRENCH): string {
   if (m.delivered_at === null) return now === undefined ? t("session.tree.waiting") : t("session.tree.waitingFor", { n: minutes(m.at, now) });
   const waited = minutes(m.at, m.delivered_at);
   const by = m.run ? t("session.tree.readBy", { n: m.run }) : "";
@@ -117,26 +108,27 @@ export function waitText(m: TreeMessage, zone: string, now?: number, { t }: Tong
 }
 
 /** An item of the exchange as the panel says it: time, who → whom, wait, exact text. */
-export interface ItemView { id: string; kind: "msg" | "result"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string }
+/** `brief`: what a message's start put first (a delegation's brief of birth), drawn apart from what was written. */
+export interface ItemView { id: string; kind: "msg" | "result" | "journal"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string; brief?: { label: string; text: string } }
 export interface PairView { index: number; total: number; kind: PairKind; title: string; what: string; summary: string; items: ItemView[] }
 
 export function pairView(tree: Tree, pairs: Pair[], index: number, zone: string, now?: number, tongue: Tongue = FRENCH): PairView | null {
   const { t } = tongue;
   const p = pairs[index];
   if (!p) return null;
-  const who = partiesOf(tree, tongue);
+  const who = partiesOf(tree, tongue), hues = treeHues(tree);
   const name = (id: string) => who.get(id)?.name ?? id;
   const child = who.get(p.b);
   const what = p.kind === "link" ? (child?.title ? t("session.tree.linkTitled", { title: child.title }) : t("session.tree.link")) : p.kind === "director" ? t("session.tree.directorSaid") : t("session.tree.side");
   const items = pairItems(tree, p).map((i): ItemView => {
     if (i.kind === "result") {
-      return { id: i.id, kind: "result", dir: "◇", time: hour(i.at, zone), route: t("session.tree.resultOf", { name: i.session.name, n: i.run.n }), wait: "", pending: false, hue: roleHue(i.session.role), body: i.run.result };
+      return { id: i.id, kind: "result", dir: "◇", time: hour(i.at, zone), route: t("session.tree.resultOf", { name: i.session.name, n: i.run.n }), wait: "", pending: false, hue: hues.get(i.session.role) ?? roleHue(i.session.role), body: i.run.result };
     }
     const m = i.message;
     const dir = p.kind === "link" ? (m.sender === p.a ? "↓" : "↑") : "→";
     const route = `${m.sender_name}${m.sender_run ? ` · run ${m.sender_run}` : ""} → ${name(m.session)}${m.run ? ` · run ${m.run}` : ""}`;
     const waited = m.delivered_at === null ? (now === undefined ? t("session.tree.waiting") : t("session.tree.waitingSince", { n: minutes(m.at, now) })) : minutes(m.at, m.delivered_at) >= 2 ? t("session.tree.readAt", { at: hour(m.delivered_at, zone), n: minutes(m.at, m.delivered_at) }) : "";
-    return { id: i.id, kind: "msg", dir, time: hour(m.at, zone), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender)), body: m.body };
+    return { id: i.id, kind: "msg", dir, time: hour(m.at, zone), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender), hues), body: m.body };
   });
   return { index, total: pairs.length, kind: p.kind, title: `${name(p.a)} ⇄ ${name(p.b)}`, what, summary: `${what} · ${countsText(pairCounts(tree, p), tongue)}`, items };
 }
@@ -171,7 +163,7 @@ const firstLine = (s: string) => s.split("\n", 1)[0] ?? "";
 export function sequence(tree: Tree, pairs: Pair[], zone: string, now?: number, width?: number, tongue: Tongue = FRENCH): Layout {
   const { top, row, left } = GEOMETRY;
   const { t } = tongue;
-  const who = partiesOf(tree, tongue);
+  const who = partiesOf(tree, tongue), hues = treeHues(tree);
   const ids = [DIRECTOR, ...tree.sessions.map((s) => s.id), ...[...who.values()].filter((p) => p.id !== DIRECTOR && !p.inTree).map((p) => p.id)];
   const fit = width ? Math.floor((width - left - 10) / ids.length) : GEOMETRY.colWidth;
   const colWidth = Math.max(GEOMETRY.minColWidth, Math.min(GEOMETRY.colWidth, fit));
@@ -195,7 +187,7 @@ export function sequence(tree: Tree, pairs: Pair[], zone: string, now?: number, 
 
   const columns = ids.map((id): Column => {
     const p = who.get(id)!;
-    return { id, name: p.name, role: p.role, hue: partyHue(p), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), cost: p.cost ?? "", x: cx(id) };
+    return { id, name: p.name, role: p.role, hue: partyHue(p, hues), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), cost: p.cost ?? "", x: cx(id) };
   });
   const bars = tree.sessions.flatMap((s) =>
     s.runs.map((r): Bar => {
@@ -215,7 +207,7 @@ export function sequence(tree: Tree, pairs: Pair[], zone: string, now?: number, 
     const index = e.kind === "msg" ? pairOf(pairs, e.m) : e.link;
     return {
       id: e.kind === "msg" ? messageId(e.m) : resultId(e.s, e.r), pair: index, kind: e.kind, from, to, x1, x2, y: ys[i]!,
-      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", hue: partyHue(who.get(from)), time: hour(e.at, zone),
+      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", hue: partyHue(who.get(from), hues), time: hour(e.at, zone),
     };
   });
   return { width: total, height, colWidth, columns, bars, arrows };

@@ -23,6 +23,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const tabs = computed(() => boardTabs(tongue.value));
 const id = computed(() => String(route.params.id));
+const copy = useCopyId();
 const tab = computed(() => boardTab(route.query));
 // What is searched among its cards lives in the URL (`?q=`), like the view.
 const search = ref(boardSearch(route.query));
@@ -56,12 +57,12 @@ const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, p
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
 // Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
-const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? boardCardPath(id.value, Number(journalOwner(l).ref)) : "");
+const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : "");
 /** Where a number of the glance leads: a card to its page on this board; a board, the page itself. */
-const ownerTo = (owner: string) => (owner.startsWith("card:") ? boardCardPath(id.value, Number(owner.slice(5))) : "");
+const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : "");
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
-const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
+const cardTo = (card: { board: string; id: number }) => cardPath(card);
 const sessionTo = (key: string) => sessionPath({ id: key });
 // A verdict is taken in the Card layer's panel, which the layout holds and `?decide=N` opens: the page only puts it in the address, and reads its
 // cards again when it changes (a verdict moved some).
@@ -92,7 +93,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
   <AppPage v-if="data" :rail-label="$t('board.one')">
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ openCards }}</BasePill></template>
     <template #meta>
-      <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>{{ $t('board.unreadableShort') }}</span></BaseMeta>
+      <BaseMeta data-test="board-meta"><BaseCopyId :id="data.board.id" @copy="copy" /><span v-if="data.board.problem">{{ $t('board.unreadableShort') }}</span></BaseMeta>
     </template>
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
@@ -143,7 +144,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #rail>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
-                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" />
+                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" @copy="copy" />
       <BaseFold v-if="!data.board.problem" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>

@@ -18,7 +18,7 @@ const groups = computed(() => boardWaitingGroups(props.cards, tongue.value));
       <ul class="board-line__cards">
         <li v-for="w in g.cards" :key="w.card">
           <span v-if="w.rank" class="num">{{ t('board.line.rank', { rank: w.rank }) }}</span>
-          <NuxtLink :to="boardCardPath(board, w.card)" class="board-link">{{ w.title }}</NuxtLink>
+          <NuxtLink :to="cardPath({ id: w.card })" class="board-link">{{ w.title }}</NuxtLink>
           <small v-if="w.since">{{ t('board.line.since', { time: shortTime(w.since) }) }}</small>
         </li>
       </ul>

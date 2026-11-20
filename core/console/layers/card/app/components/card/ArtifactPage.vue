@@ -19,6 +19,7 @@ const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default:
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
+const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen: the page holds it, `f` toggles it
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 /** The shelf as it was at this version: what was deposited after it is not read here. */
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
@@ -51,7 +52,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "�
         :busy="answering ?? false" :failure="answerFailure ?? ''" :commenting="commenting ?? false" :comment-failure="commentFailure ?? ''" shortcut
         @answer="(a) => emit('answer', a)" @comment="(c) => emit('comment', [c])"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" :shelf="upto" :card="card" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
+      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" v-model:full="full" :shelf="upto" :card="card" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ deposit.name }} · fichier retiré par l'élagage</figcaption></figure>
       <template v-else-if="shelf.form === 'prototype' && deposit">
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">Le prototype se recharge à chaque retour sur cette page : ce qu'il montrait est perdu, une proposition en attente est gardée.</BaseNotice>
@@ -59,7 +60,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "�
         <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="artifact-prototype-failure">{{ prototypeFailure }}</BaseNotice>
         <CardPrototype :src="cardArtifactUrl(card, deposit.id)" :title="deposit.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
       </template>
-      <BaseViewer v-else-if="deposit && cardArtifactIsImage(deposit)" :count="images.length" :index="viewing" autofocus @step="viewing = viewerStepped(viewing, $event, images.length)">
+      <BaseViewer v-else-if="deposit && cardArtifactIsImage(deposit)" v-model:full="full" :count="images.length" :index="viewing" autofocus @step="viewing = viewerStepped(viewing, $event, images.length)">
         <figure v-if="images[viewing]" class="card-file">
           <div class="viewer__stage"><img :src="cardArtifactUrl(card, images[viewing]!.id)" :alt="images[viewing]!.name" :data-svg="cardArtifactIsSvg(images[viewing]!) || undefined"></div>
           <figcaption>{{ images[viewing]!.name }}</figcaption>

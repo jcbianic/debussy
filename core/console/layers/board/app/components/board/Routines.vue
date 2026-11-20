@@ -23,7 +23,7 @@ const { ago } = useFormat();
       <small v-if="boardRoutineAsks(r.routine)" class="board-routine__asks" data-test="board-routine-asks">{{ t('board.routines.asks', { asks: boardRoutineAsks(r.routine, tongue) }) }}</small>
       <small data-test="board-routine-next">{{ boardRoutineNext(r, now, tongue) }}</small>
       <small v-if="r.card" data-test="board-routine-last">
-        <i18n-t keypath="board.routines.last" tag="span"><template #card><NuxtLink :to="boardCardPath(board, r.card)" class="board-link">{{ t('board.line.rank', { rank: r.card }) }}</NuxtLink></template><template #ago>{{ ago(r.last_at, now) }}</template></i18n-t>
+        <i18n-t keypath="board.routines.last" tag="span"><template #card><NuxtLink :to="cardPath({ id: r.card })" class="board-link">{{ t('board.line.rank', { rank: r.card }) }}</NuxtLink></template><template #ago>{{ ago(r.last_at, now) }}</template></i18n-t>
       </small>
       <small v-else data-test="board-routine-never">{{ t('board.routines.never') }}</small>
       <span class="board-routine__actions">

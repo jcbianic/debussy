@@ -22,12 +22,6 @@ def name(prefix: str, id: str, n: int = 1) -> str:
     return f"{prefix}-{id}" if n == 1 else f"{prefix}-{id}.{n}"
 
 
-def is_of(thread: str, prefix: str, id: str) -> bool:
-    """Whether an assignment named `thread` is a conversation `prefix` holds for `id`."""
-    first = name(prefix, id)
-    return thread == first or (thread.startswith(f"{first}.") and thread[len(first) + 1 :].isdigit())
-
-
 def live[T: Thread](threads: Sequence[T]) -> T | None:
     """The conversation a message reaches by default: the first not archived (they come newest first)."""
     return next((a for a in threads if not a.archived), None)

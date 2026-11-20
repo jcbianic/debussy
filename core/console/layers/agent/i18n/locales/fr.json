@@ -247,7 +247,8 @@
       "none": "aucun",
       "requests": "Requêtes · {post}, {scope}",
       "noPost": "Aucun poste : il ne reçoit que des délégations.",
-      "heldPost": "{scope} · poids {weight} · {share} %"
+      "heldPost": "{scope} · poids {weight} · {share} %",
+      "id": "Identifiant"
     },
     "roster": {
       "effort": "effort {effort}"
