@@ -7,7 +7,7 @@ const props = { busy: false, failure: "" };
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 const tick = () => new Promise((r) => setTimeout(r));
 
-test("relieving the orchestrator is asked in two steps, with its reason, and cancelling forgets it", async () => {
+test("relieving the handler is asked in two steps, with its reason, and cancelling forgets it", async () => {
   const { find, set, emitted } = await mount(Relieve, props);
   assert.equal(button(find, "card-relieve-confirm"), null);
   button(find, "card-relieve")!.click();
@@ -33,6 +33,6 @@ test("relieving the orchestrator is asked in two steps, with its reason, and can
 });
 
 test("a refusal is shown with its why", async () => {
-  const { find } = await mount(Relieve, { ...props, failure: "son orchestrateur travaille" });
+  const { find } = await mount(Relieve, { ...props, failure: "son handler travaille" });
   assert.match(find("[data-test=card-relieve-failure]")!.textContent!, /travaille/);
 });

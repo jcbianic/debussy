@@ -7,7 +7,7 @@ import Run from "./Run.vue";
 
 const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [], preamble: "", text: "Vas-y." };
 const run = (more: Partial<ChatRun> = {}): ChatRun => ({
-  n: 2, id: "r2", status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], turns: 14,
+  n: 2, id: "r2", status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], debussy: "0.2.0-nightly.3@acf5069", turns: 14,
   asked: [asked], steps: [{ say: "je lis", tool: null }], result: "C'est **fait**.", ...more,
 });
 const now = Date.parse("2026-11-08T15:00:00Z");
@@ -17,7 +17,7 @@ test("a run says its number, how long, its turns and its cost, and marks what it
   assert.match(find(".chat__label")?.textContent ?? "", /run 2.*2 min.*14 tours.*\$0\.64/);
   assert.equal(find("[data-run]")?.getAttribute("data-run"), "2");
   assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
-  assert.match(find(".chat__seen")?.textContent ?? "", /director · 08\/11 14:29 · lu par ce run/);
+  assert.match(find(".chat__seen")?.textContent ?? "", /director · 08\/11 15:29 · lu par ce run/);
 });
 
 test("a run says what each model cost of it, a model it did not name marked as estimated", async () => {
@@ -57,7 +57,7 @@ const ravel = { id: "lead", name: "Ravel", has_face: true };
 test("the agent is its persona: its face, its name and function, the time its run ended and its work, above its bubble", async () => {
   const { find } = await mount(Run, { session: "s", run: run(), persona: ravel, now });
   assert.equal(find(".chat__agent img.persona__face")?.getAttribute("src"), "/api/agents/lead/face");
-  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel.*14:31.*Travail/);
+  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel.*15:31.*Travail/);
   assert.equal(find(".persona__body [data-side=in] .md strong")?.textContent, "fait");
 });
 
@@ -125,4 +125,11 @@ test("the copy button of a message with a preamble copies what was written, not 
   const told = { ...asked, body: "Tu relis.\n\n---\n\nVas-y.", preamble: "Tu relis.", text: "Vas-y." };
   const { find } = await mount(Run, { session: "s", run: run({ asked: [told] }), now });
   assert.deepEqual(await stubClipboard(() => (find(".chat__said [data-test=bubble-copy]") as HTMLElement).click()), ["Vas-y."]);
+});
+
+test("a run says which Debussy launched it, « inconnu » for a run of before it was kept", async () => {
+  const known = await mount(Run, { session: "s", run: run(), now });
+  assert.equal(known.find("[data-test=run-debussy]")?.textContent, "0.2.0-nightly.3@acf5069");
+  const old = await mount(Run, { session: "s", run: run({ debussy: "" }), now });
+  assert.equal(old.find("[data-test=run-debussy]")?.textContent, "inconnu");
 });

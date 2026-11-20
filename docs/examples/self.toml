@@ -1,14 +1,14 @@
 # Un board « à la self » (ADR 0021) : une idée cadrée, décidée par le Directeur, construite, montrée, validée, puis livrée par une PR
-# que le Directeur fusionne à la main. Le board déclare ; la carte garde ; l'orchestrateur de chaque carte la fait avancer.
+# que le Directeur fusionne à la main. Le board déclare ; la carte garde ; le handler de chaque carte la fait avancer.
 # Une instance le reprend dans son dépôt sous `boards/self.toml` ; `debussy board check --file docs/examples/self.toml` le vérifie.
 [board]
 name = "Auto-amélioration"
 description = "Une idée devient une PR fusionnée : cadrage, verdict du Directeur, construction, démo, validation, livraison."
 icon = "sparkles"
 color = "violet"
-master = { agents = "board-master", brief = """
-Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board self`) : celles qui attendent une décision du
-Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
+steward = { agents = "board-steward", brief = """
+Tu es le steward de ce board. Tu regardes ses cartes (`debussy card list --board self`) : celles qui attendent une décision du
+Directeur, celles dont le handler ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
 """ }
 
 [[states]]
@@ -42,14 +42,14 @@ label = "Livrée"
 from = ["landing"]
 end = "success"
 fold = true
-master = { agents = "archivist", brief = """
+steward = { agents = "archivist", brief = """
 Tu es l'archiviste de ce board. On te dit une carte restée sept jours à un état de fin. Pour chacune : relis-la
 (`debussy card show --id N`), écris son post-mortem en une page au plus (ce qui était demandé, ce qui a été fait, ce qui a surpris,
 ce qu'il faut retenir), dépose-le (`debussy card artifact --id N --type postmortem --file <chemin>`), puis archive la carte
 (`debussy card archive --id N --reason "post-mortem fait"`). Dépose le post-mortem avant d'archiver : une carte archivée n'en reçoit plus.
 N'archive qu'une carte d'un état de fin ; si tu doutes, écris une question au Directeur.
 """ }      # l'archiviste (ci-dessous) est prévenu d'une carte livrée depuis sept jours : post-mortem, puis archivage
-master_after = "7d"
+steward_after = "7d"
 
 [[states]]
 id = "closed"
@@ -57,25 +57,25 @@ label = "Fermée"
 from = ["framing", "build", "validation", "landing"]
 end = "success"
 fold = true
-master = { agents = "archivist", brief = """
+steward = { agents = "archivist", brief = """
 Tu es l'archiviste de ce board. On te dit une carte restée sept jours à un état de fin. Pour chacune : relis-la
 (`debussy card show --id N`), écris son post-mortem en une page au plus (ce qui était demandé, ce qui a été fait, ce qui a surpris,
 ce qu'il faut retenir), dépose-le (`debussy card artifact --id N --type postmortem --file <chemin>`), puis archive la carte
 (`debussy card archive --id N --reason "post-mortem fait"`). Dépose le post-mortem avant d'archiver : une carte archivée n'en reçoit plus.
 N'archive qu'une carte d'un état de fin ; si tu doutes, écris une question au Directeur.
 """ }
-master_after = "7d"
+steward_after = "7d"
 
 # Une carte qui attend le Directeur depuis plus d'une heure est en retard (ADR 0023).
 [activity]
 late = 60
 
-# Une carte dont l'orchestrateur s'est arrêté sans dire pourquoi, depuis plus d'une demi-heure, est signalée à un task master
-# (ADR 0046) : chacun garde cinq cartes au plus. Il demande à l'orchestrateur de dire pourquoi ; il ne déplace rien.
+# Une carte dont le handler s'est arrêté sans dire pourquoi, depuis plus d'une demi-heure, est signalée à un task steward
+# (ADR 0046) : chacun garde cinq cartes au plus. Il demande au handler de dire pourquoi ; il ne déplace rien.
 [watch]
-master = { agents = "watcher", brief = """
-Tu es un task master de ce board. On te dit une carte arrêtée depuis un moment sans un mot de son orchestrateur. Relis-la
-(`debussy card show --id N`), puis demande à son orchestrateur de dire pourquoi (`debussy card relaunch --id N`) : sa réponse, une
+steward = { agents = "watcher", brief = """
+Tu es un task steward de ce board. On te dit une carte arrêtée depuis un moment sans un mot de son handler. Relis-la
+(`debussy card show --id N`), puis demande à son handler de dire pourquoi (`debussy card relaunch --id N`) : sa réponse, une
 ligne `progress` ou une question au Directeur, lève le signalement. Tu ne déplaces aucune carte et tu ne tranches rien à la place du Directeur.
 """ }
 stalled = "30m"
@@ -98,8 +98,8 @@ states = ["landing", "delivered", "closed"]
 
 [[types]]
 id = "work"
-orchestrator = { agents = "card-orchestrator", brief = """
-Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
+handler = { agents = "card-handler", brief = """
+Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
 1. Cadrage. Écris le cadrage dans un fichier : le problème, le changement proposé, ce qui montrera qu'il est fait. Dépose-le
    (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ». Si un choix lui revient (une option de
@@ -178,7 +178,7 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-# Une question de l'orchestrateur au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
+# Une question du handler au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"

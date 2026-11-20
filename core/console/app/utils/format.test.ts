@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, dayTime, duration, lasting, shortId, shortPath, shortTime, tokens, usd, type Tongue } from "./format.ts";
+import { ago, dayLabel, dayOf, dayTime, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, usd, zoneOr, type Tongue } from "./format.ts";
 import { i18n } from "../../test/i18n.ts";
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- the harness says any key of the catalogue, in English
@@ -13,10 +13,11 @@ test("shortId keeps the first eight characters", () => {
   assert.equal(shortId("ab"), "ab");
 });
 
-test("shortTime reads the ledger's UTC stamp", () => {
-  assert.equal(shortTime("2026-11-08T15:00:04Z"), "08/11 15:00");
-  assert.equal(shortTime(null), "—");
-  assert.equal(shortTime("n'importe quoi"), "—");
+test("shortTime reads the ledger's stamp in the zone it is given", () => {
+  assert.equal(shortTime("2026-11-08T15:00:04Z", "UTC"), "08/11 15:00");
+  assert.equal(shortTime("2026-11-08T15:00:04Z", "Asia/Tokyo"), "09/11 00:00");
+  assert.equal(shortTime(null, "UTC"), "—");
+  assert.equal(shortTime("n'importe quoi", "UTC"), "—");
 });
 
 test("duration says how long between two stamps, or until now when it has not ended", () => {
@@ -55,10 +56,19 @@ test("a time spent is said short", () => {
   assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map((s) => lasting(s)), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
 });
 
-test("a date is read in the language, to the minute, in UTC", () => {
-  assert.equal(dayTime("2026-11-09T14:05:00Z"), "9 nov., 14:05");
-  assert.equal(dayTime("2026-11-09T14:05:00Z", english), "Nov 9, 14:05");
-  assert.equal(dayTime("2026-11-09T00:05:00Z", english), "Nov 9, 00:05");
+test("a date is read in the language, to the minute, in the zone it is given", () => {
+  assert.equal(dayTime("2026-11-09T14:05:00Z", "UTC"), "9 nov., 14:05");
+  assert.equal(dayTime("2026-11-09T14:05:00Z", "UTC", english), "Nov 9, 14:05");
+  assert.equal(dayTime("2026-11-09T00:05:00Z", "UTC", english), "Nov 9, 00:05");
+  assert.equal(dayTime("2026-11-09T13:05:00Z", "Europe/Paris", english), "Nov 9, 14:05");
+});
+
+test("a day is said in English too: today, yesterday, then the weekday and the date", () => {
+  const now = Date.parse("2026-11-08T09:00:00Z");
+  assert.equal(dayLabel("2026-11-08", now, "UTC", english), "Today");
+  assert.equal(dayLabel("2026-11-07", now, "UTC", english), "Yesterday");
+  assert.equal(dayLabel("2026-11-05", now, "UTC", english), "Thursday, November 5");
+  assert.equal(dayLabel("not a date", now, "UTC", english), "not a date");
 });
 
 test("in English, a time is said in English", () => {
@@ -76,3 +86,54 @@ test("without a language, the functions speak French: the bricks not migrated ye
   assert.equal(lasting(136_800), "1 j 14 h");
   assert.equal(ago("2026-11-08T11:55:00Z", Date.parse("2026-11-08T12:00:00Z")), "il y a 5 min");
 });
+
+const PARIS = "Europe/Paris";
+
+test("an hour is read in the zone it is given: winter and summer time", () => {
+  assert.equal(hour("2026-01-15T13:05:00Z", PARIS), "14:05");
+  assert.equal(hour("2026-07-15T13:05:00Z", PARIS), "15:05");
+  assert.equal(hour("2026-07-15T13:05:00Z", "UTC"), "13:05");
+  assert.equal(hour("2026-11-08T00:05:00Z", PARIS), "01:05");   // never « 24:05 »
+  assert.equal(hour("", PARIS), "—");
+  assert.equal(hour("n'importe quoi", PARIS), "—");
+});
+
+test("shortTime and dayTime follow the zone", () => {
+  assert.equal(shortTime("2026-11-08T15:00:04Z", PARIS), "08/11 16:00");
+  assert.equal(shortTime("2026-11-08T23:30:00Z", PARIS), "09/11 00:30");
+  assert.equal(dayTime("2026-11-09T13:05:00Z", "UTC"), "9 nov., 13:05");
+  assert.equal(dayTime("2026-11-09T13:05:00Z", PARIS), "9 nov., 14:05");
+  assert.equal(dayTime("2026-07-01T09:05:00Z", PARIS), "1 juil., 11:05");
+  assert.equal(dayTime("n'importe quoi", PARIS), "—");
+});
+
+test("a day is the civil day in the zone: a line of 23:30Z is already the next day in Paris", () => {
+  assert.equal(dayOf("2026-11-07T23:30:00Z", PARIS), "2026-11-08");
+  assert.equal(dayOf("2026-11-07T23:30:00Z", "UTC"), "2026-11-07");
+  assert.equal(dayOf(Date.parse("2026-11-07T23:30:00Z"), PARIS), "2026-11-08");
+  assert.equal(dayOf("n'importe quoi", PARIS), "");
+  const now = Date.parse("2026-11-08T09:00:00Z");   // the 8th in Paris, as in UTC
+  assert.equal(dayLabel("2026-11-08", now, PARIS), "Aujourd'hui");
+  assert.equal(dayLabel("2026-11-07", now, PARIS), "Hier");
+  assert.equal(dayLabel("2026-11-07", Date.parse("2026-11-07T23:30:00Z"), PARIS), "Hier");   // 00:30 on the 8th in Paris
+  assert.equal(dayLabel("2026-11-07", Date.parse("2026-11-07T23:30:00Z"), "UTC"), "Aujourd'hui");
+  assert.equal(dayLabel("2026-11-05", now, PARIS), "jeudi 5 novembre");
+  assert.equal(dayLabel("pas une date", now, PARIS), "pas une date");
+});
+
+test("yesterday is the eve of the day's key, not now minus 24 hours: the night summer time begins", () => {
+  const now = Date.parse("2026-03-29T22:30:00Z");   // 00:30 on 30 March in Paris, 23 h after midnight of the 29th
+  assert.equal(dayOf(now, PARIS), "2026-03-30");
+  assert.equal(dayLabel("2026-03-29", now, PARIS), "Hier");
+  assert.equal(dayLabel("2026-03-28", now, PARIS), "samedi 28 mars");
+});
+
+test("a zone is a valid IANA name or the fallback", () => {
+  assert.equal(zoneOr("Asia/Tokyo", "UTC"), "Asia/Tokyo");
+  assert.equal(zoneOr("n'importe quoi", "UTC"), "UTC");
+  assert.equal(zoneOr(undefined, "UTC"), "UTC");
+  assert.equal(zoneOr(null, PARIS), PARIS);
+  assert.equal(zoneOr("", "UTC"), "UTC");
+});
+
+test("the runtime's zone is the one `pnpm test` fixes", () => assert.equal(localZone(), PARIS));

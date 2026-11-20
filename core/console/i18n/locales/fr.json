@@ -5,6 +5,8 @@
       "required": "{n} obligatoire | {n} obligatoires"
     },
     "time": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
       "now": "à l'instant",
       "agoMinutes": "il y a {n} min",
       "agoHours": "il y a {n} h",

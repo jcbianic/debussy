@@ -2,6 +2,7 @@
 // What a card holds: its pull requests with their state, and each type of artifact deposited with its last version and when; a click
 // opens the type's tab. Presenter: the groups and the links' states are read by the page.
 import type { CardGroup, CardLinkState } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ groups: readonly CardGroup[]; links: Readonly<Record<number, CardLinkState>> }>();
 const emit = defineEmits<{ open: [tab: string] }>();

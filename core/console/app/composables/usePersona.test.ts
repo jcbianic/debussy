@@ -6,7 +6,7 @@ import { usePersona } from "./usePersona.ts";
 
 startEach(import.meta.url);
 
-const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const ravel = { id: "lead", name: "Ravel", has_face: true, function: "handler" };
 const route = (owner: string) => `GET /api/assignments/${encodeURIComponent(owner)}/persona`;
 
 test("the persona of an owner is read once, and never read again", async () => {

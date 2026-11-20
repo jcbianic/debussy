@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { journalDayLabel, journalDuration, journalEpisodeWaits, journalIntensity, journalToday, journalUtcDay, journalWaits, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineHour, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
+import { journalDuration, journalEpisodeWaits, journalIntensity, journalToday, journalUtcDay, journalWaits, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
 import type { JournalDigest, JournalLine } from "./journal.ts";
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
@@ -23,7 +23,7 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("paused", "le temps de réfléchir"), "a mis la carte en pause : le temps de réfléchir");
   assert.equal(says("paused", ""), "a mis la carte en pause");
   assert.equal(says("resumed", ""), "a repris la carte");
-  assert.equal(says("relieved", "une version plus claire"), "a relevé l'orchestrateur : une version plus claire");
+  assert.equal(says("relieved", "une version plus claire"), "a relevé le handler : une version plus claire");
   assert.equal(says("recap", "Ce qui a été fait."), "a écrit le récap : Ce qui a été fait.");
   assert.equal(says("pruned", "2 fichiers retirés"), "a élagué les anciennes versions : 2 fichiers retirés");
   assert.equal(says("measured", "mesure 3f2a1c : source +1 −0, test +0 −0 (commité)"), "a mesuré l'arbre : mesure 3f2a1c : source +1 −0, test +0 −0 (commité)");
@@ -38,6 +38,8 @@ test("a card's line says what happened to the card", () => {
 
 test("a kind a card type declares gives its label, then its text", () => {
   assert.equal(journalLineText({ owner: "card:1", kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");
+  assert.equal(journalLineText({ owner: "card:1", kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");   // the core's own line: no « a … »
+  assert.equal(journalLineIcon({ kind: "watch" }), "i-lucide-bell-ring");
   assert.equal(journalLineText({ owner: "card:1", kind: "phase", text: "On code." }), "phase : On code.");
   assert.equal(journalLineText({ kind: "phase", text: "On code." }), "phase : On code.");   // no owner given (a timeline row): a card's
 });
@@ -47,9 +49,9 @@ test("a board's line says what happened to the board, an empty definition includ
   assert.equal(says("created", "Flux"), "a enregistré le board « Flux »");
   assert.equal(says("defined", "+review -qa"), "a adopté une définition : états +review -qa");
   assert.equal(says("defined", ""), "a adopté une définition, sans changer ses états");
-  assert.equal(says("told", "Où en est-on ?"), "a dit au master : Où en est-on ?");
+  assert.equal(says("told", "Où en est-on ?"), "a dit au steward : Où en est-on ?");
   assert.equal(says("note", "Deux cartes attendent."), "a noté : Deux cartes attendent.");
-  assert.equal(says("handover", "master-flux : Deux cartes attendent."), "a passé la main à sa relève : master-flux : Deux cartes attendent.");
+  assert.equal(says("handover", "steward-flux : Deux cartes attendent."), "a passé la main à sa relève : steward-flux : Deux cartes attendent.");
 });
 
 test("a line's icon is its role's, the generic dot never; a row without a role takes its kind's", () => {
@@ -71,12 +73,16 @@ test("a line's owner is read from its place: its kind and its reference", () => 
 
 test("a journal is read by day, the newest day first, each day made of episodes, the newest first", () => {
   const now = Date.parse("2026-11-09T10:17:00Z");
-  const days = journalDays([line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-08T10:40:00Z"), line(3, "2026-11-09T09:05:00Z"), line(4, "2026-11-09T09:06:00Z")], now);
+  const days = journalDays([line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-08T10:40:00Z"), line(3, "2026-11-09T09:05:00Z"), line(4, "2026-11-09T09:06:00Z")], now, "UTC");
   assert.deepEqual(days.map((d) => [d.label, d.episodes.map((e) => e.lines.map((l) => l.id))]), [["Aujourd'hui", [[3, 4]]], ["Hier", [[2]]], ["samedi 7 novembre", [[1]]]]);
-  assert.deepEqual(journalDays([], now), []);
-  assert.equal(journalDayLabel("pas une date", now), "pas une date");
-  assert.equal(journalLineHour("2026-11-07T14:02:00Z"), "14:02");
-  assert.equal(journalLineHour(""), "—");
+  assert.deepEqual(journalDays([], now, "UTC"), []);
+});
+
+test("a journal is cut at the reader's midnights: a line of 23:30Z falls on the next day in Paris", () => {
+  const now = Date.parse("2026-11-08T09:00:00Z");
+  const lines = [line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-07T23:30:00Z")];
+  assert.deepEqual(journalDays(lines, now, "Europe/Paris").map((d) => [d.day, d.label, d.episodes.length]), [["2026-11-08", "Aujourd'hui", 1], ["2026-11-07", "Hier", 1]]);
+  assert.deepEqual(journalDays(lines, now, "UTC").map((d) => [d.day, d.label, d.episodes.length]), [["2026-11-07", "Hier", 2]]);
 });
 
 const ids = (episodes: { lines: JournalLine[] }[]) => episodes.map((e) => e.lines.map((l) => l.id));
@@ -84,27 +90,27 @@ const ids = (episodes: { lines: JournalLine[] }[]) => episodes.map((e) => e.line
 test("an episode is the lines of one owner and one side written 25 minutes apart at most, the same day", () => {
   const a = (id: number, at: string, more: Partial<JournalLine> = {}) => line(id, at, { actor: "id-1", actor_name: "card-1", ...more });
   // exactly 25 minutes joins; 26 starts another
-  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:51:00Z")])), [[3], [1, 2]]);
-  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:50:00Z")])), [[1, 2, 3]]);   // each follows the last line
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:51:00Z")], "UTC")), [[3], [1, 2]]);
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:50:00Z")], "UTC")), [[1, 2, 3]]);   // each follows the last line
   // the Director's side and the others' are two episodes; the agent's lines go on across the Director's
-  const mixed = journalEpisodes([a(1, "2026-11-09T10:00:00Z"), line(2, "2026-11-09T10:01:00Z"), a(3, "2026-11-09T10:02:00Z")]);
+  const mixed = journalEpisodes([a(1, "2026-11-09T10:00:00Z"), line(2, "2026-11-09T10:01:00Z"), a(3, "2026-11-09T10:02:00Z")], "UTC");
   assert.deepEqual(ids(mixed), [[1, 3], [2]]);   // by their last line, the newest first
   assert.deepEqual(mixed.map((e) => e.side), ["others", "director"]);
   // another owner is another episode; the day cuts one that goes across midnight
-  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:01:00Z", { owner: "card:2" })])), [[2], [1]]);
-  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-08T23:50:00Z"), a(2, "2026-11-09T00:10:00Z")])), [[2], [1]]);
-  assert.deepEqual(journalEpisodes([]), []);
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:01:00Z", { owner: "card:2" })], "UTC")), [[2], [1]]);
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-08T23:50:00Z"), a(2, "2026-11-09T00:10:00Z")], "UTC")), [[2], [1]]);
+  assert.deepEqual(journalEpisodes([], "UTC"), []);
 });
 
 test("a line of a board is an episode of its own", () => {
   const b = (id: number, at: string) => line(id, at, { owner: "board:b", kind: "told", role: "says" });
-  assert.deepEqual(ids(journalEpisodes([b(1, "2026-11-09T10:00:00Z"), b(2, "2026-11-09T10:01:00Z")])), [[2], [1]]);
+  assert.deepEqual(ids(journalEpisodes([b(1, "2026-11-09T10:00:00Z"), b(2, "2026-11-09T10:01:00Z")], "UTC")), [[2], [1]]);
 });
 
 const trace = (id: number, more: Partial<JournalLine>) => line(id, `2026-11-09T10:0${id}:00Z`, { weight: "trace", ...more });
 const deposit = (id: number, name: string, image = false) => trace(id, { kind: "artifact", role: "attaches", text: name, file: { name, label: "Capture", image } });
 const progress = (id: number) => trace(id, { kind: "progress", role: "reports", text: "Plan validé." });
-const episode = (lines: JournalLine[]) => journalEpisodes(lines)[0]!;
+const episode = (lines: JournalLine[]) => journalEpisodes(lines, "UTC")[0]!;
 
 test("a fold says its traces: the deposits and the « où en est la carte », the files put together by name with their versions", () => {
   const fold = journalFold(episode([deposit(1, "a.png", true), deposit(2, "b.md"), deposit(3, "a.png", true), progress(4), line(5, "2026-11-09T10:05:00Z", { kind: "decision", role: "judges" })]));
@@ -252,9 +258,9 @@ test("the waits of the digest are kept by owner, and an episode holds those that
   assert.equal(waits.get("card:7"), undefined);
   const opens = line(5, "2026-11-09T09:00:00Z", { owner: "card:42", kind: "artifact", role: "attaches", weight: "trace" });
   const other = line(6, "2026-11-09T09:20:00Z", { owner: "card:42" });
-  const [e] = journalEpisodes([opens, other]);
+  const [e] = journalEpisodes([opens, other], "UTC");
   assert.deepEqual(journalEpisodeWaits(e!, waits.get("card:42")).map((w) => w.start), ["2026-11-09T09:00:00Z"]);
-  const [late] = journalEpisodes([line(9, "2026-11-09T10:00:00Z", { owner: "card:42" })]);
+  const [late] = journalEpisodes([line(9, "2026-11-09T10:00:00Z", { owner: "card:42" })], "UTC");
   assert.deepEqual(journalEpisodeWaits(late!, waits.get("card:42")), []);
   assert.deepEqual(journalEpisodeWaits(late!, undefined), []);
 });

@@ -5,6 +5,8 @@
       "required": "{n} required | {n} required"
     },
     "time": {
+      "today": "Today",
+      "yesterday": "Yesterday",
       "now": "just now",
       "agoMinutes": "{n} min ago",
       "agoHours": "{n} h ago",
