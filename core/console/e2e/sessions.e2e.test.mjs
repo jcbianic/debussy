@@ -2582,6 +2582,56 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, closed 
   await page.locator("[data-test=card-image-open]").first().waitFor();
 });
 
+test("the version shown takes the window's height: its body alone scrolls from 700 px tall and 901 wide; under it the page does, and the Échange stays as it was", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une note longue à valider", board: "livraison" }) })).json();
+  const note = join(tmp, "longue.md");
+  writeFileSync(note, "# Une note longue\n\n" + Array.from({ length: 120 }, (_, i) => `Le paragraphe ${i + 1} de la note, assez long pour que le texte dépasse la hauteur de la fenêtre.`).join("\n\n"));
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", note).status, 0);
+  const before = errors.length;
+  const open = async (width, height, vue) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=${vue}`);
+    await hydrated();
+    await page.locator("[data-test=card-decisions]").waitFor();
+  };
+  // The scrolling elements of the card's panel: those taller than their box and set to scroll, vertically (the rail beside it is another column).
+  const scrollers = () => page.evaluate(() => [...document.querySelectorAll(".card-panel *")].filter((el) => {
+    const o = getComputedStyle(el).overflowY;
+    return (o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight + 1;
+  }).map((el) => el.dataset.test ?? el.className));
+  await open(1280, 900, "demo");
+  const tall = await page.evaluate(() => ({ page: document.scrollingElement.scrollHeight - innerHeight, gap: document.querySelector(".card-foot").getBoundingClientRect().top - document.querySelector(".card-version-stage").getBoundingClientRect().bottom }));
+  assert.ok(tall.page <= 0, `1280x900: the page does not scroll (${tall.page}px over)`);
+  assert.ok(tall.gap >= 0 && tall.gap <= 16, `1280x900: the stage ends ${tall.gap}px above the foot`);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".card-doc")).maxHeight), "none", "no frame of 480 px in the stage");
+  const body = await page.evaluate(() => { const f = document.querySelector(".card-version__files"); return f.scrollHeight > f.clientHeight + 1; });
+  assert.ok(body, "the long note scrolls in the body");
+  assert.deepEqual(await scrollers(), ["card-version__files"], "the body of the stage is the only scroller");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "version-1280x900.png") });   // for a demo, not a check
+  await open(1280, 650, "demo");
+  const short = await page.evaluate(() => ({
+    scrolls: document.scrollingElement.scrollHeight > innerHeight + 1,
+    own: getComputedStyle(document.querySelector(".card-version__files")).overflowY, doc: getComputedStyle(document.querySelector(".card-doc")).overflowY,
+    foot: document.querySelector(".card-foot").getBoundingClientRect().bottom - innerHeight,
+  }));
+  assert.ok(short.scrolls, "1280x650: the page scrolls");
+  assert.equal(short.doc, "visible", "1280x650: the text has no scroll of its own");
+  assert.ok(Math.abs(short.foot) <= 14, `1280x650: the foot sticks to the bottom (${short.foot}px)`);
+  await open(390, 844, "demo");
+  assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight > innerHeight + 1), "390x844: the page scrolls");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".card-doc")).overflowY), "visible");
+  // The Échange: its thread alone scrolls from 700 px tall, on 1440x900 and on the limit, 1280x700; nothing moves the page.
+  for (const [width, height] of [[1440, 900], [1280, 700]]) {
+    await open(width, height, "echange");
+    assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), `${width}x${height}: the Échange does not scroll the page`);
+    assert.equal(await page.evaluate(() => document.querySelector(".card-split").dataset.talk), "true");
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 // A page a session wrote: it tries what a hostile one would, and writes what happened in its body.
 const SNOOP = `<!doctype html><meta charset="utf-8"><body><p id="out">…</p><script>
   const out = [];

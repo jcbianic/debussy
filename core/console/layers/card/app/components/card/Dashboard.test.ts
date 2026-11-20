@@ -160,6 +160,20 @@ test("with no tree read yet, the tree view says so; another tab keeps its column
   assert.equal(other.find(".card-split")!.getAttribute("data-talk"), null);
 });
 
+test("the panel fills the window's height (data-fill) on the talk and on a type the stage shows; nowhere else", async () => {
+  const fill = async (more: object) => (await mount(Dashboard, props(more))).find(".card-split")!.getAttribute("data-fill");
+  assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
+  const proto = { ...DEMO, form: "prototype" as const };
+  assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
+  assert.equal(await fill({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
+  for (const form of ["link", "questionnaire", "captures"] as const) {
+    assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), null, form);
+  }
+  for (const tab of ["journal", "diff", "timeline"]) assert.equal(await fill({ tab }), null, tab);
+  const empty = await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, versions: [], count: 0 }] }] }) });
+  assert.equal(empty, null, "nothing deposited, nothing to stretch");
+});
+
 test("a prototype's tab draws its frame, what it proposes before anything is written, and why the core refused what was sent", async () => {
   const page = { ...DEMO.versions[0]!.deposits[0]!, name: "variantes.html" };
   const proto: typeof DEMO = { ...DEMO, form: "prototype", count: 1, versions: [{ ...DEMO.versions[0]!, deposits: [page] }] };

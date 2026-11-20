@@ -28,6 +28,9 @@ const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const briefLine = computed(() => props.detail.card.brief.split("\n").find((l) => l.trim())?.trim() ?? "");
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
+// The panel fills the window (card.css) on the talk and on a type the stage shows: a file, a capture-less form with something deposited.
+const FILLED_FORMS = new Set(["file", "prototype"]);
+const fills = computed(() => props.tab === CARD_TALK_TAB || (!!shelf.value && FILLED_FORMS.has(shelf.value.form) && shelf.value.versions.length > 0));
 const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
 const pieces = computed(() => cardVerdictPieces(props.detail.awaited, props.detail.groups));
@@ -53,7 +56,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
     <CardPieces v-if="pieces.length && !expected.length" :pieces="pieces" :active="tab" @select="(t) => emit('tab', t)" />
-    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined">
+    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
       <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :unread="unread" :live="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" data-test="card-panel">
         <template v-if="shelf">
