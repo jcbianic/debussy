@@ -13,7 +13,7 @@ const steps = computed(() => instanceTransitionSteps(props.transition, props.pha
 <template>
   <section class="instance-transition" :data-phase="transition.phase" :data-tone="outcome?.tone" data-test="transition" aria-live="polite">
     <header class="instance-transition__head">
-      <UIcon :name="transition.phase !== 'back' ? 'i-lucide-loader' : phase?.state === 'failed' ? 'i-lucide-circle-alert' : 'i-lucide-circle-check'" class="icon-m" :data-spin="transition.phase !== 'back' || undefined" />
+      <UIcon :name="transition.phase !== 'back' ? 'i-lucide-loader' : phase?.state === 'failed' ? 'i-lucide-circle-alert' : 'i-lucide-circle-check'" class="icon-m" />
       <b>{{ instanceTransitionTitle(transition, phase) }}</b>
       <button v-if="transition.phase === 'back'" type="button" class="instance-transition__close" aria-label="Fermer" data-test="transition-close" @click="$emit('dismiss')">
         <UIcon name="i-lucide-x" class="icon-s" />

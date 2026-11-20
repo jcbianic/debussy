@@ -46,7 +46,7 @@ class NewCard(BaseModel):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
 
-    title: str = Field(min_length=1)
+    title: str = ""  # empty: the card is titled with the first line of its brief, provisionally (a title or a brief is required)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
@@ -252,13 +252,14 @@ class Commented(View):
 
 
 class ReviewComment(BaseModel):
-    """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
-    `old`: what was removed), and the comment."""
+    """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
+    what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
 
     path: str = Field(min_length=1)
     line: int = Field(ge=1)
     side: Literal["new", "old"] = "new"
     text: str = Field(min_length=1)
+    end_line: int | None = Field(default=None, ge=1)
 
 
 class Reviewed(View):
@@ -536,6 +537,7 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
     board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
@@ -574,10 +576,12 @@ class DiffRow(View):
 
 
 class DiffComment(View):
-    """A comment of a review on a line of a file's diff, as the card shows it: where, what, when and by whom. `anchor` is the line's
-    text when it was made; `outdated`: that line is no longer in the diff read now (the branch moved), so it is shown at the file's end."""
+    """A comment of a review on a line, or a range of lines, of a file's diff, as the card shows it: where (`end_line` is `line` for one
+    line), what, when and by whom. `anchor` is the text of its lines when it was made; `outdated`: they are no longer, whole and as they
+    were, in the diff read now (the branch moved), so it is shown at the file's end."""
 
     line: int
+    end_line: int
     side: Literal["new", "old"]
     text: str
     at: str
@@ -633,6 +637,7 @@ class PlacedCard(View):
     opening the card)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
