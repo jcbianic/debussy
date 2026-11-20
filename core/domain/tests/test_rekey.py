@@ -305,7 +305,7 @@ WITHOUT_ID = {
     "host_samples": "at",
     "ids": "id kind at",
     "instance_mode": "checkout",
-    "jobs": "state requested_at started_at ended_at stopped_by",  # stopped_by: "" or "memory"
+    "jobs": "state requested_at started_at ended_at stopped_by told_at",  # stopped_by: "" or "memory"
     "journal": "owner_kind at actor_kind kind state",
     "journal_purged": "owner_kind owner_ref",  # empty outside a purge
     "messages": "at state delivered_at sender_kind",
