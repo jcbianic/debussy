@@ -3,6 +3,7 @@
 // speaks to the gateway only through here.
 export function useSession(key: Ref<string>) {
   const api = useSessionsApi();
+  const tongue = useTongue();
   const detail = usePolledRead(() => `session-${key.value}`, () => api.detail(key.value), { watch: [key] });
   const { data, refresh, error } = detail;
 
@@ -26,7 +27,7 @@ export function useSession(key: Ref<string>) {
   const { persona } = usePersona(() => data.value?.session.owner ?? "");
   // And who wrote to it: the Director, and the agent behind each session that did.
   const who = useChatWho(() => data.value?.messages);
-  const chat = computed(() => (data.value ? buildChat(data.value, trace.value, persona.value, who.value) : null));
+  const chat = computed(() => (data.value ? buildChat(data.value, trace.value, persona.value, who.value, tongue.value) : null));
 
   // One act, one state: each has its own busy and failure, shown by the presenter of that act.
   const send = () => sending.run(async () => {

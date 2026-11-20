@@ -3,7 +3,8 @@
 // Tested by `pnpm test`. The utilities shared by every brick are in app/utils/ (format, gateway, tone).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
-import { tk } from "../../../../app/utils/i18n.ts";
+import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
 export type RunStatus = Schemas["RunStatus"];
@@ -30,8 +31,11 @@ export type Ceilings = Schemas["Ceilings"];
 export type SetCeilings = Schemas["SetCeilings"];
 export type Period = Ceilings["period"];
 /** The sliding windows of a budget as a person reads them: display only, the domain holds the rule (`session.model.PERIODS`, the ids `Period`). */
-export const PERIODS: readonly { id: Period; label: string }[] = [{ id: "day", label: "24 h" }, { id: "week", label: "7 j" }, { id: "month", label: "30 j" }];
-export const periodLabel = (period: Period) => PERIODS.find((p) => p.id === period)?.label ?? period;
+export const PERIODS: readonly { id: Period; label: MessageKey }[] = [{ id: "day", label: tk("session.period.day") }, { id: "week", label: tk("session.period.week") }, { id: "month", label: tk("session.period.month") }];
+export const periodLabel = (period: Period, { label }: Tongue = FRENCH) => { const key = PERIODS.find((p) => p.id === period)?.label; return key ? label(key) : period; };
+/** Where the cap on the runs at once comes from, as a person reads it: a table of keys, said by `label()`. */
+export const CAP_SOURCES = { ledger: tk("session.source.ledger"), env: tk("session.source.env"), default: tk("session.source.default") } as const;
+
 /** The state of every session, whatever the page: how many (not archived) in each status, what the runs cost. */
 export type Summary = Schemas["Summary"];
 export type Listing = Schemas["Listing"];
@@ -40,6 +44,12 @@ export type Told = Schemas["Told"];
 export interface NewSession { name: string; text: string; cwd: string; model: string; effort: Schemas["Effort"]; role: string; thread: string }
 /** What the gateway receives to create it (POST /sessions): the name, the first message, the start options. */
 export type NewSessionRequest = Schemas["Tell"];
+
+/** The word each status shows (the ledger's own words, in both languages today): a table of keys, said by `label()`. */
+export const STATUS_LABELS: Record<SessionStatus, MessageKey> = {
+  running: tk("session.status.running"), starting: tk("session.status.starting"), held: tk("session.status.held"), failed: tk("session.status.failed"),
+  lost: tk("session.status.lost"), stopped: tk("session.status.stopped"), done: tk("session.status.done"),
+};
 
 /** A session that runs or waits to run: the « En cours » filter. */
 export const ONGOING: readonly SessionStatus[] = ["held", "starting", "running"];
@@ -123,9 +133,9 @@ export const sessionTab = (query: RouteQuery): SessionTab => (first(query.view) 
 export const sessionTabQuery = (tab: SessionTab): Record<string, string> => (tab === "tree" ? { view: "tree" } : {});
 
 /** The tabs of a session's page; the tree's counts its sessions once there are sub-sessions. */
-export const sessionTabs = (sessions: number): { id: SessionTab; label: string; hint: string }[] => [
-  { id: "chat", label: "Conversation", hint: "ce que la session a dit et fait, run par run" },
-  { id: "tree", label: sessions > 1 ? `Arbre · ${sessions}` : "Arbre", hint: "la session, ses sous-sessions et ce qu'elles se sont dit" },
+export const sessionTabs = (sessions: number, { t }: Tongue = FRENCH): { id: SessionTab; label: string; hint: string }[] => [
+  { id: "chat", label: t("session.tabs.chat"), hint: t("session.tabs.chatHint") },
+  { id: "tree", label: sessions > 1 ? t("session.tabs.treeCount", { n: sessions }) : t("session.tabs.tree"), hint: t("session.tabs.treeHint") },
 ];
 
 /** A session page's commands (ADR 0031): a tab each (c, the conversation; a, the tree) and, in the tree, the next and the previous link

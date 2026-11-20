@@ -10,6 +10,113 @@
       "pageNext": "Page suivante",
       "pagePrevious": "Page précédente",
       "ceilings": "Plafonds de sessions"
+    },
+    "status": {
+      "running": "running",
+      "starting": "starting",
+      "held": "held",
+      "failed": "failed",
+      "lost": "lost",
+      "stopped": "stopped",
+      "done": "done"
+    },
+    "source": {
+      "ledger": "réglé ici",
+      "env": "valeur de l'environnement",
+      "default": "valeur par défaut"
+    },
+    "ceilings": {
+      "less": "Une session de moins à la fois",
+      "more": "Une session de plus à la fois",
+      "perTime": "sessions à la fois · {source}",
+      "reset": "Remettre la valeur de l'environnement",
+      "budget": "Budget",
+      "period": "Période du budget",
+      "set": "Fixer",
+      "noBudget": "Sans budget"
+    },
+    "period": {
+      "day": "24 h",
+      "week": "7 j",
+      "month": "30 j"
+    },
+    "new": {
+      "title": "Nouvelle session",
+      "start": "Démarrer",
+      "text": "Premier message",
+      "model": "Modèle",
+      "effort": "Effort",
+      "effortHelp": "le temps de réflexion que Claude s'accorde",
+      "more": "Plus d'options",
+      "name": "Nom",
+      "nameHelp": "facultatif : généré s'il est vide. minuscules, chiffres, . _ -",
+      "namePlaceholder": "généré",
+      "cwd": "Dossier de travail",
+      "cwdPlaceholder": "/chemin/du/projet",
+      "role": "Rôle",
+      "roleHelp": "facultatif : ce que la session fait",
+      "rolePlaceholder": "aucun",
+      "thread": "Fil",
+      "threadHelp": "la ligne de travail à laquelle la session appartient",
+      "threadPlaceholder": "facultatif"
+    },
+    "model": {
+      "default": "Défaut",
+      "fable": "Fable",
+      "opus": "Opus",
+      "sonnet": "Sonnet",
+      "haiku": "Haiku",
+      "fableHint": "le plus capable",
+      "opusHint": "raisonnement long",
+      "sonnetHint": "le bon équilibre",
+      "haikuHint": "rapide et économe"
+    },
+    "effort": {
+      "default": "Défaut",
+      "low": "Bas",
+      "medium": "Moyen",
+      "high": "Haut",
+      "xhigh": "Très haut",
+      "max": "Max"
+    },
+    "tree": {
+      "empty": "Cette session n'a lancé aucune sous-session : l'arbre s'étoffera dès qu'elle en lancera une.",
+      "subTree": "{cost} · sous-arbre {tree}",
+      "director": "Directeur",
+      "console": "console",
+      "outside": "hors de l'arbre",
+      "results": "{n} résultat | {n} résultats",
+      "waiting": "en attente",
+      "waitingFor": "en attente · {n} min",
+      "waitingSince": "en attente depuis {n} min",
+      "read": "lu{by}",
+      "readLate": "lu {at}{by} (+{n} min)",
+      "readBy": " par r{n}",
+      "readAt": "lu à {at} · attendu {n} min",
+      "link": "lien propriétaire → sous-session",
+      "linkTitled": "lien propriétaire → sous-session · « {title} »",
+      "directorSaid": "messages du Directeur",
+      "side": "échange hors lien",
+      "resultOf": "résultat de {name} · run {n}",
+      "resultLine": "résultat r{n} : {text}"
+    },
+    "work": {
+      "live": "Travaille…",
+      "done": "Travail",
+      "notes": "{n} remarque | {n} remarques",
+      "tools": "{n} outil | {n} outils",
+      "failures": "{n} échec | {n} échecs"
+    },
+    "tabs": {
+      "chat": "Conversation",
+      "chatHint": "ce que la session a dit et fait, run par run",
+      "tree": "Arbre",
+      "treeCount": "Arbre · {n}",
+      "treeHint": "la session, ses sous-sessions et ce qu'elles se sont dit"
+    },
+    "outcome": {
+      "stopped": "arrêté",
+      "stoppedFor": "arrêté : {reason}"
     }
   }
 }

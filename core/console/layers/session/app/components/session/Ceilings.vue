@@ -13,28 +13,29 @@ const period = ref<Period>(props.ceilings.period);
 watch([() => props.ceilings.budget_usd, () => props.ceilings.period], ([usd, p]) => { amount.value = usd ?? ""; period.value = p; });
 const usd = computed(() => (String(amount.value).trim() === "" ? NaN : Number(amount.value)));
 const valid = computed(() => usd.value >= props.ceilings.budget_min);
-const SOURCES = { ledger: "réglé ici", env: "valeur de l'environnement", default: "valeur par défaut" } as const;
-const source = computed(() => SOURCES[props.ceilings.cap_source]);
+const label = useLabel();
+const tongue = useTongue();
+const source = computed(() => label(CAP_SOURCES[props.ceilings.cap_source]));
 </script>
 
 <template>
   <div class="sess-ceilings" data-test="ceilings">
     <div class="sess-ceilings__cap">
-      <UButton icon="i-lucide-minus" color="neutral" variant="outline" size="xs" aria-label="Une session de moins à la fois" :disabled="busy || ceilings.cap <= ceilings.cap_min" data-test="ceilings-less" @click="$emit('set', ceilings.cap - 1)" />
+      <UButton icon="i-lucide-minus" color="neutral" variant="outline" size="xs" :aria-label="$t('session.ceilings.less')" :disabled="busy || ceilings.cap <= ceilings.cap_min" data-test="ceilings-less" @click="$emit('set', ceilings.cap - 1)" />
       <span class="num sess-ceilings__value" data-test="ceilings-cap">{{ ceilings.cap }}</span>
-      <UButton icon="i-lucide-plus" color="neutral" variant="outline" size="xs" aria-label="Une session de plus à la fois" :disabled="busy || ceilings.cap >= ceilings.cap_max" data-test="ceilings-more" @click="$emit('set', ceilings.cap + 1)" />
+      <UButton icon="i-lucide-plus" color="neutral" variant="outline" size="xs" :aria-label="$t('session.ceilings.more')" :disabled="busy || ceilings.cap >= ceilings.cap_max" data-test="ceilings-more" @click="$emit('set', ceilings.cap + 1)" />
     </div>
-    <p class="sess-ceilings__source" data-test="ceilings-source">sessions à la fois · {{ source }}</p>
-    <UButton v-if="ceilings.cap_source === 'ledger'" color="neutral" variant="link" size="xs" :disabled="busy" data-test="ceilings-reset" @click="$emit('reset')">Remettre la valeur de l'environnement</UButton>
+    <p class="sess-ceilings__source" data-test="ceilings-source">{{ $t('session.ceilings.perTime', { source }) }}</p>
+    <UButton v-if="ceilings.cap_source === 'ledger'" color="neutral" variant="link" size="xs" :disabled="busy" data-test="ceilings-reset" @click="$emit('reset')">{{ $t('session.ceilings.reset') }}</UButton>
     <form class="sess-ceilings__budget" data-test="ceilings-budget-form" @submit.prevent="valid && $emit('budget', usd, period)">
-      <label for="ceilings-budget">Budget</label>
+      <label for="ceilings-budget">{{ $t('session.ceilings.budget') }}</label>
       <input id="ceilings-budget" v-model="amount" class="select" type="number" step="any" :min="ceilings.budget_min" placeholder="$" data-test="ceilings-budget">
-      <select v-model="period" class="select" aria-label="Période du budget" data-test="ceilings-period">
-        <option v-for="p in PERIODS" :key="p.id" :value="p.id">{{ p.label }}</option>
+      <select v-model="period" class="select" :aria-label="$t('session.ceilings.period')" data-test="ceilings-period">
+        <option v-for="p in PERIODS" :key="p.id" :value="p.id">{{ tongue.label(p.label) }}</option>
       </select>
-      <UButton type="submit" color="neutral" variant="outline" size="xs" :disabled="busy || !valid" data-test="ceilings-budget-set">Fixer</UButton>
+      <UButton type="submit" color="neutral" variant="outline" size="xs" :disabled="busy || !valid" data-test="ceilings-budget-set">{{ $t('session.ceilings.set') }}</UButton>
     </form>
-    <UButton v-if="ceilings.budget_usd !== null" color="neutral" variant="link" size="xs" :disabled="busy" data-test="ceilings-no-budget" @click="$emit('no-budget')">Sans budget</UButton>
+    <UButton v-if="ceilings.budget_usd !== null" color="neutral" variant="link" size="xs" :disabled="busy" data-test="ceilings-no-budget" @click="$emit('no-budget')">{{ $t('session.ceilings.noBudget') }}</UButton>
     <BaseNotice v-if="error" tone="bad" data-test="ceilings-error">{{ error }}</BaseNotice>
   </div>
 </template>
