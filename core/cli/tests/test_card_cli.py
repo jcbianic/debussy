@@ -865,7 +865,7 @@ form = "captures"
 id = "pr"
 form = "link"
 """
-BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
+BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
 PLAN = (
     "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
     + BOX.format("q1", "Quelle cible ?")
