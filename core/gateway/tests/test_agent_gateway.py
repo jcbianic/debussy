@@ -35,17 +35,12 @@ def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_no
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('model = "haiku"\n')
     (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")
-    (world.folder.parent / "agents" / "satie.toml").write_text('department = "Tech"\nreports_to = "lead"\n')
+    (world.folder.parent / "agents" / "satie.toml").write_text('department = "Tech"\n')
     c = gateway(replace(world.debussy, assignments=assignments))
     lead, satie, scribe = c.get("/agents").json()["agents"]
     assert (lead["id"], lead["declared_by"], lead["model"], lead["error"]) == ("lead", ["instance"], "haiku", "")
     assert scribe["id"] == "scribe" and "clé inconnue" in scribe["error"]
-    assert (satie["department"], satie["reports_to"], satie["reports_to_name"], lead["reports"]) == (
-        "Tech",
-        "lead",
-        "lead",
-        [{"id": "satie", "name": "satie"}],
-    )
+    assert satie["department"] == "Tech" and "reports_to" not in satie and "reports" not in lead
 
 
 def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_served(world, client):

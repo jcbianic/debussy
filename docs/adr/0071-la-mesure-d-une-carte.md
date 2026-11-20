@@ -1,4 +1,4 @@
-# ADR 0070 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
+# ADR 0071 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
 **Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).

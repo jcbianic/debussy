@@ -4,8 +4,7 @@ instance's master (`agent`). A message goes to the one named (woken even archive
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from itertools import count
+from collections.abc import Sequence
 from typing import Protocol
 
 from debussy.kernel.errors import not_found
@@ -46,7 +45,6 @@ def pick[T: Thread](threads: Sequence[T], named: str, new: bool, whom: str) -> T
     return live(threads)
 
 
-def free(prefix: str, id: str, threads: Sequence[Thread], taken: Callable[[str], bool]) -> str:
-    """The name of a new conversation: the first none of `threads` holds live (an archived one's name is born again) and that is not
-    `taken`, live under another owner."""
-    return next(n for n in (name(prefix, id, i) for i in count(1)) if all(a.name != n or a.archived for a in threads) and not taken(n))
+def free(prefix: str, id: str, threads: Sequence[Thread]) -> str:
+    """The name of a new conversation: the first `prefix` holds none live under (an archived one's name is born again)."""
+    return next(n for n in (name(prefix, id, i) for i in range(1, len(threads) + 3)) if all(a.name != n or a.archived for a in threads))

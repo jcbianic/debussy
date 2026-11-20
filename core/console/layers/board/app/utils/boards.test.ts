@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardConversationTitle, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
+import type { BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -178,54 +178,16 @@ test("the cards that await the Director are read from the board's cards", () => 
   assert.deepEqual(boardAwaiting(null), []);
 });
 
-const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte ${card}`, reason, rank: 0, since, late: false }) as BoardWaiting;
-const read = (cards: BoardWaiting[], paused = false) => ({ board: "flux", cards, paused });
-
-test("what waits is folded in the order the Director reads it: what waits for him first, then what the machine holds, the brick's order kept in each; a group with none is left out", () => {
-  const fold = boardWaitingFold(read([wc(9, "awaits"), wc(8, "asks"), wc(7, "asks"), wc(1, "gate"), wc(2, "capacity"), wc(3, "start"), wc(4, "capacity"), wc(5, "paused")]), false);
-  assert.deepEqual(fold.yours.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [["asks", "Répondre", [8, 7]], ["awaits", "Trancher", [9]]]);
-  assert.deepEqual(fold.held.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [
+test("what waits is grouped by reason, in the order the Director reads them, the brick's order kept in each; a reason with none is left out", () => {
+  const w = (card: number, reason: string) => ({ card, title: `Carte ${card}`, reason, rank: 0, since: "" }) as BoardWaiting;
+  const groups = boardWaitingGroups([w(1, "gate"), w(2, "capacity"), w(3, "start"), w(4, "capacity"), w(5, "paused")]);
+  assert.deepEqual(groups.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [
     ["capacity", "Board plein", [2, 4]],
     ["start", "Démarrage à venir", [3]],
     ["paused", "En pause", [5]],
     ["gate", "Retenue par une gate", [1]],
   ]);
-  assert.deepEqual(fold.yours.map((g) => g.icon), ["i-lucide-message-circle-reply", "i-lucide-gavel"]);
-  assert.deepEqual([fold.read, fold.paused, fold.count, fold.heldCount], ["ok", false, 3, 5]);   // the count is what waits for him, never what the machine holds
-  assert.deepEqual(boardWaitingFold(read([]), false).yours, []);
-  assert.deepEqual(boardWaitingFold(read([wc(1, "gate")]), false).yours, []);
-});
-
-test("a fold says whether it is still read, failed to be, or read, and whether the board is paused (the brick says it)", () => {
-  const empty = { yours: [], held: [], count: 0, heldCount: 0, paused: false };
-  assert.deepEqual(boardWaitingFold(null, false), { read: "loading", ...empty });
-  assert.deepEqual(boardWaitingFold(undefined, true), { read: "failed", ...empty });
-  const stale = boardWaitingFold(read([wc(3, "asks")]), true);   // a read that failed after one succeeded keeps the last list, and never says nothing waits
-  assert.deepEqual([stale.read, stale.count], ["failed", 1]);
-  assert.equal(boardWaitingFold(read([wc(1, "capacity")], true), false).paused, true);
-});
-
-test("what waits for the Director is counted in the words of the sidebar's badge, and the badge uses the same", () => {
-  assert.equal(boardAwaitingLabel(1), "1 carte vous attend");
-  assert.equal(boardAwaitingLabel(3), "3 cartes vous attendent");
-  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 3 } }, awaiting: { flux: 3 } })[0]!.badgeLabel, boardAwaitingLabel(3));
-});
-
-test("since when a card waits is a duration, as the Accueil says it", () => {
-  const at = Date.parse("2026-11-10T12:05:00Z");
-  assert.equal(boardWaitSince("2026-11-10T09:00:00Z", at), "depuis 3 h 05");
-  assert.equal(boardWaitSince("2026-11-10T12:00:00Z", at), "depuis 5 min");
-  assert.equal(boardWaitSince("", at), "");
-});
-
-test("a journal line says what happened to the board, after who signed it", () => {
-  const line = (kind: BoardLine["kind"], text: string): BoardLine => ({ id: 1, at: "", actor: "director", actor_name: "director", kind, text });
-  assert.equal(boardLineText(line("created", "Flux")), "a enregistré le board « Flux »");
-  assert.equal(boardLineText(line("defined", "+review -qa")), "a adopté une définition : états +review -qa");
-  assert.equal(boardLineText(line("defined", "")), "a adopté une définition");
-  assert.equal(boardLineText(line("told", "Où en est-on ?")), "a dit au master : Où en est-on ?");
-  assert.equal(boardLineText(line("note", "Deux cartes attendent.")), "a noté : Deux cartes attendent.");
-  assert.equal(boardLineText(line("handover", "master-flux : Deux cartes attendent.")), "a passé la main à sa relève : master-flux : Deux cartes attendent.");
+  assert.deepEqual(boardWaitingGroups([]), []);
 });
 
 test("a board's page shows its cards unless the URL asks for its journal, which alone goes into the URL", () => {
@@ -235,6 +197,10 @@ test("a board's page shows its cards unless the URL asks for its journal, which 
   assert.equal(boardTab({ view: "autre" }), "cards");
   assert.deepEqual(boardTabQuery("cards"), {});
   assert.deepEqual(boardTabQuery("journal"), { view: "journal" });
+});
+
+test("the journal tab says what it holds: what happened to the board and to its cards", () => {
+  assert.equal(BOARD_TABS.find((t) => t.id === "journal")!.hint, "ce qui est arrivé au board et à ses cartes");
 });
 
 test("a master's pill says in its tooltip what a click does", () => {
@@ -449,20 +415,4 @@ test("what a deletion takes is said in words, in the plural when there are sever
   assert.equal(boardRemovalText({ cards: 1 }), "1 carte");
   assert.equal(boardRemovalText({ cards: 0 }), "aucune carte");
   assert.equal(BOARD_LIST_PATH, "/instance/boards");
-});
-
-test("a card is put on a board with a title or with what is asked, and not with neither", () => {
-  const form = emptyNewBoardCard();
-  assert.equal(canCreateBoardCard(form), false);
-  assert.equal(canCreateBoardCard({ ...form, title: "  ", brief: " \n " }), false);
-  assert.equal(canCreateBoardCard({ ...form, title: "Le tableau" }), true);
-  assert.equal(canCreateBoardCard({ ...form, brief: "Une page." }), true);
-  assert.deepEqual(toBoardCardRequest("self", { ...form, brief: " Une page. " }), { title: "", brief: "Une page.", board: "self", type: "" });   // no title: the card derives its own
-});
-
-test("a conversation is shown by its current session's title, or by its own when the session is not read", () => {
-  const talk = (title: string, current: { title: string } | null) => ({ title, current }) as unknown as BoardConversation;
-  assert.equal(boardConversationTitle(talk("Master du board X", { title: "Les cartes bloquées" })), "Les cartes bloquées");
-  assert.equal(boardConversationTitle(talk("Master du board X", { title: "" })), "Master du board X");
-  assert.equal(boardConversationTitle(talk("Master du board X", null)), "Master du board X");
 });
