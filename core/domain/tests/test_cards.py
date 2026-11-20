@@ -628,5 +628,5 @@ def test_a_card_s_orchestrator_is_born_with_its_post_s_threshold_and_changes_ses
     d = world.cards.get(str(c.id))
     assert d.orchestrator.id != first.id and d.orchestrator.name == first.name
     assert len(world.assignments.owned(f"card:{c.id}").assignments) == 1  # the card stays one agent's
-    assert world.assignments.renewal(d.orchestrator.owner, d.orchestrator.role).at == 0.5
+    assert world.assignments.terms(d.orchestrator.owner, d.orchestrator.role).at == 0.5
     assert "Cadrage écrit." in world.agent.launches[-1][0].prompt
