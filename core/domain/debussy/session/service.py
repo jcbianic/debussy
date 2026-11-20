@@ -55,6 +55,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.instance import debussy_build
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
@@ -130,6 +131,12 @@ type Rank = Callable[[str, str], tuple[int, ...]]
 type TermsFor = Callable[[str, str], LaunchTerms | None]
 """What a brick above says of the sessions an owner holds in a role, given once at the wiring and read before every act that may launch a
 run, the lock released: when they give way to a new one, the tools they must have (None: nothing to say)."""
+
+
+def _launcher() -> str:
+    """The Debussy launching a run, `version` or `version@commit`: what the run keeps of it."""
+    version, commit = debussy_build()
+    return f"{version}@{commit}" if commit else version
 
 
 class Sessions:
@@ -690,7 +697,16 @@ class Sessions:
             return None
         at = self._clock()
         expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
-        run = Run(id=self._new_id(), session=s.id, n=len(runs) + 1, status="starting", started_at=at, requested_by=caller, expects=expects)
+        run = Run(
+            id=self._new_id(),
+            session=s.id,
+            n=len(runs) + 1,
+            status="starting",
+            started_at=at,
+            requested_by=caller,
+            expects=expects,
+            debussy=_launcher(),
+        )
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)

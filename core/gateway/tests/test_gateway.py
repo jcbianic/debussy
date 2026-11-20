@@ -23,6 +23,13 @@ def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, 
     assert client.post("/sessions/alpha/archive").status_code == 200
 
 
+def test_a_run_is_served_with_the_debussy_that_launched_it(client):
+    client.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
+    run = client.get("/sessions/alpha").json()["runs"][-1]
+    assert run["debussy"].startswith(debussy_version())
+    assert "debussy" in openapi.document()["components"]["schemas"]["RunView"]["required"]
+
+
 def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by_name_or_id(client):
     r = client.post("/sessions", json={"text": "salut"})  # no `start`: the route gives the default one
     assert r.status_code == 201 and r.json()["name"].startswith("session-")
