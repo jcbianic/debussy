@@ -588,7 +588,7 @@ class Boards:
         return held
 
     def recruits(self, key: str) -> builtins.list[Recruit]:
-        """The board's team (ADR 0076): the agents that hold the posts of its active definition, each once with all its posts, in the
+        """The board's team (ADR 0077): the agents that hold the posts of its active definition, each once with all its posts, in the
         order of the file (the Board Steward's holder first, its head), then those `[board] recruits` lists that hold none, in the list's
         order: none when the definition no longer reads. The agents' files are read, the lock is not
         held for it: a read of its own, dearer than `get`."""
