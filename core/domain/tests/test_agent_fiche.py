@@ -1,4 +1,4 @@
-"""The fiche of an agent (`agent/fiche.py`): what the instance's master is told, when the Director opens a discussion about it. Pure: it
+"""The fiche of an agent (`agent/fiche.py`): what the instance's steward is told, when the Director opens a discussion about it. Pure: it
 reads an `AgentDetail` and the agent's file, and says them in a bounded page that points back to `debussy agent show` for the rest."""
 
 from debussy.agent import AssignmentTell, Birth, agent_fiche

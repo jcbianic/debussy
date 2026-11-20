@@ -15,7 +15,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "framing"
@@ -85,7 +85,7 @@ context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "activity", label = "Activité" }, { id = "created", label = "Création" }]
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 def kind_of(fn):
@@ -97,21 +97,21 @@ def kind_of(fn):
 @pytest.fixture
 def auto(world):
     world.define("self", SELF)
-    world.cards.create(NewCard(title="Le tri", board="self"))  # its orchestrator, id-0001
+    world.cards.create(NewCard(title="Le tri", board="self"))  # its handler, id-0001
     return world
 
 
 def deposit(w, type, tmp_path, name, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit("1", type, f, ORCHESTRATOR)
+    return w.cards.deposit("1", type, f, HANDLER)
 
 
 def deposit_set(w, type, tmp_path, *names):
     fs = [tmp_path / n for n in names]
     for f in fs:
         f.write_text("x")
-    return w.cards.deposit_set("1", type, fs, ORCHESTRATOR)
+    return w.cards.deposit_set("1", type, fs, HANDLER)
 
 
 def decide(w, decision, option, note=""):
@@ -147,11 +147,11 @@ def grouped(world):
 def walk(w, tmp_path):
     deposit(w, "framing", tmp_path, "cadrage.md")
     decide(w, "framing", "go")
-    w.cards.set_state("1", "build", ORCHESTRATOR)
+    w.cards.set_state("1", "build", HANDLER)
     deposit(w, "demo", tmp_path, "a.png")
-    w.cards.set_state("1", "validation", ORCHESTRATOR)
+    w.cards.set_state("1", "validation", HANDLER)
     decide(w, "validation", "fix", "La colonne déborde.")
-    w.cards.set_state("1", "build", ORCHESTRATOR)
+    w.cards.set_state("1", "build", HANDLER)
 
 
 def test_a_card_carries_the_icon_of_its_board_the_default_one_or_the_one_it_declares(auto, world):
@@ -203,7 +203,7 @@ def test_a_stage_lasts_the_sum_of_its_states_and_stays_visited_once_the_card_is_
     deposit(world, "demo", tmp_path, "a.png")
     for at, state in (("11:00", "build"), ("13:00", "validation"), ("13:30", "build")):  # build → validation → build, then now is 14:00
         world.at = f"2026-11-08T{at}:00Z"
-        world.cards.set_state("1", state, ORCHESTRATOR)
+        world.cards.set_state("1", state, HANDLER)
     world.at = "2026-11-08T14:00:00Z"
     frame, ship = world.cards.get("1").course
     assert [s.seconds for s in frame.steps] == [3600, 7200 + 1800]  # framing; build, twice, the second to now
@@ -320,7 +320,7 @@ def test_each_deposit_is_a_version_with_or_without_a_decision_between_and_its_fi
 
 
 def test_a_deposit_set_with_no_file_deposits_nothing(auto):
-    assert kind_of(lambda: auto.cards.deposit_set("1", "framing", [], ORCHESTRATOR)) == (Kind.INVALID, "FILE")
+    assert kind_of(lambda: auto.cards.deposit_set("1", "framing", [], HANDLER)) == (Kind.INVALID, "FILE")
     assert shelves(auto)["framing"].versions == []
 
 
@@ -359,9 +359,9 @@ def test_a_questionnaire_is_read_at_its_deposit_and_its_questions_are_answered(a
     assert (line.kind, line.text, line.note) == ("reply", "Quel tri par défaut ? : Celui de la page d'avant.", "Celui de la page d'avant.")
 
 
-def test_an_answer_the_orchestrator_gives_itself_is_not_told_to_it(auto, tmp_path):
+def test_an_answer_the_handler_gives_itself_is_not_told_to_it(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    assert auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), ORCHESTRATOR).told == ""
+    assert auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), HANDLER).told == ""
 
 
 def test_an_answer_is_refused_with_why(auto, tmp_path):
@@ -377,8 +377,8 @@ def test_an_answer_is_refused_with_why(auto, tmp_path):
     assert kind_of(lambda: answer(option="keep")) == (Kind.REFUSED, "ARCHIVED")
 
 
-def test_an_answer_with_no_orchestrator_to_tell_is_only_written(world, tmp_path):
-    world.define("self", SELF.replace('orchestrator = "card-orchestrator"\n', ""))
+def test_an_answer_with_no_handler_to_tell_is_only_written(world, tmp_path):
+    world.define("self", SELF.replace('handler = "card-handler"\n', ""))
     world.cards.create(NewCard(title="Le tri", board="self"))
     q = deposit(world, "questions", tmp_path, "questions.toml", QUESTIONS)
     assert world.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR).told == ""
@@ -397,7 +397,7 @@ def placed_card(w):
 
 
 def rest(w):
-    """The orchestrator's runs end, those its told answers started too: it rests, so nothing but what is asked of the Director comes before `idle`."""
+    """The handler's runs end, those its told answers started too: it rests, so nothing but what is asked of the Director comes before `idle`."""
     while w.sessions.get("card-1").runs[-1].status in ("starting", "running"):
         w.agent.finish(w.sessions.get("card-1").runs[-1].id)
         w.sessions.sweep()
@@ -406,7 +406,7 @@ def rest(w):
 def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_answered(auto, tmp_path):
     assert auto.cards.get("1").activity.word != "asks"
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    assert auto.cards.get("1").activity.word == "asks"  # a reply is due even while its orchestrator works
+    assert auto.cards.get("1").activity.word == "asks"  # a reply is due even while its handler works
     rest(auto)
     for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
         assert (read().word, read().since, read().late) == ("asks", q.at, False)
@@ -455,7 +455,7 @@ def test_an_archived_card_with_an_open_questionnaire_asks_nothing(auto, tmp_path
     assert auto.cards.get("1").activity.word != "asks"
 
 
-def test_answers_in_a_batch_write_a_line_each_and_tell_the_orchestrator_once(auto, tmp_path):
+def test_answers_in_a_batch_write_a_line_each_and_tell_the_handler_once(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     before = len(auto.sessions.get("card-1").messages)
     told = auto.cards.answer(
@@ -502,9 +502,9 @@ def test_a_free_answer_is_valid_for_any_question_with_options_or_without(auto, t
 
 def test_a_malformed_questionnaire_is_refused_and_nothing_is_kept(auto, tmp_path):
     assert kind_of(lambda: deposit(auto, "questions", tmp_path, "q.toml", "pas = du toml = du tout")) == (Kind.INVALID, "QUESTIONNAIRE")
-    assert kind_of(lambda: auto.cards.deposit("1", "questions", tmp_path / "absent.toml", ORCHESTRATOR)) == (Kind.NOT_FOUND, "FILE")
+    assert kind_of(lambda: auto.cards.deposit("1", "questions", tmp_path / "absent.toml", HANDLER)) == (Kind.NOT_FOUND, "FILE")
     (tmp_path / "bin.toml").write_bytes(b"\xff\xfe")
-    assert kind_of(lambda: auto.cards.deposit("1", "questions", tmp_path / "bin.toml", ORCHESTRATOR)) == (Kind.INVALID, "FILE")
+    assert kind_of(lambda: auto.cards.deposit("1", "questions", tmp_path / "bin.toml", HANDLER)) == (Kind.INVALID, "FILE")
     assert auto.cards.get("1").artifacts == [] and not auto.media.exists()
 
 
@@ -611,7 +611,7 @@ def put(w, tmp_path, manifest, images=("a.png",), body=PNG, type="screens", comm
     for name in images:
         (tmp_path / name).write_bytes(body)
         files.append(tmp_path / name)
-    return w.cards.deposit_set("1", type, files, ORCHESTRATOR)
+    return w.cards.deposit_set("1", type, files, HANDLER)
 
 
 def versions(w):
@@ -722,7 +722,7 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
     h = tmp_path / "sub"
     h.mkdir()
     (h / "a.png").write_bytes(PNG)
-    deposit = lambda files: kind_of(lambda: shots.cards.deposit_set("1", "screens", files, ORCHESTRATOR))  # noqa: E731
+    deposit = lambda files: kind_of(lambda: shots.cards.deposit_set("1", "screens", files, HANDLER))  # noqa: E731
     assert deposit([f]) == (Kind.INVALID, "MANIFEST") and deposit([g, g.with_name("c.toml")]) == (Kind.INVALID, "MANIFEST")
     assert deposit([g, f, h / "a.png"]) == (Kind.INVALID, "SHOT")  # two files of one name
     g.write_text(shot("absent.png"))
@@ -743,7 +743,7 @@ def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_pat
     [c] = versions(shots)[-1].proofs[0].after.comments
     assert (c.text, c.actor_name, c.validated) == ("Le bandeau déborde.", "director", False)
     assert shots.cards.get("1").journal[-1].kind == "comment"
-    assert shots.cards.comment("1", Comment(artifact=capture.id, text="ok"), ORCHESTRATOR).told == ""
+    assert shots.cards.comment("1", Comment(artifact=capture.id, text="ok"), HANDLER).told == ""
 
 
 def test_a_comment_is_refused_with_why(shots, tmp_path):
@@ -775,7 +775,7 @@ def feedback_put(w, tmp_path):
 
 def test_a_batch_of_verdicts_and_comments_is_written_whole_and_told_once(shots, tmp_path):
     a, b, c = feedback_put(shots, tmp_path)
-    shots.sessions.get("card-1")  # the orchestrator exists: the deposit woke it
+    shots.sessions.get("card-1")  # the handler exists: the deposit woke it
     sent = len(shots.sessions.get("card-1").messages)
     out = shots.cards.comment(
         "1",
@@ -810,14 +810,12 @@ def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path)
 def test_a_verdict_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
     before = shots.journal.page("card:1").model_dump()
-    assert kind_of(
-        lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], ORCHESTRATOR)
-    ) == (
+    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], HANDLER)) == (
         Kind.REFUSED,
         "NOT_YOURS",
     )
     assert shots.journal.page("card:1").model_dump() == before
-    assert shots.cards.comment("1", Comment(artifact=a, text="Un mot"), ORCHESTRATOR).count == 1  # a text stays open to it
+    assert shots.cards.comment("1", Comment(artifact=a, text="Un mot"), HANDLER).count == 1  # a text stays open to it
 
 
 def test_a_verdict_holds_for_the_commit_of_its_capture_alone(shots, tmp_path):
@@ -851,7 +849,7 @@ def test_a_type_counts_the_questions_asked_and_those_answered_a_free_answer_incl
     assert count() == (3, 2)  # `why` is asked now, and open
 
 
-def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_orchestrator(auto, tmp_path):
+def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_handler(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     sent = [Answer(artifact=q.id, question="mobile", option="keep"), Answer(artifact=q.id, question="default", note="Le mien.")]
     before = len(auto.sessions.get("card-1").messages)
@@ -902,7 +900,7 @@ def test_a_config_is_refused_when_the_board_declares_no_axis(world, tmp_path):
 
 
 def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_engine(auto, tmp_path):
-    for who, name in ((ORCHESTRATOR, "a.png"), (DIRECTOR, "b.png"), (Caller("engine"), "c.png")):
+    for who, name in ((HANDLER, "a.png"), (DIRECTOR, "b.png"), (Caller("engine"), "c.png")):
         f = tmp_path / name
         f.write_text("x")
         auto.cards.deposit("1", "demo", f, who)
