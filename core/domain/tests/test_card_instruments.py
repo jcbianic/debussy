@@ -17,7 +17,7 @@ name = "Instruments"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"
@@ -119,7 +119,7 @@ def test_skills_and_connectors_add_up_over_sessions_and_an_unread_trace_is_said_
 # ---- through the brick
 
 
-def test_the_orchestrator_by_default_and_a_delegation_by_name_or_key_read_their_sessions_traces(world, card):
+def test_the_handler_by_default_and_a_delegation_by_name_or_key_read_their_sessions_traces(world, card):
     told = delegate(world, card, "dev-1")
     world.agent.call(told.run, "Bash", "git fetch")
     world.agent.call(told.run, "Skill", "", skill="tdd")
@@ -195,8 +195,8 @@ def test_a_party_that_is_no_assignment_of_the_card_is_not_found(world, card):
     assert e.value.kind == Kind.NOT_FOUND
 
 
-def test_a_card_without_orchestrator_has_no_party_to_default_to(world):
-    world.define("plain", BOARD.replace('orchestrator = "card-orchestrator"\n', ""))
+def test_a_card_without_handler_has_no_party_to_default_to(world):
+    world.define("plain", BOARD.replace('handler = "card-handler"\n', ""))
     n = world.cards.create(NewCard(title="x", board="plain")).id
     with pytest.raises(DomainError) as e:
         world.cards.instruments(str(n))

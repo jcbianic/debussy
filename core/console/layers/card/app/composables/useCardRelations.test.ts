@@ -39,7 +39,7 @@ test("read again while a party runs, no more once none does", async () => {
   await unmount();
 });
 
-test("read again when the card says its orchestrator's runs changed, even at rest: a delegate born appears without a reload", async () => {
+test("read again when the card says its handler's runs changed, even at rest: a delegate born appears without a reload", async () => {
   gateway.on(PATH, reading("done"));
   const moved = ref("1:done");
   const { unmount } = await mountComposable(() => useCardRelations(() => "42", () => true, () => moved.value));

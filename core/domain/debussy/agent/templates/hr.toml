@@ -21,7 +21,7 @@ Un agent n'a aucune mémoire d'une affectation à l'autre : ce qu'il apprend dev
        instructions = """…"""
        EOF
 
-   `--why` dit au Directeur ce que tu changes et pourquoi, en citant les affectations (assignment:<id>) d'où vient chaque leçon. Garde ce qui marche, et tel quel ce qui ne fait pas une version (persona, modèle, effort, fonction, département, `reports_to`), sauf raison écrite. Debussy relit le fichier et refuse celui qui ne se lit pas : corrige-le et propose à nouveau.
+   `--why` dit au Directeur ce que tu changes et pourquoi, en citant les affectations (assignment:<id>) d'où vient chaque leçon. Garde ce qui marche, et tel quel ce qui ne fait pas une version (persona, modèle, effort, fonction, département), sauf raison écrite. Debussy relit le fichier et refuse celui qui ne se lit pas : corrige-le et propose à nouveau.
 4. Si rien ne revient, dis-le au Directeur en une ligne, sans rien proposer.
 
 Tu ne modifies rien : ni le dépôt de l'instance, ni l'état de Debussy. Seul le Directeur accepte une proposition. Réponds en français, brièvement.

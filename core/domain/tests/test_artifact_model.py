@@ -1,10 +1,22 @@
 """The module Artefact's rules of form, through its interface (ADR 0060): a questionnaire read and checked whole, which of its
 questions are asked, what an image starts with, a link's address."""
 
+import json
+
 import pytest
 
-from debussy.artifact import Artifact, ArtifactType, applicable, shelves, versions
-from debussy.artifact.model import Deposit, checked_url, is_image, questionnaire  # the forms' rules, behind `Artifacts.prepare`
+from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, Artifact, ArtifactType, ArtifactView, applicable, shelves, versions
+from debussy.artifact.model import (  # the forms' rules, behind `Artifacts.prepare`
+    MERMAID_MAX,
+    SVG_MAX,
+    Deposit,
+    checked_url,
+    content,
+    diagram,
+    is_image,
+    questionnaire,
+)
+from debussy.artifact.model import held as held_row
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 
@@ -14,16 +26,28 @@ from debussy.kernel.errors import DomainError
     [
         ("titre = 'x'", "clé inconnue 'titre'"),
         ("questions = []", "au moins une question"),
-        ("[[questions]]\nid = 'A'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].id"),
+        ("[[questions]]\nid = 'A'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].id"),
         ("[[questions]]\nid = 'a'\ntext = ''\noptions = [{id='a',label='A'},{id='b',label='B'}]", "questions[0].text"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'}]", "questions[0].options"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b'}]", "questions[0].options[1]"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='a',label='B'}]", "même id"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nrecommend = 'c'", "recommend"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nwhy = 3", "questions[0].why"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\nvoir = 1\noptions = []", "questions[0].voir"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 2, "a est posée deux fois"),
-        ("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 21, "20 questions au plus"),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'}]", "questions[0].options"),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b'}]", "questions[0].options[1]"),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='a',label='B'}]", "même id"),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nrecommend = 'c'",
+            "recommend",
+        ),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\nwhy = 3",
+            "questions[0].why",
+        ),
+        ("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\nvoir = 1\noptions = []", "questions[0].voir"),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 2,
+            "a est posée deux fois",
+        ),
+        (
+            "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='a',label='A'},{id='b',label='B'}]\n" * 21,
+            "20 questions au plus",
+        ),
     ],
 )
 def test_a_questionnaire_mistake_is_refused_with_its_place(text, where):
@@ -33,12 +57,12 @@ def test_a_questionnaire_mistake_is_refused_with_its_place(text, where):
 
 
 def test_a_question_says_its_options_label():
-    [q] = questionnaire("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='x',label='X'},{id='y',label='Y'}]")
-    assert (q.option("y"), q.option("z"), q.context, q.recommend) == ("Y", None, "", "")
+    [q] = questionnaire("[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='x',label='X'},{id='y',label='Y'}]")
+    assert (q.option("y"), q.option("z"), q.context, q.recommend) == ("Y", None, "c", "")
 
 
 def _plain(*lines):
-    base = "[[questions]]\nid = '{0}'\ntext = 't'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
+    base = "[[questions]]\nid = '{0}'\ntext = 't'\ncontext = 'c'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
     return "".join(base.format(i) + extra for i, extra in lines)
 
 
@@ -135,3 +159,115 @@ def test_shelves_follow_the_declared_types_by_category_an_optional_one_from_its_
         "": [("notes", 0), ("gone", 1)],
     }  # every type declared, but the optional one with nothing yet; one no longer declared after, with no category
     assert [t for t, _ in shelves([held(5, "extra")], {}, declared)["framing"]] == ["plan", "extra"]
+
+
+@pytest.mark.parametrize(
+    ("name", "limit", "said"), [("a.mmd", MERMAID_MAX, "Mermaid"), ("a.svg", SVG_MAX, "SVG"), ("A.SVG", SVG_MAX, "SVG")]
+)
+def test_a_diagram_is_bounded_to_the_byte(name, limit, said):
+    diagram(name, limit)
+    with pytest.raises(DomainError) as e:
+        diagram(name, limit + 1)
+    assert (e.value.code, name in e.value.why, said in e.value.why) == ("DIAGRAM", True, True)
+
+
+def test_a_file_that_is_no_diagram_has_no_limit():
+    diagram("a.png", 2_000_000)
+    diagram("notes.md", 2_000_000)
+    diagram("mmd", 2_000_000)  # a name with no extension
+
+
+_ASK = "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
+
+
+def test_a_background_is_kept_as_markdown_and_stripped():
+    [q] = questionnaire(_ASK + 'background = """\n# Titre\n\nUn paragraphe.\n\n- un\n- deux\n"""')
+    assert q.background == "# Titre\n\nUn paragraphe.\n\n- un\n- deux"
+
+
+def test_a_question_has_no_background_unless_it_is_given():
+    [q] = questionnaire(_ASK)
+    assert q.background == ""
+
+
+def test_a_background_is_bounded_and_refused_with_its_place():
+    [q] = questionnaire(_ASK + f"background = '{'x' * BACKGROUND_MAX}'")
+    assert len(q.background) == BACKGROUND_MAX
+    with pytest.raises(DomainError) as e:
+        questionnaire(_ASK + f"background = '{'x' * (BACKGROUND_MAX + 1)}'")
+    assert e.value.code == "QUESTIONNAIRE" and "questions[0].background" in e.value.why
+
+
+def test_a_background_that_is_not_text_is_refused():
+    with pytest.raises(DomainError) as e:
+        questionnaire(_ASK + "background = 3")
+    assert e.value.code == "QUESTIONNAIRE" and "questions[0].background" in e.value.why
+
+
+def test_an_unknown_key_lists_background_among_the_known_ones():
+    with pytest.raises(DomainError) as e:
+        questionnaire(_ASK + "voir = 1")
+    assert "background" in e.value.why
+
+
+def test_a_background_is_held_as_it_was_deposited_and_a_line_from_before_reads_without_one():
+    [q] = questionnaire(_ASK + "background = '# Plus large'")
+    d = held_row("questions", "q.toml", "", "", True, content(Deposit("questions", "q.toml", (q,))), "", "")
+    assert d.questions[0].background == "# Plus large"
+    old = json.dumps({"questions": [{"id": "a", "text": "t", "options": [["x", "X"], ["y", "Y"]], "context": "c"}]})
+    [r] = held_row("questions", "q.toml", "", "", True, old, "", "").questions
+    assert (r.background, r.context) == ("", "c")
+
+
+def test_a_view_of_a_questionnaire_carries_the_background_of_each_question():
+    wide, plain = questionnaire(_ASK + "background = '# Plus large'\n" + _ASK.replace("'a'", "'b'"))
+    a = Artifact(2, "t", Caller("engine", "x"), "q.toml", Deposit("questions", "q.toml", (wide, plain), interactive=True))
+    view = ArtifactView.of(a, "Questions", {}, {}, [])
+    assert [q.background for q in view.questions] == ["# Plus large", ""]
+
+
+# ---- the context: required, and bounded
+
+
+@pytest.mark.parametrize("context", [None, "   ", "x" * (CONTEXT_MAX + 1)], ids=["absent", "blank", "too-long"])
+def test_a_question_without_a_usable_context_is_refused_with_its_place(ask, context):
+    with pytest.raises(DomainError) as e:
+        questionnaire(ask() + ask("b", context=context))
+    assert e.value.code == "QUESTIONNAIRE" and "questions[1].context" in e.value.why
+
+
+def test_a_context_of_the_bound_exactly_is_kept(ask):
+    [q] = questionnaire(ask(context="x" * CONTEXT_MAX))
+    assert len(q.context) == CONTEXT_MAX
+
+
+def test_a_line_from_before_reads_with_a_blank_or_a_long_context(ask):
+    for context in ("", "x" * (CONTEXT_MAX + 1)):
+        old = json.dumps({"questions": [{"id": "a", "text": "t", "options": [["x", "X"], ["y", "Y"]], "context": context}]})
+        [r] = held_row("questions", "q.toml", "", "", True, old, "", "").questions
+        assert r.context == context
+
+
+# ---- the title reads alone: no number in front of it
+
+
+@pytest.mark.parametrize(
+    ("title", "refused"),
+    [
+        ("Q1. Faut-il garder la colonne ?", True),
+        ("2) Faut-il garder la colonne ?", True),
+        ("S1 \u2013 on garde ?", True),
+        ("Q12: Quelle borne ?", True),
+        ("v2 : quelle borne ?", True),  # the pattern does not tell a version from a number: accepted as it is
+        ("2026 : quelle borne ?", False),
+        ("Faut-il garder la colonne ?", False),
+    ],
+)
+def test_a_title_with_a_number_in_front_is_refused_with_its_place(ask, title, refused):
+    text = ask() + ask("b") + ask("c", text=title)
+    if not refused:
+        assert questionnaire(text)[2].text == title
+        return
+    with pytest.raises(DomainError) as e:
+        questionnaire(text)
+    assert e.value.code == "QUESTIONNAIRE" and "questions[2].text" in e.value.why and "pas de numéro en tête" in e.value.why

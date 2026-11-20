@@ -3,16 +3,14 @@
 // `counts`, by tab label, a badge on the tab of what it holds; `null` is a count not read yet: the badge says "–", so the tabs do not jump; `undefined`, no badge.
 // The row scrolls when its tabs do not all fit, and fades at the edge where tabs are left to see (`data-fade`: start, end or both; none when
 // they all fit): measured as it scrolls, as it is resized and as its tabs change.
+import type { ScrollEdges } from "../../utils/scroll";
+
 const props = defineProps<{ tabs: readonly { to: string; label: string }[]; label: string; counts?: Readonly<Record<string, number | null | undefined>> }>();
 
 const row = ref<HTMLElement | null>(null);
-const fade = ref<"start" | "end" | "both" | undefined>();
+const fade = ref<ScrollEdges>();
 function measure() {
-  const el = row.value;
-  if (!el) return;
-  const before = el.scrollLeft > 1;
-  const after = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-  fade.value = before && after ? "both" : before ? "start" : after ? "end" : undefined;
+  if (row.value) fade.value = scrollEdges(row.value);
 }
 watch(() => [props.tabs, props.counts], () => nextTick(measure));
 onMounted(() => {

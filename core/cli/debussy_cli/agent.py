@@ -10,8 +10,8 @@
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
         its learnings and what they proposed
     debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--json] TEXT…
-        from a session of an assignment: ask an agent below its own in the line (reports_to) for a piece of work, a delegation its
-        assignment owns; refused (3) out of the line. Prints `<outcome> <name> run <n>`
+        from a session of an assignment: ask any agent declared for a piece of work, a delegation its
+        assignment owns; refused (3) for an unknown agent or one already in the chain of owners. Prints `<outcome> <name> run <n>`
     debussy agent documents --name ID [--path P] [--json]
         the documents an agent keeps (`owns`, ADR 0068): the paths and the Markdown files under them; with --path, one document's text
     debussy agent compare --name ID [--json]
@@ -26,8 +26,8 @@
         the Director says something to any agent declared, in one of its conversations (by default the newest not archived), which
         acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`
     debussy agent tell --id ID [--conversation N] [--new] [--json] TEXT…
-        the Director says something to the instance's master ABOUT an agent (not to the agent: that is `talk`), in one of the threads
-        `agent-<id>`, `agent-<id>.2`… (by default the newest not archived); a new thread is told the agent's fiche. The master edits
+        the Director says something to the instance's steward ABOUT an agent (not to the agent: that is `talk`), in one of the threads
+        `agent-<id>`, `agent-<id>.2`… (by default the newest not archived); a new thread is told the agent's fiche. The steward edits
         nothing: an evolution decided there is asked of the instance, in a request, not edited there. Prints `<outcome> <name> run <n>`
     debussy agent propose --file PATH|- --why TEXT [--json]
         inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
@@ -141,8 +141,7 @@ def _archived(archived: bool, reason: str) -> str:
 @guarded
 def list_agents(as_json: Json = False) -> None:
     """Every agent declared, by the core and by the instance's `agents/`: who declares it, its model and effort, how many assignments
-    have it and what they cost, its department. A file that does not read, or one in the former `roles/`, is listed with why, and so is
-    a chief that is no agent or a line that loops."""
+    have it and what they cost, its department. A file that does not read, or one in the former `roles/`, is listed with why."""
 
     def text(listing: AgentListing) -> str:
         lines = []
@@ -154,7 +153,7 @@ def list_agents(as_json: Json = False) -> None:
                 + (f"  in {r.department}" if r.department else "")
                 + (f"  keeps {', '.join(o.path + ('' if o.mode == 'shared' else ' (strict)') for o in r.owns)}" if r.owns else "")
             )
-            lines += [f"  ! {x}" for x in (r.error, r.line_error) if x]
+            lines += [f"  ! {x}" for x in (r.error,) if x]
         return "\n".join(lines) if lines else "no agent declared"
 
     output(wiring.debussy().assignments.agents(), as_json, text)
@@ -163,8 +162,8 @@ def list_agents(as_json: Json = False) -> None:
 @agents.command("show")
 @guarded
 def show_agent(name: AgentId = "", as_json: Json = False) -> None:
-    """An agent: who it presents itself as, its model and effort, its permissions, its department, whom it reports to and who reports to
-    it, and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
+    """An agent: who it presents itself as, its model and effort, its permissions, its department,
+    and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
     then its assignments
     (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
     its delegations: those its assignments gave (delegated to), those it received (delegated by).
@@ -179,11 +178,9 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"{a.id}" + (f"  as {a.name}" if a.name else "") + f"  {declared}",
             f"model {a.model or '-'}  effort {a.effort or '-'}  face {a.face or '-'}",
             f"skills {', '.join(a.skills) or '-'}  tools {', '.join(a.allowed_tools) or 'all'}  never {', '.join(a.disallowed_tools) or '-'}",
-            f"department {a.department or '-'}  reports to "
-            + (f"{a.reports_to} ({a.reports_to_name})" if a.reports_to_name != a.reports_to else a.reports_to or "-")
-            + f"  reported to by {', '.join(r.id for r in a.reports) or '-'}",
+            f"department {a.department or '-'}",
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
-            *[f"  ! {x}" for x in (a.error, a.line_error) if x],
+            *[f"  ! {x}" for x in (a.error,) if x],
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
@@ -207,16 +204,18 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
 @guarded
 def delegate(
     text: Annotated[list[str] | None, typer.Argument(help="What to ask (words joined), told after the brief.")] = None,
-    to: Annotated[str, typer.Option("--to", help="The agent asked: its id, below yours in the line (reports_to).")] = "",
+    to: Annotated[
+        str, typer.Option("--to", help="The agent asked: its id, any agent declared that is not already in your chain of owners.")
+    ] = "",
     brief: Annotated[str, typer.Option(help="What the delegation works on, told first to its first session.")] = "",
     name: Annotated[str, typer.Option(help="The delegation's name, to speak to it again (default: one is given).")] = "",
     title: Annotated[str, typer.Option(help="What its sessions are for, in a few words.")] = "",
     as_json: Json = False,
 ) -> None:
-    """Delegate a piece of work, from the session of an assignment (DEBUSSY_SESSION_ID): an agent below yours in the line of the agents
-    (reports_to in its file, directly or further down) is given it, as an assignment your own owns; its first session is told the
-    brief, then the text, and works in your folder. Again with the same --name, the same delegation is told. Refused (3) to an agent
-    out of your line, to an agent with nobody under it, and outside the session of an assignment."""
+    """Delegate a piece of work, from the session of an assignment (DEBUSSY_SESSION_ID): any agent declared is given it, as an
+    assignment your own owns; its first session is told the brief, then the text, and works in your folder. Again with the same
+    --name, the same delegation is told. Refused (3) to an unknown agent, to an agent already in your chain of owners (yourself
+    included), and outside the session of an assignment."""
     debussy = wiring.debussy()
     req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title)
     told = debussy.assignments.delegate(req, caller_of(debussy))
@@ -374,8 +373,8 @@ def tell(
     new: Annotated[bool, typer.Option("--new", help="Begin another thread about the agent.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Say something to the instance's master about an agent (to change it; `talk` speaks to the agent itself), in one of its threads
-    (by default the newest not archived; the first message opens it, told the agent's fiche). The master edits nothing: what you decide
+    """Say something to the instance's steward about an agent (to change it; `talk` speaks to the agent itself), in one of its threads
+    (by default the newest not archived; the first message opens it, told the agent's fiche). The steward edits nothing: what you decide
     is asked of the instance, in a request, not edited there. The Director's act: refused inside a session."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --id <id>")

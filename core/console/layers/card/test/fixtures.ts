@@ -2,7 +2,7 @@
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
 import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWaitingLine } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], pruned: false, ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], nodes: [], tally: {}, pruned: false, ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
@@ -22,6 +22,14 @@ export const QUESTIONS: CardShelf = {
       options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true,
       answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
     { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
+  ] })] }],
+};
+/** `QUESTIONS` where « mobile » (answered) carries a wider context, in Markdown, and « tri » (open) carries none. */
+export const QUESTIONS_WIDE: CardShelf = {
+  ...QUESTIONS,
+  versions: [{ n: 1, validated: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
+    { ...QUESTIONS.versions[0]!.deposits[0]!.questions[0]!, background: "# Le détail\n\nLe **contexte** large." },
+    QUESTIONS.versions[0]!.deposits[0]!.questions[1]!,
   ] })] }],
 };
 /** Every question answered: one with an option and a note, one free text (no option). */
@@ -63,16 +71,16 @@ export const WAITING: CardWaitingLine = {
 };
 export const ADVICE: CardWaitingLine = { ...WAITING, id: 16, label: "Avis demandé", text: "Quel tri ?", by: "session", answerable: [] };
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
-  card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "" },
+  card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "Self",
   board_icon: "rocket",
-  activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], waiting: [],
+  activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" },
+  journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], waiting: [],
   course: [
     { stage: "frame", label: "Cadrage", status: "visited", seconds: 60, steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "ship", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
   ],
-  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], agents: [], recapped_at: "",
+  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
   ...more,
 });
 
@@ -114,3 +122,29 @@ export const CHANGES: CardChange[] = [
     { kind: "add", old: null, new: 2, text: "deux" },
   ] },
 ];
+
+/** A box's question, answered (« x ») at 09:12 or not. */
+const boxQuestion = (id: string, answered = false) => ({
+  id, text: `Question ${id} ?`, context: "", background: "", options: [{ id: "x", label: "X" }, { id: "y", label: "Y" }], recommend: "x", why: "Parce que.", after: null, asked: true,
+  answer: answered ? { option: "x", label: "X", note: "", at: "2026-11-20T09:12:00", actor: "director", actor_name: "Directeur" } : null,
+});
+const box = (id: string, label: string, state: string, level: number, needs: string[], more: Record<string, unknown> = {}) => ({
+  id, label, needs, unblocks: [] as string[], context: "", level, state, questions: [] as ReturnType<typeof boxQuestion>[], prints: {} as Record<string, string>, comments: [], progress: "", taken: 0, ...more,
+});
+const asked = (id: string, n: number, answered = 0) => {
+  const questions = Array.from({ length: n }, (_, i) => boxQuestion(`${id}${i + 1}`, i < answered));
+  return { questions, prints: Object.fromEntries(questions.map((q) => [q.id, `p-${q.id}`])) };
+};
+/** A dag on four levels: « Périmètre » treated, « Données » and « Canal » ready (3 and 2 questions), « Stockage » blocked after « Données », « Rythme » dashed after « Stockage ». */
+export const DAG_NODES = [
+  box("perimetre", "Périmètre", "done", 0, [], { unblocks: ["donnees", "canal"], context: "Ce que le dag couvre.", ...asked("perimetre", 2, 2) }),
+  box("donnees", "Données", "ready", 1, ["perimetre"], { unblocks: ["stockage"], context: "Où vivent les données.", ...asked("donnees", 3) }),
+  box("canal", "Canal", "ready", 1, ["perimetre"], asked("canal", 2)),
+  box("stockage", "Stockage", "blocked", 2, ["donnees"], { unblocks: ["rythme"], ...asked("stockage", 2) }),
+  box("rythme", "Rythme", "dashed", 3, ["stockage"], { context: "Selon le stockage." }),
+];
+export const DAG_TALLY = { done: 1, ready: 2, blocked: 1, dashed: 1 };
+export const DAG: CardShelf = {
+  type: "plan", label: "Le DAG", form: "dag", description: "", count: 1, awaited: false, open: 5, questions: 9, answered: 2,
+  versions: [{ n: 3, validated: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(40, "plan", "plan.toml", { nodes: DAG_NODES, tally: DAG_TALLY })] }],
+};

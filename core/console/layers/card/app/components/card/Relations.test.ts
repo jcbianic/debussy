@@ -8,7 +8,7 @@ const { card, T, instruments } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const nodes = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
-test("the orchestrator is at the centre, the Director on top and a bubble per delegation, numbered in the order they came in", async () => {
+test("the handler is at the centre, the Director on top and a bubble per delegation, numbered in the order they came in", async () => {
   const { find, findAll } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
   assert.equal(findAll("[data-test=relations-node]").length, 5);
   assert.equal(nodes(find, "assignment:1")!.getAttribute("data-center"), "true");
@@ -78,7 +78,7 @@ test("a delegation at the centre has on top its owner, who set it off, with the 
   assert.equal(nodes(find, "assignment:3")!.getAttribute("data-center"), "true");
   assert.equal(find("[data-slot=top]")!.getAttribute("data-key"), "assignment:1");
   assert.equal(findAll("[data-slot=right]").length, 0);
-  assert.match(find("[data-slot=top]")!.textContent!, /l'a déclenché · 10:01/);
+  assert.match(find("[data-slot=top]")!.textContent!, /l'a déclenché · 11:01/);
   assert.match(find("[data-test=relations-note]")!.textContent!, /d2 n'a parlé qu'à card-42 : aucune sous-délégation sur cette carte/);
   assert.equal(find("[data-test=relations-crumbs]")!.textContent!, "card-42d2");
   assert.equal(find("[data-test=relations-crumb]")!.textContent, "card-42");
@@ -87,7 +87,7 @@ test("a delegation at the centre has on top its owner, who set it off, with the 
   assert.deepEqual(emitted.recentre!.at(-1), ["assignment:1"]);
 });
 
-test("a delegation at the centre has a « ↖ remonter » on its owner, which goes up and asks for nothing else; the orchestrator has none", async () => {
+test("a delegation at the centre has a « ↖ remonter » on its owner, which goes up and asks for nothing else; the handler has none", async () => {
   const { find, emitted } = await mount(Relations, { relations: card(2), centre: "assignment:3", selected: null });
   const up = find("[data-test=relations-up]")!;
   assert.equal(up.closest("[data-slot=top]")!.getAttribute("data-key"), "assignment:1");
@@ -98,7 +98,7 @@ test("a delegation at the centre has a « ↖ remonter » on its owner, which go
   assert.equal(root.find("[data-test=relations-up]"), null);
 });
 
-test("the orchestrator's breadcrumb is itself alone, not a button", async () => {
+test("the handler's breadcrumb is itself alone, not a button", async () => {
   const { find, findAll } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
   assert.equal(findAll("[data-test=relations-crumb]").length, 0);
   assert.equal(find("[aria-current=location]")!.textContent, "card-42");
@@ -106,7 +106,7 @@ test("the orchestrator's breadcrumb is itself alone, not a button", async () => 
 
 test("the legend names the roles present and what the drawing means", async () => {
   const { findAll, find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
-  assert.deepEqual(findAll("[data-test=relations-legend-role]").map((e) => e.textContent), ["orchestrator", "Directeur", "architect", "reviewer"]);
+  assert.deepEqual(findAll("[data-test=relations-legend-role]").map((e) => e.textContent), ["card-handler", "Directeur", "architect", "reviewer"]);
   assert.match(find("[data-test=relations-legend]")!.textContent!, /ordre d'entrée.*aire = coût.*trait = volume.*actif.*fait/);
 });
 

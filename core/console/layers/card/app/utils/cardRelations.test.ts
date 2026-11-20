@@ -8,7 +8,7 @@ const { T, party, exchange, message, card, instruments, DIRECTOR } = relationsFi
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
-test("around the orchestrator: the Director on top, the delegations on the right in the order of their first exchange, as the reading gave it", () => {
+test("around the handler: the Director on top, the delegations on the right in the order of their first exchange, as the reading gave it", () => {
   const around = cardRelationsAround(card(3), "assignment:1");
   assert.equal(around.top?.key, "director");
   assert.deepEqual(around.right.map((p) => p.key), ["assignment:2", "assignment:3", "assignment:4"]);
@@ -82,7 +82,7 @@ test("a label tells the name, the role and persona, then the span of its runs, i
   const r = card(1);
   const d = r.parties[2]!;
   Object.assign(d, { persona: "Farrenc", runs: [{ session: "s", n: 1, status: "done", started_at: T(3), ended_at: T(9) }] });
-  assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · $1.00"]);
+  assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key, "UTC"), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · $1.00"]);
   assert.deepEqual([{ state: "running" }, { state: "idle" }, { state: "done" }].map((s) => cardPartyMark({ ...d, states: [s] } as never)), ["● actif", "en pause", ""]);
 });
 
@@ -90,7 +90,7 @@ test("the exchange of the centre with a delegation, word for word: ↓ the order
   const r = card(1);
   r.messages.push(message("m5", "assignment:2", "assignment:1", { at: T(8), text: "done", run: 2, delivered_at: null }) as never, message("m6", "assignment:1", "assignment:2", { preamble: "You are d1", text: "do it" }) as never);
   r.exchanges[1] = exchange("assignment:1", "assignment:2", ["m6", "m5"], 1, 1) as never;
-  const view = cardExchangeView(r, "assignment:1", "assignment:2")!;
+  const view = cardExchangeView(r, "assignment:1", "assignment:2", "UTC")!;
   assert.equal(view.title, "card-42 ⇄ d1");
   assert.deepEqual([view.index, view.total], [1, 2], "the second of the centre's exchanges: the Director's, then this one");
   assert.deepEqual(view.items.map((i) => [i.dir, i.body]), [["↓", "do it"], ["↑", "done"]]);
@@ -104,15 +104,15 @@ test("the Director's exchange: his messages down, the card's journal lines up, t
   const r = card(1);
   r.messages.push(message("j3", "assignment:1", "director", { kind: "journal", label: "Rapport", text: "built" }) as never);
   r.exchanges[0] = exchange("director", "assignment:1", ["m0", "j3"], 1, 1) as never;
-  const view = cardExchangeView(r, "assignment:1", "director")!;
-  assert.deepEqual(view.items.map((i) => [i.dir, i.kind, i.hue]), [["↓", "msg", "director"], ["↑", "journal", roleHue("orchestrator")]]);
+  const view = cardExchangeView(r, "assignment:1", "director", "UTC")!;
+  assert.deepEqual(view.items.map((i) => [i.dir, i.kind, i.hue]), [["↓", "msg", "director"], ["↑", "journal", roleHue("card-handler")]]);
   assert.match(view.items[1]!.route, /journal · Rapport/);
   assert.equal(view.kind, "director");
 });
 
 test("no exchange, no view", () => {
-  assert.equal(cardExchangeView(card(1), "assignment:1", "assignment:1"), null);
-  assert.equal(cardExchangeView(card(1), "assignment:1", "nobody"), null);
+  assert.equal(cardExchangeView(card(1), "assignment:1", "assignment:1", "UTC"), null);
+  assert.equal(cardExchangeView(card(1), "assignment:1", "nobody", "UTC"), null);
 });
 
 test("◀ ▶ go round the centre's exchanges: the one on top, then those on the right", () => {
@@ -130,7 +130,7 @@ test("the view of the talk tab is the one the address asks for, else the convers
   assert.equal(cardLecture(["relations"]), "chat");
 });
 
-/** The orchestrator's delegation d1 (assignment:2) has itself asked d2 (assignment:3), which has asked d3 (assignment:4). */
+/** The handler's delegation d1 (assignment:2) has itself asked d2 (assignment:3), which has asked d3 (assignment:4). */
 const nested = () => {
   const r = card(3);
   r.parties[3]!.owner = "assignment:2"; r.parties[3]!.depth = 2;
@@ -140,21 +140,21 @@ const nested = () => {
   return r;
 };
 
-test("the breadcrumb is the chain of owners from the orchestrator down to the centre, and is deduced from the centre alone", () => {
+test("the breadcrumb is the chain of owners from the handler down to the centre, and is deduced from the centre alone", () => {
   const r = nested();
   assert.deepEqual(cardRelationsTrail(r, "assignment:1").map((p) => p.name), ["card-42"]);
   assert.deepEqual(cardRelationsTrail(r, "assignment:4").map((p) => p.name), ["card-42", "d1", "d2", "d3"]);
-  assert.deepEqual(cardRelationsTrail(r, "nobody").map((p) => p.name), ["card-42"], "an unknown centre is the orchestrator");
+  assert.deepEqual(cardRelationsTrail(r, "nobody").map((p) => p.name), ["card-42"], "an unknown centre is the handler");
 });
 
-test("going up is one step along the chain, and nothing at the orchestrator", () => {
+test("going up is one step along the chain, and nothing at the handler", () => {
   const r = nested();
   assert.equal(cardRelationsUp(r, "assignment:4"), "assignment:3");
   assert.equal(cardRelationsUp(r, "assignment:2"), "assignment:1");
   assert.equal(cardRelationsUp(r, "assignment:1"), null);
 });
 
-test("the address names the centre by its assignment; a name nobody bears, or the Director's, brings back the orchestrator", () => {
+test("the address names the centre by its assignment; a name nobody bears, or the Director's, brings back the handler", () => {
   const r = card(2);
   assert.equal(cardRelationsCentre(r, "d2"), "assignment:3");
   assert.equal(cardRelationsCentre(r, "card-42"), "assignment:1");
@@ -175,10 +175,10 @@ test("a delegation at the centre has on top the one who set it off, and on the r
 
 test("on top, a delegation says it set the centre off, and when", () => {
   const r = nested();
-  const label = cardRelationsLabel(r, "assignment:3", "assignment:2");
+  const label = cardRelationsLabel(r, "assignment:3", "assignment:2", "UTC");
   assert.match(label[0]!, /^d1/);
   assert.equal(label[1], "l'a déclenché · 10:01");
-  assert.equal(cardRelationsLabel(r, "assignment:1", "director")[1]?.startsWith("crée la carte"), true, "the Director still creates the card");
+  assert.equal(cardRelationsLabel(r, "assignment:1", "director", "UTC")[1]?.startsWith("crée la carte"), true, "the Director still creates the card");
 });
 
 test("the note of a delegation at the centre names who it spoke to and says there is no sub-delegation", () => {
@@ -190,10 +190,10 @@ test("the note of a delegation at the centre names who it spoke to and says ther
 
 test("the legend names the roles present around the centre, once each, with the colour slot of each", () => {
   const legend = cardRelationsLegend(card(3), "assignment:1");
-  assert.deepEqual(legend.map((l) => l.label), ["orchestrator", "Directeur", "architect", "reviewer"]);
+  assert.deepEqual(legend.map((l) => l.label), ["card-handler", "Directeur", "architect", "reviewer"]);
   assert.equal(legend[1]!.hue, "director");
   assert.equal(legend[2]!.hue, roleHue("architect"));
-  assert.deepEqual(cardRelationsLegend(card(3), "assignment:3").map((l) => l.label), ["reviewer", "orchestrator"], "the centre's role first, then its owner's");
+  assert.deepEqual(cardRelationsLegend(card(3), "assignment:3").map((l) => l.label), ["reviewer", "card-handler"], "the centre's role first, then its owner's");
 });
 
 test("on a narrow stage the geometry is the compact one: a smaller circle, bigger bubbles at least, one line of label on the arc", () => {

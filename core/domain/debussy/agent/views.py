@@ -27,7 +27,7 @@ class Birth(BaseModel):
     cwd: str = ""
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
-    relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
+    relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -59,7 +59,7 @@ class AssignmentTell(BaseModel):
 
 
 class Delegation(BaseModel):
-    """What a session of an assignment asks an agent below its own in the line (ADR 0042, D7): `to`, that agent's id; `brief`, what the
+    """What a session of an assignment asks an agent declared, not already in its chain of owners (ADR 0071, D2): `to`, that agent's id; `brief`, what the
     delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
     brick names it); `title`, what its sessions are for."""
 
@@ -187,12 +187,6 @@ class AgentPersona(AgentLink):
         return cls(id=id, name=r.persona.name or id, has_face=bool(r.persona.face))
 
 
-LINE_BROKEN = {
-    "unknown": "aucun agent de ce nom",
-    "cycle": "sa ligne revient à lui",
-}
-
-
 class AgentOwn(View):
     """A path an agent keeps (`owns`, ADR 0068): its scope and path, and the mode the others stand to it by."""
 
@@ -218,11 +212,7 @@ class AgentView(View):
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
     department: str = ""
-    reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
-    reports_to_name: str = ""
     owns: list[AgentOwn] = []  # the paths it keeps, alone to write them (ADR 0068)
-    reports: list[AgentLink] = []  # who reports to it
-    line_error: str = ""  # why the chief its file writes is not followed: it then heads a line
     assignments: int = 0  # the assignments that have this role, archived ones too
     cost_usd: float = 0.0  # what all their sessions cost
 
@@ -234,13 +224,9 @@ class AgentView(View):
         error: str,
         assignments: int,
         cost_usd: float,
-        place: d.Place,
-        names: Mapping[str, str],
     ) -> AgentView:
-        """The role `id` as the instance declares it (None: not declared there);
-        `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it."""
+        """The role `id` as the instance declares it (None: not declared there)."""
         r = instance or Agent(id)
-        broken = LINE_BROKEN.get(place.broken)
         return cls(
             id=id,
             declared_by=["instance"] if instance is not None else [],
@@ -256,11 +242,7 @@ class AgentView(View):
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,
             department=r.department or "",
-            reports_to=place.reports_to,
-            reports_to_name=names.get(place.reports_to, place.reports_to),
             owns=[AgentOwn(path=o.path, mode=o.mode) for o in r.owns or ()],
-            reports=[AgentLink(id=x, name=names.get(x, x)) for x in place.reports],
-            line_error=f'reports_to = "{place.written}" : {broken} ; il est lu en tête de sa ligne' if broken else "",
             assignments=assignments,
             cost_usd=cost_usd,
         )
@@ -311,26 +293,17 @@ class PostBox(View):
         return list(found.values())
 
 
-class Placed(View):
-    """An agent in a tree of the line of the agents: its id and its depth, 0 at the head of a line."""
-
-    id: str
-    depth: int
-
-
 class DepartmentView(View):
-    """A department and its agents, a tree of its own line: an agent whose chief is in another department heads it."""
+    """A department and its agents' ids, by shown name then by id."""
 
     department: str  # empty: the agents that bear none
-    agents: list[Placed]
+    agents: list[str]
 
 
 class AgentListing(View):
-    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the line of the agents as a tree and by department, and
-    the posts they hold."""
+    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the agents by department, and the posts they hold."""
 
     agents: list[AgentView]
-    tree: list[Placed] = []  # depth first, each agent under its chief, heads and siblings by id
     departments: list[DepartmentView] = []  # by name, the agents without one last
     posts: list[PostBox] = []  # every post the bricks above give, in their order, each with its agents
 
@@ -368,7 +341,7 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
-    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5); `requests`: the opaque ref of what holds
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
     the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
@@ -587,7 +560,7 @@ class AgentDetail(View):
     proposals: list[AgentProposal] = []  # what they proposed, newest first
     conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
-    discussions: list[AssignmentView] = []  # the Director's threads with the instance's master about it, newest first
+    discussions: list[AssignmentView] = []  # the Director's threads with the instance's steward about it, newest first
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
 

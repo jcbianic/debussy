@@ -1,0 +1,60 @@
+import { test, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { nextTick } from "vue";
+import { mount } from "../../../../../test/mount.ts";
+import { nuxt, reset } from "../../../../../test/nuxt.ts";
+import Outline from "./Outline.vue";
+
+// The browser's observer, reduced to what the outline asks of it: what it watches and the entries it is told of. The first is the headings'
+// (a band on the line under the header), the second the end of the document's.
+type Entry = { target: { id: string }; isIntersecting: boolean; boundingClientRect: { top: number } };
+const observers: FakeObserver[] = [];
+class FakeObserver {
+  observed: { id: string }[] = [];
+  notify: (entries: Entry[]) => void;
+  constructor(notify: (entries: Entry[]) => void) { this.notify = notify; observers.push(this); }
+  observe(el: { id: string }) { this.observed.push(el); }
+  disconnect() { /* nothing is kept */ }
+}
+const ENTRIES = [
+  { id: "md-a", text: "Problème", under: [{ id: "md-a1", text: "Détail", under: [] }] },
+  { id: "md-b", text: "Solution", under: [] },
+  { id: "md-c", text: "Périmètre", under: [] },
+];
+const document_ = () => { document.body.innerHTML = `<div class="card-artifact"><div class="md"><h4 id="md-a"></h4><h4 id="md-a1"></h4><h4 id="md-b"></h4><h4 id="md-c"></h4><p id="last"></p></div></div>`; };
+const marked = (find: (s: string) => Element | null, all: (s: string) => Element[]) => all("a").filter((a) => a.getAttribute("aria-current") === "location").map((a) => a.textContent);
+afterEach(() => { observers.length = 0; delete (globalThis as Record<string, unknown>).IntersectionObserver; document.body.innerHTML = ""; reset(); });
+
+test("it draws the sections as nested lists of links that keep the query and replace the address", async () => {
+  nuxt.route.query = { f: "2" };
+  const { find, findAll } = await mount(Outline, { entries: ENTRIES });
+  assert.equal(find("nav")?.getAttribute("aria-label"), "Sommaire");
+  assert.deepEqual(findAll("nav > ul > li").map((li) => li.firstElementChild?.textContent), ["Problème", "Solution", "Périmètre"]);
+  const detail = find("nav ul ul a");
+  assert.deepEqual([detail?.textContent, detail?.getAttribute("href"), detail?.getAttribute("title"), detail?.hasAttribute("data-replace")], ["Détail", "?f=2#md-a1", "Détail", true]);
+});
+
+test("the section being read is the last whose heading reached the line, and the last when the end of the document is on screen", async () => {
+  (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver;
+  document_();
+  const { find, findAll } = await mount(Outline, { entries: ENTRIES });
+  assert.deepEqual(marked(find, findAll), ["Problème"]);   // the first, while none has
+  const [headings, end] = observers;
+  assert.deepEqual(headings!.observed.map((el) => el.id), ["md-a", "md-a1", "md-b", "md-c"]);
+  assert.deepEqual(end!.observed.map((el) => el.id), ["last"]);
+  headings!.notify([{ target: { id: "md-b" }, isIntersecting: true, boundingClientRect: { top: 0 } }]);
+  await nextTick();
+  assert.deepEqual(marked(find, findAll), ["Solution"]);
+  headings!.notify([{ target: { id: "md-b" }, isIntersecting: false, boundingClientRect: { top: 400 } }]);
+  await nextTick();
+  assert.deepEqual(marked(find, findAll), ["Problème"]);
+  end!.notify([{ target: { id: "last" }, isIntersecting: true, boundingClientRect: { top: 700 } }]);
+  await nextTick();
+  assert.deepEqual(marked(find, findAll), ["Périmètre"]);
+});
+
+test("without an observer it draws, and marks nothing", async () => {
+  const { findAll, find } = await mount(Outline, { entries: ENTRIES });
+  assert.equal(findAll("a").length, 4);
+  assert.deepEqual(marked(find, findAll), []);
+});

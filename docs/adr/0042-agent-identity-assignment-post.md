@@ -1,6 +1,6 @@
 # ADR 0042 — L'agent est une identité ; il tient des postes, qui lui donnent des affectations
 
-**Statut** : accepté (2026-11-10) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
+**Statut** : accepté (2026-11-10) ; amendé par l'ADR 0071 (D7, D10 : plus de `reports_to`, plus d'arbre ni de constellation) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
 par fonction, le seuil lu au lancement d'un run ; ce qui suit, 8 : la piste d'un agent RH), avec le Directeur. Tranché avec le Directeur, question par question, dans l'exploration
 `docs/research/agents-identites-et-organisation.md` (ses mots : « une identité, ce serait un nom et un visage […], un set de
 permissions, des instructions, et puis un type d'affectation » ; « ce qu'on a défini préalablement comme agent serait une affectation
@@ -177,3 +177,16 @@ l'agent est **générique** : `hr` compris, qui tourne alors sans restriction d'
 réduit en tirant le template `hr`). Un poste dont l'agent n'a pas de fichier est dit « non pourvu » par l'attention de l'instance, qui
 nomme le template à tirer. Dans la grammaire d'un agent, `brief` (la consigne d'ouverture) s'ajoute aux instructions comme ce qui fait
 une version ; `template` (`<id>@<n>`, le template et sa version tirés) n'en fait pas.
+
+## Amendement (2026-11-19, carte 41 « Outils manquants »)
+
+**D9 bis. L'affectation garde la source, la traduction se calcule à chaque lancement.** L'affectation garde à sa naissance l'agent
+entier (`Agent.kept`), pas ses arguments pour Claude Code : à chaque lancement d'un run, Agent relit l'agent gardé, jamais le fichier de
+l'instance, et le traduit (`--agents`, `--disallowedTools=`, `--plugin-dir`…) avec les outils que l'instance interdit à ce moment-là
+(`LaunchTerms.args`, lu par Session verrou relâché, comme le seuil). Une affectation née avant une version du traducteur, ou avant un
+changement de `denied`, reprend donc avec la traduction d'aujourd'hui, sans changer son empreinte (celle qui fut gardée) ni ses
+versions. Les `args` gardés ne servent plus que de repli à une affectation sans agent gardé ; une session sans propriétaire garde les
+siens. Un fichier d'agent devenu invalide n'arrête que les naissances. Mesuré sur Claude Code 2.1.328 : au `--resume`, `--agents`,
+`--disallowedTools` et `--plugin-dir` changés sont appliqués ; `--append-system-prompt` (et `-file`) est **ignoré**, le prompt système
+ajouté reste celui de la naissance de la session. Les instructions d'un agent ne changent donc que pour une session nouvelle
+(renouvellement, relève), comme avant.

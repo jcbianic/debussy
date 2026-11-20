@@ -3,7 +3,7 @@
 // labelled, and an exchange as the Session layer's panel shows it (`PairView`, a type of that layer, taken as Nuxt gives it). The rules
 // (who is a party, what an exchange is, a state) are the brick's: the console draws them. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { hm, minutes, usd } from "../../../../app/utils/format.ts";
+import { hour, minutes, usd } from "../../../../app/utils/format.ts";
 import { DIRECTOR, roleHue } from "../../../../app/utils/role.ts";
 
 export type CardRelationsRead = Schemas["CardRelations"];
@@ -33,7 +33,7 @@ const exchangeOf = (r: CardRelationsRead, a: string, b: string) => r.exchanges.f
 /** What an exchange said, down (from the one above) and up. */
 export const cardExchangeCounts = (r: CardRelationsRead, a: string, b: string) => ({ down: exchangeOf(r, a, b)?.down ?? 0, up: exchangeOf(r, a, b)?.up ?? 0 });
 
-/** Who is around the centre: on top the one who set it off (the Director for the card's orchestrator, its owner for a delegation), and
+/** Who is around the centre: on top the one who set it off (the Director for the card's handler, its owner for a delegation), and
  * on the right the others it has talked to, in the order of the first message of their exchange. The parties outside the card (the
  * engine, another session) are not drawn. */
 export function cardRelationsAround(r: CardRelationsRead, centre: string): { top: CardRelationParty | undefined; right: CardRelationParty[] } {
@@ -48,23 +48,23 @@ export function cardRelationsAround(r: CardRelationsRead, centre: string): { top
   return { top, right };
 }
 
-/** The chain of owners from the card's orchestrator down to the centre: the breadcrumb. Deduced from the centre alone, so it stays right
- * after a reload. A centre nobody knows is the orchestrator. */
+/** The chain of owners from the card's handler down to the centre: the breadcrumb. Deduced from the centre alone, so it stays right
+ * after a reload. A centre nobody knows is the handler. */
 export function cardRelationsTrail(r: CardRelationsRead, centre: string): CardRelationParty[] {
   const chain: CardRelationParty[] = [];
   for (let p = party(r, centre); p && !chain.includes(p); p = party(r, p.owner)) { chain.unshift(p); if (p.key === r.root) break; }
   const root = party(r, r.root);
   return chain[0]?.key === r.root || !root ? chain : [root];
 }
-/** One step up: the owner of the centre; null at the orchestrator (nothing above to go to). */
+/** One step up: the owner of the centre; null at the handler (nothing above to go to). */
 export const cardRelationsUp = (r: CardRelationsRead, centre: string): string | null => {
   const chain = cardRelationsTrail(r, centre);
   return chain.length > 1 ? chain.at(-2)!.key : null;
 };
-/** The centre the address asks for (`?centre=`, an assignment's name): that delegation, else the orchestrator, without a word. */
+/** The centre the address asks for (`?centre=`, an assignment's name): that delegation, else the handler, without a word. */
 export const cardRelationsCentre = (r: CardRelationsRead, name: string): string =>
   (name && r.parties.find((p) => p.kind === "assignment" && p.name === name)?.key) || r.root;
-/** The sentence under a star that has no one on the right: the orchestrator has asked no one yet; a delegation spoke only to its owner. */
+/** The sentence under a star that has no one on the right: the handler has asked no one yet; a delegation spoke only to its owner. */
 export function cardRelationsNote(r: CardRelationsRead, centre: string): string {
   const { top, right } = cardRelationsAround(r, centre), name = party(r, centre)?.name ?? "";
   if (right.length) return "";
@@ -148,16 +148,16 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
 // ---------------------------------------------------------------- what a bubble says
 
 /** The lines of a bubble's label, from the most to the least important; the layout says how many fit (`label.lines`). */
-export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: string): string[] {
+export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: string, zone: string): string[] {
   const p = party(r, key);
   if (!p) return [];
   const { down, up } = cardExchangeCounts(r, centre, key);
   const talk = `↓${down} ↑${up}`;
   if (key === centre) return [`${p.name}${p.persona ? ` · ${p.persona}` : ""}`, `${p.role} · ${plural(p.runs.length, "run")} · ${usd(p.cost_usd)}`];
-  if (key === DIRECTOR) return ["Directeur", `crée la carte · ${hm(r.start)}`, talk];
-  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${p.persona || p.role}`, `l'a déclenché · ${hm(exchangeOf(r, centre, key)?.first_at ?? p.first_at)}`, talk];
+  if (key === DIRECTOR) return ["Directeur", `crée la carte · ${hour(r.start, zone)}`, talk];
+  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${p.persona || p.role}`, `l'a déclenché · ${hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone)}`, talk];
   const first = p.runs[0], last = p.runs.at(-1);
-  const span = first ? `${hm(first.started_at)}–${last?.ended_at ? hm(last.ended_at) : ""}` : "";
+  const span = first ? `${hour(first.started_at, zone)}–${last?.ended_at ? hour(last.ended_at, zone) : ""}` : "";
   return [p.name, p.persona || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
 }
 
@@ -185,9 +185,9 @@ export function cardRelationsStep(r: CardRelationsRead, centre: string, key: str
 }
 
 /** The exchange of the centre with `key`, word for word, as the panel of an exchange draws it; null when they said nothing to each other.
- * ↓ goes from the party above (the Director, the owner) to the other, ↑ comes back; a journal line is what the card's orchestrator
- * wrote to the Director. */
-export function cardExchangeView(r: CardRelationsRead, centre: string, key: string, now?: number): PairView | null {
+ * ↓ goes from the party above (the Director, the owner) to the other, ↑ comes back; a journal line is what the card's handler
+ * wrote to the Director. Times are read in `zone`. */
+export function cardExchangeView(r: CardRelationsRead, centre: string, key: string, zone: string, now?: number): PairView | null {
   const x = exchangeOf(r, centre, key);
   const index = cardRelationsPartners(r, centre).indexOf(key);
   if (!x || index < 0) return null;
@@ -198,16 +198,16 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
     const down = m.sender === x.a, journal = m.kind === "journal";
     const nature = journal ? "journal" : x.a === DIRECTOR ? "message" : down ? "consigne" : "rapport";
     const waited = m.delivered_at ? minutes(m.at, m.delivered_at) : 0;
-    const wait = m.delivered_at === null ? (now === undefined ? "en attente" : `en attente depuis ${minutes(m.at, now)} min`) : waited >= 2 ? `lu à ${hm(m.delivered_at)} · attendu ${waited} min` : "";
+    const wait = m.delivered_at === null ? (now === undefined ? "en attente" : `en attente depuis ${minutes(m.at, now)} min`) : waited >= 2 ? `lu à ${hour(m.delivered_at, zone)} · attendu ${waited} min` : "";
     return [{
-      id: m.id, kind: journal ? "journal" : "msg", dir: down ? "↓" : "↑", time: hm(m.at), wait, pending: m.delivered_at === null,
+      id: m.id, kind: journal ? "journal" : "msg", dir: down ? "↓" : "↑", time: hour(m.at, zone), wait, pending: m.delivered_at === null,
       route: `${m.sender_name} → ${journal ? `journal${m.label ? ` · ${m.label}` : ""}` : m.to_name}${m.run ? ` · run ${m.run}` : ""} · ${nature}`,
       hue: cardPartyHue(party(r, m.sender)), body: m.text, ...(m.preamble ? { brief: { label: "brief de naissance", text: m.preamble } } : {}),
     }];
   });
   const other = party(r, x.a === centre ? x.b : x.a);
   const what = x.a === DIRECTOR ? "Directeur" : "délégation";
-  const entered = other?.entered ? ` · entré n° ${other.entered} à ${hm(other.first_at)}` : "";
+  const entered = other?.entered ? ` · entré n° ${other.entered} à ${hour(other.first_at, zone)}` : "";
   return { index, total: cardRelationsPartners(r, centre).length, kind: x.a === DIRECTOR ? "director" : "link", title: `${x.a_name} ⇄ ${x.b_name}`, what, summary: `${what} · ↓${x.down} ↑${x.up}${entered}`, items };
 }
 

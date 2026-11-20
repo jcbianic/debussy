@@ -11,6 +11,7 @@ const source = defineModel<string>("source", { default: "" });
 defineEmits<{ install: [names: string[]]; uninstall: [names: string[]]; explore: [name: string]; plug: [source: string]; unplug: [source: string]; update: [] }>();
 const COLUMNS: TableColumn[] = [{ id: "name", label: "Skill" }, { id: "use", label: "Usage" }, { id: "act", label: "" }];
 const rowAttrs = () => ({ "data-test": "agent-skill" });
+const { zone } = useFormat();
 </script>
 
 <template>
@@ -27,7 +28,7 @@ const rowAttrs = () => ({ "data-test": "agent-skill" });
           <span v-if="!row.installed" class="agent-title">appelé sans être installé</span>
           <span v-if="skillProblem(row)" class="agent-error" data-test="agent-skill-problem">{{ skillProblem(row) }}</span>
         </template>
-        <template #cell-use="{ row }"><span data-test="agent-skill-use">{{ skillUse(row) }}</span></template>
+        <template #cell-use="{ row }"><span data-test="agent-skill-use">{{ skillUse(row, zone) }}</span></template>
         <template #cell-act="{ row }">
           <UButton v-if="row.installed" size="xs" color="neutral" variant="outline" icon="i-lucide-trash-2" label="Désinstaller" :disabled="busy" data-test="agent-skill-remove" @click="$emit('uninstall', [row.name])" />
         </template>
