@@ -1,6 +1,7 @@
 """An instance's commands go to the Debussy it runs on this machine (`debussy_cli.relay`), whichever `debussy` they were started
 with: a dev instance's checkout, or, from an installed Debussy, the version the instance pins."""
 
+import shlex
 import sqlite3
 import sys
 
@@ -11,6 +12,7 @@ from debussy.build import build
 from debussy.kernel.errors import Kind
 from debussy.kernel.instance import FILE
 from debussy.kernel.settings import Settings
+from debussy.kernel.work import CONTEXT, Work
 from debussy_cli import app, relay, wiring
 from debussy_cli.common import EXIT
 
@@ -148,3 +150,26 @@ def test_a_session_s_command_handed_to_the_instance_s_debussy_is_not_refused_her
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env, "DEBUSSY_SESSION_ID": "s-1"}))
     site.handover("session", "list", installed=True)  # an installed `debussy` on the PATH: it lands where it is checked
     assert len(site.ran) == 1
+
+
+def test_a_session_under_the_work_environment_reaches_the_engine_through_the_launcher_and_a_clone_s_cli_is_refused(
+    site, tmp_path, capsys, monkeypatch
+):
+    """ADR 0075: the work carries no DEBUSSY_RUNTIME or DEBUSSY_HOME; its launcher sets them and runs the engine's own Debussy."""
+    build(site.s).runtime.serve()
+    engine, branch = tmp_path / "engine", tmp_path / "branch"
+    with sqlite3.connect(site.s.ledger) as db:
+        db.execute("UPDATE debussy_engine SET root = ?", (str(engine),))
+    work = Work.of(site.s, python=engine / ".venv" / "bin" / "python")
+    env = work.env({"PATH": "/usr/bin", "DEBUSSY_SESSION_ID": "s-1", "DEBUSSY_RUNTIME": "x", "DEBUSSY_HOME": "y"})
+    assert not set(CONTEXT) & set(env)  # the session itself knows no instance: a clone's CLI started bare finds none, and is not refused
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env, cwd=tmp_path / "elsewhere"))
+    relay.handover(["session", "list"], where=lambda: branch, code=branch / "core" / "x.py", run=lambda *a: site.ran.append(a))
+    # what the launcher sets, then the CLI it runs: the engine's own passes, a clone's does not
+    context = dict(line.removeprefix("export ").split("=", 1) for line in work.launcher().splitlines() if line.startswith("export "))
+    launched = {**env, **{k: shlex.split(v)[0] for k, v in context.items()}}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(launched))
+    relay.handover(["session", "list"], where=lambda: None, prefix=engine, code=engine / "core" / "x.py", run=lambda *a: site.ran.append(a))
+    with pytest.raises(typer.Exit) as e:
+        relay.handover(["session", "list"], where=lambda: branch, code=branch / "core" / "x.py", run=lambda *a: site.ran.append(a))
+    assert e.value.exit_code == 3 and "NOT_ITS_DEBUSSY" in capsys.readouterr().err and site.ran == []
