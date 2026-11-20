@@ -52,6 +52,9 @@
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
+    debussy board watch --id ID [--json]
+        the board's watch (ADR 0046): each task master and the cards it keeps, the try each is at (n of N), when it was told and since
+        when the card stands still, whether the Director is asked; then the cards stalled and not told yet
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
     debussy board routine on|off --id ID --routine R [--json]
@@ -100,7 +103,7 @@ from debussy.board import (
     SetPause,
     SetQueueShare,
 )
-from debussy.card import Masters, Routines, RoutineState, StateLineView, TurnsView
+from debussy.card import BoardWatch, Masters, Routines, RoutineState, StateLineView, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former
@@ -620,6 +623,27 @@ def routine_text(x: RoutineState) -> str:
 
 def routines_text(x: Routines) -> str:
     return "\n".join([routine_text(r) for r in x.routines] or [f"{x.board}: no routine"])
+
+
+def watch_text(x: BoardWatch) -> str:
+    lines: list[str] = []
+    for k in x.keepers:
+        lines.append(f"{k.name} ({k.status + ' ' + k.session if k.session else 'no session'})")
+        for c in k.cards:
+            ask = ", asks the Director" if c.asks else ""
+            lines.append(
+                f"  card {c.id} « {c.title} » at {c.state}: try {c.n}/{c.tries}, told {c.told_at or 'never'}, stopped since {c.since}{ask}"
+            )
+    if x.unsaid:
+        lines.append("not told yet: " + ", ".join(str(i) for i in x.unsaid))
+    return "\n".join(lines or [f"{x.board}: no card kept"])
+
+
+@app.command()
+@guarded
+def watch(id: Id = "", as_json: Json = False) -> None:
+    """Say a board's watch: its task masters, the cards each keeps and the try each is at, and the cards not told yet."""
+    output(wiring.debussy().cards.watch(_needed(id)), as_json, watch_text)
 
 
 routine_app = typer.Typer(help="A board's routines: the cards it opens by itself. Run one now, switch one off or on.", no_args_is_help=True)
