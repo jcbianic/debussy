@@ -3,7 +3,7 @@
 **Statut** : proposé (2026-11-10), en attente de la confirmation du Directeur. Vient de sa demande (carte 27) : le master d'un board
 n'est qu'une seule conversation ; il en faudrait plusieurs, et pouvoir les archiver. S'appuie sur l'ADR 0028 (un agent est un rôle tenu
 pour un owner ; il est archivé quand toutes ses sessions le sont ; son nom est libéré par l'archivage).
-**Amendé par l'ADR 0073 (2026-11-19)** : une conversation du master se retrouve par le fil de son affectation (`master`), pas en relisant son nom.
+**Amendé par l'ADR 0076 (2026-11-19)** : une conversation du steward se retrouve par le fil de son affectation (`steward`), pas en relisant son nom.
 
 ## Les décisions
 

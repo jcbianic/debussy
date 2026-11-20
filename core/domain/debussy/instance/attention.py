@@ -34,10 +34,10 @@ if TYPE_CHECKING:
 
 # the fields of the definition a restart applies: `[instance]`'s, `ports`, which `[ports]` writes, and `extensions` (ADR 0057: loaded at start);
 # `folder` is where it was found
-FIELDS = ("id", "name", "version", "icon", "product", "ports", "master", "extensions")
+FIELDS = ("id", "name", "version", "icon", "product", "ports", "steward", "extensions")
 
 # those a reload applies at once: the code reads them from the one `Instance` the bricks hold, at each ask. The others are captured when
-# a brick is wired (`product`, `channel`, `ports`, the Instance Master's post) or name the instance's state (`id`): a restart applies them
+# a brick is wired (`product`, `channel`, `ports`, the Instance Steward's post) or name the instance's state (`id`): a restart applies them
 HOT = ("name", "version", "icon")
 
 Act = Literal["", "restart", "update", "start", "open"]

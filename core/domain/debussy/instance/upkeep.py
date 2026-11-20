@@ -10,12 +10,12 @@ Three acts, one read:
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
     upkeep.start(text, caller, subject=, topic=)
-                                a new subject: a sub-agent of the instance's master (ADR 0028), role `instance`, in its folder, its first
+                                a new subject: a sub-agent of the instance's steward (ADR 0028), role `instance`, in its folder, its first
                                 session told the brief (`brief`: what the instance is made of, what to set up, how to restart), then what
                                 the subject is about when the caller says it (its shortcuts: shortcuts.py), followed by the text, which may
-                                be empty. One agent per subject: the Director then speaks to it on its session page. The master,
+                                be empty. One agent per subject: the Director then speaks to it on its session page. The steward,
                                 `instance:<id>` its owner, is born with the first subject, with no session of its own yet
-    upkeep.verify()             after an update that went through: a subject of the master, topic `VERIFY_TOPIC`, told to check that the
+    upkeep.verify()             after an update that went through: a subject of the steward, topic `VERIFY_TOPIC`, told to check that the
                                 boards and their cards came up whole (`VERIFY`), for the Director to read what it found
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: asked of the runtime (ADR 0064), whose cycle `debussy start` watches. Refused to a
@@ -70,8 +70,8 @@ from debussy.kernel.views import View
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
 
-ROLE = "instance"  # a subject's: a sub-agent of the instance's master
-MASTER = "instance-master"  # the role of the instance's master, and its name
+ROLE = "instance"  # a subject's: a sub-agent of the instance's steward
+STEWARD = "instance-steward"  # the role of the instance's steward, and its name
 SHOWN = 50  # the instance's sessions a state lists, newest first
 
 
@@ -127,15 +127,15 @@ def title(i: Instance, text: str, topic: str = "") -> str:
     return clipped_title(line or topic or f"L'instance {i.name}")
 
 
-STAGE_MASTER = "stage-master"  # the post the archivist holds at the final states
-INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's (ADR 0042)
-FUNCTIONS = {INSTANCE_MASTER: "Instance Master"}  # the posts the instance gives, an agent's function among them, with its label
+STAGE_STEWARD = "stage-steward"  # the post the archivist holds at the final states
+INSTANCE_STEWARD = "instance-steward"  # the post the instance gives, its steward's (ADR 0042, 0074)
+FUNCTIONS = {INSTANCE_STEWARD: "Instance Steward"}  # the posts the instance gives, an agent's function among them, with its label
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
 VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau code. Certains déploiements cassent les boards : vérifie que tout est reparti, avant que le Directeur ne s'en aperçoive.
 
 1. `debussy instance show` : la version de Debussy qui tourne, et la définition de l'instance.
-2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son master répond-il, son clone est-il là ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
+2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son steward répond-il, son clone est-il là ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
 3. `debussy card list` et `debussy card awaiting` : les cartes sont-elles là, dans des états que leur board connaît, aucune bloquée par la mise à jour ?
 4. `debussy session list` : aucune session en erreur depuis le redémarrage.
 
@@ -150,7 +150,7 @@ def brief(i: Instance, runtime: Path) -> str:
     to touch, how to restart."""
     product = i.product or "(aucun : à demander au Directeur)"
     return f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
-- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `master` (facultatif : les agents de son poste d'Instance Master, de la fonction `instance-master` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-master`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
+- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `steward` (facultatif : les agents de son poste d'Instance Steward, le poste `instance-steward` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-steward`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
 - `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
 Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
@@ -178,7 +178,7 @@ class Upkeep:
         chance: Callable[[Sequence[str], Sequence[int]], str] = lambda ids, weights: random.choices(ids, weights)[0],
     ):
         """`runtime`: the Debussy that runs here, asked to restart and to update; `folder`: its folder, where the instance's state is
-        kept; `chance`: how the Instance Master's post draws the agent of an assignment (default: at weighted random)."""
+        kept; `chance`: how the Instance Steward's post draws the agent of an assignment (default: at weighted random)."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._folder, self._chance, self._queue_held, self._boards = folder, chance, queue_held, boards
 
@@ -221,7 +221,7 @@ class Upkeep:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
         `topic`, its title when the text says none."""
         i, text = self._need(), text.strip()
-        owner = self._master(i, caller)
+        owner = self._steward(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder), subject) if part)
         born = Birth(
             role=ROLE,
@@ -242,26 +242,26 @@ class Upkeep:
         new: bool = False,
         files: Sequence[Attachment] = (),
     ) -> Told:
-        """A message from the Director to the instance's master, about the agent `agent`, in one of its threads: a subject (role `instance`)
-        of the master named `agent-<id>`, `agent-<id>.2`…, the one named (woken even archived: NOT_FOUND `CONVERSATION`), a new one if `new`,
+        """A message from the Director to the instance's steward, about the agent `agent`, in one of its threads: a subject (role `instance`)
+        of the steward named `agent-<id>`, `agent-<id>.2`…, the one named (woken even archived: NOT_FOUND `CONVERSATION`), a new one if `new`,
         else the newest not archived. A thread is born told the brief of the instance, then the agent's fiche and what the discussion is for.
         The Director's act alone, refused while Debussy is paused; NOT_FOUND `UNKNOWN` for an agent nobody declares or plays."""
         if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur discute d'un agent avec le master de l'instance")
+            raise refused("DIRECTOR", "seul le Directeur discute d'un agent avec le steward de l'instance")
         i = self._need()
         if not files:
             checked_text(text)
         detail = self._agents.agent(agent)  # NOT_FOUND `UNKNOWN`
         if self._paused():
             raise refused("PAUSED", "Debussy est en pause : la discussion reprendra avec lui")
-        master = self._master(i, caller)
-        threads = [a for a in self._agents.list(owner=master, role=ROLE, archived=None).assignments if a.thread == f"about:{agent}"]
-        if (held := pick_conversation(threads, conversation, new, f"le master à propos de l'agent {agent!r}")) is not None:
+        steward = self._steward(i, caller)
+        threads = [a for a in self._agents.list(owner=steward, role=ROLE, archived=None).assignments if a.thread == f"about:{agent}"]
+        if (held := pick_conversation(threads, conversation, new, f"le steward à propos de l'agent {agent!r}")) is not None:
             return self._agents.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         told = "\n\n---\n\n".join((brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail)))
         born = Birth(
             role=ROLE,
-            owner=master,
+            owner=steward,
             title=clipped_title(f"À propos de {detail.agent.name or agent}"),
             cwd=str(i.folder),
             brief=told,
@@ -271,7 +271,7 @@ class Upkeep:
         return self._agents.tell(AssignmentTell(name=name, text=text, birth=born, files=list(files)), caller)
 
     def verify(self) -> Told:
-        """The check after an update: a subject of the master, started by the Director's own act (the update they asked)."""
+        """The check after an update: a subject of the steward, started by the Director's own act (the update they asked)."""
         return self.start("", DIRECTOR, subject=VERIFY, topic=VERIFY_TOPIC)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
@@ -289,8 +289,8 @@ class Upkeep:
         return self._runtime.update(version)
 
     def posts(self) -> list[AgentPost]:
-        """The Instance Master's post in the definition Debussy runs with, each agent that holds it with its weight and its share, and
-        the one on duty: the agent of the instance's master, while it is not archived (ADR 0042). What the Agent brick shows of the
+        """The Instance Steward's post in the definition Debussy runs with, each agent that holds it with its weight and its share, and
+        the one on duty: the agent of the instance's steward, while it is not archived (ADR 0042). What the Agent brick shows of the
         organisation; a post that does not read shows none (the agents' files are read)."""
         if self._instance is None:
             return []
@@ -299,14 +299,14 @@ class Upkeep:
         except DomainError:
             return []
         i, shares = self._instance, post.shares()
-        master = self._agents.owned(f"instance:{i.id}").assignment(name=MASTER)
-        duty = master.role if master is not None and not master.archived else ""
+        steward = self._agents.owned(f"instance:{i.id}").assignment(name=STEWARD)
+        duty = steward.role if steward is not None and not steward.archived else ""
         return [
             AgentPost(
                 agent=a,
                 scope=f"instance:{i.id}",
                 scope_name=i.name,
-                post="Instance Master",
+                post="Instance Steward",
                 function=post.function,
                 weight=w,
                 share=shares[a],
@@ -344,40 +344,41 @@ class Upkeep:
         return found
 
     def _defined(self, folder: Path) -> Instance:
-        """The definition as its file says it now, its Instance Master's post and its archivist read and checked; INVALID when one does not."""
+        """The definition as its file says it now, its Instance Steward's post and its archivist read and checked; INVALID when one does not."""
         defined = read(folder)
         self._post(defined)
         self._archivist(defined)
         return defined
 
     def _archivist(self, i: Instance) -> None:
-        """`[archive] agent` is an agent the instance or the core declares: the archivist holds the Stage Master's post at the final
+        """`[archive] agent` is an agent the instance or the core declares: the archivist holds the Stage Steward's post at the final
         states (ADR 0055); one nobody declares would never archive a card, with nothing to say so. INVALID saying so, as the Instance
-        Master's post does."""
+        Steward's post does."""
         if i.archive is None:
             return
         try:
-            read_post(i.archive.agent, "archive.agent", STAGE_MASTER, self._agents.declared())
+            read_post(i.archive.agent, "archive.agent", STAGE_STEWARD, self._agents.declared())
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
     def _post(self, i: Instance) -> Post:
-        """The Instance Master's post of `i` (`[instance] master`, `instance-master` when unwritten), in the grammar of a board's post,
-        its agents declared by the instance or the core; INVALID saying why, as a board."""
+        """The Instance Steward's post of `i` (`[instance] steward`, or its former `master`; `instance-steward` when unwritten), in the grammar
+        of a board's post, its agents declared by the instance or the core; INVALID saying why, as a board, at the key the file says."""
+        key = "master" if any(f.place == "instance.master" for f in i.former) else "steward"
         try:
-            return read_post(i.master or MASTER, "instance.master", INSTANCE_MASTER, [MASTER, *self._agents.declared()])
+            return read_post(i.steward or STEWARD, f"instance.{key}", INSTANCE_STEWARD, [STEWARD, *self._agents.declared()])
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
-    def _master(self, i: Instance, caller: Caller) -> str:
-        """The key of the instance's master, born once: its agent drawn when it is born (from the instance's post); once born, it keeps its own."""
-        master = Birth(
+    def _steward(self, i: Instance, caller: Caller) -> str:
+        """The key of the instance's steward, born once: its agent drawn when it is born (from the instance's post); once born, it keeps its own."""
+        born = Birth(
             role=self._post(i).draw(self._chance),
             owner=f"instance:{i.id}",
-            title=clipped_title(f"Master de l'instance {i.name}"),
+            title=clipped_title(f"Steward de l'instance {i.name}"),
             cwd=str(i.folder),
         )
-        return self._agents.birth(MASTER, master, caller).key
+        return self._agents.birth(STEWARD, born, caller).key
 
     def _need(self) -> Instance:
         if self._instance is None:

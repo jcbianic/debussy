@@ -8,7 +8,7 @@ POST   /cards/arm                               {board, group?, issue, type?}  a
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
-GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a master), or nothing
+GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
@@ -27,23 +27,23 @@ POST   /cards/{id}/type                         {to}  its type becomes `to`, one
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/pause                        {reason?}  put aside: nothing started or told for it until it resumes; 409 on an archived card
-POST   /cards/{id}/resume                       back at work: its orchestrator told what was kept, in one message; 409 on an archived card
-POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
+POST   /cards/{id}/resume                       back at work: its handler told what was kept, in one message; 409 on an archived card
+POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its handler
 POST   /cards/{id}/comments                     {artifact, text, validated, line?} or a list of them: comments on captures of it (a verdict is the Director's), or
                                                  on lines of a text file (line from 1; 422 COMMENT_LINE past its end, COMMENT_FORM on another form), told once
 POST   /cards/{id}/review                       {path, line, side?, text} or a list of them  comments on lines of the diff of its branch, a
-                                                 journal line each (all or none), told to its orchestrator in one message; 422 for a
+                                                 journal line each (all or none), told to its handler in one message; 422 for a
                                                  file or line not in the diff; it moves nothing
 
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}, a list of them, or {answers, closing?}  answers to questions of a
-                                                 questionnaire on it, a journal line each (all or none), told to its orchestrator in one
+                                                 questionnaire on it, a journal line each (all or none), told to its handler in one
                                                  message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline, never with the right to run a script (a prototype: its own, apart)
 GET    /cards/{id}/artifacts/{n}/source         {lines}: the text of a file artifact, line by line, as a comment's line counts them
 GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
-POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
-POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
-POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its orchestrator; a kind
+POST   /cards/{id}/handler                      {text}  a message to its handler, started by it if it has none
+POST   /cards/{id}/relaunch                     its handler asked where the card is, then to go on (started if it has none)
+POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its handler; a kind
                                                  that answers another names the line it answers by its place (`to`), which waits"""
 
 from __future__ import annotations
@@ -283,8 +283,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def write_card_journal(id: str, body: Write) -> Written:
         return bricks().cards.write(id, body, DIRECTOR)
 
-    @r.post("/{id}/orchestrator", response_model=Told)
-    def tell_card_orchestrator(id: str, body: CardSay) -> Told:
+    @r.post("/{id}/handler", response_model=Told)
+    def tell_card_handler(id: str, body: CardSay) -> Told:
         return bricks().cards.tell(id, body.text, DIRECTOR, [f.attachment() for f in body.files])
 
     @r.post("/{id}/agents/{agent}/conversations", response_model=Told, status_code=201)

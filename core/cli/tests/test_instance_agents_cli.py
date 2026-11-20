@@ -35,7 +35,7 @@ def test_pull_copies_the_template_once_and_the_diff_follows_the_file(world, monk
     again = agents(world, monkeypatch, "pull", "--template", "hr")
     assert again.exit_code == 3 and "existe déjà" in again.output and id in again.output  # refused, naming the agent
     assert agents(world, monkeypatch, "pull", "--template", "ravel").exit_code == 1
-    assert agents(world, monkeypatch, "diff", "--template", "board-master").exit_code == 1  # no file to compare
+    assert agents(world, monkeypatch, "diff", "--template", "board-steward").exit_code == 1  # no file to compare
     path = world.folder.parent / "agents" / f"{id}.toml"
     path.write_text(path.read_text() + "\n# à moi\n")
     assert "-# à moi" in agents(world, monkeypatch, "diff", "--template", "hr").output.replace("\n\n", "\n")

@@ -29,8 +29,8 @@ export type Change = Schemas["Change"];
 export type Phase = Required<Schemas["Phase"]>;
 /** A session of the instance. */
 export type InstanceSession = Schemas["SessionView"];
-/** The instance's master as the assignments say it (GET /assignments/instance-master): its key names its persona. */
-export type InstanceMaster = Schemas["AssignmentDetail"];
+/** The instance's steward as the assignments say it (GET /assignments/instance-steward): its key names its persona. */
+export type InstanceSteward = Schemas["AssignmentDetail"];
 /** What starting a session of the instance returns (POST /instance/sessions). */
 export type InstanceTold = Schemas["Told"];
 /** The console's shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read at each ask), or why they do not read. */
@@ -238,9 +238,9 @@ export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
 }
 
-/** The Instance Master's entry, the last of the Opération section: the instance's sessions, where one talks to it. It is never the current page: `match` carries
- * a fragment, which no path has, so that the Instance at the sidebar's foot stays the one that is. Its command is named, the address being no id (`go.instance.master`). */
-export const INSTANCE_MASTER_NAV: NavItem = { id: "instance-master", to: "/instance#instance-sessions", match: "/instance#instance-sessions", label: "Instance Master", icon: "i-lucide-bot-message-square", command: "go.instance.master", keys: ["g m"] };
+/** The Instance Steward's entry, the last of the Opération section: the instance's sessions, where one talks to it. It is never the current page: `match` carries
+ * a fragment, which no path has, so that the Instance at the sidebar's foot stays the one that is. Its command is named, the address being no id (`go.instance.steward`). */
+export const INSTANCE_STEWARD_NAV: NavItem = { id: "instance-steward", to: "/instance#instance-sessions", match: "/instance#instance-sessions", label: "Instance Steward", icon: "i-lucide-bot-message-square", command: "go.instance.steward", keys: ["g m"] };
 
 /** The Raccourcis page: the console's commands, their keys, and the instance's choice, edited (ADR 0031). */
 export const SHORTCUTS_PAGE = { to: "/instance/shortcuts", label: "Raccourcis clavier", icon: "i-lucide-keyboard" } as const satisfies Destination;
@@ -283,18 +283,18 @@ export function instanceShortcutsSaid(s: InstanceShortcuts | null | undefined): 
   return n ? `${n} commande${n > 1 ? "s" : ""} aux touches choisies par l'instance` : "Les touches de la console : l'instance n'en choisit aucune";
 }
 
-/** What the master's pill says of the instance's subjects: the sessions at work, and the messages waiting for them. */
-export function masterWork(sessions: readonly InstanceSession[]): { running: number; pending: number } {
+/** What the steward's pill says of the instance's subjects: the sessions at work, and the messages waiting for them. */
+export function stewardWork(sessions: readonly InstanceSession[]): { running: number; pending: number } {
   return {
     running: sessions.filter((s) => s.status === "running" || s.status === "starting").length,
     pending: sessions.reduce((n, s) => n + s.pending, 0),
   };
 }
 
-/** The pill's words: « à démarrer » until a subject has made the master born, then what is at work, or that it rests. */
-export function masterText(sessions: readonly InstanceSession[]): string {
+/** The pill's words: « à démarrer » until a subject has made the steward born, then what is at work, or that it rests. */
+export function stewardText(sessions: readonly InstanceSession[]): string {
   if (!sessions.length) return "à démarrer";
-  const { running, pending } = masterWork(sessions);
+  const { running, pending } = stewardWork(sessions);
   const parts = [running ? `${running} en cours` : "", pending ? `${pending} en attente` : ""].filter(Boolean);
   return parts.length ? parts.join(" · ") : "au repos";
 }
