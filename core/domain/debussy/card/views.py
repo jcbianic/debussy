@@ -54,6 +54,21 @@ class NewCard(BaseModel):
     ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
 
 
+class SubCard(BaseModel):
+    """One piece of a split: its title, its brief and its card type (default: the board's first), as a new card's."""
+
+    title: str = Field(min_length=1)
+    brief: str = ""
+    type: str = ""
+
+
+class Split(BaseModel):
+    """What a card is cut into (ADR 0069): two to five sub-cards, in order, born together on its board. The count is the service's to
+    judge, so that its refusal says why."""
+
+    cards: list[SubCard]
+
+
 class Arm(BaseModel):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
     repository, and its card type (default: the board's first)."""
@@ -80,6 +95,7 @@ class CardView(View):
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -100,6 +116,7 @@ class CardView(View):
             issue=c.issue,
             issue_url=issue_url(c.issue),
             routine=c.routine,
+            parent=c.parent,
         )
 
 
@@ -456,6 +473,8 @@ class CardActivity(View):
     since: str = ""
     late: bool = False
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
+    waits_for: str = ""  # who it waits for (`director`, `orchestrator`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
+    waits_on: str = ""
     orchestrator: str = ""
     orchestrator_name: str = ""
     active: int = 0
@@ -481,6 +500,31 @@ class CardAgent(View):
     session: str
     status: str
     interventions: int
+
+
+class SubCardView(View):
+    """A sub-card in its split (ADR 0069): where it stands (`state`, and the `column` of its board that holds it, empty if none does),
+    how it ended (`outcome`: "success" or "failure" at an end state, "": in progress) and what it is doing now (`word`)."""
+
+    id: int
+    title: str
+    state: str = ""
+    column: str = ""
+    outcome: str = ""
+    word: ActivityWord
+
+
+class CardSplit(View):
+    """A card cut into sub-cards (ADR 0069), read from the parent card or from any of them: the parent (`parent`, her `title`), her
+    sub-cards not archived in order, how many are `done` (at an end state, whatever the outcome), how many in all (`total`) and how
+    many `waiting` for the Director (`asks` or `awaits`). Computed by the brick, never kept."""
+
+    parent: int
+    title: str
+    cards: list[SubCardView]
+    done: int = 0
+    total: int = 0
+    waiting: int = 0
 
 
 class CardDetail(View):
@@ -516,6 +560,7 @@ class CardDetail(View):
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
+    split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
 
 
 class DiffRow(View):
@@ -612,11 +657,12 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
-WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
+WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
+    """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
+    when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its orchestrator will be started by the
     next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
@@ -625,13 +671,17 @@ class WaitingCard(View):
     reason: WaitReason
     rank: int = 0
     since: str = ""
+    late: bool = False
 
 
 class WaitingCards(View):
-    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
+    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first),
+    then what the machine holds, those of its board's queue first, by rank, then the others, the oldest first. `paused`: the board is
+    paused, so the cards that wait for the Director are not listed, as `awaiting` leaves them out."""
 
     board: str
     cards: list[WaitingCard]
+    paused: bool = False
 
 
 class BoardStats(View):

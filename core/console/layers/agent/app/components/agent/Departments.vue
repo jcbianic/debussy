@@ -5,6 +5,7 @@ import type { AgentView } from "../../utils/assignments";
 import type { AgentDepartment } from "../../utils/organisation";
 
 const props = defineProps<{ departments: AgentDepartment[]; agents: AgentView[] }>();
+defineEmits<{ talk: [agent: string] }>();
 const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
 </script>
 
@@ -14,7 +15,7 @@ const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
       <header class="org-column-head"><b>{{ d.department || "Sans département" }}</b><span>{{ d.agents.length }}</span></header>
       <template v-for="p in d.agents" :key="p.id">
         <div v-if="byId.get(p.id)" class="org-node" :data-depth="Math.min(p.depth, 5)" data-test="org-node">
-          <AgentBadge :agent="byId.get(p.id)!" />
+          <AgentBadge :agent="byId.get(p.id)!" @talk="$emit('talk', $event)" />
           <span v-if="byId.get(p.id)!.line_error" class="agent-error">{{ byId.get(p.id)!.line_error }}</span>
         </div>
       </template>

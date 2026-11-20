@@ -29,6 +29,10 @@ WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says 
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
+DIRECTOR_WORDS: tuple[ActivityWord, ...] = (
+    "asks",
+    "awaits",
+)  # the activities of a card that waits for the Director (ADR 0023), in the order he reads them: an answer before a verdict
 
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
@@ -329,6 +333,10 @@ class Doing:
     since: str
     late: bool = False
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046, D2)
+    waits_for: str = field(
+        default="", compare=False
+    )  # who it waits for: `director`, `orchestrator` or `queue`; empty: nothing is identified (`CycleRules.doing`)
+    waits_on: str = field(default="", compare=False)  # what it waits for, in words
 
 
 @dataclass(frozen=True)
@@ -378,7 +386,7 @@ class Activity:
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
         since = works.paused if word == "paused" else since
-        return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
+        return Doing(word, since, word in DIRECTOR_WORDS and bool(self.late) and minutes(since, now) >= self.late)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
