@@ -296,6 +296,66 @@ test("while the relations are read, the view says so; a card with no handler say
   assert.equal(none.find("[data-test=card-tell]"), null);
 });
 
+// The centre: a delegation can be made the centre, from the graph or from the panel; the address names it.
+const deep = () => {
+  const r = star();
+  r.parties[3]!.owner = "assignment:2"; r.parties[3]!.depth = 2;
+  r.exchanges[2] = relationsFixture.exchange("assignment:2", "assignment:3", ["m2"]) as never;
+  return r;
+};
+
+test("the centre asked by name is drawn at the centre, with its summary; a name nobody bears is the handler, with no error", async () => {
+  const { find } = await mount(Dashboard, relating({ relations: deep(), centre: "d2" }));
+  assert.equal(bubble(find, "assignment:3")!.getAttribute("data-center"), "true");
+  assert.equal(find("[data-test=relations-summary] b")!.textContent, "d2");
+  assert.equal(find("[data-slot=top]")!.getAttribute("data-key"), "assignment:2");
+  const unknown = await mount(Dashboard, relating({ centre: "personne" }));
+  assert.equal(bubble(unknown.find, "assignment:1")!.getAttribute("data-center"), "true");
+});
+
+test("a double-click on a delegation asks for its name in the address, and lets go of the choice; going up asks for its owner, then the handler", async () => {
+  const { find, emitted, set } = await mount(Dashboard, relating({ relations: deep() }));
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  assert.ok(find("[data-test=link-title]"));
+  bubble(find, "assignment:2")!.dispatchEvent(new Event("dblclick", { bubbles: true }));
+  await nextTick();
+  assert.deepEqual(emitted["update:centre"], [["d1"]]);
+  assert.equal(find("[data-test=link-title]"), null, "the choice is let go");
+  await set({ centre: "d1" });
+  bubble(find, "assignment:3")!.dispatchEvent(new Event("dblclick", { bubbles: true }));
+  assert.deepEqual(emitted["update:centre"]!.at(-1), ["d2"], "a sub-delegation, seen from its owner");
+  await set({ centre: "d2" });
+  bubble(find, "assignment:3")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+  assert.deepEqual(emitted["update:centre"]!.at(-1), ["d1"], "one step up, to its owner, by name");
+  await set({ centre: "d1" });
+  bubble(find, "assignment:2")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+  assert.deepEqual(emitted["update:centre"]!.at(-1), [""]);
+  await set({ centre: "" });
+  const before = emitted["update:centre"]!.length;
+  bubble(find, "assignment:1")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+  assert.equal(emitted["update:centre"]!.length, before, "nothing above the handler");
+});
+
+test("the panel of an exchange offers « Centrer sur … », for a delegation and not for the Director", async () => {
+  const { find, emitted } = await mount(Dashboard, relating());
+  clicked(bubble(find, "director"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-centre-on]"), null);
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  assert.match(find("[data-test=link-actions]")!.textContent!, /Centrer sur d1/);
+  clicked(find("[data-test=relations-centre-on]"));
+  assert.deepEqual(emitted["update:centre"], [["d1"]]);
+});
+
+test("the summary lists the centre's exchanges, and a click on one opens it", async () => {
+  const { find } = await mount(Dashboard, relating());
+  clicked(find("[data-test=summary-exchange][data-key='assignment:3']"));
+  await nextTick();
+  assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d2");
+});
+
 test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {
   const framing = answered({ awaited: [] });
   const { find, emitted } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, texts: { 3: "# v1", 5: "# v2" } }));

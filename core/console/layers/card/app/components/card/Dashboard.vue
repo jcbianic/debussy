@@ -39,9 +39,20 @@ const TALK_VIEWS = [
 ];
 const { zone } = useFormat();
 const picked = ref<string | null>(null);
-const centre = computed(() => props.relations?.root ?? "");
+// The centre of the star is asked by the page from the address (`?centre=`, an assignment's name; "" the handler, and so a name nobody bears).
+const centreName = defineModel<string>("centre", { default: "" });
+const centre = computed(() => (props.relations ? cardRelationsCentre(props.relations, centreName.value) : ""));
+const centreParty = (key: string) => props.relations?.parties.find((p) => p.key === key);
 const exchange = computed(() => (props.relations && picked.value && picked.value !== centre.value ? cardExchangeView(props.relations, centre.value, picked.value, zone.value, props.now) : null));
 const stepExchange = (by: number) => { if (props.relations && picked.value) picked.value = cardRelationsStep(props.relations, centre.value, picked.value, by) ?? picked.value; };
+// Moving the centre lets go of the choice; the handler is "" in the address.
+const recentre = (key: string) => {
+  if (!props.relations) return;
+  picked.value = null;
+  centreName.value = key === props.relations.root ? "" : centreParty(key)?.name ?? "";
+};
+const up = () => { const above = props.relations ? cardRelationsUp(props.relations, centre.value) : null; if (above) recentre(above); };
+const canCentre = computed(() => !!picked.value && picked.value !== DIRECTOR && centreParty(picked.value)?.kind === "assignment");
 const briefLine = computed(() => props.detail.card.brief.split("\n").find((l) => l.trim())?.trim() ?? "");
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 // The panel fills the window (card.css) on the talk and on a type the stage shows: a file, a capture-less form with something deposited.
@@ -115,9 +126,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <BaseEmpty v-if="!detail.handler" data-test="relations-none">Pas de handler : les relations apparaîtront quand la carte en aura un.</BaseEmpty>
             <BaseEmpty v-else-if="!relations" data-test="relations-loading">Les relations se lisent…</BaseEmpty>
             <div v-else class="card-rel" :data-open="picked !== null || undefined" data-test="relations-view">
-              <CardRelations :relations="relations" :centre="centre" :selected="picked" @select="(k) => (picked = k === centre ? null : k)" />
-              <SessionLinkPanel v-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null" />
-              <p v-else class="card-rel__hint" data-test="relations-hint">Un clic sur une bulle ou sur un trait ouvre l'échange, mot pour mot.</p>
+              <CardRelations :relations="relations" :centre="centre" :selected="picked" @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" />
+              <SessionLinkPanel v-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
+                <template v-if="canCentre" #actions>
+                  <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="`Centrer sur ${centreParty(picked!)?.name}`" data-test="relations-centre-on" @click="recentre(picked!)" />
+                </template>
+              </SessionLinkPanel>
+              <CardRelationsSummary v-else :relations="relations" :centre="centre" @select="(k) => (picked = k)" />
             </div>
           </template>
           <template v-else-if="talkView === 'tree' && detail.handler">

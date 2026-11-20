@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsLayout, cardRelationsLabel, cardRelationsStep } from "./cardRelations.ts";
+import { cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp } from "./cardRelations.ts";
 
 const { T, party, exchange, message, card, DIRECTOR } = relationsFixture;
 
@@ -128,4 +128,82 @@ test("the view of the talk tab is the one the address asks for, else the convers
   assert.equal(cardLecture(undefined), "chat");
   assert.equal(cardLecture("ailleurs"), "chat");
   assert.equal(cardLecture(["relations"]), "chat");
+});
+
+/** The handler's delegation d1 (assignment:2) has itself asked d2 (assignment:3), which has asked d3 (assignment:4). */
+const nested = () => {
+  const r = card(3);
+  r.parties[3]!.owner = "assignment:2"; r.parties[3]!.depth = 2;
+  r.parties[4]!.owner = "assignment:3"; r.parties[4]!.depth = 3;
+  r.exchanges[2] = exchange("assignment:2", "assignment:3", ["m2"]) as never;
+  r.exchanges[3] = exchange("assignment:3", "assignment:4", ["m3"]) as never;
+  return r;
+};
+
+test("the breadcrumb is the chain of owners from the handler down to the centre, and is deduced from the centre alone", () => {
+  const r = nested();
+  assert.deepEqual(cardRelationsTrail(r, "assignment:1").map((p) => p.name), ["card-42"]);
+  assert.deepEqual(cardRelationsTrail(r, "assignment:4").map((p) => p.name), ["card-42", "d1", "d2", "d3"]);
+  assert.deepEqual(cardRelationsTrail(r, "nobody").map((p) => p.name), ["card-42"], "an unknown centre is the handler");
+});
+
+test("going up is one step along the chain, and nothing at the handler", () => {
+  const r = nested();
+  assert.equal(cardRelationsUp(r, "assignment:4"), "assignment:3");
+  assert.equal(cardRelationsUp(r, "assignment:2"), "assignment:1");
+  assert.equal(cardRelationsUp(r, "assignment:1"), null);
+});
+
+test("the address names the centre by its assignment; a name nobody bears, or the Director's, brings back the handler", () => {
+  const r = card(2);
+  assert.equal(cardRelationsCentre(r, "d2"), "assignment:3");
+  assert.equal(cardRelationsCentre(r, "card-42"), "assignment:1");
+  assert.equal(cardRelationsCentre(r, "nope"), "assignment:1");
+  assert.equal(cardRelationsCentre(r, "Directeur"), "assignment:1");
+  assert.equal(cardRelationsCentre(r, ""), "assignment:1");
+});
+
+test("a delegation at the centre has on top the one who set it off, and on the right the others it spoke to (none here: the star)", () => {
+  const r = card(3);
+  const around = cardRelationsAround(r, "assignment:3");
+  assert.equal(around.top?.key, "assignment:1");
+  assert.deepEqual(around.right, []);
+  const deep = nested(), inner = cardRelationsAround(deep, "assignment:3");
+  assert.equal(inner.top?.key, "assignment:2");
+  assert.deepEqual(inner.right.map((p) => p.key), ["assignment:4"]);
+});
+
+test("on top, a delegation says it set the centre off, and when", () => {
+  const r = nested();
+  const label = cardRelationsLabel(r, "assignment:3", "assignment:2", "UTC");
+  assert.match(label[0]!, /^d1/);
+  assert.equal(label[1], "l'a déclenché · 10:01");
+  assert.equal(cardRelationsLabel(r, "assignment:1", "director", "UTC")[1]?.startsWith("crée la carte"), true, "the Director still creates the card");
+});
+
+test("the note of a delegation at the centre names who it spoke to and says there is no sub-delegation", () => {
+  assert.match(cardRelationsNote(card(3), "assignment:3"), /^d2 n'a parlé qu'à card-42 : aucune sous-délégation sur cette carte\.$/);
+  assert.equal(cardRelationsNote(card(0), "assignment:1"), "card-42 n'a encore sollicité personne : les relations apparaîtront à sa première délégation.");
+  assert.equal(cardRelationsNote(card(2), "assignment:1"), "");
+  assert.equal(cardRelationsNote(nested(), "assignment:3"), "");
+});
+
+test("the legend names the roles present around the centre, once each, with the colour slot of each", () => {
+  const legend = cardRelationsLegend(card(3), "assignment:1");
+  assert.deepEqual(legend.map((l) => l.label), ["card-handler", "Directeur", "architect", "reviewer"]);
+  assert.equal(legend[1]!.hue, "director");
+  assert.equal(legend[2]!.hue, roleHue("architect"));
+  assert.deepEqual(cardRelationsLegend(card(3), "assignment:3").map((l) => l.label), ["reviewer", "card-handler"], "the centre's role first, then its owner's");
+});
+
+test("on a narrow stage the geometry is the compact one: a smaller circle, bigger bubbles at least, one line of label on the arc", () => {
+  const wide = cardRelationsLayout(card(3), "assignment:1", 900), narrow = cardRelationsLayout(card(3), "assignment:1", 390);
+  assert.equal(wide.compact, false);
+  assert.equal(narrow.compact, true);
+  const at = (l: typeof wide, k: string) => l.nodes.find((n) => n.key === k)!;
+  assert.ok(Math.hypot(at(narrow, "assignment:2").x, at(narrow, "assignment:2").y) < Math.hypot(at(wide, "assignment:2").x, at(wide, "assignment:2").y));
+  assert.equal(at(narrow, "assignment:1").r, 40);
+  assert.ok(narrow.nodes.filter((n) => n.slot === "right" && n.label.side === "right").every((n) => n.label.lines <= 1));
+  assert.ok(narrow.viewBox[2] < wide.viewBox[2]);
+  assert.equal(overlap(cardRelationsLayout(card(20), "assignment:1", 390).nodes), false);
 });
