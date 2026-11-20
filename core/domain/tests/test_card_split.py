@@ -440,7 +440,6 @@ def test_a_mother_off_her_path_stays_an_ordinary_card(drawn):
     assert [g.parent for g in on.columns[0].groups] == [1] and [p.card.id for p in on.columns[0].groups[0].cards] == [2, 3, 4]
 
 
-
 # ---------------------------------------------------------------------------------------- { children = "ended" } (ADR 0069, D7)
 
 SEALED = BOARD.replace('[[states]]\nid = "done"', '[[states]]\nid = "validation"\nwhen = { children = "ended" }\n\n[[states]]\nid = "done"')

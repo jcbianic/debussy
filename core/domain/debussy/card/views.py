@@ -467,6 +467,9 @@ class CardActivity(View):
     since: str = ""
     late: bool = False
     stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
+    kept_by: str = (
+        ""  # the task master its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
+    )
     waits_for: str = ""  # who it waits for (`director`, `orchestrator`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
     orchestrator: str = ""
@@ -480,6 +483,7 @@ class CardActivity(View):
     turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
+    failure: str = ""  # word `failed`: why the engine stopped its orchestrator's run, a tool missing at launch; empty for any other failure
 
 
 class CardAgent(View):
@@ -638,18 +642,19 @@ class PlacedCard(View):
 
 
 class AwaitingCard(View):
-    """A card that waits for the Director: `word`, `asks` (an answer) or `awaits` (a verdict), since when (its activity's), and whether
-    it is late."""
+    """A card that waits for the Director: `word`, `asks` (an answer), `awaits` (a verdict) or `failed` (its orchestrator's run was
+    stopped for a tool it lacks: `why` says which; no other failure is listed), since when (its activity's), and whether it is late."""
 
     card: CardView
     word: str
     since: str
     late: bool = False
+    why: str = ""
 
 
 class AwaitingCards(View):
     """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
-    wait first in each."""
+    wait first in each, then those whose orchestrator was stopped for a missing tool."""
 
     cards: list[AwaitingCard]
 
@@ -813,7 +818,8 @@ class MasterState(View):
     stalled: int = 0
     pool: int = 0
     agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
-    status: Literal["unborn", "idle", "running", "failed"]
+    status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
+    off_since: str = ""
     in_charge: int = 0  # the cards told to it
     cards: list[MasterCard] = []  # those told first (by `since`), then those to tell (by `at`)
     next_card: int = 0  # the first card to tell; 0: none known (a stage master's: at the next entry)

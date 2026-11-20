@@ -5,6 +5,7 @@ un board qui se comporterait à peu près comme le board self de la v4 ? ». Ame
 reviennent, deux formes sur quatre).
 *Amendé par l'ADR 0022* : artefacts, décisions et orchestrateur se déclarent dans un type de carte (`[[types]]`), que le board déclare.
 *Amendé (carte 55)* : la clé `optional` d'un type d'artefact (voir « L'artefact optionnel » en fin de page).
+*Amendé (carte 67)* : le `on` d'une décision peut nommer un artefact optionnel (voir « L'artefact optionnel dans une décision » en fin de page).
 *Amendé par l'ADR 0060* : un dépôt est une ligne mince du journal **et** une rangée de la table `artifacts` (voir « L'artefact a sa table » en fin de page) ; D5 confirmée.
 
 ## Le contexte
@@ -112,6 +113,26 @@ une catégorie sans type est omise) ; versions et compte ne changent pas, ni la 
 - **Il réapparaît au premier dépôt seulement**, pas quand l'orchestrateur l'attend : attendre, c'est exiger, et la garde l'exclut.
 - **Écartée** : lever l'exigence de `demo` pour que les changements backend passent. Le board sépare plutôt la preuve (`demo`, exigée) des
   captures (`screens`, optionnelles).
+
+## L'artefact optionnel dans une décision (amendement, carte 67)
+
+La garde de la carte 55 reste pour une condition d'entrée `{ artifact = … }` ; elle est levée pour le `on` d'une décision. `on` dit ce que
+le verdict couvre ; il n'exige rien : le caractère facultatif reste porté par le type d'artefact (`optional`), les deux notions sont
+indépendantes. La contradiction « caché et bloquant » disparaît, puisque l'artefact ne bloque plus.
+
+- **Les pièces d'une décision**, pour une carte : les types requis de son `on`, plus les facultatifs **déjà déposés** (`cycle.model.pieces`,
+  un seul calcul). Un facultatif non déposé est ignoré : le verdict est demandé, pris et reste vert sans lui.
+- **Un facultatif déposé est couvert** : le verdict l'attend, la carte le montre parmi les pièces du verdict, la décision clôt sa version.
+  Un seul verdict pour l'ensemble ; une remarque sur une pièce se fait par un commentaire d'artefact.
+- **Toute pièce déposée après la décision la périme**, un facultatif déposé pour la première fois aussi : le Directeur ne l'avait pas vu.
+  C'est le calcul de `green`, inchangé.
+- **La fraîcheur ne se juge qu'à l'entrée d'un état** et pour dire ce qui est attendu, jamais rétroactivement : une carte déjà passée plus
+  loin dont on dépose le plan n'est pas égarée. Si l'on rejugeait un jour le `when` de l'état courant (ADR 0065, D3), ce redépôt la rendrait
+  égarée : à écrire alors, pour s'en garder.
+- **La règle interactive s'applique à chaque pièce déposée** : un plan déposé avant un questionnaire est redéposé avec les autres pièces
+  avant que le verdict soit redemandé.
+- **Exiger le plan sur une carte** reste la demande de l'ADR 0044 (`demandable`) : les deux mécanismes se combinent.
+- **Compatibilité** : un relâchement strict. Sans facultatif dans `on`, les pièces sont `on` ; ni migration ni changement du ledger.
 
 ## L'artefact a sa table (amendement, ADR 0060)
 

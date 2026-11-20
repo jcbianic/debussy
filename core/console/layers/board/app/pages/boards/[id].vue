@@ -3,8 +3,11 @@
 // cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
-// to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. Its master (a post's board has none) has its
-// pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
+// to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. Above both, under its tools, the Veille: a band of
+// who watches the board (its master, whose pill opens a panel with the conversation, a post's board having none; its task master; the
+// summary of its stage masters, which leads to the columns; its routines), and in the head of every state of the columns its watch mark
+// (its stage master's pill, or « sans veille »); a click on a master, a mark, a routine or a stalled card's keeper opens its panel (BoardMastersPanel), where one
+// converses with its session. In the rail, which folds to give its width back to the columns,
 // its master first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states). « Supprimer » (a board of its own, never a post's), in its
 // actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
@@ -24,6 +27,20 @@ const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), 
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
+// What watches it (the Veille): its masters, read again and again; the panel of one, and the conversation with its session.
+const veille = useBoardMasters(id, () => !!data.value?.board.problem);
+const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchMaster(key, on));   // a routine's switch or a post's, whichever the panel shows
+const anyStage = computed(() => veille.masters.value.some((m) => m.kind === "stage"));
+const pinged = ref(false);   // the marks of the watched states lit a moment, when the band's summary asks for the columns
+const routine = computed(() => routines.value.find((r) => r.routine.id === veille.routine.value));
+const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
+const showStates = async () => {
+  const marks = [...document.querySelectorAll<HTMLElement>("[data-test=board-stage-mark]")];
+  const targets = marks.length ? marks : [...document.querySelectorAll<HTMLElement>("[data-test=board-stage-none]")];
+  targets[0]?.scrollIntoView({ block: "center", behavior: "smooth" });
+  pinged.value = false; await nextTick(); pinged.value = true;
+  setTimeout(() => { pinged.value = false; }, 2000);
+};
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;
@@ -52,10 +69,13 @@ const beginTalk = () => { talk.begin(); talk.open.value = true; };
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
+// From the Veille: the master's panel, or the master asked for a guard (the message written for it), or a change to a brief.
+const askGuard = () => { message.value = "Ajoute une garde [watch] à ce board."; talk.open.value = true; };
+const askChange = () => { veille.open.value = false; talk.open.value = true; };
 const talkTo = (agent: string) => { if (agent === head.value) talk.open.value = true; else recruited.show(agent); };
 // Its commands' acts (ADR 0031; its meta declares them): the previous and the next conversation, while the panel is open with two or more.
 useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined));
-await Promise.all([b.ready, journal.ready, recruited.ready]);
+await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
 
@@ -67,7 +87,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
-      <BoardMasterPill v-if="data.board.master" :board="data.board" :master="data.master ?? null" :persona="talk.masterPersona.value" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <BoardRecruitPills :shown="pills.shown" :more="pills.more" @open="recruited.show" />
       <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" aria-label="Chercher une carte du board" title="Chercher une carte" data-test="board-search-jump" @click="focusSearch" />
       <BaseSegmented class="page-head__compact" :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab-compact" @update:model-value="showTab" />
@@ -79,6 +98,8 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
+    <BoardMasters :board="data.board" :master="data.master ?? null" :persona="talk.masterPersona.value" :waiting="talk.waiting.value" :masters="veille.masters.value" :states="data.board.states" :routines="routines" :now="now"
+                  @master="talk.open.value = true" @open="veille.show" @ghost="askGuard" @states="showStates" @routine="(r) => veille.show(`routine:${r}`)" />
     <template v-if="tab === 'journal'">
       <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
       <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
@@ -94,8 +115,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :strays="strays" :splits="splits" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @fold="fold">
+                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @fold="fold" @keeper="veille.keeper">
         <template #limit="{ state }">
+          <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :master="boardMasterFor(veille.masters.value, state)" :ping="pinged && (!anyStage || !!boardMasterFor(veille.masters.value, state))" @open="veille.show" />
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
         </template>
         <template #start>
@@ -132,6 +154,10 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
+    <BoardMastersPanel v-model:open="veille.open.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :tab="veille.tab.value" :highlight="veille.highlight.value" :now="now"
+                       :busy="routining.busy.value || veille.switching.busy.value" :failure="routining.failure.value || veille.switching.failure.value" @tab="(t) => veille.tab.value = t" @talk="veille.talk" @ask="askChange" @run="runRoutine" @switch="switchOne" />
+    <SessionTalk v-model:open="veille.talking.value" v-model:message="veille.message.value" :title="veille.title.value" :conversations="[]" :session="veille.session.value" selected="" :fresh="false" :chat="veille.chat.value" :now="now"
+                 :busy="veille.saying.busy.value" :failure="veille.saying.failure.value" @tell="veille.say" />
     <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                  :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value" :failure="recruited.telling.failure.value"
                  @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />

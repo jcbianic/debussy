@@ -46,6 +46,7 @@ type EntryKind = Literal[
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -266,6 +267,12 @@ def lined(capacity: int, entered: Iterable[tuple[int, str]], paused_since: str =
     held = [n for n, at in order if paused_since and at >= paused_since]
     room = capacity or len(before)
     return StateLine(capacity, tuple(before[:room]), tuple(before[room:] + held), bool(paused_since))
+
+
+def relieving(c: CardEntry) -> str:
+    """What a card's new orchestrator is told first when the Director relieves the former one: whose place it takes (data, no order),
+    then what a relaunched orchestrator is told."""
+    return f"Tu prends la relève de l'orchestrateur précédent de la carte {c.id}. {relaunched(c)}"
 
 
 def relaunched(c: CardEntry) -> str:
@@ -645,23 +652,25 @@ def reunited(
 
 def watched(
     board: str,
-    stalled: Sequence[tuple[CardEntry, str]],
+    stalled: Sequence[tuple[CardEntry, str, bool]],
     told: Mapping[int, tuple[str, ...]],
     kept: Mapping[int, str],
     o: Orchestration,
     now: str,
 ) -> list[Summons]:
-    """What each card stalled (`stalled`: each with the stamp since it stands still) is told to a task master of the board, once per
-    stop: the agent that already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its
-    first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass."""
+    """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
+    line, and whether it is silent, ADR 0046 D2 bis) is told to a task master of the board, once per stop or silence: the agent that already keeps it (`kept`), or the first with a place in its pool
+    (`o.pool` cards), or a new one, born at its first card. The places are counted as if every summons were told; one that is not is chosen again by the next pass."""
     keepers = Counter(kept.values())
     out: list[Summons] = []
-    for c, since in sorted(stalled, key=lambda x: x[0].id):
+    for c, since, silent in sorted(stalled, key=lambda x: x[0].id):
         if stop_told(told.get(c.id), since):
             continue
         name = kept.get(c.id) or next(n for n in (master_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
         ago = round(seconds(since, now) / 60)
-        text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
+        what = "travaille sans un mot" if silent else "est arrêtée"
+        why = "" if silent else ", sans explication"
+        text = f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min){why}. Relis-la : `debussy card show --id {c.id}`."
         n = next(i for i in count(1) if master_name(board, n=i) == name)
         master = Master(board, name, f"Task master {n} du board {board}", o)
         out.append(Summons(c, text, Proof("watch", (since,), name), master))

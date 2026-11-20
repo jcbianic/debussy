@@ -99,7 +99,7 @@ class JournalStore:
             found[e.owner].append(e)
         return found
 
-    def last(self, owners: Iterable[str], kinds: Iterable[str]) -> dict[str, Entry]:
+    def last(self, owners: Iterable[str], kinds: Iterable[str] | None) -> dict[str, Entry]:
         (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
         sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned}{kind} GROUP BY owner_kind, owner_ref)"
         return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, *more]))}

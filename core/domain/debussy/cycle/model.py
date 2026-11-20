@@ -202,11 +202,13 @@ class State:
 @dataclass(frozen=True)
 class Watch:
     """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
-    told to one of them, and `pool` the cards each keeps at most."""
+    told to one of them, `pool` the cards each keeps at most, and `silent` the minutes a card at work may go without a line (0: the
+    board does not watch for it, ADR 0046, D2 bis)."""
 
     master: Post
     stalled: int
     pool: int = WATCH_POOL
+    silent: int = 0
 
     def stalls_at(self, word: str, since: str, spoke: str) -> str:
         """The instant a card doing `word` since `since` is stalled (ADR 0046, D2): `stalled` minutes after its orchestrator stopped
@@ -220,6 +222,11 @@ class Watch:
         """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come."""
         at = self.stalls_at(word, since, spoke)
         return bool(at) and seconds(at, now) >= 0
+
+    def silences(self, word: str, last: str, now: str) -> bool:
+        """Whether a card doing `word` is silent at `now` (ADR 0046, D2 bis): it is `running`, and `last`, the stamp of the last line of
+        its journal, whoever wrote it, is `silent` minutes old at least. Off when the board gives no `silent`. No state's name enters it."""
+        return bool(self.silent) and word == "running" and bool(last) and minutes(last, now) >= self.silent
 
 
 @dataclass(frozen=True)
@@ -449,7 +456,10 @@ def awaiting_since(
     deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
     answer it was given (`replies`). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
     last = max((at[n] for n in replies if n in at), default="")
-    return min((max(last, *(at[deposits[a]] for a in x)) if x else max(last, default) for x in on), default="")
+    return min(
+        (max(last, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) if x else max(last, default) for x in on),
+        default="",
+    )
 
 
 def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
@@ -461,6 +471,12 @@ def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
 def minutes(since: str, now: str) -> float:
     """The minutes from one of the ledger's stamps to another."""
     return seconds(since, now) / 60
+
+
+def pieces(t: CardType, x: Decision, f: Facts) -> tuple[str, ...]:
+    """What a decision covers on this card: the artifact types of its `on` that the card must carry, and those it may go without
+    once deposited; an optional one not deposited is ignored (ADR 0021, card 67)."""
+    return tuple(a for a in x.on if f.deposits.get(a) or not ((d := t.artifact(a)) and d.optional))
 
 
 def green(x: Decision, f: Facts) -> bool:

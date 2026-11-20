@@ -223,6 +223,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def pause_card(id: str, body: CardWhy | None = None) -> CardView:
         return bricks().cards.pause(id, DIRECTOR, body.reason if body else "")
 
+    @r.post("/{id}/relieve", response_model=Told)
+    def relieve_card(id: str, body: CardWhy | None = None) -> Told:
+        return bricks().cards.relieve(id, body.reason if body else "", DIRECTOR)
+
     @r.post("/{id}/resume", response_model=CardView)
     def resume_card(id: str) -> CardView:
         return bricks().cards.resume(id, DIRECTOR)

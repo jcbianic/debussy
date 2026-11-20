@@ -7,7 +7,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
-from debussy.session import Start, Tell
+from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration
 
@@ -779,3 +779,30 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert r.exit_code == 0 and "warning: DEBUSSY_SESSION_ID inconnue is not in the ledger: acting as the director" in r.output
     assert world.sessions.get("card-1").messages[-1].sender == "director"
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
+
+
+def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_tool(world, cli):
+    world.define(
+        "act",
+        '[board]\nname = "Act"\n[[types]]\nid = "idea"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
+    cli("card", "create", "--title", "Sans Bash", "--board", "act")
+    world.agent.init(world.sessions.get("card-1").runs[-1].id, model="opus", tools=("Read",))
+    world.sessions.sweep()
+
+    assert "failure outils manquants : Bash" in cli("card", "show", "--id", "1").output
+    out = cli("card", "awaiting").output
+    assert "failed since" in out and "outils manquants : Bash" in out and out.splitlines()[-1] == "-- 1 card(s) await the Director"
+
+
+def test_relieve_hands_a_card_to_a_new_orchestrator_and_says_so_in_the_journal(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its orchestrator is at work: stop it first
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    r = cli("card", "relieve", "--id", "1", "--reason", "new agent")
+    assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
+    assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
+    assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card
