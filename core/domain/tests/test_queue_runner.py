@@ -7,6 +7,9 @@ import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+import pytest
 
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
@@ -302,12 +305,28 @@ NICE_BODY = "print('job', os.nice(0), flush=True)\nsubprocess.run([sys.executabl
 
 
 def test_a_job_and_its_children_run_ten_steps_nicer_than_who_queued_it(tmp_path):
+    """`os.nice` stops at 19 on every platform, macOS included (`setpriority` alone reaches 20)."""
     q = guarded(tmp_path, mem="0")
     ended = q.wait(q.submit(command(tmp_path, "nicer", NICE_BODY), str(tmp_path), DIRECTOR).id, timeout=30)
     words = q.output(ended.id).text.split()
-    ours = os.nice(0)
-    want = min(ours + 10, 19 if sys.platform != "darwin" else 20)
+    want = min(os.nice(0) + 10, 19)
     assert (ended.returncode, int(words[words.index("job") + 1]), int(words[words.index("child") + 1])) == (0, want, want)
+
+
+@pytest.mark.parametrize("start", [0, 10])
+def test_the_job_s_nice_holds_whatever_the_nice_of_the_process_that_queues_it(start):
+    """The test above re-run in a process that starts at `start`: who runs the suite must not change the result."""
+    if os.nice(0) > start:
+        pytest.skip("a process cannot lower its own nice")
+    me = "domain/tests/test_queue_runner.py::test_a_job_and_its_children_run_ten_steps_nicer_than_who_queued_it"
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "--no-cov", "-p", "no:cacheprovider", f"{Path(__file__).parents[2] / me}"],
+        preexec_fn=lambda: os.nice(start - os.nice(0)),
+        capture_output=True,
+        text=True,
+        cwd=Path(__file__).parents[2],
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 def test_the_supervisor_keeps_its_priority(tmp_path):
