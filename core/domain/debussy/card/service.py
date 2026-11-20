@@ -104,7 +104,7 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import CardEntry, Choice, Job, Reply
+from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, stage_outcome, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -144,6 +144,7 @@ from debussy.card.views import (
     DepositCount,
     Deposited,
     DepositedFile,
+    Handled,
     IssueView,
     JournalLine,
     Keeper,
@@ -1614,6 +1615,7 @@ class Cards:
         unfinished, activities, spoke = self._unfinished(board, cycles) if guarded else ([], {}, {})
         candidates = self._signalled(cycles, unfinished, activities, spoke) if guarded else []
         tries = next((m.tries for m in declared if not m.state), 0)
+        asking = {c.id for c in unfinished if activities[c.id].word == "asks"}
         with self._lock:
             live = self._store.listed(board=board)
             kept = self._store.watched(board) if guarded else {}
@@ -1621,6 +1623,8 @@ class Cards:
             stage_told = self._store.told("stage", (c.id for c in live))
             off = self._store.off(board)
             lines = self._journals.last([d.owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
+            signals = self._journals.last([d.owner(c.id) for c in live], ("watch",)) if guarded else {}
+            moves = self._journals.of_each([d.owner(c) for c in stage_told], ("state",))
         keeping: dict[str, builtins.list[WatchedCard]] = {}
         for c in sorted((c for c in unfinished if c.id in kept), key=lambda c: c.id):
             said, line = watch_told.get(c.id, ()), lines.get(d.owner(c.id))
@@ -1636,6 +1640,8 @@ class Cards:
                     asks=activities[c.id].word == "asks",
                 )
             )
+        current = {c.id: since for c, since, *_ in candidates}
+        by_id = {c.id: c for c in live}
         known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
         out = []
         for m in declared:
@@ -1660,6 +1666,22 @@ class Cards:
                     for c, since, at, *_ in candidates
                 ]
             found.sort(key=lambda x: (not x.told, x.since if x.told else x.at, x.card))
+            if m.state:
+                handled = [
+                    Handled(card=c, title=by_id[c].title, at=shifted(k[1], m.after * 60), outcome=out_, to=to)
+                    for c, k in stage_told.items()
+                    if c in by_id and len(k) == 2 and k[0] == m.state
+                    for out_, to in [stage_outcome(m.state, k[1], [(e.at, e.text) for e in moves[d.owner(c)]])]
+                ]
+            else:
+                handled = []
+                for c in live:
+                    if (line := signals.get(d.owner(c.id))) is None:
+                        continue
+                    keeper, n, stop = j.signalled(line)
+                    outcome = task_outcome(stop, current.get(c.id), c.id in asking)
+                    handled.append(Handled(card=c.id, title=c.title, at=line.at, outcome=outcome, keeper=keeper, n=n, since=stop))
+            handled.sort(key=lambda h: (h.at, h.card), reverse=True)
             agents = theirs.get(key, [])
             due = next((x for x in found if not x.told), None)
             suspended = key in off
@@ -1684,6 +1706,7 @@ class Cards:
                     cards=found,
                     next_card=due.card if due else 0,
                     next_at=due.at if due else "",
+                    handled=handled[:HANDLED],
                 )
             )
         return Stewards(board=board, stewards=out)

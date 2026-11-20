@@ -908,6 +908,20 @@ class StewardCard(View):
     kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
 
 
+class Handled(View):
+    """A card a steward handled (`StewardState.handled`): `at` the notice, and how it stands. A task steward's: its keeper, the try `n` and
+    the stop it said (`since`), `lifted`, `raised` or `ongoing`; a stage steward's: `left` (to `to`) or `still` there."""
+
+    card: int
+    title: str
+    at: str
+    outcome: Literal["lifted", "raised", "ongoing", "left", "still"]
+    keeper: str = ""
+    n: int = 0
+    since: str = ""
+    to: str = ""
+
+
 class StewardState(View):
     """A steward of a board and what it has to watch (card 56): the guard's task stewards (`id` `watch`) or the stage steward of a state
     (`stage:<state>`, the archivist's among them): its post read without drawing, its assignments, the cards told and to tell, the next due."""
@@ -931,6 +945,7 @@ class StewardState(View):
     cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
+    handled: list[Handled] = []  # the cards it handled, the latest first, bounded
 
 
 class Stewards(View):

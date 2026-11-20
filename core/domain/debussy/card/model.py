@@ -335,6 +335,25 @@ def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
     return key is not None and key[-1:] == (since,)
 
 
+HANDLED = 20  # how many cards a steward's list of those it handled keeps
+
+
+def task_outcome(said: str, current: str | None, asked: bool) -> Literal["lifted", "raised", "ongoing"]:
+    """How a task steward's notice stands: `raised` when the Director was asked (a card that asks no more stands still: its stop is
+    his now); else `lifted` when the stop it said (`said`, empty for a line that did not carry it) is no more the card's (`current`: the
+    stamp of the stop the card is at now, None when it is at none); else `ongoing`."""
+    if asked:
+        return "raised"
+    return "lifted" if current is None or (said and said != current) else "ongoing"
+
+
+def stage_outcome(state: str, entered: str, moves: Sequence[tuple[str, str]]) -> tuple[Literal["left", "still"], str]:
+    """Whether a card told to the steward of `state` at its entry (`entered`) left it, and to which state: read from the card's moves,
+    each (when, state entered), in order. The first move after that entry is the way out; none: still there."""
+    after = [m for m in moves if m[0] > entered or (m[0] == entered and m[1] != state)]
+    return ("left", after[0][1]) if after else ("still", "")
+
+
 def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
     """Where a steward is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
     or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
