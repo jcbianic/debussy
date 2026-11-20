@@ -1,5 +1,5 @@
 """agent: the Agent brick. An agent is a role held for an owner, played by sessions (ADR 0028): the bricks above give it its role
-and its owner (an orchestrator, a master, the instance's master and its sub-assignments). Its sessions are owned by `assignment:<id>`, the one kind of owner it gives Session; its
+and its owner (a handler, a steward, the instance's steward and its sub-assignments). Its sessions are owned by `assignment:<id>`, the one kind of owner it gives Session; its
 current session, the newest not archived, hears what is said to it and bears its name; once its context reached the threshold (its
 post's, given at its birth, else its model's or the instance's), the next run starts a new session of the same assignment (ADR 0042, D5). It stands on Session and names no brick above it:
 its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does (ADR 0016).
@@ -25,7 +25,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
-    free_conversation("master", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads)
+    free_conversation("steward", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads)
                                   # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their launch arguments (worked out again each time)
@@ -35,7 +35,7 @@ Its interface is this package, and nothing else may be imported from outside the
     Birth(role="lead", over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
-    assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0073): the system emits its id (`AgentCreated.id`,
+    assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0076): the system emits its id (`AgentCreated.id`,
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
@@ -67,7 +67,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     An agent is read from a file when its id was emitted (the registry holds it) or, until the ids are migrated, when it is a word; a file at the
     form of an emitted id that nothing emitted is refused, with its reason, in `agents()`; on a ledger new on this machine the files at that form
-    are adopted (ADR 0073, D7).
+    are adopted (ADR 0076, D7).
 
     wire(ledger, settings, sessions, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
@@ -159,7 +159,7 @@ def wire(
         skills=library,
         runtime=settings.runtime,
         repo=repo,
-        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the agents its repository carries are adopted (ADR 0073, D7)
+        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the agents its repository carries are adopted (ADR 0076, D7)
     )
 
 

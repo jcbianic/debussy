@@ -1,4 +1,4 @@
-"""The ids of the agents are emitted (ADR 0073, PR 4b): an agent is born by `create` (a name) or by `pull` (a template), at an id the system
+"""The ids of the agents are emitted (ADR 0076, PR 4b): an agent is born by `create` (a name) or by `pull` (a template), at an id the system
 emits and the registry holds; a file at the form of an emitted id that nothing emitted is refused with its reason; a ledger new on this
 machine adopts the files of the repository at that form; a word, the former id, is still read until the migration."""
 

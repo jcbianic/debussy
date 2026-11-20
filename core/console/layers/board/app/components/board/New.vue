@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The form of a new board: its name (the only field required; the system emits its id, which names its file, ADR 0073), what it must do,
+// The form of a new board: its name (the only field required; the system emits its id, which names its file, ADR 0076), what it must do,
 // in words, and, folded, its repository (the instance's Product by default) and the path of its clone (Debussy's by default). Its Board
-// Master is born and writes its file in the instance's repository from there. Presenter: the page holds the form (v-model:form) and
+// Steward is born and writes its file in the instance's repository from there. Presenter: the page holds the form (v-model:form) and
 // sends it (useBoardCreation).
 import type { NewBoard } from "../../utils/boards";
 
@@ -15,7 +15,7 @@ defineEmits<{ submit: [] }>();
 <template>
   <BaseFormDialog v-model:open="open" title="Nouveau board" trigger="Nouveau board" submit="Demander" :busy="busy" :error="error" :ready="ready" data-test="new-board" @submit="$emit('submit')">
     <UFormField label="Nom" required help="ce que la console montre ; son id est émis par Debussy, deux boards peuvent porter le même nom"><UInput :model-value="form.name" class="field-wide" autofocus data-test="new-board-name" @update:model-value="(v) => set('name', v)" /></UFormField>
-    <UFormField label="Ce qu'il doit faire" help="ses états, ce qu'il faut pour entrer dans chacun… ; son master naît et écrit son fichier dans le dépôt de l'instance"><UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="new-board-brief" @update:model-value="(v) => set('brief', v)" /></UFormField>
+    <UFormField label="Ce qu'il doit faire" help="ses états, ce qu'il faut pour entrer dans chacun… ; son Steward naît et écrit son fichier dans le dépôt de l'instance"><UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="new-board-brief" @update:model-value="(v) => set('brief', v)" /></UFormField>
     <details class="form-more">
       <summary>Dépôt et clone</summary>
       <div class="form-stack">

@@ -16,7 +16,7 @@ SCHEMA_V1 = """
     CREATE TABLE ids (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL);
 """
 
-# The ids a ledger from before the emission (ADR 0073) is given, drawn in SQL for each board of `boards` and each agent it cites (a role
+# The ids a ledger from before the emission (ADR 0076) is given, drawn in SQL for each board of `boards` and each agent it cites (a role
 # of an assignment or of a session, an agent a proposal was made for, an agent that owns an assignment), but those already emitted. The
 # correspondence stays in `id_rekey` for the step that rewrites the files. A draw (a letter, five symbols: `ids.model.draw`) that meets
 # another or an id of the registry is the primary key's refusal: the migration fails, replays at the next start, and the update goes back

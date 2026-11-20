@@ -35,7 +35,7 @@ def test_pull_copies_the_template_once_and_the_diff_follows_the_file(world, monk
     again = agents(world, monkeypatch, "pull", "--template", "hr")
     assert again.exit_code == 3 and "existe déjà" in again.output and id in again.output  # refused, naming the agent
     assert agents(world, monkeypatch, "pull", "--template", "ravel").exit_code == 1
-    assert agents(world, monkeypatch, "diff", "--template", "board-master").exit_code == 1  # no file to compare
+    assert agents(world, monkeypatch, "diff", "--template", "board-steward").exit_code == 1  # no file to compare
     path = world.folder.parent / "agents" / f"{id}.toml"
     path.write_text(path.read_text() + "\n# à moi\n")
     assert "-# à moi" in agents(world, monkeypatch, "diff", "--template", "hr").output.replace("\n\n", "\n")
@@ -70,8 +70,8 @@ def test_pull_and_diff_take_a_template_not_an_id(world, monkeypatch):
 def test_the_diff_of_a_template_reads_the_file_that_names_it(world, monkeypatch):
     folder = world.folder.parent / "agents"
     folder.mkdir()
-    (folder / "beethoven.toml").write_text('template = "board-master"\ninstructions = "Tu es Beethoven."\n')
+    (folder / "beethoven.toml").write_text('template = "board-steward"\ninstructions = "Tu es Beethoven."\n')
     listed = json.loads(agents(world, monkeypatch, "list", "--json").output)
-    assert next(x for x in listed if x["id"] == "board-master")["state"] == "pulled"
-    r = agents(world, monkeypatch, "diff", "--template", "board-master")
+    assert next(x for x in listed if x["id"] == "board-steward")["state"] == "pulled"
+    r = agents(world, monkeypatch, "diff", "--template", "board-steward")
     assert r.exit_code == 0 and r.output.startswith("--- agents/beethoven.toml")

@@ -13,7 +13,7 @@ refused:
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
-    template = "hr"                          # the word of the template it was copied from (ADR 0073): where it comes from, not received, no part of its version
+    template = "hr"                          # the word of the template it was copied from (ADR 0076): where it comes from, not received, no part of its version
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
     [persona]                                # optional: who the agent presents itself as
@@ -47,7 +47,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
-    "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
+    "function": "le type d'un poste se lit à la clé qui le déclare (steward, handler…) : retirez la clé",
     "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
     "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0071) : retirez la clé",
 }
@@ -204,7 +204,7 @@ def an_image(face: str) -> bool:
 
 
 def template_of(table: Any, where: str) -> str | None:
-    """The word of the template a file says it was copied from (ADR 0073): None when it says none; INVALID when it is no word. It is
+    """The word of the template a file says it was copied from (ADR 0076): None when it says none; INVALID when it is no word. It is
     where the agent comes from: the agent does not receive it and it is no part of its version."""
     if not isinstance(table, dict) or "template" not in table:
         return None

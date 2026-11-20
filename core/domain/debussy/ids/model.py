@@ -1,4 +1,4 @@
-"""model: the words of the module Ids (ADR 0073), pure. Nothing here touches a file, a process or the ledger.
+"""model: the words of the module Ids (ADR 0076), pure. Nothing here touches a file, a process or the ledger.
 
 An **id** is emitted by the system, never chosen: six characters of Crockford's base32 in lower case (no `i`, `l`, `o`, `u`), the first
 a letter, so that it passes the grammars of words and is never read as a number (`k7m2qx`). It has no prefix of its kind. `draw` makes

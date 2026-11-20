@@ -34,7 +34,7 @@
   face(id)                   the image its persona names, in the instance's repository (a file)
   report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
                              current session of its owner, in the name of the delegation's session; an owner with no session (one
-                             that owns before it speaks: the Instance Master) is told nothing
+                             that owns before it speaks: the Instance Steward) is told nothing
   terms(owner, role)         what an assignment (`assignment:<id>`) says at each launch of one of its sessions' runs (`LaunchTerms`): when
                              its sessions give way to a new one (its threshold, its post's else its model's else the instance's
                              (`Relief.of`), its brief, what the new one is told first, whether its post relieves it) and the tools its
@@ -145,8 +145,8 @@ class Assignments:
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
         holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's);
-        `ids`: the registry that emits an agent's id (ADR 0073; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
-        files of `agents/` at the form of an emitted id are adopted by the registry now (ADR 0073, D7; default: no)."""
+        `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
+        files of `agents/` at the form of an emitted id are adopted by the registry now (ADR 0076, D7; default: no)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._relief = posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
@@ -168,7 +168,7 @@ class Assignments:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def resolve(self, ref: str) -> str:
-        """The agent a reference to one names (ADR 0073), whoever gives it (a post, `[instance] master`, `[archive] agent`, a default of
+        """The agent a reference to one names (ADR 0076), whoever gives it (a post, `[instance] steward`, `[archive] agent`, a default of
         the core): an id that has a file; else a template's word, the agent that comes from it, or the generic one served under it when
         none does. INVALID when two agents come from the word: a reference then names one by its id."""
         return self.templates.resolve(ref)
@@ -208,10 +208,10 @@ class Assignments:
 
     def delegate(self, req: Delegation, caller: Caller) -> Told:
         """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
-        the text), working in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
+        the text), working in `req.cwd`, else in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
         an agent already in the chain of owners of the caller's assignment, the caller's own included, is refused, so that a chain
         always ends (ADR 0071, D2); a declared right, never a security boundary (ADR 0018). What a brick above gives an assignment
-        (the Instance Master's subjects) is no delegation and goes through `tell`."""
+        (the Instance Steward's subjects) is no delegation and goes through `tell`."""
         if caller.kind != "session":
             raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID)")
         session = self._sessions.get(caller.ref).session
@@ -229,11 +229,13 @@ class Assignments:
             raise refused(
                 "IN_CHAIN", f"{req.to} est déjà dans la chaîne ({' → '.join(chain)}) : il ne peut pas la rejoindre une seconde fois"
             )
+        if req.cwd and not Path(req.cwd).is_absolute():
+            raise invalid("CWD", f"le dossier d'une délégation est un chemin absolu, pas {req.cwd!r}")
         birth = Birth(
             role=req.to,
             owner=_own(mine[0]),
             title=req.title,
-            cwd=mine[0].entry.cwd,
+            cwd=req.cwd or mine[0].entry.cwd,
             brief=req.brief,
         )
         return self.tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)
@@ -242,7 +244,7 @@ class Assignments:
         """The brick's pass (ADR 0028, « Ce qui suit », 2; ADR 0016, D2): each run of a delegation that ended since the last pass
         (`Sessions.ended`, from the cursor kept in its table), told to its owner's current session, which goes on; the sender is the
         delegation's session (the end of its run is its last word). Its first pass reads from then on. An owner that has no session is
-        told nothing: it never spoke (the Instance Master, whose subjects the Director opens and reads). The cursor moves before the
+        told nothing: it never spoke (the Instance Steward, whose subjects the Director opens and reads). The cursor moves before the
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. How many were told."""
         if self._sessions.capacity().paused:
@@ -350,7 +352,7 @@ class Assignments:
         files: Sequence[Attachment] = (),
         about: str = "",
     ) -> Told:
-        """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
+        """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the steward's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
         one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0068). The Director's act alone, refused while Debussy is paused."""
@@ -455,7 +457,7 @@ class Assignments:
         return self.templates.unfilled(list(self._posts()))
 
     def declared(self) -> list[str]:
-        """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0073), and those
+        """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
         a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
         ADR 0042, D1 bis)."""
         return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list())})
@@ -473,7 +475,7 @@ class Assignments:
         return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
 
     def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
-        """An agent born by its name (ADR 0073): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
+        """An agent born by its name (ADR 0076): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
         alone, not committed; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
         `NO_INSTANCE` where no instance holds files."""
         name = req.name.strip()
@@ -553,7 +555,7 @@ class Assignments:
         )
 
     def _discussions(self, id: str, names: Mapping[str, str]) -> list[AssignmentView]:
-        """The threads about the agent `id` with a master above (those born with the thread `about:<id>`, owned by an assignment), newest first."""
+        """The threads about the agent `id` with a steward above (those born with the thread `about:<id>`, owned by an assignment), newest first."""
         with self._lock:
             found = [a for a in self._store.listed(thread=f"about:{id}", archived=None) if a.entry.owner.kind == "assignment"]
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
@@ -903,7 +905,7 @@ class Assignments:
 
     def _read(self, id: str) -> Agent | None:
         """The agent `agents/<id>.toml` declares (None: no instance, or no such file); INVALID when it does not read, or when its id has the
-        form of an emitted one that nothing emitted (ADR 0073: a hand cannot make an agent)."""
+        form of an emitted one that nothing emitted (ADR 0076: a hand cannot make an agent)."""
         if self._agents is None:
             return None
         if why := self.templates.refusal(id):

@@ -1,5 +1,5 @@
-"""The archivist (ADR 0055): when the instance's `[archive]` names one, it holds the stage master's post at the final states of every
-board that names no master of its own, and is told each card that stayed there `after`, once per entry, at most three a pass. Through
+"""The archivist (ADR 0055): when the instance's `[archive]` names one, it holds the stage steward's post at the final states of every
+board that names no steward of its own, and is told each card that stayed there `after`, once per entry, at most three a pass. Through
 the interface, on an in-memory ledger."""
 
 import pytest
@@ -29,7 +29,7 @@ end = "failure"
 [[states]]
 id = "promoted"
 end = "success"
-master = "promoter"
+steward = "promoter"
 
 """
 DAY = "2026-11-{:02d}T10:00:00Z"
@@ -37,7 +37,7 @@ DAY = "2026-11-{:02d}T10:00:00Z"
 
 @pytest.fixture
 def archiving(world):
-    """Two boards, `alpha` and `beta`, and the instance's archivist `nadia`, a stage master it declares, `after` a week."""
+    """Two boards, `alpha` and `beta`, and the instance's archivist `nadia`, a stage steward it declares, `after` a week."""
     for id in ("alpha", "beta"):
         world.define(id, BOARD.format(id=id))
     agents = world.folder.parent / "agents"
@@ -143,7 +143,7 @@ def test_a_card_that_leaves_and_comes_back_starts_its_delay_again(archiving):
     assert told(archiving)
 
 
-def test_a_state_that_names_its_own_master_keeps_it_and_the_archivist_is_not_told(archiving):
+def test_a_state_that_names_its_own_steward_keeps_it_and_the_archivist_is_not_told(archiving):
     finish(archiving, state="promoted")
     archiving.at = DAY.format(30)
     archiving.cards.sweep()
