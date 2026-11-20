@@ -331,6 +331,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-bar i { flex-basis: 0; }
 .rail-bar i[data-part="handler"], .rail-legend i[data-part="handler"] { background: var(--sk-accent); }
 .rail-bar i[data-part="delegation"], .rail-legend i[data-part="delegation"] { background: var(--sk-info); }
+.rail-bar i[data-part="sub-cards"], .rail-legend i[data-part="sub-cards"] { background: var(--sk-human); }
 .rail-legend { display: flex; flex-direction: column; gap: 3px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
 .rail-legend li { display: flex; align-items: center; gap: 6px; }
 .rail-legend i { flex: none; width: 8px; height: 8px; }

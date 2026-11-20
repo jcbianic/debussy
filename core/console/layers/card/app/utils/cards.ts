@@ -593,7 +593,7 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
 
-const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main" };
+const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main", "sub-cards": "Sous-cartes" };
 const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
 
 /** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
@@ -646,11 +646,11 @@ export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string;
 
 /** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
  * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
-export function cardRailCost(c: CardCost): { parts: { part: "handler" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
-  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main" } as const;
-  const sum = (p: "handler" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
+export function cardRailCost(c: CardCost): { parts: { part: CardCost["parts"][number]["part"]; label: string; cost_usd: number; pct: number }[]; models: string } {
+  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main", "sub-cards": "Sous-cartes" } as const;
+  const sum = (p: keyof typeof labels) => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
   const pct = (n: number) => (c.total_usd ? Math.round((n / c.total_usd) * 100) : 0);
-  const parts = (["handler", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
+  const parts = (Object.keys(labels) as (keyof typeof labels)[]).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
 }
