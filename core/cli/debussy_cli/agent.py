@@ -51,6 +51,7 @@ import typer
 from debussy.agent import (
     AgentComparisons,
     AgentCosts,
+    AgentCreated,
     AgentDetail,
     AgentListing,
     AgentProposal,
@@ -171,7 +172,7 @@ def create_agent(
 ) -> None:
     """Create an agent by its name: its id is emitted and its file written in the instance's `agents/` (to commit)."""
     debussy = wiring.debussy()
-    made = debussy.assignments.create(NewAgent(name=name), caller_of(debussy))
+    made: AgentCreated = debussy.assignments.create(NewAgent(name=name), caller_of(debussy))
     output(made, as_json, lambda a: f"created {a.id} « {a.name} »")
 
 
