@@ -316,8 +316,10 @@ not an agent, is no layer of one and has no post: once copied, the agent keeps n
 _Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint
 
 **Pull** (a template):
-Copy an agent template into `agents/<id>.toml` of the instance: the Director's act, refused if the file exists, never done by `init` or at
-start. From then on the file is the agent's alone; `diff` shows its gap with the template today. French: *tirer*.
+Copy an agent template into a new agent of the instance, `agents/<id>.toml`, where the system emits the id (ADR 0071) and the file says
+`template = "<word>"`: the Director's act, refused if an agent already comes from it, never done by `init` or at start. From then on the
+file is the agent's alone; `diff` shows its gap with the template today. An agent with no template is born by its name (`debussy agent
+create --name`). French: *tirer*.
 _Avoid_: Install, apply, import
 
 **Generic agent**:

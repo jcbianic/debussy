@@ -108,10 +108,10 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
         "lead",
         'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
     )
-    declare(world, "keeper", "")
+    declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0071)
     declare(world, "scribe", 'effort = "low"\n')
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
-    keeper, lead, scribe = world.assignments.agents().agents  # by id
+    lead, keeper, scribe = world.assignments.agents().agents  # by id
     assert (lead.id, lead.declared_by, lead.model, lead.instructions, lead.skills) == (
         "lead",
         ["instance"],
@@ -120,7 +120,7 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
         ["tdd"],
     )
     assert (lead.name, lead.face, lead.assignments) == ("Ravel", "imagery/ravel.png", 1)
-    assert (keeper.id, keeper.declared_by, keeper.assignments) == ("keeper", ["instance"], 0)
+    assert (keeper.id, keeper.declared_by, keeper.assignments) == ("porter", ["instance"], 0)
     assert (scribe.id, scribe.declared_by, scribe.effort, scribe.model, scribe.assignments) == ("scribe", ["instance"], "low", "", 0)
 
 

@@ -604,12 +604,26 @@ class AgentDetail(View):
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
 
 
+class NewAgent(BaseModel):
+    """What the Director asks for a new agent: its name, which is the persona's. Its id is not asked: the system emits it (ADR 0071)."""
+
+    name: str
+
+
+class AgentCreated(View):
+    """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name`."""
+
+    id: str
+    name: str
+
+
 class TemplateView(View):
     """An agent template the package carries (ADR 0032, D6 bis), and whether the instance has pulled it: `to_pull` (no file of that
     id) or `pulled` (a file of that id: it is the agent's, the template is only what it was copied from)."""
 
     id: str
     state: Literal["to_pull", "pulled"]
+    agent: str = ""  # the agent that comes from it, by its id (ADR 0071): empty while none does
 
 
 class Citation(View):

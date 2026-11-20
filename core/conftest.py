@@ -251,10 +251,12 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
+        self.registry = Ids(ledger)  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.assignments = Assignments(
             ledger,
             self.sessions,
             agents=self.folder.parent / "agents",
+            ids=self.registry,
             labels=labels,
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
@@ -271,7 +273,6 @@ class World:
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
-        self.registry = Ids(ledger)  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids", "delete"):
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))

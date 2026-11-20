@@ -70,6 +70,7 @@ from debussy.agent.views import (
     AgentAssignment,
     AgentComparisons,
     AgentCosts,
+    AgentCreated,
     AgentDetail,
     AgentListing,
     AgentPersona,
@@ -90,6 +91,7 @@ from debussy.agent.views import (
     Delegation,
     DepartmentView,
     Learning,
+    NewAgent,
     Owned,
     Placed,
     PostBox,
@@ -100,6 +102,7 @@ from debussy.agent.views import (
     SkillUsage,
     Unfilled,
 )
+from debussy.ids import Ids, is_issued
 from debussy.kernel.caller import DIRECTOR, Caller, key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -134,11 +137,15 @@ class Assignments:
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] = now,
+        ids: Ids | None = None,
+        adopt: bool = False,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
-        holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
+        holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's);
+        `ids`: the registry that emits an agent's id (ADR 0071; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
+        files of `agents/` at the form of an emitted id are adopted by the registry now (ADR 0071, D7; default: no)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._relief = posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
@@ -151,7 +158,10 @@ class Assignments:
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
-        self.templates = Templates(agents)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
+        self._ids = ids or Ids(ledger)
+        if adopt and agents is not None and agents.is_dir():
+            self._ids.adopt([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
+        self.templates = Templates(agents, self._ids)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -437,9 +447,10 @@ class Assignments:
         return self.templates.unfilled(list(self._posts()))
 
     def declared(self) -> list[str]:
-        """The agents a post may name: those the instance declares, a file each, and those a template of the package gives (an agent
-        with no file is generic, and the instance's attention says which template to pull: ADR 0042, D1 bis)."""
-        return sorted({*self._files(), *(t.id for t in self.templates.list())})
+        """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0071), and those
+        a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
+        ADR 0042, D1 bis)."""
+        return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list())})
 
     def kinds(self) -> dict[str, str]:
         """The kind of post each agent holds, by id, the first the bricks above give it: what the instance's `[priority]` orders sessions
@@ -452,6 +463,20 @@ class Assignments:
     def _files(self) -> list[str]:
         """The agents the instance declares, a file each in its `agents/`."""
         return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
+
+    def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
+        """An agent born by its name (ADR 0071): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
+        alone, not committed; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
+        `NO_INSTANCE` where no instance holds files."""
+        name = req.name.strip()
+        if not name or "\n" in name or len(name) > identity.NAME_MAX:
+            raise invalid("NAME", f"un agent se crée par son nom : un texte d'une ligne, {identity.NAME_MAX} caractères au plus")
+        if self._agents is None:
+            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
+        id = self.templates.issue()  # the id is the registry's, never the caller's
+        self._agents.mkdir(parents=True, exist_ok=True)
+        (self._agents / f"{id}.toml").write_text(f"[persona]\nname = {json.dumps(name, ensure_ascii=False)}\n")
+        return AgentCreated(id=id, name=name)
 
     def agents(self) -> AgentListing:
         """Every agent the instance declares, or an assignment plays, by id: the instance's declaration (a file that does not read says why), with how many assignments have it and what they cost.
@@ -851,7 +876,7 @@ class Assignments:
     def _declarations(self, id: str) -> tuple[Agent | None, str]:
         """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read."""
         try:
-            mine = _declared_by(self._agents, id) if self._agents is not None else None
+            mine = self._read(id)
             if mine is not None and mine.owns and (clash := identity.conflict({**self._keepers(), id: mine}, of=id)):
                 return None, f"owns : {clash}"
             return mine, ""
@@ -869,7 +894,7 @@ class Assignments:
         declared nowhere is a bare one: Claude Code's defaults."""
         if birth is None:
             return None
-        instance = _declared_by(self._agents, birth.role) if self._agents is not None else None
+        instance = self._read(birth.role)
         if (
             instance is not None
             and instance.owns
@@ -878,13 +903,24 @@ class Assignments:
             raise invalid("BAD_AGENT", f"{self._agents}/{birth.role}.toml owns : {clash}")
         return instance or Agent(birth.role)
 
+    def _read(self, id: str) -> Agent | None:
+        """The agent `agents/<id>.toml` declares (None: no instance, or no such file); INVALID when it does not read, or when its id has the
+        form of an emitted one that nothing emitted (ADR 0071: a hand cannot make an agent)."""
+        if self._agents is None:
+            return None
+        if why := self.templates.refusal(id):
+            if (self._agents / f"{id}.toml").is_file():
+                raise invalid("NOT_EMITTED", why)
+            return None
+        return _declared_by(self._agents, id)
+
     def _keepers(self) -> dict[str, Agent]:
         """The agents of the instance that keep documents (`owns`), each as its file declares it; a file that does not read keeps none
         (it says why elsewhere). A read of files, before the lock."""
         found = {}
         for id in self._files():
             try:
-                agent = _declared_by(self._agents, id) if self._agents is not None else None
+                agent = self._read(id)
             except DomainError:
                 continue
             if agent is not None and agent.owns:

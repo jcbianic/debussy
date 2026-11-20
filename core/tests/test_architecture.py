@@ -443,7 +443,9 @@ INTERFACE = {
     # ADR 0071, H6: - is_conversation_of: a thread is found by what it was born with, not by its name
     # ADR 0071 (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
     # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
-    "agent": (46, 29),
+    # ADR 0071 (card 58, PR 4b): + create, NewAgent, AgentCreated: an agent is born by its name and the system emits its id, as a board is
+    # (`debussy agent create --name`; `pull` emits one too, through `templates`, which is no new name)
+    "agent": (48, 30),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (

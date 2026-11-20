@@ -377,3 +377,16 @@ def test_tell_is_refused_inside_a_session(world, cli, monkeypatch, tmp_path):
     monkeypatch.setenv("DEBUSSY_SESSION_ID", lead)
     r = run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "x"])
     assert r.exit_code == 3 and "seul le Directeur" in r.output
+
+
+def test_create_prints_the_emitted_id_and_the_agent_is_listed_by_its_name(world, monkeypatch):
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)  # run from a session, it would declare one the world does not know
+    r = agent(world, monkeypatch, "create", "--name", "Farrenc", noun="agent")
+    assert r.exit_code == 0
+    id = r.output.split()[1]
+    assert len(id) == 6 and r.output.strip() == f"created {id} « Farrenc »"
+    assert json.loads(agent(world, monkeypatch, "create", "--name", "Farrenc", "--json", noun="agent").output)["id"] != id  # a second one coexists
+    listed = agent(world, monkeypatch, "list", noun="agent").output
+    assert listed.count("as Farrenc") == 2 and id in listed
+    assert agent(world, monkeypatch, "create", "--name", " ", noun="agent").exit_code == 2
+    assert agent(world, monkeypatch, "create", "--id", "farrenc", "--name", "F", noun="agent").exit_code != 0  # no id is typed

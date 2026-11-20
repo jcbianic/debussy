@@ -36,8 +36,11 @@ Its interface is this package, and nothing else may be imported from outside the
     Birth(role="lead", over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
+    assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0071): the system emits its id (`AgentCreated.id`,
+                                  # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
-                                  .list(), .pull(id, caller) (copied into `agents/<id>.toml`: the Director's, refused where a file is), .diff(id), .cited()
+                                  .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
+                                  where an agent already comes from it), .diff(id), .cited()
     assignments.skills                the libraries of skills the instance plugs in, and what an agent has installed (ADR 0066): `.sources()`,
                                   `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`, `.show(name)`, `.installed(id)`,
                                   `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
@@ -62,6 +65,10 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.propose(file, why, caller)   # the learning's session proposes lead's file whole, and why: kept for the Director, and
                                   # shown on lead's page (`agent(id).proposals`) against its file now
     assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
+
+    An agent is read from a file when its id was emitted (the registry holds it) or, until the ids are migrated, when it is a word; a file at the
+    form of an emitted id that nothing emitted is refused, with its reason, in `agents()`; on a ledger new on this machine the files at that form
+    are adopted (ADR 0071, D7).
 
     wire(ledger, settings, sessions, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
@@ -88,6 +95,7 @@ from debussy.agent.service import Assignments
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
 from debussy.agent.views import (
     AgentComparisons,
+    AgentCreated,
     AgentCosts,
     AgentDetail,
     AgentListing,
@@ -104,6 +112,7 @@ from debussy.agent.views import (
     Installed,
     Learning,
     LibrarySkill,
+    NewAgent,
     OwnerWork,
     PostHolder,
     PostWork,
@@ -148,6 +157,7 @@ def wire(
         skills=library,
         runtime=settings.runtime,
         repo=repo,
+        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the agents its repository carries are adopted (ADR 0071, D7)
     )
 
 
@@ -164,6 +174,7 @@ __all__ = [
     "Agent",
     "AgentComparisons",
     "AgentCosts",
+    "AgentCreated",
     "AgentDetail",
     "AgentListing",
     "AgentPersona",
@@ -184,6 +195,7 @@ __all__ = [
     "Learning",
     "Library",
     "LibrarySkill",
+    "NewAgent",
     "OwnerWork",
     "Persona",
     "PostHolder",

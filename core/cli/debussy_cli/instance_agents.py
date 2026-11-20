@@ -1,8 +1,9 @@
 """instance_agents: the agent templates Debussy carries, which the instance pulls (ADR 0032, D6 bis; `debussy instance agents`).
 
-debussy instance agents list [--json]   each template and whether the instance has pulled it: to_pull (no file) or pulled
-debussy instance agents pull --template T  copy the template T into agents/T.toml of the instance, under `template = "T"` (not committed).
-                                        The Director's alone (3 from a session), refused when the file exists (3), 1 for an unknown
+debussy instance agents list [--json]   each template and whether the instance has pulled it: to_pull (no agent) or pulled (and the agent's id)
+debussy instance agents pull --template T  copy the template T into a new agent of the instance, `agents/<id>.toml`, under
+                                        `template = "T"` (not committed); the system emits the id and prints it. The Director's alone (3
+                                        from a session), refused when an agent already comes from T (3, naming it), 1 for an unknown
                                         template. Nothing else writes it: not `init`, not `start`
 debussy instance agents diff --template T  the file of the agent that comes from T against the template, line by line (1 when none does)
 debussy instance agents check           re-read the `debussy …` commands the instance's agent files cite, and say which no longer exist
@@ -34,7 +35,7 @@ def list_(as_json: Json = False) -> None:
     if as_json:
         typer.echo("[" + ",".join(t.model_dump_json() for t in shown) + "]")
     else:
-        typer.echo("\n".join(f"{t.id:<20} {t.state}" for t in shown))
+        typer.echo("\n".join(f"{t.id:<20} {t.state}" + (f" {t.agent}" if t.agent else "") for t in shown))
 
 
 @app.command()
@@ -43,7 +44,7 @@ def pull(template: Template, as_json: Json = False) -> None:
     """Copy a template into the instance's agents/. Refused when the file exists."""
     d = wiring.debussy()
     output(
-        d.assignments.templates.pull(template, caller_of(d)), as_json, lambda t: f"pulled {t.id} into agents/{t.id}.toml (not committed)"
+        d.assignments.templates.pull(template, caller_of(d)), as_json, lambda t: f"pulled {t.id} as {t.agent} (agents/{t.agent}.toml, not committed)"
     )
 
 

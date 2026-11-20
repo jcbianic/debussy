@@ -27,13 +27,16 @@ def test_list_says_whether_the_instance_has_pulled_each_template(world, monkeypa
 
 def test_pull_copies_the_template_once_and_the_diff_follows_the_file(world, monkeypatch):
     r = agents(world, monkeypatch, "pull", "--template", "hr")
-    assert r.exit_code == 0 and r.output.strip() == "pulled hr into agents/hr.toml (not committed)"
+    assert r.exit_code == 0
+    id = r.output.split()[3]
+    assert r.output.strip() == f"pulled hr as {id} (agents/{id}.toml, not committed)" and len(id) == 6
+    assert [x.split() for x in agents(world, monkeypatch, "list").output.splitlines() if x.startswith("hr ")] == [["hr", "pulled", id]]
     assert agents(world, monkeypatch, "diff", "--template", "hr").output.strip() == "the agent from hr is the template"
     again = agents(world, monkeypatch, "pull", "--template", "hr")
-    assert again.exit_code == 3 and "existe déjà" in again.output
+    assert again.exit_code == 3 and "existe déjà" in again.output and id in again.output  # refused, naming the agent
     assert agents(world, monkeypatch, "pull", "--template", "ravel").exit_code == 1
     assert agents(world, monkeypatch, "diff", "--template", "board-master").exit_code == 1  # no file to compare
-    path = world.folder.parent / "agents" / "hr.toml"
+    path = world.folder.parent / "agents" / f"{id}.toml"
     path.write_text(path.read_text() + "\n# à moi\n")
     assert "-# à moi" in agents(world, monkeypatch, "diff", "--template", "hr").output.replace("\n\n", "\n")
 

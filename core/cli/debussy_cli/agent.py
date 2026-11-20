@@ -6,6 +6,9 @@
         an assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost
     debussy agent list [--json]
         every agent declared, by the core and by the instance's `agents/`, or played: who declares it, its assignments and their cost
+    debussy agent create --name N [--json]
+        an agent born by its name: the system emits its id and writes `agents/<id>.toml` with its persona's name alone (not committed);
+        none is typed, two agents may bear the same name. Prints `created <id> « <name> »`: the id is what every other command asks for
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
         its learnings and what they proposed
@@ -48,6 +51,7 @@ import typer
 from debussy.agent import (
     AgentComparisons,
     AgentCosts,
+    AgentCreated,
     AgentDetail,
     AgentListing,
     AgentProposal,
@@ -57,6 +61,7 @@ from debussy.agent import (
     Delegation,
     DocumentList,
     Learning,
+    NewAgent,
     Tallied,
 )
 from debussy.kernel.errors import invalid
@@ -158,6 +163,18 @@ def list_agents(as_json: Json = False) -> None:
         return "\n".join(lines) if lines else "no agent declared"
 
     output(wiring.debussy().assignments.agents(), as_json, text)
+
+
+@agents.command("create")
+@guarded
+def create_agent(
+    name: Annotated[str, typer.Option("--name", help="Its name, the persona's: the system emits its id.")],
+    as_json: Json = False,
+) -> None:
+    """Create an agent by its name: its id is emitted and its file written in the instance's `agents/` (to commit)."""
+    debussy = wiring.debussy()
+    made = debussy.assignments.create(NewAgent(name=name), caller_of(debussy))
+    output(made, as_json, lambda a: f"created {a.id} « {a.name} »")
 
 
 @agents.command("show")
