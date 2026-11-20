@@ -30,8 +30,11 @@
 .org-column { flex: 0 0 240px; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .org-column-head { display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--sk-line2); font-size: 13px; }
 .org-column-head span { color: var(--sk-ink3); }
-.org-agent { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 13px; }
-.org-agent .agent-badge { flex: 1; }
+.org-agent { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 13px; }
+.org-agent .agent-badge { flex: 1 1 0; }
+.org-agent .num { flex: none; white-space: nowrap; }
+.agent-badge .agent-name, .agent-badge .agent-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-badge .agent-title { flex: 0 1 auto; }
 .org-posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }
 .org-post { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .org-post-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
