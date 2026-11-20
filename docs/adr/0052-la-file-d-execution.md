@@ -66,7 +66,7 @@ part, **en plus** du plafond d'instance (qui parle d'abord : une part au-dessus 
 
 **D6. Délai : celui du job** (`timeout_s`, que `--timeout` fixe ; à défaut, le réglage d'instance de D5, copié sur la ligne au dépôt : un job garde le sien). À l'échéance le job est `expired` ; à l'annulation comme à
 l'échéance, SIGTERM au groupe, puis SIGKILL après un répit de 5 s s'il reste des survivants, et la disparition du groupe est vérifiée. Un
-processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable. Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
+processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable (pour la mémoire, D9 suit l'arbre, pas le groupe). Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
 en attente annulé ne démarre jamais ; un job marqué `cancelled` ou `expired` avant que son groupe soit arrêté (jamais lu comme perdu), sa place libre
 pendant le répit (chevauchement borné) ; un job réservé dont le démarrage n'aboutit pas est perdu après une minute.
 
@@ -113,6 +113,25 @@ passerelle) et le Directeur les règle ou rend la main à l'environnement ; une 
 sans acte) quand la machine retient la file, c'est-à-dire qu'un job attend et que la dernière passe a vu la machine au niveau qui retient (`Queue.held`, la mémoire et le grand livre, rien d'extérieur :
 la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'instance ne nomme pas Queue.
 
+**D9. Un plafond mémoire par job, gardé par son superviseur** (carte 54). *Livré, tranche 1 : le garde-fou, le pic et la cause. Restent : le réglage au grand livre et la console (tranche 2), l'arrêt de l'arbre à l'annulation et à l'expiration (tranche 3), `nice 10` (tranche 4).*
+
+- **Le pourquoi.** Un test qui lisait la mémoire a fait plier la machine du Directeur. Une consigne ne suffit pas : une instance écrira un jour un test qui la contourne. macOS refuse `RLIMIT_AS` et
+  `RLIMIT_DATA` (EINVAL, vérifié sur la machine du Directeur) et n'a pas de cgroups : le suivi est la seule voie sans privilèges.
+- **L'arbre, et pourquoi pas le groupe.** Playwright lance Chromium avec `detached: true` : le groupe d'un job e2e ne contient que 3 à 4 de ses quelque 15 processus. Le superviseur tient pour
+  l'*arbre du job* : les descendants du superviseur (par `ppid`), son groupe, et chaque processus déjà vu (un pid et son instant de départ, qui écarte la réutilisation d'un pid), même rattaché
+  ensuite à `launchd` ou `init`. Un orphelin jamais vu avant d'être orphelin échappe, comme un `setsid` à D6 : une ligne, pas un bac à sable.
+- **La mesure.** Le superviseur lit `ps` toutes les secondes (`every`, 0,1 s dans les tests) et pèse l'arbre par la somme des RSS. Limites : un dépassement possible d'une seconde, les pages partagées
+  comptées deux fois, la mémoire compressée de macOS sous-comptée. Une lecture ratée (commande absente ou en échec) ne tue rien : le tour est sauté.
+- **L'arrêt.** Au-delà du plafond, SIGKILL immédiat à chaque pid de l'arbre (pas `killpg`, qui tuerait aussi le superviseur), code 137, `stopped_by = "memory"`. **Pas de nouvel état** : le job finit `done`
+  (un état de plus obligerait à reconstruire la table `jobs`, dont `state` porte une contrainte CHECK).
+- **Le pic.** Le plus grand poids lu, `peak_mib`, enregistré pour chaque job : par le superviseur dans `<job>.mem` (réécrit de façon atomique à chaque hausse), recopié au grand livre à la fin du job (`list`,
+  que la console sonde, ne lit toujours que le grand livre). Un job fini avant sa première lecture, ou d'avant la migration, n'a pas de pic (`null`). Le pic d'un job annulé ou expiré est celui que le
+  superviseur avait écrit quand la file l'a marqué.
+- **Le réglage.** Précédence : grand livre (tranche 2), puis `DEBUSSY_QUEUE_MEM` (`8G`, `512M`, ou des Mio), puis le quart de la RAM. `0` désactive ; bornes de 64 Mio à 1 Tio, sans comparaison à la
+  RAM. Copié sur le job à son dépôt (`mem_limit_mib`, `SCHEMA_V5`). Pas de demande par job ni par board.
+- **Le CPU** : `nice 10`, sans arrêt (tranche 4).
+- **Ce que la file ne garde pas** : une commande lancée hors de la file (ADR 0018).
+
 Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`
 et `SetCeilings`, les masquaient dans le contrat OpenAPI.
 
@@ -127,4 +146,4 @@ consignes, `debussy test` et l'e2e par la file.
 - Un outil sans état (verrou fichier, pidfile) : ni file visible, ni ordre garanti, ni historique.
 - Étendre Session : elle ne porte que les runs de Claude (ADR 0013).
 - Un outil restreint (`--disallowedTools`) : le hook suffit.
-- Hors périmètre : les priorités entre jobs, plusieurs files, plusieurs machines, des limites de CPU ou de mémoire par job.
+- Hors périmètre : les priorités entre jobs, plusieurs files, plusieurs machines ; l'arrêt sur le CPU ; un plafond global sur la somme des jobs ; les cgroups sous Linux ; la mesure par `phys_footprint`.
