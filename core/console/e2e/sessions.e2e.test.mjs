@@ -3710,7 +3710,7 @@ test("the reader chooses their language in Apparence: no reload, it survives a r
   await p.locator("[data-test=tab-Cards]").waitFor();   // the tabs, the palette's text and the title follow, at once
   assert.equal(await lang(p), "en");
   assert.equal(await p.evaluate(() => window.__same), true, "the page was not reloaded");
-  assert.equal(await p.title(), "Sessions · Observability · Démo");
+  assert.match(await p.title(), /^Sessions · Observability · Démo/);   // an earlier test renames the instance « Démo II »: the title's language is what is checked
   assert.ok((await mine.cookies()).some((c) => c.name === "debussy-lang-demo" && c.value === "en"));
   await p.reload();
   await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
