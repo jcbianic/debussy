@@ -25,6 +25,7 @@ from typing import Protocol
 from debussy.queue.model import JOB_ENV
 
 SUPERVISOR = Path(__file__).with_name("_supervise.py")
+NICE = 10  # how much nicer than its caller a job's command runs (CPU priority); the supervisor keeps its own
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,7 @@ class Local:
             "mem_mib": mem_mib,
             "every": self._every,
             "grace": self._grace,
+            "nice": NICE,
         }
         proc = subprocess.Popen(
             [sys.executable, str(SUPERVISOR), json.dumps(cfg)],
