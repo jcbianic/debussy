@@ -5,6 +5,7 @@
 // the gateway has nothing to say about is not there; what the runs did comes from the trace (`trace`, null until it is read).
 import type { Chat } from "../../utils/chat";
 import type { Detail, Trace } from "../../utils/sessions";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ detail: Detail; trace: Trace | null; chat: Chat; now: number; busy: boolean; failure: string }>();
 defineEmits<{ stop: []; archive: [] }>();

@@ -4,6 +4,7 @@
 // the comment is emitted (`comment`), the queue is the orchestrator's. Under a row: the comments already sent, then those queued.
 // The sent comments whose line is no longer in the diff (`outdated`), and the queued ones with no row, close the file.
 import type { CardChange, CardReviewComment } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[] }>();
 const emit = defineEmits<{ comment: [c: CardReviewComment] }>();
