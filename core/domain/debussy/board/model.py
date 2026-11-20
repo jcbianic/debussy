@@ -57,6 +57,7 @@ CORE_KINDS = (
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
