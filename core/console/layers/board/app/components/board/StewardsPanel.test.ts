@@ -89,7 +89,7 @@ test("the cards are two groups, told and to tell, in the order received, the nex
   assert.match(due[0]!, /pas encore dite/);
   assert.equal(findAll("[data-test=stewards-told] li, [data-test=stewards-due] li").filter((li) => li.getAttribute("data-next")).length, 1);
   assert.equal(find("[data-test=stewards-due] li[data-next]")!.textContent!.includes("n° 57"), true);
-  assert.equal(find("[data-test=stewards-told] a")!.getAttribute("href"), "/boards/flux/cards/53");
+  assert.equal(find("[data-test=stewards-told] a")!.getAttribute("href"), "/cards/53");
 });
 
 test("a stage steward's cards say « dans l'état depuis », and the card to light is marked", async () => {

@@ -28,7 +28,7 @@ const agentsOpen = ref(false);
         <small v-if="!k.cards.length">ne garde aucune carte</small>
         <ul v-else class="board-watch__cards">
           <li v-for="c in k.cards" :key="c.id" data-test="board-watch-card">
-            <NuxtLink :to="boardCardPath(board.id, c.id)" class="board-link">{{ c.title }}</NuxtLink>
+            <NuxtLink :to="cardPath({ id: c.id })" class="board-link">{{ c.title }}</NuxtLink>
             <small>{{ c.state }} · arrêtée depuis {{ shortTime(c.since) }}</small>
             <small>{{ c.told_at ? `essai ${c.n}/${c.tries}, signalée ${shortTime(c.told_at)}` : "pas encore signalée" }}<template v-if="c.asks"> · le Directeur est interrogé</template></small>
           </li>

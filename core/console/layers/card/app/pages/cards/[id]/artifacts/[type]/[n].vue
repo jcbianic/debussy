@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { shortTime } = useFormat();
-// Orchestrator: one version of an artifact type of a card, on a page of its own, for a card with no board (one that has a board is led to its page there). Under its header (the type, the version, who
+// Handler: one version of an artifact type of a card, on a page of its own, under its card's address. Under its header (the type, the version, who
 // deposited it, when, the commit), the file; in the rail, the way back to the card, on the tab of the type. It alone reads
 // (useCardArtifactPage); ArtifactPage presents.
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
@@ -15,7 +15,6 @@ const now = useNow();
 const queued = computed(() => review.queue.value.map((c) => ({ ...c, path: deposit.value?.name ?? "" })));
 await page.ready;
 useCrumbs(() => crumbs.value);
-if (data.value?.card.board) await navigateTo(cardArtifactPath(data.value.card, type.value, n.value), { replace: true });
 useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version ${n.value}`) });
 </script>
 

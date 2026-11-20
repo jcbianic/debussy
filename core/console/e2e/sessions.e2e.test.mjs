@@ -948,7 +948,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.\n\n## Détails\n\n" + Array.from({ length: 10 }, (_, i) => `- le point **${i + 1}** de la demande`).join("\n"));
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
-  await page.waitForURL("**/boards/self/cards/1");
+  await page.waitForURL("**/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   const toggle = page.locator("[data-test=card-brief-toggle]");   // folded to a line by default, kept for the viewer
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -1055,7 +1055,7 @@ test("the sessions a card owns are in its rail", async () => {
   await crumbs().locator("a", { hasText: "Le tableau des cartes" }).waitFor();
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Orch-1/);
   await crumbs().locator("a", { hasText: "Le tableau des cartes" }).click();
-  await page.waitForURL("**/boards/self/cards/1");
+  await page.waitForURL("**/cards/1");
 });
 
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
@@ -1063,7 +1063,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\t[^\t]+\tself/);   // its state, then what it is doing (any word: Table.test.ts says which), then its board
   await cardRow("Le tableau des cartes").locator("a").click();
-  await page.waitForURL("**/boards/self/cards/1");
+  await page.waitForURL("**/cards/1");
   await page.goto(`${BASE}/boards/self`);
   // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
   const journal = page.locator("[data-test=page-rail] [data-test=journal]");
@@ -1091,7 +1091,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.waitForURL(/\/boards\/self$/);
   await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);
   await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
-  await page.waitForURL("**/boards/self/cards/2");
+  await page.waitForURL("**/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
   await openFold("Réglages");
   await page.click("[data-test=archive]");
@@ -1105,8 +1105,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=tab-count-Cartes]").waitFor();
   assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^[\d–]+$/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
-  await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
-  await page.waitForURL("**/boards/self/cards/2");
+  await page.goto(`${BASE}/cards/2`);   // its own address; kept: its page says it is archived, and its journal says who did it
+  await page.waitForURL("**/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
   await page.locator("[data-test=journal] li", { hasText: /director a archivé la carte/ }).waitFor();
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
@@ -1120,7 +1120,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
   assert.equal(await cardRow("Le tableau des cartes").count(), 0);
   await cardRow("Une carte de trop").locator("a").click();
-  await page.waitForURL("**/boards/self/cards/2");
+  await page.waitForURL("**/cards/2");
   await openFold("Réglages");
   await page.click("[data-test=card-unarchive]");
   await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
@@ -1149,7 +1149,8 @@ test("a pull request deposited on a card is seen on it with its state read from 
   const url = "https://github.com/acme/demo/pull/12";
   const deposited = debussy("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau des cartes (PR)");
   assert.equal(deposited.status, 0, deposited.stderr);
-  await page.goto(`${BASE}/boards/self/cards/1?vue=pr`);
+  await page.goto(`${BASE}/boards/n-importe-quoi/cards/1?vue=pr`);   // the old address leads to /cards/1, whatever its board, the tab kept
+  await page.waitForURL("**/cards/1?vue=pr");
   const row = page.locator("[data-test=card-panel] .card-linkrow");
   assert.match(await row.locator(".card-linkrow__title").innerText(), /Le tableau des cartes \(PR\)/);
   await row.locator("[data-test=card-link-state]", { hasText: "Ouverte" }).waitFor();   // read when the page opened
@@ -1906,7 +1907,8 @@ test("a question's wider context is folded, unfolds by a click or `c` on the car
   await page.click("[data-test=card-next]");   // the question with no wider context draws no fold
   assert.equal(await page.locator("[data-test=card-question-nu] .disclosure").count(), 0);
   // The artifact's page: `c` unfolds there, and creates no card.
-  await page.goto(`${BASE}/boards/livraison/cards/${id}/artifacts/questions/1`);
+  await page.goto(`${BASE}/boards/n-importe-quoi/cards/${id}/artifacts/questions/1`);   // the artifacts too
+  await page.waitForURL(`**/cards/${id}/artifacts/questions/1`);
   await page.locator("[data-test=card-context-tri]").waitFor();
   await page.keyboard.press("c");
   await body.waitFor();
@@ -1984,7 +1986,7 @@ test("a board's journal opens on the glance: a verdict given meanwhile moves the
   await page.locator("[data-test=journal-day][data-day]").first().waitFor();
   // the glance leads to its card
   await box("verdicts").locator("a", { hasText: `n° ${id}` }).click();
-  await page.waitForURL(new RegExp(`/boards/livraison/cards/${id}$`));
+  await page.waitForURL(new RegExp(`/cards/${id}$`));
   await page.locator("[data-test=journal-today]").waitFor({ state: "detached" });   // a card's page: the frieze alone
   await page.click("[data-test=card-tab-journal]");   // the card's frieze, with its waits, and nothing of the board's glance
   await page.locator("[data-test=journal]").waitFor();
@@ -2013,7 +2015,7 @@ test("a card is put aside from its page: its tile says « En pause » even when 
   assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /Mise de côté : le temps de réfléchir/);
   assert.equal(await tile.locator("[data-test=board-decide]").count(), 0);
   await tile.locator("a", { hasText: "Ouvrir" }).click();
-  await page.waitForURL(`**/boards/livraison/cards/${id}`);
+  await page.waitForURL(`**/cards/${id}`);
   await page.click("[data-test=card-resume]");
   await page.locator("[data-test=card-pause]").waitFor();   // back: it may be put aside again
   await page.goto(`${BASE}/boards/livraison`);
@@ -2046,12 +2048,12 @@ test("the header leads to the next card that awaits the Director, and so does a 
   assert.match(await link.innerText(), /À vous : 1/);
   assert.equal(await link.getAttribute("href"), `/boards/livraison/cards/${first}`);
   await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
-  await page.waitForURL(`**/boards/livraison/cards/${first}`);
+  await page.waitForURL(`**/cards/${first}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
   assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
   await page.locator("[data-test=journal], [data-test=card-version-1] [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
-  assert.ok(page.url().endsWith(`/boards/livraison/cards/${first}`));
+  assert.ok(page.url().endsWith(`/cards/${first}`));
   assert.deepEqual(awaiting(), []);
 });
 
@@ -2242,7 +2244,7 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   await boardCard("Le tableau des issues").waitFor();
   assert.equal(await page.locator("[data-test=board-state-framing] [data-test=board-card]").count(), 1);   // born in its board's first state
   await boardCard("Le tableau des issues").locator("a.cardtile__title").click();
-  await page.waitForURL(/\/boards\/produit\/cards\/\d+$/);
+  await page.waitForURL(/\/cards\/\d+$/);
   const card = page.url().split("/").at(-1);
   assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");
   assert.equal(await page.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
@@ -2788,7 +2790,7 @@ test("the floating button puts a card on a board from a page that is none, and s
   await page.locator("[data-slot=title]", { hasText: /Carte n° \d+ posée sur Auto-amélioration/ }).waitFor();
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
   await page.getByText("Voir", { exact: true }).click();
-  await page.waitForURL(/\/boards\/self\/cards\/\d+$/);
+  await page.waitForURL(/\/cards\/\d+$/);
   await page.locator("[data-test=card-meta]", { hasText: "board self" }).waitFor();
   await page.keyboard.press("c");   // the command opens the form from the keyboard
   await page.locator("[data-test=board-new-card-title]").waitFor();
@@ -3017,13 +3019,13 @@ test("a text artifact opens on a page of its own, from its version's button or b
   await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);   // the card's own page, now `[id]/index.vue`, still draws
   await page.locator("[data-test=card-version-1]").waitFor();
   await page.click("[data-test=card-version-open-1]");
-  await page.waitForURL(`**/boards/proto/cards/${id}/artifacts/notes/1`);
+  await page.waitForURL(`**/cards/${id}/artifacts/notes/1`);
   await page.locator("[data-test=artifact-page]", { hasText: "Le corps de la note." }).waitFor();
   await page.keyboard.press("u");   // a level up: the card, on the tab of the type
-  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
+  await page.waitForURL(`**/cards/${id}?vue=notes`);
   await page.locator("[data-test=card-version-1]").waitFor();
   await page.goto(`${BASE}/cards/${id}/artifacts/notes/1`);   // with no board in the address: led to the one on its board
-  await page.waitForURL(`**/boards/proto/cards/${id}/artifacts/notes/1`);
+  await page.waitForURL(`**/cards/${id}/artifacts/notes/1`);
   await page.locator("[data-test=artifact-page]", { hasText: "Le corps de la note." }).waitFor();
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
@@ -3122,7 +3124,7 @@ test("the page of a Markdown artifact has a Sommaire: an address with a section 
   page.off("request", counted);
   assert.equal(directors, 0, "a click in the Sommaire asked the gateway for the session again");
   await page.goBack();
-  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
+  await page.waitForURL(`**/cards/${id}?vue=notes`);
   await page.emulateMedia({ reducedMotion: null });
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
@@ -3149,7 +3151,7 @@ test("a line of a text artifact is commented from the margin of its page, queued
   assert.equal(journal.filter((j) => j.kind === "comment").length, 1);
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the handler told runs: leave no run to the next test
   await page.keyboard.press("u");
-  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
+  await page.waitForURL(`**/cards/${id}?vue=notes`);
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
@@ -3317,7 +3319,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await shot("1-creation");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-card] a", { hasText: "Une idée à demander" }).click();
-  await page.waitForURL(/\/boards\/demandes\/cards\/\d+$/);
+  await page.waitForURL(/\/cards\/\d+$/);
   const id = page.url().match(/cards\/(\d+)$/)[1];
   const rail = page.locator("[data-test=page-rail]");
   await openFold("Demandes");

@@ -71,7 +71,7 @@ test("the Garde fold lists each task steward with its cards: link, state, try n 
   const keepers = findAll("[data-test=board-watch-keeper]");
   assert.deepEqual(keepers.map((k) => k.querySelector("b")!.textContent), ["task-flux-1", "task-flux-2"]);
   const cards = findAll("[data-test=board-watch-card]");
-  assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/boards/flux/cards/4", "/boards/flux/cards/7"]);
+  assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/cards/4", "/cards/7"]);
   assert.match(cards[0]!.textContent!, /Le tableau[\s\S]*build[\s\S]*essai 1\/2[\s\S]*signalée 19\/11 15:52/);   // the reader's zone: the test script pins Europe/Paris, so 14:52Z reads 15:52
   assert.match(cards[1]!.textContent!, /essai 2\/2[\s\S]*le Directeur est interrogé/);
   assert.match(keepers[1]!.textContent!, /ne garde aucune carte/);

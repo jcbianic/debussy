@@ -171,9 +171,6 @@ export function boardRemovalText(r: Pick<BoardRemoval, "cards">): string {
   return r.cards ? `${r.cards} carte${r.cards > 1 ? "s" : ""}` : "aucune carte";
 }
 
-/** A card's page on its board: a card is created and seen there. */
-export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
-
 /** Every board's cards not archived, counted by state, and those that await the Director (GET /cards/counts, the brick's count): what the sidebar draws. */
 export type BoardCounts = Schemas["CardCounts"];
 

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). Its
-// dashboard (what is asked, its course on the words it went through, its journal) and, in the rail, what it is doing and what it cost, its agents, what it holds, its figures, its sessions
-// and its settings. It alone reads and acts (useCardPage); the components present.
+// Handler: a card, at its one address `/cards/<n>` (its board, when it has one, is shown in its header and its trail). Under its
+// header, its dashboard: what is asked, its course on its board's states, its tabs by category (its types of artifact, then its
+// journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, what it is doing and what it cost, its agents (a
+// click talks to one about the card), what it holds, its figures, and its settings. It
+// alone reads and acts (useCardPage); the components present.
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
@@ -10,7 +12,6 @@ const { metricsOpen, talking, talked, talk, pausing, relieving, briefOpen, data,
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
-if (data.value?.card.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 </script>
 
@@ -20,7 +21,9 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>
-        <span>sans board</span>
+        <span>{{ data.card.board ? `board ${data.card.board}` : "sans board" }}</span>
+        <span v-if="data.type" data-test="card-type">{{ data.type.label }}</span>
+        <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">issue {{ data.card.issue }}</a>
         <span>créée par {{ data.card.requester_name }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
