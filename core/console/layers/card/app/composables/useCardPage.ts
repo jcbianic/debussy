@@ -60,10 +60,7 @@ export function useCardPage(id: Ref<string>) {
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
   // The view of the talk tab (`?lecture=`, next to `?vue=`); its relations are read while it is the one shown, and again when the orchestrator's runs change.
-  const lecture = computed({
-    get: () => cardLecture(route.query.lecture),
-    set: (l: CardLecture) => { void navigateTo({ query: { ...route.query, lecture: l === "chat" ? undefined : l } }, { replace: true }); },
-  });
+  const { lecture, centre } = useCardLecture();
   const related = useCardRelations(() => id.value, () => tab.value === CARD_TALK_TAB && lecture.value === "relations" && !!data.value?.orchestrator,
     () => (data.value?.orchestrator ? `${data.value.orchestrator.runs}:${data.value.orchestrator.status}` : null));
   /** Told to its orchestrator, its conversation is read again (the first message makes it born: the card is read again, which names it). */
@@ -94,5 +91,5 @@ export function useCardPage(id: Ref<string>) {
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, lecture, relations: related.relations, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, lecture, centre, relations: related.relations, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }
