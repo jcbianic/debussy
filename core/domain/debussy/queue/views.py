@@ -3,6 +3,8 @@ console takes their shapes from the gateway's (`core/console/layers/queue/app/ut
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, StrictInt
 
 from debussy.kernel.views import View
@@ -31,6 +33,9 @@ class JobView(View):
     place: int | None  # a job that waits: its place in line, 1 the next to start
     held_by: str  # a job that waits: why, in words
     lost: bool  # it ended with no return code: its supervisor vanished
+    mem_limit_mib: int  # the memory limit it was born with (0: none), the most its tree weighed (None: never measured), and `memory` when the queue killed it for it
+    peak_mib: int | None
+    stopped_by: Literal["", "memory"]
 
 
 class OutputView(View):
@@ -51,7 +56,7 @@ class Swept(View):
 
 class QueueCeilings(View):
     """The instance's ceilings: the cap on the jobs running at once, the timeout a job gets when it asks for none (seconds), the level of
-    the machine that holds the line, each with where it comes from (`ledger`: the Director set it; `env`; `default`), and the bounds they
+    the machine that holds the line, the memory a job may weigh, each with where it comes from (`ledger`: the Director set it; `env`; `default`), and the bounds they
     may be set within, so the console never copies them."""
 
     cap: int
@@ -64,13 +69,18 @@ class QueueCeilings(View):
     timeout_max: int = d.TIMEOUT_MAX
     hold_at: str
     hold_at_source: d.Source
+    mem_mib: int  # what a job queued now is born with, MiB; 0 is no limit
+    mem_source: d.Source
+    mem_min_mib: int = d.MEM_MIN_MIB
+    mem_max_mib: int = d.MEM_MAX_MIB
 
 
 class SetQueueCeilings(BaseModel):
-    """A ceiling set: `cap`, `timeout_s`, `hold_at`; and what is handed back to the environment's (else the code's), by name, in `reset`
-    (`cap`, `timeout`, `hold_at`). At least one thing, and no ceiling both set and handed back."""
+    """A ceiling set: `cap`, `timeout_s`, `hold_at`, `mem_mib`; and what is handed back to the environment's (else the code's), by name, in `reset`
+    (`cap`, `timeout`, `hold_at`, `mem`). At least one thing, and no ceiling both set and handed back."""
 
     cap: StrictInt | None = None  # strict: `true` is not a cap of 1
     timeout_s: StrictInt | None = None
     hold_at: str | None = None
+    mem_mib: StrictInt | None = None  # MiB; 0 is no limit
     reset: list[str] = []

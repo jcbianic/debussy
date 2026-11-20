@@ -6,7 +6,7 @@
 
 > **Instance (2026-11-06)** : `instances/` devient `instance/`, et l'instance de la Guildery (`instance/guildery/`) porte ses propres fichiers : `constitution.md`, `norms/`, `departments/` (roster, chartes, études), `data/` (ex-`bridge/data`), et dans `operating/` les release-priorities, -summaries, -moves, auto-mode et grill-calibration. Le code les retrouve par `guildery.domain.layout.where` : l'instance choisie, sinon le home, sinon `instance/guildery/`. Restent dans `operating/`, faute d'une instance qui les possède : `routines`, `workflows`, `pipeline`, `improvement-themes`, `modules`.
 
-> **Extensions (2026-11-06)** : `extensions/{voice,vpn,schedule}/` reçoit les points d'entrée et les données de chaque extension (`voice`, `voice-lexicon.tsv`, `tls`, `serve-demo`) ; des liens provisoires (`core/bin/<nom>`, `extensions/voice/voice-lexicon.tsv`) gardent les chemins historiques. Leur code Python et Vue (`core/src/guildery/**/voice.py`, la passerelle, la console) reste en place jusqu'à un mécanisme de plugin.
+> **Extensions (2026-11-06)** : `extensions/{vpn,schedule}/` reçoit les points d'entrée et les données de chaque extension (`tls`, `serve-demo`) ; des liens provisoires (`core/bin/<nom>`) gardent les chemins historiques. Leur code Python et Vue (la passerelle, la console) reste en place jusqu'à un mécanisme de plugin.
 
 > **Données (2026-11-06)** : les données d'une instance (`runtime/`, `state/`, `memory/log`, `memory/journal`, `operating/ledger`, `operating/RELEASE_OFF`, `operating/imagery`, et les dossiers de `bridge/` : inbox, outbox, briefs, grills, release-reviews, straighten, archives, meetings, conversations) vont sous `instance/<id>/data/`, ignoré par git, ses clones sous `instance/<id>/clones/`. `bin/data-move [--instance <id>] [--apply]` les y déplace une fois (à blanc par défaut) et laisse un lien relatif à l'ancien chemin : rien ne change pour le code. Seuls les dossiers bougent, jamais un fichier seul (le magasin remplace un fichier par renommage, ce qui ferait d'un lien un fichier ordinaire) : `bridge/asks.md`, les drapeaux et les JSON d'état de `operating/` restent en place. Le tick et la console doivent être arrêtés pendant le déplacement (`operating/PAUSE`).
 
@@ -92,7 +92,6 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `pr_size.py` | la boîte de taille d'une PR contre les plafonds, et sa place dans le corps de la PR | `box`, `upsert`, `changed_numbers` | la boîte de `_pr_size` |
 | `testrun.py` | quelles commandes de test prennent le verrou Postgres | `heavy` | `_heavy` de `_pr_testrun` |
 | `spend.py` | à quoi est allé le coût d'une session | `purpose` | la règle d'objet de coût de la console |
-| `speakable.py` | un message tel qu'on le lit à voix haute : markdown retiré, mots que Piper lit mal dits comme le lexique le dit (extension Voix) | `speakable`, `pronounce`, `lexicon_of` | le texte lisible de `bin/console` |
 | `moment.py` | les instants : lire un ISO (avec ou sans fuseau ; sans, Paris) ou une epoch, l'écrire en ISO Paris (`+01:00`/`+02:00`) ou UTC « Z » ; reçoit les instants, ne lit jamais l'horloge (la passerelle l'habille dans `clock.py`) | `parse`, `paris_epoch`, `z`, `z_epoch`, `z_of` ; constante `PARIS` | les `_iso`/`_ts`/`_parse_ts`/`_utc` privés de `talk`, `proposal_flow`, `_release_*`, `_pr_merge`, `verdict`, `ledger`, `_converse`, `_gh_lots` et de la passerelle |
 | `watch.py` | quand une tâche de fond est due (périodes gh 120 s, résumés 60 s, rythme 300 s, portes 600 s) ; `now` en paramètre | `due`, `mode_of` | la règle de `loops.py` de la passerelle |
 | `account.py` | lire la sortie de `claude auth status --json` en un compte, masquer l'e-mail | `Account`, `parse_status`, `mask_email`, `masked` | la lecture de compte de `quota.py` de la passerelle |
@@ -133,7 +132,6 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `side_ask.py` | une question de côté à Claude Code (SUP-10, `supervise aside`) : un tour sans outils ni session gardée (`--tools "" --no-session-persistence`, `--max-budget-usd`), sur un condensé, ou en fourche d'une session (`--resume R --fork-session`) ; par `command.run` (124 délai, 127 absent), lu par `domain/run_reading.summarize`. Module à part : `AgentRunner` et `ClaudeCli` sont au cliquet de leurs 8 verbes | port `SideAsk`: `ask(Ask) -> Answer` | réel `ClaudeAsk` ; faux `side_ask_fake.FakeAsk` (rejoue ses réponses, garde les `Ask`) | n/a (nouveau) |
 | `channel.py` | où sortent les paroles de la Guildery au Directeur | port `Channel`: `send` | réels `WebPush`, `LogOnly` ; faux `channel_fake.FakeChannel` | l'envoi de `bin/notify`, `bin/push` |
 | `command.py` | lancer un programme de la machine et dire ce qu'il a répondu (jamais d'exception : 127 non démarré, 124 délai) | `run`, `race`, `Answer` | un seul | les `subprocess` de service (openssl, launchctl, lsof, uname…) |
-| `voice.py` | la porte vers `bin/voice` (Whisper, Piper), extension Voix : les deux workers résidents, le process d'une lecture, l'en-tête WAV | `DictationWorker`: `ask`, `line`, `stop`, `why` ; `ReadingWorker`: `warm`, `ask`, `frame`, `line`, `stop`, `why` ; `SpeakProcess`: `start`, `read`, `end` ; `wav_header` | les workers de la console v1 |
 | `_launchd_render.py` | privé : le plist d'un agent launchd à partir du gabarit `core/ops/launchd/` | `label`, `template`, `render` | n/a | le rendu de `bin/launchd` |
 
 ### 3.3 `service` : cas d'usage
@@ -171,7 +169,6 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `stacks.py` | une pile vivante du produit par branche `release/*` | `Stacks`: `open`, `up`, `down`, `rm`, `refresh`, `want`, `run` | `bin/stack` |
 | `stack_portal.py` | les piles vues par le Directeur et la connexion à l'une d'elles | `Portal`: `open`, `token`, `bind`, `port`, `stacks`, `listing`, `url`, `tunnel`, `login`, `admit` | `bin/stack-portal` |
 | *(extension vpn)* `guildery_vpn/demo.py` | les fichiers de démonstration de `bridge/review/` servis en LAN | `Demo`: `root`, `token`, `links`, `allows`, `file` | `bin/serve-demo` |
-| `voice.py` | la dictée et la lecture à voix haute (extension Voix, `core/etc/modules.json` id `voix`), sans HTTP : verrous (le GPU n'en sert qu'un), replis « un seul coup », événements `voice.*`, le statut de chaque échec | `Voice`: `open`, `parse_from`, `transcribe`, `speak_request`, `speak`, `warm`, `close` (`Refused` avant le premier morceau, `Cut` après) | les routes `/api/transcribe`, `/api/speak`, `/api/voice/warm` de la console v1 |
 | *(extension vpn)* `guildery_vpn/tls.py` | l'autorité locale et le certificat serveur de la console | `Tls`: `open`, `issue` | `bin/tls` |
 | `transcripts.py` | déplacer les transcriptions de sessions hors de la partition système, une fois | `Transcripts`: `open`, `relocate` | `bin/relocate-transcripts` |
 | `units.py` | démarrer, redémarrer, interroger un service Guildery quel que soit le gestionnaire | `Units`: `open`, `start`, `restart`, `state` | `bin/lib/svc` |
@@ -298,7 +295,7 @@ sont des lanceurs `pyrun`, de même que `bin/lib/svc` (`pyrun svc`) ; leur ancie
 
 Restent hors port : `bin/tick` (partiel, 3.5), `bin/console2`, `bin/gateway` (lanceurs sans logique), `bin/test`, `bin/lib/python312`, `bin/lib/pyrun`,
 et des scripts que le port n'a pas touchés (`bin/observe`, `bin/publish`, `bin/push`, `bin/grill`, `bin/straighten`, `bin/postmortem`,
-`bin/voice`, `bin/release-rename`, `bin/release-review`, `bin/release-watch`) avec les 20 modules de `bin/lib/*.py` (`factory`, `release_steps`,
+`bin/release-rename`, `bin/release-review`, `bin/release-watch`) avec les 20 modules de `bin/lib/*.py` (`factory`, `release_steps`,
 `verify_queue`, `asks`, `roster`, …). `bin/lib/verify_queue.py` n'est qu'une cale : `import verify_queue` rend le module `service/_verify_queue.py` lui-même (pas une copie) pour `bin/release-watch`, `bin/lib/factory.py`, la passerelle et les tests.
 
 ## 6b. Cartes orchestrées d'un contexte produit (carte 2026-11-06-d1)
