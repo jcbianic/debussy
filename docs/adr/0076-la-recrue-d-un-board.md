@@ -1,0 +1,61 @@
+# ADR 0076 — La recrue d'un board : l'équipe se déclare, se lit, et borne ce que le board délègue
+
+**Statut** : proposé (2026-11-19, numéroté 0076 à la seconde mise à jour de la pile sur `next`, le 2026-11-20 : 0068 puis 0075 y étaient pris), carte 42 de l'instance medicis,
+« Recrutement des Agents ». Amende l'ADR 0039 (les recrues d'un board, lues dans ses postes seuls), l'ADR 0050 (les conversations d'un
+agent), l'ADR 0067 (le recrutement propose tous les postes du board) et l'ADR 0071 (D2 : un troisième refus de délégation, voir D6).
+Le premier ticket (B1) livre la lecture de l'équipe ; les autres (recruter et renvoyer, les missions, le filtre, la conversation de
+board, le brief, la borne) suivent ce modèle sans le changer.
+
+## Le contexte
+
+Une recrue était un agent qui tenait un poste du board, et « recruter » voulait dire le mettre dans un poste, donc dans le tirage des
+affectations de ce poste. Un agent qu'on voulait seulement avoir sous la main (le consulter, lui confier une mission ponctuelle) n'avait
+aucune place dans le board, et le board ne disait nulle part qui pouvait recevoir une délégation.
+
+## Les décisions
+
+**D1. L'équipe d'un board est ses titulaires et ses recrues.** Une **recrue** est un agent de l'équipe d'un board. Un **titulaire** est
+une recrue qui tient un poste du board (master, état, veille, type de carte). Les autres recrues sont listées dans `[board] recruits =
+["id", …]`. Un titulaire peut y figurer aussi : il ne compte qu'une fois. Un poste se pourvoit depuis la page Configurer, jamais depuis
+la liste des recrues.
+
+**D2. `recruits` est facultatif, et sa clé absente n'est pas une liste vide.** Le domaine lit `Definition.recruits`, `None` quand la clé
+est absente (le board ne dit rien de son équipe, rien ne la borne) et `()` quand la liste est vide (l'équipe est ses seuls
+titulaires). Un id deux fois est refusé. Chaque id doit être un agent que l'instance déclare, comme pour un poste : sinon le fichier est
+invalide, et `debussy board check` le dit.
+
+**D3. L'ordre de la brique est celui de tous.** `Boards.recruits(key)` rend le titulaire du master, puis les autres titulaires dans
+l'ordre du fichier, puis les autres recrues dans l'ordre de `recruits`. Ni la CLI ni la console ne trient. Une recrue qui ne tient aucun
+poste a `posts` vide et dit son `department` (celui de son fichier) : c'est son sous-titre.
+
+**D4. Recruter n'est pas pourvoir un poste.** Recruter écrit la seule clé `recruits` du fichier du board, et ne met l'agent dans aucun
+tirage. Renvoyer retire l'agent de la liste ; un titulaire n'est pas renvoyé, son poste se libère depuis la page Configurer. Le premier
+recrutement d'un board sans clé écrit la clé, avec un avertissement : la clé crée la borne de D6.
+
+**D5. Les missions et le travail se lisent par l'agent et par le board.** Une **mission** est une carte vivante (ni archivée ni dans un
+état de fin) que l'agent sert : comme orchestrateur ou par délégation, à toute profondeur ; pour un master s'ajoutent ses relèves. Un
+agent est **au travail** quand une session de ses missions ou de ses relèves, sur ce board, tourne. Le nombre de missions filtre les
+cartes du board par agent.
+
+**D6. L'équipe borne la délégation, à la naissance seulement.** Quand le board de la racine de la chaîne écrit `recruits`, une
+délégation qui va **naître** vers un agent hors de l'équipe est refusée (`OUT_OF_TEAM`, de type refusé, code de sortie 3), et le refus
+nomme les agents permis (l'équipe moins la chaîne). Les trois refus se lisent dans cet ordre : `UNKNOWN_AGENT`, `IN_CHAIN`, puis
+`OUT_OF_TEAM`. Une reprise (l'affectation de ce nom existe, non archivée, sous l'appelant) n'est pas une naissance et n'est pas bornée ;
+un board sans clé n'est pas borné ; ni la racine `director` (l'Instance Master), ni l'apprentissage de `hr`, ni les conversations de
+l'ADR 0050 : leur racine n'est pas celle d'un board.
+
+*Amende l'ADR 0071, D2.* L'ADR 0071 dit « deux refus seulement » et laisse la délégation ouverte vers tout agent déclaré. D6 ajoute un
+troisième refus, plus étroit : il ne vaut que si le board l'a demandé en écrivant `recruits`, et que pour une naissance. Sans la clé, D2
+de l'ADR 0071 tient à la lettre.
+
+*Ce que ce n'est pas : la liste `delegates` sur l'agent que l'ADR 0071 a écartée.* Celle-là était une liste d'autorisations portée par
+chaque agent, à tenir à jour pour chaque agent ajouté. L'équipe est la liste **du board**, une seule, que le Directeur lit et édite sur
+le board qu'il gouverne ; l'agent ne porte rien, et un même agent peut être borné sur un board et libre sur un autre. C'est aussi la
+borne que l'ADR 0071 laissait ouverte (« rien ne la ferme »), portée par le board et non par le poste, et facultative.
+
+**D7. Une conversation de board est en lecture seule.** Le Directeur peut parler à une recrue depuis le board : la conversation est
+propre à ce board et à cet agent, et l'agent y lit les cartes et l'équipe sans rien écrire. Ce n'est ni une relève du master, ni une
+affectation d'une carte : elle ne compte dans aucun nombre de missions.
+
+**D8. L'équipe se dit à la naissance.** Le brief de naissance d'un orchestrateur et celui d'un master portent les ids des titulaires et
+des recrues, sans les noms que `debussy board show` donne.

@@ -69,12 +69,16 @@
 .board-grammar > summary { cursor: pointer; color: var(--sk-ink2); font-size: 13px; }
 .board-grammar pre { margin: 10px 0 0; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 12px/1.6 var(--sk-font-mono); }
 
-/* BoardRail: the states and their rules, the master, the sessions. */
-.board-master { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; }
+/* BoardRail: the states and their rules, the steward, the sessions. */
+.board-steward { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; }
 .board-conversations, .board-agents { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 13px; }
 .board-conversation { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .board-conversation__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-conversation small, .board-agents small { color: var(--sk-ink2); font-size: 12px; }
+.board-watch__keeper { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.board-watch__keeper small, .board-watch__unsaid { color: var(--sk-ink2); font-size: 12px; }
+.board-watch__cards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.board-watch__cards li { display: flex; flex-direction: column; gap: 1px; }
 .board-agents li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 
@@ -95,15 +99,15 @@
 .board-line__cards li { display: flex; gap: 8px; align-items: baseline; }
 .board-line__cards small { color: var(--sk-ink2); }
 
-/* BoardMasterPill: a board's master in its page's header, the first of its actions: the crown, « Master », its status. It is what the
+/* BoardStewardPill: a board's steward in its page's header, the first of its actions: the crown, « Steward », its status. It is what the
    Director talks to, so it stands out from the buttons beside it by its accent. */
-.master-pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 11px; border: 1px solid var(--sk-accent); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.master-pill:hover, .master-pill:focus-visible { background: var(--sk-sunk); }
-.master-pill__crown { color: var(--sk-accent); }
-.master-pill__none { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
-.master-pill__waiting { color: var(--sk-accent); font-size: 12px; font-weight: 600; }
+.steward-pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 11px; border: 1px solid var(--sk-accent); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.steward-pill:hover, .steward-pill:focus-visible { background: var(--sk-sunk); }
+.steward-pill__crown { color: var(--sk-accent); }
+.steward-pill__none { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
+.steward-pill__waiting { color: var(--sk-accent); font-size: 12px; font-weight: 600; }
 
-/* BoardMaster: the conversation with a master, in a panel wide enough for two columns: the conversations at the left (BoardTalks), the chat
+/* BoardSteward: the conversation with a steward, in a panel wide enough for two columns: the conversations at the left (BoardTalks), the chat
    at the right, which fills the height. Under the width of the page's rail the list folds above the chat. */
 :root { --sk-talk-width: 80rem; --sk-talk-list: 18rem; }
 .board-talk { max-width: min(var(--sk-talk-width), 100vw); }
@@ -192,12 +196,12 @@
 .board-flow__fold:hover .board-flow__fold-hit, .board-flow__fold:focus-visible .board-flow__fold-hit { fill: var(--sk-raised); }
 .board-flow-facts h3 { margin: 0 0 6px; font-size: 14px; }
 .board-flow-facts ul { margin: 0 0 10px; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
-.master-pill__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steward-pill__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .board-presets { display: inline-flex; align-items: center; gap: 6px; }
 .board-presets__modified { color: var(--sk-human); font-size: 12px; font-style: italic; }
 
-/* BoardRecruitPills, BoardRecruitPill: the recruits that follow the master in the header, a stack of round faces overlapping (the hovered one on
+/* BoardRecruitPills, BoardRecruitPill: the recruits that follow the steward in the header, a stack of round faces overlapping (the hovered one on
    top, its name and posts in a tip that never takes the click), « +N » last; a dot while a relief of one lives. In the « +N » list, named pills. */
 .recruit-pills { display: inline-flex; align-items: center; padding-left: 8px; }
 .recruit-avatar { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; margin-left: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-ink); font: inherit; text-decoration: none; cursor: pointer; }
@@ -259,34 +263,34 @@
 .board-recruit__posts { color: var(--sk-ink2); font-size: 12px; }
 .board-recruit__count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; text-align: center; }
 
-/* BoardMasters: the Veille, a band under the board's tools, who watches it at a glance: the Master's pill, the task master, the stage masters'
+/* BoardStewards: the Veille, a band under the board's tools, who watches it at a glance: the Steward's pill, the task steward, the stage stewards'
    summary, a separator, the routines. It scrolls sideways when its chips do not fit; on a phone a chip keeps its icon, its label and its dot. */
-.board-masters { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); scrollbar-width: thin; }
-.board-masters__label { flex: none; padding-right: 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .18em; text-transform: uppercase; }
-.board-masters__sep { flex: none; align-self: stretch; width: 1px; background: var(--sk-line); }
-.board-masters .master-pill { flex: none; }
-.masters-chip { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
-.masters-chip:hover, .masters-chip:focus-visible { border-color: var(--sk-accent); }
-.masters-chip[data-ghost], .masters-chip[data-none] { border-style: dashed; background: transparent; color: var(--sk-ink3); }
-.masters-chip__icon { flex: none; width: 26px; height: 26px; padding: 5px; border-radius: 8px; background: var(--sk-sunk); color: var(--sk-accent); }
-.masters-chip[data-ghost] .masters-chip__icon, .masters-chip[data-none] .masters-chip__icon { background: transparent; color: var(--sk-ink3); }
-.masters-chip__text { display: flex; flex-direction: column; line-height: 1.2; }
-.masters-chip__text b { font-size: 13px; font-weight: 600; }
-.masters-chip__text small { color: var(--sk-ink2); font-size: 11.5px; }
-.masters-chip__count { padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink); font: 700 11px var(--sk-font-mono); }
+.board-stewards { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); scrollbar-width: thin; }
+.board-stewards__label { flex: none; padding-right: 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .18em; text-transform: uppercase; }
+.board-stewards__sep { flex: none; align-self: stretch; width: 1px; background: var(--sk-line); }
+.board-stewards .steward-pill { flex: none; }
+.stewards-chip { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.stewards-chip:hover, .stewards-chip:focus-visible { border-color: var(--sk-accent); }
+.stewards-chip[data-ghost], .stewards-chip[data-none] { border-style: dashed; background: transparent; color: var(--sk-ink3); }
+.stewards-chip__icon { flex: none; width: 26px; height: 26px; padding: 5px; border-radius: 8px; background: var(--sk-sunk); color: var(--sk-accent); }
+.stewards-chip[data-ghost] .stewards-chip__icon, .stewards-chip[data-none] .stewards-chip__icon { background: transparent; color: var(--sk-ink3); }
+.stewards-chip__text { display: flex; flex-direction: column; line-height: 1.2; }
+.stewards-chip__text b { font-size: 13px; font-weight: 600; }
+.stewards-chip__text small { color: var(--sk-ink2); font-size: 11.5px; }
+.stewards-chip__count { padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink); font: 700 11px var(--sk-font-mono); }
 @media (max-width: 640px) {
-  .masters-chip { padding: 5px 10px 5px 6px; }
-  .masters-chip__text small, .masters-chip__count { display: none; }
+  .stewards-chip { padding: 5px 10px 5px 6px; }
+  .stewards-chip__text small, .stewards-chip__count { display: none; }
 }
 
-/* The status dot of a master, the same in the band, the marks and the panel: at work (ringed, still: nothing on the page loops), at rest, not yet born (dashed), failed,
+/* The status dot of a steward, the same in the band, the marks and the panel: at work (ringed, still: nothing on the page loops), at rest, not yet born (dashed), failed,
    switched off (the dot is struck, and the label with it). */
-.master-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-ink3); }
-.master-dot[data-status="running"] { background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 30%, transparent); }
-.master-dot[data-status="idle"] { background: var(--sk-ok); }
-.master-dot[data-status="unborn"] { border: 1.5px dashed var(--sk-ink3); background: transparent; }
-.master-dot[data-status="failed"] { background: var(--sk-bad); }
-.master-dot[data-status="off"] { background: var(--sk-warn); }
+.steward-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-ink3); }
+.steward-dot[data-status="running"] { background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 30%, transparent); }
+.steward-dot[data-status="idle"] { background: var(--sk-ok); }
+.steward-dot[data-status="unborn"] { border: 1.5px dashed var(--sk-ink3); background: transparent; }
+.steward-dot[data-status="failed"] { background: var(--sk-bad); }
+.steward-dot[data-status="off"] { background: var(--sk-warn); }
 
 /* BoardStageMark: the watch mark in the head of every state. Watched, a pill (a button) that never breaks and goes under the label when
    the head lacks room; not watched, a passive mark: dashed, tertiary ink, nothing to click, no hover. `data-ping`: lit a moment when the
@@ -302,39 +306,39 @@
 .columns__head, .columns__head-end, .columns__state-head { flex-wrap: wrap; row-gap: 4px; }
 .columns__head-end { justify-content: flex-end; max-width: 100%; }
 
-/* BoardMastersPanel: the panel of a master or a routine, the same slide-over as the Master's, 480 px, the whole screen on a phone. */
-.masters-panel { max-width: min(480px, 100vw); }
-.masters-panel__body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
-.masters-panel__head { display: flex; flex-direction: column; gap: 10px; }
-.masters-panel__head > .pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
-.masters-panel__does { margin: 0; font-size: 13.5px; }
-.masters-panel__holders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.masters-panel__holders li { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); font-size: 12.5px; }
-.masters-panel__holders small { color: var(--sk-ink3); }
-.masters-panel__banner { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid var(--sk-accent); border-radius: 10px; color: var(--sk-accent); font-size: 12.5px; }
-.masters-panel__banner[data-kind="off"] { border-color: var(--sk-warn); color: var(--sk-ink); }
-.masters-panel__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.masters-panel__note { margin: 6px 0 0; color: var(--sk-ink2); font-size: 11.5px; }
-.masters-chip[data-status="off"] b, .stage-mark[data-status="off"] b { text-decoration: line-through; }
-.masters-chip[data-status="off"], .stage-mark[data-status="off"] { border-style: dashed; }
-.masters-panel__banner[data-kind="unborn"] { border-style: dashed; border-color: var(--sk-line2); color: var(--sk-ink2); }
-.masters-panel__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.masters-panel__fact { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-surface); }
-.masters-panel__fact b { font-size: 14px; }
-.masters-panel__label { margin: 12px 0 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .14em; text-transform: uppercase; }
-.masters-panel__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.masters-panel__list li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--sk-line); border-radius: 8px; }
-.masters-panel__list li:last-child { border-bottom: 0; }
-.masters-panel__list li[data-lit] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); }
-.masters-panel__what { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: 13px; }
-.masters-panel__what small { color: var(--sk-ink2); font-size: 12px; }
-.masters-panel__told { flex: none; color: var(--sk-ink3); font: 600 11px var(--sk-font-mono); }
-.masters-panel__told[data-told="true"] { color: var(--sk-ok); }
-.masters-panel__none { color: var(--sk-ink3); font-size: 13px; }
-.masters-panel__pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre-wrap; }
-.masters-panel__brief { display: flex; flex-direction: column; gap: 10px; }
-.masters-panel__brief p { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
-.masters-panel__brief button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+/* BoardStewardsPanel: the panel of a steward or a routine, the same slide-over as the Steward's, 480 px, the whole screen on a phone. */
+.stewards-panel { max-width: min(480px, 100vw); }
+.stewards-panel__body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.stewards-panel__head { display: flex; flex-direction: column; gap: 10px; }
+.stewards-panel__head > .pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.stewards-panel__does { margin: 0; font-size: 13.5px; }
+.stewards-panel__holders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.stewards-panel__holders li { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); font-size: 12.5px; }
+.stewards-panel__holders small { color: var(--sk-ink3); }
+.stewards-panel__banner { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid var(--sk-accent); border-radius: 10px; color: var(--sk-accent); font-size: 12.5px; }
+.stewards-panel__banner[data-kind="off"] { border-color: var(--sk-warn); color: var(--sk-ink); }
+.stewards-panel__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stewards-panel__note { margin: 6px 0 0; color: var(--sk-ink2); font-size: 11.5px; }
+.stewards-chip[data-status="off"] b, .stage-mark[data-status="off"] b { text-decoration: line-through; }
+.stewards-chip[data-status="off"], .stage-mark[data-status="off"] { border-style: dashed; }
+.stewards-panel__banner[data-kind="unborn"] { border-style: dashed; border-color: var(--sk-line2); color: var(--sk-ink2); }
+.stewards-panel__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stewards-panel__fact { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-surface); }
+.stewards-panel__fact b { font-size: 14px; }
+.stewards-panel__label { margin: 12px 0 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.stewards-panel__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.stewards-panel__list li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--sk-line); border-radius: 8px; }
+.stewards-panel__list li:last-child { border-bottom: 0; }
+.stewards-panel__list li[data-lit] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); }
+.stewards-panel__what { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: 13px; }
+.stewards-panel__what small { color: var(--sk-ink2); font-size: 12px; }
+.stewards-panel__told { flex: none; color: var(--sk-ink3); font: 600 11px var(--sk-font-mono); }
+.stewards-panel__told[data-told="true"] { color: var(--sk-ok); }
+.stewards-panel__none { color: var(--sk-ink3); font-size: 13px; }
+.stewards-panel__pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre-wrap; }
+.stewards-panel__brief { display: flex; flex-direction: column; gap: 10px; }
+.stewards-panel__brief p { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.stewards-panel__brief button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
 
 .board-quality { margin: 0 0 12px; }
 .board-quality__head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 13px; }
