@@ -8,7 +8,11 @@ process group (the command's, once Local started it as a leader), and every proc
 a parent's death handed it to init. The most it weighed is the peak, kept in `<job>.mem` (JSON, replaced atomically at each rise and at the
 end) with `stopped_by`. Past `mem_mib` (0: no limit) the whole tree is SIGKILLed, pid by pid (a group kill would take the supervisor too),
 and the job ends with 137 and `stopped_by` `memory`. A failed read kills nothing: that turn is skipped, a mute guard being better than a
-false stop. `<job>.rc` is written last."""
+false stop. `<job>.rc` is written last.
+
+On SIGTERM (the queue cancels or expires the job) it stops the tree it knows, whatever the command does: SIGTERM to each member, `grace`
+seconds, then SIGKILL to whoever is left (the tree read again), and it ends with 143. A process that was born and gone between two
+readings was never seen: that is the limit."""
 
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ from typing import Any
 
 Row = tuple[int, int, int, int, str]  # pid, ppid, pgid, rss (KiB), start time (opaque: it tells a pid's reuse)
 KILLED = 137
+TERMINATED = 143
 
 
 def read_processes() -> list[Row] | None:
@@ -104,9 +109,31 @@ def kill_all(tree: Tree) -> None:
         time.sleep(0.05)
 
 
+def stop_tree(tree: Tree, proc: subprocess.Popen[bytes], grace: float) -> None:
+    """SIGTERM every member of the tree, once each; after `grace` seconds, or as soon as none is left, SIGKILL the rest."""
+    deadline, told = time.monotonic() + grace, set[tuple[int, str]]()
+    while True:
+        proc.poll()  # reaps the command, a zombie of ours the tree would otherwise keep
+        rows = read_processes()
+        members = tree.members(rows) if rows is not None else []
+        if rows is not None and not members:
+            return
+        for row in members:
+            if (row[0], row[4]) not in told:
+                told.add((row[0], row[4]))
+                with contextlib.suppress(OSError):
+                    os.kill(row[0], signal.SIGTERM)
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.05)
+    kill_all(tree)
+
+
 def supervise(cfg: dict[str, Any]) -> int:
     """Run the command with its output and its errors into one file, weigh its tree, then write its return code (127: no such command)."""
     limit_kib, every = cfg["mem_mib"] << 10, cfg["every"]
+    asked: list[bool] = []  # raised by SIGTERM, read by the loop: the handler does nothing else
+    signal.signal(signal.SIGTERM, lambda *_: asked.append(True))
     with open(cfg["out"], "wb") as out:
         try:
             proc = subprocess.Popen(
@@ -118,10 +145,16 @@ def supervise(cfg: dict[str, Any]) -> int:
         tree, written, stopped_by = Tree(os.getpid(), os.getpgid(0)), -1, ""
         while True:
             try:
-                rc = proc.wait(timeout=every)
-                break
+                rc: int | None = proc.wait(timeout=every)
             except subprocess.TimeoutExpired:
-                pass
+                rc = None
+            if asked:  # before the normal end: the tree goes first, whatever the command did meanwhile
+                stop_tree(tree, proc, cfg["grace"])
+                proc.wait()
+                rc = TERMINATED
+                break
+            if rc is not None:
+                break
             rows = read_processes()
             if rows is None:
                 continue
