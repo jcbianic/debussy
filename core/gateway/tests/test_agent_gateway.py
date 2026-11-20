@@ -217,7 +217,7 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.get("/skills/sources").json() == []
 
 
-def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_shown_on_its_page(world, instance_of):
+def test_the_director_discusses_an_agent_with_the_instances_steward_in_threads_shown_on_its_page(world, instance_of):
     client = instance_of()
     for folder in (world.folder.parent / "agents", world.folder.parent.parent / "demo" / "agents"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -238,5 +238,5 @@ def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_sh
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 409
 
 
-def test_without_an_instance_there_is_no_master_to_discuss_with(client):
+def test_without_an_instance_there_is_no_steward_to_discuss_with(client):
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 404

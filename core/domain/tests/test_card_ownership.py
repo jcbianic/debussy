@@ -194,8 +194,8 @@ def test_a_session_given_to_a_card_by_hand_and_its_sub_sessions_write_on_that_ca
 
 def test_a_session_of_no_card_writes_on_any(two):
     free = two.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
-    master = two.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:auto", cwd="/w")))
-    for s in (free.session, master.session):
+    steward = two.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:auto", cwd="/w")))
+    for s in (free.session, steward.session):
         assert not held_to_its_card(two, "2", Caller("session", s), "progress")
 
 

@@ -1191,7 +1191,7 @@ def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switch
     assert (going.state, going.kind, going.asked_at, going.done_at) == ("going", "update", "now", None)
 
 
-def test_once_up_after_an_update_the_master_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
+def test_once_up_after_an_update_the_steward_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
     cycle.ask("update")

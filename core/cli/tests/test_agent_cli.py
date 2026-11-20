@@ -320,10 +320,10 @@ def test_agent_costs_prints_what_a_session_costs_in_a_window_and_its_exit_codes(
     assert agent(world, monkeypatch, "costs", "--id", "personne", noun="agent").exit_code == 1
 
 
-# ---- the Director talks about an agent with the instance's master (card 34)
+# ---- the Director talks about an agent with the instance's steward (card 34)
 
 
-def test_tell_opens_a_thread_with_the_master_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
+def test_tell_opens_a_thread_with_the_steward_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
     learnt(world)
     monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
     monkeypatch.setattr(

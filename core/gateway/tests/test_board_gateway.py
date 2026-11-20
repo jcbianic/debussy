@@ -7,7 +7,7 @@ FLOW = (
 )
 
 
-def test_a_board_asked_for_starts_its_board_master_and_is_listed_as_pending(client, world):
+def test_a_board_asked_for_starts_its_board_steward_and_is_listed_as_pending(client, world):
     r = client.post("/boards", json={"id": "livraison", "name": "Livraison", "brief": "Trois états."})
     assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "steward-livraison")
     assert world.sessions.get("steward-livraison").messages[0].sender == "director"
@@ -78,7 +78,7 @@ def test_a_card_moved_by_its_handler_is_read_on_its_board_and_the_director_has_n
     assert client.get("/cards/board/flux", params={"query": "absent"}).json()["total"] == 0
 
 
-def test_the_master_has_conversations_told_by_name_or_a_new_one(client, world):
+def test_the_steward_has_conversations_told_by_name_or_a_new_one(client, world):
     world.define("b", FLOW)
     client.post("/boards/b/steward", json={"text": "un"})
     new = client.post("/boards/b/steward", json={"text": "deux", "new": True}).json()
@@ -89,7 +89,7 @@ def test_the_master_has_conversations_told_by_name_or_a_new_one(client, world):
     assert client.post("/boards/b/steward", json={"text": "x", "conversation": "zz"}).status_code == 404
 
 
-def test_the_master_is_told_through_its_board_as_the_director(client, world):
+def test_the_steward_is_told_through_its_board_as_the_director(client, world):
     world.define("b", FLOW)
     told = client.post("/boards/b/steward", json={"text": "Où en est-on ?"}).json()
     assert (told["outcome"], told["name"]) == ("started", "steward-b")
@@ -207,7 +207,7 @@ def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
     assert client.put("/boards/zz/capacity", json={"value": 2}).status_code == 404
 
 
-def test_a_card_type_is_asked_of_the_boards_master(client, world):
+def test_a_card_type_is_asked_of_the_boards_steward(client, world):
     world.define("flux", FLOW)
     board = client.get("/boards/flux").json()["board"]
     assert [(t["id"], t["states"], t["birth"]) for t in board["types"]] == [("card", ["todo", "doing", "done"], "todo")]

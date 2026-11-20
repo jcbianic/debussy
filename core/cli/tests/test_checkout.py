@@ -70,9 +70,9 @@ def terminal(world, repo, monkeypatch, tmp_path):
 
 @pytest.fixture
 def alpha(world):
-    """A board `alpha` that declares its steps, and its master's session, which a `debussy test` of the board's cards comes from."""
+    """A board `alpha` that declares its steps, and its steward's session, which a `debussy test` of the board's cards comes from."""
     world.define("alpha", BOARD)
-    return world.sessions.tell(Tell(name="master", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
+    return world.sessions.tell(Tell(name="steward", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
 
 
 def debussy_checkout(root):

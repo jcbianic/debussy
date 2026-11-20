@@ -6,7 +6,7 @@ from debussy.session import Start, Tell
 LIVRAISON = '[board]\nname = "Livraison"\n[[types]]\nid = "carte"\n[[states]]\nid = "todo"\n'
 
 
-def test_a_session_makes_a_request_and_the_master_reads_and_moves_it(world, cli):
+def test_a_session_makes_a_request_and_the_steward_reads_and_moves_it(world, cli):
     world.define("livraison", LIVRAISON)
     asking = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:7"))).session}
     r = cli("card", "create", "--board", "poste-master-livraison", "--title", "Un état des lieux", "--brief", "Où en est-on ?", env=asking)
