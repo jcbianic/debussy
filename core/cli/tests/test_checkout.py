@@ -98,9 +98,10 @@ def test_debussys_own_steps_are_the_checks_with_the_heavy_ones_marked(tmp_path):
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)  # installed: no install step
     steps = checkout.default_steps(root)
-    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e"]
-    assert {s.id for s in steps if s.heavy} == {"mypy", "pytest", "typecheck", "e2e"}
-    assert steps[0].cwd == root / "core" and steps[-1].cwd == root / "core" / "console"
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e", "report"]
+    assert {s.id for s in steps if s.heavy} == {"mypy", "pytest", "typecheck", "e2e", "report"}
+    assert [(s.id, s.report) for s in steps if s.report] == [("report", root / "core" / ".venv" / "debussy-report.json")]  # the last step
+    assert steps[0].cwd == root / "core" and steps[-2].cwd == root / "core" / "console"
 
 
 # --- running
@@ -299,3 +300,69 @@ def test_a_measure_that_cannot_be_taken_is_said_and_the_tests_still_pass(world, 
     committed(repo)
     r = cli("test", env=work)
     assert r.exit_code == 0 and "the tree was not measured" in r.output and measures(world) == []
+
+
+# --- the report of named numbers (ADR 0070): a step writes it, it is erased before the suite and kept by the measure as it was written
+
+REPORT_STEP = "report"
+
+
+@pytest.fixture
+def reporting(world, terminal, work, repo, monkeypatch):
+    """Steps of the card's board with a last one, `report`, that writes a file; what the terminal says of the file as each step starts."""
+    path = repo / "report.json"
+    monkeypatch.setattr(
+        checkout,
+        "steps_for",
+        lambda declared, root: [
+            checkout.Step("lint", ("lint",), root),
+            checkout.Step(REPORT_STEP, ("report",), root, report=path),
+        ],
+    )
+    seen: list[bool] = []
+    run = terminal.run
+
+    def write(steps, logged=True):
+        seen.append(path.exists())
+        if steps[0].name == REPORT_STEP and terminal.fail != REPORT_STEP:
+            path.write_text(terminal.report)
+        run(steps, logged)
+
+    terminal.report = '{"complexity.python": 22, "made.up": 1}'
+    monkeypatch.setattr(terminal, "run", write)
+    committed(repo)
+    return type("Reporting", (), {"path": path, "seen": seen})
+
+
+def test_the_report_file_is_erased_before_the_suite_and_its_text_goes_to_the_measure(world, cli, terminal, work, reporting):
+    reporting.path.write_text('{"debts.lists": 1}')  # what an earlier run left
+    assert cli("test", env=work).exit_code == 0
+    assert reporting.seen == [False, False]  # not there when the first step starts, nor when the report step does
+    [line] = measures(world)
+    assert j_measure(line).report == {"complexity.python": 22, "made.up": 1}
+
+
+def test_a_report_that_fails_does_not_fail_the_suite_and_the_tree_is_measured_without_it(world, cli, terminal, work, reporting):
+    terminal.fail = REPORT_STEP
+    reporting.path.write_text('{"debts.lists": 1}')
+    r = cli("test", env=work)
+    assert r.exit_code == 0 and "report failed (exit 1)" in r.output and "without its report" in r.output
+    [line] = measures(world)
+    assert j_measure(line).report == {} and not j_measure(line).unreadable
+
+
+def test_an_empty_report_is_one_that_cannot_be_read(world, cli, terminal, work, reporting):
+    terminal.report = ""
+    assert cli("test", env=work).exit_code == 0  # an empty file is a report that cannot be read, and the line says so
+    assert j_measure(measures(world)[0]).unreadable
+
+
+def test_a_step_before_the_report_that_fails_writes_no_measure(world, cli, terminal, work, reporting):
+    terminal.fail = "lint"
+    assert cli("test", env=work).exit_code == 1 and measures(world) == [] and not reporting.path.exists()
+
+
+def j_measure(line):
+    from debussy.card import journal
+
+    return journal.measurement(line)
