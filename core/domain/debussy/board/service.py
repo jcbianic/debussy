@@ -757,8 +757,8 @@ class Boards:
                 self._files.delete(old)
                 renamed.append(new)
         for id in self._files.ids():
-            if (text := self._readable(id)) is not None and (said := grammar.translated(text, boards, agents)) != text:
-                self._files.write(id, said)
+            if (text := self._readable(id)) is not None and (translated := grammar.translated(text, boards, agents)) != text:
+                self._files.write(id, translated)
         self.sync()
         for old, new in boards.items():
             self._designate_old(old, new)
