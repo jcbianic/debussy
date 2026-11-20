@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { cardDagFit, cardDagBecameReady, cardDagCount, cardDagLayout, cardDagLinks, cardDagReady, cardDagReconcile, cardDagKeep, cardDagStatus, cardDagSub, cardDagWaits, cardDagBar, cardDagDrafted, cardDagTrack, cardDagThread, cardDagStep, cardDagFresh, cardDagSnapshot, cardDagLevelLine, type CardDagNode } from "./dag.ts";
 import { cardDraftsRead } from "./cards.ts";
 
+const PARIS = "Europe/Paris";
+
 const q = (id: string, answered = false, at = "2026-11-20T09:12:00"): CardDagNode["questions"][number] => ({
   id, text: id, context: "", background: "", options: [], recommend: "", why: "", after: null, asked: true,
   answer: answered ? { option: "x", label: "X", note: "", at, actor: "director", actor_name: "Directeur" } : null,
@@ -65,24 +67,24 @@ test("the count says each state present, in words, in a fixed order", () => {
 });
 
 test("a box's line below says what it is waiting for, in the words of the framing", () => {
-  assert.equal(cardDagSub(DAG[1]!, DAG, 0), "2 questions");
-  assert.equal(cardDagSub(DAG[1]!, DAG, 1), "1/2 répondues · pas encore envoyée");
-  assert.equal(cardDagSub(DAG[3]!, DAG, 0), "2 questions · après : B, C");
-  assert.equal(cardDagSub(DAG[4]!, DAG, 0), "après : D");
-  assert.equal(cardDagSub(node("z", "dashed", 0), DAG, 0), "L'agent va la préciser");
-  assert.equal(cardDagSub(node("o", "ready", 1, [], { questions: [q("o1")] }), DAG, 0), "1 question");   // not « 1 questions »
+  assert.equal(cardDagSub(DAG[1]!, DAG, 0, PARIS), "2 questions");
+  assert.equal(cardDagSub(DAG[1]!, DAG, 1, PARIS), "1/2 répondues · pas encore envoyée");
+  assert.equal(cardDagSub(DAG[3]!, DAG, 0, PARIS), "2 questions · après : B, C");
+  assert.equal(cardDagSub(DAG[4]!, DAG, 0, PARIS), "après : D");
+  assert.equal(cardDagSub(node("z", "dashed", 0), DAG, 0, PARIS), "L'agent va la préciser");
+  assert.equal(cardDagSub(node("o", "ready", 1, [], { questions: [q("o1")] }), DAG, 0, PARIS), "1 question");   // not « 1 questions »
   const sent = node("a", "done", 0, [], { questions: [q("a1", true, "2026-11-20T09:12:00"), q("a2", true, "2026-11-20T09:13:00")] });
-  assert.equal(cardDagSub(sent, DAG, 0), "Envoyée 09:13");
-  assert.equal(cardDagSub({ ...sent, progress: "working" }, DAG, 0), "L'agent y travaille");
-  assert.equal(cardDagSub({ ...sent, progress: "taken", taken: 3 }, DAG, 0), "Prise en compte (v3)");
+  assert.equal(cardDagSub(sent, DAG, 0, PARIS), "Envoyée 09:13");
+  assert.equal(cardDagSub({ ...sent, progress: "working" }, DAG, 0, PARIS), "L'agent y travaille");
+  assert.equal(cardDagSub({ ...sent, progress: "taken", taken: 3 }, DAG, 0, PARIS), "Prise en compte (v3)");
 });
 
 test("the follow-up of a send reads Envoyée, L'agent y travaille, Prise en compte (vN), and none for a box never sent", () => {
   const sent = node("a", "done", 0, [], { questions: [q("a1", true, "2026-11-20T09:12:00")] });
-  assert.deepEqual(cardDagTrack(sent), []);
-  assert.deepEqual(cardDagTrack({ ...sent, progress: "sent" }), [{ text: "Envoyée 09:12", on: "done" }, { text: "L'agent y travaille", on: "todo" }, { text: "Prise en compte", on: "todo" }]);
-  assert.deepEqual(cardDagTrack({ ...sent, progress: "working" }).map((s) => s.on), ["done", "cur", "todo"]);
-  assert.deepEqual(cardDagTrack({ ...sent, progress: "taken", taken: 3 }).map((s) => [s.text, s.on]), [["Envoyée 09:12", "done"], ["L'agent y travaille", "done"], ["Prise en compte (v3)", "done"]]);
+  assert.deepEqual(cardDagTrack(sent, PARIS), []);
+  assert.deepEqual(cardDagTrack({ ...sent, progress: "sent" }, PARIS), [{ text: "Envoyée 09:12", on: "done" }, { text: "L'agent y travaille", on: "todo" }, { text: "Prise en compte", on: "todo" }]);
+  assert.deepEqual(cardDagTrack({ ...sent, progress: "working" }, PARIS).map((s) => s.on), ["done", "cur", "todo"]);
+  assert.deepEqual(cardDagTrack({ ...sent, progress: "taken", taken: 3 }, PARIS).map((s) => [s.text, s.on]), [["Envoyée 09:12", "done"], ["L'agent y travaille", "done"], ["Prise en compte (v3)", "done"]]);
 });
 
 test("a box becomes ready between two reads: the ones that were not and are now", () => {
@@ -94,11 +96,11 @@ test("a box becomes ready between two reads: the ones that were not and are now"
 });
 
 test("the status line says the last event: a send, or the version read, with what became ready", () => {
-  assert.equal(cardDagStatus({ sent: { label: "Données", at: "09:12" }, ready: ["Stockage"] }), "« Données » envoyée à 09:12. « Stockage » devient prête.");
-  assert.equal(cardDagStatus({ sent: { label: "Données", at: "09:12" }, ready: ["A", "B"] }), "« Données » envoyée à 09:12. « A » et « B » deviennent prêtes.");
-  assert.equal(cardDagStatus({ version: { n: 4, at: "2026-11-20T09:14:00" }, ready: [] }), "v4 · 09:14");
-  assert.equal(cardDagStatus({ version: { n: 4, at: "2026-11-20T09:14:00" }, ready: ["A"] }), "v4 · 09:14 · « A » devient prête.");
-  assert.equal(cardDagStatus({ ready: [] }), "");
+  assert.equal(cardDagStatus({ sent: { label: "Données", at: "09:12" }, ready: ["Stockage"] }, PARIS), "« Données » envoyée à 09:12. « Stockage » devient prête.");
+  assert.equal(cardDagStatus({ sent: { label: "Données", at: "09:12" }, ready: ["A", "B"] }, PARIS), "« Données » envoyée à 09:12. « A » et « B » deviennent prêtes.");
+  assert.equal(cardDagStatus({ version: { n: 4, at: "2026-11-20T09:14:00" }, ready: [] }, PARIS), "v4 · 09:14");
+  assert.equal(cardDagStatus({ version: { n: 4, at: "2026-11-20T09:14:00" }, ready: ["A"] }, PARIS), "v4 · 09:14 · « A » devient prête.");
+  assert.equal(cardDagStatus({ ready: [] }, PARIS), "");
 });
 
 const entry = { drafts: { b1: { option: "x", other: false, note: "" }, b2: { option: "y", other: false, note: "" } }, prints: { b1: "p1", b2: "p2" } };
@@ -154,9 +156,9 @@ const said = (text: string, at: string) => ({ text, validated: false, line: 0, a
 
 test("the thread of a box tells its send, then the Director's comments, in time order", () => {
   const sent = node("b", "done", 1, ["a"], { progress: "sent", questions: [q("b1", true, "2026-11-20T09:12:00"), q("b2", true, "2026-11-20T09:12:00")], comments: [said("Plus tard.", "2026-11-20T09:30:00"), said("Avant.", "2026-11-20T09:05:00")] });
-  assert.deepEqual(cardDagThread(sent).map((m) => [m.kind, m.text, m.hour]), [["comment", "Avant.", "09:05"], ["send", "Boîte envoyée : 2 réponses", "09:12"], ["comment", "Plus tard.", "09:30"]]);
-  assert.deepEqual(cardDagThread(node("c", "ready", 1, ["a"])), []);
-  assert.equal(cardDagThread(node("c", "ready", 1, ["a"], { comments: [said("Une.", "2026-11-20T09:05:00")] })).length, 1);
+  assert.deepEqual(cardDagThread(sent, PARIS).map((m) => [m.kind, m.text, m.hour]), [["comment", "Avant.", "09:05"], ["send", "Boîte envoyée : 2 réponses", "09:12"], ["comment", "Plus tard.", "09:30"]]);
+  assert.deepEqual(cardDagThread(node("c", "ready", 1, ["a"]), PARIS), []);
+  assert.equal(cardDagThread(node("c", "ready", 1, ["a"], { comments: [said("Une.", "2026-11-20T09:05:00")] }), PARIS).length, 1);
 });
 
 test("the box next to another along the links: the one it needs, the one it unblocks, or the one beside it on its level", () => {
@@ -190,4 +192,8 @@ test("a drawing wider than its zone is scaled to fit it, never up, and never bel
   assert.equal(cardDagFit(600, 1200), 0.6);   // the floor
   assert.equal(cardDagFit(900, 1000), 0.9);
   assert.equal(cardDagFit(0, 1000), 1);   // a zone not measured yet
+});
+
+test("the hours of a box are read in the zone it is given", () => {
+  assert.equal(cardDagStatus({ version: { n: 4, at: "2026-11-20T09:14:00Z" }, ready: [] }, "Asia/Tokyo"), "v4 · 18:14");
 });

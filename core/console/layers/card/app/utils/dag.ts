@@ -3,7 +3,7 @@
 // kept by box. Tested by `pnpm test`. The domain says each box's state and level (`NodeView`); nothing here decides one.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardAnswerDraft, CardBoxDraft, CardBoxDrafts } from "./cards";
-import { journalLineHour } from "../../../../app/utils/journal.ts";
+import { hour } from "../../../../app/utils/format.ts";
 
 export type CardDagNode = Schemas["NodeView"];
 /** What the drawing needs of a box to place it. */
@@ -93,8 +93,8 @@ export const cardDagCounts = (tally: Readonly<Record<string, number>>): { state:
 export const cardDagCount = (tally: Readonly<Record<string, number>>): string => cardDagCounts(tally).map((c) => c.text).join(" · ");
 
 /** The hour a box was sent at: that of its last answer. */
-export const cardDagSentAt = (n: Pick<CardDagNode, "questions">) => journalLineHour(n.questions.flatMap((q) => (q.answer ? [q.answer.at] : [])).sort().at(-1) ?? "");
-const sentWord = (n: CardDagNode) => { const at = cardDagSentAt(n); return at === "—" ? "Envoyée" : `Envoyée ${at}`; };
+export const cardDagSentAt = (n: Pick<CardDagNode, "questions">, zone: string) => hour(n.questions.flatMap((q) => (q.answer ? [q.answer.at] : [])).sort().at(-1) ?? "", zone);
+const sentWord = (n: CardDagNode, zone: string) => { const at = cardDagSentAt(n, zone); return at === "—" ? "Envoyée" : `Envoyée ${at}`; };
 const joinFr = (a: readonly string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a.at(-1)}`);
 
 /** The labels of the boxes a box needs that are not treated yet. */
@@ -110,10 +110,10 @@ export function cardDagWaits(n: Pick<CardDagNode, "state" | "needs">, nodes: rea
 }
 
 /** The line under a box's title: how far the follow-up of its send went, else what it waits for (`drafted`: the answers begun in it). */
-export function cardDagSub(n: CardDagNode, nodes: readonly CardDagNode[], drafted: number): string {
+export function cardDagSub(n: CardDagNode, nodes: readonly CardDagNode[], drafted: number, zone: string): string {
   if (n.progress === "taken") return `Prise en compte (v${n.taken})`;
   if (n.progress === "working") return "L'agent y travaille";
-  if (n.progress === "sent" || n.state === "done") return sentWord(n);
+  if (n.progress === "sent" || n.state === "done") return sentWord(n, zone);
   const N = n.questions.length, asked = `${N} question${N > 1 ? "s" : ""}`;
   const missing = cardDagMissing(n, nodes);
   if (n.state === "dashed") return missing.length ? `après : ${missing.join(", ")}` : "L'agent va la préciser";
@@ -122,11 +122,11 @@ export function cardDagSub(n: CardDagNode, nodes: readonly CardDagNode[], drafte
 }
 
 /** The follow-up of a box's send, three steps (sent, the agent working on it, taken into account), each done, current or still to come; none for a box never sent. */
-export function cardDagTrack(n: CardDagNode): { text: string; on: "done" | "cur" | "todo" }[] {
+export function cardDagTrack(n: CardDagNode, zone: string): { text: string; on: "done" | "cur" | "todo" }[] {
   if (!n.progress) return [];
   const level = ["sent", "working", "taken"].indexOf(n.progress);
   return [
-    { text: sentWord(n), on: "done" },
+    { text: sentWord(n, zone), on: "done" },
     { text: "L'agent y travaille", on: level > 1 ? "done" : level === 1 ? "cur" : "todo" },
     { text: n.progress === "taken" ? `Prise en compte (v${n.taken})` : "Prise en compte", on: level > 1 ? "done" : "todo" },
   ];
@@ -137,10 +137,10 @@ export const cardDagBecameReady = (before: readonly CardDagNode[] | undefined, a
   before ? after.filter((n) => cardDagAsks(n) && !before.some((b) => b.id === n.id && cardDagAsks(b))) : [];
 
 /** The status line (`aria-live`): the last event, a send just made or the version just read, then what became ready. */
-export function cardDagStatus(e: { sent?: { label: string; at: string }; version?: { n: number; at: string }; ready: readonly string[] }): string {
+export function cardDagStatus(e: { sent?: { label: string; at: string }; version?: { n: number; at: string }; ready: readonly string[] }, zone: string): string {
   const ready = e.ready.length ? `${joinFr(e.ready.map((l) => `« ${l} »`))} ${e.ready.length > 1 ? "deviennent prêtes" : "devient prête"}.` : "";
   if (e.sent) return [`« ${e.sent.label} » envoyée à ${e.sent.at}.`, ready].filter(Boolean).join(" ");
-  if (e.version) return [`v${e.version.n} · ${journalLineHour(e.version.at)}`, ready].filter(Boolean).join(" · ");
+  if (e.version) return [`v${e.version.n} · ${hour(e.version.at, zone)}`, ready].filter(Boolean).join(" · ");
   return "";
 }
 
@@ -175,11 +175,11 @@ export const cardDagBar = (n: Pick<CardDagNode, "questions">, drafts: Readonly<R
 export const cardDagDrafted = (drafts: Readonly<Record<string, CardAnswerDraft>>): number => Object.values(drafts).filter(drafted).length;
 
 /** What a box's thread says, in time order: its send (the answers of the box, at the hour of the last), and the Director's comments on it. */
-export function cardDagThread(n: CardDagNode): { kind: "send" | "comment"; text: string; at: string; hour: string }[] {
+export function cardDagThread(n: CardDagNode, zone: string): { kind: "send" | "comment"; text: string; at: string; hour: string }[] {
   const answered = n.questions.flatMap((q) => (q.answer ? [q.answer.at] : []));
   const sent = n.progress || n.state === "done" ? [{ kind: "send" as const, text: `Boîte envoyée : ${answered.length} réponse${answered.length > 1 ? "s" : ""}`, at: [...answered].sort().at(-1) ?? "" }] : [];
   const said = n.comments.map((c) => ({ kind: "comment" as const, text: c.text, at: c.at }));
-  return [...sent, ...said].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((m) => ({ ...m, hour: journalLineHour(m.at) }));
+  return [...sent, ...said].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((m) => ({ ...m, hour: hour(m.at, zone) }));
 }
 
 /** The box next to `from` along the links (`need`: the first it needs, `unblock`: the first it unblocks) or beside it on its level (`prev`, `next`); `from` itself when there is none that way, the first box when none is chosen. */
