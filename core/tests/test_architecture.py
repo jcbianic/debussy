@@ -439,14 +439,14 @@ INTERFACE = {
     # found, which the bricks above share (card 34); + fiche: what the instance's steward is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
-    # + SCHEMA_V9: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0076)
+    # + SCHEMA_V9: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0077)
     "agent": (50, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         66,
         43,
-    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0076); + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0077); + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         71,
         57,
