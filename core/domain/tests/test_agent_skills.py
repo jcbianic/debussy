@@ -392,3 +392,13 @@ def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not
         for p in (tmp_path / "rt").rglob("*"):
             p.chmod(0o755 if p.is_dir() else 0o644)
     assert again is not None and again.args == first.args
+
+
+def test_a_description_written_as_a_yaml_block_is_read_whole(library, remote):
+    (remote.root / "skills" / "tdd" / "SKILL.md").write_text(
+        "---\nname: tdd\ndescription: >\n  Test first,\n  then the code.\n\nlicense: MIT\n---\nBody"
+    )
+    (remote.root / "skills" / "pr" / "SKILL.md").write_text("---\nname: pr\ndescription: |-\n  One line.\n---\n")
+    remote.commit()
+    library.add("acme/skills", DIRECTOR)
+    assert {s.name: s.description for s in library.catalogue()} == {"pr": "One line.", "tdd": "Test first, then the code."}

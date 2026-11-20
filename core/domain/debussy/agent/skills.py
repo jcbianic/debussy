@@ -70,17 +70,26 @@ def checked_skill(name: str) -> str:
 
 
 def front_matter(text: str) -> dict[str, str]:
-    """The `key: value` lines of the head of a `SKILL.md` (between two `---`), the values unquoted: its `name` and `description`."""
+    """The `key: value` lines of the head of a `SKILL.md` (between two `---`), the values unquoted: its `name` and `description`. A value
+    written as a YAML block (`key: >` or `key: |`, its lines indented below) is read as those lines joined by a space."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return {}
     found: dict[str, str] = {}
+    block = ""  # the key whose block the indented lines continue
     for line in lines[1:]:
         if line.strip() == "---":
             break
+        if block and (line.startswith((" ", "\t")) or not line.strip()):
+            found[block] = f"{found[block]} {line.strip()}".strip()
+            continue
+        block = ""
         key, colon, value = line.partition(":")
         if colon and re.fullmatch(r"[a-z-]+", key.strip()):
-            found[key.strip()] = value.strip().strip("\"'")
+            value = value.strip()
+            if re.fullmatch(r"[>|][+-]?", value):
+                block, value = key.strip(), ""
+            found[key.strip()] = value.strip("\"'")
     return found
 
 

@@ -22,7 +22,7 @@ const shown = computed(() => skillsFiltered(props.catalogue, text.value, filter.
       <li v-for="s in shown" :key="s.name" class="skills-row" data-test="skills-row">
         <div class="skills-row__main">
           <NuxtLink :to="skillPath(s.name)" class="agent-skill-name" data-test="skills-open">{{ s.name }}</NuxtLink>
-          <span class="agent-title">{{ s.description || "—" }}</span>
+          <span class="agent-title skills-row__desc" :title="s.description">{{ s.description || "—" }}</span>
           <span class="skills-row__meta">
             <BasePill :tone="skillState(s).tone" data-test="skills-state">{{ skillState(s).label }}</BasePill>
             <BasePill v-if="s.update" tone="warn" outline data-test="skills-update">{{ skillUpdate(s) }}</BasePill>

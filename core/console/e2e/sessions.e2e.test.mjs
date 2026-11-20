@@ -201,7 +201,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   // the Accueil alone first, with no header, then two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
   assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Organisation", "Observabilité", "Instance Steward"]);
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Organisation", "Skills", "Observabilité", "Instance Steward"]);
   assert.equal(await page.locator("#rail nav a").first().getAttribute("data-test"), "nav-home");   // above « Boards »
   assert.equal(await page.locator("[data-test=nav-home]").getAttribute("aria-current"), null);   // not the page: no path below the root is the home
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
@@ -4346,6 +4346,38 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the page Skills, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  writeFileSync(join(instance, "agents", "scribe.toml"), 'instructions = "Tu écris."\n');
+  assert.equal(debussy("skills", "write", "--skill", "relecture", "--description", "Relire un texte").status, 0);
+  await page.goto(`${BASE}/observability/sessions`);
+  await page.click("[data-test=nav-skills]");
+  await page.waitForURL(/\/skills$/);
+  const row = page.locator("[data-test=skills-row]", { hasText: "relecture" });
+  await row.waitFor();
+  assert.match(await row.innerText(), /Relire un texte[\s\S]*de l'instance[\s\S]*sur aucun agent/);
+  await row.locator("[data-test=skills-open]").click();
+  await page.waitForURL(/\/skills\/relecture$/);
+  await page.locator("[data-test=skill-edit]").click();
+  await page.locator("[data-test=skill-draft] textarea, textarea[data-test=skill-draft]").fill("---\nname: relecture\ndescription: Relire deux fois\n---\n# Relecture\n\nDeux passes.");
+  await page.locator("[data-test=skill-save]").click();
+  await page.locator("[data-test=skill-text]", { hasText: "Deux passes." }).waitFor();
+  assert.match(readFileSync(join(instance, "skills", "relecture", "SKILL.md"), "utf8"), /Relire deux fois/);   // written in the instance's repository
+  await page.locator("[data-test=skill-agent] input").first().check();
+  for (let i = 0; i < 50 && !readFileSync(join(instance, "agents", "scribe.toml"), "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(readFileSync(join(instance, "agents", "scribe.toml"), "utf8"), /^skills = \["relecture"\]/);
+  await page.click("[data-test=skill-drop-open]");
+  await page.click("button[type=submit]:has-text('Supprimer son dossier')");
+  await page.getByText("relecture est installé sur scribe").waitFor();   // refused while an agent has it
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=skill-agent] input").first().uncheck();
+  for (let i = 0; i < 50 && readFileSync(join(instance, "agents", "scribe.toml"), "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
+  await page.click("[data-test=skill-drop-open]");
+  await page.click("button[type=submit]:has-text('Supprimer son dossier')");
+  await page.waitForURL(/\/skills$/);
+  assert.equal(existsSync(join(instance, "skills", "relecture")), false);
 });
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
