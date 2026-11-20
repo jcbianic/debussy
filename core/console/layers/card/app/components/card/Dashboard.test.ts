@@ -165,7 +165,7 @@ test("the panel fills the window's height (data-fill) on the talk and on a type 
   assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
   const proto = { ...DEMO, form: "prototype" as const };
   assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
-  assert.equal(await fill({ tab: "echange", detail: detail({ handler: HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
+  assert.equal(await fill({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
   for (const form of ["link", "questionnaire", "captures"] as const) {
     assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), null, form);
   }
