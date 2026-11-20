@@ -100,7 +100,7 @@ SCHEMA_V8 = """
     CREATE TABLE assignment_ended (id INTEGER PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL);
 """
 
-# 9. Whether an assignment is read-only (ADR 0075): the mark of its birth, kept, so that each launch (which works its arguments and the
+# 9. Whether an assignment is read-only (ADR 0076): the mark of its birth, kept, so that each launch (which works its arguments and the
 # tools it expects out from the agent it keeps) goes on without the tools that write; 0 for every assignment born before.
 SCHEMA_V9 = """
     ALTER TABLE assignments ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0;

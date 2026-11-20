@@ -2,7 +2,7 @@
 // The rail of a board, beside its cards and on its definition's page: where its definition is (a link, unless it is the page one is on),
 // what its page does not say (how late a card waits for the Director; who watches its cards is the Veille's, above the columns), and, on its definition's page, the posts held, in a
 // fold called « Postes » that starts folded: each holder with the posts it holds, as the brick labels them (its page's rail has the whole team as
-// the recruits). A post is filled from this page, never from the Recrues fold. Its master is the rail's head (MasterRail). Presenter.
+// the recruits). A post is filled from this page, never from the Recrues fold. Its steward is the rail's head (StewardRail). Presenter.
 import type { BoardDetail, BoardRecruit } from "../../utils/boards";
 const { shortTime } = useFormat();
 

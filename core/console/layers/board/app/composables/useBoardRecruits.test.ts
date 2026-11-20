@@ -172,7 +172,7 @@ test("a refused recruitment is kept and nothing changes; the + again closes the 
 test("dismissing deletes the recruit's route, reads the team again and says where it wrote; a holder's refusal is kept", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), recruit("farrenc")]);
   gateway.on("DELETE /api/boards/flux/recruits/farrenc", view);
-  gateway.on("DELETE /api/boards/flux/recruits/ravel", () => { throw gateway.failure(409, "ravel tient le poste Board Master"); });
+  gateway.on("DELETE /api/boards/flux/recruits/ravel", () => { throw gateway.failure(409, "ravel tient le poste Board Steward"); });
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   await result.ready;
   assert.equal(await result.dismiss("ravel"), false);

@@ -327,11 +327,11 @@ def test_the_recruitable_are_listed_and_recruiting_and_dismissing_edit_the_board
     assert client.post("/boards/livraison/recruits", json={"agent": "ghost"}).status_code == 404
     assert client.post("/boards/livraison/recruits", json={"agent": ""}).status_code == 422
     assert client.get("/boards/absent/recruitable").status_code == 404
-    assert client.delete("/boards/livraison/recruits/board-master").status_code == 409  # a holder
+    assert client.delete("/boards/livraison/recruits/board-steward").status_code == 409  # a holder
     assert client.delete("/boards/livraison/recruits/chopin").status_code == 200
-    assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-master"]
+    assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-steward"]
     assert client.delete("/boards/livraison/recruits/chopin").status_code == 404
-    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Master"}).status_code == 200
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Steward"}).status_code == 200
 
 
 def test_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_is_held_to_read(client, world):
