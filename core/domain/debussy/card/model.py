@@ -21,11 +21,13 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import count
 from typing import Literal, Protocol, get_args
 
 from debussy.board import Orchestration
+from debussy.cycle import PostView
 from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -38,6 +40,7 @@ type EntryKind = Literal[
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
@@ -88,6 +91,7 @@ class CardEntry:
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
+    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
 
 @dataclass(frozen=True)
@@ -273,6 +277,67 @@ def relaunched(c: CardEntry) -> str:
     )
 
 
+class Played(Protocol):
+    """A session as `master_status` reads it."""
+
+    @property
+    def status(self) -> str: ...
+
+    @property
+    def tree_active(self) -> int: ...
+
+
+class Seat(Protocol):
+    """An assignment of a master (`Assignments.owned`), as `master_status` reads it."""
+
+    @property
+    def current(self) -> Played | None: ...
+
+
+class Declared(Protocol):
+    """A master a board declares, read without drawing (`Posts.masters`), as Card reads it: Board's own type is not exported."""
+
+    state: str
+    post: PostView
+    brief: str
+    after: int
+    archiving: bool
+    stalled: int
+    pool: int
+
+
+def master_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a master has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage master (`state`),
+    `task-<board>-<n>` for the n-th task master. Nothing else composes one."""
+    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def master_of(board: str, name: str) -> str | None:
+    """The post whose assignment is called `name` on `board`, the inverse of `master_name`: `watch` or `stage:<state>`; None for the Board
+    Master's or a recruit's. Nothing else cuts a name."""
+    if (n := name.removeprefix(f"task-{board}-")) != name and n.isdigit():
+        return "watch"
+    state = name.removeprefix(f"stage-{board}-")
+    return f"stage:{state}" if state and state != name else None
+
+
+def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
+    """Whether the stop that began at `since` was told to a task master: the key of what the card was last told (`card_told`, `watch`)
+    is this stop's stamp."""
+    return key == (since,)
+
+
+def master_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
+    """Where a master is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
+    or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
+    if not agents:
+        return "unborn"
+    if any(a.current and (a.current.status in ("held", "starting", "running") or a.current.tree_active) for a in agents):
+        return "running"
+    last = agents[0].current
+    return "failed" if last and last.status in ("failed", "lost") else "idle"
+
+
 class Cloned(Protocol):
     """A repository of the card's board with its clone, as the Board brick says it (`Boards.repositories`)."""
 
@@ -304,9 +369,11 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
-def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
+def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None) -> str:
     """What a card's orchestrator is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `orchestration`),
-    the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
+    the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
+    when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
+    with it is its agent's instructions, never here (ADR 0017, A12)."""
     n = c.id
     return "\n".join(
         [
@@ -316,10 +383,24 @@ def briefed(c: CardEntry, board: str, repositories: str = "") -> str:
             f"## Ta carte : {n} « {c.title} »",
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
             *_armed(c),
+            *_mothered(mother),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
         ]
     )
+
+
+def _mothered(m: CardEntry | None) -> list[str]:
+    """The parent card of a sub-card, for its orchestrator: what she is and where to read her (what to do with it is the agent's)."""
+    if m is None:
+        return []
+    return [
+        "",
+        f"## Ta carte mère : {m.id} « {m.title} »",
+        "Ta carte est une sous-carte, née du découpage de cette carte mère.",
+        m.brief or "(pas de brief : le titre dit ce qui est demandé)",
+        f"Relis-la : `debussy card show --id {m.id}`.",
+    ]
 
 
 def _armed(c: CardEntry) -> list[str]:
@@ -502,7 +583,7 @@ def staged(
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
         title = f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}"
-        master = Master(board, f"stage-{board}-{c.state}", title, o)
+        master = Master(board, master_name(board, c.state), title, o)
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), master, o.archiving))
     return out
 
@@ -542,12 +623,13 @@ def watched(
     keepers = Counter(kept.values())
     out: list[Summons] = []
     for c, since in sorted(stalled, key=lambda x: x[0].id):
-        if told.get(c.id) == (since,):
+        if stop_told(told.get(c.id), since):
             continue
-        name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
+        name = kept.get(c.id) or next(n for n in (master_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
         ago = round(seconds(since, now) / 60)
         text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
-        master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)
+        n = next(i for i in count(1) if master_name(board, n=i) == name)
+        master = Master(board, name, f"Task master {n} du board {board}", o)
         out.append(Summons(c, text, Proof("watch", (since,), name), master))
         keepers[name] += c.id not in kept
     return out
@@ -560,3 +642,23 @@ def archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
     head = f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}."
     ask = " L'instance demande l'élagage de ses artefacts (`[archive] prune`)." if pruning else ""
     return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
+
+
+def split_counts(pieces: Iterable[tuple[str, str]]) -> tuple[int, int, int]:
+    """What a split's bar says (ADR 0069), from its sub-cards not archived, each as (its outcome, its activity word): how many are done
+    (at an end state, whatever its outcome: a closed card counts), how many in all, and how many wait for the Director (`asks` or
+    `awaits`). An archived sub-card is left out by the caller: it is out of the split's counts."""
+    seen = list(pieces)
+    return sum(1 for o, _ in seen if o), len(seen), sum(1 for _, w in seen if w in ("asks", "awaits"))
+
+
+def split_drawn(mother_open: bool, members: Iterable[int], read: Container[int]) -> bool:
+    """Whether a board draws a split (ADR 0069): its parent card is neither archived nor at an end state (`mother_open`), and one of its
+    sub-cards (`members`, not archived) is among the cards read."""
+    return mother_open and any(m in read for m in members)
+
+
+def grouped(on_path: bool, ended: bool) -> bool:
+    """Whether a sub-card of a drawn split is shown in its group (ADR 0069): it stands on its type's path and not at an end state; the
+    others are drawn as any card."""
+    return on_path and not ended

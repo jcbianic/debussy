@@ -314,14 +314,20 @@ class World:
         for verb in (
             "start",
             "alive",
-            "exit_code",
+            "ending",
             "output",
             "stop",
         ):  # processes and files: never with the ledger's lock held, noted when touched
             setattr(self.executor, verb, outside(ledger, f"the queue's {verb}", getattr(self.executor, verb)))
         self.pressure = Pressure()  # how loaded the machine is, for the queue: unloaded, unless a test says otherwise
         self.queue = Queue(
-            ledger, self.executor, paused=lambda: self.paused, pressure=lambda: self.pressure, clock=clock, sleep=lambda s: None
+            ledger,
+            self.executor,
+            paused=lambda: self.paused,
+            pressure=lambda: self.pressure,
+            clock=clock,
+            sleep=lambda s: None,
+            ram=16 << 30,  # a quarter: 4 GiB a job
         )
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer

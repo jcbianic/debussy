@@ -114,7 +114,9 @@ MIGRATIONS: tuple[str, ...] = (
     journal.SCHEMA_V2,  # 65. a journal may be purged with its deleted owner, announced to the trigger by journal_purged
     LANES_DROPPED,  # 66. lanes, lane_journal, lane_cards dropped: the lanes are gone
     session.SCHEMA_V12,  # 67. messages.lead: how much of a body is the instructions its start put before the text
-    session.SCHEMA_V13,  # 68. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
+    card.SCHEMA_V17,  # 68. cards.parent: the card a card was born of by a split, fixed at birth (ADR 0069)
+    queue.SCHEMA_V5,  # 69. jobs.mem_limit_mib, peak_mib, stopped_by: a job's memory limit, its peak and why the queue stopped it (ADR 0052, D9)
+    session.SCHEMA_V13,  # 70. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
 )
 
 
