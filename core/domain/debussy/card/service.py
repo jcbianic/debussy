@@ -148,6 +148,7 @@ from debussy.card.views import (
     RoutineState,
     SessionHome,
     Split,
+    SplitGroup,
     StateLineView,
     SubCardView,
     Timeline,
@@ -158,7 +159,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_WORDS, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -186,20 +187,6 @@ class _Reach:
 Awake = Callable[
     [str, str], Callable[[str, Caller], bool] | None
 ]  # (board, state) -> whom a card entering it is told to: text, caller -> told
-
-
-def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
-    """How what waits for the Director is read, for the Accueil, the badge and the board's line alike: an answer before a verdict, the
-    longest wait first."""
-    return (DIRECTOR_WORDS.index(word), since, card)
-
-
-def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
-    """The cards a board shows that wait for the Director (`DIRECTOR_WORDS`), in the order he reads them."""
-    placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
-    return sorted(
-        (p for p in placed if p.activity.word in DIRECTOR_WORDS), key=lambda p: _by_wait(p.activity.word, p.activity.since, p.card.id)
-    )
 
 
 class Cards:
@@ -1051,6 +1038,11 @@ class Cards:
             return None
         cycles = self._cycle_for(mother.board)
         placed = self._placed(mother.board, cycles, found, self._boards.capacity(mother.board), self._boards.paused(mother.board))[0]
+        return self._split_view(mother, found, placed, cycles)
+
+    @staticmethod
+    def _split_view(mother: CardEntry, members: Sequence[CardEntry], placed: Mapping[int, PlacedCard], cycles: Cycles) -> CardSplit:
+        """The split of `mother` and her `members` (not archived, in order), each as `placed` says, counted."""
         cards = [
             SubCardView(
                 id=x.id,
@@ -1060,7 +1052,7 @@ class Cards:
                 outcome=placed[x.id].outcome,
                 word=placed[x.id].activity.word,
             )
-            for x in found
+            for x in members
         ]
         done, total, waiting = d.split_counts((x.outcome, x.word) for x in cards)
         return CardSplit(parent=mother.id, title=mother.title, cards=cards, done=done, total=total, waiting=waiting)
@@ -1184,20 +1176,33 @@ class Cards:
             ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
         placed, facts, turns, lines = self._placed(board, cycles, found, capacity, halted)
+        splits, together, mothers = self._drawn_splits(board, cycles, found, placed, facts, capacity, halted)
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
-            if cycles.cards.on_path(facts[c.id]):
+            if cycles.cards.on_path(facts[c.id]) and c.id not in together and c.id not in mothers:
                 at.setdefault(c.state, []).append(placed[c.id])
+        grouped_at = Counter(state for state, _ in together.values())
+        parents = sorted({p for _, p in together.values()} | set(mothers))
+        read = {c.id for c in found}
         states = {s.id: s for s in cycles.cards.states}
         columns = [
             CardColumn(
                 id=col.id,
                 label=col.label,
                 states=[
-                    CardsAtState(state=s, label=states[s].label, start=states[s].start, fold=states[s].fold, cards=at.get(s, []))
+                    CardsAtState(
+                        state=s,
+                        label=states[s].label,
+                        start=states[s].start,
+                        fold=states[s].fold,
+                        cards=at.get(s, []),
+                        grouped=grouped_at[s],
+                    )
                     for s in col.states
                 ],
-                count=sum(len(at.get(s, [])) for s in col.states),
+                count=sum(len(at.get(s, [])) + grouped_at[s] for s in col.states)
+                + sum(1 for m, s in mothers.items() if m in read and s in col.states),
+                groups=_groups(col.states, parents, together, mothers, placed),
             )
             for col in cycles.columns
         ]
@@ -1206,7 +1211,56 @@ class Cards:
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
+        return CardsOnBoard(
+            board=board, columns=columns, strays=strays, splits=splits, total=total, open=open_cards, turns=shown, state_lines=in_line
+        )
+
+    def _drawn_splits(
+        self,
+        board: str,
+        cycles: Cycles,
+        found: Sequence[CardEntry],
+        placed: Mapping[int, PlacedCard],
+        facts: Mapping[int, Facts],
+        capacity: int,
+        halted: bool,
+    ) -> tuple[builtins.list[CardSplit], dict[int, tuple[str, int]], dict[int, str]]:
+        """The splits the board draws among `found` (`d.split_drawn`), counted on all their sub-cards, whatever was searched or capped, and
+        the sub-cards grouped (`d.grouped`), every one of them, by number: where each stands (its state) and her parent card's number; and
+        the parent cards of those splits that stand on their path, by number, with their state: they open their group, in their column.
+        Nothing is read of the cards outside `found` unless a split is drawn: a board with no split is read as it always was."""
+        with self._lock:
+            members = self._store.sub_cards_of(board)
+            mothers = {p: m for p in {c.parent for c in members} if (m := self._store.card(p)) is not None}
+        by_parent: dict[int, builtins.list[CardEntry]] = {}
+        for c in members:
+            by_parent.setdefault(c.parent, []).append(c)
+        read = {c.id for c in found}
+        shown = [
+            p
+            for p, ms in sorted(by_parent.items())
+            if p in mothers
+            and d.split_drawn(mothers[p].archived_at is None and not cycles.cards.outcome(mothers[p].state), [m.id for m in ms], read)
+        ]
+        if not shown:
+            return [], {}, {}
+        beyond = [c for p in shown for c in (mothers[p], *by_parent[p]) if c.id not in read]
+        more_placed, more_facts = self._placed(board, cycles, beyond, capacity, halted)[:2] if beyond else ({}, {})
+        every, known = {**more_placed, **placed}, {**more_facts, **facts}
+        column_of = {s: col.id for col in cycles.columns for s in col.states}
+        together: dict[int, tuple[str, int]] = {}
+        standing: dict[int, str] = {}
+        splits = []
+        for p in shown:
+            on_path = [m for m in by_parent[p] if d.grouped(cycles.cards.on_path(known[m.id]), bool(every[m.id].outcome))]
+            together.update({m.id: (m.state, p) for m in on_path})
+            here = {column_of[m.state] for m in on_path}
+            if cycles.cards.on_path(known[p]) and mothers[p].state in column_of:
+                here.add(column_of[mothers[p].state])
+                standing[p] = mothers[p].state
+            split = self._split_view(mothers[p], by_parent[p], every, cycles)
+            splits.append(split.model_copy(update={"columns": [col.id for col in cycles.columns if col.id in here]}))
+        return splits, together, standing
 
     def _placed(
         self, board: str, cycles: Cycles, found: Sequence[CardEntry], capacity: int, halted: bool
@@ -1343,8 +1397,13 @@ class Cards:
                 on = self.on_board(board)
             except DomainError:
                 continue
-            waits += [AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late) for p in _yours(on)]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id)))
+            placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
+            waits += [
+                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late)
+                for p in placed
+                if p.activity.word in ("asks", "awaits")
+            ]
+        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
@@ -1372,15 +1431,12 @@ class Cards:
         return BoardStats.of(board, st.tally(seen, runs, self._clock()))
 
     def waiting(self, board: str) -> WaitingCards:
-        """What waits on the board, every card not archived (the 500 newest): what waits for the Director first (`asks`, then `awaits`,
-        the longest wait first, as `awaiting` lists them; none on a paused board, `paused` says so), then what the machine holds, a card
-        whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
-        a full or paused state's line, a gate of Session on its orchestrator, or a start the next pass gives it. Read by `on_board`
-        without a search, so the board page's search never narrows it; from the ledger alone, the console polls it."""
+        """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its
+        reason: the board's queue (`capacity`, or `paused` when the board is), a full or paused state's line, a gate of Session on its
+        orchestrator, or a start the next pass gives it. Read by `on_board` without a search, so the board page's search never narrows
+        it; from the ledger alone, the console polls it."""
         on = self.on_board(board)
-        paused = self._boards.paused(board)
         full = set(on.turns.queue)
-        theirs = [] if paused else _yours(on)
         waits: builtins.list[WaitingCard] = []
         for p in (*(p for col in on.columns for s in col.states for p in s.cards), *on.strays):
             a = p.activity
@@ -1396,12 +1452,9 @@ class Cards:
             else:
                 reason = "start" if a.word == "unstarted" else "gate"
             waits.append(WaitingCard(card=p.card.id, title=p.card.title, reason=reason, rank=a.turn, since=a.since))
-        held = sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
-        director = [
-            WaitingCard(card=p.card.id, title=p.card.title, reason=p.activity.word, since=p.activity.since, late=p.activity.late)  # type: ignore[arg-type]
-            for p in theirs
-        ]
-        return WaitingCards(board=board, cards=[*director, *held], paused=paused)
+        return WaitingCards(
+            board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
+        )
 
     def journal(
         self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100
@@ -1857,6 +1910,25 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
+
+
+def _groups(
+    states: Sequence[str],
+    parents: Sequence[int],
+    together: Mapping[int, tuple[str, int]],
+    mothers: Mapping[int, str],
+    placed: Mapping[int, PlacedCard],
+) -> builtins.list[SplitGroup]:
+    """The groups of a column whose states are `states` (ADR 0069), one per split with a card read here: the parent card first when she
+    stands in the column, then the sub-cards grouped here by number. `here` counts the sub-cards grouped here, read or not (`placed`
+    holds the cards read)."""
+    groups = []
+    for p in parents:
+        here = {m for m, (state, parent) in together.items() if parent == p and state in states}
+        read = [placed[i] for i in (*([p] if mothers.get(p) in states else []), *sorted(here)) if i in placed]
+        if read:
+            groups.append(SplitGroup(parent=p, here=len(here), cards=read))
+    return groups
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:

@@ -249,6 +249,11 @@ class CardStore:
         """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
         return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent=? ORDER BY id", (parent,))]
 
+    def sub_cards_of(self, board: str) -> list[CardEntry]:
+        """The cards of the board not archived that are sub-cards, in order."""
+        sql = "SELECT * FROM cards WHERE board=? AND parent<>0 AND archived_at IS NULL ORDER BY id"
+        return [_card(r) for r in self._db.execute(sql, (board,))]
+
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
 

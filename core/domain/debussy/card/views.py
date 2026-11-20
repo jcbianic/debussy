@@ -541,7 +541,9 @@ class SubCardView(View):
 class CardSplit(View):
     """A card cut into sub-cards (ADR 0069), read from the parent card or from any of them: the parent (`parent`, her `title`), her
     sub-cards not archived in order, how many are `done` (at an end state, whatever the outcome), how many in all (`total`) and how
-    many `waiting` for the Director (`asks` or `awaits`). Computed by the brick, never kept."""
+    many `waiting` for the Director (`asks` or `awaits`). Computed by the brick, never kept. On a board's page (`CardsOnBoard.splits`) it
+    also says the `columns` it spans, by id in the board's order: the parent card's and those holding a grouped sub-card (`SplitGroup`);
+    empty on a card's own page."""
 
     parent: int
     title: str
@@ -549,6 +551,7 @@ class CardSplit(View):
     done: int = 0
     total: int = 0
     waiting: int = 0
+    columns: list[str] = []
 
 
 class CardDetail(View):
@@ -681,12 +684,11 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
-WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
+WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
-    when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its orchestrator will be started by the
+    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
     next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
@@ -695,17 +697,13 @@ class WaitingCard(View):
     reason: WaitReason
     rank: int = 0
     since: str = ""
-    late: bool = False
 
 
 class WaitingCards(View):
-    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first),
-    then what the machine holds, those of its board's queue first, by rank, then the others, the oldest first. `paused`: the board is
-    paused, so the cards that wait for the Director are not listed, as `awaiting` leaves them out."""
+    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
 
     board: str
     cards: list[WaitingCard]
-    paused: bool = False
 
 
 class BoardStats(View):
@@ -757,6 +755,17 @@ class CardsAtState(View):
     label: str
     start: bool = False
     fold: bool = False  # its board shows its cards folded to a line by default
+    cards: list[PlacedCard]  # the cards at it that are not grouped (`SplitGroup`)
+    grouped: int = 0  # the sub-cards at it drawn in a group of their column, all the split's, whatever is searched or read
+
+
+class SplitGroup(View):
+    """The sub-cards of one split that a column shows together (ADR 0069): the parent card's number (`parent`), how many of the split's sub-cards
+    stand in the column (`here`, all of them, whatever is searched or read) and those of them read (`cards`, newest first). A sub-card is
+    in its group and not among its state's `cards`: never twice."""
+
+    parent: int
+    here: int
     cards: list[PlacedCard]
 
 
@@ -764,7 +773,8 @@ class CardColumn(View):
     id: str
     label: str
     states: list[CardsAtState]
-    count: int = 0  # the cards at its states
+    count: int = 0  # the cards at its states, grouped or not
+    groups: list[SplitGroup] = []  # the splits drawn here, by parent card's number
 
 
 class TurnsView(View):
@@ -810,11 +820,14 @@ class Routines(View):
 
 class CardsOnBoard(View):
     """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
-    works and who waits for a place, among the cards read."""
+    works and who waits for a place, among the cards read; `splits`: the splits drawn on it (ADR 0069), by parent card's number: those
+    whose parent card is neither archived nor at an end state and one of whose sub-cards is among the cards read, counted on all their
+    sub-cards."""
 
     board: str
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
+    splits: list[CardSplit] = []
     total: int = 0
     open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
