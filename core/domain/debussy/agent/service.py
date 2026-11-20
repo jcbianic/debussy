@@ -131,6 +131,7 @@ class Assignments:
         works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
         denied: Sequence[str] = (),
+        reads: Sequence[str] = (),
         skills: Library | None = None,
         clock: Callable[[], str] = now,
     ):
@@ -141,6 +142,7 @@ class Assignments:
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._relief = posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
+        self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._isolated = (
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
@@ -305,6 +307,7 @@ class Assignments:
         text: str,
         caller: Caller = DIRECTOR,
         *,
+        at: Birth | None = None,
         conversation: str = "",
         new: bool = False,
         files: Sequence[Attachment] = (),
@@ -312,14 +315,22 @@ class Assignments:
         """A message from the Director to any agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
-        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. The Director's act alone, refused while Debussy is paused."""
+        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. The Director's act alone, refused while Debussy is paused.
+
+        `at`: the conversation is held somewhere other than the instance (a board's: card 42, ADR 0068). Its owner, its folder, its title,
+        its brief and its mark (`Birth.read_only`) are `at`'s, and its name, `talk-<ref>-<id>`, `talk-<ref>-<id>.2`…, says the owner's
+        opaque ref: the conversations of the agent at that owner, and those alone, are the ones a message finds. The brick reads no
+        more of the owner (ADR 0016); the Director's conversations (`at` None) are as ever."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur converse avec un agent, depuis sa page (ADR 0050)")
         d.checked_agent(id)
         if not files:
             checked_text(text)
         mine, error = self._declarations(id)
-        talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if d.is_talk(a.name, id)]
+        owner = at.owner if at is not None else "director"
+        ref = d.parse_owner(owner).ref
+        place = f"{ref}-{id}" if ref else id  # what the name says: the owner's ref, the agent
+        talks = [a for a in self.list(owner=owner, role=id, archived=None).assignments if d.is_talk(a.name, place)]
         if mine is None and not error and not self.list(role=id, archived=None).total:
             raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
         if self._sessions.capacity().paused:
@@ -329,14 +340,18 @@ class Assignments:
             held = chosen(talks, conversation, False, f"l'agent {id!r}")
         if held is not None:
             return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
-        name = free("talk", id, talks)
+        name = free("talk", place, talks)
         agent = mine or Agent(id)
-        birth = Birth(
-            role=id,
-            owner="director",
-            title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
-            cwd=str(self._agents.parent) if self._agents is not None else "",
-            brief=TALK_TITLE_BRIEF.format(title=clipped_title(f"Conversation avec {agent.persona.name or id}")),
+        birth = (
+            at.model_copy(update={"role": id})
+            if at is not None
+            else Birth(
+                role=id,
+                owner="director",
+                title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
+                cwd=str(self._agents.parent) if self._agents is not None else "",
+                brief=TALK_TITLE_BRIEF.format(title=clipped_title(f"Conversation avec {agent.persona.name or id}")),
+            )
         )
         return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 
@@ -825,10 +840,11 @@ class Assignments:
         sessions (ADR 0066: its `skills` are then a plugin, not a Claude Code agent's list), the arguments of its definition otherwise."""
         if role is None or birth is None:
             return []
+        reads = self._reads if birth.read_only else None
         if not self._isolated:
-            return role.args(self._denied)
+            return role.args(self._denied, reads)
         cwd = birth.cwd or (str(self._agents.parent) if self._agents is not None else "")
-        return [*replace(role, skills=None).args(self._denied), *self.skills.isolation(role, cwd)]
+        return [*replace(role, skills=None).args(self._denied, reads), *self.skills.isolation(role, cwd)]
 
     def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller, launch: Sequence[str]) -> Listed:
         """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""

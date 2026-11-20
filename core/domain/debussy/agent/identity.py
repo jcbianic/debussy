@@ -60,6 +60,9 @@ class Persona:
     personality: str | None = None
 
 
+WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")  # the tools a read-only agent never has: they write, or hand the work to another
+
+
 @dataclass(frozen=True)
 class Agent:
     """An agent as its file says it. None: not written."""
@@ -87,7 +90,7 @@ class Agent:
         and what it was."""
         return json.dumps(asdict(self), ensure_ascii=False)
 
-    def args(self, denied: Sequence[str] = ()) -> list[str]:
+    def args(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
         its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
         the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing. `denied`: the tools
@@ -96,14 +99,24 @@ class Agent:
 
         A tool never had by its name (`WebFetch`) stays in the definition's `disallowedTools`. One never had for some of its uses
         (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the
-        whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern."""
+        whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
+
+        `reads`: given, the agent is read-only for this launch (a birth marked so, card 42): it loses `WRITERS`, and Bash, where it has it, is
+        read as these patterns. Declared, not proven: under `bypassPermissions` a Bash pattern leaves Bash whole (measured), the agent's
+        brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
+        tools = self.allowed_tools
+        if reads is not None:
+            if tools is not None:
+                kept = [x for t in tools for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]) if x not in WRITERS]
+                tools = tuple(dict.fromkeys(kept))
+            denied = (*denied, *WRITERS)
         every = tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied)))
         never = tuple(t for t in every if "(" not in t) or None
         scoped = [f"--disallowedTools={t}" for t in every if "(" in t]
         defined: dict[str, Any] = {
             key: list(value) if isinstance(value, tuple) else value
             for key, value in (
-                ("tools", self.allowed_tools),
+                ("tools", tools),
                 ("disallowedTools", never),
                 ("skills", self.skills),
                 ("model", self.model),
