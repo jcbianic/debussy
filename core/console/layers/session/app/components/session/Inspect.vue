@@ -8,11 +8,11 @@ const emit = defineEmits<{ close: [] }>();
 </script>
 
 <template>
-  <aside class="linkpanel inspect" data-test="inspect" aria-label="La sous-session inspectée">
+  <aside class="linkpanel inspect" data-test="inspect" :aria-label="$t('session.inspect.label')">
     <header class="linkpanel__head">
       <div class="linkpanel__title"><b data-test="inspect-name">{{ name }}</b></div>
-      <UButton :to="sessionPath({ id })" size="xs" variant="ghost" color="neutral" icon="i-lucide-arrow-up-right" data-test="inspect-open">Ouvrir la page</UButton>
-      <button class="linkpanel__close" type="button" aria-label="Fermer" data-test="close" @click="emit('close')">×</button>
+      <UButton :to="sessionPath({ id })" size="xs" variant="ghost" color="neutral" icon="i-lucide-arrow-up-right" data-test="inspect-open">{{ $t('session.inspect.open') }}</UButton>
+      <button class="linkpanel__close" type="button" :aria-label="$t('session.close')" data-test="close" @click="emit('close')">×</button>
     </header>
     <SessionChat :chat="chat" :session="id" :now="now" />
   </aside>

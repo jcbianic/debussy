@@ -11,6 +11,16 @@
       "pagePrevious": "Previous page",
       "ceilings": "Session ceilings"
     },
+    "archived": "archived",
+    "close": "Close",
+    "live": "running",
+    "failed": "failed",
+    "run": "run {n}",
+    "runLabel": "Run {n}",
+    "actions": {
+      "stop": "Stop",
+      "archive": "Archive"
+    },
     "status": {
       "running": "running",
       "starting": "starting",
@@ -18,7 +28,25 @@
       "failed": "failed",
       "lost": "lost",
       "stopped": "stopped",
-      "done": "done"
+      "done": "done",
+      "pending": "{n} message(s) waiting"
+    },
+    "capacity": {
+      "running": "{running}/{cap} running",
+      "waiting": "{n} message waiting | {n} messages waiting",
+      "paused": "PAUSED",
+      "budget": "budget {spent} / {budget} ({period})",
+      "budgetNote": "spent = runs ended",
+      "budgetHeld": "BUDGET REACHED"
+    },
+    "capacityPill": {
+      "title": "{running} session(s) running of {cap} at once, {waiting} waiting",
+      "heading": "The instance's capacity",
+      "said": "{running} running of {cap} at once",
+      "saidWaiting": " · {n} waiting",
+      "budgetHeld": "The budget holds the sessions that would start.",
+      "paused": "The instance is paused.",
+      "link": "See the sessions"
     },
     "source": {
       "ledger": "set here",
@@ -39,6 +67,45 @@
       "day": "24 h",
       "week": "7 d",
       "month": "30 d"
+    },
+    "chat": {
+      "empty": "Nothing has been said yet.",
+      "recent": "Most recent"
+    },
+    "composer": {
+      "live": "The next run will read the message…",
+      "idle": "Write to the session…"
+    },
+    "connectors": {
+      "calls": "{n} call | {n} calls",
+      "unused": "unused"
+    },
+    "context": {
+      "left": "Left"
+    },
+    "filters": {
+      "all": "All",
+      "ongoing": "Running",
+      "ended": "Ended",
+      "search": "Search a session",
+      "placeholder": "Name, ID, owner, role, thread, folder…",
+      "status": "Status",
+      "archived": "Archived"
+    },
+    "inspect": {
+      "label": "The inspected sub-session",
+      "open": "Open the page"
+    },
+    "linkPanel": {
+      "label": "The chosen link",
+      "previous": "Previous link",
+      "next": "Next link"
+    },
+    "meta": {
+      "owner": "owner {name}",
+      "requester": "requested by {name}",
+      "role": "role {role}",
+      "thread": "thread {thread}"
     },
     "new": {
       "title": "New session",
@@ -79,6 +146,106 @@
       "xhigh": "Very high",
       "max": "Max"
     },
+    "fact": {
+      "title": "Title",
+      "owner": "Owner",
+      "requester": "Requested by",
+      "id": "ID",
+      "model": "Model",
+      "cwd": "Folder",
+      "role": "Role",
+      "thread": "Thread",
+      "runs": "Runs",
+      "started": "Started",
+      "duration": "Duration",
+      "cost": "Cost",
+      "turns": "Turns",
+      "waiting": "Waiting"
+    },
+    "peek": {
+      "label": "Preview",
+      "close": "Back to the sessions' state",
+      "subSessions": "Sub-sessions",
+      "show": "Show them in the table",
+      "open": "Open"
+    },
+    "queue": {
+      "label": "Waiting",
+      "next": "next run",
+      "waiting": "{n} message waiting | {n} messages waiting",
+      "unread": "not read yet, the next run will read it"
+    },
+    "rail": {
+      "environment": "Environment",
+      "context": "Context",
+      "metrics": "Metrics",
+      "permissions": "Permissions",
+      "skills": "Skills",
+      "result": "Result",
+      "changes": "Changes",
+      "connectors": "Connectors",
+      "foldAll": "Fold all",
+      "unfoldAll": "Unfold all"
+    },
+    "runs": {
+      "turns": "{n} turn | {n} turns",
+      "modelAsked": "model asked for: the run did not say which one served it",
+      "preamble": "System instructions · {n} lines",
+      "read": "read by this run"
+    },
+    "runNav": {
+      "previous": "Previous run",
+      "next": "Next run",
+      "ticks": "The runs' frieze",
+      "all": "All the runs",
+      "tick": "run {n} · {duration} · {price}"
+    },
+    "sequence": {
+      "label": "The messages' sequence diagram",
+      "human": "human"
+    },
+    "skills": {
+      "line": "×{n} · run {runs}"
+    },
+    "state": {
+      "title": "The sessions' state",
+      "none": "Nothing to count for now.",
+      "capacity": "Capacity",
+      "cost": "The runs' cost",
+      "day": "24 h",
+      "week": "7 days"
+    },
+    "table": {
+      "status": "Status",
+      "name": "Name",
+      "thread": "Thread",
+      "cwd": "Folder · model",
+      "cost": "Cost",
+      "started": "Started",
+      "fold": "Fold",
+      "unfold": "Unfold",
+      "subs": "{n} sub-session(s)",
+      "subOf": "sub-session of {name}"
+    },
+    "talk": {
+      "speech": "Tell the agent",
+      "placeholder": "What is to be done?",
+      "fresh": "+ New conversation",
+      "bar": "Conversations with the agent",
+      "start": "No conversation yet: the first message starts it. The agent acts in the instance's repository, with its tools.",
+      "notStarted": "not started yet",
+      "page": "Its page",
+      "reading": "Reading the conversation…",
+      "archived": "{name} (archived)"
+    },
+    "retitle": {
+      "placeholder": "What the session is for",
+      "label": "Title",
+      "save": "Save",
+      "cancel": "Cancel",
+      "empty": "untitled",
+      "edit": "Edit"
+    },
     "tree": {
       "empty": "This session has launched no sub-session: the tree will fill out as soon as it launches one.",
       "subTree": "{cost} · sub-tree {tree}",
@@ -106,6 +273,17 @@
       "notes": "{n} note | {n} notes",
       "tools": "{n} tool | {n} tools",
       "failures": "{n} failure | {n} failures"
+    },
+    "page": {
+      "rail": "Session",
+      "view": "The session's view",
+      "missing": "Session not found: {key}",
+      "previewRail": "The session's preview",
+      "stateRail": "The sessions' state",
+      "gateway": "The gateway does not answer.",
+      "noMatch": "No session matches.",
+      "none": "No session.",
+      "ceilings": "Ceilings"
     },
     "tabs": {
       "chat": "Conversation",

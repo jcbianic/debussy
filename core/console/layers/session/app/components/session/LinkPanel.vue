@@ -16,15 +16,15 @@ onMounted(reveal);
 </script>
 
 <template>
-  <aside class="linkpanel" data-test="link-panel" aria-label="Le lien choisi">
+  <aside class="linkpanel" data-test="link-panel" :aria-label="$t('session.linkPanel.label')">
     <header class="linkpanel__head">
-      <button class="linkpanel__nav" type="button" aria-label="Lien précédent" data-test="prev" @click="emit('step', -1)">◀</button>
+      <button class="linkpanel__nav" type="button" :aria-label="$t('session.linkPanel.previous')" data-test="prev" @click="emit('step', -1)">◀</button>
       <div class="linkpanel__title">
         <b data-test="link-title">{{ view.title }}</b>
         <span>{{ view.summary }} · {{ view.index + 1 }}/{{ view.total }}</span>
       </div>
-      <button class="linkpanel__nav" type="button" aria-label="Lien suivant" data-test="next" @click="emit('step', 1)">▶</button>
-      <button class="linkpanel__close" type="button" aria-label="Fermer" data-test="close" @click="emit('close')">×</button>
+      <button class="linkpanel__nav" type="button" :aria-label="$t('session.linkPanel.next')" data-test="next" @click="emit('step', 1)">▶</button>
+      <button class="linkpanel__close" type="button" :aria-label="$t('session.close')" data-test="close" @click="emit('close')">×</button>
     </header>
     <ol ref="list" class="linkpanel__items">
       <li v-for="i in view.items" :key="i.id" class="linkpanel__item" :data-hue="i.hue" :data-kind="i.kind" :data-item="i.id"

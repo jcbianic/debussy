@@ -30,7 +30,6 @@ export const I18N_PENDING = [
   "layers/host",
   "layers/instance",
   "layers/queue",
-  "layers/session",
 ];
 
 /** The bricks: a folder per layer in layers/. */

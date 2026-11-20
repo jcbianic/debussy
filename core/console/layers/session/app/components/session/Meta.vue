@@ -10,10 +10,10 @@ defineProps<{ session: SessionView; persona?: Persona | null }>();
 <template>
   <BaseMeta class="num" data-test="meta">
     <BaseShortId :id="session.id" full data-test="id" />
-    <span>owner {{ session.owner_name }}</span>
-    <span v-if="session.requester !== session.owner">demandée par {{ session.requester_name }}</span>
+    <span>{{ $t('session.meta.owner', { name: session.owner_name }) }}</span>
+    <span v-if="session.requester !== session.owner">{{ $t('session.meta.requester', { name: session.requester_name }) }}</span>
     <span v-if="persona">{{ persona.name }}</span>
-    <span v-else-if="session.role">rôle {{ session.role }}</span>
-    <span>fil {{ session.thread || "—" }}</span>
+    <span v-else-if="session.role">{{ $t('session.meta.role', { role: session.role }) }}</span>
+    <span>{{ $t('session.meta.thread', { thread: session.thread || "—" }) }}</span>
   </BaseMeta>
 </template>

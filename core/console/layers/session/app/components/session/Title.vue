@@ -4,6 +4,7 @@
 const props = defineProps<{ title: string; busy: boolean; failure: string; max?: number }>();
 const emit = defineEmits<{ save: [title: string] }>();
 
+const { t } = useI18n();
 const editing = ref(false);
 const draft = ref("");
 const edit = () => { draft.value = props.title; editing.value = true; };
@@ -13,13 +14,13 @@ const save = () => { emit("save", draft.value.trim()); editing.value = false; };
 <template>
   <div class="sess-title" data-test="title">
     <form v-if="editing" class="sess-title__form" @submit.prevent="save">
-      <UInput v-model="draft" class="sess-title__input" :maxlength="max" placeholder="Ce à quoi sert la session" aria-label="Titre" autofocus data-test="title-input" />
-      <UButton type="submit" size="sm" label="Enregistrer" :loading="busy" data-test="title-save" />
-      <UButton type="button" size="sm" color="neutral" variant="ghost" label="Annuler" @click="editing = false" />
+      <UInput v-model="draft" class="sess-title__input" :maxlength="max" :placeholder="t('session.retitle.placeholder')" :aria-label="t('session.retitle.label')" autofocus data-test="title-input" />
+      <UButton type="submit" size="sm" :label="t('session.retitle.save')" :loading="busy" data-test="title-save" />
+      <UButton type="button" size="sm" color="neutral" variant="ghost" :label="t('session.retitle.cancel')" @click="editing = false" />
     </form>
     <template v-else>
-      <span class="sess-title__text" :data-empty="!title || undefined" data-test="title-text">{{ title || "sans titre" }}</span>
-      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" label="Modifier" data-test="title-edit" @click="edit" />
+      <span class="sess-title__text" :data-empty="!title || undefined" data-test="title-text">{{ title || t('session.retitle.empty') }}</span>
+      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t('session.retitle.edit')" data-test="title-edit" @click="edit" />
     </template>
     <span v-if="failure" class="sess-title__failure">{{ failure }}</span>
   </div>
