@@ -74,6 +74,13 @@ test("a card that awaits only a line waiting for the Director's answer says whic
   assert.equal(text(find("[data-test=board-answer]")), "Répondre");   // a reply is asked: the foot says to answer, not to judge
 });
 
+test("an idle card that owes a deposit says what its orchestrator must deposit, and still offers to relaunch", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "idle", orchestrator: "id-12", orchestrator_name: "card-12", waits_for: "orchestrator", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" })));
+  const message = find("[data-test=board-card-message]")!;
+  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["quiet", "Son orchestrateur doit redéposer « Le cadrage » (antérieur aux réponses)"]);
+  assert.equal(text(find("[data-test=board-relaunch]")), "Relancer");
+});
+
 test("a card whose orchestrator failed points to its session and offers to relaunch it; one without, to start it", async () => {
   const failed = await mount(CardTile, props(placed({ word: "failed", orchestrator: "id-12", orchestrator_name: "card-12" })));
   assert.equal(text(failed.find("[data-test=board-card-band] b")), "En échec");
