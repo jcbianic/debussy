@@ -41,3 +41,14 @@ test("a suspended post offers to resume, saying how many notices leave at once",
   const many = await mount(StewardMenu, { entry: entry({ status: "off", held: 3 } as never), keeper, refusal: "" });
   assert.match(text(many.find("[data-test=steward-menu-resume]")), /3 avis retenus partiront d'un coup/);
 });
+
+test("choosing an act closes the menu, so that its confirmation is not drawn under it", async () => {
+  const { find } = await mount(StewardMenu, { entry: entry(), keeper, refusal: "" });
+  const popover = find("[data-popover]") as HTMLElement & { __vueParentComponent: { emit: (e: string, v: boolean) => void } };
+  popover.__vueParentComponent.emit("update:open", true);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.notEqual(popover.getAttribute("data-open"), null);
+  (find("[data-test=steward-menu-suspend]") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(popover.getAttribute("data-open"), null);
+});
