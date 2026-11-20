@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, queue, runtime, session
+from debussy import account, agent, board, card, git, host, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.caller import Caller
@@ -142,6 +142,7 @@ def build(settings: Settings | None = None) -> Debussy:
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
         denied=card.DENIED,
+        reads=git.READS,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
         ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id)

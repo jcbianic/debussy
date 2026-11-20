@@ -439,9 +439,9 @@ INTERFACE = {
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
-        64,
-        40,
-    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0068)
+        65,
+        42,
+    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0068); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0068)
     "card": (
         60,
         48,
@@ -457,9 +457,9 @@ INTERFACE = {
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
     "git": (
-        18,
+        19,
         0,
-    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
+    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
     "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
 }
 

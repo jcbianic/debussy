@@ -119,6 +119,7 @@ from debussy.board.views import (
     SetPause,
     SetQueueShare,
     Synced,
+    Talks,
     TestStepView,
     Unloaded,
     Workflow,
@@ -378,6 +379,55 @@ class Boards:
         birth = self._master_birth(b.id, x, brief, clipped_title(f"Master du board {name}"))
         return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
 
+    def talk(
+        self,
+        key: str,
+        agent: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> Told:
+        """A message from the Director to a recruit of the board (card 42, ADR 0068), in one of their conversations about it: an assignment
+        of the recruit owned by the board (`Assignments.converse` at a place), named `talk-<board>-<agent>`, working where the board's cards
+        do, read-only, told who it speaks to and where the board is (`prompts.talk`) after its own brief. The conversation named, a new one
+        if `new`, else the newest not archived. Refused to any but the Director (`DIRECTOR`) and for an agent that is none of the team
+        (`NOT_RECRUIT`): the agent's own page still talks to it (ADR 0050). A recruit's version is its file's: nothing is made of it here."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur converse avec une recrue du board")
+        with self._lock:
+            b = self._need(key)
+        try:
+            x = _read(b)
+        except DomainError:
+            x = None
+        team = {id for _, p in x.posts() for id, _ in p.agents} | set(x.recruits or ()) if x else set()
+        if agent not in team or x is None:
+            raise refused(
+                "NOT_RECRUIT", f"{agent} n'est pas de l'équipe du board {b.id} : il se recrute, `board recruit`, avant qu'on lui parle"
+            )
+        known = {a.id: a for a in self._agents.agents().agents}
+        who = (a.name if (a := known.get(agent)) else "") or agent
+        birth = Birth(
+            role=agent,
+            owner=f"board:{b.id}",
+            title=clipped_title(f"{who} · {x.name}"),
+            cwd=self.workdir(b.id),
+            brief=prompts.talk(b.id, x, self.workdir(b.id)),
+            read_only=True,
+        )
+        return self._agents.converse(agent, text, caller, at=birth, conversation=conversation, new=new, files=files)
+
+    def talks(self, key: str, agent: str) -> Talks:
+        """The conversations `agent` holds with the Director about the board, newest first, archived ones too, and how it is held to
+        read them (`READ_ONLY`): the brick says it, the console only shows it."""
+        with self._lock:
+            b = self._need(key)
+        mine = [a for a in self._agents.owned(f"board:{b.id}").assignments if is_conversation_of(a.name, "talk", f"{b.id}-{agent}")]
+        return Talks(conversations=mine, read_only=d.READ_ONLY)
+
     def _master_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
         """A conversation of the board's master, a relief of its Board Master's post (ADR 0039, 0042): its agent drawn by the post
         (the core's, to write a file not there yet or repair one that does not read), its post's threshold."""
@@ -617,7 +667,7 @@ class Boards:
             x = _read(b)
         except DomainError:
             return []
-        live = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived]
+        live = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived and not _talk(b.id, a)]
         known = {a.id: a for a in self._agents.agents().agents}
         posts: dict[str, builtins.list[str]] = {}
         for label, post in x.posts():
@@ -811,6 +861,9 @@ class Boards:
             journal = self._journals.of(f"board:{b.id}")
         owned = self._agents.owned(f"board:{b.id}")
         talks = _conversations(owned.assignments, b.id)
+        theirs = {
+            a.key for a in owned.assignments if _talk(b.id, a)
+        }  # the Director's talks with a recruit are not the board's own sessions
         names = self._actors(journal)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
@@ -818,7 +871,7 @@ class Boards:
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             master=(a.current if (a := live_conversation(talks)) else None),
             conversations=talks,
-            sessions=owned.sessions,
+            sessions=[s for s in owned.sessions if s.owner not in theirs],
             journal=[BoardLineView.of(line, names) for line in journal],
         )
 
@@ -1196,6 +1249,12 @@ def _checked_path(text: str) -> str:
 def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
     """The board's conversations with its master, newest first: its assignments named `master-<id>`, `master-<id>.2`…"""
     return [a for a in assignments if is_conversation_of(a.name, "master", board)]
+
+
+def _talk(board: str, a: AssignmentView) -> bool:
+    """Whether `a`, an assignment the board owns, is a conversation of the Director with a recruit (`talk-<board>-<agent>`), not a relief
+    of one of its posts: what the counts of the team and the sessions of the board leave out."""
+    return a.name.startswith(f"talk-{board}-")
 
 
 def _busy(a: AssignmentView) -> bool:

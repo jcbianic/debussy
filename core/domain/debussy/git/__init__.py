@@ -13,6 +13,7 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
     tags(url); run(checkout, *args); PULL    Debussy's own versions: the tags its repository publishes, and, for the dev mode that goes
                                              (ADR 0064 D2, a debt), a git command in its checkout and the command that pulls it
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills)
+    READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
@@ -24,11 +25,13 @@ from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
+from debussy.git.reads import READS
 from debussy.git.repository import PULL, clone, head, root, run, tags, update
 
 __all__ = [
     "GH",
     "PULL",
+    "READS",
     "BranchChanges",
     "FilePatch",
     "Gh",

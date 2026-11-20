@@ -329,3 +329,23 @@ def test_the_recruitable_are_listed_and_recruiting_and_dismissing_edit_the_board
     assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-master"]
     assert client.delete("/boards/livraison/recruits/chopin").status_code == 404
     assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Master"}).status_code == 200
+
+
+def test_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_is_held_to_read(client, world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("chopin", "ravel"):
+        (folder / f"{id}.toml").write_text(f'[persona]\nname = "{id.title()}"\n')
+    world.define("livraison", FLOW)
+    assert client.post("/boards/livraison/recruits/ravel/conversations", json={"text": "x"}).status_code == 409  # NOT_RECRUIT
+    client.post("/boards/livraison/recruits", json={"agent": "chopin"})
+    r = client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "Où en est-on ?"})
+    assert r.status_code == 201 and r.json()["name"] == "talk-livraison-chopin"
+    client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "Autre", "new": True})
+    listed = client.get("/boards/livraison/recruits/chopin/conversations").json()
+    assert listed["read_only"] == "declared" and [c["name"] for c in listed["conversations"]] == [
+        "talk-livraison-chopin.2",
+        "talk-livraison-chopin",
+    ]
+    assert client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "x", "conversation": "nope"}).status_code == 404
+    assert client.post("/boards/absent/recruits/chopin/conversations", json={"text": "x"}).status_code == 404

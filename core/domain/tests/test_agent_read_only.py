@@ -1,4 +1,4 @@
-"""A birth may mark its agent read-only (card 42, ADR 0068): at its launch the agent loses the tools that write (Write, Edit,
+"""A birth may mark its agent read-only (ADR 0068): at its launch the agent loses the tools that write (Write, Edit,
 NotebookEdit) and delegate (Agent), and Bash is read as the patterns the bricks above hand over as reads. Declared, not proven: a Bash
 pattern does not bound Bash under `bypassPermissions` (measured). The agent stays the file's: no new version, and the same assignment
 without the mark is launched as before."""
@@ -20,7 +20,7 @@ def declare(world, text):
 
 
 def born(world, name, **birth):
-    world.assignments.tell(AssignmentTell(name=name, text="go", birth=Birth(role="dev", owner=f"board:{name}", **birth)), DIRECTOR)
+    world.assignments.tell(AssignmentTell(name=name, text="go", birth=Birth(role="dev", owner=f"ticket:{name}", **birth)), DIRECTOR)
     args = world.agent.launches[-1][0].args
     return json.loads(args[args.index("--agents") + 1])["dev"]
 
@@ -40,6 +40,6 @@ def test_an_agent_with_every_tool_is_read_only_by_what_it_never_has(world):
 
 def test_the_same_agent_born_without_the_mark_keeps_all_its_tools_and_the_version_is_the_same(world):
     declare(world, 'allowed_tools = ["Read", "Write", "Bash"]\n')
-    assert born(world, "card")["tools"] == ["Read", "Write", "Bash"]
+    assert born(world, "work")["tools"] == ["Read", "Write", "Bash"]
     born(world, "talk", read_only=True)
     assert len({v.fingerprint for v in world.assignments.agent("dev").versions}) == 1

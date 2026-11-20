@@ -257,6 +257,7 @@ class World:
             labels=labels,
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
+            reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
             clock=clock,
         )
         self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing

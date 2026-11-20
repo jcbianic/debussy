@@ -317,7 +317,7 @@ class Assignments:
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
         one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. The Director's act alone, refused while Debussy is paused.
 
-        `at`: the conversation is held somewhere other than the instance (a board's: card 42, ADR 0068). Its owner, its folder, its title,
+        `at`: the conversation is held somewhere other than the instance (a brick above's, ADR 0068). Its owner, its folder, its title,
         its brief and its mark (`Birth.read_only`) are `at`'s, and its name, `talk-<ref>-<id>`, `talk-<ref>-<id>.2`…, says the owner's
         opaque ref: the conversations of the agent at that owner, and those alone, are the ones a message finds. The brick reads no
         more of the owner (ADR 0016); the Director's conversations (`at` None) are as ever."""

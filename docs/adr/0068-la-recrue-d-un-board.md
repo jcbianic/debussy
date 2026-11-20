@@ -44,5 +44,11 @@ l'Instance Master, ni l'apprentissage de `hr`, ni les conversations de l'ADR 005
 propre à ce board et à cet agent, et l'agent y lit les cartes et l'équipe sans rien écrire. Ce n'est ni une relève du master, ni une
 affectation d'une carte : elle ne compte dans aucun nombre de missions.
 
+*2026-11-20.* La lecture seule est **déclarée**, non prouvée. Mesure (claude 2.1.328, `bypassPermissions`, 2026-11-19) : un motif
+`Bash(…)` dans `tools` laisse Bash entier, et le placer dans les interdits retire Bash entier ; Write, Edit, NotebookEdit et Agent se
+retirent bien. La conversation naît donc sans ces quatre outils, Bash lu comme les motifs de lecture du module Git, et le brief de
+l'agent demande de ne rien écrire ; le panneau dit « lecture seule déclarée » (`Boards.talks`). Elle est une affectation de l'agent, de
+propriétaire `board:<id>`, nommée `talk-<board>-<agent>`, dont l'agent reste celui de son fichier : aucune version n'en naît.
+
 **D8. L'équipe se dit à la naissance.** Le brief de naissance d'un orchestrateur et celui d'un master portent les ids des titulaires et
 des recrues, sans les noms que `debussy board show` donne.

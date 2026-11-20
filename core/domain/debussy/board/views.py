@@ -497,6 +497,15 @@ class Recruit(View):
     has_face: bool  # its file gives it an image to fetch
 
 
+class Talks(View):
+    """The conversations the Director holds with one recruit of a board (card 42): its assignments owned by the board, newest first,
+    archived ones too. `read_only` says how the recruit is held to read: `declared` (it is launched without Write, Edit, NotebookEdit and
+    Agent, and its brief asks it to write nothing, but Bash stays whole: measured 2026-11-19), or `real` once a launch can bound Bash."""
+
+    conversations: list[AssignmentView] = []
+    read_only: Literal["declared", "real"]
+
+
 class Recruitable(View):
     """An agent the instance declares that is not of a board's team: it may be recruited."""
 

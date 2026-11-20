@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy import account, board, build, host, instance, session
+from debussy import account, board, build, git, host, instance, session
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
@@ -259,3 +259,15 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
     assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
     assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
+
+
+def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_module_git_reads(tmp_path):
+    d = _instance(tmp_path, "")
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "dev.toml").write_text('allowed_tools = ["Read", "Write", "Bash"]\n')
+    d.assignments.tell(AssignmentTell(name="talk-1", text="go", birth=Birth(role="dev", owner="board:a", read_only=True)), DIRECTOR)
+    with sqlite3.connect(d.settings.ledger) as db:
+        args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'talk-1'").fetchone()[0])
+    defined = json.loads(args[args.index("--agents") + 1])["dev"]
+    assert defined["tools"] == ["Read", *git.READS] and "Bash(git log *)" in git.READS
+    assert defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]

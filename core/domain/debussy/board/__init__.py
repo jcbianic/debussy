@@ -18,6 +18,7 @@ another brick, an extension):
     boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team (`post` to hold a post)
     boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
     boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0068): the agents that hold its posts, each once, its master's holder first, then those its `recruits` lists: a read of the agents' files, of its own
+    boards.talk("livraison", "ravel", "Où en est-on ?", DIRECTOR)   # the Director's conversation with a recruit, held at the board and read-only (card 42); boards.talks("livraison", "ravel") says them, and how it is held to read
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
@@ -138,6 +139,7 @@ from debussy.board.views import (
     SetPause,
     SetQueueShare,
     Synced,
+    Talks,
     TestStepView,
     WorkflowText,
 )
@@ -248,6 +250,7 @@ __all__ = [
     "SetPause",
     "SetQueueShare",
     "Synced",
+    "Talks",
     "TestStepView",
     "WorkflowText",
     "checked_id",

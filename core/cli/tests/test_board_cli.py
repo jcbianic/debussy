@@ -624,3 +624,19 @@ def test_dismiss_removes_a_recruit_from_the_team_and_refuses_a_holder(world, cli
     assert cli("board", "dismiss", "--id", "livraison", "--agent", "chopin").exit_code == 1  # no longer of the team
     r = cli("board", "dismiss", "--id", "livraison", "--agent", "debussy")
     assert r.exit_code == 3 and "Board Master" in r.output and "Configurer" in r.output  # a holder
+
+
+def test_talk_says_something_to_a_recruit_in_a_conversation_of_the_board_and_refuses_one_that_is_none(world, cli):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    for id in ("debussy", "chopin"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["chopin"]'))
+    r = cli("board", "talk", "--id", "livraison", "--agent", "chopin", "Où", "en", "est-on", "?")
+    assert r.exit_code == 0 and r.output.startswith("started talk-livraison-chopin")
+    assert cli("board", "talk", "--id", "livraison", "--agent", "chopin", "--new", "Autre").output.startswith(
+        "started talk-livraison-chopin.2"
+    )
+    assert cli("board", "talk", "--id", "livraison", "--agent", "chopin", "--conversation", "talk-livraison-chopin.9", "x").exit_code == 1
+    assert cli("board", "talk", "--id", "livraison", "--agent", "debussy", "x").exit_code == 3  # NOT_RECRUIT
+    assert cli("board", "talk", "--id", "livraison", "x").exit_code == 2  # no agent
+    assert cli("agent", "talk", "--id", "debussy", "x").exit_code == 0  # its own page still talks to it

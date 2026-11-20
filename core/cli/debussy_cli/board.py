@@ -462,6 +462,27 @@ def tell(
 
 @app.command()
 @guarded
+def talk(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    id: Id = "",
+    agent: Annotated[str, typer.Option(help="A recruit of the team, as `board show` lists it.")] = "",
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the recruit.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to a recruit of a board, in one of its conversations about it (by default the newest not archived; the first
+    message opens it): it reads the board, held to read only. The Director's act: refused inside a session, and for an agent that is not
+    of the team (its own page talks to it: `agent talk`)."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    body = " ".join(text or [])
+    told = debussy.boards.talk(_needed(id), agent, body, caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
 def note(
     text: Annotated[list[str] | None, typer.Argument(help="What to note (words joined); or --file.")] = None,
     id: Id = "",

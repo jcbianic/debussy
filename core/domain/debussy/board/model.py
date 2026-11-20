@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from debussy.cycle import Post
 from debussy.kernel.errors import invalid, not_found
@@ -30,6 +31,8 @@ ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fe
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
+# How a recruit is held to read in a conversation of the board: declared, Bash staying whole (measured 2026-11-19).
+READ_ONLY: Literal["declared", "real"] = "declared"
 MASTER_ROLE = "board-master"
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
