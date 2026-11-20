@@ -27,19 +27,21 @@ from debussy import account, agent, board, card, host, instance, queue, runtime,
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, engine
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.queue import Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
+from debussy.queue import JobView, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
+from debussy.session import Tell
 
 
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
-    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
+    both: a board owns its steward; `cards` above them: a card owns its handler and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), the instance they run for (`debussy.instance`: its definition, its subjects, who may restart it), and the Debussy that runs it on
     this host (`debussy.runtime`: its version, its versions to take, its restart and update cycle, ADR 0064).
     An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
@@ -70,7 +72,7 @@ class Debussy:
 
         def function(role: str) -> str:
             nonlocal kinds
-            if not priority.functions:
+            if not priority.posts:
                 return ""
             if kinds is None:
                 kinds = self.assignments.kinds()
@@ -99,8 +101,23 @@ class Debussy:
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
+            "jobs": self.queue.report(self._told),
             "quota": self.account.sample(),
         }
+
+    def _told(self, job: JobView) -> bool:
+        """The end of a detached job, told to its owner when that is a session (its key is its id): it wakes, as at the end of a delegation's
+        run. Any other owner (the Director, an engine entry) has no one to wake: it is marked told. False: refused (the pause), said again."""
+        if ":" in job.owner or job.owner in ("director", "external"):
+            return True
+        lasted = f", en {round(seconds(job.started_at, job.ended_at) / 60)} min" if job.started_at and job.ended_at else ""
+        how = "perdu" if job.lost else "expiré" if job.state == "expired" else f"code {job.returncode}"
+        text = f"Ton job {job.id} (`{job.command}`) a fini : {how}{lasted}. Sa sortie : `debussy run output --id {job.id}`."
+        try:
+            self.sessions.tell(Tell(name=job.owner, text=text), engine("sweep"))
+        except DomainError:
+            return False
+        return True
 
 
 def queue_pressure(machine: Host) -> Callable[[], Pressure]:
@@ -115,7 +132,7 @@ def queue_pressure(machine: Host) -> Callable[[], Pressure]:
 
 def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Terms]:
     """What an owner's board asks of its jobs, for the queue (which names no board): the board its session works for, through Card's home
-    (the card it belongs to, or the board whose master it is), and that board's share of the queue, which Board keeps. The Director, an
+    (the card it belongs to, or the board whose steward it is), and that board's share of the queue, which Board keeps. The Director, an
     engine entry, a session of no board or one that does not exist: no group."""
 
     def terms(owner: str) -> Terms:
@@ -223,8 +240,8 @@ def build(settings: Settings | None = None) -> Debussy:
 
 def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
     """Whom a card entering `state` of the board `id` is told to (ADR 0051): the post whose requests the board holds, when the state is
-    where a request is born and reopened: the Instance Master (a new subject of it), or the Board Master (its conversation). Card names no
-    post; it is handed this (`start`: the Instance Master's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
+    where a request is born and reopened: the Instance Steward (a new subject of it), or the Board Steward (its conversation). Card names no
+    post; it is handed this (`start`: the Instance Steward's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
     if state != board.REQUEST_ENTRY or (to := boards.addressee(id)) is None:
         return None
     kind, ref = to

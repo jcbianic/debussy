@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { shortTime } = useFormat();
 // Orchestrator: one version of an artifact type of a card, on a page of its own, in its board. Under its header (the type, the version, who
 // deposited it, when, the commit), the file; in the rail, the way back to the card, on the tab of the type. It alone reads
 // (useCardArtifactPage); ArtifactPage presents.

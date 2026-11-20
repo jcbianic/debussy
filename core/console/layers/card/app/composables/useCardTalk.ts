@@ -1,16 +1,16 @@
-// The conversation with a card's orchestrator as its tab draws it: its read and its trace, through the Session brick's routes, and the
+// The conversation with a card's handler as its tab draws it: its read and its trace, through the Session brick's routes, and the
 // conversation built from both by the Session layer's own rule (`buildChat`). Read while the tab is open only: its read again and
 // again, its trace while a run goes and when a run starts or ends.
-/** `id`: the orchestrator's session id ("": none yet); `open`: whether its tab is the open one; `card`: the card whose tree is drawn
+/** `id`: the handler's session id ("": none yet); `open`: whether its tab is the open one; `card`: the card whose tree is drawn
  *  (none for the author of an artifact, who has no tree to draw). */
 export function useCardTalk(id: () => string, open: () => boolean, card: () => string = () => "") {
   const api = useCardsApi();
   const shown = computed(() => (open() ? id() : ""));
-  const detail = usePolledRead(() => `card-talk-${shown.value}`, () => (shown.value ? api.orchestrator(shown.value) : Promise.resolve(null)), {
+  const detail = usePolledRead(() => `card-talk-${shown.value}`, () => (shown.value ? api.cardHandler(shown.value) : Promise.resolve(null)), {
     watch: [shown], when: () => !!shown.value,
   });
   const live = computed(() => !!detail.data.value && isOngoing(detail.data.value.session.status));
-  const traced = usePolledRead(() => `card-talk-trace-${shown.value}`, () => (shown.value ? api.orchestratorTrace(shown.value) : Promise.resolve(null)), {
+  const traced = usePolledRead(() => `card-talk-trace-${shown.value}`, () => (shown.value ? api.cardHandlerTrace(shown.value) : Promise.resolve(null)), {
     watch: [shown], when: () => !!shown.value && live.value,
   });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.

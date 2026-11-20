@@ -8,6 +8,7 @@
 import type { CardAnswerDraft } from "../../utils/cards";
 import type { CardDagNode } from "../../utils/dag";
 
+const { zone } = useFormat();
 const props = defineProps<{ node: CardDagNode; nodes?: readonly CardDagNode[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; failure: string; commenting?: boolean; commentFailure?: string }>();
 const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string]; comment: [text: string] }>();
 const drafts = defineModel<Record<string, CardAnswerDraft>>("drafts", { default: () => ({}) });
@@ -20,8 +21,8 @@ const progress = computed(() => {
   return Object.keys(drafts.value).length ? `Brouillon ${answered.value}/${N}` : `${answered.value}/${N} répondues`;
 });
 const waits = computed(() => cardDagWaits(props.node, props.nodes ?? []));
-const track = computed(() => cardDagTrack(props.node));
-const thread = computed(() => cardDagThread(props.node));
+const track = computed(() => cardDagTrack(props.node, zone.value));
+const thread = computed(() => cardDagThread(props.node, zone.value));
 const said = ref("");   // the comment being written
 const asking = computed(() => (props.node.state === "dashed" ? "Orienter ce qui reste à préciser" : "Commenter sans envoyer la boîte"));
 function comment() {

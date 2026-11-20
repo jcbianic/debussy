@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // A questionnaire on a card: the questions of its newest deposit, drawn by `CardQuestionSteps` (one by one, a recap, one send, read only once
 // answered: see there), under the deposit's name, time and actor. This page keeps what is the questionnaire's: the current deposit, the older
-// ones below, as they were answered, the refusal, and the `artifact` added to each answer at the send; an answer is told to the orchestrator and
+// ones below, as they were answered, the refusal, and the `artifact` added to each answer at the send; an answer is told to the handler and
 // moves nothing. The steps are mounted with the deposit's id as `:key`: a new deposit starts from zero. The drafts are the page's to keep
 // (`v-model:drafts`, by deposit: the card's tab and the artifact's page draw the same ones); a question with no draft starts from the answer
 // the deposit already has. The wider contexts unfolded are the page's too (`v-model:contexts`, keys of deposit and question: nothing is kept
 // past the visit); only the questions of the current deposit name the key that unfolds them all.
 import type { CardAnswerDraft as Draft, CardAnswerDrafts, CardAnswers, CardShelf } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ shelf: CardShelf; busy: boolean; failure: string }>();
 const emit = defineEmits<{ answer: [a: CardAnswers] }>();
