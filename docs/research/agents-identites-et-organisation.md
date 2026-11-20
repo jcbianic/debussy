@@ -90,7 +90,7 @@ Je propose (a), et (b) à son second usage.
 
 ### Hiérarchie
 
-> **Dépassé par l'ADR 0070** : la hiérarchie a été retirée, la délégation est ouverte à tout agent et la clé est refusée. Ce qui suit
+> **Dépassé par l'ADR 0071** : la hiérarchie a été retirée, la délégation est ouverte à tout agent et la clé est refusée. Ce qui suit
 > est l'historique de l'exploration, laissé tel quel.
 
 `reports_to = "<agent>"` dans le fichier de l'agent dessine un organigramme. La vraie question est **ce que la hiérarchie fait** ; un

@@ -65,7 +65,7 @@ def test_an_agent_says_its_department_and_it_does_not_change_its_version():
 
 def test_a_reports_to_is_refused_saying_to_remove_it():
     error = why({"reports_to": "ravel"})
-    assert ".reports_to" in error and "retirez la clé" in error and "ADR 0070" in error
+    assert ".reports_to" in error and "retirez la clé" in error and "ADR 0071" in error
 
 
 def test_a_department_one_file_can_tell_wrong_is_refused():
