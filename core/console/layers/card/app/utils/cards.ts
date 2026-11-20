@@ -299,7 +299,10 @@ export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
 export type CardCaptureDraft = { artifact: number; validated: boolean; text: string };
 export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
-export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts };
+/** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
+export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };
+export type CardBoxDrafts = Record<string, CardBoxDraft>;
+export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts; boxes: CardBoxDrafts };
 
 /** Where a card's drafts (and, apart, the proposal of its prototype) are kept in the browser, one each per card. */
 export const cardDraftsStore = (card: string) => `debussy:card:${card}:drafts`;
@@ -309,13 +312,15 @@ const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 
 /** The drafts read back from what was kept: the sound ones, none if it is not what was written. */
 export function cardDraftsRead(raw: string | null): CardDrafts {
-  const none: CardDrafts = { answers: {}, captures: {} };
+  const none: CardDrafts = { answers: {}, captures: {}, boxes: {} };
   try {
     const kept: unknown = raw ? JSON.parse(raw) : null;
     if (!isRecord(kept)) return none;
     const answers = isRecord(kept.answers) ? Object.entries(kept.answers).flatMap(([deposit, qs]) => (isRecord(qs) ? [[deposit, Object.fromEntries(Object.entries(qs).filter(([, d]) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string"))]] : [])) : [];
     const captures = isRecord(kept.captures) ? Object.entries(kept.captures).filter(([, d]) => isRecord(d) && Number.isInteger(d.artifact) && typeof d.validated === "boolean" && typeof d.text === "string") : [];
-    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts };
+    const sound = (d: unknown) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string";
+    const boxes = isRecord(kept.boxes) ? Object.entries(kept.boxes).filter(([, b]) => isRecord(b) && isRecord(b.drafts) && isRecord(b.prints) && Object.values(b.drafts).every(sound) && Object.values(b.prints).every((p) => typeof p === "string")) : [];
+    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts, boxes: Object.fromEntries(boxes) as CardBoxDrafts };
   } catch {
     return none;
   }
@@ -324,23 +329,30 @@ export function cardDraftsRead(raw: string | null): CardDrafts {
 /** The command that unfolds, or folds, the wider contexts of the questionnaire's current deposit (`c`; card 61). The card's tab and the questionnaire's artifact page both declare it. */
 export const CARD_QUESTION_CONTEXT = { id: "card.question.context", label: "Contexte élargi : déplier, replier tout", icon: "i-lucide-chevrons-up-down", keys: ["c"] } as const;
 
-/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card and the wider contexts of its questionnaire (c). The page declares them in its meta and gives them their acts. */
+/** The commands of a card's dag: back to the whole DAG from a box (Échap), and the next box that waits for the Director (no key of its own). */
+const CARD_DAG_BACK = { id: "card.dag.back", label: "Revenir au DAG", icon: "i-lucide-network", keys: ["escape"] } as const;
+const CARD_DAG_NEXT = { id: "card.dag.next", label: "Prochaine boîte prête", icon: "i-lucide-arrow-right-to-line", keys: [] } as const;
+
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
   { id: "card.pause", label: "Mettre la carte en pause, ou la reprendre", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
   CARD_QUESTION_CONTEXT,
+  CARD_DAG_BACK,
+  CARD_DAG_NEXT,
 ] };
 
-/** The commands of a questionnaire's artifact page: the same `c`, which creates no card there. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT] };
+/** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT] };
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
- *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »). */
-export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context,
+ *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
+ *  (otherwise Échap is left to the page), and `next`, given only when another box waits. */
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next,
 });
 
 /** What a wider context is kept open by: the deposit and the question, so that two versions of one questionnaire never share a state. */
@@ -360,9 +372,13 @@ export function cardContextsToggled(open: ReadonlySet<string>, keys: readonly st
   return next;
 }
 
-/** The current deposit of a questionnaire: the last one of its last version (none: not a questionnaire, or nothing deposited). */
-export const cardContextDeposit = (shelf: Pick<CardShelf, "form" | "versions"> | undefined) =>
-  shelf?.form === "questionnaire" ? shelf.versions.at(-1)?.deposits.at(-1) : undefined;
+/** The current deposit of a questionnaire: the last one of its last version (none: not a questionnaire, or nothing deposited). Of a dag, the
+ *  box open (`box`) as one: the dag's deposit with the questions of that box (none when no box is open). */
+export function cardContextDeposit(shelf: Pick<CardShelf, "form" | "versions"> | undefined, box = ""): { id: number; questions: CardQuestion[] } | undefined {
+  const last = shelf?.versions.at(-1)?.deposits.at(-1);
+  if (shelf?.form === "dag") { const n = last?.nodes.find((x) => x.id === box); return last && n ? { id: last.id, questions: n.questions } : undefined; }
+  return shelf?.form === "questionnaire" ? last : undefined;
+}
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */
 export function cardFileName(path: string): { name: string; dir: string } {
