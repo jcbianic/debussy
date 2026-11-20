@@ -49,7 +49,7 @@ context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Retirer" }]
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
@@ -67,20 +67,20 @@ def test_each_file_of_a_deposit_is_a_line_and_a_row_at_the_same_place(auto, tmp_
     files = [tmp_path / "a.md", tmp_path / "b.md"]
     for f in files:
         f.write_text("x")
-    a, b = auto.cards.deposit_set("1", "framing", files, ORCHESTRATOR)
+    a, b = auto.cards.deposit_set("1", "framing", files, HANDLER)
     journal = {e.id: e for e in auto.cards.get("1").journal if e.kind == "artifact"}
     found = rows(auto)
     assert list(found) == [a.id, b.id] == list(journal)
     for n, row in found.items():
-        assert (row.deposit.type, row.actor, row.at) == ("framing", ORCHESTRATOR, journal[n].at)
+        assert (row.deposit.type, row.actor, row.at) == ("framing", HANDLER, journal[n].at)
     assert [r.name for r in found.values()] == ["a.md", "b.md"]
     assert found[a.id].deposit.set == found[b.id].deposit.set != "" and found[a.id].deposit.file != found[b.id].deposit.file
 
 
 def test_a_questionnaire_and_a_link_keep_what_their_form_carries(auto, tmp_path):
     (tmp_path / "q.toml").write_text(QUESTIONS)
-    q = auto.cards.deposit("1", "questions", tmp_path / "q.toml", ORCHESTRATOR)
-    [pr] = auto.cards.deposit_set("1", "pr", [], ORCHESTRATOR, url="https://github.com/o/r/pull/7", title="La PR 7")
+    q = auto.cards.deposit("1", "questions", tmp_path / "q.toml", HANDLER)
+    [pr] = auto.cards.deposit_set("1", "pr", [], HANDLER, url="https://github.com/o/r/pull/7", title="La PR 7")
     found = rows(auto)
     assert [x.id for x in found[q.id].deposit.questions] == ["mobile"]
     assert (found[pr.id].name, found[pr.id].deposit.url, found[pr.id].deposit.file) == ("La PR 7", "https://github.com/o/r/pull/7", "")
@@ -89,7 +89,7 @@ def test_a_questionnaire_and_a_link_keep_what_their_form_carries(auto, tmp_path)
 def test_a_refused_deposit_leaves_no_line_no_row_and_no_file(auto, tmp_path):
     (tmp_path / "q.toml").write_text("pas = du toml = du tout")
     with pytest.raises(DomainError):
-        auto.cards.deposit("1", "questions", tmp_path / "q.toml", ORCHESTRATOR)
+        auto.cards.deposit("1", "questions", tmp_path / "q.toml", HANDLER)
     assert rows(auto) == {} and auto.cards.get("1").artifacts == [] and not auto.media.exists()
 
 
@@ -100,7 +100,7 @@ def test_a_deposit_whose_row_cannot_be_written_leaves_no_line_and_no_file(auto, 
     monkeypatch.setattr(Artifacts, "add", broken)
     (tmp_path / "a.md").write_text("x")
     with pytest.raises(RuntimeError, match="refused"):
-        auto.cards.deposit("1", "framing", tmp_path / "a.md", ORCHESTRATOR)
+        auto.cards.deposit("1", "framing", tmp_path / "a.md", HANDLER)
     assert auto.cards.get("1").artifacts == [] and list(auto.media.rglob("*.*")) == []
 
 
@@ -158,8 +158,8 @@ def test_the_migration_copies_every_deposit_written_before_with_what_its_form_ca
 
 def test_a_deposits_line_keeps_its_type_alone_and_the_card_reads_the_rest_from_its_row(auto, tmp_path):
     (tmp_path / "q.toml").write_text(QUESTIONS)
-    q = auto.cards.deposit("1", "questions", tmp_path / "q.toml", ORCHESTRATOR)
-    [pr] = auto.cards.deposit_set("1", "pr", [], ORCHESTRATOR, url="https://github.com/o/r/pull/7", title="La PR 7")
+    q = auto.cards.deposit("1", "questions", tmp_path / "q.toml", HANDLER)
+    [pr] = auto.cards.deposit_set("1", "pr", [], HANDLER, url="https://github.com/o/r/pull/7", title="La PR 7")
     data = dict(auto.ledger.db.execute("SELECT id, data FROM journal WHERE kind = 'artifact'").fetchall())
     assert {n: json.loads(x) for n, x in data.items()} == {q.id: {"type": "questions"}, pr.id: {"type": "pr"}}
     [shown] = auto.cards.get("1").artifacts[:1]
@@ -173,7 +173,7 @@ def test_pruning_marks_the_rows_whose_files_go_with_the_place_of_its_line(world,
     world.cards.create(NewCard(title="Le tri", board="auto"))
     for name in ("a.md", "b.md"):
         (tmp_path / name).write_text("x")
-        world.cards.deposit("1", "framing", tmp_path / name, ORCHESTRATOR)
+        world.cards.deposit("1", "framing", tmp_path / name, HANDLER)
     world.cards.recap("1", "Fini.")
     done = world.cards.prune("1")
     [line] = [e for e in world.cards.get("1").journal if e.kind == "pruned"]

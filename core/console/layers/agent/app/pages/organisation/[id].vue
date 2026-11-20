@@ -20,7 +20,7 @@ const { ready, data, error, refresh } = useAgent(id);
 const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
 const decision = useAgentDecision(id, refresh);
 const talk = useAgentConversation(data, refresh);
-const discuss = useAgentConversation(data, refresh, "master");
+const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const source = ref("");
 const plug = async (s: string) => { if (await skills.plug(s)) source.value = ""; };
@@ -46,7 +46,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
       <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @talk="talk.open.value = true" />
-      <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" label="Discuter" data-test="discuss-open" title="Parler au master de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part" @click="discuss.open.value = true" />
+      <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" label="Discuter" data-test="discuss-open" title="Parler au steward de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part" @click="discuss.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
@@ -83,7 +83,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     </template>
     <template v-else-if="tab === 'comparison'">
       <AgentComparison v-if="data.comparisons.length" :comparisons="data.comparisons" :agent="data.agent.id" />
-      <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste d'orchestrateur.</BaseEmpty>
+      <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste de handler.</BaseEmpty>
     </template>
     <template v-else-if="tab === 'learning'">
       <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
@@ -102,8 +102,8 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
                        @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />
     <SessionTalk v-model:open="discuss.open.value" v-model:message="discuss.message.value" v-model:files="discuss.files.value" :title="`Discussion à propos de · ${data.agent.name || data.agent.id}`" :conversations="data.discussions" :session="discuss.session.value"
                  :selected="discuss.selected.value" :fresh="discuss.fresh.value" :chat="discuss.chat.value" :now="now" :busy="discuss.telling.busy.value" :failure="discuss.telling.failure.value"
-                 speech="Dire au master" placeholder="Qu'aimeriez-vous changer chez cet agent ?" fresh-label="+ Nouvelle discussion" bar="Discussions à propos de l'agent"
-                 start="Vous parlez au master de l'instance, à propos de cet agent (pour parler à l'agent lui-même : « Converser »). Le master n'édite rien : une évolution décidée devient une demande, suivie à part. Le premier message ouvre la discussion, le master reçoit la fiche de l'agent."
+                 speech="Dire au steward" placeholder="Qu'aimeriez-vous changer chez cet agent ?" fresh-label="+ Nouvelle discussion" bar="Discussions à propos de l'agent"
+                 start="Vous parlez au steward de l'instance, à propos de cet agent (pour parler à l'agent lui-même : « Converser »). Le steward n'édite rien : une évolution décidée devient une demande, suivie à part. Le premier message ouvre la discussion, le steward reçoit la fiche de l'agent."
                  @tell="discuss.tell(id)" @pick="discuss.pick" @begin="discuss.begin" />
   </AppPage>
   <AppPage v-else>

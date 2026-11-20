@@ -20,7 +20,7 @@ test("named, it is a pill with the posts as its title, and still has its action"
   const { find } = await mount(RecruitPill, { recruit: recruit({ working: true }), named: true });
   const pill = find("[data-test=board-recruit-pill]")!;
   assert.equal(pill.className, "recruit-pill");
-  assert.equal(pill.getAttribute("title"), "Board Master, Review");
+  assert.equal(pill.getAttribute("title"), "Board Steward, Review");
   assert.equal(pill.getAttribute("data-working"), "true");
   assert.equal(find("[data-test=talk-button]")!.getAttribute("aria-label"), "Converser avec Ravel");
 });
