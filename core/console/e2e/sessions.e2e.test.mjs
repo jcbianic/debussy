@@ -3829,8 +3829,8 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   await panel.locator("[data-test=chat]").getByText("Réponse à : Où en sont tes états ?").first().waitFor({ timeout: 20000 });   // its answer, which stays
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  // the rail's name opens the same panel, on the conversation the pill began: the same gesture as the face, and only this agent's on this board
-  await page.locator("[data-test=board-recruit]", { hasText: "SATIE" }).locator(".board-recruit__name").click();
+  // the rail's « Converser » opens the same panel, on the conversation the pill began: only this agent's on this board
+  await page.locator("[data-test=board-recruit]", { hasText: "SATIE" }).locator("[data-test=talk-button]").click();
   await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=talk-pick] button").count(), 2);   // « talk-equipe-satie » and « Nouvelle conversation »
   await page.keyboard.press("Escape");
