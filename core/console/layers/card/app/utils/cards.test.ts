@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
-import { QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
+import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -338,8 +338,8 @@ test("every form has a page of its own but a link, which only points elsewhere",
 
 test("drafts are read back whole or not at all: what is not sound is left out", () => {
   const ok = { answers: { 7: { mobile: { option: "keep", other: false, note: "" }, bad: { option: 1 } } }, captures: { "board|mobile": { artifact: 4, validated: true, text: "" }, nope: { artifact: "4" } } };
-  assert.deepEqual(cardDraftsRead(JSON.stringify(ok)), { answers: { 7: { mobile: ok.answers[7].mobile } }, captures: { "board|mobile": ok.captures["board|mobile"] } });
-  for (const raw of [null, "not json", "[]", "3", JSON.stringify({ answers: 1, captures: [] })]) assert.deepEqual(cardDraftsRead(raw), { answers: {}, captures: {} });
+  assert.deepEqual(cardDraftsRead(JSON.stringify(ok)), { answers: { 7: { mobile: ok.answers[7].mobile } }, captures: { "board|mobile": ok.captures["board|mobile"] }, boxes: {} });
+  for (const raw of [null, "not json", "[]", "3", JSON.stringify({ answers: 1, captures: [] })]) assert.deepEqual(cardDraftsRead(raw), { answers: {}, captures: {}, boxes: {} });
 });
 
 test("author message cites type, version and name", () => {
@@ -492,9 +492,27 @@ test("the current deposit is the last one of the last version, of a questionnair
 
 test("card.question.context is on the card and on the artifact page, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.question.context")?.keys, ["c"]);
-  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id), ["card.question.context"]);
+  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id), ["card.question.context", "card.dag.back", "card.dag.next"]);
   assert.equal(CARD_ARTIFACT_COMMANDS.page, "Artefact");
   assert.equal(cardActs()["card.question.context"], undefined);   // no act: `c` stays « Nouvelle carte »
   const toggle = () => {};
   assert.equal(cardActs(undefined, undefined, undefined, toggle)["card.question.context"], toggle);
+});
+
+test("a dag's box open is the deposit its wider contexts are unfolded on: the questions of that box, none when no box is open", () => {
+  assert.equal(cardContextDeposit(DAG), undefined);
+  assert.equal(cardContextDeposit(DAG, "nowhere"), undefined);
+  const open = cardContextDeposit(DAG, "donnees");
+  assert.deepEqual([open?.id, open?.questions.map((q) => q.id)], [40, ["donnees1", "donnees2", "donnees3"]]);
+});
+
+test("« Revenir au DAG » is Échap and « Prochaine prête » has no key of its own; both are given only with an act", () => {
+  for (const commands of [CARD_COMMANDS, CARD_ARTIFACT_COMMANDS]) {
+    assert.deepEqual(commands.list.find((c) => c.id === "card.dag.back")?.keys, ["escape"]);
+    assert.deepEqual(commands.list.find((c) => c.id === "card.dag.next")?.keys, []);
+  }
+  assert.equal(cardActs()["card.dag.back"], undefined);   // no box open: Échap is left to the page
+  const back = () => {}, next = () => {};
+  const acts = cardActs(undefined, undefined, undefined, undefined, back, next);
+  assert.deepEqual([acts["card.dag.back"], acts["card.dag.next"]], [back, next]);
 });
