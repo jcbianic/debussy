@@ -186,7 +186,7 @@ class Assignments:
 
     def delegate(self, req: Delegation, caller: Caller) -> Told:
         """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
-        the text), working in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
+        the text), working in `req.cwd`, else in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
         an agent already in the chain of owners of the caller's assignment, the caller's own included, is refused, so that a chain
         always ends (ADR 0071, D2); a declared right, never a security boundary (ADR 0018). What a brick above gives an assignment
         (the Instance Steward's subjects) is no delegation and goes through `tell`."""
@@ -207,11 +207,13 @@ class Assignments:
             raise refused(
                 "IN_CHAIN", f"{req.to} est déjà dans la chaîne ({' → '.join(chain)}) : il ne peut pas la rejoindre une seconde fois"
             )
+        if req.cwd and not Path(req.cwd).is_absolute():
+            raise invalid("CWD", f"le dossier d'une délégation est un chemin absolu, pas {req.cwd!r}")
         birth = Birth(
             role=req.to,
             owner=_own(mine[0]),
             title=req.title,
-            cwd=mine[0].entry.cwd,
+            cwd=req.cwd or mine[0].entry.cwd,
             brief=req.brief,
         )
         return self.tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)

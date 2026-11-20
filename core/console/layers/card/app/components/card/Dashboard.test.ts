@@ -151,6 +151,14 @@ test("the talk tab switches between the conversation and the tree of the handler
   assert.ok(find("[data-test=tree-empty]"), "alone in its tree, it says so");
 });
 
+test("a click on a session of the tree asks the page to open that session, by its id", async () => {
+  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
+  (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
+  await nextTick();
+  find("[data-test=tree]")!.querySelector("[data-session=s1]")!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.session, [["s1"]]);
+});
+
 test("with no tree read yet, the tree view says so; another tab keeps its columns", async () => {
   const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
   (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
@@ -165,7 +173,7 @@ test("the panel fills the window's height (data-fill) on the talk and on a type 
   assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
   const proto = { ...DEMO, form: "prototype" as const };
   assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
-  assert.equal(await fill({ tab: "echange", detail: detail({ handler: HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
+  assert.equal(await fill({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
   for (const form of ["link", "questionnaire", "captures"] as const) {
     assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), null, form);
   }

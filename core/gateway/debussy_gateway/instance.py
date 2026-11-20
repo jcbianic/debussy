@@ -16,6 +16,8 @@ GET  /instance/update?fresh=
 GET  /instance/upkeep   {sessions: the instance's sessions, newest first, defined: the definition as its file
                         says it now | null, problem, changed: it differs from the one Debussy runs with, changes: the fields that differ,
                         phase: where the restart and update cycle is (nothing | asked | going | done | failed, with its kind and times), paused,
+                        ledger: the schema version of the ledger now, reads: the one this Debussy reads up to (they differ when
+                        another Debussy migrated the ledger, or an older copy replaced it: `ledger_mismatch` in attention),
                         attention: what waits for the Director, the most pressing first, each with its act}
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare

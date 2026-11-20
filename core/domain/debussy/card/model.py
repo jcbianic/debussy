@@ -392,6 +392,21 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
+def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
+    """What a card's handler is told of the card's work folders (ADR 0075, D4): one per repository of its board, its own, out of the
+    board's clone, empty at its birth, with the clone it is made from. Data only: what to do with them is the handler's file."""
+    if not places:
+        return ""
+    lines = [
+        "## Ses dossiers de travail",
+        f"Un par dépôt, à la carte {c.id} seule, hors du clone du board, vides à sa naissance ; sa branche `card-{c.id}` est dans le clone.",
+    ]
+    for r, work in places:
+        clone = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
+        lines.append(f"- `{r.id}`{' (par défaut)' if r.default else ''} : {r.repository} ; dossier de travail : {work} ; clone : {clone}")
+    return "\n".join(lines)
+
+
 def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
@@ -671,7 +686,7 @@ def reunited(
 
 def watched(
     board: str,
-    stalled: Sequence[tuple[CardEntry, str, bool]],
+    stalled: Sequence[tuple[CardEntry, str, bool, str, str]],
     told: Mapping[int, tuple[str, ...]],
     kept: Mapping[int, str],
     o: Posting,
@@ -679,7 +694,7 @@ def watched(
     questions: Mapping[int, str] = {},
 ) -> list[Summons]:
     """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
-    line, and whether it is silent, ADR 0046 D2 bis) is told to a task steward of the board, once per stop or silence: the agent that
+    line, and whether it is silent, ADR 0046 D2 bis, then whom it waits for and what) is told to a task steward of the board, once per stop or silence: the agent that
     already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its first card. The places
     are counted as if every summons were told; one that is not is chosen again by the next pass.
 
@@ -689,7 +704,7 @@ def watched(
     message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
     keepers = Counter(kept.values())
     out: list[Summons] = []
-    for c, since, silent in sorted(stalled, key=lambda x: x[0].id):
+    for c, since, silent, waits_for, waits_on in sorted(stalled, key=lambda x: x[0].id):
         before = told.get(c.id, ())
         if stop_told(before, since):
             continue
@@ -705,13 +720,20 @@ def watched(
         what = "travaille sans un mot" if silent else "est arrêtée"
         why = "" if silent else ", sans explication"
         text = f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min){why}. Relis-la : `debussy card show --id {c.id}`."
+        waits = f"{waits_for} : {waits_on}" if waits_for and waits_on else waits_for or waits_on or "rien d'identifié"
+        text += "" if silent else f" Elle attend : {waits}."  # a silent card works: it waits for nothing
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
         num = next(i for i in count(1) if steward_name(board, n=i) == name)
         steward = Steward(board, name, f"Task Steward {num} du board {board}", o)
         out.append(
             Summons(
-                c, text, Proof("watch", key, name), steward, ask=ask, line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})"
+                c,
+                text,
+                Proof("watch", key, name),
+                steward,
+                ask=ask,
+                line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})",
             )
         )
         keepers[name] += c.id not in kept

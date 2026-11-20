@@ -32,6 +32,15 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** A routine switched on or off on this machine: its routines read again. */
   const switchRoutine = (routine: string, on: boolean) => routining.run(async () => { await api.switchRoutine(id.value, routine, on); await routined.refresh(); });
 
+  // Its watch (who keeps which stalled card, at which try): a read of its own, on a slow tick, and only when the board declares one.
+  const watched = usePolledRead(
+    () => `board-watch-${id.value}`,
+    async () => { await detail.ready; return detail.data.value?.board.watch ? api.watch(id.value) : null; },
+    { watch: [id], ms: 15_000, when: () => !!detail.data.value?.board.watch },
+  );
+  const watching = computed<BoardWatch | null>(() => watched.data.value ?? null);
+  const watchedByCard = computed(() => boardWatchByCard(watching.value));
+
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const splits = computed(() => cards.data.value?.splits ?? []);
@@ -109,9 +118,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready]).then(() => undefined);
+  const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready, watched.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, watching, watchedByCard, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

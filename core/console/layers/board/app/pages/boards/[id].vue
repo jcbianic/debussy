@@ -121,7 +121,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :columns="columns" :strays="strays" :splits="splits" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+      <BaseColumns :columns="columns" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
                    :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @decide="decide" @fold="fold" @keeper="veille.keeper">
         <template #limit="{ state }">
           <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :ping="pinged && (!anyStage || !!boardStewardFor(veille.stewards.value, state))" @open="veille.show" />
@@ -153,7 +153,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
-      <BoardRail :detail="data" />
+      <BoardRail :detail="data" :watch="b.watching.value" />
       <BaseFold v-if="tab !== 'journal'" title="Journal" icon="i-lucide-scroll-text">
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
                      empty="Rien n'est écrit ici." @older="older">

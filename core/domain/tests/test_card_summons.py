@@ -137,7 +137,7 @@ def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_
 
 def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_steward_with_a_place_else_a_new_one():
     o = Posting(role="watcher", brief="", pool=2)
-    cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False) for i in (1, 2, 3, 4, 5)]
+    cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False, "", "") for i in (1, 2, 3, 4, 5)]
     kept = {4: "task-b-1", 5: "task-b-2"}
     out = d.watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
     assert [(s.card.id, s.steward.name) for s in out if s.steward] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
@@ -206,7 +206,12 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
 def test_a_stalled_card_with_every_pool_full_gets_a_new_task_steward():
     o = Posting(role="watcher", brief="", pool=1)
     out = d.watched(
-        "b", [(card(1), "2026-11-10T09:01:00Z", False), (card(2), "2026-11-10T09:02:00Z", False)], {}, {}, o, "2026-11-10T10:00:00Z"
+        "b",
+        [(card(1), "2026-11-10T09:01:00Z", False, "", ""), (card(2), "2026-11-10T09:02:00Z", False, "", "")],
+        {},
+        {},
+        o,
+        "2026-11-10T10:00:00Z",
     )
     assert [s.steward.name for s in out if s.steward] == ["task-b-1", "task-b-2"]
 
