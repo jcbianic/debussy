@@ -65,6 +65,18 @@ test("a card stalled says so in its band: the brick computed it, the tile only d
   assert.equal(text(folded.find("[data-test=board-card-signals] [data-test=board-card-stalled]")), "sans un mot");   // the folded tile says it too
 });
 
+test("the stalled badge says who was told and which try, or that nobody was yet", async () => {
+  const stalled = placed({ word: "idle", stalled: true, handler: "id-12", handler_name: "card-12" });
+  const told = await mount(CardTile, props(stalled, { watch: { keeper: "task-debussy-1", told_at: "2026-11-09T14:52:10Z", n: 1, tries: 2 } }));
+  assert.match(told.find("[data-test=board-card-stalled]")!.getAttribute("title")!, /Signalée à task-debussy-1 à 14:52, essai 1\/2$/);
+  const folded = await mount(CardTile, props(stalled, { folded: true, watch: { keeper: "task-debussy-1", told_at: "2026-11-09T14:52:10Z", n: 2, tries: 2 } }));
+  assert.match(folded.find("[data-test=board-card-stalled]")!.getAttribute("title")!, /Signalée à task-debussy-1 à 14:52, essai 2\/2$/);
+  const kept = await mount(CardTile, props(stalled, { watch: { keeper: "task-debussy-1", told_at: "", n: 0, tries: 2 } }));   // kept before the round was written
+  assert.match(kept.find("[data-test=board-card-stalled]")!.getAttribute("title")!, /Pas encore signalée$/);
+  const none = await mount(CardTile, props(stalled));
+  assert.match(none.find("[data-test=board-card-stalled]")!.getAttribute("title")!, /Pas encore signalée$/);
+});
+
 test("a card that awaits only a line waiting for the Director's answer says which, under its title, and offers to answer on its page", async () => {
   const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
   const { find } = await mount(CardTile, props(placed({ word: "asks" }, { waiting: [line] })));

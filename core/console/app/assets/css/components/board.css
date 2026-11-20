@@ -75,6 +75,10 @@
 .board-conversation { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .board-conversation__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-conversation small, .board-agents small { color: var(--sk-ink2); font-size: 12px; }
+.board-watch__keeper { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.board-watch__keeper small, .board-watch__unsaid { color: var(--sk-ink2); font-size: 12px; }
+.board-watch__cards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.board-watch__cards li { display: flex; flex-direction: column; gap: 1px; }
 .board-agents li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 
