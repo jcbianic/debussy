@@ -546,10 +546,13 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 /* The header of a card keeps its metadata on one line: its actions (the state, the pause, the age) stand close. */
 .page:has(.card-dash) .page-head__actions { gap: 8px; }
 
-/* CardDecidePanel: a card's verdict in a panel: its pieces, the answers given, the decisions; the whole screen on a small one. */
+/* CardDecidePanel: a card's verdict in a panel: one reading zone that alone scrolls (a piece, or the answers, by tab), the decisions fixed in the foot; the whole screen on a small one. */
 .card-decide { width: min(var(--sk-talk-width), 100vw); max-width: 100vw; }
-.card-decide__body { overflow-y: auto; }
-.card-decide__layout { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card-decide__body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.card-decide__layout { display: flex; flex-direction: column; flex: 1; gap: 12px; min-width: 0; min-height: 0; }
+.card-decide__read { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.card-decide__foot { display: block; max-height: 45vh; overflow-y: auto; }
+.card-decide__foot-in { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .card-decide__piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card-decide__name { margin: 0; font: 600 12px var(--sk-font-mono); color: var(--sk-ink2); }
 .card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }

@@ -12,6 +12,7 @@ from debussy.kernel.errors import DomainError
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "docs" / "examples"
 EXAMPLE = EXAMPLES / "self.toml"
+TAILLES = EXAMPLES / "tailles.toml"
 HANDLER = Caller("session", "id-0001")  # the first card's handler, the world's first session
 
 
@@ -64,7 +65,7 @@ def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
     from debussy.board import poste
 
     shipped = [*EXAMPLES.glob("*.toml"), Path(grammar.__file__).parents[1] / "instance" / "meta.toml"]
-    assert len(shipped) == 3
+    assert len(shipped) == 4
     for file in shipped:
         assert grammar.parse(file.read_text(encoding="utf-8")).former == (), file.name
     assert grammar.parse(poste.TEXT).former == ()
@@ -115,3 +116,96 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
     assert "les artefacts demandés" in e.value.why
     deposit("postmortem")
     assert world.cards.set_state(c, "validation", HANDLER).state == "validation"
+
+
+class Sized:
+    """A card of the three-sizes board `tailles.toml`, moved by the Director, whose files are deposited as it goes."""
+
+    def __init__(self, world, tmp_path, type):
+        self.world, self.tmp = world, tmp_path
+        world.define("tailles", TAILLES.read_text())
+        self.c = self.new("Une idée", type)
+
+    def new(self, title, type=""):
+        return str(self.world.cards.create(NewCard(title=title, board="tailles", type=type)).id)
+
+    def deposit(self, type, card=""):
+        f = self.tmp / f"{type}.md"
+        f.write_text(type)
+        self.world.cards.deposit(card or self.c, type, f, DIRECTOR)
+
+    def move(self, to, card=""):
+        return self.world.cards.set_state(card or self.c, to, DIRECTOR).state
+
+    def decide(self, decision, option):
+        self.world.cards.decide(self.c, Decide(decision=decision, option=option), DIRECTOR)
+
+    def awaited(self):
+        return [x.id for x in self.world.cards.get(self.c).awaited]
+
+    def refused(self, to):
+        with pytest.raises(DomainError):
+            self.move(to)
+
+
+def test_a_small_card_goes_to_delivered_with_no_framing_verdict_and_never_returns_to_build(world, tmp_path):
+    s = Sized(world, tmp_path, "s")
+    assert world.cards.get(s.c).card.type == "s" and s.awaited() == []
+    s.refused("go")  # no Go on a small card's path
+    s.deposit("plan")
+    assert s.move("build") == "build"  # nothing was decided on its framing
+    s.refused("validation")  # no demo yet
+    s.deposit("demo")
+    assert s.move("validation") == "validation" and s.awaited() == ["validation"]
+    s.refused("build")  # one passage only: a fix is a new card, or a larger size
+    s.decide("validation", "ok")
+    s.refused("landing")  # no pull request declared yet
+    world.cards.deposit(s.c, "pr", caller=DIRECTOR, url="https://github.com/acme/produit/pull/12", title="Une idée")
+    assert s.move("landing") == "landing" and s.move("delivered") == "delivered"
+
+
+def test_a_small_card_that_becomes_medium_in_validation_is_framed_and_given_its_go_before_building(world, tmp_path):
+    s = Sized(world, tmp_path, "s")
+    s.deposit("plan")
+    s.move("build")
+    s.deposit("demo")
+    s.move("validation")
+    assert world.cards.set_type(s.c, "m", DIRECTOR).type == "m"
+    s.refused("build")  # a medium card builds on a framing verdict, which this one never had
+    assert s.move("framing") == "framing"
+    s.deposit("framing")
+    assert s.move("go") == "go"
+    s.refused("build")  # the verdict is not taken yet
+    s.decide("framing", "go")
+    assert s.move("build") == "build"
+
+
+def test_a_medium_card_does_not_await_the_size_and_a_card_to_size_does(world, tmp_path):
+    medium = Sized(world, tmp_path, "m")
+    assert medium.awaited() == []
+    medium.deposit("triage")
+    assert medium.awaited() == []  # the triage of a medium card proposes, the Director has nothing to settle
+    medium.deposit("framing")
+    assert medium.awaited() == ["framing"]
+    tri = Sized(world, tmp_path, "tri")
+    tri.refused("go")  # no triage yet
+    tri.deposit("triage")
+    assert tri.awaited() == ["taille"]
+    tri.refused("go")  # the size is not settled
+    tri.decide("taille", "l")
+    assert tri.awaited() == [] and tri.move("go") == "go"
+
+
+def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_builds(world, tmp_path):
+    from debussy.card import Split, SubCard
+
+    s = Sized(world, tmp_path, "l")
+    s.refused("build")  # not on its path
+    first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="s"), SubCard(title="Deux", type="m")])))
+    s.refused("validation")  # both sub-cards work
+    s.move("closed", str(first))
+    s.refused("validation")  # one still works
+    s.move("closed", str(second))
+    assert s.move("validation") == "validation"
+    s.refused("build")
+    assert s.move("delivered") == "delivered"
