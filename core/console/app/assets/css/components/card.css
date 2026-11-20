@@ -298,6 +298,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-summary[data-word="awaits"] .rail-summary__title, .rail-summary[data-word="asks"] .rail-summary__title { color: var(--sk-warn); }
 .rail-summary[data-word="failed"] .rail-summary__title { color: var(--sk-bad); }
 .rail-summary[data-word="running"] .rail-summary__title { color: var(--sk-accent); }
+.rail-summary[data-word="handed"] .rail-summary__title .icon-s { color: var(--sk-accent); }   /* the icon alone: a title in accent already means running */
 .rail-summary__sub { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .rail-summary__go { align-self: flex-start; font-size: 13px; font-weight: 600; }
 .rail-summary__course { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
