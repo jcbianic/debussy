@@ -1328,7 +1328,7 @@ def files_that_say_handler() -> list[Path]:
         p
         for top in (CORE, ROOT / "docs", ROOT / "instance")
         for p in top.rglob("*")
-        if p.is_file() and p.suffix in SAID_SUFFIXES and not SKIPPED_DIRS & set(p.parts)
+        if p.is_file() and p.suffix in SAID_SUFFIXES and not SKIPPED_DIRS & set(p.parts) and not p.name.endswith(".gen.ts")
     ]
     return [
         p
