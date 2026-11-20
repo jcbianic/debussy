@@ -861,4 +861,5 @@ def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
         "ratio",
         "0.0",
     ]
-    assert block[1].endswith("card: absent  repo: absent")
+    assert block[1].split() == ["concentration", "card:", "source_grown", "0", "repo:", "source_p95", "3", "source_top5", "0.6"]
+    assert block[2].endswith("card: absent  repo: absent")

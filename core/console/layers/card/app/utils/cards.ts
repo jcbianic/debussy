@@ -655,10 +655,13 @@ export type CardMeasureRow = Schemas["MeasureRow"];
 
 const QUALITY_LABELS = { lines: "Lignes", concentration: "Concentration", hotspots: "Points chauds", coverage: "Couverture", tests: "Tests", complexity: "Complexité", debts: "Dettes" } as const;
 const QUALITY_FIGURES: Record<string, string> = { source: "source", test: "test", ratio: "ratio" };
+const QUALITY_SPREAD: Record<string, string> = { p95: "p95", top5: "top 5 %", grown: "grossit au-dessus du p95" };
 
 /** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
 function cardQualityFigure(f: Schemas["MeasureFigure"]): string {
   const [kind, change] = f.name.split("_");
+  const spread = QUALITY_SPREAD[change ?? ""];
+  if (spread) return `${QUALITY_FIGURES[kind!] ?? kind} ${spread} ${change === "top5" ? `${Math.round(f.value * 100)} %` : f.value}`;
   if (change === "added" || change === "removed") return `${QUALITY_FIGURES[kind!] ?? kind} ${change === "added" ? "+" : "−"}${f.value}`;
   return `${QUALITY_FIGURES[f.name] ?? f.name} ${String(f.value).replace(".", ",")}`;
 }
@@ -666,8 +669,9 @@ function cardQualityFigure(f: Schemas["MeasureFigure"]): string {
 /** The seven metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
  * measure does not give is « absente », never 0. */
 export function cardQualityRows(rows: readonly CardMeasureRow[]): { metric: string; label: string; card: string; repo: string }[] {
-  const reading = (figures: CardMeasureRow["card"]) => (figures ? figures.map(cardQualityFigure).join(" · ") : "absente");
-  return rows.map((r) => ({ metric: r.metric, label: QUALITY_LABELS[r.metric], card: reading(r.card), repo: reading(r.repo) }));
+  const reading = (figures: CardMeasureRow["card"], files: readonly string[] = []) =>
+    figures ? figures.map(cardQualityFigure).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : "absente";
+  return rows.map((r) => ({ metric: r.metric, label: QUALITY_LABELS[r.metric], card: reading(r.card, r.files), repo: reading(r.repo) }));
 }
 
 /** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */

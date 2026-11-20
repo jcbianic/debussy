@@ -542,6 +542,7 @@ class MeasureRow(View):
     metric: Metric
     card: list[MeasureFigure] | None = None
     repo: list[MeasureFigure] | None = None
+    files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
 
 
 class CardDetail(View):

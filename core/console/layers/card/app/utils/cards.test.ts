@@ -472,9 +472,16 @@ test("an artifact is a video by its name, never an image or a text", () => {
 
 test("the quality rows say each reading in words, an absent one « absente », never 0", () => {
   const r = cardQualityRows([
-    { metric: "lines", card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 80 }], repo: [{ name: "source", value: 49010 }, { name: "ratio", value: 1.15 }] },
-    { metric: "debts", card: null, repo: null },
+    { metric: "lines", card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 80 }], repo: [{ name: "source", value: 49010 }, { name: "ratio", value: 1.15 }], files: [] },
+    { metric: "concentration", card: [{ name: "source_grown", value: 1 }], repo: [{ name: "source_p95", value: 340 }, { name: "test_top5", value: 0.35 }], files: ["core/a.py"] },
+    { metric: "debts", card: null, repo: null, files: [] },
   ]);
   assert.deepEqual(r[0], { metric: "lines", label: "Lignes", card: "source +120 · source −0 · test +80", repo: "source 49010 · ratio 1,15" });
-  assert.deepEqual(r[1], { metric: "debts", label: "Dettes", card: "absente", repo: "absente" });
+  assert.deepEqual(r[1], {
+    metric: "concentration",
+    label: "Concentration",
+    card: "source grossit au-dessus du p95 1 (core/a.py)",
+    repo: "source p95 340 · test top 5 % 35 %",
+  });
+  assert.deepEqual(r[2], { metric: "debts", label: "Dettes", card: "absente", repo: "absente" });
 });

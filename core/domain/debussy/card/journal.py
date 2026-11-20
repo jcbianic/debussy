@@ -203,6 +203,8 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     data = {"commit": m.commit, "dirty": "1" if m.dirty else "", "base": m.base}
     for k in ms.KINDS:
         data |= {f"{k}_lines": str(m.lines[k]), f"{k}_added": str(m.added[k]), f"{k}_removed": str(m.removed[k])}
+    data["p95"] = json.dumps(m.p95, separators=(",", ":"))
+    data["top5"] = json.dumps(m.top5, separators=(",", ":"))
     data["files"] = json.dumps([[t.path, t.kind, t.lines, t.added, t.removed] for t in m.files], separators=(",", ":"))
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
@@ -218,19 +220,28 @@ def measurement(e: Entry) -> ms.Measure:
         {k: int(x[f"{k}_lines"]) for k in ms.KINDS},
         {k: int(x[f"{k}_added"]) for k in ms.KINDS},
         {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
+        json.loads(x["p95"]),
+        json.loads(x["top5"]),
     )
 
 
 def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
     """The seven metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
-    measure does not give one, or when there is no measure. Only the first metric is filled for now."""
+    measure does not give one, or when there is no measure. Only the first two metrics are filled for now."""
     rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
     if m:
+        big = set(ms.grown(m))
         ratio = {"ratio": round(m.lines["test"] / m.lines["source"], 2)} if m.lines["source"] else {}
         rows["lines"] = MeasureRow(
             metric="lines",
             card=_figures({f"{k}_{w}": getattr(m, w)[k] for k in ms.KINDS for w in ("added", "removed")}),
             repo=_figures({**{f"{k}": m.lines[k] for k in ms.KINDS}, **ratio}),
+        )
+        rows["concentration"] = MeasureRow(
+            metric="concentration",
+            card=_figures({f"{k}_grown": sum(1 for t in m.files if t.path in big and t.kind == k) for k in ms.KINDS if k in m.p95}) or None,
+            repo=_figures({f"{k}_{w}": v[k] for k in ms.KINDS for w, v in (("p95", m.p95), ("top5", m.top5)) if k in v}) or None,
+            files=list(big),
         )
     return list(rows.values())
 
