@@ -1,4 +1,4 @@
-"""An open delegation, bounded by the chain (ADR 0069, D2; ADR 0028, « Ce qui suit », 2), through `Assignments`: a session of an
+"""An open delegation, bounded by the chain (ADR 0070, D2; ADR 0028, « Ce qui suit », 2), through `Assignments`: a session of an
 assignment asks any agent declared, not already in its chain of owners, for a piece of work, an assignment born of that agent and
 owned by its own. The owners are made up (`ticket:7`): Agent names no brick above it."""
 
