@@ -9,7 +9,14 @@ export type CardDagNode = Schemas["NodeView"];
 /** What the drawing needs of a box to place it. */
 type Shape = Pick<CardDagNode, "id" | "needs" | "level" | "state">;
 /** A box as `CardDagMap` draws it, and nothing more: its place in the graph, its state, the line under its title and one mark per question (answered or not). */
-export type CardDagBoxView = Shape & { label: string; unblocks: readonly string[]; sub: string; bar: boolean[]; live: boolean };
+export type CardDagBoxView = Shape & { label: string; unblocks: readonly string[]; sub: string; bar: boolean[]; live: boolean; comments?: number; fresh?: CardDagFreshness };
+/** What a box has that the Director has not seen: it was not in the version seen (`new`), or it was dashed and now has its questions (`refined`). */
+export type CardDagFreshness = "new" | "refined";
+export const CARD_DAG_FRESH: Readonly<Record<CardDagFreshness, string>> = { new: "Nouvelle", refined: "Précisée" };
+/** « 1 commentaire », « 2 commentaires ». */
+export const cardDagComments = (n: number) => `${n} commentaire${n > 1 ? "s" : ""}`;
+/** What a box adds to its spoken name before the line under it: what is new about it, how many comments it has (with the stop and the space after). */
+export const cardDagAria = (b: Pick<CardDagBoxView, "comments" | "fresh">) => [b.fresh && CARD_DAG_FRESH[b.fresh], b.comments && cardDagComments(b.comments)].filter(Boolean).map((x) => `${x}. `).join("");
 /** A state in the word the Director reads on a box. */
 export const CARD_DAG_STATES: Readonly<Record<string, string>> = { done: "Traitée", ready: "Prête", blocked: "Bloquée", dashed: "À préciser", reopened: "Rouverte" };
 export type CardDagOrient = "h" | "v";
@@ -94,7 +101,7 @@ export const cardDagMissing = (n: Pick<CardDagNode, "needs">, nodes: readonly Ca
 /** What a box that cannot be answered yet says, in the box: what to send first (blocked), or when the agent will fill it (dashed). Empty for the others. */
 export function cardDagWaits(n: Pick<CardDagNode, "state" | "needs">, nodes: readonly CardDagNode[]): string {
   const missing = cardDagMissing(n, nodes).map((l) => `« ${l} »`);
-  if (n.state === "blocked") return `Bloquée. Envoyez d'abord ${joinFr(missing)}.`;
+  if (n.state === "blocked") return `Bloquée. Envoyez d'abord ${joinFr(missing)}. Vous pouvez déjà lire les questions et commenter.`;
   if (n.state === "dashed") return missing.length ? `À préciser. L'agent y mettra ses questions quand ${joinFr(missing)} ${missing.length > 1 ? "seront envoyées" : "sera envoyée"}.` : "À préciser. L'agent va y mettre ses questions.";
   return "";
 }
@@ -163,3 +170,37 @@ export const cardDagBar = (n: Pick<CardDagNode, "questions">, drafts: Readonly<R
 
 /** How many answers are begun in a box. */
 export const cardDagDrafted = (drafts: Readonly<Record<string, CardAnswerDraft>>): number => Object.values(drafts).filter(drafted).length;
+
+/** What a box's thread says, in time order: its send (the answers of the box, at the hour of the last), and the Director's comments on it. */
+export function cardDagThread(n: CardDagNode): { kind: "send" | "comment"; text: string; at: string; hour: string }[] {
+  const answered = n.questions.flatMap((q) => (q.answer ? [q.answer.at] : []));
+  const sent = n.progress || n.state === "done" ? [{ kind: "send" as const, text: `Boîte envoyée : ${answered.length} réponse${answered.length > 1 ? "s" : ""}`, at: [...answered].sort().at(-1) ?? "" }] : [];
+  const said = n.comments.map((c) => ({ kind: "comment" as const, text: c.text, at: c.at }));
+  return [...sent, ...said].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((m) => ({ ...m, hour: cardLineHour(m.at) }));
+}
+
+/** The box next to `from` along the links (`need`: the first it needs, `unblock`: the first it unblocks) or beside it on its level (`prev`, `next`); `from` itself when there is none that way, the first box when none is chosen. */
+export function cardDagStep(nodes: readonly CardDagNode[], from: string, way: "need" | "unblock" | "prev" | "next"): string {
+  const at = nodes.find((n) => n.id === from);
+  if (!at) return nodes[0]?.id ?? "";
+  if (way === "need") return at.needs.find((id) => nodes.some((n) => n.id === id)) ?? from;
+  if (way === "unblock") return at.unblocks.find((id) => nodes.some((n) => n.id === id)) ?? from;
+  const level = cardDagLevels(nodes).find((l) => l.some((n) => n.id === from)) ?? [];
+  return level[level.indexOf(at) + (way === "next" ? 1 : -1)]?.id ?? from;
+}
+
+/** What is known of a dag at a read, to compare the next one with: each box and whether it had its questions. */
+export const cardDagSnapshot = (nodes: readonly CardDagNode[]): Record<string, boolean> => Object.fromEntries(nodes.map((n) => [n.id, n.questions.length > 0]));
+
+/** The boxes that are new or refined since a snapshot; none without one (the first read is nothing to compare with). */
+export function cardDagFresh(before: Readonly<Record<string, boolean>> | undefined, nodes: readonly CardDagNode[]): Record<string, CardDagFreshness> {
+  if (!before) return {};
+  return Object.fromEntries(nodes.flatMap((n): [string, CardDagFreshness][] => (!(n.id in before) ? [[n.id, "new"]] : !before[n.id] && n.questions.length ? [[n.id, "refined"]] : [])));
+}
+
+/** « Niveau 2 sur 3 · après A · débloque C, D »: where a box stands, for the narrow screen. */
+export function cardDagLevelLine(box: Pick<CardDagBoxView, "level" | "needs" | "unblocks">, boxes: readonly Pick<CardDagBoxView, "id" | "label" | "level">[]): string {
+  const names = (ids: readonly string[]) => ids.map((id) => boxes.find((b) => b.id === id)?.label ?? id).join(", ");
+  const L = Math.max(0, ...boxes.map((b) => b.level)) + 1;
+  return [`Niveau ${box.level + 1} sur ${L}`, box.needs.length ? `après ${names(box.needs)}` : "première boîte", box.unblocks.length ? `débloque ${names(box.unblocks)}` : "dernière boîte"].join(" · ");
+}

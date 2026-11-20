@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A box open: the DAG shrunk to a trail that stays under the header. « ← DAG » and the miniature (which unfolds it again), what the box
 // comes after (« Après », two chips and « +n »), the box, what it unblocks (« Débloque », the same), and, when others wait, the ready
-// box before and the one after. It keeps nothing: the box open is the page's (`v-model:box` of CardDag).
+// box before and the one after. On a narrow screen the miniature gives way to the strip of marks (`CardDagFrise`) and the path to one line (the level, what it comes after, what it unblocks). It keeps nothing: the box open is the page's (`v-model:box` of CardDag).
 import type { CardDagBoxView } from "../../utils/dag";
 
 const SHOWN = 2;
@@ -13,6 +13,7 @@ const needs = computed(() => named(box.value?.needs ?? []));
 const unblocks = computed(() => named(box.value?.unblocks ?? []));
 const levels = computed(() => Math.max(0, ...props.boxes.map((b) => b.level)) + 1);
 const nameOf = (id: string) => props.labels?.[id] ?? props.boxes.find((b) => b.id === id)?.label ?? id;
+const line = computed(() => (box.value ? cardDagLevelLine(box.value, props.boxes) : ""));
 const answered = computed(() => box.value?.bar.filter(Boolean).length ?? 0);
 </script>
 
@@ -22,6 +23,8 @@ const answered = computed(() => box.value?.bar.filter(Boolean).length ?? 0);
     <button type="button" class="card-dag__mini" aria-label="Déployer le DAG" :title="`Niveau ${box.level + 1} sur ${levels} · déployer le DAG`" data-test="card-dag-mini" @click="emit('back')">
       <CardDagMap :boxes="boxes" mini :current="current" />
     </button>
+    <CardDagFrise :boxes="boxes" :current="current" />
+    <p class="card-dag__level-line" data-test="card-dag-level-line">{{ line }}</p>
     <div class="card-dag__path">
       <span class="card-dag__lbl">Après</span>
       <span class="card-dag__chips" data-test="card-dag-needs">
