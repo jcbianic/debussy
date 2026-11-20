@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, agent, artifact, board, card, host, journal, queue, runtime, session
+from debussy import account, agent, artifact, board, card, host, ids, journal, queue, runtime, session
 from debussy.kernel.sqlite import Ledger
 
 # The lanes were removed (the Director's decision, to start again from zero), and with them the four entries that made their tables.
@@ -116,6 +116,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V12,  # 67. messages.lead: how much of a body is the instructions its start put before the text
     card.SCHEMA_V17,  # 68. cards.parent: the card a card was born of by a split, fixed at birth (ADR 0069)
     agent.SCHEMA_V9,  # 69. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0071, H6)
+    ids.SCHEMA_V1,  # 70. ids: the ids the system emitted, each with its kind (ADR 0071, D5)
 )
 
 

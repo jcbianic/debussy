@@ -41,7 +41,7 @@ _Avoid_: Module (a module of the domain is not a brick, below), feature, plugin,
 A part of the domain that is not a brick: it has its words and rules, sometimes a table of the ledger, but the Director does not
 address it as a thing of its own, so it has no command, route or console layer of its own, and the bricks reach it through its
 interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060),
-**Journal** a third (the journals' lines, ADR 0062), **Cycle** a fourth (a board's rules, ADR 0065). A table belongs to one brick or one module, whose store alone writes it. French:
+**Journal** a third (the journals' lines, ADR 0062), **Cycle** a fourth (a board's rules, ADR 0065), **Ids** a fifth (the registry of emitted ids, ADR 0071). A table belongs to one brick or one module, whose store alone writes it. French:
 *module*.
 _Avoid_: Brick, library, helper
 
@@ -501,6 +501,14 @@ refused card's journal. Reading any card, and creating or arming one, stay free;
 no card (a master) are not held to one. Declared, never proven (ADR 0018, 0047): it guards against a mistake.
 French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
+
+**Ids**:
+The registry of the ids the system emitted (ADR 0071), kept by the module Ids: its table `ids` holds, for each id, its kind (a word the owner
+gives: `board`, `agent`) and when it was inscribed. An id is **emitted** (`emit`): drawn at random in the format (six characters of Crockford's
+base32, lower case, the first a letter), checked against the registry and against what the caller sees (the files of a folder, the words of
+a vocabulary), and inscribed, in one transaction. What a hand can imitate is the format, so only an id **known** to the registry (`known`)
+was emitted. A caller **adopts** (`adopt`) the ids it holds by other means: a fixture, the files a new machine finds in its repository, a migration.
+_Avoid_: Id generator, uuid
 
 **Journal**:
 The ordered, append-only list of what happened to a thing of Debussy (a card, a board, the instance, a runtime), each line typed and

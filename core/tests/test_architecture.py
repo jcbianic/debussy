@@ -29,9 +29,9 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 
 # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
-# ADR 0064; Cycle, ADR 0065)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle"}
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle"]
+# ADR 0064; Cycle, ADR 0065; Ids, ADR 0071)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -88,6 +88,7 @@ ADAPTERS = {
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
+    "ids": {"service", "store"},
     "git": {"github", "branch", "repository", "pin", "_process"},
     "cycle": set(),  # pure, all of it
 }
@@ -339,6 +340,7 @@ FOR_TESTS = {
 }
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
+FOR_TESTS["ids"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
@@ -443,9 +445,9 @@ INTERFACE = {
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
-        64,
+        65,
         39,
-    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+    ),  # + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0071); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         64,
         48,
@@ -459,6 +461,7 @@ INTERFACE = {
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
+    "ids": (4, 3),  # Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1; the interface of a registry of the emitted ids (card 58)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
     "git": (
         18,
@@ -1224,6 +1227,9 @@ COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|card|run|inst
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
+    "board/service.py": {
+        "debussy board create"
+    },  # why a file at the form of an id is left aside, read by the Director in `board list` (ADR 0071)
     "agent/service.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
     "agent/fiche.py": {"debussy agent show"},  # the fiche ends on the pointer to the rest of the agent
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies

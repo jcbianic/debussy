@@ -2,12 +2,11 @@
 the core's, the same for every post; its cards are the **requests** made of the post, and its `for` says whose: `"instance"` or
 `"master:<board>"` (card 58: the id of such a board says nothing, `for` does). `stub(name, for)` is the file such a board starts from;
 `addressee_of(text)` reads whose requests a file holds, even a file that no longer reads. `INSTANCE` and `master_of(board)` are the ids
-the core composed for these boards before `for`, kept for the transition that gives their files a `for` (`fresh` names a new one), and
-`MODELS` the models a file may take."""
+the core composed for these boards before `for`, kept for the transition that gives their files a `for`; a new board of post has an
+id emitted like any board's (ADR 0071); `MODELS` the models a file may take."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import tomllib
@@ -17,7 +16,7 @@ INSTANCE = "poste-instance"  # the board of the Instance Master's requests
 MODEL_LINE = re.compile(rf'^model\s*=\s*"{NAME}"[ \t]*(?:#[^\n]*)?$', re.MULTILINE)  # the line of `[board]` that takes the model
 ID_MAX = 40  # the longest id of a board, `model.ID_MAX` (this module is pure and leans on none)
 ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # what an id of a board is, `model.ID`
-PREFIX = "poste-"  # what no board of the instance's own may begin with: the core's
+COMPOSED = "poste-"  # what the core composed these ids from before `for`, to remove with them (card 58, tranche 5)
 
 TEXT = """[board]
 name = "Requêtes"
@@ -75,16 +74,7 @@ OWN = ("name", "description", "icon", "color")  # what a file that takes a model
 
 def master_of(board: str) -> str:
     """The id of the board of `board`'s Board Master's requests."""
-    return f"{PREFIX}master-{board}"
-
-
-def fresh(board: str | None, taken: set[str]) -> str:
-    """The id of a new board of post, for the Instance Master's (`board` None) or `board`'s Board Master's: the id the core composed
-    before `for`, or, when that is taken or too long, one made of a digest. It is an address, never read back."""
-    composed = INSTANCE if board is None else master_of(board)
-    if composed not in taken and len(composed) <= ID_MAX:
-        return composed
-    return f"{PREFIX}{hashlib.sha1((board or '').encode()).hexdigest()[:12]}"
+    return f"{COMPOSED}master-{board}"
 
 
 def stub(name: str, requests_for: str = "") -> str:

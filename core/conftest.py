@@ -23,6 +23,7 @@ from debussy.build import Debussy, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
+from debussy.ids import Ids
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
@@ -270,6 +271,7 @@ class World:
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
+        self.registry = Ids(ledger)  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids", "delete"):
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
@@ -287,6 +289,7 @@ class World:
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
             clock=clock,
+            ids=self.registry,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
         levels = ("neutral", "ok", "warn", "bad")
@@ -449,9 +452,25 @@ class World:
         """The board `id` defined by `text`, as its Board Master would: its file written in the instance's folder, then the pass."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
+        self.registry.adopt([id], "board")  # a fixture's id is readable (`ravel`), so the registry adopts it: nothing emitted it
         self.declare_agents(text)
         self.boards.sync()
         return self.boards.get(id).board
+
+    def written(self, id, text):
+        """The file of a board whose id was emitted (`boards.create`), as its Board Master writes it: at that id, then the pass. Its id is the
+        registry's already, so it is not adopted."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / f"{id}.toml").write_text(text)
+        self.declare_agents(text)
+        self.boards.sync()
+        return self.boards.get(id).board
+
+    def post_of(self, board=None):
+        """The id of the board of post that holds the requests of `board`'s Board Master (None: the Instance Master's): emitted, so found by its `for`."""
+        to = ("master", board) if board else ("instance", "")
+        [found] = [b.id for b in self.boards.list().boards if self.boards.addressee(b.id) == to]
+        return found
 
     def declare_agents(self, text):
         """An empty file for each agent the posts of `text` name that the instance does not declare yet (a post takes declared agents)."""

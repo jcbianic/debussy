@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AssignmentView, SessionView
+from debussy.agent import AssignmentView, SessionView, Told
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
@@ -22,15 +22,20 @@ type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
 
 class NewBoard(BaseModel):
-    """What the Director asks for a new board: its id (its file's name, fixed), its name, what it is for, in free text, the repository
-    its cards move forward and the path of its clone on this machine. A session writes its file in the instance's repository from
-    that."""
+    """What the Director asks for a new board: its name, what it is for, in free text, the repository its cards move forward and the
+    path of its clone on this machine. Its id is not asked: the system emits it (ADR 0071). A session writes its file in the instance's
+    repository from that."""
 
-    id: str = Field(min_length=1)
-    name: str = ""  # default: the id
+    name: str = Field(min_length=1)  # what the console shows; two boards may bear the same
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
     repository: str = ""  # owner/name; default: the instance's Product
     clone: str = ""  # an absolute path; default: in the instance's runtime (<runtime>/clones/<id>)
+
+
+class BoardCreated(Told):
+    """A board asked for: its Board Master told (`Told`), and `board`, the id the system emitted for it: what every command asks for."""
+
+    board: str
 
 
 class GroupIssues(BaseModel):

@@ -87,6 +87,7 @@ from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
+    BoardCreated,
     BoardDetail,
     BoardLineView,
     BoardListing,
@@ -121,6 +122,7 @@ from debussy.board.views import (
     WorkflowText,
 )
 from debussy.cycle import Cycles, Draw, weighted
+from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
@@ -178,6 +180,8 @@ class Boards:
         held: Callable[[str], int] = lambda id: 0,
         purge: Callable[[str], int] = lambda id: 0,
         clock: Callable[[], str] = now,
+        ids: Ids | None = None,
+        adopt: bool = False,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
@@ -185,37 +189,36 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none)."""
+        (default: it has none); `ids`: the registry that emits a board's id (ADR 0071; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
+        files of the folder at the form of an emitted id are adopted by the registry now (ADR 0071, D7; default: no)."""
         self._held, self._purge = held, purge
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
         self._lock = ledger.lock
+        self._ids = ids or Ids(ledger)
+        if adopt and files is not None:
+            self._ids.adopt([id for id in files.ids() if is_issued(id)], "board")
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
-    def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> Told:
-        """A board initiated (ADR 0065, D9): its Board Master, the agent the board owns, is born in the instance's repository, its first
-        conversation told the board to write and the Director's brief. The board exists once its file is there and valid (the pass
-        registers it); until then the list shows it as pending."""
-        id, files = d.checked_id(req.id), self._folder()
-        if id.startswith(poste.PREFIX):
-            raise refused("RESERVED", f"le préfixe {poste.PREFIX} est réservé au core : ses boards sont ceux des postes, pas le vôtre")
+    def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
+        """A board initiated (ADR 0065, D9): its id is emitted now (ADR 0071) and its Board Master, the agent the board owns, is born in
+        the instance's repository, its first conversation told the board to write and the Director's brief. The board exists once its
+        file is there and valid (the pass registers it); until then the list shows it as pending."""
+        files, name = self._folder(), req.name.strip()
+        if not name:
+            raise invalid("NAME", "un board se crée par son nom : `debussy board create --name`")
         repository, clone = d.checked_repository(req.repository), _checked_path(req.clone)
-        name, on_file = req.name.strip() or id, files.read(id) is not None
-        with self._lock:
-            if self._store.board(id) is not None or on_file:
-                raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
-            if founding := self._founding(id):
-                raise refused("CREATING", f"le board {id} est déjà en création : agent {founding[0].name}")
+        id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._master_birth(id, None, brief, clipped_title(f"Master du board {name}"))
         born = self._agents.conversations(f"board:{id}", "master", "master", id).name  # none live: `_founding` says so
         told = self._agents.tell(AssignmentTell(name=born, birth=birth), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
-        return told
+        return BoardCreated(**told.model_dump(), board=id)
 
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
@@ -746,7 +749,7 @@ class Boards:
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)
-                if text is None or (b is not None and text == b.definition):
+                if text is None or (b is not None and text == b.definition) or (b is None and self._not_emitted(id)):
                     continue
                 try:
                     x = _checked(text, declared)
@@ -767,7 +770,8 @@ class Boards:
         """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's
         of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
         A file at the id the core composed before `for`, that takes the model and says none, is given the line `for` and left as it is
-        (the transition, to remove once every instance has gone through it). A file that is there is never written over."""
+        (the transition, to remove once every instance has gone through it). A file that is there is never written over; one that went
+        while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0071)."""
         assert self._files is not None
         with self._lock:
             boards = self._store.listed()
@@ -781,14 +785,17 @@ class Boards:
                 wanted[("master", b.id)] = f"Requêtes du Board Master de {x.name}"
         texts = {id: self._readable(id) for id in self._files.ids()}
         held = {to: id for id, text in texts.items() if text is not None and (to := poste.addressee_of(text)) is not None}
+        registered = {to: b.id for b in boards if (to := poste.addressee_of(b.definition)) is not None}
         old = {("instance", ""): poste.INSTANCE, **{("master", b.id): poste.master_of(b.id) for b in boards}}
         written = False
         for to in wanted.keys() - held.keys():
             text = texts.get(old[to]) if to in old else None
             if text is not None and poste.takes_model(text) and (given := poste.with_for(text, _for(to))) is not None:
                 self._files.write(old[to], given)
+            elif to in registered:  # its file went, its board stays (its cards with it): made again at its own id
+                self._files.write(registered[to], poste.stub(wanted[to], _for(to)))
             else:
-                id = poste.fresh(to[1] or None, set(texts))
+                id = self._ids.emit("board", avoid=set(texts))  # a board of post is a board: its id is emitted too
                 self._files.write(id, poste.stub(wanted[to], _for(to)))
                 texts[id] = ""
             written = True
@@ -1085,6 +1092,12 @@ class Boards:
         """The id of the board of post that holds the requests of `board`'s Board Master, by its `for`; empty when there is none yet."""
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("master", board)), "")
 
+    def _not_emitted(self, id: str) -> bool:
+        """Whether a file's id has the form of an emitted id that Debussy never emitted (ADR 0071, D1): what a hand can imitate. A file at a
+        word (`livraison`) is adopted as before: the transition, removed once the ids are migrated."""
+        with self._lock:
+            return is_issued(id) and not self._ids.known(id, "board")
+
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
         assert self._files is not None
@@ -1140,6 +1153,9 @@ class Boards:
             if not d.ID.fullmatch(id):
                 found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
                 continue
+            if self._not_emitted(id):
+                found.append(Unloaded(id=id, path=path, problem=NOT_EMITTED))
+                continue
             try:
                 x = _checked(self._files.read(id) or "", self._agents.declared())
                 with self._lock:
@@ -1149,6 +1165,11 @@ class Boards:
                 continue
             found.append(Unloaded(id=id, path=path, problem="valide : la prochaine passe du moteur l'enregistre"))
         return found
+
+
+NOT_EMITTED = (
+    "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at the form of an id is left aside
+)
 
 
 def _is_self(text: str) -> bool:

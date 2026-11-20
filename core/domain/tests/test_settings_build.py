@@ -198,8 +198,9 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
 def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):
     d = _instance(tmp_path, "")
     d.boards.sync()  # the post's boards, written by the pass
-    one = d.cards.create(NewCard(title="Une requête", board="poste-instance")).id
-    two = d.cards.create(NewCard(title="Une autre", board="poste-master-a")).id
+    post = {d.boards.addressee(b.id): b.id for b in d.boards.list().boards}  # the boards of post, emitted: found by their `for`
+    one = d.cards.create(NewCard(title="Une requête", board=post[("instance", "")])).id
+    two = d.cards.create(NewCard(title="Une autre", board=post[("master", "a")])).id
     d.cards.sweep()
     d.cards.sweep()
     told = [(s.name, m.body) for s in d.sessions.list().sessions for m in d.sessions.get(s.name).messages if "t'attend" in m.body]
