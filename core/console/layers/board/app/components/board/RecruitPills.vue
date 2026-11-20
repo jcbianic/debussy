@@ -12,7 +12,7 @@ defineEmits<{ open: [agent: string] }>();
   <span v-if="shown.length || more.length" class="recruit-pills" role="group" aria-label="Recrues du board" data-test="board-recruit-pills">
     <BoardRecruitPill v-for="r in shown" :key="r.agent" :recruit="r" @open="$emit('open', $event)" />
     <UPopover v-if="more.length" :content="{ side: 'bottom', align: 'end' }">
-      <button type="button" class="recruit-avatar recruit-avatar--more num" :aria-label="`${more.length} autre${more.length > 1 ? 's' : ''} recrue${more.length > 1 ? 's' : ''}`" data-test="board-recruit-more">+{{ more.length }}</button>
+      <button type="button" class="recruit-avatar recruit-avatar--more num" :aria-label="`${more.length} autre${more.length > 1 ? 's' : ''} recrue${more.length > 1 ? 's' : ''}`" data-test="board-recruit-more" :data-awaits="more.some((r) => r.awaits) || undefined">+{{ more.length }}</button>
       <template #content>
         <ul class="recruit-more" data-test="board-recruit-more-list">
           <li v-for="r in more" :key="r.agent"><BoardRecruitPill :recruit="r" named @open="$emit('open', $event)" /></li>

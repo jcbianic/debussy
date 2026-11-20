@@ -91,9 +91,10 @@ export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">):
 /** Who the board's master is: the first holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.master?.agents[0]?.agent;
 
-/** What a recruit's line says to a screen reader: its name, « au travail » when a session of its missions or reliefs runs here, and its cards in progress. */
-export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "missions">): string =>
-  [r.agent_name, r.working ? "au travail" : "", r.missions ? `${r.missions} carte${r.missions > 1 ? "s" : ""} en cours` : ""].filter(Boolean).join(", ");
+/** What a recruit's line says to a screen reader: its name, « au travail » when a session of its missions or reliefs runs here, « vous attend » when a
+ *  conversation of the board has its last word (the brick's `awaits`: a mark of its own, not the dot at work), and its cards in progress. */
+export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "awaits" | "missions">): string =>
+  [r.agent_name, r.working ? "au travail" : "", r.awaits ? "vous attend" : "", r.missions ? `${r.missions} carte${r.missions > 1 ? "s" : ""} en cours` : ""].filter(Boolean).join(", ");
 
 /** What the button of the number says to a screen reader: what it shows, the cards in progress of that agent. */
 export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "missions">): string =>
@@ -103,8 +104,8 @@ export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "mis
 export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">): string =>
   [`${r.missions} carte${r.missions > 1 ? "s" : ""} en cours`, r.reliefs ? `${r.reliefs} relève${r.reliefs > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
 
-/** What a recruit's button says: every recruit is conversed with. */
-export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">): string => `Converser avec ${r.agent_name}`;
+/** What a recruit's button says: every recruit is conversed with; « vous attend » when it has the last word of a conversation of the board. */
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits">): string => `Converser avec ${r.agent_name}${r.awaits ? " : vous attend" : ""}`;
 
 /** The panel of a recruit's conversation: who, and where. */
 export const boardTalkTitle = (agent: string, board: string): string => `${agent} · ${board}`;

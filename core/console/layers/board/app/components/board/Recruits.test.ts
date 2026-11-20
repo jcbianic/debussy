@@ -5,8 +5,8 @@ import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ conversation: boolean; working: boolean; posts: string[]; department: string; missions: number; reliefs: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", working: false, has_face: false, missions: 0, reliefs: 0, ...o });
+const recruit = (agent: string, o: Partial<{ conversation: boolean; working: boolean; awaits: boolean; posts: string[]; department: string; missions: number; reliefs: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
   const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], working: true })];
@@ -198,4 +198,18 @@ test("a line is three neighbouring buttons, none inside another: the conversatio
   assert.equal(talk.querySelector(".board-recruit__name")!.textContent, "FARRENC");   // the name too: one gesture for both
   (findAll("[data-test=board-recruit-talk] .board-recruit__name")[0] as HTMLElement).click();
   assert.deepEqual(emitted.open, [["farrenc"]]);
+});
+
+test("a recruit a conversation of the board waits on is marked « vous attend », apart from the dot at work, in the rail and in the header", async () => {
+  const rail = await mount(Recruits, { recruits: [recruit("ravel", { working: true }), recruit("satie", { awaits: true }), recruit("lucie", { awaits: true, working: true, missions: 1 })] });
+  const rows = rail.findAll("[data-test=board-recruit]");
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-awaits]") !== null), [false, true, true]);
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-working]") !== null), [true, false, true]);   // two marks, two attributes: never one dot for both
+  assert.deepEqual(rows.map((r) => r.getAttribute("aria-label")), ["RAVEL, au travail", "SATIE, vous attend", "LUCIE, au travail, vous attend, 1 carte en cours"]);
+  const header = await mount(RecruitPills, { shown: [recruit("satie", { awaits: true }), recruit("lucie")], more: [recruit("faure", { awaits: true })] });
+  const faces = header.findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+  assert.equal(faces[0]!.getAttribute("data-awaits"), "true");
+  assert.equal(faces[1]!.getAttribute("data-awaits"), null);
+  assert.equal(faces[0]!.getAttribute("aria-label"), "Converser avec SATIE : vous attend");
+  assert.equal(header.find("[data-test=board-recruit-more]")!.getAttribute("data-awaits"), "true");   // a recruit in the fold still shows it on « +N »
 });

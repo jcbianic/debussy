@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The team of a board in its rail: its recruits, all of them in the brick's order, the head (the master's holder, crowned) first,
-// each a face (its image, or its initial) with the posts it holds (or its department), a dot while it is at work (a session of its cards or reliefs runs here) and the number of its cards in progress, the reliefs in the number's tip (the number is a button: it filters the board's cards to that agent's, pressed while it does); a click on the face or the name
+// each a face (its image, or its initial) with the posts it holds (or its department), a dot while it is at work, a mark `--sk-human` while a conversation of the board waits for the Director (`awaits`), (a session of its cards or reliefs runs here) and the number of its cards in progress, the reliefs in the number's tip (the number is a button: it filters the board's cards to that agent's, pressed while it does); a click on the face or the name
 // reaches it: the panel of its conversation on this board (the head's is the master's). Its number is in the gutter. The « + » opens the agents to recruit: one
 // click recruits. Each line has a « ⋯ » menu: its page, and « Renvoyer du board », confirmed in the menu, greyed with its reason for a holder.
 // After an edit, one line says where it was written (`written`, the brick's path), and `warned` says a first recruitment bounded the team. Presenter: it emits what is asked.
@@ -44,7 +44,7 @@ const dismiss = (agent: string) => {
     <ul v-else class="board-recruits" data-test="board-recruits">
       <li v-for="r in recruits" :key="r.agent" class="board-recruit" :aria-label="boardRecruitState(r)" role="group" :data-new="r.agent === added || undefined" data-test="board-recruit">
         <button type="button" class="board-recruit__open" :aria-label="boardRecruitText(r)" :title="boardRecruitText(r)" data-test="board-recruit-talk" @click="$emit('open', r.agent)">
-          <span class="board-recruit__face" :data-working="r.working || undefined">
+          <span class="board-recruit__face" :data-working="r.working || undefined" :data-awaits="r.awaits || undefined">
             <BasePersonaFace :persona="{ id: r.agent, name: r.agent_name, has_face: r.has_face }" />
             <UIcon v-if="r.agent === head" name="i-lucide-crown" class="icon-s board-recruit__crown" data-head />
           </span>
