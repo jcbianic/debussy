@@ -442,7 +442,7 @@ INTERFACE = {
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
     # ADR <<<<<<< /var/folders/yl/ghl03hkn0wb729lkc0v1jwm40000gn/T/tmp.3LIa8KvuAY/o.w 0073, H6: - is_conversation_of: a thread is found by what it was born with, not by its name
-    # ADR 0073 ||||||| /var/folders/yl/ghl03hkn0wb729lkc0v1jwm40000gn/T/tmp.3LIa8KvuAY/b.w 0071 ======= 0073 >>>>>>> /var/folders/yl/ghl03hkn0wb729lkc0v1jwm40000gn/T/tmp.3LIa8KvuAY/t.w (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
+    # ADR 0073 ||||||| /var/folders/yl/ghl03hkn0wb729lkc0v1jwm40000gn/T/tmp.3LIa8KvuAY/b.w 0073 ======= 0073 >>>>>>> /var/folders/yl/ghl03hkn0wb729lkc0v1jwm40000gn/T/tmp.3LIa8KvuAY/t.w (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
     # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
     # ADR 0073 (card 58, PR 4b): + create, NewAgent, AgentCreated: an agent is born by its name and the system emits its id, as a board is
     # (`debussy agent create --name`; `pull` emits one too, through `templates`, which is no new name)
