@@ -9,6 +9,7 @@ import type { Account, AccountQuota } from "../../utils/account";
 const props = defineProps<{ quota: AccountQuota | null; account: Account | null; leaving: boolean; failure: string }>();
 const emit = defineEmits<{ open: []; logout: [] }>();
 const open = ref(false);
+const { zone } = useFormat();
 watch(open, (o) => { if (o) emit("open"); });
 const who = computed(() => props.account?.email || props.quota?.expected.seen || "");
 </script>
@@ -43,7 +44,7 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
               <line v-if="w.target != null" class="quota-pop__target" :x1="w.target * 100" :x2="w.target * 100" y1="0" y2="6" />
             </svg>
             <span class="quota-pop__pct num">{{ quotaPct(w) }}</span>
-            <span class="quota-pop__detail">{{ quotaResets(w) }}<template v-if="quotaPace(w)"> · {{ quotaPace(w) }}</template></span>
+            <span class="quota-pop__detail">{{ quotaResets(w, Date.now(), zone) }}<template v-if="quotaPace(w)"> · {{ quotaPace(w) }}</template></span>
           </li>
         </ul>
         <p class="quota-pop__seen">{{ quotaSeen(quota) }}</p>

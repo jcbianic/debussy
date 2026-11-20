@@ -3,6 +3,7 @@
 // no longer reads), the last definition adopted; the instance's own board (`is_self`) wears the « self » capsule beside its name. The whole row leads to the board's configuration: a click emits `select` (the
 // page navigates), and the id stays a link; each row's trash emits `remove` (the page opens the confirmation).
 import type { BoardView } from "../../utils/boards";
+const { shortTime } = useFormat();
 
 defineProps<{ boards: BoardView[] }>();
 const emit = defineEmits<{ select: [id: string]; remove: [id: string] }>();

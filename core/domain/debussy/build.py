@@ -27,13 +27,15 @@ from debussy import account, agent, board, card, host, instance, queue, runtime,
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, engine
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.queue import Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
+from debussy.queue import JobView, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
+from debussy.session import Tell
 
 
 @dataclass(frozen=True)
@@ -99,8 +101,23 @@ class Debussy:
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
+            "jobs": self.queue.report(self._told),
             "quota": self.account.sample(),
         }
+
+    def _told(self, job: JobView) -> bool:
+        """The end of a detached job, told to its owner when that is a session (its key is its id): it wakes, as at the end of a delegation's
+        run. Any other owner (the Director, an engine entry) has no one to wake: it is marked told. False: refused (the pause), said again."""
+        if ":" in job.owner or job.owner in ("director", "external"):
+            return True
+        lasted = f", en {round(seconds(job.started_at, job.ended_at) / 60)} min" if job.started_at and job.ended_at else ""
+        how = "perdu" if job.lost else "expiré" if job.state == "expired" else f"code {job.returncode}"
+        text = f"Ton job {job.id} (`{job.command}`) a fini : {how}{lasted}. Sa sortie : `debussy run output --id {job.id}`."
+        try:
+            self.sessions.tell(Tell(name=job.owner, text=text), engine("sweep"))
+        except DomainError:
+            return False
+        return True
 
 
 def queue_pressure(machine: Host) -> Callable[[], Pressure]:
