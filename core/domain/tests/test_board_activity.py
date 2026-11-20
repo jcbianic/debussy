@@ -3,9 +3,11 @@ late, from what the owner tells of itself (`Works`: its orchestrator, its sessio
 Director and the board's end states and `[activity]` (`first`, `late`). Through `Boards.rules`, on an in-memory ledger; the card's own
 inputs are made by hand."""
 
+from dataclasses import replace
+
 import pytest
 
-from debussy.cycle import Cycles, DecisionView, Doing, Facts, Line, Works
+from debussy.cycle import Cycles, DecisionView, Doing, Facts, Line, Wait, Works
 from debussy.cycle import model as c
 
 DOING = """
@@ -341,5 +343,142 @@ def test_a_card_that_lacks_a_decision_does_not_wait_for_its_orchestrator(world):
 
 
 def test_an_idle_card_that_lacks_nothing_waits_for_no_one(rules):
-    d = doing(rules, CALM)
+    taken = Facts(state="review", type="idea", deposits={"framing": 5}, decisions={"framing": ("go", 6)})
+    d = doing(rules, taken)
     assert (d.word, d.waits_for, d.waits_on) == ("idle", "", "")
+
+
+# ---- what moves for a card outside its orchestrator's run, and what the board's watch makes of it (card 50)
+
+WATCH = '\n[watch]\nmaster = "gardien"\nstalled = "5m"\n'
+HOUR = "2026-11-09T11:20:00Z"  # an hour after the end of the last run
+SENT = "2026-11-09T10:30:00Z"
+DONE = Works(orchestrated=True, orchestrator_status="done", started_at=RAN[0], ended_at=RAN[1])
+WORKING = Wait("delegation", "rapport de reviewer (session relecture)", "2026-11-09T10:25:00Z", going=True)
+JOB_IN_LINE = Wait("job", "415 « debussy test », en file n° 2", SENT)
+JOB_RUNNING = Wait("job", "415 « debussy test », en cours", "2026-11-09T11:13:00Z", going=True)  # 7 minutes before HOUR
+MESSAGE = Wait("queue", "message à card-7, attend une place", SENT)
+TO_DELEGATION = Wait("queue", "message à relecture, attend une place", SENT)
+TAKEN = Facts(state="review", type="idea", deposits={"framing": 5}, decisions={"framing": ("go", 6)})  # nothing is due
+OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={"validation": ("ok", 5)})
+
+
+@pytest.mark.parametrize(
+    ("works", "facts", "expected"),
+    [
+        # a delegation at work, its orchestrator done: it goes on, and says who is awaited since when
+        (replace(DONE, waits=(WORKING,)), CALM, ("running", "delegation", WORKING.what, WORKING.since, False)),
+        # a message for its orchestrator waits a place: in line since it came
+        (replace(DONE, waits=(MESSAGE,)), CALM, ("queued", "queue", MESSAGE.what, SENT, False)),
+        # a message for a delegation
+        (replace(DONE, waits=(TO_DELEGATION,)), CALM, ("queued", "queue", TO_DELEGATION.what, SENT, False)),
+        # a job in line for a place: queued since it was asked
+        (replace(DONE, waits=(JOB_IN_LINE,)), CALM, ("queued", "job", JOB_IN_LINE.what, SENT, False)),
+        # a job that runs for longer than the watch's threshold: running since it started, never stalled
+        (replace(DONE, waits=(JOB_RUNNING,)), CALM, ("running", "job", JOB_RUNNING.what, JOB_RUNNING.since, False)),
+        # a failed card is failed first, a job at work or not (Q2)
+        (replace(DONE, orchestrator_status="failed", waits=(JOB_RUNNING,)), CALM, ("failed", "", "", RAN[1], True)),
+        # a failed card is failed first (Q2): hole 1 of card 46, left to it
+        (replace(DONE, orchestrator_status="failed", waits=(WORKING,)), CALM, ("failed", "", "", RAN[1], True)),
+        # an orchestrator in a run is the card's work: a wait is not shown, the date is that of the entry as before
+        (replace(DONE, orchestrator_status="running", ended_at="", waits=(WORKING,)), CALM, ("running", "", "", ENTERED, False)),
+        # the Director's turn comes before the work
+        (replace(DONE, waits=(WORKING,)), ASKING, ("asks", "director", "réponse à la question 3", AT[3], False)),
+        # nothing moves: idle, stalled
+        (DONE, TAKEN, ("idle", "", "", RAN[1], True)),
+        # a deposit is due: idle, stalled, whatever else
+        (DONE, OWING, ("idle", "orchestrator", "déposer « La PR »", RAN[1], True)),
+    ],
+)
+def test_a_wait_outside_the_run_makes_the_card_running_or_queued_and_never_stalled(world, works, facts, expected):
+    cards = _rules(world, (SHIPPING if facts is OWING else DOING) + WATCH).cards
+    d = cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=HOUR)
+    assert (d.word, d.waits_for, d.waits_on, d.since, d.stalled) == expected
+
+
+# ---- a decision asked and not taken: awaited (the Director's) or due (its orchestrator's)
+
+CHAIN = """
+[board]
+name = "Chain"
+
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+form = "questionnaire"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+when = { decision = "framing" }
+"""
+STALE = "redéposer « Le cadrage » (antérieur aux réponses)"
+
+
+def _chain(world):
+    cards = _rules(world, CHAIN).cards
+    return cards, lambda f, works=RESTING, **kw: cards.doing(
+        f, cards.awaited(f), cards.waiting(f), works, at=AT, entered=ENTERED, now=NOW, **kw
+    )
+
+
+def test_a_framing_older_than_the_answers_is_due_and_its_orchestrator_is_to_deposit_it_again(world):
+    cards, doing_ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 3, "questions": 4}, interactive_at=5)
+    d = doing_(f)
+    assert (d.word, d.waits_for, d.waits_on) == ("idle", "orchestrator", STALE)
+    assert cards.awaited(f) == []
+    assert [x.id for x in cards.due(f)] == ["framing"]
+
+
+def test_the_framing_deposited_again_after_the_answers_is_awaited_by_the_director(world):
+    cards, doing_ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 8, "questions": 4}, interactive_at=5)
+    d = doing_(f)
+    assert (d.word, d.waits_for, d.waits_on) == ("awaits", "director", "Verdict de cadrage")
+    assert [x.id for x in cards.awaited(f)] == ["framing"] and cards.due(f) == []
+
+
+def test_a_framing_never_deposited_is_due_as_absent(world):
+    _, doing_ = _chain(world)
+    d = doing_(Facts(state="framing", type="idea"))
+    assert (d.word, d.waits_for, d.waits_on) == ("idle", "orchestrator", "déposer « Le cadrage »")
+
+
+def test_an_open_questionnaire_asks_and_nothing_is_due(world):
+    cards, doing_ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 3, "questions": 4}, interactive_at=4, unresolved=("questions",))
+    d = doing_(f, opened=[4])
+    assert (d.word, d.waits_for) == ("asks", "director")
+    assert cards.due(f) == [] and cards.awaited(f) == []
+
+
+def test_a_card_whose_orchestrator_runs_is_running_whatever_is_due(world):
+    _, doing_ = _chain(world)
+    d = doing_(
+        Facts(state="framing", type="idea", deposits={"framing": 3}, interactive_at=5),
+        Works(orchestrated=True, orchestrator_status="running", active=1),
+    )
+    assert (d.word, d.waits_for) == ("running", "")
+
+
+def test_a_decision_taken_after_its_pieces_is_neither_awaited_nor_due(world):
+    cards, _ = _chain(world)
+    f = Facts(state="framing", type="idea", deposits={"framing": 3}, decisions={"framing": ("go", 4)}, interactive_at=5)
+    assert cards.awaited(f) == [] and cards.due(f) == []

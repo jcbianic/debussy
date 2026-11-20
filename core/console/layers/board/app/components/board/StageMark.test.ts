@@ -64,9 +64,9 @@ test("in the board's columns, every state carries a mark, the folded and the fin
   const ids = ["framing", "go", "build", "validation", "landing", "delivered", "closed"];
   const state = (id: string, fold = false) => ({ state: id, label: id.toUpperCase(), start: id === "framing", fold, cards: [] });
   const columns = [
-    { id: "a", label: "A", count: 0, states: [state("framing"), state("go")] },
-    { id: "b", label: "B", count: 0, states: [state("build"), state("validation")] },
-    { id: "c", label: "C", count: 0, states: [state("landing"), state("delivered"), state("closed", true)] },
+    { id: "a", label: "A", count: 0, groups: [], states: [state("framing"), state("go")] },
+    { id: "b", label: "B", count: 0, groups: [], states: [state("build"), state("validation")] },
+    { id: "c", label: "C", count: 0, groups: [], states: [state("landing"), state("delivered"), state("closed", true)] },
   ];
   const masters = [] as BoardMasterState[];
   const slots = { limit: ({ state: id }: { state: string }) => h(StageMark, { state: { id, label: id }, master: boardMasterFor(masters, id) }) };

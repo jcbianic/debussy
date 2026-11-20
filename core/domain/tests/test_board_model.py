@@ -897,6 +897,16 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
 
 
+def test_a_dag_type_is_always_interactive_so_its_unanswered_boxes_always_hold_the_verdict():
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "plan"\nform = "dag"\n'
+    t = grammar.parse(minimal(typed)).cards.types[0]
+    assert [(a.form, a.interactive) for a in t.artifacts] == [("dag", "always")]  # the default of a dag, as of a questionnaire
+    assert [a.interactive for a in grammar.parse(minimal(typed + 'interactive = "always"\n')).cards.types[0].artifacts] == ["always"]
+    for other in ("optional", "never"):
+        why = refused(minimal(typed + f'interactive = "{other}"\n'))
+        assert ".interactive" in why and "DAG" in why and "always" in why
+
+
 def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
     typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types.artifacts]]\nid = "diff"\n'
     t = grammar.parse(minimal(typed)).cards.types[0]
@@ -956,7 +966,7 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_r
             orchestrated=True,
             orchestrator=orchestrator,
             active=active,
-            sub_waiting=sub_waiting,
+            waiting=sub_waiting,
         )
 
     assert word() == "queued"
@@ -1386,6 +1396,21 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes.device" in bad('{ device = ["a", "a"] }')  # unique values
     assert "axes.device" in bad('{ device = ["A b"] }')  # values are words
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
+
+
+def test_the_grammar_of_a_dag_cites_its_bounds_the_self_standing_rule_and_names_no_command():
+    from debussy.artifact import NODE_QUESTIONS_MAX, NODES_MAX
+
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "plan"\nlabel = "Le DAG"\nform = "dag"\ninteractive = "always"\n'
+    text = prompts.card_type(grammar.parse(minimal(typed)).cards.types[0])
+    assert "`plan` Le DAG (un DAG)" in text and "[[nodes]]" in text and "[[nodes.questions]]" in text
+    assert f"{NODES_MAX} au plus" in text and f"de 1 à {NODE_QUESTIONS_MAX}" in text  # the constants, not figures copied by hand
+    assert (
+        "sans dire ce qu'il désigne" in prompts.DAG and "reopen = true" in prompts.DAG and "dropped" in prompts.DAG
+    )  # self-standing; the rewrite rules
+    assert "debussy " not in prompts.DAG
+    plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
+    assert "[[nodes]]" not in prompts.card_type(plain.cards.types[0])
 
 
 def test_the_questionnaire_grammar_describes_the_background_and_cites_its_bound():
