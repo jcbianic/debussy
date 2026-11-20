@@ -116,6 +116,7 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     BoardStats,
+    BoardWatch,
     CardActivity,
     CardAgent,
     CardChange,
@@ -143,6 +144,7 @@ from debussy.card.views import (
     DepositedFile,
     IssueView,
     JournalLine,
+    Keeper,
     LinkState,
     StewardCard,
     Stewards,
@@ -167,6 +169,7 @@ from debussy.card.views import (
     WaitingCard,
     WaitingCards,
     WaitReason,
+    WatchedCard,
     Write,
     Written,
 )
@@ -1522,25 +1525,74 @@ class Cards:
         except DomainError:
             return 0
 
+    def _unfinished(self, board: str, cycles: Cycles) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str]]:
+        """The live cards of the board (not at an end), each with its activity, and when each last said where it is: read for them alone,
+        whatever the page of the board shows."""
+        ends = [s.id for s in cycles.cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+        placed, _, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
+        return live, {c.id: placed[c.id].activity for c in live}, spoke
+
     def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool]]:
         """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
         due (told or not) and whether it is silent rather than stalled (D2 bis): the live ones, read for their activity alone, whatever
         the page of the board shows. A stalled card is keyed by the stamp it stands still since (`stalls_at`); a silent one, by its
         journal's last line, whoever wrote it (`silences_at`)."""
-        ends = [s.id for s in cycles.cards.states if s.end]
-        with self._lock:
-            live = self._store.listed(board=board, outside=ends)
-        placed, _, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
+        return self._signalled(cycles, *self._unfinished(board, cycles))
+
+    def _signalled(
+        self, cycles: Cycles, live: builtins.list[CardEntry], activities: dict[int, CardActivity], spoke: dict[int, str]
+    ) -> builtins.list[tuple[CardEntry, str, str, bool]]:
         with self._lock:
             last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
         out: builtins.list[tuple[CardEntry, str, str, bool]] = []
         for c in live:
-            a = placed[c.id].activity
+            a = activities[c.id]
             if at := cycles.cards.stalls_at(a.word, a.since, spoke.get(c.id, "")):
                 out.append((c, a.since, at, False))
             elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
                 out.append((c, last[c.id], at, True))
         return out
+
+    def watch(self, board: str) -> BoardWatch:
+        """The board's watch (ADR 0046, D6): each task steward and the cards it keeps, with the stop it was told of, when, the try it is at
+        (n of `tries`) and whether the Director is asked; and the cards stalled not yet told. Read from the pass's own keys and the
+        journal's `watch` lines, never told: a board with no `[watch]` shows none."""
+        board = checked_id(board)
+        rules, cycles = self._boards.rules(board), self._cycle_for(board)
+        if (o := rules.cards.watch()) is None:
+            return BoardWatch(board=board)
+        live, activities, spoke = self._unfinished(board, cycles)
+        signalled = self._signalled(cycles, live, activities, spoke)
+        with self._lock:
+            kept = self._store.watched(board)
+            told = self._store.told("watch", (c.id for c in live))
+            lines = self._journals.last([d.owner(c.id) for c in live], ("watch",))
+        cards: dict[str, builtins.list[WatchedCard]] = {}
+        for c in sorted((c for c in live if c.id in kept), key=lambda c: c.id):
+            key, line = told.get(c.id, ()), lines.get(d.owner(c.id))
+            cards.setdefault(kept[c.id], []).append(
+                WatchedCard(
+                    id=c.id,
+                    title=c.title,
+                    state=c.state,
+                    since=key[-1] if key else "",
+                    told_at=line.at if line else "",
+                    n=int(key[1]) if len(key) == 3 and key[0] == c.state_at else (1 if key else 0),
+                    tries=o.tries,
+                    asks=activities[c.id].word == "asks",
+                )
+            )
+        owned = self._agents.owned(f"board:{board}")
+        keepers = []
+        for name in sorted(cards):
+            current = owned.current(name=name)
+            keepers.append(
+                Keeper(name=name, session=current.id if current else "", status=current.status if current else "", cards=cards[name])
+            )
+        unsaid = [c.id for c, since, _, _ in sorted(signalled, key=lambda x: x[0].id) if (told.get(c.id) or ("",))[-1] != since]
+        return BoardWatch(board=board, keepers=keepers, unsaid=unsaid)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""

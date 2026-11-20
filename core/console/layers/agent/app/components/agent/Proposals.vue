@@ -7,6 +7,7 @@ import type { AgentProposal } from "../../utils/assignments";
 
 defineProps<{ proposals: AgentProposal[]; busy?: boolean; error?: string }>();
 defineEmits<{ decide: [proposal: number, accept: boolean] }>();
+const { shortTime } = useFormat();
 </script>
 
 <template>

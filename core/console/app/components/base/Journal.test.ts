@@ -129,7 +129,7 @@ test("an episode has its time (its last line's, and « dès » its first when th
   const two = [line(8, "2026-11-09T09:04:00Z", { actor: "id-1", text: "build" }), LINES[2]!];   // 09:04 and 09:06, one episode
   const { find, findAll } = await mount(Journal, { lines: two, now: NOW, scope: "card:42" });
   assert.equal(findAll("[data-test=journal-episode]").length, 1);
-  assert.match(find1(find, ".journal-episode__time").textContent!, /09:06\s*dès 09:04/);
+  assert.match(find1(find, ".journal-episode__time").textContent!, /10:06\s*dès 10:04/);
   const pastille = find1(find, ".journal-episode__pastille");
   assert.equal(pastille.getAttribute("data-tone"), "state");
   assert.equal(pastille.getAttribute("data-step"), "3");   // the colour of the state it reached
