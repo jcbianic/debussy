@@ -47,6 +47,9 @@
         gesture, free whatever the instance's `[archive] prune` says: that opt-in only tells the archivist to do it by itself
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
+    debussy card artifact --id N --type T --show [--json]
+        the last version of the type T as it was deposited: the text of each file (a header per file when there are several), where a
+        capture is kept, the address of a link; refused with --file or --url
     debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
         board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it.
@@ -113,6 +116,7 @@ from debussy.card import (
     Commented,
     Decide,
     Decided,
+    Deposited,
     NewCard,
     QualityTrend,
     ReviewComment,
@@ -326,8 +330,12 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
             )
             for q in a.questions:
-                answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
-                lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
+                lines.append(question_text(q, "  "))
+            if a.nodes:  # the last dag of a type: a line of count, then box by box
+                lines.append(f"  boxes {len(a.nodes)}: " + ", ".join(f"{s} {n}" for s, n in a.tally.items()))
+                for n in a.nodes:
+                    lines.append(f"  box {n.id} « {n.label} »  {n.state}  needs {', '.join(n.needs) or '-'}")
+                    lines += [question_text(q, "    ") for q in n.questions]
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
         for want in d.demands:
             lines.append(
@@ -657,14 +665,40 @@ def artifact(
             help="The deposit waits for an answer: the verdict is not asked until it is answered and the pieces are deposited again.",
         ),
     ] = False,
+    show: Annotated[
+        bool, typer.Option("--show", help="Print the last version of --type as it was deposited, instead of depositing.")
+    ] = False,
     as_json: Json = False,
 ) -> None:
-    """Deposit files, or a link, on a card, as one version of an artifact type its board declares."""
+    """Deposit files, or a link, on a card, as one version of an artifact type its board declares; or --show the last one as deposited."""
+    if show:
+        if file or url or title:
+            raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url ni --title")
+        if not type:
+            raise invalid("ARTIFACT", "--show : donnez --type")
+        output(wiring.debussy().cards.deposited(_needed(id), type), as_json, deposited_text)
+        return
     if not type or not (file or url):
         raise invalid("ARTIFACT", "give --type, and --file or --url")
     debussy = wiring.debussy()
     for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
+
+
+def question_text(q: Any, indent: str) -> str:
+    answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
+    return f"{indent}question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}"
+
+
+def deposited_text(d: Deposited) -> str:
+    """What a deposit holds, as it is read back: each file's text (a capture: its path; a link: its address), a header per file when
+    there are several."""
+    lines: list[str] = []
+    for f in d.files:
+        if len(d.files) > 1:
+            lines.append(f"== {f.name} ==")
+        lines.append((f.text or f.path or f.url).rstrip("\n"))
+    return "\n".join(lines)
 
 
 @app.command()
@@ -839,20 +873,28 @@ def comment(
     validate: Annotated[
         bool, typer.Option("--validate", help="Validate the capture's key and config at its commit (the Director alone).")
     ] = False,
+    box: Annotated[
+        str, typer.Option("--box", help="The id of a box of a dag the comment is on: it sends nothing and settles nothing.")
+    ] = "",
     batch: Annotated[
-        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated, line}.")
+        Path | None,
+        typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated, line, box}."),
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line of a file's text (--line); one, or a --batch; the orchestrator is told once, and nothing moves."""
+    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line of a file's text (--line), or a box of a dag (--box); one, or a --batch; the orchestrator is told once, and nothing moves."""
     req: Comment | list[Comment]
     if batch is not None:
         try:
             req = TypeAdapter(list[Comment]).validate_json(read_text(batch))
         except ValidationError as e:
-            raise invalid("BATCH", f"--batch : une liste JSON de {{artifact, text, validated, line}} : {e.errors()[0]['msg']}") from None
+            raise invalid(
+                "BATCH", f"--batch : une liste JSON de {{artifact, text, validated, line, box}} : {e.errors()[0]['msg']}"
+            ) from None
     else:
-        req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or []), "validated": validate, "line": on_line})
+        req = Comment.model_validate(
+            {"artifact": artifact, "text": " ".join(text or []), "validated": validate, "line": on_line, "box": box}
+        )
     debussy = wiring.debussy()
 
     def line(x: Commented) -> str:

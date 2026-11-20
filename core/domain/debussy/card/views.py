@@ -229,12 +229,14 @@ class Written(View):
 
 class Comment(BaseModel):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a verdict (`validated`,
-    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text."""
+    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text; on a box of a
+    dag (`box`: its id, `line` 0, no verdict), a text, which sends nothing and settles nothing."""
 
     artifact: int
     text: str = ""
     validated: bool = False
     line: int = Field(default=0, ge=0)
+    box: str = ""
 
 
 class Commented(View):
@@ -397,6 +399,28 @@ class Answers(BaseModel):
 
     answers: list[Answer]
     closing: str = ""
+
+
+class DepositedFile(View):
+    """A file of a deposit as it was deposited: its name and its text; a file that is not text (a capture) says where it is kept
+    (`path`); a link, its address (`url`)."""
+
+    name: str
+    text: str = ""
+    path: str = ""
+    url: str = ""
+
+
+class Deposited(View):
+    """The last version of a type of artifact as it was deposited: the type and its label as its board declares it, its form, the
+    version's number, and its files (a link, its address)."""
+
+    card: int
+    type: str
+    label: str
+    form: str
+    version: int
+    files: list[DepositedFile]
 
 
 class Answered(View):
