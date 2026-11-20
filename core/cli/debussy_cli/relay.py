@@ -6,7 +6,10 @@ started with. `main` calls `handover` before anything else.
   set so that it runs for the same instance and state), unless it already runs that checkout's code.
 - Otherwise an installed Debussy (no checkout: the `debussy` that install.sh puts on the PATH) hands the command to the version the
   instance pins in its `pyproject.toml` (`uv run --project <instance> debussy <argv>`: uv syncs the instance's environment first),
-  unless it already runs from that environment (`<instance>/.venv`, or UV_PROJECT_ENVIRONMENT). A checkout runs its own code.
+  unless it already runs from that environment (`<instance>/.venv`, or UV_PROJECT_ENVIRONMENT).
+- A checkout hands it there too when the instance installs its Debussy (a `.venv` in its folder) and the command is for the instance's
+  own ledger, the runtime it has by default: a branch's code is not the Debussy that serves that ledger, which refuses it when their
+  schemas differ (ADR 0064). Elsewhere (no such `.venv`, a runtime of its own: `DEBUSSY_RUNTIME=$(mktemp -d)`) a checkout runs its own code.
 
     handover(argv)    run the same command there instead, in this process; else return, and the command runs here
 
@@ -23,7 +26,7 @@ from pathlib import Path
 import typer
 
 from debussy.kernel.errors import DomainError
-from debussy.kernel.settings import Settings, checkout
+from debussy.kernel.settings import Settings, checkout, default_runtime
 from debussy.runtime import runs_from
 from debussy_cli import wiring
 
@@ -48,8 +51,16 @@ def handover(
     if to is not None:
         if here is None or here.resolve() != to.resolve():
             _to_checkout(argv, s, s.instance.folder, to, run)
-    elif here is None:
+    elif here is None or _serves_its_ledger(s):
         _to_pin(argv, s, s.instance.folder, prefix or Path(sys.prefix), run)
+
+
+def _serves_its_ledger(s: Settings) -> bool:
+    """The instance installs its Debussy and the command is for the ledger that one serves: its own runtime, not one named elsewhere."""
+    inst = s.instance
+    if inst is None or not (inst.folder / ".venv").is_dir():
+        return False
+    return s.runtime.resolve() == default_runtime(s.home, inst, s.env, Path.cwd()).resolve()
 
 
 def _to_checkout(argv: Sequence[str], s: Settings, folder: Path, to: Path, run: Exec) -> None:

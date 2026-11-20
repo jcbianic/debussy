@@ -113,3 +113,21 @@ def test_the_pinned_debussy_runs_the_command_itself_and_a_checkout_runs_its_own_
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env, "UV_PROJECT_ENVIRONMENT": str(elsewhere)}))
     site.handover("start", installed=True, prefix=elsewhere)  # the environment uv was told to use
     assert site.ran == []
+
+
+def test_a_checkout_hands_a_command_for_the_ledger_an_installed_debussy_serves_to_that_one(site, tmp_path, monkeypatch):
+    folder = site.s.instance.folder
+    (folder / "pyproject.toml").write_text('[project]\nname = "acme"\n')
+    own = {**site.s.env, "XDG_STATE_HOME": str(tmp_path / "state")}
+    own.pop("DEBUSSY_RUNTIME")
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(own))
+    site.handover("card", "list")  # its Debussy is not installed yet: the checkout's code runs
+    (folder / ".venv").mkdir()
+    site.handover("card", "list")  # a branch's code on the instance's own ledger: the pinned one runs it
+    [(file, args, env)] = site.ran
+    assert (file, args) == ("uv", ["uv", "run", "--project", str(folder), "debussy", "card", "list"])
+    assert env["DEBUSSY_RUNTIME"] == str(tmp_path / "state" / "debussy" / "acme") and "DEBUSSY_HOME" not in env
+    elsewhere = {**own, "DEBUSSY_RUNTIME": str(tmp_path / "mine")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(elsewhere))
+    site.handover("start")  # a runtime of its own: the checkout runs its own code there
+    assert len(site.ran) == 1
