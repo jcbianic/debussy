@@ -36,19 +36,13 @@ test("a key, a config and the arrows change what is shown; a missing side says s
   assert.match(find("[data-test=card-expect]")!.textContent!, /Le bandeau de verdict/);
 });
 
-test("the sides are shown side by side, or stacked under both bands with the after blended, shown alone or hidden", async () => {
+test("the bar offers three modes and no superposition", async () => {
   const { find, findAll } = await mount(Captures, props);
-  assert.ok(find("[data-test=card-overlay]") === null);
-  click(findAll(".segmented button").find((b) => b.textContent === "Superposition") ?? null);
-  await Promise.resolve();
-  assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), "overlay");
-  assert.equal(findAll("[data-test=card-overlay] img").length, 2);
-  assert.match(find("[data-test=card-band-before]")!.textContent!, /v5/);
-  assert.match(find("[data-test=card-band-after]")!.textContent!, /card-8/);
-  assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mix"), "blend");
-  click(findAll(".segmented button").find((b) => b.textContent === "Avant") ?? null);
-  await Promise.resolve();
-  assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mix"), "before");
+  assert.ok(button(findAll, "Superposition") === null);
+  assert.ok(button(findAll, "Avant") === null);
+  assert.ok(find(".card-overlay") === null);
+  assert.ok(find("[data-mix]") === null);
+  assert.doesNotMatch(find("[data-test=card-captures]")!.outerHTML, /card-overlay|data-mix/);
 });
 
 test("zoom steps in and out with the buttons and the keys, and goes back to 100 %", async () => {
@@ -188,23 +182,103 @@ test("between commits is offered only when there are two versions", async () => 
   assert.ok(button(findAll, "Entre commits") === null);
 });
 
-test("the sweep puts both sides over each other, a range moves the curtain, and it is greyed, with why, when a side is missing", async () => {
-  const { find, findAll } = await mount(Captures, props);
-  click(button(findAll, "Balayage"));
+const RECT = { left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON() {} };
+const pointer = (el: Element, type: string, init: Record<string, unknown>) => {
+  const e = new MouseEvent(type, { bubbles: true, ...init });
+  Object.assign(e, { pointerId: 1, pointerType: init.pointerType ?? "mouse" });
+  el.dispatchEvent(e);
+};
+async function sweeping() {
+  const m = await mount(Captures, props);
+  click(button(m.findAll, "Balayage"));
   await Promise.resolve();
+  const frame = m.find("[data-test=card-sweep-frame]")!;
+  frame.getBoundingClientRect = () => RECT;
+  return { ...m, frame, sweep: () => frame.getAttribute("style") };
+}
+
+test("the sweep puts both sides over each other in a frame that carries the curtain, greyed with why when a side is missing", async () => {
+  const { find, findAll, frame } = await sweeping();
   assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), "sweep");
   assert.equal(findAll("[data-test=card-sweep] img").length, 2);
-  const range = find("[data-test=card-sweep-range]") as HTMLInputElement;
-  assert.equal(range.type, "range");
-  range.value = "30";
-  range.dispatchEvent(new Event("input"));
-  await Promise.resolve();
-  assert.equal(find("[data-test=card-sweep]")!.getAttribute("style"), "--sk-sweep: 30%;");
+  assert.ok(findAll("[data-test=card-sweep] img").every((i) => i.getAttribute("draggable") === "false"));
+  assert.equal(frame.getAttribute("style"), "--sk-sweep: 50%;");
+  assert.ok(find(".card-sweep__line .card-sweep__grip") !== null);
+  assert.equal(find(".card-sweep__grip")!.getAttribute("aria-hidden"), "true");
+  assert.ok(find("[data-test=card-sweep-why]") === null);
   click(findAll(".card-config")[1]!);
   await Promise.resolve();
   assert.equal((button(findAll, "Balayage") as HTMLButtonElement).disabled, true);
-  assert.match(find("[data-test=card-sweep-why]")!.textContent!, /il manque l'avant ou l'après/);
   assert.ok(find("[data-test=card-sweep]") === null);
+  assert.match(find("[data-test=card-sweep-why]")!.textContent!, /Balayage indisponible/);
+});
+
+test("the short why shows only when the sweep was asked and replaced", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  click(findAll(".card-config")[1]!);
+  await Promise.resolve();
+  assert.ok(find("[data-test=card-sweep-why]") === null);
+  assert.match(button(findAll, "Balayage")!.getAttribute("title") ?? "", /il manque l'avant ou l'après/);
+});
+
+test("with the mouse, a press anywhere puts the curtain and a drag follows it", async () => {
+  const { frame, sweep } = await sweeping();
+  pointer(frame, "pointerdown", { clientX: 60 });
+  await Promise.resolve();
+  assert.equal(sweep(), "--sk-sweep: 30%;");
+  pointer(frame, "pointermove", { clientX: 150 });
+  await Promise.resolve();
+  assert.equal(sweep(), "--sk-sweep: 75%;");
+  pointer(frame, "pointerup", { clientX: 150 });
+  pointer(frame, "pointermove", { clientX: 20 });   // released: no longer follows
+  await Promise.resolve();
+  assert.equal(sweep(), "--sk-sweep: 75%;");
+});
+
+test("with a finger, a press off the grip moves nothing, a tap places the curtain, a drag from the grip moves it", async () => {
+  const { find, frame, sweep } = await sweeping();
+  pointer(frame, "pointerdown", { clientX: 60, pointerType: "touch" });
+  pointer(frame, "pointermove", { clientX: 80, pointerType: "touch" });
+  await Promise.resolve();
+  assert.equal(sweep(), "--sk-sweep: 50%;");
+  frame.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 60 }));
+  await Promise.resolve();
+  assert.equal(sweep(), "--sk-sweep: 30%;");
+  const grip = find(".card-sweep__grip")!;
+  pointer(grip, "pointerdown", { clientX: 60, pointerType: "touch" });
+  pointer(grip, "pointermove", { clientX: 100, pointerType: "touch" });
+  await Promise.resolve();
+  assert.equal(sweep(), "--sk-sweep: 50%;");
+});
+
+test("the curtain keeps its place from one key to the next", async () => {
+  const { find, frame } = await sweeping();
+  pointer(frame, "pointerdown", { clientX: 60 });
+  pointer(frame, "pointerup", { clientX: 60 });
+  click(find("[data-test=viewer-next]"));   // the other key has no after: it is shown side by side
+  await Promise.resolve();
+  click(find("[data-test=viewer-prev]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-sweep-frame]")!.getAttribute("style"), "--sk-sweep: 30%;");
+});
+
+test("a range carries the curtain for the keyboard and its arrows do not change the key", async () => {
+  const { find, frame, sweep } = await sweeping();
+  const range = find("[data-test=card-sweep-range]") as HTMLInputElement;
+  assert.equal(range.type, "range");
+  assert.equal(range.step, "2");
+  assert.ok(range.classList.contains("sr-only"));
+  assert.ok(range.getAttribute("aria-valuetext"));
+  range.value = "30";
+  range.dispatchEvent(new Event("input"));
+  await Promise.resolve();
+  assert.equal(sweep(), "--sk-sweep: 30%;");
+  assert.match(find("[data-test=card-expect]")!.textContent!, /La colonne Activité/);
+  range.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  await Promise.resolve();
+  assert.match(find("[data-test=card-expect]")!.textContent!, /La colonne Activité/);
+  pointer(frame, "pointerdown", { clientX: 100 });
+  assert.notEqual(document.activeElement, range);   // a click never gives the curtain the focus
 });
 
 test("draft comes from props: what was queued is shown again by a page that is given it", async () => {

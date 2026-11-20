@@ -6,7 +6,7 @@ c'est l'orchestrateur, avec le Directeur, qui dépose les preuves à déposer [�
 de l'artefact de type capture, pas ce qu'il doit faire », puis, devant la grammaire seule : « je pensais plus à ce que tu me montres les
 écrans de consultation dans la console ». Amende l'ADR 0022 (une forme de plus) et l'ADR 0025 (un genre de ligne du core de plus, comme
 `reply`). **Amendé** (carte 34) : D2, D3 et D4 ci-dessous — la version est un commit, la clé, la description et le côté sont obligatoires, le
-board déclare les axes, le manifeste n'a plus de plan de preuves.
+board déclare les axes, le manifeste n'a plus de plan de preuves. **Amendé** (carte 79) : D6 — la superposition sort, le balayage devient un rideau saisi et glissé sur l'image.
 
 ## Le contexte
 
@@ -54,8 +54,9 @@ questionnaire ; ce qui a été envoyé est montré, non éditable.
 
 **D6. La console consulte.** La page d'un type de captures est une consultation : le cadre a le focus à l'ouverture (flèches du clavier
 d'emblée) et compte les clés (n / N) ; la version se choisit par son commit (hash court, date), et la clé et la config sont gardées d'une
-version à l'autre ; les configs de la clé, ce qu'il faut y attendre, les deux côtés côte à côte, superposés (l'après sur l'avant, seul ou
-mélangé) ou balayés (un rideau glissé sur les deux, grisé quand un côté manque), ou, entre commits, la même clé, config et côté de deux
+version à l'autre ; les configs de la clé, ce qu'il faut y attendre, les deux côtés côte à côte ou balayés (un rideau saisi et glissé sur l'image, sa place gardée d'une clé à l'autre et tenue au
+zoom, grisé quand un côté manque ; la superposition est retirée : ses mélanges ne montraient qu'un côté, ce que fait « côte à côte », et le balayage
+montre mieux le reste), ou, entre commits, la même clé, config et côté de deux
 versions ; chacun sous un bandeau de sa couleur qui dit sa ref, un zoom par paliers, un commentaire sous chaque côté. La console ne calcule
 rien : elle dessine ce que la brique rend.
 

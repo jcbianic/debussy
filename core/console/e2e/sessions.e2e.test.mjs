@@ -2183,10 +2183,15 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
   await page.click("[data-test=card-config-0]");
   await page.locator("[data-test=card-captures]").press("ArrowLeft");   // the one key: no stepper is drawn, and the arrow stays on it
-  await page.click("button:has-text('Superposition')");
-  await page.locator("[data-test=card-overlay] img").first().waitFor();
-  assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
-  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the stacked view
+  assert.equal(await page.locator("button:has-text('Superposition')").count(), 0);   // the superposition is gone
+  await page.click("button:has-text('Balayage')");
+  const frame = page.locator("[data-test=card-sweep-frame]");
+  await frame.waitFor();
+  assert.equal(await page.locator("[data-test=card-sweep] img").count(), 2);
+  const box = await frame.boundingBox();
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height / 2);   // a click on the image puts the curtain
+  assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "25%");
+  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the swept view
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /card-8/);
   await page.click("[data-test=viewer-zoom-in]");
   assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The captures of a card: a version (a commit of its branch, the newest first, said by its short hash and its date), its keys one click
-// or an arrow apart, the configs of the key chosen, and its two sides: side by side, stacked (the after over the before, shown alone or
-// blended), swept (a curtain slid over both) or, between commits, the same key and config of two versions. Each side carries a band of
+// or an arrow apart, the configs of the key chosen, and its two sides: side by side, swept (a curtain grabbed on the image and slid over
+// both, its place kept from one key to the next) or, between commits, the same key and config of two versions. Each side carries a band of
 // its own colour with its ref (the commit or the branch it was taken from). The key and the config stay when the version changes. The
 // Director's feedback (validate a key and config, comment a config) is queued (`v-model:queue`: the page keeps it), counted here, and sent as one batch; what was sent is shown,
 // not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
@@ -12,8 +12,7 @@ const { shortTime } = useFormat();
 const props = defineProps<{ shelf: CardShelf; card: number; busy: boolean; failure: string }>();
 const emit = defineEmits<{ comment: [batch: CardComment[]] }>();
 
-type Mode = "side" | "overlay" | "sweep" | "commits";
-const MIXES = [{ id: "before", label: "Avant" }, { id: "blend", label: "Mélange" }, { id: "after", label: "Après" }] as const;
+type Mode = "side" | "sweep" | "commits";
 const SIDES = [{ id: "before", label: "Avant", tone: "before" }, { id: "after", label: "Après", tone: "after" }] as const;
 
 const version = ref<number | null>(null);
@@ -21,9 +20,9 @@ const against = ref<number | null>(null);
 const key = ref<string | null>(null);
 const config = ref<string | null>(null);
 const mode = ref<Mode>("side");
-const mix = ref<"before" | "blend" | "after">("blend");
 const side = ref<"before" | "after">("after");
 const sweep = ref(50);
+const dragging = ref(false);
 const queue = defineModel<CardCaptureDrafts>("queue", { default: () => ({}) });   // what the Director queued for each key and config, the page's to keep
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
@@ -37,11 +36,12 @@ const before = computed(() => other.value?.proofs.find((p) => p.key === proof.va
 const swept = computed(() => !!(proof.value?.before && proof.value?.after));
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
 const modes = computed(() => [
-  { id: "side", label: "Côte à côte" }, { id: "overlay", label: "Superposition" },
+  { id: "side", label: "Côte à côte" },
   { id: "sweep", label: "Balayage", disabled: !swept.value, hint: swept.value ? undefined : SWEEP_WHY },
   ...(versions.value.length > 1 ? [{ id: "commits", label: "Entre commits" }] : []),
 ]);
-const SWEEP_WHY = "Le balayage a besoin des deux côtés : il manque l'avant ou l'après de cette clé et de cette config.";
+const SWEEP_SHORT = "Balayage indisponible : il manque un côté.";
+const SWEEP_WHY = "Le Balayage a besoin des deux côtés : il manque l'avant ou l'après de cette clé et de cette config.";
 /** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
 const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (shot && !shot.pruned ? shot : null);   // a file pruned away is no image to draw
 const panes = computed(() => shown.value === "commits"
@@ -54,6 +54,15 @@ function versionLabel(v?: CardVersion) {
   return [`Version ${v.n}`, v.commit.slice(0, 7), v.commit_at && shortTime(v.commit_at)].filter(Boolean).join(" · ");   // a commit declared has no date
 }
 const alt = (label: string) => `${open.value?.label} (${cardConfigText(proof.value?.config ?? "")}), ${label.toLowerCase()}`;
+/** A press puts the curtain where it lands and a drag follows it. The mouse and the pen press anywhere; a finger drags from the grip only (a tap places, as a click). */
+function place(e: MouseEvent) { sweep.value = cardSweepAt(e.clientX, (e.currentTarget as HTMLElement).getBoundingClientRect()); }
+function grab(e: PointerEvent) {
+  if (e.pointerType === "touch" && !(e.target as HTMLElement).closest(".card-sweep__grip")) return;
+  dragging.value = true;
+  (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  place(e);
+}
+function slide(e: PointerEvent) { if (dragging.value) place(e); }
 function pick(k: string) { key.value = k; config.value = null; }
 function step(by: 1 | -1) {
   const i = keys.value.findIndex((k) => k.key === open.value?.key);
@@ -86,12 +95,11 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" label="Version" @update:model-value="version = Number($event)" />
         <BaseSegmented v-model="mode" :options="modes" label="Mode d'affichage" />
-        <BaseSegmented v-if="mode === 'overlay'" v-model="mix" :options="MIXES" label="Superposition" />
         <template v-if="shown === 'commits'">
           <BaseSegmented :model-value="String(other?.n)" :options="versions.filter((v) => v !== current).map((v) => ({ id: String(v.n), label: versionLabel(v) }))" label="Comparer à" @update:model-value="against = Number($event)" />
           <BaseSegmented v-model="side" :options="SIDES" label="Côté comparé" />
         </template>
-        <span v-if="!swept" class="card-captures__why" data-test="card-sweep-why">{{ SWEEP_WHY }}</span>
+        <span v-if="mode === 'sweep' && !swept" class="card-captures__why" data-test="card-sweep-why">{{ SWEEP_SHORT }}</span>
       </template>
     </template>
 
@@ -113,7 +121,7 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
         </details>
       </div>
 
-      <div v-if="proof" class="card-shots" :data-mode="shown" :data-mix="mix" data-test="card-shots">
+      <div v-if="proof" class="card-shots" :data-mode="shown" data-test="card-shots">
         <figure v-for="s in panes" :key="s.id" class="card-shot" :data-side="s.tone" :data-missing="!s.shot || undefined" :data-test="`card-shot-${s.id}`">
           <figcaption class="card-shot__band" :data-test="`card-band-${s.id}`">
             <b>{{ s.label }}</b>
@@ -125,15 +133,15 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
             <BaseEmpty v-else>Cette capture n'est pas encore déposée.</BaseEmpty>
           </div>
         </figure>
-        <div v-if="shown === 'overlay'" class="card-shot__stage card-overlay" data-test="card-overlay">
-          <template v-for="s in panes" :key="s.id">
-            <img v-if="s.shot" :data-side="s.tone" :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
-          </template>
-          <BaseEmpty v-if="!proof.before && !proof.after">Aucune capture n'est encore déposée.</BaseEmpty>
-        </div>
-        <div v-if="shown === 'sweep'" class="card-shot__stage card-sweep" :style="{ '--sk-sweep': `${sweep}%` }" data-test="card-sweep">
-          <img v-for="s in panes" :key="s.id" :data-side="s.tone" :src="cardArtifactUrl(card, s.shot!.id)" :alt="alt(s.label)">
-          <input v-model.number="sweep" type="range" min="0" max="100" class="card-sweep__range" aria-label="Rideau : de l'avant à l'après" data-test="card-sweep-range">
+        <div v-if="shown === 'sweep'" class="card-shot__stage card-sweep" data-test="card-sweep">
+          <div
+            class="card-sweep__frame" :style="{ '--sk-sweep': `${sweep}%` }" data-test="card-sweep-frame"
+            @pointerdown="grab" @pointermove="slide" @pointerup="dragging = false" @pointercancel="dragging = false" @click="place"
+          >
+            <img v-for="s in panes" :key="s.id" :data-side="s.tone" :src="cardArtifactUrl(card, s.shot!.id)" :alt="alt(s.label)" draggable="false">
+            <span class="card-sweep__line"><span class="card-sweep__grip" aria-hidden="true" data-test="card-sweep-grip"><UIcon name="i-lucide-chevrons-left-right" /></span></span>
+            <input v-model.number="sweep" type="range" min="0" max="100" step="2" class="sr-only" aria-label="Rideau : de l'avant à l'après" :aria-valuetext="`Avant jusqu'à ${sweep} %, après au-delà`" data-test="card-sweep-range">
+          </div>
         </div>
       </div>
 

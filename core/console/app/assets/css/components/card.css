@@ -358,19 +358,23 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-shot[data-side="before"] .card-shot__band { background: color-mix(in oklab, var(--sk-warn) 28%, var(--sk-raised)); }
 .card-shot[data-side="after"] .card-shot__band { background: color-mix(in oklab, var(--sk-ok) 28%, var(--sk-raised)); }
 .card-shot__stage { max-height: 70vh; overflow: auto; padding: 8px; }
-.card-shots[data-mode="overlay"], .card-shots[data-mode="sweep"] { gap: 0 12px; }
-.card-shots[data-mode="overlay"] .card-shot, .card-shots[data-mode="sweep"] .card-shot { border: 0; border-radius: 0; background: none; }
-.card-shots[data-mode="overlay"] .card-shot__band, .card-shots[data-mode="sweep"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
-.card-overlay { grid-column: 1 / -1; display: grid; border: 1px solid var(--sk-line); border-radius: 0 0 var(--sk-radius) var(--sk-radius); background: var(--sk-raised); }
-.card-overlay > * { grid-area: 1 / 1; }
-.card-shots[data-mix="blend"] .card-overlay img[data-side="after"] { opacity: .5; }
-.card-shots[data-mix="before"] .card-overlay img[data-side="after"],
-.card-shots[data-mix="after"] .card-overlay img[data-side="before"] { visibility: hidden; }
+.card-shots[data-mode="sweep"] { gap: 0 12px; }
+.card-shots[data-mode="sweep"] .card-shot { border: 0; border-radius: 0; background: none; }
+.card-shots[data-mode="sweep"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
 .card-captures__why { color: var(--sk-ink2); font-size: 12.5px; }
-.card-sweep { grid-column: 1 / -1; position: relative; display: grid; border-radius: 0 0 var(--sk-radius) var(--sk-radius); border: 1px solid var(--sk-line); background: var(--sk-raised); }
-.card-sweep img { grid-area: 1 / 1; }
-.card-sweep img[data-side="after"] { clip-path: inset(0 0 0 var(--sk-sweep)); }
-.card-sweep__range { position: absolute; inset: auto 8px 8px; width: calc(100% - 16px); accent-color: var(--sk-human); }
+/* The sweep: the stage scrolls; the frame in it is as wide as the images (the zoom widens the frame, the images fill it), carries the curtain and the pointer. */
+.card-sweep { grid-column: 1 / -1; border-radius: 0 0 var(--sk-radius) var(--sk-radius); border: 1px solid var(--sk-line); background: var(--sk-raised); }
+.card-sweep__frame { position: relative; display: grid; touch-action: pan-x pan-y; cursor: ew-resize; user-select: none; }
+.viewer[data-zoom="150"] .card-sweep__frame { width: 150%; }
+.viewer[data-zoom="200"] .card-sweep__frame { width: 200%; }
+.viewer[data-zoom="300"] .card-sweep__frame { width: 300%; }
+.viewer[data-zoom="400"] .card-sweep__frame { width: 400%; }
+.viewer[data-zoom] .card-sweep__frame img { grid-area: 1 / 1; width: 100%; }   /* the zoom widens the frame, not the images */
+.card-sweep__frame img[data-side="after"] { clip-path: inset(0 0 0 var(--sk-sweep)); }
+.card-sweep__line { position: absolute; inset: 0 auto 0 var(--sk-sweep); width: 2px; margin-left: -1px; background: var(--sk-human); box-shadow: 0 0 0 1px var(--sk-raised); pointer-events: none; }
+.card-sweep__grip { position: sticky; top: 50vh; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -21px; pointer-events: auto; touch-action: none; }
+.card-sweep__grip::before { content: ""; grid-area: 1 / 1; width: 28px; height: 28px; border: 2px solid var(--sk-raised); border-radius: 50%; background: var(--sk-human); box-shadow: 0 1px 6px var(--sk-shadow); }
+.card-sweep__grip > * { grid-area: 1 / 1; color: var(--sk-raised); }
 .card-comments { display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
 .card-feedback { display: flex; flex-direction: column; gap: 8px; max-width: 78ch; }
 .card-feedback__done { margin: 0; color: var(--sk-ok); font-size: 13px; font-weight: 600; }

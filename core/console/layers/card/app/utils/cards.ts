@@ -89,6 +89,12 @@ export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] 
   return keys;
 }
 
+/** Where a pointer at `x` puts the sweep's curtain: a per cent of the frame, rounded and kept in 0–100 (50 for a frame with no width). */
+export function cardSweepAt(x: number, rect: { left: number; width: number }): number {
+  if (rect.width <= 0) return 50;
+  return Math.min(100, Math.max(0, Math.round(((x - rect.left) / rect.width) * 100)));
+}
+
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
 export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
 
