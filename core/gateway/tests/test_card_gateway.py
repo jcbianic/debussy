@@ -40,7 +40,7 @@ label = "Réponse"
 by = "director"
 """
 
-QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
 
 
 def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world):
@@ -117,17 +117,6 @@ def test_the_cards_of_every_board_are_counted_by_state(client, world):
     client.post("/cards", json={"title": "Un", "board": "self"})
     client.post("/cards", json={"title": "Deux", "board": "self"})
     assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
-
-
-def test_a_journal_is_read_at_a_scope(client, world):
-    world.add_board("self", "todo", "draft")
-    client.post("/cards", json={"title": "Le tableau", "board": "self"})
-    world.cards.set_state("1", "draft")
-    scoped = client.get("/cards/journal", params={"board": "self", "state": "draft", "card": "1", "limit": 5}).json()
-    assert [x["kind"] for x in scoped["lines"]] == ["state"]
-    assert client.get("/cards/journal", params={"limit": 0}).status_code == 422
-    assert client.get("/cards/journal", params={"card": "9"}).status_code == 404
-    assert client.get("/cards/1").status_code == 200  # /journal is no card
 
 
 def test_the_orchestrator_the_journal_and_the_relaunch_are_told_as_the_director(client, world):

@@ -23,9 +23,11 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import count
 from typing import Literal, Protocol, get_args
 
 from debussy.board import Orchestration
+from debussy.cycle import PostView
 from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -275,6 +277,67 @@ def relaunched(c: CardEntry) -> str:
     )
 
 
+class Played(Protocol):
+    """A session as `master_status` reads it."""
+
+    @property
+    def status(self) -> str: ...
+
+    @property
+    def tree_active(self) -> int: ...
+
+
+class Seat(Protocol):
+    """An assignment of a master (`Assignments.owned`), as `master_status` reads it."""
+
+    @property
+    def current(self) -> Played | None: ...
+
+
+class Declared(Protocol):
+    """A master a board declares, read without drawing (`Posts.masters`), as Card reads it: Board's own type is not exported."""
+
+    state: str
+    post: PostView
+    brief: str
+    after: int
+    archiving: bool
+    stalled: int
+    pool: int
+
+
+def master_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a master has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage master (`state`),
+    `task-<board>-<n>` for the n-th task master. Nothing else composes one."""
+    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def master_of(board: str, name: str) -> str | None:
+    """The post whose assignment is called `name` on `board`, the inverse of `master_name`: `watch` or `stage:<state>`; None for the Board
+    Master's or a recruit's. Nothing else cuts a name."""
+    if (n := name.removeprefix(f"task-{board}-")) != name and n.isdigit():
+        return "watch"
+    state = name.removeprefix(f"stage-{board}-")
+    return f"stage:{state}" if state and state != name else None
+
+
+def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
+    """Whether the stop that began at `since` was told to a task master: the key of what the card was last told (`card_told`, `watch`)
+    is this stop's stamp."""
+    return key == (since,)
+
+
+def master_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
+    """Where a master is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
+    or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
+    if not agents:
+        return "unborn"
+    if any(a.current and (a.current.status in ("held", "starting", "running") or a.current.tree_active) for a in agents):
+        return "running"
+    last = agents[0].current
+    return "failed" if last and last.status in ("failed", "lost") else "idle"
+
+
 class Cloned(Protocol):
     """A repository of the card's board with its clone, as the Board brick says it (`Boards.repositories`)."""
 
@@ -437,10 +500,10 @@ class Master:
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake` or `watch`. `keeper`: the task
-    master that keeps the card, for a `watch`."""
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch` or `children` (the stamp
+    at which its last sub-card ended). `keeper`: the task master that keeps the card, for a `watch`."""
 
-    kind: Literal["line", "stage", "wake", "watch"]
+    kind: Literal["line", "stage", "wake", "watch", "children"]
     key: tuple[str, ...] | None
     keeper: str = ""
 
@@ -520,7 +583,7 @@ def staged(
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
         title = f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}"
-        master = Master(board, f"stage-{board}-{c.state}", title, o)
+        master = Master(board, master_name(board, c.state), title, o)
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), master, o.archiving))
     return out
 
@@ -546,6 +609,40 @@ def woken(
     return out
 
 
+def reunited(
+    live: Sequence[CardEntry],
+    outcome: Callable[[str], str],
+    told: Mapping[int, tuple[str, ...]],
+    aside: Iterable[int],
+) -> list[Summons]:
+    """What each parent card alive is told, once, when each of its sub-cards not archived (`live`, the cards not archived of a board)
+    has ended (ADR 0069, D7): to its orchestrator, the data and where to read it, no verdict. `outcome`: how a state ends a card
+    (empty: it does not); `told`: where each was told, the stamp at which its last sub-card ended, so a sub-card that ends again tells
+    it again; `aside`: the cards put aside, told nothing (a later pass tells it once it resumes)."""
+    away = set(aside)
+    by_id = {c.id: c for c in live}
+    subs: dict[int, list[CardEntry]] = {}
+    for c in live:
+        if c.parent:
+            subs.setdefault(c.parent, []).append(c)
+    out: list[Summons] = []
+    for id in sorted(subs):
+        mother = by_id.get(id)
+        mine = sorted(subs[id], key=lambda c: c.id)
+        if mother is None or id in away or outcome(mother.state) or not all(outcome(c.state) for c in mine):
+            continue
+        key = (max(c.state_at for c in mine),)
+        if told.get(id) == key:
+            continue
+        ended = ", ".join(f"{c.id} ({outcome(c.state)})" for c in mine)
+        text = (
+            f"Les sous-cartes de ta carte {id} « {mother.title} » sont toutes terminées : {ended}. "
+            f"Relis-la : `debussy card show --id {id}`."
+        )
+        out.append(Summons(mother, text, Proof("children", key)))
+    return out
+
+
 def watched(
     board: str,
     stalled: Sequence[tuple[CardEntry, str]],
@@ -560,12 +657,13 @@ def watched(
     keepers = Counter(kept.values())
     out: list[Summons] = []
     for c, since in sorted(stalled, key=lambda x: x[0].id):
-        if told.get(c.id) == (since,):
+        if stop_told(told.get(c.id), since):
             continue
-        name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
+        name = kept.get(c.id) or next(n for n in (master_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
         ago = round(seconds(since, now) / 60)
         text = f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`."
-        master = Master(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", o)
+        n = next(i for i in count(1) if master_name(board, n=i) == name)
+        master = Master(board, name, f"Task master {n} du board {board}", o)
         out.append(Summons(c, text, Proof("watch", (since,), name), master))
         keepers[name] += c.id not in kept
     return out

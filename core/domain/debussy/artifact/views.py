@@ -44,6 +44,7 @@ class QuestionView(View):
     id: str
     text: str
     context: str = ""
+    background: str = ""
     options: list[QuestionOption]
     recommend: str = ""
     why: str = ""
@@ -113,6 +114,7 @@ class ArtifactView(View):
                 id=q.id,
                 text=q.text,
                 context=q.context,
+                background=q.background,
                 options=[QuestionOption(id=o, label=label) for o, label in q.options],
                 recommend=q.recommend,
                 why=q.why,
