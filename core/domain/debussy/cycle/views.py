@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from debussy.artifact import ArtifactType
@@ -17,6 +17,7 @@ class HolderView(View):
     """An agent at a post, its weight, and its share of the post's assignments in percent (rounded)."""
 
     agent: str
+    agent_name: str = ""  # its name, what a person reads: the brick that knows the agents says it (`PostView.named`); its id until then
     weight: int
     share: int
 
@@ -30,7 +31,13 @@ class PostView(View):
     @classmethod
     def of(cls, p: d.Post) -> PostView:
         shares = p.shares()
-        return cls(function=p.function, agents=[HolderView(agent=a, weight=w, share=shares[a]) for a, w in p.agents])
+        return cls(function=p.function, agents=[HolderView(agent=a, agent_name=a, weight=w, share=shares[a]) for a, w in p.agents])
+
+    def named(self, names: Mapping[str, str]) -> PostView:
+        """Its holders by their names (`names`: by id; an id with none stays its own)."""
+        for h in self.agents:
+            h.agent_name = names.get(h.agent) or h.agent
+        return self
 
 
 class StateView(View):

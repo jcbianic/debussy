@@ -60,6 +60,7 @@ from pydantic import BaseModel, Field
 
 from debussy.board import (
     ApplyPreset,
+    BoardCreated,
     BoardDetail,
     BoardListing,
     BoardView,
@@ -120,8 +121,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def list_boards(q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
         return bricks().boards.list(query=q, limit=limit, offset=offset)
 
-    @r.post("", response_model=Told, status_code=201)
-    def create_board(body: NewBoard) -> Told:
+    @r.post("", response_model=BoardCreated, status_code=201)
+    def create_board(body: NewBoard) -> BoardCreated:
         return bricks().boards.create(body, DIRECTOR)
 
     @r.post("/check", response_model=Checked)

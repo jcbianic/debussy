@@ -16,6 +16,7 @@
 /* BaseSegmented: one choice among a few options, as joined buttons. */
 .segmented { display: inline-flex; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; }
 .segmented button { padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.segmented__tag { margin-left: 6px; font-size: 11px; opacity: .7; }
 .segmented button + button { border-left: var(--sk-stroke) solid var(--sk-line2); }
 .segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
 
@@ -54,6 +55,11 @@
 
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
+/* BaseCopyId: an id in monospace on a button that copies it; it shows the copy icon on hover and focus. */
+.copy-id { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
+.copy-id:hover, .copy-id:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); }
+.copy-id__icon { opacity: 0; }
+.copy-id:hover .copy-id__icon, .copy-id:focus-visible .copy-id__icon { opacity: 1; }
 
 /* BaseToolbar, BaseSearch, BaseCheck: the row of tools above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
