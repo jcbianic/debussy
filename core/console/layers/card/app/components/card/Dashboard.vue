@@ -8,7 +8,7 @@ import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../..
 import type { CardAnswerDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string; unread?: boolean;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -31,11 +31,30 @@ const TALK_VIEWS = [
   { id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" },
   { id: "relations" as const, label: "Relations", hint: "Qui a travaillé sur la carte, avec qui, et ce qu'ils se sont dit" },
 ];
-const picked = ref<string | null>(null);
+// The exchange chosen, `a|b`, is the page's to hold (`v-model:pair`): the star and the tree both show it, so it stays chosen from one to the other.
+const pair = defineModel<string | null>("pair", { default: null });
 // The centre of the star is asked by the page from the address (`?centre=`, an assignment's name; "" the orchestrator, and so a name nobody bears).
 const centreName = defineModel<string>("centre", { default: "" });
 const centre = computed(() => (props.relations ? cardRelationsCentre(props.relations, centreName.value) : ""));
 const centreParty = (key: string) => props.relations?.parties.find((p) => p.key === key);
+// What the star calls its choice: the other end of the pair, when the pair is the centre's.
+const picked = computed({
+  get: () => cardPickedOf(pair.value, centre.value),
+  set: (key: string | null) => { pair.value = key ? cardPairKey(centre.value, key) : null; },
+});
+// The tree is the same reading, drawn as columns and arrows; its pair is the index among its pairs of the one chosen (the first when none is).
+const family = computed(() => (props.relations ? cardTree(props.relations) : null));
+const treePair = computed({
+  get: () => {
+    if (!family.value || !pair.value) return 0;
+    const [a = "", b = ""] = pair.value.split("|"), at = pairIndex(buildPairs(family.value), a, b);
+    return at < 0 ? null : at;
+  },
+  set: (index: number | null) => {
+    const chosen = family.value && index !== null ? buildPairs(family.value)[index] : undefined;
+    pair.value = chosen ? cardPairKey(chosen.a, chosen.b) : null;
+  },
+});
 // The replay: the time of the frieze's cursor (ms; null is the card as it is), and the card and its tools as they stood then: the star, its panel and
 // its pills all read these; the brick's `states` give each state at that time.
 const at = ref<number | null>(null);
@@ -142,7 +161,8 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
               </CardRelations>
               <CardRelationsInstruments v-if="unfolded && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
-                <template v-if="canCentre || delegate" #actions>
+                <template #actions>
+                  <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-git-fork" label="Voir dans l'arbre" data-test="relations-in-tree" @click="talkView = 'tree'" />
                   <template v-if="delegate">
                     <b class="card-rel__usedtitle">Ce qu'a utilisé {{ centreParty(delegate)?.name }}</b>
                     <UButton
@@ -157,7 +177,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             </div>
           </template>
           <template v-else-if="talkView === 'tree' && detail.orchestrator">
-            <SessionTreeView v-if="tree" :tree="tree" :now="now" inline />
+            <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline />
             <BaseEmpty v-else>L'arbre se lit…</BaseEmpty>
           </template>
           <SessionChat v-else-if="detail.orchestrator && chat" :chat="chat" :session="detail.orchestrator.name" :now="now">

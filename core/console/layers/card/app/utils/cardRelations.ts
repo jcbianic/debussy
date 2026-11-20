@@ -28,6 +28,13 @@ export const cardPartyState = (p: CardRelationParty): string => p.states.at(-1)?
 export const CARD_STATE_WORD: Record<string, string> = { running: "actif", idle: "en pause", done: "fait", failed: "en échec", archived: "archivé" };
 /** What a label says beside the name for the states that move: « ● actif », « en pause ». */
 export const cardPartyMark = (p: CardRelationParty) => (cardPartyState(p) === "running" ? "● actif" : cardPartyState(p) === "idle" ? "en pause" : "");
+/** The exchange chosen, held above the star and the tree: its two ends in a fixed order (`a|b`), whichever is named first. */
+export const cardPairKey = (a: string, b: string) => [a, b].sort().join("|");
+/** What the star calls the exchange chosen from its centre: the other end of the pair, null when none is chosen or the pair is not the centre's. */
+export const cardPickedOf = (pair: string | null, centre: string): string | null => {
+  const ends = pair?.split("|") ?? [];
+  return ends.length === 2 && ends.includes(centre) ? ends.find((k) => k !== centre) ?? null : null;
+};
 /** The agents that run now, whose reading is read again. */
 export const cardRelationsRunning = (r: CardRelationsRead | null | undefined) => !!r?.parties.some((p) => cardPartyState(p) === "running");
 

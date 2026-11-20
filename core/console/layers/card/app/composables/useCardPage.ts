@@ -2,7 +2,7 @@
 // on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time) and the split of its cost, which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
-// session's run starts or ends, and every 10 s while the card goes on; and the conversation with its orchestrator, read while its tab is open, and its relations, read while that view of it is the one shown. Both card pages orchestrate through here; the dashboard draws.
+// session's run starts or ends, and every 10 s while the card goes on; and the conversation with its orchestrator, read while its tab is open, and its relations, read while the Relations view or the Tree is the one shown (the Tree is drawn from them). Both card pages orchestrate through here; the dashboard draws.
 export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
@@ -61,9 +61,13 @@ export function useCardPage(id: Ref<string>) {
   const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
   // The view of the talk tab (`?lecture=`, next to `?vue=`); its relations are read while it is the one shown, and again when the orchestrator's runs change.
   const { lecture, centre } = useCardLecture();
-  const related = useCardRelations(() => id.value, () => tab.value === CARD_TALK_TAB && lecture.value === "relations" && !!data.value?.orchestrator,
+  // The tree is drawn from the same reading, so it is read while either view is the one shown.
+  const related = useCardRelations(() => id.value, () => tab.value === CARD_TALK_TAB && lecture.value !== "chat" && !!data.value?.orchestrator,
     () => (data.value?.orchestrator ? `${data.value.orchestrator.runs}:${data.value.orchestrator.status}` : null));
   // What the star's centre and the delegate chosen used (the dashboard says which): read on demand, again when their runs change, never on a tick.
+  // The exchange chosen (`a|b`) is held here, above the star and the tree, which both show it: it stays chosen from one view to the other.
+  const pair = ref<string | null>(null);
+  watch(id, () => { pair.value = null; });
   const wanting = ref<string[]>([]);
   const runsOf = (key: string) => related.relations.value?.parties.find((p) => p.key === key)?.runs.map((r) => `${r.session}:${r.n}:${r.status}`).join(",") ?? "";
   const instrumented = useCardInstruments(() => id.value, () => wanting.value.map((party) => ({ party, signature: runsOf(party) })),
@@ -97,5 +101,5 @@ export function useCardPage(id: Ref<string>) {
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, pair, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

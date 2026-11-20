@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
 
 const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
 
@@ -356,4 +356,14 @@ test("the glide closes on its target and says when it is done; a newcomer starts
   assert.deepEqual([first.next.x, first.busy], [50, true]);
   assert.deepEqual(cardGlideStep({ x: 99.9, r: 19.9 }, { x: 100, r: 20 }, 0.5), { next: { x: 100, r: 20 }, busy: false });
   assert.deepEqual(cardGlideStep({ x: 0 }, { x: 100 }, 1), { next: { x: 100 }, busy: false }, "under reduced motion it lands at once");
+});
+
+test("the exchange chosen is held as a pair, whichever way round its two ends are named; from a centre it is the other end, or none", () => {
+  assert.equal(cardPairKey("assignment:2", "assignment:1"), cardPairKey("assignment:1", "assignment:2"));
+  assert.equal(cardPairKey("director", "assignment:1"), "assignment:1|director");
+  const pair = cardPairKey("assignment:1", "assignment:2");
+  assert.equal(cardPickedOf(pair, "assignment:1"), "assignment:2");
+  assert.equal(cardPickedOf(pair, "assignment:2"), "assignment:1", "seen from the other end");
+  assert.equal(cardPickedOf(pair, "assignment:3"), null, "a pair that does not touch the centre is not one of its exchanges");
+  assert.equal(cardPickedOf(null, "assignment:1"), null);
 });

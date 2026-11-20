@@ -53,3 +53,22 @@ test("a click on a sub-session's column asks to inspect it, the Director's colum
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   assert.equal(emitted.leave?.length, 1);
 });
+
+const TWO = {
+  ...FAMILY, sessions: [node("lead"), node("ia", { owner: "lead", owner_name: "lead", depth: 1, link: 0 }), node("ib", { owner: "lead", owner_name: "lead", depth: 1, link: 1 })],
+  messages: [...FAMILY.messages, { id: 3, sender: "lead", sender_name: "lead", sender_run: 1, session: "ib", body: "partie B", at: T(3), delivered_at: T(3), run: 1, state: "delivered", link: 1 }],
+  links: [...FAMILY.links, { owner: "lead", owner_name: "lead", session: "ib", steps: [{ at: T(3), message: 3, run: null }], down: 1, up: 0, results: 0 }],
+} as unknown as Tree;
+
+test("the pair chosen is the page's to hold: it is shown when given, 0 when not, and a click or a step tells the page", async () => {
+  const alone = await mount(TreeView, { tree: TWO, now: Date.parse(T(30)) });
+  assert.match(alone.find("[data-test=link-panel]")!.textContent!, /partie A/, "no pair given: the first, as the session's page always showed");
+  const given = await mount(TreeView, { tree: TWO, now: Date.parse(T(30)), pair: 1 });
+  assert.match(given.find("[data-test=link-panel]")!.textContent!, /partie B/);
+  const arrows = given.findAll("[data-test=arrow]");
+  arrows[0]!.dispatchEvent(new Event("click", { bubbles: true }));
+  await nextTick();
+  assert.deepEqual(given.emitted["update:pair"]?.at(-1), [0], "the page is told which pair was clicked");
+  const none = await mount(TreeView, { tree: TWO, now: Date.parse(T(30)), pair: null });
+  assert.equal(none.find("[data-test=link-panel]"), null, "null: none is chosen");
+});
