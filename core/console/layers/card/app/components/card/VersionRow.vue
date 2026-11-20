@@ -7,6 +7,7 @@
 import type { CardShelf } from "../../utils/cards";
 import type { ScrollEdges } from "~/utils/scroll";
 
+const { shortTime } = useFormat();
 const props = defineProps<{ shelf: CardShelf; shown: number; fresh?: readonly number[] }>();
 const emit = defineEmits<{ show: [n: number] }>();
 
