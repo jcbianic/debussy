@@ -31,6 +31,21 @@ carte armée est `unstarted` : la pause est la cause connue et voulue, mais Card
 fichier `PAUSE` n'est pas du grand livre), donc la carte est dite arrêtée ; aucun message ne part à tort (le tell est refusé par la même
 pause, et la passe qui suit la levée démarre les cartes avant de relire leur activité).
 
+**D2 bis. Un second seuil : `silent`, la carte qui travaille sans un mot (amendement, carte 70, 2026-11-19).** D2 ne voit que la carte dont
+l'orchestrateur s'est arrêté : une carte `running` n'est jamais arrêtée, et un run qui ne finit pas (une délégation bloquée, une attente
+longue dans la file des commandes) passe inaperçu. `[watch]` reçoit une clé facultative, `silent` (même grammaire que `stalled` : de 1m à 7d ;
+sans la clé, le board ne guette pas ce silence ; il n'y a pas de valeur 0). Une carte est *silencieuse* quand son activité est `running`
+(une délégation en cours y compte) et que son journal n'a reçu aucune ligne, de qui que ce soit, depuis `silent` minutes : une ligne
+quelconque (un `progress`, une décision, une réponse du Directeur) remet le compteur à zéro. Aucun nom d'état n'entre dans la règle : on
+ne dit pas qu'une carte « validée » doit bouger, on dit qu'une carte qui travaille doit laisser une trace. Une carte en pause (ADR 0059) est
+`paused`, pas `running` : elle n'est pas signalée ; une carte arrêtée reste le fait de `stalled` seul, les deux mots s'excluent.
+
+Le signalement réutilise D3 et D4 tels quels : le même poste `[watch]`, la même garde et le même pool, `card_told` au genre `watch` ; sa clé
+est l'horodatage de la dernière ligne du journal (celle d'un arrêt reste l'instant où la carte s'est arrêtée), donc un silence est dit une fois,
+et de nouveau après une ligne puis un nouveau silence. Le message dit « travaille sans un mot depuis … » puis le pointeur de relecture :
+des données, jamais une commande à exécuter (ADR 0017, A12). Le calcul est fait par Card, avec son horloge, au moment de la passe : le mot
+n'est pas gardé, et la vue d'une carte ne change pas.
+
 **D3. La garde et le pool.** Elle commence au premier signalement, pas à l'armement. Une carte arrêtée a un gardien : l'agent
 `task-<board>-<n>` qui la garde déjà, sinon le premier qui a moins de `pool` cartes, sinon un nouveau naît (possédé par `board:<id>`, dans
 le `workdir` du board, né à son premier message, relevé à son seuil comme un master : ADR 0042, D5). Aucun plafond du nombre de task masters : il
@@ -66,3 +81,25 @@ watchers et leurs rondes ».
 ## Ce qui n'est pas décidé
 
 Plusieurs rôles de task master par board ; un plafond du nombre de task masters.
+
+## Amendement (carte 56) : l'instant de l'arrêt
+
+`Watch.stalls_at` dit quand une carte candidate sera arrêtée (`since + stalled`, vide si elle n'est pas candidate), et `stalls` se
+calcule dessus (D2 : une seule règle). La vue `masters` liste les candidates avec leur instant, dites ou non ; la passe garde celles dont
+l'instant est venu, son comportement ne change pas. Lire ne tire aucun agent et ne fait naître personne (D3 : la garde commence toujours
+au premier signalement).
+
+Qui garde une carte arrêtée se lit sur son activité (`kept_by`, le nom de l'affectation du task master à qui l'arrêt en cours a été
+dit, tel que `card_watch` le garde) : vide quand la carte n'est pas arrêtée, pas encore dite, ou qu'elle a repris, même si `card_watch`
+la garde encore (même règle que `stop_told`). La console le montre sur la tuile et y mène : le clic ouvre le panneau du task master sur
+Cartes. Elle ne calcule rien.
+
+## Amendement (carte 56) : suspendre la garde
+
+Un interrupteur de la machine, par poste (`watch` : tous les task masters du pool), dans `card_off (board, what, since)` : sans ligne, le poste est allumé. Il ne dit rien du
+fichier du board ; le Directeur le tourne par `PUT /boards/{id}/masters/{post}` (`Cards.switch_master`, qui rend la vue `masters`) ou
+`debussy board master on|off`, sans rien écrire au journal (comme une routine, ADR 0041 D5). Suspendue, la passe ne dit rien à la garde et ne juge rien (ni `stalled`, ni `deliver`) ; les gardes et la marque « arrêtée » restent, et `clear_watch` tourne toujours : une carte gardée qui finit pendant la suspension libère sa place. Reprise, de nouveaux task masters peuvent naître, un par tranche de `pool` cartes.
+
+Ce qui est dû reste dû : la preuve (`card_told`) ne s'écrit qu'à la livraison, donc ce que la suspension a retenu part **une fois** à la reprise,
+d'un coup. Une session déjà au travail continue : on n'arrête rien. La vue dit `off` (qui prime sur le statut) et `off_since` ; la console
+barre la puce ou la pastille, montre le bandeau et le bouton Suspendre / Reprendre, et ne calcule aucun nombre.

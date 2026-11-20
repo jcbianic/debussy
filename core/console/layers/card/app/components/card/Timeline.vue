@@ -5,6 +5,7 @@
 // its length and its cost. A phase is unfolded at first when it is the card's last or it met friction; a click folds it or unfolds it.
 // Presenter: the brick computed every number.
 import type { CardPhase, CardSplit, CardTimelineView } from "../../utils/cards";
+const { zone, hour } = useFormat();
 
 const props = withDefaults(defineProps<{ timeline: CardTimelineView; outcome?: string }>(), { outcome: "" });
 const summary = computed(() => cardTimelineSummary(props.timeline, props.outcome));
@@ -44,7 +45,7 @@ const said = (x: CardSplit) => parts(x).map((p) => `${p.label} ${lasting(x[p.key
           <span class="timeline__node" aria-hidden="true" />
           <button type="button" class="timeline__head" :aria-expanded="unfolded(p, i)" @click="toggle(p, i)">
             <b>{{ cardPhaseLabel(p) }}</b><span class="num">{{ lasting(p.total_s) }}</span>
-            <small class="num">{{ cardPhaseWindow(p) }}</small><small v-if="p.cost_usd" class="num">{{ usd(p.cost_usd) }}</small>
+            <small class="num">{{ cardPhaseWindow(p, zone) }}</small><small v-if="p.cost_usd" class="num">{{ usd(p.cost_usd) }}</small>
             <small v-if="p.by_name">par {{ p.by_name }}</small>
           </button>
           <div class="timeline__bar" :style="{ width: `${cardPhaseWidth(p.total_s, longest)}%` }" role="img" :aria-label="said(p.split)">
@@ -53,7 +54,7 @@ const said = (x: CardSplit) => parts(x).map((p) => `${p.label} ${lasting(x[p.key
           <p class="timeline__mini" data-test="card-phase-split"><span v-for="x in parts(p.split)" :key="x.key"><i class="timeline__swatch" :data-part="x.key" />{{ x.label }} {{ lasting(p.split[x.key]) }}</span></p>
           <ol v-if="unfolded(p, i) && p.rows.length" class="timeline__rows">
             <li v-for="(r, j) in p.rows" :key="j" :data-kind="r.kind" :data-friction="r.friction || undefined" data-test="card-row">
-              <time class="num" :datetime="r.at">{{ shortTime(r.at).slice(6) }}</time>
+              <time class="num" :datetime="r.at">{{ hour(r.at) }}</time>
               <UIcon :name="cardRowIcon(r)" class="icon-s" />
               <span class="timeline__text">{{ cardRowText(r) }}</span>
               <span class="num timeline__chip">{{ r.seconds ? lasting(r.seconds) : "" }}</span>

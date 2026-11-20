@@ -3,6 +3,7 @@
 // read it, each by its sender as a run draws it (BasePersona). Nothing when none waits.
 import type { Who } from "../../utils/chat";
 import type { MessageView } from "../../utils/sessions";
+const { shortTime } = useFormat();
 
 defineProps<{ queue: MessageView[]; session: string; who?: Who }>();
 </script>

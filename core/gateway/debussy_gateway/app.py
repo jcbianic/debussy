@@ -36,7 +36,7 @@ from debussy.build import Debussy, build
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy_gateway import account, agent, board, card, director, extension, host, instance, limits, queue, session
+from debussy_gateway import account, agent, board, card, director, extension, host, instance, journal, limits, queue, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
@@ -45,6 +45,7 @@ ROUTERS = (
     agent.router,
     board.router,
     card.router,
+    journal.router,
     host.router,
     queue.router,
     account.router,
