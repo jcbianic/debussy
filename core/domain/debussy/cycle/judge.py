@@ -14,6 +14,7 @@ from debussy.cycle.model import (
     OFF,
     OTHERS,
     CardType,
+    ChildrenEnded,
     Condition,
     Decided,
     Decision,
@@ -126,12 +127,17 @@ class Cycle:
                 return f"une décision verte « {dx.label if dx else x} »"
             case Demanded():
                 return "les artefacts que le Directeur en a demandés"
+            case ChildrenEnded():
+                return "toutes ses sous-cartes terminées"
 
     def _lack(self, t: CardType, c: Condition, f: Facts, to: str) -> str:
         """What a condition that does not hold asks, in words: `describe`, and for what was demanded, the artifacts still missing."""
         if isinstance(c, Demanded):
             labels = ", ".join(f"« {a.label} »" for x in lacking(t, f, to) if (a := t.artifact(x)) is not None)
             return f"les artefacts demandés : {labels}"
+        if isinstance(c, ChildrenEnded):
+            at_work = ", ".join(str(n) for n, outcome in f.children if not outcome)
+            return f"que toutes ses sous-cartes soient terminées : {at_work} {'est' if ',' not in at_work else 'sont'} en cours"
         return self.describe(c)
 
     def _briefs(self, t: CardType, c: Condition, f: Facts, to: str) -> list[str]:

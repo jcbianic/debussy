@@ -3,7 +3,7 @@
 // cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
-// to a line; or the board's own journal, what happened to it and what its master notes in it. Its master (a post's board has none) has its
+// to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. Its master (a post's board has none) has its
 // pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
 // its master first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states). « Supprimer » (a board of its own, never a post's), in its
@@ -11,6 +11,7 @@
 // which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
 import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
+import type { JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
@@ -29,9 +30,14 @@ await limitsReady;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
-const journal = useCardJournal(() => ({ board: id.value, state: at.value }), { poll: true });
-const { who, lines, more, older } = journal;
+const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, poll: true });
+const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
+// Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
+const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? boardCardPath(id.value, Number(journalOwner(l).ref)) : "");
+/** Where a number of the glance leads: a card to its page on this board; a board, the page itself. */
+const ownerTo = (owner: string) => (owner.startsWith("card:") ? boardCardPath(id.value, Number(owner.slice(5))) : "");
+const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
 const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
 const sessionTo = (key: string) => sessionPath({ id: key });
@@ -73,7 +79,14 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
-    <BoardJournal v-if="tab === 'journal'" :journal="data.journal" />
+    <template v-if="tab === 'journal'">
+      <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
+      <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
+      <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
+                   empty="Rien n'est encore arrivé au board." @older="older">
+        <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
+      </BaseJournal>
+    </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <template v-else>
       <BaseNotice v-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">Aucune carte ne correspond à « {{ search.trim() }} ».</BaseNotice>
@@ -109,10 +122,11 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
       <BoardRail :detail="data" />
-      <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
-        <BoardJournalState v-model="at" :states="data.board.states" />
-        <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
-                     empty="Rien n'est écrit sur ses cartes." @older="older" />
+      <BaseFold v-if="tab !== 'journal'" title="Journal" icon="i-lucide-scroll-text">
+        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
+                     empty="Rien n'est écrit ici." @older="older">
+          <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
+        </BaseJournal>
       </BaseFold>
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
