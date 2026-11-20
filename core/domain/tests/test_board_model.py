@@ -897,6 +897,16 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
 
 
+def test_a_dag_type_is_always_interactive_so_its_unanswered_boxes_always_hold_the_verdict():
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "plan"\nform = "dag"\n'
+    t = grammar.parse(minimal(typed)).cards.types[0]
+    assert [(a.form, a.interactive) for a in t.artifacts] == [("dag", "always")]  # the default of a dag, as of a questionnaire
+    assert [a.interactive for a in grammar.parse(minimal(typed + 'interactive = "always"\n')).cards.types[0].artifacts] == ["always"]
+    for other in ("optional", "never"):
+        why = refused(minimal(typed + f'interactive = "{other}"\n'))
+        assert ".interactive" in why and "DAG" in why and "always" in why
+
+
 def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
     typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types.artifacts]]\nid = "diff"\n'
     t = grammar.parse(minimal(typed)).cards.types[0]

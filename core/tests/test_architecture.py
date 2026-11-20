@@ -462,9 +462,9 @@ INTERFACE = {
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (
-        21,
+        23,
         8,
-    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61)
+    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag (card 55)
     "journal": (
         16,
         8,
@@ -626,6 +626,7 @@ ARTIFACT_TESTS = [
     "test_artifact_model.py",
     "test_artifact_store.py",
     "test_artifact_deposit.py",
+    "test_artifact_dag.py",
 ]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
 
 

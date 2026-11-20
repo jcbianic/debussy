@@ -46,7 +46,19 @@ from dataclasses import dataclass, field
 from statistics import median
 from typing import Literal, cast
 
-from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
+from debussy.artifact import (
+    AnswerView,
+    Artifact,
+    ArtifactType,
+    ArtifactView,
+    CommentView,
+    NodeState,
+    Version,
+    applicable,
+    dag_states,
+    proofs,
+    shelves,
+)
 from debussy.card import measure as ms
 from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
 from debussy.card.views import (
@@ -425,6 +437,7 @@ class Notes:
 
     replies: Mapping[int, Mapping[str, AnswerView]]
     comments: Mapping[int, list[CommentView]]
+    states: Mapping[int, Mapping[str, NodeState]] = field(default_factory=dict)  # the boxes of the last dag of each type, by its place
 
 
 def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> Notes:
@@ -443,26 +456,55 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
                     actor_name=shown(e.actor, names),
                 )
             )
-    return Notes(_replies(found, held, names), comments)
+    return Notes(_replies(found, held, names), comments, _states(found, held, names))
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
     label = words.artifacts.get(a.deposit.type, a.deposit.type)
-    return ArtifactView.of(a, label, names, notes.replies.get(a.place, {}), notes.comments.get(a.place, []))
+    return ArtifactView.of(a, label, names, notes.replies.get(a.place, {}), notes.comments.get(a.place, []), notes.states.get(a.place))
 
 
 def _replies(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, dict[str, AnswerView]]:
     """The last answer to each question, by its questionnaire's place and its id."""
     out: dict[int, dict[str, AnswerView]] = {}
+    for place, question, answer in _answers(lines, held, names):
+        out.setdefault(place, {})[question] = answer
+    return out
+
+
+def _answers(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> list[tuple[int, str, AnswerView]]:
+    """Each answer, in the journal's order: the place of the deposit it is to, its question, and what it says."""
+    out: list[tuple[int, str, AnswerView]] = []
     for e in lines:
         if e.kind == "reply":
             r = replied(e)
-            asked = held[r.artifact].deposit.questions if r.artifact in held else ()
+            asked = held[r.artifact].deposit.every_question if r.artifact in held else ()
             q = next((x for x in asked if x.id == r.question), None)
             label = (q.option(r.option) if q else None) or r.option
-            out.setdefault(r.artifact, {})[r.question] = AnswerView(
-                option=r.option, label=label, note=r.note, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+            out.append(
+                (
+                    r.artifact,
+                    r.question,
+                    AnswerView(option=r.option, label=label, note=r.note, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)),
+                )
             )
+    return out
+
+
+def _states(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, Mapping[str, NodeState]]:
+    """The boxes of the last dag of each type, each in its state (`dag_states`), by the place of that dag. The answers to a type's
+    questions count from whichever version they were given on: the last one to each question stands."""
+    versions: dict[str, list[int]] = {}
+    for n, a in sorted(held.items()):
+        if a.deposit.nodes:
+            versions.setdefault(a.deposit.type, []).append(n)
+    if not versions:
+        return {}
+    given = _answers(lines, held, names)
+    out: dict[int, Mapping[str, NodeState]] = {}
+    for places in versions.values():
+        replies = {q: (p, a.option, a) for p, q, a in given if p in places}
+        out[places[-1]] = dag_states([(p, held[p].deposit.nodes) for p in places], replies)
     return out
 
 

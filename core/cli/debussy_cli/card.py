@@ -330,8 +330,12 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
             )
             for q in a.questions:
-                answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
-                lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
+                lines.append(question_text(q, "  "))
+            if a.nodes:  # the last dag of a type: a line of count, then box by box
+                lines.append(f"  boxes {len(a.nodes)}: " + ", ".join(f"{s} {n}" for s, n in a.tally.items()))
+                for n in a.nodes:
+                    lines.append(f"  box {n.id} « {n.label} »  {n.state}  needs {', '.join(n.needs) or '-'}")
+                    lines += [question_text(q, "    ") for q in n.questions]
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
         for want in d.demands:
             lines.append(
@@ -679,6 +683,11 @@ def artifact(
     debussy = wiring.debussy()
     for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
+
+
+def question_text(q: Any, indent: str) -> str:
+    answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
+    return f"{indent}question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}"
 
 
 def deposited_text(d: Deposited) -> str:
