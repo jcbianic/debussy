@@ -1,6 +1,6 @@
 """The line of the agents (ADR 0042, D7), pure: who reports to whom, read from what each agent writes, a broken link read and flagged."""
 
-from debussy.agent.model import departments, line, tree, under
+from debussy.agent.model import departments, line, tree
 
 
 def test_each_agent_has_its_chief_and_those_who_report_to_it_by_id():
@@ -40,14 +40,3 @@ def test_each_department_is_its_own_tree_a_chief_in_another_one_leaving_its_agen
         ("Tech", [("poulenc", 0), ("ravel", 0), ("satie", 1)]),
         ("", [("lili", 0)]),  # no department: last
     ]
-
-
-def test_under_an_agent_are_those_who_report_to_it_directly_or_further_down_depth_first_by_id():
-    places = line({"ravel": "", "satie": "ravel", "faure": "ravel", "poulenc": "satie", "lili": ""})
-    assert under(places, "ravel") == ["faure", "satie", "poulenc"]
-    assert (under(places, "satie"), under(places, "lili"), under(places, "nobody")) == (["poulenc"], [], [])
-
-
-def test_under_a_broken_link_nobody_is_followed():
-    places = line({"ravel": "satie", "satie": "ravel", "poulenc": "satie", "lili": "nobody"})
-    assert (under(places, "satie"), under(places, "ravel"), under(places, "nobody")) == (["poulenc"], [], [])

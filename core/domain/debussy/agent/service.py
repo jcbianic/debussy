@@ -10,9 +10,9 @@
                              there is none (then its first session started with its brief and the message); told through its current
                              session, which `Sessions.tell` starts, resumes, queues or holds
   delegate(req, caller)      a delegation (ADR 0042, D2, D7): the caller, a session of an assignment, asks an agent below its own in
-                             the line (`model.under`) for a piece of work: an assignment of that agent born, owned by the caller's,
-                             working where it works, told the brief then the text; refused out of the line, and to whoever is not
-                             the session of an assignment
+                             any agent declared for a piece of work: an assignment of that agent born, owned by the caller's,
+                             working where it works, told the brief then the text; refused to an unknown agent, to one already in
+                             the chain of owners, and to whoever is not the session of an assignment
   birth(name, birth, caller) the agent of that name, role and owner, or one born: an agent that owns before it speaks, with no session
   get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
@@ -188,29 +188,26 @@ class Assignments:
 
     def delegate(self, req: Delegation, caller: Caller) -> Told:
         """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
-        the text), working in the folder the caller's works in. The line bounds it (ADR 0042, D7): only an agent below the caller's,
-        directly or further down, as the agents' files say it now; a declared right, never a security boundary (ADR 0018). What
-        a brick above gives an assignment (the Instance Master's subjects) is no delegation through the line and goes through `tell`."""
+        the text), working in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
+        an agent already in the chain of owners of the caller's assignment, the caller's own included, is refused, so that a chain
+        always ends (ADR 0071, D2); a declared right, never a security boundary (ADR 0018). What a brick above gives an assignment
+        (the Instance Master's subjects) is no delegation and goes through `tell`."""
         if caller.kind != "session":
-            raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID), à un agent sous le sien")
+            raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID)")
         session = self._sessions.get(caller.ref).session
         kind, _, ref = session.owner.partition(":")
         with self._lock:
             mine = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
         if not mine:
+            raise refused("NO_ASSIGNMENT", f"la session {session.name} n'est celle d'aucune affectation : elle n'a pas d'où déléguer")
+        known = self.declared()
+        if req.to not in known:
+            raise refused("UNKNOWN_AGENT", f"l'agent {req.to} n'est déclaré nulle part : les agents connus sont {', '.join(known)}")
+        with self._lock:
+            chain = self._chain(mine[0])
+        if req.to in chain:
             raise refused(
-                "NO_ASSIGNMENT", f"la session {session.name} n'est celle d'aucune affectation : elle n'a pas de ligne d'où déléguer"
-            )
-        chief = mine[0].entry.role
-        below = d.under(self._organisation({chief}).places, chief)
-        if not below:
-            raise refused(
-                "NO_LINE", f"l'agent {chief} n'a personne sous lui dans la ligne des agents (reports_to) : il ne délègue à personne"
-            )
-        if req.to not in below:
-            raise refused(
-                "OUT_OF_LINE",
-                f"{req.to} n'est pas sous {chief} dans la ligne des agents (reports_to) : {chief} délègue à {', '.join(below)}",
+                "IN_CHAIN", f"{req.to} est déjà dans la chaîne ({' → '.join(chain)}) : il ne peut pas la rejoindre une seconde fois"
             )
         birth = Birth(
             role=req.to,
@@ -247,7 +244,7 @@ class Assignments:
 
     def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
         """The sessions of these owners (`<kind>:<ref>`), of the assignments they hold and of the delegations below those, down the
-        line, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
+        chain, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
         archived with their sessions; nothing is destroyed."""
         keys = list(dict.fromkeys(owners))
         level = keys
@@ -258,6 +255,19 @@ class Assignments:
                 break
             keys += level
         return self._sessions.retire(keys, caller, reason)
+
+    def _chain(self, held: Listed) -> list[str]:
+        """Inside the lock: the agents of the chain of owners that ends at `held`, from the furthest owner to `held`'s own: each
+        `assignment:<id>` owner followed up, a set of those seen guarding a loop that cannot be written."""
+        chain, seen, at = [held.entry.role], {held.entry.id}, held
+        while True:
+            owner = at.entry.owner
+            found = self._store.listed(id=int(owner.ref)) if owner.kind == "assignment" and owner.ref.isdigit() else []
+            if not found or found[0].entry.id in seen:
+                return chain[::-1]
+            at = found[0]
+            seen.add(at.entry.id)
+            chain.append(at.entry.role)
 
     def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
         """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the

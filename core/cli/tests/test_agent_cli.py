@@ -175,11 +175,11 @@ def test_agent_show_prints_its_department_and_its_line_and_list_its_department(w
     assert listed[0].startswith("faure") and listed[1].startswith("  ! reports_to") and listed[2].split()[-2:] == ["in", "Tech"]
 
 
-def test_agent_delegate_asks_an_agent_below_the_callers_own_in_the_line_and_out_of_it_is_refused(world, cli):
+def test_agent_delegate_asks_any_agent_declared_and_one_already_in_the_chain_is_refused(world, cli):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "ravel.toml").write_text("")
-    (folder / "satie.toml").write_text('reports_to = "ravel"\n')
+    (folder / "satie.toml").write_text("")
     told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
     inside = {"DEBUSSY_SESSION_ID": told.session}
     r = cli("agent", "delegate", "--to", "satie", "--name", "relecture", "--brief", "Relis la PR 12.", "Dis-moi", "tout.", env=inside)
@@ -188,7 +188,8 @@ def test_agent_delegate_asks_an_agent_below_the_callers_own_in_the_line_and_out_
     assert (d.role, d.owner_name, d.requester) == ("satie", "ravel-7", told.session)
     assert world.sessions.get("relecture").messages[0].body == "Relis la PR 12.\n\n---\n\nDis-moi tout."
     refused = cli("agent", "delegate", "--to", "ravel", "x", env={"DEBUSSY_SESSION_ID": world.sessions.get("relecture").session.id})
-    assert refused.exit_code == 3 and "satie n'a personne sous lui" in refused.output
+    assert refused.exit_code == 3 and "ravel est déjà dans la chaîne (ravel → satie)" in refused.output
+    assert cli("agent", "delegate", "--to", "nobody", "x", env=inside).exit_code == 3
     assert cli("agent", "delegate", "--to", "satie", "x").exit_code == 3  # outside any session: the Director delegates to nobody
     assert [x.split()[:4] for x in cli("agent", "show", "--name", "ravel").output.splitlines() if x.startswith("delegated")] == [
         ["delegated", "to", "satie", d.key]
