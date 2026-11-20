@@ -882,6 +882,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await palette.waitFor();
   assert.match(await palette.innerText(), /Aller à[\s\S]*Sessions[\s\S]*Démo[\s\S]*Console[\s\S]*Palette/);
   await page.keyboard.type("Compte");
+  await page.waitForFunction(() => /Compte/.test(document.querySelector("[data-test=palette] [role=option]")?.textContent ?? ""));   // the filter has answered: Enter takes its first
   await keys("Enter");
   await page.waitForURL(/\/account$/);
   await palette.waitFor({ state: "detached" });
@@ -1381,9 +1382,12 @@ test("a board's master has several conversations: a new one is begun, each is re
   await page.keyboard.press("Escape");
 });
 
+// The tabs of a board are in its header, or, once the page has scrolled and the header is compact, in its compact copy: the one in view.
+const showTab = (name) => page.locator("[data-test=board-tab], [data-test=board-tab-compact]").locator("button:visible", { hasText: name }).first().click();
+
 test("a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself", async () => {
   await page.goto(`${BASE}/boards/flux`);
-  await page.click("[data-test=board-tab] button:has-text('Journal')");
+  await showTab("Journal");
   await page.waitForURL(/\/boards\/flux\?view=journal$/);
   const journal = page.locator("[data-test=journal]");
   await journal.locator("[data-test=journal-episode]").first().waitFor();
@@ -1407,24 +1411,30 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   await page.selectOption("[data-test=board-journal-state]", "doing");
   await page.waitForFunction((n) => document.querySelectorAll("[data-test=journal] li").length < n, all);
   const narrowed = await journal.locator("li").count();
-  await page.click("[data-test=board-tab] button:has-text('Cartes')");
+  await showTab("Cartes");
   await page.locator("[data-test=board-columns]").waitFor();
   await openFold("Journal");
   assert.equal(await page.locator("[data-test=page-rail] [data-test=journal] li").count(), narrowed);
-  await page.click("[data-test=board-tab] button:has-text('Journal')");
+  await showTab("Journal");
   await page.selectOption("[data-test=board-journal-state]", "");
   // a fold opens
+  // a fold opens: the progress note the card's orchestrator writes is a trace, folded in its episode (it fails if nothing is folded)
+  const cardId = (await cardLine.getAttribute("href")).split("/").at(-1);
+  assert.equal(debussy("card", "progress", "--id", cardId, "Je", "range", "le", "flux.").status, 0);
   const fold = journal.locator("[data-test=journal-fold]").first();
-  if (await fold.count()) {
-    await fold.locator("button").first().click();
-    await fold.locator("[aria-expanded=true], .journal-fold__toggle[aria-expanded=true]").first().waitFor();
-  }
+  await fold.waitFor({ timeout: 4000 });
+  await fold.locator("button").click();
+  await fold.locator(".journal-fold__toggle[aria-expanded=true]").waitFor();
+  assert.match(await fold.innerText(), /Je range le flux\./);
+  // an episode says its hour once
+  const episodes = await journal.locator("[data-test=journal-episode]").all();
+  for (const e of episodes) assert.equal(await e.locator("time").count(), 1);
   assert.equal(await page.locator("[data-test=journal] form").count(), 0);   // his lines are what his acts leave (ADR 0065)
   // a line that arrives shows without a reload
   const told = await gateway("/boards/flux/master", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne qui arrive." }) });
   assert.ok(told.ok, `tell: ${told.status}`);
   await journal.locator("li", { hasText: "Une ligne qui arrive." }).waitFor({ timeout: 4000 });
-  await page.click("[data-test=board-tab] button:has-text('Cartes')");
+  await showTab("Cartes");
   await page.locator("[data-test=board-columns]").waitFor();
 });
 
@@ -1816,6 +1826,43 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await tile.locator("[data-test=board-decide]").click();
   await page.waitForURL(`**/boards/livraison/cards/${id}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
+});
+
+test("a board's journal opens on the glance: a verdict given meanwhile moves the boxes and ends the wait, with no reload", async () => {
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte au coup d'œil", board: "livraison" }) });
+  const { id } = await r.json();
+  const demo = join(tmp, "demo-glance.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // it awaits the Director's verdict
+  await page.goto(`${BASE}/boards/livraison?view=journal`);
+  const box = (name) => page.locator(`[data-test=journal-today-${name}]`);
+  const count = async (name) => Number((await box(name).locator("b").innerText()).trim());
+  await box("waiting").locator("a", { hasText: `n° ${id}` }).waitFor({ timeout: 8000 });   // it waits for him now, and the box says since when
+  assert.match(await box("waiting").innerText(), /depuis/);
+  const waiting = await count("waiting");
+  const verdicts = await count("verdicts");
+  // its episode in the frieze is ringed and says since when
+  await page.locator("[data-test=journal-episode][data-wait=open]", { hasText: "Une carte au coup d'œil" }).first().waitFor();
+  assert.match(await page.locator("[data-test=journal-wait]").first().innerText(), /vous attend depuis/);
+  // the Director's verdict, given while the tab is open
+  const verdict = await gateway(`/cards/${id}/decisions`, { method: "POST", headers: json, body: JSON.stringify({ decision: "validation", option: "ok" }) });
+  assert.ok(verdict.ok, `decide: ${verdict.status}`);
+  await page.waitForFunction(([n]) => Number(document.querySelector("[data-test=journal-today-verdicts] b")?.textContent) === n, [verdicts + 1], { timeout: 8000 });
+  assert.equal(await box("verdicts").locator(`a[data-tone=ok]`, { hasText: `n° ${id}` }).count(), 1);
+  await page.waitForFunction(([n]) => Number(document.querySelector("[data-test=journal-today-waiting] b")?.textContent) === n, [waiting - 1], { timeout: 8000 });
+  assert.equal(await box("waiting").locator("a", { hasText: `n° ${id}` }).count(), 0);
+  // the rhythm: today's row, its click brings that day into the frieze
+  const today = page.locator("[data-test=journal-rhythm-day]").first();
+  await today.waitFor();
+  await today.click();
+  await page.locator("[data-test=journal-day][data-day]").first().waitFor();
+  // the glance leads to its card
+  await box("verdicts").locator("a", { hasText: `n° ${id}` }).click();
+  await page.waitForURL(new RegExp(`/boards/livraison/cards/${id}$`));
+  await page.locator("[data-test=journal-today]").waitFor({ state: "detached" });   // a card's page: the frieze alone
+  await page.click("[data-test=card-tab-journal]");   // the card's frieze, with its waits, and nothing of the board's glance
+  await page.locator("[data-test=journal]").waitFor();
+  assert.equal(await page.locator("[data-test=journal-rhythm]").count(), 0);
 });
 
 test("a card is put aside from its page: its tile says « En pause » even when it awaits the Director, and resuming takes it back", async () => {

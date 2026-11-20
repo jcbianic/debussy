@@ -31,10 +31,12 @@ const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
 const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, poll: true });
-const { who, lines, more, older } = journal;
+const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
 // Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
 const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? boardCardPath(id.value, Number(journalOwner(l).ref)) : "");
+/** Where a number of the glance leads: a card to its page on this board; a board, the page itself. */
+const ownerTo = (owner: string) => (owner.startsWith("card:") ? boardCardPath(id.value, Number(owner.slice(5))) : "");
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
 const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
@@ -77,10 +79,14 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
-    <BaseJournal v-if="tab === 'journal'" v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :line-to="lineTo" :file-to="fileTo"
-                 empty="Rien n'est encore arrivé au board." @older="older">
-      <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
-    </BaseJournal>
+    <template v-if="tab === 'journal'">
+      <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
+      <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
+      <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
+                   empty="Rien n'est encore arrivé au board." @older="older">
+        <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
+      </BaseJournal>
+    </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <template v-else>
       <BaseNotice v-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">Aucune carte ne correspond à « {{ search.trim() }} ».</BaseNotice>
@@ -117,7 +123,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseFold>
       <BoardRail :detail="data" />
       <BaseFold v-if="tab !== 'journal'" title="Journal" icon="i-lucide-scroll-text">
-        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :line-to="lineTo" :file-to="fileTo"
+        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
                      empty="Rien n'est écrit ici." @older="older">
           <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
         </BaseJournal>
