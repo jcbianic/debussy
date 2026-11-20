@@ -777,7 +777,9 @@ def test_the_orchestrator_and_the_master_are_told_the_team_as_data_beside_the_po
     d = grammar.parse(TEAM.replace('master = "ravel"\n', 'master = "ravel"\nrecruits = ["satie"]\n'))
     for told in (prompts.orchestration("auto", d, d.cards.types[0]), prompts.brief("auto", d)):
         assert "L'équipe du board : `ravel`, `lucie`, `satie`." in told and "debussy board show --id auto" in told
-    bare = grammar.parse(minimal('[[types]]\nid = "t"\n', '[[states]]\nid = "todo"\n').replace('name = "B"\n', 'name = "B"\nmaster = false\n'))
+    bare = grammar.parse(
+        minimal('[[types]]\nid = "t"\n', '[[states]]\nid = "todo"\n').replace('name = "B"\n', 'name = "B"\nmaster = false\n')
+    )
     assert bare.team() == ()  # no holder, no recruit: nothing to say
     assert "L'équipe" not in prompts.brief("b", bare) and "L'équipe" not in prompts.orchestration("b", bare, bare.cards.types[0])
 
