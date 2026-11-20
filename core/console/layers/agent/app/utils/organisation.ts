@@ -2,17 +2,22 @@
 // each (ADR 0031). The departments and the posts are the brick's (`AgentListing.departments`, `.posts`).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
-import { tk } from "../../../../app/utils/i18n.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
 
 export type AgentDepartment = Schemas["DepartmentView"];
 export type AgentPostBox = Schemas["PostBox"];
 
 export type OrganisationView = "posts" | "departments" | "list";
-export const ORGANISATION_VIEWS: { id: OrganisationView; label: string; hint: string }[] = [
-  { id: "posts", label: "Postes", hint: "chaque poste et ses agents, avec leur part de ses affectations" },
-  { id: "departments", label: "Départements", hint: "les agents par département, avec leurs chiffres" },
-  { id: "list", label: "Liste", hint: "les agents par id, ce qui les déclare et ce qu'ils coûtent" },
+export const ORGANISATION_VIEWS: { id: OrganisationView; label: MessageKey; hint: MessageKey }[] = [
+  { id: "posts", label: tk("agent.views.posts"), hint: tk("agent.views.postsHint") },
+  { id: "departments", label: tk("agent.views.departments"), hint: tk("agent.views.departmentsHint") },
+  { id: "list", label: tk("agent.views.list"), hint: tk("agent.views.listHint") },
 ];
+
+/** The views to choose from, said in the reader's language. */
+export const organisationViews = ({ label }: Tongue = FRENCH): { id: OrganisationView; label: string; hint: string }[] =>
+  ORGANISATION_VIEWS.map((v) => ({ id: v.id, label: label(v.label), hint: label(v.hint) }));
 type OrganisationQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: OrganisationQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 /** The views that went (ADR 0071, D4), and the one each leads to: an address or a kept view still names them. */

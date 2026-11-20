@@ -21,6 +21,89 @@
       "posts": "Postes",
       "departments": "Départements",
       "list": "Liste"
+    },
+    "tab": {
+      "assignments": "Affectations · {n}",
+      "delegations": "Délégations · {n}",
+      "versions": "Versions · {n}",
+      "skills": "Skills · {n}",
+      "documents": "Documents · {n}",
+      "costs": "Coûts",
+      "comparison": "Comparaison · {n}",
+      "instructions": "Instructions",
+      "learning": "Apprentissage · {n}"
+    },
+    "tabHint": {
+      "assignments": "chacune avec la version de l'agent dont elle est née",
+      "delegations": "celles que ses affectations ont données, celles qu'il a reçues",
+      "versions": "ce que l'agent était à la naissance de ses affectations",
+      "skills": "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance",
+      "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
+      "costs": "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution",
+      "comparison": "les agents de chacun de ses postes, comparés sur les affectations du poste",
+      "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code",
+      "learning": "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui"
+    },
+    "views": {
+      "posts": "Postes",
+      "departments": "Départements",
+      "list": "Liste",
+      "postsHint": "chaque poste et ses agents, avec leur part de ses affectations",
+      "departmentsHint": "les agents par département, avec leurs chiffres",
+      "listHint": "les agents par id, ce qui les déclare et ce qu'ils coûtent"
+    },
+    "among": {
+      "version": "Depuis sa version",
+      "last": "Les dernières",
+      "all": "Toutes"
+    },
+    "windows": {
+      "d7": "7 jours",
+      "d30": "30 jours",
+      "d90": "90 jours",
+      "all": "Tout"
+    },
+    "changed": {
+      "instructions": "instructions",
+      "skills": "skills",
+      "allowed_tools": "outils permis",
+      "disallowed_tools": "outils interdits"
+    },
+    "proposal": {
+      "newVersion": "Nouvelle version : {changes}",
+      "sameVersion": "Même version : ni ses instructions ni ses permissions ne changent",
+      "accepted": "acceptée",
+      "refused": "refusée",
+      "waiting": "en attente du Directeur"
+    },
+    "outcome": {
+      "success": "{n} réussie | {n} réussies",
+      "failure": "{n} échouée | {n} échouées",
+      "other": "{n} {outcome}"
+    },
+    "skill": {
+      "never": "jamais utilisé",
+      "used": "{n} appel · dernier {last} | {n} appels · dernier {last}",
+      "gone": "plus dans aucune bibliothèque : une session n'en dispose plus",
+      "git": "dépôt Git",
+      "folder": "dossier",
+      "source": "{source} · {kind} · {n} skill | {source} · {kind} · {n} skills"
+    },
+    "doc": {
+      "strict": "strict",
+      "shared": "partagé",
+      "strictHint": "les autres agents ne le lisent pas et ne l'écrivent pas : ils passent par une requête à l'agent",
+      "sharedHint": "les autres agents le lisent, sans l'écrire : pour un changement, une requête à l'agent",
+      "bytes": "{n} o",
+      "kilobytes": "{n} Ko",
+      "edited": "modifié par le Directeur le {day} à {time}",
+      "askAbout": "Poser une question sur {name}",
+      "askAgent": "Poser une question à l'agent"
+    },
+    "cost": {
+      "session": "{n} session(s)",
+      "range": "{low} à {high}",
+      "runs": "{n} run(s)"
     }
   }
 }

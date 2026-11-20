@@ -21,6 +21,89 @@
       "posts": "Posts",
       "departments": "Departments",
       "list": "List"
+    },
+    "tab": {
+      "assignments": "Assignments · {n}",
+      "delegations": "Delegations · {n}",
+      "versions": "Versions · {n}",
+      "skills": "Skills · {n}",
+      "documents": "Documents · {n}",
+      "costs": "Costs",
+      "comparison": "Comparison · {n}",
+      "instructions": "Instructions",
+      "learning": "Learning · {n}"
+    },
+    "tabHint": {
+      "assignments": "each with the version of the agent it was born of",
+      "delegations": "those its assignments gave, those it received",
+      "versions": "what the agent was when its assignments were born",
+      "skills": "those installed on the agent, their use, and the catalogue of the instance's libraries",
+      "documents": "the documents the agent keeps: read them, edit them, ask it about them",
+      "costs": "what one of its sessions costs: mean, median, histogram, evolution",
+      "comparison": "the agents of each of its posts, compared on the post's assignments",
+      "instructions": "what the agent is, added to Claude Code's system prompt",
+      "learning": "what its reviews proposed, against its file today"
+    },
+    "views": {
+      "posts": "Posts",
+      "departments": "Departments",
+      "list": "List",
+      "postsHint": "each post and its agents, with their share of its assignments",
+      "departmentsHint": "the agents by department, with their figures",
+      "listHint": "the agents by id, what declares them and what they cost"
+    },
+    "among": {
+      "version": "Since its version",
+      "last": "The latest",
+      "all": "All"
+    },
+    "windows": {
+      "d7": "7 days",
+      "d30": "30 days",
+      "d90": "90 days",
+      "all": "All"
+    },
+    "changed": {
+      "instructions": "instructions",
+      "skills": "skills",
+      "allowed_tools": "allowed tools",
+      "disallowed_tools": "disallowed tools"
+    },
+    "proposal": {
+      "newVersion": "New version: {changes}",
+      "sameVersion": "Same version: neither its instructions nor its permissions change",
+      "accepted": "accepted",
+      "refused": "refused",
+      "waiting": "waiting for the Director"
+    },
+    "outcome": {
+      "success": "{n} succeeded | {n} succeeded",
+      "failure": "{n} failed | {n} failed",
+      "other": "{n} {outcome}"
+    },
+    "skill": {
+      "never": "never used",
+      "used": "{n} call · last {last} | {n} calls · last {last}",
+      "gone": "in no library any more: a session no longer has it",
+      "git": "Git repository",
+      "folder": "folder",
+      "source": "{source} · {kind} · {n} skill | {source} · {kind} · {n} skills"
+    },
+    "doc": {
+      "strict": "strict",
+      "shared": "shared",
+      "strictHint": "the other agents neither read nor write it: they go through a request to the agent",
+      "sharedHint": "the other agents read it, without writing it: for a change, a request to the agent",
+      "bytes": "{n} B",
+      "kilobytes": "{n} KB",
+      "edited": "edited by the Director on {day} at {time}",
+      "askAbout": "Ask a question about {name}",
+      "askAgent": "Ask the agent a question"
+    },
+    "cost": {
+      "session": "{n} session(s)",
+      "range": "{low} to {high}",
+      "runs": "{n} run(s)"
     }
   }
 }

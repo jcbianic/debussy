@@ -3,8 +3,8 @@
 // an agent given to an owner, played by sessions (ADR 0042): the console shows its current session through the Session brick's components.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
-import { tk } from "../../../../app/utils/i18n.ts";
-import { usd } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { FRENCH, usd, type Tongue } from "../../../../app/utils/format.ts";
 
 export type AssignmentView = Schemas["AssignmentView"];
 export type AssignmentListing = Schemas["AssignmentListing"];
@@ -36,19 +36,19 @@ export const agentTab = (query: AgentQuery): AgentTab => TABS.find((t) => t === 
 /** What goes into the URL: nothing for its assignments, so that an agent has a plain address. */
 export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab === "assignments" ? {} : { view: tab });
 
-/** The views of an agent's page, each list with its count. */
+/** The views of an agent's page, each list with its count, said in the reader's language. */
 export const agentTabs = (
-  assignments: number, versions: number, posts: number, proposals = 0, delegations = 0, skills = 0, documents = 0,
+  assignments: number, versions: number, posts: number, proposals = 0, delegations = 0, skills = 0, documents = 0, { t }: Tongue = FRENCH,
 ): { id: AgentTab; label: string; hint: string }[] => [
-  { id: "assignments", label: `Affectations · ${assignments}`, hint: "chacune avec la version de l'agent dont elle est née" },
-  { id: "delegations", label: `Délégations · ${delegations}`, hint: "celles que ses affectations ont données, celles qu'il a reçues" },
-  { id: "versions", label: `Versions · ${versions}`, hint: "ce que l'agent était à la naissance de ses affectations" },
-  { id: "skills", label: `Skills · ${skills}`, hint: "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance" },
-  { id: "documents", label: `Documents · ${documents}`, hint: "les documents que l'agent garde : les consulter, les éditer, l'interroger" },
-  { id: "costs", label: "Coûts", hint: "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution" },
-  { id: "comparison", label: `Comparaison · ${posts}`, hint: "les agents de chacun de ses postes, comparés sur les affectations du poste" },
-  { id: "instructions", label: "Instructions", hint: "ce qu'est l'agent, ajouté au prompt système de Claude Code" },
-  { id: "learning", label: `Apprentissage · ${proposals}`, hint: "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui" },
+  { id: "assignments", label: t("agent.tab.assignments", { n: assignments }), hint: t("agent.tabHint.assignments") },
+  { id: "delegations", label: t("agent.tab.delegations", { n: delegations }), hint: t("agent.tabHint.delegations") },
+  { id: "versions", label: t("agent.tab.versions", { n: versions }), hint: t("agent.tabHint.versions") },
+  { id: "skills", label: t("agent.tab.skills", { n: skills }), hint: t("agent.tabHint.skills") },
+  { id: "documents", label: t("agent.tab.documents", { n: documents }), hint: t("agent.tabHint.documents") },
+  { id: "costs", label: t("agent.tab.costs"), hint: t("agent.tabHint.costs") },
+  { id: "comparison", label: t("agent.tab.comparison", { n: posts }), hint: t("agent.tabHint.comparison") },
+  { id: "instructions", label: t("agent.tab.instructions"), hint: t("agent.tabHint.instructions") },
+  { id: "learning", label: t("agent.tab.learning", { n: proposals }), hint: t("agent.tabHint.learning") },
 ];
 
 /** An agent page's commands (ADR 0031): a view each. The page declares them in its meta and gives them their acts (`agentActs`). */
@@ -77,9 +77,12 @@ export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window
 });
 
 /** Which assignments a learning reads (ADR 0042, D8): what the Director chooses from, in the dialog. */
-export const LEARNING_AMONG: { id: LearningAmong; label: string }[] = [
-  { id: "version", label: "Depuis sa version" }, { id: "last", label: "Les dernières" }, { id: "all", label: "Toutes" },
+export const LEARNING_AMONG: { id: LearningAmong; label: MessageKey }[] = [
+  { id: "version", label: tk("agent.among.version") }, { id: "last", label: tk("agent.among.last") }, { id: "all", label: tk("agent.among.all") },
 ];
+
+/** The dialog's choices, said in the reader's language. */
+export const learningAmong = ({ label }: Tongue = FRENCH): { id: LearningAmong; label: string }[] => LEARNING_AMONG.map((a) => ({ id: a.id, label: label(a.label) }));
 
 /** The dialog's form before the Director touches it: the assignments born of its version now, five when it is the last ones. */
 export const emptyLearning = (): Required<Learning> => ({ among: "version", last: 5 });
@@ -87,15 +90,17 @@ export const emptyLearning = (): Required<Learning> => ({ among: "version", last
 /** What the gateway is sent: the count only when it counts. */
 export const toLearningRequest = (f: Required<Learning>): Learning => (f.among === "last" ? { among: "last", last: f.last } : { among: f.among });
 
-const CHANGED: Record<string, string> = { instructions: "instructions", skills: "skills", allowed_tools: "outils permis", disallowed_tools: "outils interdits" };
+const CHANGED: Record<string, MessageKey> = {
+  instructions: tk("agent.changed.instructions"), skills: tk("agent.changed.skills"), allowed_tools: tk("agent.changed.allowed_tools"), disallowed_tools: tk("agent.changed.disallowed_tools"),
+};
 
 /** Whether a proposal makes a new version, and what of the agent it changes; or the same version. */
-export const agentProposalMakes = (p: Pick<AgentProposal, "version" | "changes">): string =>
-  p.version ? `Nouvelle version : ${p.changes.map((c) => CHANGED[c] ?? c).join(", ")}` : "Même version : ni ses instructions ni ses permissions ne changent";
+export const agentProposalMakes = (p: Pick<AgentProposal, "version" | "changes">, { t, label }: Tongue = FRENCH): string =>
+  p.version ? t("agent.proposal.newVersion", { changes: p.changes.map((c) => (CHANGED[c] ? label(CHANGED[c]) : c)).join(", ") }) : t("agent.proposal.sameVersion");
 
 /** The Director's decision on a proposal, or that it waits for it. */
-export const agentProposalDecision = (decision: string): { label: string; tone: "warn" | "ok" | "neutral" } =>
-  decision === "accepted" ? { label: "acceptée", tone: "ok" } : decision === "refused" ? { label: "refusée", tone: "neutral" } : { label: "en attente du Directeur", tone: "warn" };
+export const agentProposalDecision = (decision: string, { t }: Tongue = FRENCH): { label: string; tone: "warn" | "ok" | "neutral" } =>
+  decision === "accepted" ? { label: t("agent.proposal.accepted"), tone: "ok" } : decision === "refused" ? { label: t("agent.proposal.refused"), tone: "neutral" } : { label: t("agent.proposal.waiting"), tone: "warn" };
 
 /** A row of a post's comparison: an agent, then each of its versions under it, the figures the brick tallied (ADR 0042, D9). */
 export type ComparedRow = Omit<ComparedAgent, "versions" | "name"> & { key: string; label: string; version: number };
@@ -107,17 +112,20 @@ export const comparedRows = (p: PostComparison): ComparedRow[] =>
     ...versions.map((v) => ({ ...a, ...v, key: `${a.agent}-v${v.number}`, label: `v${v.number}`, version: v.number })),
   ]);
 
-const OUTCOMES: Record<string, [string, string]> = { success: ["réussie", "réussies"], failure: ["échouée", "échouées"] };
+const OUTCOMES: Record<string, MessageKey> = { success: tk("agent.outcome.success"), failure: tk("agent.outcome.failure") };
 
 /** How the finished assignments ended, in words: « 2 réussies · 1 échouée »; an outcome the console does not know, as the brick above says it. */
-export const comparedOutcomes = (outcomes: Record<string, number>): string =>
-  Object.entries(outcomes).map(([o, n]) => `${n} ${OUTCOMES[o]?.[n > 1 ? 1 : 0] ?? o}`).join(" · ") || "—";
+export const comparedOutcomes = (outcomes: Record<string, number>, { label }: Tongue = FRENCH): string =>
+  Object.entries(outcomes).map(([o, n]) => (OUTCOMES[o] ? label(OUTCOMES[o], { n }) : label(tk("agent.outcome.other"), { n, outcome: o }))).join(" · ") || "—";
 
 /** The windows an agent's costs are read over, by the days they take: 30 is the brick's own, "all" starts at the first session. */
 export type CostWindow = "7" | "30" | "90" | "all";
-export const COST_WINDOWS: { id: CostWindow; label: string }[] = [
-  { id: "7", label: "7 jours" }, { id: "30", label: "30 jours" }, { id: "90", label: "90 jours" }, { id: "all", label: "Tout" },
+export const COST_WINDOWS: { id: CostWindow; label: MessageKey }[] = [
+  { id: "7", label: tk("agent.windows.d7") }, { id: "30", label: tk("agent.windows.d30") }, { id: "90", label: tk("agent.windows.d90") }, { id: "all", label: tk("agent.windows.all") },
 ];
+
+/** The windows to choose from, said in the reader's language. */
+export const costWindows = ({ label }: Tongue = FRENCH): { id: CostWindow; label: string }[] => COST_WINDOWS.map((w) => ({ id: w.id, label: label(w.label) }));
 
 /** The window the URL asks for; none, or an odd one, is 30 days. */
 export const costWindow = (query: AgentQuery): CostWindow => COST_WINDOWS.find((w) => w.id === first(query.window))?.id ?? "30";
@@ -133,13 +141,13 @@ export const toCostsQuery = (w: CostWindow, today: Date = new Date()): Record<st
 };
 
 /** The bars of the histogram of what a session costs: each from-to in dollars, with its number of sessions. */
-export const costBars = (c: AgentCosts) =>
-  c.sessions.histogram.map((b, i) => ({ key: i, label: `${usd(b.low)} à ${usd(b.high)}`, value: b.count, text: String(b.count) }));
+export const costBars = (c: AgentCosts, { t }: Tongue = FRENCH) =>
+  c.sessions.histogram.map((b, i) => ({ key: i, label: t("agent.cost.range", { low: usd(b.low), high: usd(b.high) }), value: b.count, text: String(b.count) }));
 
 /** The bars of the histogram of the runs it takes to solve a task: a bar for each number of runs, with its assignments. */
-export const runBars = (c: AgentCosts) =>
-  c.runs.histogram.map((b) => ({ key: b.runs, label: `${b.runs} run(s)`, value: b.count, text: String(b.count) }));
+export const runBars = (c: AgentCosts, { t }: Tongue = FRENCH) =>
+  c.runs.histogram.map((b) => ({ key: b.runs, label: t("agent.cost.runs", { n: b.runs }), value: b.count, text: String(b.count) }));
 
 /** The bars of the series: a day each, the dollars its sessions cost. */
-export const costDays = (c: AgentCosts) =>
-  c.series.map((d) => ({ key: d.day, label: d.day, value: d.cost_usd, text: `${usd(d.cost_usd)} · ${d.sessions} session(s)` }));
+export const costDays = (c: AgentCosts, { t }: Tongue = FRENCH) =>
+  c.series.map((d) => ({ key: d.day, label: d.day, value: d.cost_usd, text: `${usd(d.cost_usd)} · ${t("agent.cost.session", { n: d.sessions })}` }));
