@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsSvg, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDecidePieces, cardDecideAnswers, cardDecideNothing, cardDecideNextText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -428,6 +428,44 @@ test("an artifact is a video by its name, never an image or a text", () => {
   assert.equal(cardArtifactIsVideo({ name: "parcours.webm" }), true);
   assert.equal(cardArtifactIsVideo({ name: "demo.gif" }), false);
   assert.equal(cardArtifactIsVideo({ name: "cadrage.md" }), false);
+});
+
+test("the version shown is the one asked for when the type has it, else the newest, with no error", () => {
+  const versions = [{ n: 1 }, { n: 2 }, { n: 3 }];
+  assert.equal(cardVersionShown(undefined, versions), 3);
+  assert.equal(cardVersionShown("1", versions), 1);
+  assert.equal(cardVersionShown(["2", "1"], versions), 3, "an array is not a version");
+  for (const bad of ["9", "0", "x", "", "1.5", null]) assert.equal(cardVersionShown(bad, versions), 3, String(bad));
+  assert.equal(cardVersionShown(2, versions), 2, "a number, as the page gives it");
+  assert.equal(cardVersionShown(9, versions), 3);
+  assert.equal(cardVersionShown("1", []), 0, "nothing deposited");
+});
+
+test("the version shown is pinned to the newest known when the page opened, so that a version that arrives moves nothing", () => {
+  const versions = [{ n: 1 }, { n: 2 }, { n: 3 }];
+  assert.equal(cardVersionShown(undefined, versions, 2), 2);
+  assert.equal(cardVersionShown("x", versions, 2), 2, "an unreadable ask falls back to the pinned one");
+  assert.equal(cardVersionShown("1", versions, 2), 1, "what is asked wins");
+  assert.equal(cardVersionShown("3", versions, 2), 3);
+  assert.equal(cardVersionShown(undefined, versions, 9), 3, "a known version the type does not have is the newest");
+  assert.equal(cardVersionShown(undefined, versions, 0), 3);
+});
+
+test("the fresh versions are those numbered above the newest known", () => {
+  const versions = [{ n: 1 }, { n: 2 }, { n: 3 }];
+  assert.deepEqual(cardVersionsFresh(versions, 1), [2, 3]);
+  assert.deepEqual(cardVersionsFresh(versions, 3), []);
+  assert.deepEqual(cardVersionsFresh(versions, 0), [], "nothing is known yet, nothing is new");
+});
+
+test("a version is ok when its decision is green, bad when it is not, awaited when it is the current one and a decision awaits", () => {
+  const decided = (green: boolean) => ({ n: 1, decision: { green } }) as never;
+  const open = { n: 2, decision: null } as never;
+  assert.equal(cardVersionState({ awaited: false, versions: [] }, decided(true)), "ok");
+  assert.equal(cardVersionState({ awaited: true, versions: [] }, decided(false)), "bad");
+  assert.equal(cardVersionState({ awaited: true, versions: [{ n: 1 }, { n: 2 }] }, open), "awaited");
+  assert.equal(cardVersionState({ awaited: true, versions: [{ n: 1 }, { n: 2 }] }, { n: 1, decision: null } as never), undefined, "an older version awaits nothing");
+  assert.equal(cardVersionState({ awaited: false, versions: [{ n: 2 }] }, open), undefined);
 });
 
 test("only an SVG follows the palette: the rasters, a Mermaid source and a lookalike do not", () => {
