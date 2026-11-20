@@ -6,7 +6,7 @@ import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
 const recruit = (agent: string, o: Partial<{ on_duty: boolean; posts: string[]; department: string; assignments: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], department: "", on_duty: false, has_face: false, assignments: 0, ...o });
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Steward"], department: "", on_duty: false, has_face: false, assignments: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
   const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], on_duty: true })];
@@ -145,12 +145,12 @@ test("each line's ⋯ menu offers its page and a dismissal that asks to be confi
 });
 
 test("a holder cannot be dismissed: the button is greyed and the reason is in the menu", async () => {
-  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("ravel", { posts: ["Board Master"] })], head: "ravel" });
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("ravel", { posts: ["Board Steward"] })], head: "ravel" });
   (findAll("[data-test=board-recruit-more]")[0] as HTMLElement).click();
   await nextTick();
   const dismiss = find("[data-test=board-recruit-dismiss]") as HTMLButtonElement;
   assert.equal(dismiss.disabled, true);
-  assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient le poste Board Master : il se libère depuis la page Configurer/);
+  assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient le poste Board Steward : il se libère depuis la page Configurer/);
   dismiss.click();
   assert.equal(emitted.dismiss, undefined);
 });

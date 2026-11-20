@@ -80,7 +80,7 @@ def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_departm
         (agents / f"{id}.toml").write_text((f'department = "{department}"\n' if department else "") + f'[persona]\nname = "{name}"\n')
     world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
     shown = cli("board", "show", "--id", "livraison").output
-    assert "recruits:\n  Ravel (ravel): Board Master\n  Farrenc (farrenc): Tech\n  Chopin (chopin)\n" in shown
+    assert "recruits:\n  Ravel (ravel): Board Steward\n  Farrenc (farrenc): Tech\n  Chopin (chopin)\n" in shown
     f = tmp_path / "b.toml"
     f.write_text(LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["ghost"]'))
     r = cli("board", "check", "--file", str(f))
@@ -594,7 +594,7 @@ def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team_or_t
     assert 'recruits = ["debussy"]' in (world.folder / "livraison.toml").read_text()
     assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "satie"]
     assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # of the team already
-    r = cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "Board Master")
+    r = cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "Board Steward")
     assert r.exit_code == 0 and 'master = ["board-master", "satie"]' in (world.folder / "livraison.toml").read_text()
     assert cli("board", "recruit", "--id", "livraison", "--agent", "chopin", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
@@ -611,7 +611,7 @@ def test_dismiss_removes_a_recruit_from_the_team_and_refuses_a_holder(world, cli
     assert "recruits = []" in (world.folder / "livraison.toml").read_text()
     assert cli("board", "dismiss", "--id", "livraison", "--agent", "chopin").exit_code == 1  # no longer of the team
     r = cli("board", "dismiss", "--id", "livraison", "--agent", "debussy")
-    assert r.exit_code == 3 and "Board Master" in r.output and "Configurer" in r.output  # a holder
+    assert r.exit_code == 3 and "Board Steward" in r.output and "Configurer" in r.output  # a holder
 
 
 def test_a_boards_masters_are_said(world, cli):

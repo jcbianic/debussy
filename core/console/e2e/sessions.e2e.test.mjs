@@ -3839,7 +3839,7 @@ test("the + of a board's recruits lists the agents it could recruit; one click p
     writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${name}"\n`);
   }
   const file = join(instance, "boards", "renfort.toml");
-  const said = '[board]\nname = "Renfort"\nmaster = false\n[[states]]\nid = "todo"\nmaster = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nmaster = "dukas"\n[[types]]\nid = "carte"\n';
+  const said = '[board]\nname = "Renfort"\nsteward = false\n[[states]]\nid = "todo"\nsteward = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nsteward = "dukas"\n[[types]]\nid = "carte"\n';
   writeFileSync(file, said);
   for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/renfort`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
   await page.goto(`${BASE}/boards/renfort`);
@@ -3858,7 +3858,7 @@ test("the + of a board's recruits lists the agents it could recruit; one click p
   assert.match(await page.locator("[data-test=board-recruit-written]").innerText(), /Écrit dans boards\/renfort\.toml, pas encore commité\./);
   assert.match(await page.locator("[data-test=board-recruit-bound]").innerText(), /borne désormais les délégations/);   // the file had no `recruits`
   const text = readFileSync(file, "utf8");
-  assert.equal(text, said.replace('master = false\n', 'master = false\nrecruits = ["vivaldi"]\n'));   // the posts and their comments are as they were
+  assert.equal(text, said.replace('steward = false\n', 'steward = false\nrecruits = ["vivaldi"]\n'));   // the posts and their comments are as they were
   const vivaldi = rows.filter({ hasText: "VIVALDI" });
   await vivaldi.locator("[data-test=board-recruit-more]").click();
   await vivaldi.locator("[data-test=board-recruit-dismiss]").click();   // asks first

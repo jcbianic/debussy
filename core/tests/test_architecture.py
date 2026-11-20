@@ -445,7 +445,7 @@ INTERFACE = {
     "board": (
         64,
         41,
-    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + reader: what the module Journal reads its lines with (ADR 0070); + dismiss: a recruit leaves the team (card 42, ADR 0075)
+    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + reader: what the module Journal reads its lines with (ADR 0070); + dismiss: a recruit leaves the team (card 42, ADR 0076)
     "card": (
         70,
         55,

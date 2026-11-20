@@ -329,7 +329,7 @@ def test_the_recruitable_are_listed_and_recruiting_and_dismissing_edit_the_board
     assert client.delete("/boards/livraison/recruits/chopin").status_code == 200
     assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-master"]
     assert client.delete("/boards/livraison/recruits/chopin").status_code == 404
-    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Master"}).status_code == 200
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Steward"}).status_code == 200
 
 
 def test_a_boards_masters_are_read(client, world):

@@ -1,5 +1,5 @@
 """The recruits of a board (card 75, card 42): its team, the agents that hold its posts, each once, with every post it holds, the Board
-Master first, then the agents its `[board] recruits` lists that hold no post, with their department. Read from its active definition
+Steward first, then the agents its `[board] recruits` lists that hold no post, with their department. Read from its active definition
 and from the agents' files, through `Boards.recruits`."""
 
 import difflib
@@ -105,11 +105,11 @@ def test_the_team_is_the_holders_then_the_listed_recruits_in_the_list_s_order_ea
 def test_a_listed_recruit_with_no_file_still_reads_by_its_id_and_a_board_with_an_empty_list_has_only_its_holders(world):
     world.define("b", with_recruits(TWO, ["ghost"]).replace("ghost", "ghost"))
     assert [(r.agent, r.agent_name, r.posts) for r in world.boards.recruits("b")] == [
-        ("board-master", "board-master", ["Board Master"]),
+        ("board-steward", "board-steward", ["Board Steward"]),
         ("ghost", "ghost", []),
     ]
     world.define("b", with_recruits(TWO, []))
-    assert [r.agent for r in world.boards.recruits("b")] == ["board-master"]
+    assert [r.agent for r in world.boards.recruits("b")] == ["board-steward"]
 
 
 def test_a_recruit_listed_but_not_holding_is_on_duty_never_and_counts_no_relief(world):
@@ -117,7 +117,7 @@ def test_a_recruit_listed_but_not_holding_is_on_duty_never_and_counts_no_relief(
     world.define("b", with_recruits(TWO, ["cage"]))
     world.boards.tell("b", "Bonjour.")
     by = {r.agent: r for r in world.boards.recruits("b")}
-    assert (by["cage"].on_duty, by["cage"].assignments) == (False, 0) and by["board-master"].on_duty
+    assert (by["cage"].on_duty, by["cage"].assignments) == (False, 0) and by["board-steward"].on_duty
 
 
 def test_the_definition_tells_a_missing_list_from_an_empty_one_and_refuses_a_twice_listed_or_unknown_agent():
@@ -133,7 +133,7 @@ def test_the_definition_tells_a_missing_list_from_an_empty_one_and_refuses_a_twi
             grammar.parse(text)
         assert e.value.kind is Kind.INVALID and why in e.value.why
     with pytest.raises(DomainError) as e:
-        grammar.parse(with_recruits(TWO, ["a", "ghost"]), ["a", "board-master"])
+        grammar.parse(with_recruits(TWO, ["a", "ghost"]), ["a", "board-steward"])
     assert e.value.kind is Kind.INVALID and "board.recruits" in e.value.why and "ghost" in e.value.why
 
 
@@ -189,7 +189,7 @@ def test_recruiting_into_the_one_post_of_a_board_makes_a_list_and_keeps_the_rest
 def test_the_default_board_master_post_is_written_out_when_a_second_agent_joins_it(world):
     roster(world, "debussy")
     world.define("b", TWO)
-    world.boards.recruit("b", NewRecruit(agent="debussy", post="Board Master"))
+    world.boards.recruit("b", NewRecruit(agent="debussy", post="Board Steward"))
     assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = ["board-master", "debussy"]\n')
 
 
@@ -220,7 +220,7 @@ def test_a_post_is_named_to_be_held_and_an_unknown_one_is_refused(world):
         world.boards.recruit("b", NewRecruit(agent="vivaldi", post="nope"))
     assert e.value.kind is Kind.INVALID
     before = file_of(world)
-    world.boards.recruit("b", NewRecruit(agent="vivaldi", post="Task Master"))
+    world.boards.recruit("b", NewRecruit(agent="vivaldi", post="Task Steward"))
     assert file_of(world).count('["faure", "vivaldi"]') == 1 and file_of(world).replace('["faure", "vivaldi"]', '"faure"') == before
 
 
@@ -275,7 +275,7 @@ def test_a_holder_cannot_be_dismissed_and_the_reason_names_its_post_and_where_to
     with pytest.raises(DomainError) as e:
         world.boards.dismiss("b", "ravel")
     assert e.value.kind is Kind.REFUSED and e.value.code == "HOLDER"
-    assert "ravel" in e.value.why and "Board Master" in e.value.why and "page Configurer" in e.value.why
+    assert "ravel" in e.value.why and "Board Steward" in e.value.why and "page Configurer" in e.value.why
     assert file_of(world) == before
 
 
@@ -310,10 +310,10 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.mark.parametrize("fixture", ["board_with_briefs_long.toml", "board_with_briefs_short.toml"])
-@pytest.mark.parametrize("which", ["master", "orchestrator"])
+@pytest.mark.parametrize("which", ["steward", "handler"])
 def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(fixture, which):
     def post_of(d):
-        post = d.master if which == "master" else d.cards.types[0].orchestrator
+        post = d.steward if which == "steward" else d.cards.types[0].handler
         assert post is not None
         return post
 
@@ -342,7 +342,7 @@ def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(f
 def test_a_long_form_keeps_its_brief_whatever_the_order_of_its_keys_and_the_form_of_its_agents(said, grown):
     brief = 'brief = """\nagents = "z" # [{ }]\n  texte\n"""'
     for table in (f"{{ agents = {said}, {brief} }}", f"{{ {brief}, agents = {said} }}"):
-        text = f'[board]\nname = "N"\nmaster = {table}\n[[states]]\nid = "todo"\n'
+        text = f'[board]\nname = "N"\nsteward = {table}\n[[states]]\nid = "todo"\n'
         after = grammar.recruit(text, grammar.parse(text), 0, "chopin")
         assert after == text.replace(f"agents = {said}", f"agents = {grown}")
 

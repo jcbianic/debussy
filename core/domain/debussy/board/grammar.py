@@ -25,7 +25,7 @@ whose grammar is this module's:
                                         # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
                                         # `master = false` says it has none: `board tell` is refused, nobody is woken for it
-    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0075), each declared by the
+    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0076), each declared by the
                                         # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
                                         # of the team; an empty list says the holders alone
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
