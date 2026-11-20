@@ -10,14 +10,16 @@
 import type { JournalDigest, JournalEpisode, JournalLine, JournalWho } from "~/utils/journal";
 
 const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
-  owner: true, digest: undefined, lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: "Rien n'est écrit.",
+  owner: true, digest: undefined, lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: undefined,
 });
+const { t } = useI18n();
+const tongue = useTongue();
 const who = defineModel<JournalWho>("who", { default: "all" });
 defineEmits<{ older: [] }>();
-const WHO: { id: JournalWho; label: string }[] = [{ id: "all", label: "Tout" }, { id: "director", label: "Le Directeur" }];
+const WHO = computed<{ id: JournalWho; label: string }[]>(() => [{ id: "all", label: t("shell.journal.who.all") }, { id: "director", label: t("shell.journal.who.director") }]);
 const waitsOf = computed(() => (props.digest ? journalWaits(props.digest) : new Map()));
 const maxHour = computed(() => Math.max(0, ...(props.digest?.days.flatMap((x) => x.hours) ?? [])));
-const days = computed(() => journalDays(props.lines, props.now).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
+const days = computed(() => journalDays(props.lines, props.now, tongue.value).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e, tongue.value), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
 const folded = computed(() => days.value.flatMap((d) => d.episodes).filter((x) => x.fold.summary));
 const opened = reactive(new Set<number>());   // the folds open, by their episode
 const repliesOpen = reactive(new Set<number>());   // the episodes whose replies are all shown
@@ -25,27 +27,27 @@ const allOpen = computed(() => folded.value.length > 0 && folded.value.every((x)
 const toggle = (e: JournalEpisode) => { if (!opened.delete(e.id)) opened.add(e.id); };
 const toggleAll = () => { const close = allOpen.value; for (const x of folded.value) { if (close) opened.delete(x.e.id); else opened.add(x.e.id); } };
 /** What an owner is called, in words: a card by its number and title, anything else by its name. */
-const ownerText = (l: JournalLine) => (journalOwner(l).kind === "card" ? `n° ${journalOwner(l).ref} · ${l.owner_name}` : l.owner_name || journalOwner(l).ref);
+const ownerText = (l: JournalLine) => (journalOwner(l).kind === "card" ? t("shell.journal.cardOwner", { ref: journalOwner(l).ref, name: l.owner_name }) : l.owner_name || journalOwner(l).ref);
 /** How long a wait lasted or has lasted: to now while it is open. */
-const waited = (w: { start: string; end: string; open: boolean }) => journalDuration(((w.open ? props.now : Date.parse(w.end)) - Date.parse(w.start)) / 1000);
+const waited = (w: { start: string; end: string; open: boolean }) => journalDuration(((w.open ? props.now : Date.parse(w.end)) - Date.parse(w.start)) / 1000, tongue.value);
 const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
 </script>
 
 <template>
   <div class="journal" data-test="journal">
     <div class="journal__bar">
-      <BaseSegmented v-model="who" :options="WHO" label="Lignes montrées" />
+      <BaseSegmented v-model="who" :options="WHO" :label="t('shell.journal.who.label')" />
       <slot name="filters" />
-      <UButton v-if="folded.length" size="sm" color="neutral" variant="ghost" :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" :label="allOpen ? 'Tout replier' : 'Tout déplier'" @click="toggleAll" />
+      <UButton v-if="folded.length" size="sm" color="neutral" variant="ghost" :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" :label="allOpen ? t('shell.journal.foldAll') : t('shell.journal.unfoldAll')" @click="toggleAll" />
     </div>
-    <BaseEmpty v-if="!lines.length">{{ who === "director" ? "Le Directeur n'a rien écrit ici." : empty }}</BaseEmpty>
+    <BaseEmpty v-if="!lines.length">{{ who === "director" ? t('shell.journal.emptyDirector') : (empty ?? t('shell.journal.empty')) }}</BaseEmpty>
     <section v-for="d in days" :key="d.day" class="journal__day" data-test="journal-day" :data-day="d.day">
       <header class="journal__dayhead">
         <h3>{{ d.label }}</h3>
         <template v-if="d.stats"><BaseJournalHeat :hours="d.stats.hours" :max="maxHour" /><BaseJournalFacts :day="d.stats" /></template>
       </header>
       <article v-for="{ e, fold, tone, icon, step, span, waits } in d.episodes" :key="e.id" class="journal-episode" data-test="journal-episode" :data-tone="tone || undefined" :data-thin="fold.thin || undefined" :data-wait="waits.length ? (waits.some((w) => w.open) ? 'open' : 'past') : undefined">
-        <time class="journal-episode__time num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}<small v-if="span >= 120_000">dès {{ journalLineHour(e.lines[0]!.at) }}</small></time>
+        <time class="journal-episode__time num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}<small v-if="span >= 120_000">{{ t('shell.journal.since', { hour: journalLineHour(e.lines[0]!.at) }) }}</small></time>
         <span class="journal-episode__pastille" :data-tone="tone || undefined" :data-step="step ?? undefined" aria-hidden="true"><UIcon :name="icon" /></span>
         <div class="journal-episode__body">
           <template v-if="named(e)">
@@ -57,11 +59,11 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
               <BaseJournalLine v-if="item.type === 'line'" :line="item.line" :file-to="fileTo" />
               <template v-else>
                 <BaseJournalLine v-for="r in repliesOpen.has(e.id) ? [...item.shown, ...item.more] : item.shown" :key="r.id" :line="r" :file-to="fileTo" />
-                <li v-if="item.rest && !repliesOpen.has(e.id)" class="journal-line__rest"><button type="button" @click="repliesOpen.add(e.id)">et {{ item.rest }} {{ item.rest > 1 ? "autres" : "autre" }}</button></li>
+                <li v-if="item.rest && !repliesOpen.has(e.id)" class="journal-line__rest"><button type="button" @click="repliesOpen.add(e.id)">{{ t('shell.journal.rest', { n: item.rest }) }}</button></li>
               </template>
             </template>
           </ol>
-          <p v-for="w in waits" :key="w.start" class="journal-wait" :data-open="w.open || undefined" data-test="journal-wait"><UIcon name="i-lucide-clock" />{{ w.open ? "vous attend depuis" : "vous a attendu" }} {{ waited(w) }}<template v-if="w.what.length"> · {{ w.what.join(", ") }}</template></p>
+          <p v-for="w in waits" :key="w.start" class="journal-wait" :data-open="w.open || undefined" data-test="journal-wait"><UIcon name="i-lucide-clock" />{{ w.open ? t('shell.journal.waitOpen') : t('shell.journal.waitPast') }} {{ waited(w) }}<template v-if="w.what.length"> · {{ w.what.join(", ") }}</template></p>
           <div v-if="fold.summary" class="journal-fold" data-test="journal-fold">
             <button type="button" class="journal-fold__toggle" :aria-expanded="opened.has(e.id)" @click="toggle(e)">
               <UIcon :name="opened.has(e.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" /><span class="journal-fold__summary"><template v-for="(part, i) in fold.parts" :key="part"><template v-if="i"> · </template><span class="journal-fold__part">{{ part }}</span></template></span>
@@ -72,7 +74,7 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
                   <!-- a thumbnail exists only while the fold is open: nothing is asked of the gateway before -->
                   <img v-if="f.image && fileTo" :src="fileTo(f.latest)" :alt="f.name" loading="lazy">
                   <a v-if="fileTo" :href="fileTo(f.latest)" target="_blank" rel="noopener" class="card-link">{{ f.name }}</a><b v-else>{{ f.name }}</b>
-                  <small>{{ f.label }}<template v-if="f.versions.length > 1"> · {{ f.versions.length }} versions</template></small>
+                  <small>{{ f.label }}<template v-if="f.versions.length > 1"> · {{ t('shell.journal.versions', { n: f.versions.length }) }}</template></small>
                 </li>
               </ul>
               <ol v-if="fold.progress.length || fold.others.length">
@@ -85,7 +87,7 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
     </section>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <div v-if="more" class="journal__more">
-      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-history" label="Lignes plus anciennes" :loading="busy" data-test="journal-older" @click="$emit('older')" />
+      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-history" :label="t('shell.journal.older')" :loading="busy" data-test="journal-older" @click="$emit('older')" />
     </div>
   </div>
 </template>
