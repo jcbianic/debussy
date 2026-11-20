@@ -131,7 +131,7 @@ class Designate(BaseModel):
 
 
 class ActivityView(View):
-    """How the board weighs its cards' activity (ADR 0023): which comes first when a card awaits the Director and its orchestrator
+    """How the board weighs its cards' activity (ADR 0023): which comes first when a card awaits the Director and its handler
     failed (`awaits` or `failed`), and after how many minutes a card awaiting the Director is late (0: never)."""
 
     first: str = AWAITS
@@ -249,8 +249,8 @@ class IssueSource(View):
     repository: str
 
 
-class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, and what it is told first before its
+class Posting(View):
+    """What a card of the board is given as its handler, from the board's rules alone: its role, and what it is told first before its
     card (its post's brief, then the data of its birth). Where it works is
     the board's `workdir`."""
 

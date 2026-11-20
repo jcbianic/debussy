@@ -12,7 +12,7 @@ name = "Chiffres"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"

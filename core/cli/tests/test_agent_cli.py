@@ -113,8 +113,7 @@ def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
     (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
-        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
-        '[[states]]\nid = "todo"\n',
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
     assert out[5] == "post Handler des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
@@ -136,7 +135,7 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
-        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n'
         '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
     )
     world.chance = lambda ids, weights: "satie"

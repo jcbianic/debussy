@@ -22,7 +22,7 @@ name = "Act"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 label = "Idée"
 
 [[types.artifacts]]
@@ -272,7 +272,7 @@ def test_a_relieved_orchestrator_s_sub_sessions_still_at_work_keep_the_card_runn
     end_run(act)
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
     key = act.assignments.owned(f"card:{c}").assignments[0].key
-    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-orchestrator", owner=f"card:{c}")), "seuil")
+    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), "seuil")
     end_run(act, name=act.cards.get(c).orchestrator.name)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)
@@ -308,7 +308,7 @@ def test_a_failed_orchestrator_keeps_its_card_failed_while_a_sub_session_waits(a
         assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
 
 
-# ---- what moves for a card outside its orchestrator's run (card 50)
+# ---- what moves for a card outside its handler's run (card 50)
 
 
 def _full(w):
@@ -323,9 +323,9 @@ def _both(w, c):
     return pair[0]
 
 
-def test_a_message_for_a_resting_orchestrator_waits_a_place_in_line_since_it_came(act):
+def test_a_message_for_a_resting_handler_waits_a_place_in_line_since_it_came(act):
     c = new(act)
-    end_run(act, cost=0.25)  # the orchestrator is done
+    end_run(act, cost=0.25)  # the handler is done
     _full(act)
     act.cards.tell(c, "reprends")
     word, who, what, since = _both(act, c)
@@ -775,11 +775,11 @@ def test_the_activity_of_a_listing_leaves_out_a_card_whose_board_no_longer_reads
     assert list(act.cards.list(activity=True).activity) == [int(c)] and int(aside) in [x.id for x in act.cards.list().cards]
 
 
-# ---- an orchestrator stopped for a tool it lacks (card 41)
+# ---- a handler stopped for a tool it lacks (card 41)
 
 
 def without_bash(w, title="Sans Bash"):
-    """A card whose orchestrator is launched sans Bash though its agent names it: the pass stops its run."""
+    """A card whose handler is launched sans Bash though its agent names it: the pass stops its run."""
     w.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash", "Read"))
     c = new(w, title=title)
     run = w.sessions.get(f"card-{c}").runs[-1].id
@@ -788,7 +788,7 @@ def without_bash(w, title="Sans Bash"):
     return c
 
 
-def test_a_card_whose_orchestrator_was_stopped_for_a_missing_tool_is_failed_with_the_reason(act):
+def test_a_card_whose_handler_was_stopped_for_a_missing_tool_is_failed_with_the_reason(act):
     c = without_bash(act)
     a = act.cards.get(c).activity
     assert (a.word, a.failure) == ("failed", "outils manquants : Bash")
@@ -810,7 +810,7 @@ def test_any_other_failure_stays_out_of_what_awaits_the_director(act):
     assert act.cards.awaiting().cards == []
 
 
-def test_a_card_whose_orchestrator_has_every_tool_is_unchanged(act):
+def test_a_card_whose_handler_has_every_tool_is_unchanged(act):
     act.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
     c = new(act)
     act.agent.init(act.sessions.get("card-1").runs[-1].id, model="opus", tools=("Bash", "Read"))

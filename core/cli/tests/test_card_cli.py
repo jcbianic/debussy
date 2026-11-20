@@ -125,7 +125,7 @@ AUTO = """
 name = "Auto"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
@@ -216,10 +216,10 @@ def test_a_card_stalled_says_so(world, cli):
     world.at = "2026-11-08T10:00:00Z"
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    assert "waiting for orchestrator : déposer « La démo »   since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
+    assert "waiting for handler : déposer « La démo »   since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
     world.at = "2026-11-08T10:10:00Z"
     assert (
-        "waiting for orchestrator : déposer « La démo »   since 2026-11-08T10:00:00Z  stalled  0.00 $"
+        "waiting for handler : déposer « La démo »   since 2026-11-08T10:00:00Z  stalled  0.00 $"
         in cli("card", "show", "--id", "1").output
     )
 
@@ -323,7 +323,7 @@ name = "QA"
 id = "todo"
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.journal]]
 id = "question"
 label = "Question au Directeur"
@@ -426,7 +426,7 @@ name = "Ask"
 id = "todo"
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "questions"
 form = "questionnaire"
@@ -446,7 +446,7 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
     assert (
         "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output
-    )  # a reply is due, though its orchestrator works
+    )  # a reply is due, though its handler works
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
     assert "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output  # the answers he owes
@@ -847,7 +847,7 @@ options = [{ id = "go", label = "Go", green = true }]
 """
 
 
-def test_card_show_says_that_the_orchestrator_is_to_deposit_the_framing_again_once_the_answers_are_in(world, tmp_path, cli):
+def test_card_show_says_that_the_handler_is_to_deposit_the_framing_again_once_the_answers_are_in(world, tmp_path, cli):
     world.define("framed", FRAMED)
     cli("card", "create", "--title", "T", "--board", "framed")
     base = first(world)
@@ -862,10 +862,10 @@ def test_card_show_says_that_the_orchestrator_is_to_deposit_the_framing_again_on
     r = cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(q), env=orchestrator)
     assert r.exit_code == 0, r.output
     assert cli("card", "answer", "--id", "1", "--artifact", str(base + 3), "--question", "tri", "--option", "a").exit_code == 0
-    while (run := world.sessions.get("card-1").runs[-1]).status != "done":  # the answer woke the orchestrator, which stops at once
+    while (run := world.sessions.get("card-1").runs[-1]).status != "done":  # the answer woke the handler, which stops at once
         world.agent.finish(run.id)
         world.sessions.sweep()
-    assert "waiting for orchestrator : redéposer « Le cadrage » (antérieur aux réponses)" in cli("card", "show", "--id", "1").output
+    assert "waiting for handler : redéposer « Le cadrage » (antérieur aux réponses)" in cli("card", "show", "--id", "1").output
     assert json.loads(cli("card", "awaiting", "--json").output)["cards"] == []
     assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(cadrage), env=orchestrator).exit_code == 0
     assert "waiting for director : Verdict de cadrage" in cli("card", "show", "--id", "1").output
@@ -1039,10 +1039,10 @@ def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
     assert block[2].endswith("card: absent  repo: absent")
 
 
-def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_tool(world, cli):
+def test_show_and_awaiting_say_why_an_handler_was_stopped_for_a_missing_tool(world, cli):
     world.define(
         "act",
-        '[board]\nname = "Act"\n[[types]]\nid = "idea"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
+        '[board]\nname = "Act"\n[[types]]\nid = "idea"\nhandler = "card-handler"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
     )
     world.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
     cli("card", "create", "--title", "Sans Bash", "--board", "act")
@@ -1054,10 +1054,10 @@ def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_too
     assert "failed since" in out and "outils manquants : Bash" in out and out.splitlines()[-1] == "-- 1 card(s) await the Director"
 
 
-def test_relieve_hands_a_card_to_a_new_orchestrator_and_says_so_in_the_journal(world, cli):
+def test_relieve_hands_a_card_to_a_new_handler_and_says_so_in_the_journal(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
-    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its orchestrator is at work: stop it first
+    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its handler is at work: stop it first
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
     r = cli("card", "relieve", "--id", "1", "--reason", "new agent")

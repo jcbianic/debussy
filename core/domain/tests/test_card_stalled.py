@@ -16,7 +16,7 @@ name = "Veille"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.journal]]
 id = "note"
@@ -134,7 +134,7 @@ def test_a_card_that_works_awaits_waits_its_turn_is_done_or_is_manual_is_never_s
     watched.cards.set_state(done, "done")
     tick(watched, 5)
     assert watched.cards.get(done).activity.word == "done" and not stalled(watched, done)
-    watched.define("manuel", WATCHED.replace('orchestrator = "card-orchestrator"\n', ""))
+    watched.define("manuel", WATCHED.replace('handler = "card-handler"\n', ""))
     by_hand = new(watched, "manuel")
     tick(watched, 5)
     assert watched.cards.get(by_hand).activity.word == "manual" and not stalled(watched, by_hand, "manuel")
@@ -148,7 +148,7 @@ def test_a_card_whose_orchestrator_waits_for_a_place_is_never_stalled(watched):
     assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
 
 
-def test_a_card_whose_resting_orchestrator_has_a_message_waiting_a_place_is_never_stalled(watched):
+def test_a_card_whose_resting_handler_has_a_message_waiting_a_place_is_never_stalled(watched):
     c = new(watched)
     end_run(watched)
     for name in "abcd":  # the capacity is full
@@ -190,7 +190,7 @@ def test_a_relieved_orchestrator_dates_its_stop_from_its_new_session_s_last_run(
 
 def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
     """A line of a kind another type declares says nothing of this card (`CycleRules.kinds`, read by the card's facts)."""
-    watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\norchestrator = "card-orchestrator"\n')
+    watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\nhandler = "card-handler"\n')
     cards = watched.boards.cycles("deux").cards
     assert (cards.kinds(Facts(type="idea")), cards.kinds(Facts(type="plain"))) == (("note",), ())
 
@@ -199,7 +199,7 @@ def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
 
 
 def delegate(w, c, name="relecture"):
-    """The card's orchestrator delegates to a session of its assignment: owned by the assignment, in no session's tree."""
+    """The card's handler delegates to a session of its assignment: owned by the assignment, in no session's tree."""
     key = w.assignments.owned(f"card:{c}").assignments[0].key
     w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="reviewer", owner=key)))
 
@@ -216,7 +216,7 @@ def at_rest_for_a_minute(w, c, **kw):
     return c
 
 
-def test_a_failed_orchestrator_whose_delegation_runs_is_not_stalled(watched):
+def test_a_failed_handler_whose_delegation_runs_is_not_stalled(watched):
     c = new(watched)
     end_run(watched, rc=1, error=True)
     delegate(watched, c)
@@ -228,7 +228,7 @@ def test_a_failed_orchestrator_whose_delegation_runs_is_not_stalled(watched):
     assert watched.cards.get(c).activity.word == "failed" and stalled(watched, c)  # the delegation ended: nothing explains it
 
 
-def test_a_lost_orchestrator_whose_delegation_waits_for_a_place_is_not_stalled(watched):
+def test_a_lost_handler_whose_delegation_waits_for_a_place_is_not_stalled(watched):
     c = new(watched)
     watched.agent.vanish(watched.sessions.get("card-1").runs[-1].id)
     watched.sessions.sweep()
@@ -239,7 +239,7 @@ def test_a_lost_orchestrator_whose_delegation_waits_for_a_place_is_not_stalled(w
     assert stalled(watched, c) is False
 
 
-def test_a_done_orchestrator_with_a_message_waiting_for_a_place_is_queued_not_stalled(watched):
+def test_a_done_handler_with_a_message_waiting_for_a_place_is_queued_not_stalled(watched):
     c = new(watched)
     end_run(watched)
     for name in "abcd":  # the capacity is full
@@ -251,7 +251,7 @@ def test_a_done_orchestrator_with_a_message_waiting_for_a_place_is_queued_not_st
 
 def test_a_detached_job_of_one_of_the_card_s_sessions_keeps_it_from_being_stalled(watched):
     c = new(watched)
-    submit(watched, "id-0001")  # the orchestrator's: it ends its run, the job goes on
+    submit(watched, "id-0001")  # the handler's: it ends its run, the job goes on
     at_rest_for_a_minute(watched, c)
     assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
 
@@ -289,7 +289,7 @@ def test_a_job_that_ended_no_longer_counts_and_the_card_is_stalled_again(watched
 
 def test_another_card_s_job_explains_nothing(watched):
     c, other = new(watched), new(watched)
-    submit(watched, "id-0002")  # the second card's orchestrator
+    submit(watched, "id-0002")  # the second card's handler
     end_run(watched, name="card-1")
     tick(watched, 1)
     assert stalled(watched, c) and stalled(watched, other) is False

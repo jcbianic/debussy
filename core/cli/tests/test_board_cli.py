@@ -277,7 +277,7 @@ def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
 
 
 HANDLER_BOARD = (
-    '[board]\nname = "B"\n[[types]]\nid = "t"\n{key} = {{ agents = "card-orchestrator", brief = "Fais ceci." }}\n[[states]]\nid = "todo"\n'
+    '[board]\nname = "B"\n[[types]]\nid = "t"\n{key} = {{ agents = "card-handler", brief = "Fais ceci." }}\n[[states]]\nid = "todo"\n'
 )
 
 
@@ -336,7 +336,7 @@ def test_a_clone_nowhere_says_so():
 def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli):
     world.define(
         "auto",
-        '[board]\nname = "Auto"\n[[types]]\nid = "work"\norchestrator = "card-orchestrator"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
+        '[board]\nname = "Auto"\n[[types]]\nid = "work"\norchestrator = "card-handler"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
         'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
         '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n',
     )
@@ -345,7 +345,7 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo: ok (green), fix (note)" in shown
     assert "to migrate: remove types[0].decisions[0].by" in shown  # the former `by`, read
-    assert "  orchestrator: each card is given one, its agent drawn among card-orchestrator (100 %)" in shown
+    assert "  orchestrator: each card is given one, its agent drawn among card-handler (100 %)" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):
@@ -378,7 +378,7 @@ def test_board_group_for_a_repository(world, cli):
 
 
 def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-handler"\n')
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit; at work: none; none in line"
     assert "card(s) at work at once" not in cli("board", "show", "--id", "b").output
     r = cli("board", "capacity", "--id", "b", "--value", "1")
@@ -428,7 +428,7 @@ def test_a_board_is_paused_and_resumed_with_its_capacity_as_it_was(world, cli):
 
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-handler"\n')
     assert (
         cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == "capacity b doing: no limit; placed: none; none in line"
     )
@@ -450,7 +450,7 @@ def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(wo
 
 
 def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-handler"\n')
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--pause")
     assert r.exit_code == 0 and r.output.strip() == "capacity b doing: no limit, paused; placed: none; none in line"
     assert cli("card", "create", "--title", "un", "--board", "b").exit_code == 0
@@ -467,7 +467,7 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
 
 ROUTINES = (
     LIVRAISON
-    + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n'
+    + '[[types]]\nid = "w"\norchestrator = "card-handler"\n'
     + '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "2h"\ntitle = "Hygiène"\n[routines.when]\nquota = "warn"\nplaces = 2\n'
     + '[[routines]]\nid = "vite"\nevery = "45m"\ntitle = "Vite"\n'
 )
@@ -623,7 +623,7 @@ def test_a_boards_masters_are_said(world, cli):
     world.define(
         "b",
         LIVRAISON
-        + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
         + '[[states]]\nid = "landing"\nmaster = "lander"\nmaster_after = "4h"\n',
     )
     world.define("plain", LIVRAISON)
@@ -640,7 +640,7 @@ def test_a_boards_masters_are_said(world, cli):
 
 
 def test_the_masters_of_a_board_say_their_agents_and_their_cards(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n')
     world.at = "2026-11-10T10:00:00Z"
     card = world.cards.create(NewCard(title="Une", board="b")).id
     world.agent.finish(world.sessions.get(world.cards.get(str(card)).orchestrator.name).runs[-1].id)
@@ -658,7 +658,7 @@ def test_a_master_is_switched_off_and_on_and_the_file_stays_the_same(world, cli)
     world.define(
         "b",
         LIVRAISON
-        + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
         + '[[states]]\nid = "landing"\nmaster = "lander"\n',
     )
     r = cli("board", "master", "off", "--id", "b", "--post", "watch")

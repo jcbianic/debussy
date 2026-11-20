@@ -14,7 +14,7 @@ name = "Veille"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [watch]
 master = "gardien"
@@ -30,9 +30,9 @@ end = "success"
 """
 
 ASKING = WATCHED.replace("pool = 5\n", "pool = 5\n\n[activity]\nlate = 60\n").replace(
-    'id = "idea"\norchestrator = "card-orchestrator"\n',
+    'id = "idea"\nhandler = "card-handler"\n',
     """id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.journal]]
 id = "question"
@@ -140,7 +140,7 @@ def test_a_card_waiting_for_a_job_is_not_told_while_the_job_lasts_but_once_it_en
     watched.executor.finish(job.id, 0)
     watched.queue.sweep()
     watched.cards.sweep()
-    assert masters(watched) == {"task-veille-1": [int(c)]}  # its stop dates from its orchestrator's rest: nothing explains it now
+    assert masters(watched) == {"task-veille-1": [int(c)]}  # its stop dates from its handler's rest: nothing explains it now
 
 
 def test_a_card_that_said_why_is_not_told(watched):

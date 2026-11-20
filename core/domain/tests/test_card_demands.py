@@ -13,7 +13,7 @@ name = "Demandes"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"

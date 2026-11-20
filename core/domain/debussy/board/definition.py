@@ -121,7 +121,7 @@ class Definition:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
         found = [("Board Master", self.master)] if self.master else []
         found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
-        found += [(self.cards.post(t), t.orchestrator) for t in self.cards.types if t.orchestrator]
+        found += [(self.cards.post(t), t.handler) for t in self.cards.types if t.handler]
         found += [("Task Master", self.watch.master)] if self.watch else []
         return found
 

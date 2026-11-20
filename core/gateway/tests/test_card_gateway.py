@@ -11,7 +11,7 @@ AUTO = """
 name = "Auto"
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
@@ -618,7 +618,7 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     assert plan["nodes"][1]["comments"][0]["text"] == "Et le cache ?"
 
 
-def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(client, world):
+def test_an_handler_is_relieved_as_the_director_and_refused_while_it_works(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused

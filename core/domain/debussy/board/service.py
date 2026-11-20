@@ -40,8 +40,8 @@ and, for the Card brick, which asks its card's board before it writes a state, a
                             its routines, what its posts give (`rules.Rules`)
   cycles(board)             its cycles, read the same way: the module Cycle's judgement, what Card reads as `cycle_for`
   repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
-                            orchestrators)
-  workdir(board)            where its cards' orchestrators work: its clone's folder once there, else the instance's repository
+                            handlers)
+  workdir(board)            where its cards' handlers work: its clone's folder once there, else the instance's repository
   issue_group(board, group)   one of its issue groups ("" the first) and the repository it reads: what the Card brick reads GitHub by
 
 Its **journal** is what happened to the board, each line signed by who declared it, kept by the module Journal as the owner
@@ -903,7 +903,7 @@ class Boards:
 
     def workflow(self, board: str) -> WorkflowText:
         """The board's workflow in words (its states, whence each is entered, what it takes, its card types), from its active
-        definition alone: what the orchestrator of a card reads first (`debussy board show --workflow`)."""
+        definition alone: what the handler of a card reads first (`debussy board show --workflow`)."""
         id, x = self._active(board)
         return WorkflowText(board=id, text=prompts.workflow(id, x))
 
@@ -955,7 +955,7 @@ class Boards:
 
     def repositories(self, key: str) -> builtins.list[RepositoryClone]:
         """The board's repositories, the default one first, each with where its clone is and whether it is there (a `stat`, with the lock
-        released): what its cards' orchestrators are told. None for a board that no longer reads or takes a model (no repository)."""
+        released): what its cards' handlers are told. None for a board that no longer reads or takes a model (no repository)."""
         with self._lock:
             b = self._need(key)
             if _problem(b.definition) or _parsed(b.definition).model:

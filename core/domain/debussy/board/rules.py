@@ -1,5 +1,5 @@
 """rules: what `Boards.rules` returns, what is a board's own on its active definition read once, in the views that cross the brick's
-interface: its name and icon, its routines, and what its posts give (`Posts`: an orchestrator, a stage master, a task master, an agent
+interface: its name and icon, its routines, and what its posts give (`Posts`: a handler, a stage master, a task master, an agent
 drawn and its brief). The judgement of its cycles is the module Cycle's, which `cycles` reads from its definition (`Boards.cycles`, what
 a card reads through `cycle_for`, ADR 0065 D10). This module builds the brick's views, which name its prompts, so it stays
 outside the pure rules' import contract."""
@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 from debussy.board import definition, prompts
 from debussy.board.model import STAGE_MASTER
-from debussy.board.views import Orchestration, RoutineView
+from debussy.board.views import Posting, RoutineView
 from debussy.cycle import Cycle, Cycles, Draw, Facts, Post, PostView, weighted
 from debussy.kernel.instance import Archive
 
@@ -46,22 +46,22 @@ class Posts:
         chance: Draw = weighted,
         archive: Archive | None = None,
     ):
-        """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle whose posts these are; `chance`: how a post draws the agent of an assignment; `archive`:
+        """`board`: the board's id; `x`: its definition, which a handler's brief describes; `cycle`: the cycle whose posts these are; `chance`: how a post draws the agent of an assignment; `archive`:
         the instance's `[archive]`, whose archivist holds the stage master's post at the final states that name none (ADR 0055)."""
         self._board, self._x, self._cycle, self._chance = board, x, cycle, chance
         self._archive = archive
 
-    def orchestration(self, type: str = "") -> Orchestration | None:
-        """What a card of this type is given as its orchestrator (its agent, drawn by its post, and its brief), or None when its type
+    def handler(self, type: str = "") -> Posting | None:
+        """What a card of this type is given as its handler (its agent, drawn by its post, and its brief), or None when its type
         gives none. Where it works is no rule: the board's `workdir`."""
         t = self._cycle.type_of(Facts(type=type))
-        if t.orchestrator is None:
+        if t.handler is None:
             return None
-        role = t.orchestrator.draw(self._chance)
-        brief = _told(t.orchestrator, prompts.orchestration(self._board, self._x, t))
-        return Orchestration(role=role, brief=brief, threshold=t.orchestrator.threshold)
+        role = t.handler.draw(self._chance)
+        brief = _told(t.handler, prompts.handler(self._board, self._x, t))
+        return Posting(role=role, brief=brief, threshold=t.handler.threshold)
 
-    def stage(self, state: str) -> Orchestration | None:
+    def stage(self, state: str) -> Posting | None:
         """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
         or is not the board's (ADR 0040). A final state that names none has the instance's archivist, when it declares one, told after
         `[archive] after` (ADR 0055); a state that names its own keeps it. Where it works is no rule: the board's `workdir`."""
@@ -71,7 +71,7 @@ class Posts:
         if s.master is None:
             if not (self._archive and s.end):
                 return None
-            return Orchestration(
+            return Posting(
                 role=self._archive.agent,
                 brief="",
                 after=self._archive.after,
@@ -79,7 +79,7 @@ class Posts:
                 pruning=self._archive.prune,
             )
         brief, role = _told(s.master, prompts.stage(self._board, self._x, state)), s.master.draw(self._chance)
-        return Orchestration(
+        return Posting(
             role=role,
             brief=brief,
             after=s.master_after,
@@ -100,14 +100,14 @@ class Posts:
                 found.append(MasterPost(s.id, PostView.of(archivist), after=self._archive.after, archiving=True))
         return found
 
-    def watch(self) -> Orchestration | None:
+    def watch(self) -> Posting | None:
         """What a task master is given (its agent, drawn by the watch's post, its brief, its pool and its threshold), or None when the
         board has no watch (ADR 0046). Where it works is no rule: the board's `workdir`."""
         w = self._x.watch
         if w is None:
             return None
         role = w.master.draw(self._chance)
-        return Orchestration(
+        return Posting(
             role=role,
             brief=_told(w.master, prompts.task_master(self._board, self._x, w.pool)),
             threshold=w.master.threshold,

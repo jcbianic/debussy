@@ -1,7 +1,7 @@
 """prompts: what the Board brick tells its agents first (the data of their birth, where to read it again and, for now, the grammars pushed to
 the masters that write a board's file; never what to do, which is their agent's instructions, written in the instance's agent from a
 template: ADR 0017, A12), pure: the master of a board (`brief`; when its board is initiated, `founding`; when its file no longer reads,
-`unreadable` and `repair`; when it is asked a card type, `type_prompt`), the orchestrator of a card (`orchestration`, which sends it to
+`unreadable` and `repair`; when it is asked a card type, `type_prompt`), the handler of a card (`handler`, which sends it to
 `workflow` and `card_type`, the board's two reads), the stage master of a state (`stage`) and a task
 master (`task_master`). In French, as the Director reads them. The board is described in a few lines from its definition
 (`definition.Definition`); the grammar given to a master is `grammar`'s docstring."""
@@ -96,13 +96,13 @@ def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = ()) -> str:
     )
 
 
-# What an orchestrator is told of testing, when its board declares test steps (ADR 0052): where to read them. How to run them is its
+# What a handler is told of testing, when its board declares test steps (ADR 0052): where to read them. How to run them is its
 # agent's instructions.
 TESTING = ["", "Ce board déclare des étapes de test : `debussy test --list` les dit, sans rien lancer."]
 
 
-def orchestration(id: str, d: Definition, t: CardType) -> str:
-    """What the orchestrator of a card of type `t` is told first, before its card: not the board, but where to read it, with two commands
+def handler(id: str, d: Definition, t: CardType) -> str:
+    """What the handler of a card of type `t` is told first, before its card: not the board, but where to read it, with two commands
     (`workflow` and `card_type` say what they print), and where its test steps are, if the board declares some."""
     return "\n".join(
         [

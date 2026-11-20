@@ -11,8 +11,8 @@ from pydantic import ValidationError
 from debussy import board as board_brick
 from debussy.board import (
     CAPACITY_MAX,
+    HANDLER_ROLE,
     MASTER_ROLE,
-    ORCHESTRATOR_ROLE,
     BoardFiles,
     BoardLimits,
     Boards,
@@ -265,7 +265,7 @@ GATED = """
 name = "Auto"
 [[types]]
 id = "work"
-orchestrator = { agents = "card-orchestrator", brief = "Fais avancer la carte." }
+handler = { agents = "card-handler", brief = "Fais avancer la carte." }
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -316,7 +316,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         ["framing"],
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert t.orchestrator is not None and [(a.agent, a.weight, a.share) for a in t.orchestrator.agents] == [(ORCHESTRATOR_ROLE, 1, 100)]
+    assert t.orchestrator is not None and [(a.agent, a.weight, a.share) for a in t.orchestrator.agents] == [(HANDLER_ROLE, 1, 100)]
     plain = world.define("b", TWO).types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
@@ -344,8 +344,8 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
 
 def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
-    o = world.boards.rules("auto").cards.orchestration()
-    assert o is not None and o.role == ORCHESTRATOR_ROLE
+    o = world.boards.rules("auto").cards.handler()
+    assert o is not None and o.role == HANDLER_ROLE
     assert o.brief.startswith(
         "Fais avancer la carte.\n\n## Le board « Auto » (`auto`)"
     )  # its post's brief, then the data and "debussy board show --id auto --workflow" in o.brief
@@ -354,7 +354,7 @@ def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     world.remote("acme/produit")
     where = world.clone("auto").path
     assert world.boards.workdir("auto") == where
-    assert world.define("b", TWO) and world.boards.rules("b").cards.orchestration() is None
+    assert world.define("b", TWO) and world.boards.rules("b").cards.handler() is None
     assert kind_of(lambda: world.boards.workdir("z")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 

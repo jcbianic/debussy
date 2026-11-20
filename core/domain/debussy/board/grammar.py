@@ -55,7 +55,7 @@ whose grammar is this module's:
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
-    handler = "card-orchestrator"       # optional: the Handler's post of this type, the agent each card is given, born with the
+    handler = "card-handler"            # optional: the Handler's post of this type, the agent each card is given, born with the
                                         # card (default: none). `orchestrator` is its former key, read for one more version and said
                                         # (`Definition.former`); both at once are refused: keep `handler` (ADR 0073)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
@@ -73,7 +73,7 @@ whose grammar is this module's:
     optional = false                    # optional: true: a card may never carry it, and no entry may ask for it (a decision's `on` may
                                         # name it: it covers it when deposited, and ignores it when not)
     description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
-                                        # orchestrator reads it under the artifact in `board show --card-type`, with a demand and
+                                        # handler reads it under the artifact in `board show --card-type`, with a demand and
                                         # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` may ask for it; a decision's `on` may name it (ADR 0021, card 67)
@@ -82,7 +82,7 @@ whose grammar is this module's:
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
     skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
-                                        # produce and deposit this type; the orchestrator reads it under the artifact in `board show --card-type`
+                                        # produce and deposit this type; the handler reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
                                         # optional, and only with form = "captures": the axes a capture's config gives a value on
                                         # (words, up to 4 axes of up to 12 unique values); a capture's config then names every axis, and
@@ -100,7 +100,7 @@ whose grammar is this module's:
                                         # still read, and said to be removed)
     options = [                         # one or more, at least one green
       { id = "go", label = "Go", green = true },               # green: it opens the condition `{ decision = "framing" }`
-      { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the orchestrator
+      { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the handler
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
@@ -118,7 +118,7 @@ whose grammar is this module's:
 
     [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
     first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
-                                        # and its orchestrator failed
+                                        # and its handler failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
     [watch]                             # optional: the task masters, who are told of a card that stopped without a word (ADR 0046)
@@ -182,7 +182,7 @@ weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 A condition (`when`) is one of four forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
 deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
-the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
+the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's handler
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
 conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
@@ -223,12 +223,12 @@ from debussy.board.model import (
     EVERY_MAX,
     EVERY_UNIT,
     FORMER_ORCHESTRATOR,
+    HANDLER,
     ICONS,
     LABEL_MAX,
     LATE_MAX,
     MASTER_ROLE,
     NAME_AN_AGENT,
-    ORCHESTRATOR,
     POOL_MAX,
     REPOSITORY,
     ROLE,
@@ -268,7 +268,7 @@ from debussy.cycle import (
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former
 
-HANDLER_KEY = ORCHESTRATOR  # the key of a card type's post is the word of its function: `handler` (ADR 0073)
+HANDLER_KEY = HANDLER  # the key of a card type's post is the word of its function: `handler` (ADR 0073)
 
 
 def derived_id(repository: str) -> str:
@@ -287,7 +287,7 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
     x = _Reader().board(data)
     if agents is not None:
         old = {f.place for f in x.former}
-        posts = [("board.master", x.master)] + [(_key_at(i, old), t.orchestrator) for i, t in enumerate(x.cards.types)]
+        posts = [("board.master", x.master)] + [(_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)]
         posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
         posts += [("watch.master", x.watch.master)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
@@ -366,7 +366,7 @@ def _places(x: Definition) -> list[tuple[str, int, str]]:
     found = [("[board]", 0, "master")] if x.master else []
     found += [("[[states]]", i, "master") for i, s in enumerate(x.cards.states) if s.master]
     old = {f.place for f in x.former}
-    found += [("[[types]]", i, _key_at(i, old).rsplit(".", 1)[1]) for i, t in enumerate(x.cards.types) if t.orchestrator]
+    found += [("[[types]]", i, _key_at(i, old).rsplit(".", 1)[1]) for i, t in enumerate(x.cards.types) if t.handler]
     return [*found, ("[watch]", 0, "master")] if x.watch else found
 
 
@@ -669,8 +669,8 @@ class _Reader:
         key = HANDLER_KEY if HANDLER_KEY in x else FORMER_ORCHESTRATOR  # the former key reads as the handler's, and is said
         if key == FORMER_ORCHESTRATOR and key in x:
             self.former.append(Former(f"{at}.{key}", HANDLER_KEY))
-        orchestrator = self.post(x[key], f"{at}.{key}", ORCHESTRATOR) if key in x else None
-        return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
+        handler = self.post(x[key], f"{at}.{key}", HANDLER) if key in x else None
+        return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, handler)
 
     def path(self, t: CardType, cycle: Cycle) -> CardType:
         """A type's path read against its board's states: in their order (all of them when it names none), its own `from` taken from

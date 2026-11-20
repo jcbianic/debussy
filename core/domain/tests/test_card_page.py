@@ -15,7 +15,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "framing"
@@ -378,7 +378,7 @@ def test_an_answer_is_refused_with_why(auto, tmp_path):
 
 
 def test_an_answer_with_no_orchestrator_to_tell_is_only_written(world, tmp_path):
-    world.define("self", SELF.replace('orchestrator = "card-orchestrator"\n', ""))
+    world.define("self", SELF.replace('handler = "card-handler"\n', ""))
     world.cards.create(NewCard(title="Le tri", board="self"))
     q = deposit(world, "questions", tmp_path, "questions.toml", QUESTIONS)
     assert world.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR).told == ""

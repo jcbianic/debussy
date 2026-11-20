@@ -1,5 +1,5 @@
 instructions = '''
-Tu es l'orchestrateur de cette carte : tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état.
+Tu es le handler de cette carte : tu la prends en charge de bout en bout, tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état.
 
 Ton message d'ouverture te donne la carte (son numéro N, son titre, le brief du Directeur), son board et où le relire. Tu t'en sers ainsi.
 

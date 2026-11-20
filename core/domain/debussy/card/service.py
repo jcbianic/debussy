@@ -322,7 +322,7 @@ class Cards:
             self._store.set_type(c.id, t.id, at)
             self._journals.write(Entry(d.owner(c.id), at, caller, "type", t.id, state=c.state))
             c = self._need(key)
-        self._pass.tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
+        self._pass.tell_handler(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
 
     def split(self, key: str, req: Split, caller: Caller = DIRECTOR) -> builtins.list[CardView]:
@@ -367,7 +367,7 @@ class Cards:
                 )
             )
             m = self._need(key)
-        self._pass.tell_orchestrator(
+        self._pass.tell_handler(
             m, f"Ta carte {m.id} « {m.title} » a été découpée en {len(born)} sous-cartes : {', '.join(map(str, numbers))}.", caller
         )
         rules = self._boards.rules(m.board)
@@ -389,7 +389,7 @@ class Cards:
             self._store.set_title(c.id, title, at)
             self._journals.write(Entry(d.owner(c.id), at, caller, "renamed", title, data={"from": c.title}, state=c.state))
             old, c = c.title, self._need(key)
-        self._pass.tell_orchestrator(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
+        self._pass.tell_handler(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
         return self._view(c)
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
@@ -469,7 +469,7 @@ class Cards:
                 held = self._store.clear_pause(c.id)
                 self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "resumed", "", state=c.state))
         if text := d.resumed(c, held):
-            self._pass.tell_orchestrator(c, text, caller)
+            self._pass.tell_handler(c, text, caller)
         return self._view(c)
 
     def relieve(self, key: str, why: str, caller: Caller = DIRECTOR) -> Told:
@@ -492,8 +492,8 @@ class Cards:
         cycles = self._cycle_for(c.board) if c.board else None
         if cycles and cycles.cards.outcome(c.state):
             raise refused("FINISHED", f"carte {c.id} terminée : il n'y a plus d'orchestrateur à relever")
-        old = self._pass.orchestrator(c.id)
-        o = self._boards.rules(c.board).cards.orchestration(c.type) if c.board else None
+        old = self._pass.handler(c.id)
+        o = self._boards.rules(c.board).cards.handler(c.type) if c.board else None
         if old is None or o is None:
             where = (
                 "la carte n'a pas d'orchestrateur" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([orchestrator])"
@@ -507,7 +507,7 @@ class Cards:
             raise refused("WORKING", f"carte {c.id} : son orchestrateur ou une de ses délégations travaille, arrête d'abord le run")
         tell = self._pass.address(c, o, self._boards.workdir(c.board), d.relieving(c), self._pass.repositories_brief(c))
         told = self._agents.relieve(old.key, tell, reason, caller)
-        new = self._pass.orchestrator(c.id)
+        new = self._pass.handler(c.id)
         with self._lock, self._store.transaction():
             data = {"former": old.key, "new": new.key if new else ""}
             self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "relieved", reason, data=data, state=c.state))
@@ -720,7 +720,7 @@ class Cards:
         body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
         if boxed == len(said):  # boxes only: each line already says whose it is and where
             body = "\n".join(said)
-        told, why = self._pass.tell_orchestrator(c, body, caller)
+        told, why = self._pass.tell_handler(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
     def source(self, key: str, n: str) -> ArtifactSource:
@@ -774,7 +774,7 @@ class Cards:
                 self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
         found.sort(key=lambda f: f[0])
         message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in found])
-        told, why = self._pass.tell_orchestrator(c, message, caller)
+        told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
     def _branch(self, c: CardEntry) -> tuple[str, list[FilePatch], str]:
@@ -830,7 +830,7 @@ class Cards:
         text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
         text += f"\nNote : {note}" if note else ""
         text += f"\nDemande du Directeur, {asked.text} : dépose-les avant d'entrer dans cette étape." if asked else ""
-        told, why = self._pass.tell_orchestrator(c, text, caller)
+        told, why = self._pass.tell_handler(c, text, caller)
         return Decided(taken=taken, told=told, why=why)
 
     def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
@@ -842,7 +842,7 @@ class Cards:
             c = self._live(key)
             e = self._ask(c, req, caller)
             words = self._words([c])
-        told, why = self._pass.tell_orchestrator(c, f"Demande du Directeur sur ta carte {c.id} « {c.title} », {e.text}.", caller)
+        told, why = self._pass.tell_handler(c, f"Demande du Directeur sur ta carte {c.id} « {c.title} », {e.text}.", caller)
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
     def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
@@ -878,7 +878,7 @@ class Cards:
             after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
         to = f" (à la ligne {req.to})" if req.to else ""
         body = f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}" + (f"\n{after}" if after else "")
-        told, why = self._pass.tell_orchestrator(c, body, caller)
+        told, why = self._pass.tell_handler(c, body, caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
@@ -932,7 +932,7 @@ class Cards:
             body += f"\n{due}"
         if word and not sent:
             body += f"\nMessage du Directeur : {word}"
-        told, why = self._pass.tell_orchestrator(c, body, caller)
+        told, why = self._pass.tell_handler(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
 
     def _after_answers(self, c: CardEntry) -> str:
@@ -985,15 +985,15 @@ class Cards:
             c = self._need(key)
             aside = c.id in self._store.paused([c.id])
         if aside:
-            orchestrator = self._pass.orchestrator(c.id)
+            orchestrator = self._pass.handler(c.id)
             if files or orchestrator is None:  # nothing to keep a file for, and nobody born to keep the message for
                 what = "un message gardé ne porte pas de fichier" if files else "son orchestrateur n'est pas encore né"
                 raise refused("PAUSED", f"carte {c.id} en pause : {what}, reprends la carte d'abord")
             self._pass.hold(c, text)
             return Told(outcome="held", session=orchestrator.current.id if orchestrator.current else "", name=orchestrator.name, why=ASIDE)
-        if (orchestrator := self._pass.orchestrator(c.id)) is not None:  # one it has, whatever its board says now
+        if (orchestrator := self._pass.handler(c.id)) is not None:  # one it has, whatever its board says now
             return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text, files=files or []), caller)
-        o = self._boards.rules(c.board).cards.orchestration(c.type) if c.board else None
+        o = self._boards.rules(c.board).cards.handler(c.type) if c.board else None
         if c.board and (rank := self._pass.line(c.board, self._cycle_for(c.board))[0].rank(c.id)):
             raise refused(
                 "QUEUED", f"carte {c.id} : elle attend son tour (n° {rank}), son orchestrateur part dès qu'une place se libère sur le board"
@@ -1014,7 +1014,7 @@ class Cards:
         self._own(key, caller)
         with self._lock:
             c = self._need(key)
-        o = self._pass.orchestrator(c.id)
+        o = self._pass.handler(c.id)
         return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
 
     def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> JournalLine:
@@ -2097,8 +2097,8 @@ class Cards:
         if orchestrator is not None and orchestrator.pending and orchestrator.status not in ("starting", "running"):
             waits.append(CycleWait("queue", f"message à {orchestrator.name}, attend une place", orchestrator.pending_since))
         works = Works(
-            orchestrated=type is not None and type.orchestrator is not None,
-            orchestrator_status=status,
+            handled=type is not None and type.orchestrator is not None,
+            handler_status=status,
             started_at=orchestrator.started_at if orchestrator is not None else "",
             ended_at=(orchestrator.ended_at or "") if orchestrator is not None else "",
             active=active,

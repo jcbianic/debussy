@@ -16,7 +16,7 @@ name = "Duo"
 [[types]]
 id = "feature"
 label = "Fonctionnalité"
-orchestrator = { satie = 1, poulenc = 1 }
+handler = { satie = 1, poulenc = 1 }
 
 [[types]]
 id = "bug"

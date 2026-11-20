@@ -12,7 +12,7 @@ STAFFED = (
     TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "ravel"\n')
     .replace('id = "todo"\n', 'id = "todo"\nmaster = "satie"\n')
     .replace('id = "done"\n', 'id = "done"\nmaster = "satie"\n')
-    + '[[types]]\nid = "carte"\norchestrator = "lucie"\n'
+    + '[[types]]\nid = "carte"\nhandler = "lucie"\n'
     + '[watch]\nmaster = "faure"\nstalled = "30m"\n'
 )
 

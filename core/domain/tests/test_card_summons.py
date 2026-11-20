@@ -2,7 +2,7 @@
 they are given: no ledger, no agent. The contract of the telling, once per entry and retried by the next pass when it was refused, is
 proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a master)."""
 
-from debussy.board import Orchestration, SetCapacity
+from debussy.board import Posting, SetCapacity
 from debussy.card import SCHEMA_V15, SCHEMA_V16, NewCard
 from debussy.card import model as d
 from debussy.card.store import CardStore
@@ -15,7 +15,7 @@ name = "Livraison"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -24,8 +24,8 @@ id = "build"
 id = "landing"
 """
 
-STAGE = Orchestration(role="promoter", brief="", after=0)
-ARCHIVIST = Orchestration(role="archivist", brief="", archiving=True)
+STAGE = Posting(role="promoter", brief="", after=0)
+ARCHIVIST = Posting(role="archivist", brief="", archiving=True)
 
 
 def card(id, state="staging", at="2026-11-10T10:00:00Z", title="T"):
@@ -77,7 +77,7 @@ def test_a_card_told_its_entry_is_not_told_again_and_a_state_that_names_no_maste
 
 
 def test_a_stage_master_that_waits_is_told_once_the_card_stayed_long_enough():
-    slow = Orchestration(role="promoter", brief="", after=30)
+    slow = Posting(role="promoter", brief="", after=30)
     c = card(1, at="2026-11-10T10:00:00Z")
     stage = stage_of({"staging": slow})
     assert d.staged("b", [c], {}, stage, "2026-11-10T10:29:00Z", lambda s: "", lambda n: []) == []
@@ -136,7 +136,7 @@ def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_
 
 
 def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_master_with_a_place_else_a_new_one():
-    o = Orchestration(role="watcher", brief="", pool=2)
+    o = Posting(role="watcher", brief="", pool=2)
     cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False) for i in (1, 2, 3, 4, 5)]
     kept = {4: "task-b-1", 5: "task-b-2"}
     out = d.watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
@@ -204,7 +204,7 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
 
 
 def test_a_stalled_card_with_every_pool_full_gets_a_new_task_master():
-    o = Orchestration(role="watcher", brief="", pool=1)
+    o = Posting(role="watcher", brief="", pool=1)
     out = d.watched(
         "b", [(card(1), "2026-11-10T09:01:00Z", False), (card(2), "2026-11-10T09:02:00Z", False)], {}, {}, o, "2026-11-10T10:00:00Z"
     )

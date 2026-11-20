@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from debussy import card as card_brick
-from debussy.board import ORCHESTRATOR_ROLE
+from debussy.board import HANDLER_ROLE
 from debussy.card import Decide, NewCard, Write
 from debussy.card.store import CardStore
 from debussy.journal import Journal
@@ -22,7 +22,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -112,7 +112,7 @@ def decide(w, c, decision, option, note="", caller=DIRECTOR):
 def test_a_cards_orchestrator_is_of_the_role_its_type_names_and_keeps_it_when_the_board_names_another(world):
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
-    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "dev-lead"'))
+    world.define("dev", AUTO.replace('handler = "card-handler"', 'handler = "dev-lead"'))
     c = new(world, board="dev")
     o = world.cards.get(c).orchestrator
     assert o is not None and (o.role, o.model) == ("dev-lead", "opus")
@@ -124,7 +124,7 @@ def test_each_card_draws_its_orchestrator_among_the_agents_of_its_types_post_by_
     (world.folder.parent / "agents").mkdir()
     for id in ("satie", "poulenc"):
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
-    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', "orchestrator = { satie = 3, poulenc = 1 }"))
+    world.define("dev", AUTO.replace('handler = "card-handler"', "handler = { satie = 3, poulenc = 1 }"))
     asked = []
 
     def chance(ids, weights):
@@ -168,12 +168,10 @@ def test_a_board_with_one_repository_gives_its_orchestrator_the_same_brief_as_be
 
 def test_the_orchestrator_is_told_its_agents_brief_then_its_posts_brief_then_the_data_of_its_birth(world):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "card-orchestrator.toml").write_text('brief = "Tu es un orchestrateur."\n')
+    (world.folder.parent / "agents" / "card-handler.toml").write_text('brief = "Tu es un orchestrateur."\n')
     world.define(
         "auto",
-        AUTO.replace(
-            'orchestrator = "card-orchestrator"', 'orchestrator = { agents = "card-orchestrator", brief = "Ici : cadrage puis PR." }'
-        ),
+        AUTO.replace('handler = "card-handler"', 'handler = { agents = "card-handler", brief = "Ici : cadrage puis PR." }'),
     )
     c = new(world)
     [first] = world.sessions.get(f"card-{c}").messages
@@ -197,7 +195,7 @@ def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
 def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_told_its_data(world):
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "satie.toml").write_text("")  # no instructions, no brief
-    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "satie"'))
+    world.define("dev", AUTO.replace('handler = "card-handler"', 'handler = "satie"'))
     c = new(world, board="dev")
     o = world.cards.get(c).orchestrator
     assert o is not None and o.role == "satie"  # born, its first session started
@@ -212,9 +210,9 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     c = new(auto)
     d = auto.cards.get(c)
     o = d.orchestrator
-    assert o is not None and (o.name, o.role, o.cwd) == ("card-1", ORCHESTRATOR_ROLE, str(auto.folder.parent))
+    assert o is not None and (o.name, o.role, o.cwd) == ("card-1", HANDLER_ROLE, str(auto.folder.parent))
     agent = auto.assignments.get(o.owner).assignment
-    assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", ORCHESTRATOR_ROLE, o.id)
+    assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", HANDLER_ROLE, o.id)
     assert [s.id for s in d.sessions] == [o.id]
     [first] = auto.sessions.get("card-1").messages
     assert first.body.startswith("## Le board") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
