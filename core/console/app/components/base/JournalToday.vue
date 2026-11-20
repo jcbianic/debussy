@@ -18,7 +18,7 @@ const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.par
     <div class="journal-today__grid">
     <header>
       <span class="journal-today__title">{{ journalDayLabel(day, now) }}</span>
-      <span>{{ t.lines }} lignes, dont {{ t.traces }} dépôts et points d'avancement</span>
+      <span>{{ t.lines }} {{ plural(t.lines, "ligne", "lignes") }}, dont {{ t.traces }} {{ t.traces > 1 ? "dépôts et points d'avancement" : "dépôt ou point d'avancement" }}</span>
     </header>
     <div data-test="journal-today-moved">
       <b class="num">{{ t.moved.length }}</b><span>{{ plural(t.moved.length, "a changé d'état", "ont changé d'état") }}</span>

@@ -54,3 +54,12 @@ test("a day with nothing says zero everywhere, and the glance ignores any filter
   assert.match(box(find, "verdicts").textContent!, /^0/);
   assert.match(box(find, "ended").textContent!, /^0/);
 });
+
+test("the lead sentence agrees each term in French: zero and one are singular, two and more plural", async () => {
+  const day = (facts: number, traces: number) => DIGEST({ days: [{ ...DIGEST().days[0]!, facts, traces }] });
+  const lead = async (facts: number, traces: number) => (await mount(JournalToday, props({ digest: day(facts, traces) }))).find("header span:last-child")!.textContent!.trim();
+  assert.equal(await lead(6, 3), "9 lignes, dont 3 dépôts et points d'avancement");
+  assert.equal(await lead(0, 1), "1 ligne, dont 1 dépôt ou point d'avancement");
+  assert.equal(await lead(1, 0), "1 ligne, dont 0 dépôt ou point d'avancement");
+  assert.equal(await lead(0, 0), "0 ligne, dont 0 dépôt ou point d'avancement");
+});
