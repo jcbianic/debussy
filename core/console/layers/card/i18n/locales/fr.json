@@ -7,7 +7,15 @@
       "diffNext": "Fichier suivant, dans le diff",
       "diffPrevious": "Fichier précédent, dans le diff",
       "artifactOpen": "Ouvrir l'artefact en pleine page",
-      "pause": "Mettre la carte en pause, ou la reprendre"
-    }
+      "pause": "Mettre la carte en pause, ou la reprendre",
+      "questionContext": "Contexte élargi : déplier, replier tout",
+      "dagBack": "Revenir au DAG",
+      "dagNext": "Prochaine boîte prête",
+      "dagNeed": "DAG : la boîte dont dépend la choisie",
+      "dagUnblock": "DAG : la boîte que débloque la choisie",
+      "dagPrevious": "DAG : la boîte avant, dans le même niveau",
+      "dagAfter": "DAG : la boîte après, dans le même niveau"
+    },
+    "artifact": "Artefact"
   }
 }

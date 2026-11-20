@@ -26,7 +26,7 @@ function give() {
       </i18n-t>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
       <template v-if="asks === 'login'">
-        <UInput v-model="name" data-no-dictate :placeholder="$t('shell.door.name')" :aria-label="$t('shell.door.name')" autocomplete="username" data-test="director-name" />
+        <UInput v-model="name" data-no-extension :placeholder="$t('shell.door.name')" :aria-label="$t('shell.door.name')" autocomplete="username" data-test="director-name" />
         <UInput v-model="password" type="password" :placeholder="$t('shell.door.password')" :aria-label="$t('shell.door.password')" autocomplete="current-password" data-test="director-password" />
       </template>
       <UInput v-else v-model="key" type="password" :placeholder="$t('shell.door.key')" :aria-label="$t('shell.door.key')" autocomplete="off" data-test="director-key-input" />

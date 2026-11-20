@@ -6,7 +6,7 @@ import type { QueueCeilings } from "../../utils/queue.ts";
 import Rail from "./Rail.vue";
 
 const ceilings = (over: Partial<QueueCeilings> = {}): QueueCeilings => ({
-  cap: 2, cap_source: "default", cap_min: 1, cap_max: 8, timeout_s: 1800, timeout_source: "default", timeout_min: 60, timeout_max: 86400, hold_at: "bad", hold_at_source: "default", ...over,
+  cap: 2, cap_source: "default", cap_min: 1, cap_max: 8, timeout_s: 1800, timeout_source: "default", timeout_min: 60, timeout_max: 86400, hold_at: "bad", hold_at_source: "default", mem_mib: 4096, mem_source: "default", mem_min_mib: 64, mem_max_mib: 1048576, ...over,
 });
 const base = { ceilings: ceilings(), busy: false, failure: "" };
 const click = (n: Element | null) => (n as HTMLElement).click();
@@ -57,12 +57,46 @@ test("the level that holds the line is one of two, chosen as joined buttons", as
 test("what was set here can be handed back to the environment's, and what was not has no such button", async () => {
   const { find, emitted, set } = await mount(Rail, base);
   assert.equal(find("[data-test=queue-cap-reset]"), null);
-  await set({ ceilings: ceilings({ cap_source: "ledger", timeout_source: "ledger", hold_at_source: "ledger" }) });
+  assert.equal(find("[data-test=queue-mem-reset]"), null);
+  await set({ ceilings: ceilings({ cap_source: "ledger", timeout_source: "ledger", hold_at_source: "ledger", mem_source: "ledger" }) });
   click(find("[data-test=queue-cap-reset]"));
   click(find("[data-test=queue-timeout-reset]"));
   click(find("[data-test=queue-hold-reset]"));
-  assert.deepEqual(emitted.reset, [[["cap"]], [["timeout"]], [["hold_at"]]]);
+  click(find("[data-test=queue-mem-reset]"));
+  assert.deepEqual(emitted.reset, [[["cap"]], [["timeout"]], [["hold_at"]], [["mem"]]]);
   assert.match(find("[data-test=queue-cap-source]")!.textContent!, /réglé ici/);
+});
+
+test("the memory of a job is typed in Gio and sent in MiB, only within the bounds and not the one already there; 0 is no limit", async () => {
+  const { find, emitted } = await mount(Rail, base);
+  const field = find("[data-test=queue-mem]") as HTMLInputElement;
+  const apply = () => find("[data-test=queue-mem-apply]")!.hasAttribute("disabled");
+  const type = async (v: string) => { field.value = v; field.dispatchEvent(new Event("input")); await nextTick(); };
+  assert.equal(field.value, "4");
+  assert.equal(apply(), true);  // the one already there
+  assert.match(find("[data-test=queue-mem-source]")!.textContent!, /0 : sans limite.*valeur par défaut/);
+  await type("8");
+  assert.equal(apply(), false);
+  click(find("[data-test=queue-mem-apply]"));
+  assert.deepEqual(emitted.set, [[{ mem_mib: 8192 }]]);
+  await type("0.5");
+  click(find("[data-test=queue-mem-apply]"));
+  assert.deepEqual(emitted.set[1], [{ mem_mib: 512 }]);
+  await type("0");
+  assert.equal(apply(), false);  // no limit
+  click(find("[data-test=queue-mem-apply]"));
+  assert.deepEqual(emitted.set[2], [{ mem_mib: 0 }]);
+  await type("0.03");
+  assert.equal(apply(), true);  // under 64 MiB
+  await type("1025");
+  assert.equal(apply(), true);  // over 1 TiB
+  await type("");
+  assert.equal(apply(), true);
+});
+
+test("a memory ceiling of no limit shows 0 in the field", async () => {
+  const { find } = await mount(Rail, { ...base, ceilings: ceilings({ mem_mib: 0, mem_source: "ledger" }) });
+  assert.equal((find("[data-test=queue-mem]") as HTMLInputElement).value, "0");
 });
 
 test("a refusal is shown, and with no reading the rail says it cannot read", async () => {

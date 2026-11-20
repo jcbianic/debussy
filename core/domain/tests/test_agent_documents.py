@@ -7,7 +7,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
-ARCH = 'conversation = true\nowns = ["repo:docs/architecture/", { path = "instance:notes/", mode = "strict" }]\n'
+ARCH = 'owns = ["repo:docs/architecture/", { path = "instance:notes/", mode = "strict" }]\n'
 
 
 def declare(world, id, text):
