@@ -2376,9 +2376,9 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.waitForURL(/view=departments/);
   await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
-  await page.goto(`${BASE}/organisation?view=tree`);   // the former view leads to the departments (ADR 0069, D4)
-  await page.waitForURL(/view=departments/);
+  await page.goto(`${BASE}/organisation?view=tree`);   // the former view leads to the departments (ADR 0069, D4): drawn, the address left as it is
   await page.locator("[data-test=org-department]").first().waitFor();
+  assert.match(page.url(), /view=tree$/);
   await page.keyboard.press("l");   // a command per view, kept in the URL
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
