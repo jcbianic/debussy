@@ -806,7 +806,7 @@ class Boards:
         """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's
         of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
         A file that is there is never written over; one that went
-        while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0071)."""
+        while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0073)."""
         assert self._files is not None
         with self._lock:
             boards = self._store.listed()
@@ -1129,7 +1129,7 @@ class Boards:
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("master", board)), "")
 
     def _not_emitted(self, id: str) -> bool:
-        """Whether a file's id is one Debussy never emitted (ADR 0071, D1): a word (`livraison`) or the form of an id that a hand imitated.
+        """Whether a file's id is one Debussy never emitted (ADR 0073, D1): a word (`livraison`) or the form of an id that a hand imitated.
         The registry alone adopts."""
         with self._lock:
             return not self._ids.known(id, "board")

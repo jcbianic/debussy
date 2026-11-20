@@ -91,7 +91,7 @@ class Templates:
         return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{made}.toml", "template")
 
     def resolve(self, ref: str) -> str:
-        """The agent a reference names (ADR 0071): an id the registry emitted is that agent; a template's word is the agent that comes from
+        """The agent a reference names (ADR 0073): an id the registry emitted is that agent; a template's word is the agent that comes from
         it, or, when none does, itself (the generic agent served under that word). INVALID when two agents come from the word, and for a
         reference that is neither."""
         if self._ids.known(ref, "agent"):

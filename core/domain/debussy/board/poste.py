@@ -2,7 +2,7 @@
 the core's, the same for every post; its cards are the **requests** made of the post, and its `for` says whose: `"instance"` or
 `"master:<board>"` (card 58: the id of such a board says nothing, `for` does). `stub(name, for)` is the file such a board starts from;
 `addressee_of(text)` reads whose requests a file holds, even a file that no longer reads. A board of post has an id emitted like any
-board's (ADR 0071); `MODELS` the models a file may take."""
+board's (ADR 0073); `MODELS` the models a file may take."""
 
 from __future__ import annotations
 
