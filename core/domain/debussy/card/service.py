@@ -2037,9 +2037,9 @@ class Cards:
             if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
         ]
         waits += [
-            Wait("job", f"{x.id} « {_clipped(x.command)} », en cours", x.since, going=True)
+            CycleWait("job", f"{x.id} « {_clipped(x.command)} », en cours", x.since, going=True)
             if x.running
-            else Wait("job", f"{x.id} « {_clipped(x.command)} », en file n° {x.place}", x.since)
+            else CycleWait("job", f"{x.id} « {_clipped(x.command)} », en file n° {x.place}", x.since)
             for x in jobs
         ]
         if orchestrator is not None and orchestrator.pending and orchestrator.status not in ("starting", "running"):
