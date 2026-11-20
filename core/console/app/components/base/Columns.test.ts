@@ -128,8 +128,8 @@ test("the page draws what holds a state's cards back in the head of a column tha
 
 test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
-  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, states: [
-    { state: "review", label: "En revue", start: true, fold: false, cards: [placed(7, "review", [], [validation], { word: "awaits" })] },
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], states: [
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, cards: [placed(7, "review", [], [validation], { word: "awaits" })] },
   ] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   (find("[data-test=board-decide]") as HTMLButtonElement).click();
