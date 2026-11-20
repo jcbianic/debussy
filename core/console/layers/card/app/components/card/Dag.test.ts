@@ -96,3 +96,10 @@ test("the boxes the page marks as new or refined say so, and the arrows' choice 
   assert.equal(find("[data-test=card-dag-fresh-donnees]"), null);
   assert.equal(find("[data-test=card-dag-box-donnees]")!.hasAttribute("data-last"), true);
 });
+
+test("the box the arrows chose takes the focus, so that Enter on it enters the box", async () => {
+  const { set } = await mount(Dag, props({ last: "" }));
+  await set({ last: "canal" });
+  await tick();
+  assert.match(document.activeElement?.getAttribute("data-test") ?? "", /^card-dag-(box|row)-canal$/);   // both drawings are here; the sheet hides one, which cannot take it
+});

@@ -503,8 +503,8 @@ test("card.question.context is on the card and on the artifact page, given only 
   assert.equal(cardActs(undefined, undefined, undefined, toggle)["card.question.context"], toggle);
 });
 
-test("the DAG's moves are the arrows and Enter, on the card and on the artifact page, and each has no act but the dag's", () => {
-  const moves = { "card.dag.need": "arrowleft", "card.dag.unblock": "arrowright", "card.dag.prev": "arrowup", "card.dag.after": "arrowdown", "card.dag.enter": "enter" };
+test("the DAG's moves are the arrows, on the card and on the artifact page, and each has no act but the dag's", () => {
+  const moves = { "card.dag.need": "arrowleft", "card.dag.unblock": "arrowright", "card.dag.prev": "arrowup", "card.dag.after": "arrowdown" };
   for (const list of [CARD_COMMANDS.list, CARD_ARTIFACT_COMMANDS.list]) {
     for (const [id, key] of Object.entries(moves)) assert.deepEqual(list.find((c) => c.id === id)?.keys, [key]);
   }
