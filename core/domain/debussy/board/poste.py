@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from collections.abc import Mapping
 
 NAME = "poste"
 INSTANCE = "poste-instance"  # the board of the Instance Master's requests
@@ -75,6 +76,17 @@ OWN = ("name", "description", "icon", "color")  # what a file that takes a model
 def master_of(board: str) -> str:
     """The id of the board of `board`'s Board Master's requests."""
     return f"{COMPOSED}master-{board}"
+
+
+def composed_for(old: str, boards: Mapping[str, str]) -> str | None:
+    """What the `for` of a post's board at the id the core composed (`poste-instance`, `poste-master-<board>`) would say, with the ids the
+    migration drew (`boards`: new id by old id; a board that is gone is cited as it was); None for any other id. The migration writes it to the
+    files that predate `for`, to remove with the transition (card 58)."""
+    if old == INSTANCE:
+        return "instance"
+    if old.startswith(f"{COMPOSED}master-") and (board := old[len(f"{COMPOSED}master-") :]):
+        return f"master:{boards.get(board, board)}"
+    return None
 
 
 def stub(name: str, requests_for: str = "") -> str:
