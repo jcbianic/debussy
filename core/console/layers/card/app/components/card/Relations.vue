@@ -35,9 +35,9 @@ const ICON: Record<string, string> = {
 const total = (r: CardInstrumentsRead | undefined, k: CardInstrumentKind) => (r ? (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
 const rings = computed(() => layout.value.rings.map((g) => {
   const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
-  const mini = !total(read, g.kind) ? (read ? "aucun" : "…") : String(total(read, g.kind));
+  const count = !total(read, g.kind) ? (read ? "aucun" : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
   const title = `${WORD[g.kind]} de ${nameOf(g.who)}`;
-  return { ...g, read, summary, isOpen, mini, title, aria: `${title} : ${summary}. Entrée : ${isOpen ? "replier" : "déplier"}`, empty: !!read && !total(read, g.kind) };
+  return { ...g, read, summary, isOpen, count, title, aria: `${title} : ${summary}. Entrée : ${isOpen ? "replier" : "déplier"}`, empty: !!read && !total(read, g.kind) };
 }));
 const openRead = computed(() => (props.open ? props.instruments?.[props.open.who] : undefined));
 const tray = computed(() => {
@@ -123,7 +123,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g class="card-rel__pop">
             <circle :r="g.r" />
             <path :d="ICON[g.kind]" :transform="`translate(${-g.r * 0.4} ${-g.r * 0.4}) scale(${(g.r * 0.8) / 24})`" />
-            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4">{{ g.mini }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
+            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
             <template v-else>
               <text class="card-rel__l1" text-anchor="end" :x="-g.r - 8" y="-3">{{ WORD[g.kind] }} {{ g.isOpen ? "▾" : "▸" }}</text>
               <text v-if="!layout.compact" class="card-rel__l3" text-anchor="end" :x="-g.r - 8" y="12">{{ g.summary }}</text>

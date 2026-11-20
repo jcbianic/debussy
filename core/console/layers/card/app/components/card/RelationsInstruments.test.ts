@@ -51,5 +51,5 @@ test("the states: being read, unreadable, no tool called, no skill activated", a
   assert.equal(await text({ read: instruments({ tools: [] }) }), "aucun outil appelé");
   assert.equal(await text({ read: instruments({ skills: [] }), kind: "skills" }), "aucun skill activé par card-42");
   assert.equal(await text({}), undefined);
-  assert.match(await text({ read: instruments({ readable: false }) }) ?? "", /illisibles/);
+  assert.equal(await text({ read: instruments({ readable: false }) }), undefined, "what was read is listed all the same");
 });

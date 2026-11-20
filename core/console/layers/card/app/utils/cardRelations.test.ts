@@ -234,14 +234,15 @@ test("a ring says what it holds: how many tools and calls, none, unreadable, or 
   assert.equal(cardInstrumentsSummary(instruments(), "tools"), "2 outils · 7 appels");
   assert.equal(cardInstrumentsSummary(instruments(), "skills"), "1 skill · 2 activations");
   assert.equal(cardInstrumentsSummary(instruments({ skills: [] }), "skills"), "aucun");
-  assert.equal(cardInstrumentsSummary(instruments({ readable: false }), "tools"), "illisibles");
+  assert.equal(cardInstrumentsSummary(instruments({ readable: false, tools: [] }), "tools"), "illisibles");
   assert.equal(cardInstrumentsSummary(undefined, "tools"), "se lit…");
 });
 
 test("the states of an open ring: reading, unreadable, no tool called, no skill activated", () => {
   assert.equal(cardInstrumentsEmpty(undefined, "tools", "t3"), "Les outils se lisent…");
   assert.equal(cardInstrumentsEmpty(undefined, "skills", "t3"), "Les skills se lisent…");
-  assert.equal(cardInstrumentsEmpty(instruments({ readable: false }), "tools", "t3"), "outils illisibles");
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false, tools: [] }), "tools", "t3"), "outils illisibles")
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false }), "tools", "t3"), "", "what was read is given all the same");
   assert.equal(cardInstrumentsEmpty(instruments({ tools: [] }), "tools", "t3"), "aucun outil appelé");
   assert.equal(cardInstrumentsEmpty(instruments({ skills: [] }), "skills", "t3"), "aucun skill activé par t3");
   assert.equal(cardInstrumentsEmpty(instruments(), "tools", "t3"), "");
