@@ -617,9 +617,21 @@ const QUALITY_REPORTED: Record<string, Record<string, string>> = {
   tests: { pytest: "pytest", console: "console", e2e: "e2e", slow: "de plus d'1 s" },
 };
 const QUALITY_PERCENT = new Set(["total", "lines", "branches"]);
+const QUALITY_HOT: Record<string, string> = { touched: "points chauds touchés", top5_share: "part des 5 premiers" };
+
+/** A number with its sign, comma for decimals: `+2`, `−1`, `+0,2`; a zero has none. */
+function signed(v: number): string {
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${String(Math.abs(v)).replace(".", ",")}`;
+}
 
 /** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
 function cardQualityFigure(f: Schemas["MeasureFigure"], metric = ""): string {
+  if (f.name.endsWith("_delta")) {  // the card against the reference, frozen when it was measured
+    const name = f.name.slice(0, -6);
+    const word = name.startsWith("time.") ? `durée ${name === "time.total" ? "totale" : name.slice(5)}` : (QUALITY_REPORTED[metric]?.[name] ?? name);
+    return `Δ ${word} ${signed(f.value)}${name.startsWith("time.") ? " s" : metric === "coverage" ? " pt" : ""}`;
+  }
+  if (metric === "hotspots" && QUALITY_HOT[f.name]) return `${QUALITY_HOT[f.name]} ${f.name === "top5_share" ? `${Math.round(f.value * 100)} %` : f.value}`;
   if (f.name.startsWith("time.")) return `durée ${f.name === "time.total" ? "totale" : f.name.slice(5)} ${String(f.value).replace(".", ",")} s`;
   const word = QUALITY_REPORTED[metric]?.[f.name];
   if (word) return `${word} ${String(f.value).replace(".", ",")}${metric === "coverage" && QUALITY_PERCENT.has(f.name) ? " %" : ""}`;

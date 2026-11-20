@@ -219,6 +219,8 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     data["top5"] = json.dumps(m.top5, separators=(",", ":"))
     data["files"] = json.dumps([[t.path, t.kind, t.lines, t.added, t.removed] for t in m.files], separators=(",", ":"))
     data |= {"report": json.dumps(m.report, separators=(",", ":"), sort_keys=True), "unreadable": "1" if m.unreadable else ""}
+    data |= {"deltas": json.dumps(m.deltas, separators=(",", ":"), sort_keys=True), "hot": json.dumps(m.hot, separators=(",", ":"))}
+    data["hot_share"] = str(m.hot_share)
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
 
@@ -237,6 +239,9 @@ def measurement(e: Entry) -> ms.Measure:
         json.loads(x["top5"]),
         json.loads(x.get("report", "{}")),  # a line written before the report has none
         x.get("unreadable") == "1",
+        json.loads(x.get("deltas", "{}")),  # a line written before the reference has none
+        tuple((p, n, lines) for p, n, lines in json.loads(x.get("hot", "[]"))),
+        float(x.get("hot_share", "0")),
     )
 
 
@@ -259,10 +264,20 @@ def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
             repo=_figures({f"{k}_{w}": v[k] for k in ms.KINDS for w, v in (("p95", m.p95), ("top5", m.top5)) if k in v}) or None,
             files=list(big),
         )
+        spots = [p for p, _, _ in m.hot if any(t.path == p for t in m.files)]
+        rows["hotspots"] = MeasureRow(
+            metric="hotspots",
+            card=_figures({"touched": len(spots)}) if m.hot else None,
+            repo=_figures({"top5_share": m.hot_share}) if m.hot else None,
+            files=spots,
+        )
         for metric, (card, repo) in ms.REPORTED.items():
             rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
         if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
             rows["tests"].repo = [*(rows["tests"].repo or []), *times]
+        for metric, row in rows.items():  # then the delta of each figure shown against the reference, the card's own reading
+            if found := [f for f in row.repo or [] if f"{metric}.{f.name}" in m.deltas or f.name in m.deltas]:
+                row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
     return list(rows.values())
 
 
@@ -270,6 +285,10 @@ def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[Measur
     """The figures of a metric the report gives, in the order of the vocabulary; None when it gives none."""
     found = {f: m.report[f"{metric}.{f}"] for f in figures if f"{metric}.{f}" in m.report}
     return _figures(found) if found else None
+
+
+def _delta(m: ms.Measure, metric: str, figure: str) -> int | float:
+    return m.deltas[f"{metric}.{figure}"] if f"{metric}.{figure}" in m.deltas else m.deltas[figure]
 
 
 def _timed(m: ms.Measure) -> list[MeasureFigure]:

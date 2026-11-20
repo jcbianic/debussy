@@ -7,6 +7,8 @@ journal's line `measured` keeps and says. The same tree always gives the same fi
     grown(m)        the files above the p95 of their kind that the card makes grow (the card's reading of the concentration)
     read_report(text)   the report of named numbers a repository's step wrote (`name -> number`), read without knowing any tool's format: what
                         is no finite number is ignored, and a text that is no flat JSON object is unreadable
+    compare / hot   what the history gives a measure, frozen in its line: the delta of each named number against the reference (the last measure
+                    of the last card of the board that ended in success), and the five files most touched by the last `WINDOW` such cards
     said(m)         the line's text, in French: « mesure 3f2a1c : source +120 -30, test +80 -0 (non commité), the minus being U+2212 »"""
 
 from __future__ import annotations
@@ -15,7 +17,8 @@ import fnmatch
 import json
 import math
 import posixpath
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, get_args
 
@@ -39,6 +42,7 @@ REPORTED: dict[Metric, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "debts": ((), ("lists", "escapes")),
     "tests": ((), ("pytest", "console", "e2e", "slow")),  # the counts, and the tests above a second
 }
+WINDOW = 50  # the cards that ended in success whose files the hot spots weigh
 TIME = "time."  # the prefix of a duration the CLI took (seconds): `time.<step>` and `time.total`, the one figure that is not deterministic
 
 
@@ -66,6 +70,13 @@ class Measure:
     top5: dict[str, float] = field(default_factory=dict)  # the lines share of the largest 5 % of files (rounded up), by kind
     report: dict[str, Number] = field(default_factory=dict)  # the named numbers of the repository's report, as it gave them
     unreadable: bool = False  # a report was given and could not be read: the metrics it feeds are absent
+    deltas: dict[str, Number] = field(
+        default_factory=dict
+    )  # each named number against the reference's, those both have (none: no reference)
+    hot: tuple[
+        tuple[str, int, int], ...
+    ] = ()  # the five files of the window weighing most: (path, cards that touched it, lines in this tree)
+    hot_share: float = 0.0  # their share of the weight of every file the window touched
 
 
 def kind_of(path: str) -> str:
@@ -101,7 +112,27 @@ def read_report(text: str) -> tuple[dict[str, Number], bool]:
     return {n: v for n, v in found.items() if isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)}, False
 
 
-def measure(tree: Tree, report: str | None = None, timings: Mapping[str, float] | None = None) -> Measure:
+def compare(numbers: Mapping[str, Number], reference: Measure | None) -> dict[str, Number]:
+    """The delta of each named number the reference has too (rounded: no float noise); none without a reference."""
+    return {n: round(v - reference.report[n], 2) for n, v in numbers.items() if reference and n in reference.report}
+
+
+def hot(lines: Mapping[str, int], window: Sequence[Measure]) -> tuple[tuple[tuple[str, int, int], ...], float]:
+    """The five files of the tree weighing most, and their share of the whole weight: a file weighs the cards of the window that touched
+    it times its lines in the tree measured (a file that is no longer there weighs nothing)."""
+    touched = Counter(t.path for m in window for t in m.files)
+    weights = sorted(((n * lines[p], p, n) for p, n in touched.items() if lines.get(p)), key=lambda w: (-w[0], w[1]))
+    total = sum(w for w, _, _ in weights)
+    return tuple((p, n, lines[p]) for _, p, n in weights[:5]), round(sum(w for w, _, _ in weights[:5]) / total, 2) if total else 0.0
+
+
+def measure(
+    tree: Tree,
+    report: str | None = None,
+    timings: Mapping[str, float] | None = None,
+    window: Sequence[Measure] = (),
+) -> Measure:
+    """`window`: the final measures of the cards of the board that ended in success, the last one first (the reference is the first)."""
     sizes: dict[str, list[int]] = {k: [] for k in KINDS}
     for path, n in tree.lines.items():
         if kind := kind_of(path):
@@ -114,6 +145,7 @@ def measure(tree: Tree, report: str | None = None, timings: Mapping[str, float] 
     )
     numbers, unreadable = read_report(report) if report is not None else ({}, False)
     numbers |= {f"{TIME}{n}": round(v, 1) for n, v in (timings or {}).items() if math.isfinite(v) and v >= 0}  # kept whatever the report
+    spots, share = hot(tree.lines, window[:WINDOW])
     return Measure(
         tree.commit,
         tree.dirty,
@@ -126,6 +158,9 @@ def measure(tree: Tree, report: str | None = None, timings: Mapping[str, float] 
         {k: share for k, (_, share) in spread.items()},
         numbers,
         unreadable,
+        compare(numbers, window[0] if window else None),
+        spots,
+        share,
     )
 
 
