@@ -787,7 +787,7 @@ _Avoid_: Status, phase, note (a decision's), comment
 What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
 the decisions he alone takes) and its assignments' sessions: *done*, *paused* (the Director put the card aside, ADR 0059: it says so even when it asks or awaits, and leaves « À vous »), *asks* (an answer from the Director), *awaits* (his verdict;
 never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running* (one of its sessions runs, or a delegation is at work), *queued* (a gate holds
-its handler, a message waits a place, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+its handler, a message waits a place, or its board is full), *handed* (the stage steward of its state has it in hand: the entry was told to it and its post is on; neither a stop nor « en cours », and never *stalled*; `waits_for` is *stage*, `kept_by` the steward; it yields to every word above), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. The cards that *await* the Director are those whose activity is *awaits* or
 *asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
