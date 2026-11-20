@@ -143,6 +143,7 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     world.assignments = agent_brick.Assignments(
         world.ledger,
         world.sessions,
+        ids=world.registry,
         agents=world.folder.parent / "agents",
         labels={"chief": "Chef"},
         posts=lambda: [holding("a", 1, 100), holding("a", 1, 100, label="Autre")],
@@ -162,7 +163,7 @@ def test_a_file_that_still_says_function_is_refused_saying_what_replaced_it(worl
 
 
 def test_a_bare_instance_declares_no_role(world):
-    bare = agent_brick.Assignments(world.ledger, world.sessions)
+    bare = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry)
     assert bare.agents().agents == []
 
 
@@ -311,6 +312,7 @@ def test_its_current_session_is_one_pick_read_alone_or_with_its_owners_whatever_
     countdown = itertools.count(9999, -1)
     ledger, second = open_ledger(":memory:"), lambda: "2026-11-08T10:00:00Z"
     sessions = Sessions(ledger, FakeAgent(), media=tmp_path, clock=second, new_id=lambda: f"id-{next(countdown):04d}")
+    ids.Ids(ledger).adopt(["lead"], "agent")
     assignments = Assignments(ledger, sessions, clock=second)
     sessions.archive(assignments.tell(AssignmentTell(name="lead-7", text="x", birth=LEAD), DIRECTOR).session)
     sessions.archive(sessions.tell(Tell(name="lead-7b", text="y", start=Start(owner="assignment:1", role="lead"))).session)
@@ -580,7 +582,7 @@ def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
     held = holding("lead", 2, 67)
     declare(world, "scout", "")
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", posts=lambda: [held, holding("other", 1, 33)]
+        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: [held, holding("other", 1, 33)]
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
 
@@ -589,7 +591,7 @@ def test_the_listing_boxes_each_post_with_its_agents_their_weights_and_shares_in
     given = [holding("lead", 2, 67), holding("scout", 1, 33), holding("lead", 1, 100, scope="ticket:8", label="Second")]
     declare(world, "lead", '[persona]\nname = "Ravel"\n')
     declare(world, "scout", "")
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", posts=lambda: given)
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: given)
     boxes = world.assignments.agents().posts
     assert [(b.scope, b.scope_name, b.post, b.function) for b in boxes] == [
         ("ticket:7", "Le ticket 7", "Chef", "chief"),
@@ -720,7 +722,7 @@ def post(*owners, holders=(("lead", 2, 67), ("scout", 1, 33))):
 def compared(world, work, id="lead"):
     """The comparisons on the page of agent `id`, its posts' work given by `work`."""
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", works=lambda _: [work], clock=world.clock
+        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", works=lambda _: [work], clock=world.clock
     )
     return world.assignments.agent(id).comparisons
 
@@ -787,7 +789,7 @@ def test_a_run_still_going_counts_up_to_now_and_an_agent_without_posts_compares_
     world.at = "2026-11-08T10:03:00Z"
     [c] = compared(world, post(("ticket:1", "success", 0)))  # its owner ended while its run still goes
     assert (c.agents[0].finished, c.agents[0].work_s) == (1, 180)
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions)
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry)
     assert world.assignments.agent("lead").comparisons == []
 
 

@@ -30,6 +30,7 @@ def test_a_file_the_ledger_never_cited_is_given_an_emitted_id(world):
     (folder(world) / "idle.toml").write_text('[persona]\nname = "Idle"\n')
     (folder(world) / "k7m2qx.toml").write_text('[persona]\nname = "Emitted"\n')
     world.registry.adopt(["k7m2qx"], "agent")
+    world.registry.lenient = False  # `idle` is a word that nothing emitted, as in a ledger that never cited it
     moved = world.assignments.rekey({})
     assert list(moved) == ["idle"] and is_issued(moved["idle"]) and world.registry.known(moved["idle"], "agent")
     assert sorted(f.stem for f in folder(world).glob("*.toml")) == sorted([moved["idle"], "k7m2qx"])

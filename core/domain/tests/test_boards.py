@@ -800,6 +800,7 @@ def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(wor
     boards.create(NewBoard(name="A"))
     world.folder.mkdir()
     world.folder.joinpath("b.toml").write_text(TWO)
+    world.registry.adopt(["b"], "board")
     boards.list()
     boards.sync()
     boards.get("b")
@@ -910,10 +911,17 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
 # ---- wiring
 
 
+def adopting(*names):
+    """A ledger of its own whose registry has these boards: files a test writes by hand at readable ids (nothing emitted them)."""
+    ledger = open_ledger(":memory:")
+    ids.Ids(ledger).adopt(names, "board")
+    return ledger
+
+
 def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )
@@ -939,12 +947,16 @@ def test_a_file_written_by_hand_at_the_form_of_an_id_is_refused_with_its_reason(
     assert kind_of(lambda: world.boards.get("k7m2qx")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_adopted_as_before(world):
+def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_refused_with_its_reason(world):
+    world.registry.lenient = False  # nothing adopts the word: it is a file written by hand
     emitted = world.boards.create(NewBoard(name="Essai")).board
     world.written(emitted, TWO)
-    world.folder.joinpath("livraison.toml").write_text(TWO)  # the transition: a word is adopted (removed with the old ids)
+    world.folder.joinpath("medicis.toml").write_text(TWO)
     world.boards.sync()
-    assert {emitted, "livraison"} <= {b.id for b in world.boards.list().boards}
+    assert emitted in {b.id for b in world.boards.list().boards} and "medicis" not in {b.id for b in world.boards.list().boards}
+    [refused] = [u for u in world.boards.list().unloaded if u.id == "medicis"]
+    assert refused.problem == "id non émis par Debussy : un board se crée par `debussy board create --name`"
+    assert kind_of(lambda: world.boards.get("medicis")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_a_ledger_new_on_this_machine_adopts_the_boards_its_repository_carries_and_an_existing_one_refuses_them(world, tmp_path):
@@ -1315,7 +1327,7 @@ def test_an_issue_group_is_refused_when_the_board_lacks_it_or_has_no_repository(
 def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )
@@ -1936,7 +1948,7 @@ def test_a_board_that_was_self_may_stop_being_so_for_another(world):
 def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_it_does_not_read(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("a", "b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )

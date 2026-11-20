@@ -90,7 +90,7 @@ def test_an_agent_that_holds_a_post_with_no_file_is_unfilled_with_the_template_t
         return AgentPost(agent=agent, scope=scope, scope_name="B", post=post, function="f", weight=1, share=100)
 
     posts = [post("hr", "Poste"), post("hr", "Poste", "b:2"), post("ravel", "Poste")]
-    a = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world), posts=lambda: posts)
+    a = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: posts)
     [u] = a.unfilled()  # ravel has no template: nothing to pull for it
     assert (u.agent, u.posts) == ("hr", ["Poste (B)", "Poste (B)"])
     a.templates.pull("hr", DIRECTOR)
@@ -103,7 +103,7 @@ def test_what_no_agent_runs_is_added_at_its_birth_and_makes_no_version(world):
     world.assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7")), DIRECTOR)
     before = world.assignments.agent("lead")
     denied = ("Bash(debussy ticket close *)", "WebFetch")  # a made-up verb: the bricks above give theirs, a permission each
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world), denied=denied)
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), denied=denied)
     world.assignments.tell(AssignmentTell(name="lead-8", text="go", birth=Birth(role="lead", owner="ticket:8")), DIRECTOR)
     args = world.agent.launches[-1][0].args
     defined = json.loads(args[args.index("--agents") + 1])["lead"]
@@ -122,7 +122,7 @@ def test_an_agents_version_does_not_move_when_only_the_package_changes(world, mo
     package.mkdir()
     (package / "lead.toml").write_text('instructions = "Autre chose, que le paquet dit maintenant."\n')
     monkeypatch.setattr(templates_module, "PACKAGE", package)
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world))
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world))
     after = world.assignments.agent("lead")
     assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]
     assert [(v.number, v.declared) for v in after.versions] == [(1, True)]  # the file did not change: the version is still today's
@@ -146,12 +146,6 @@ def test_a_file_that_names_its_template_is_the_template_s_pulled_agent_whatever_
     assert {t.id: t.state for t in world.assignments.templates.list()}["archivist"] == "pulled"
     assert refusal(lambda: world.assignments.templates.pull("archivist", DIRECTOR)) == (Kind.REFUSED, "EXISTS")
     assert not (agents_of(world) / "archivist.toml").exists()
-
-
-def test_the_transition_counts_a_file_of_the_template_s_word_with_no_template_as_pulled_from_it(world):
-    declare(world, "hr")
-    assert {t.id: t.state for t in world.assignments.templates.list()}["hr"] == "pulled"
-    assert world.assignments.templates.diff("hr")[:1] == ["--- agents/hr.toml"]
 
 
 def test_the_diff_of_a_template_reads_the_file_that_comes_from_it_without_its_template_line(world):
@@ -193,7 +187,7 @@ def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_te
     def post(agent):
         return AgentPost(agent=agent, scope="b:1", scope_name="B", post="Poste", function="f", weight=1, share=100)
 
-    a = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world), posts=lambda: [post("archivist")])
+    a = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("archivist")])
     assert [u.agent for u in a.unfilled()] == ["archivist"]
     declare(world, "ravel2", 'template = "archivist"\n')
     assert a.unfilled() == []

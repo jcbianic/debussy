@@ -129,6 +129,7 @@ def _instance(folder: Path, priority: str) -> build.Debussy:
         )
     env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(folder / "runtime"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
     d = build.build(Settings.from_env(env))
+    d.boards._ids.adopt(["a", "b"], "board")  # files written by hand at readable ids: nothing emitted them, the test's registry adopts them
     d.boards.sync()
     return d
 
@@ -255,6 +256,7 @@ def test_the_instance_says_which_claude_folder_it_runs_under(tmp_path):
 
 def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d = _instance(tmp_path, "")
+    d.assignments._ids.adopt(["lead"], "agent")  # registered, with no file: an agent the ledger knows
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])

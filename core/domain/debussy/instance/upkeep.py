@@ -59,7 +59,7 @@ from debussy.agent import (
     free_conversation,
     pick_conversation,
 )
-from debussy.board import POSTE_INSTANCE, Boards, Synced, read_post
+from debussy.board import Boards, Synced, read_post
 from debussy.cycle import Post
 from debussy.ids import Ids
 from debussy.instance import rekey
@@ -343,6 +343,7 @@ class Upkeep:
         except DomainError:
             return []
         i, shares = self._instance, post.shares()
+        requests = self._requests() if self._boards is not None else ""
         master = self._agents.owned(f"instance:{i.id}").assignment(name=MASTER)
         duty = master.role if master is not None and not master.archived else ""
         return [
@@ -355,12 +356,17 @@ class Upkeep:
                 weight=w,
                 share=shares[a],
                 on_duty=a == duty,
-                requests=POSTE_INSTANCE,
+                requests=requests,
             )
             for a, w in post.agents
         ]
 
     # ------------------------------------------------------------------------------------------------------------------ internals
+
+    def _requests(self) -> str:
+        """The board of post that holds the Instance Master's requests, by its `for`; empty when there is none yet."""
+        assert self._boards is not None
+        return next((b.id for b in self._boards.list().boards if self._boards.addressee(b.id) == ("instance", "")), "")
 
     def _unclean(self) -> list[ReloadedBoard]:
         """The boards whose file does not read, or whose active definition no longer does, and the files that are no board yet."""

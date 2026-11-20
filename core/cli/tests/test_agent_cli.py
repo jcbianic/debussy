@@ -73,7 +73,7 @@ def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
 
 def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
     assert agent(world, monkeypatch, "list", noun="agent").output.strip() == "no agent declared"
-    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
     (world.folder.parent / "agents" / "lead.toml").write_text('model = "opus"\n[persona]\nname = "Ravel"\n')

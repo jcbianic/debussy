@@ -805,8 +805,7 @@ class Boards:
     def _write_posts(self) -> bool:
         """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's
         of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
-        A file at the id the core composed before `for`, that takes the model and says none, is given the line `for` and left as it is
-        (the transition, to remove once every instance has gone through it). A file that is there is never written over; one that went
+        A file that is there is never written over; one that went
         while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0071)."""
         assert self._files is not None
         with self._lock:
@@ -822,13 +821,9 @@ class Boards:
         texts = {id: self._readable(id) for id in self._files.ids()}
         held = {to: id for id, text in texts.items() if text is not None and (to := poste.addressee_of(text)) is not None}
         registered = {to: b.id for b in boards if (to := poste.addressee_of(b.definition)) is not None}
-        old = {("instance", ""): poste.INSTANCE, **{("master", b.id): poste.master_of(b.id) for b in boards}}
         written = False
         for to in wanted.keys() - held.keys():
-            text = texts.get(old[to]) if to in old else None
-            if text is not None and poste.takes_model(text) and (given := poste.with_for(text, _for(to))) is not None:
-                self._files.write(old[to], given)
-            elif to in registered:  # its file went, its board stays (its cards with it): made again at its own id
+            if to in registered:  # its file went, its board stays (its cards with it): made again at its own id
                 self._files.write(registered[to], poste.stub(wanted[to], _for(to)))
             else:
                 id = self._ids.emit("board", avoid=set(texts))  # a board of post is a board: its id is emitted too
@@ -1134,10 +1129,10 @@ class Boards:
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("master", board)), "")
 
     def _not_emitted(self, id: str) -> bool:
-        """Whether a file's id has the form of an emitted id that Debussy never emitted (ADR 0071, D1): what a hand can imitate. A file at a
-        word (`livraison`) is adopted as before: the transition, removed once the ids are migrated."""
+        """Whether a file's id is one Debussy never emitted (ADR 0071, D1): a word (`livraison`) or the form of an id that a hand imitated.
+        The registry alone adopts."""
         with self._lock:
-            return is_issued(id) and not self._ids.known(id, "board")
+            return not self._ids.known(id, "board")
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
@@ -1209,7 +1204,7 @@ class Boards:
 
 
 NOT_EMITTED = (
-    "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at the form of an id is left aside
+    "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at an id Debussy never emitted is left aside
 )
 
 

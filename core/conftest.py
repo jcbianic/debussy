@@ -23,7 +23,8 @@ from debussy.build import Debussy, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
-from debussy.ids import Ids
+from debussy.agent.templates import PACKAGE as TEMPLATES
+from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
@@ -42,6 +43,28 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
 for _tests in ("cli", "gateway"):
     sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
 pytest_plugins = ["cli_harness", "gateway_harness"]
+
+class FixtureIds(Ids):
+    """The registry of the suite's World. A fixture names its boards and agents by readable words (`ravel`, `lead`) that nothing emitted:
+    the first time one is asked about, it is inscribed (`adopt`, ADR 0071) as the kind asked, as `define` does for a board. An id at the
+    form of an emitted one with a digit in it (`k7m2qx`; `keeper` is a word that fits the form) is left as it is, and so is a template's word (`hr`) unless a file of the instance's `agents/` bears it
+    (a fixture's agent of that name); so that what they stand for is still tested. A test of
+    the refusal of a hand-written file asks a plain `Ids` over a ledger of its own."""
+
+    def __init__(self, ledger: Any, agents: Path | None = None):
+        super().__init__(ledger)
+        self._agents = agents
+        self.lenient = True  # a test of the refusal or of the migration of words turns it off
+
+    def known(self, id: str, kind: str) -> bool:
+        with self._lock:
+            if not self.lenient:
+                return super().known(id, kind)
+            word = (TEMPLATES / f"{id}.toml").is_file() and not (self._agents is not None and (self._agents / f"{id}.toml").is_file())
+            if self._store.has(id) is None and not (is_issued(id) and any(c.isdigit() for c in id)) and not word:
+                self.adopt([id], kind)
+            return super().known(id, kind)
+
 
 # The ledger's lock guards its connection (kernel/sqlite.py): production code reads or writes the ledger only with it held, and calls
 # what is slow and outside it (a process, a file, the network) only with it released. The whole suite holds both: every ledger a test
@@ -253,7 +276,7 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
-        self.registry = Ids(ledger)  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
+        self.registry = FixtureIds(ledger, self.folder.parent / "agents")  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.assignments = Assignments(
             ledger,
             self.sessions,
@@ -503,6 +526,7 @@ class World:
                     return
                 agents.mkdir(parents=True, exist_ok=True)
                 (agents / f"{named[1]}.toml").write_text("")
+                self.registry.adopt([named[1]], "agent")  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
 
     def outdate(self, id, text):
         """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads

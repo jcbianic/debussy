@@ -48,6 +48,7 @@ POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"\nfor = "master:livraison"\
 @pytest.fixture
 def instance_(world, tmp_path):
     here = world.folder.parent
+    world.registry.lenient = False  # the files are those of an instance not migrated yet: words that nothing emitted
     (here / FILE).write_text(TOML)
     (here / "CLAUDE.md").write_text("Le board livraison est tenu par ravel.\nRien ici.\n")
     (here / "agents").mkdir()
@@ -106,10 +107,12 @@ def test_the_brief_is_not_touched_and_the_report_says_where_an_old_id_is_still_w
 
 def test_the_sessions_that_keep_an_old_id_are_archived_but_not_the_card_orchestrators(world, instance_):
     keeper, _, _ = instance_
+    world.registry.lenient = True  # the sessions are born of agents the ledger knows by their old ids
     talk(world, "master", "board:livraison", "master")
     talk(world, "stage", "board:livraison", "stage:todo")
     talk(world, "talk", "director", "talk")
     talk(world, "orchestrator", "card:1", "")
+    world.registry.lenient = False
     done = keeper.rekey()
     assert done.archived == 3
     assert {a.name for a in world.assignments.list(archived=False).assignments} == {"orchestrator"}
