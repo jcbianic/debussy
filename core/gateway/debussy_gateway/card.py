@@ -13,9 +13,6 @@ GET    /cards/board/{board}/stats                what a board has cost and deliv
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
-GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
-                                                 a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
-                                                 (board and state), or every card's; actor: only the lines that party wrote
 GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
@@ -80,7 +77,6 @@ from debussy.card import (
     Commented,
     Decide,
     Decided,
-    JournalPage,
     NewCard,
     Pruned,
     RecapView,
@@ -178,10 +174,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/waiting", response_model=WaitingCards)
     def waiting_cards(board: str) -> WaitingCards:
         return bricks().cards.waiting(board)
-
-    @r.get("/journal", response_model=JournalPage)
-    def card_journal(card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100) -> JournalPage:
-        return bricks().cards.journal(card=card, board=board, state=state, actor=actor, before=before, limit=limit)
 
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "") -> ArmableIssues:
