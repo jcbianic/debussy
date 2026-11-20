@@ -83,7 +83,7 @@ from debussy.board import (
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import BoardWatch, CardView, Stewards, Routines, RoutineState
+from debussy.card import BoardWatch, CardView, Routines, RoutineState, Stewards
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload

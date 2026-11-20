@@ -2070,6 +2070,10 @@ test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivan
   await boardCard("Panneau, la première").locator("[data-test=board-decide]").click();
   const panel = page.locator("[data-test=card-decisions]");
   await panel.waitFor();
+  const foot = page.locator("[data-test=card-decide-foot] [data-test=card-decisions]");   // the verdict is fixed in the foot, inside the window
+  await foot.waitFor();
+  const box = await foot.boundingBox();
+  assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
   await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 restante)" }).waitFor();
   await page.keyboard.press("Escape");   // Escape closes the panel

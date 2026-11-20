@@ -149,9 +149,6 @@ from debussy.card.views import (
     JournalLine,
     Keeper,
     LinkState,
-    StewardCard,
-    Stewards,
-    StewardState,
     NewCard,
     PlacedCard,
     Pruned,
@@ -166,6 +163,9 @@ from debussy.card.views import (
     Split,
     SplitGroup,
     StateLineView,
+    StewardCard,
+    Stewards,
+    StewardState,
     SubCardView,
     Timeline,
     TurnsView,
@@ -186,7 +186,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
-from debussy.session import Attachment, Sessions, SessionView, Told
+from debussy.session import Attachment, Sessions, SessionView, Told, Tree
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -226,13 +226,15 @@ class Cards:
         jobs: Callable[[], Sequence[Job]] = lambda: (),
         github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str], Pull | None] | None = None,
+        folders: Path | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its own folder, its handler's, and its work folders
+        (`<runtime>/cards`, ADR 0075; None: its handler works in the board's clone, as before)."""
         self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
         gh = Gh()
         self._github = github or issues_by(gh)
@@ -256,6 +258,7 @@ class Cards:
             clock=clock,
             paused=paused,
             quota=quota,
+            folders=folders,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -500,9 +503,7 @@ class Cards:
         old = self._pass.handler(c.id)
         o = self._boards.rules(c.board).cards.handler(c.type) if c.board else None
         if old is None or o is None:
-            where = (
-                "la carte n'a pas de handler" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([handler])"
-            )
+            where = "la carte n'a pas de handler" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([handler])"
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
         owner = f"card:{c.id}"
         below = [s for _, _, sessions in self._pass.delegations({owner: self._agents.owned(owner)})[owner] for s in sessions]
@@ -510,7 +511,8 @@ class Cards:
             s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
-        tell = self._pass.address(c, o, self._boards.workdir(c.board), d.relieving(c), self._pass.repositories_brief(c))
+        cwd, repositories = self._pass.workplace(c)
+        tell = self._pass.address(c, o, cwd, d.relieving(c), repositories)
         told = self._agents.relieve(old.key, tell, reason, caller)
         new = self._pass.handler(c.id)
         with self._lock, self._store.transaction():
@@ -1006,10 +1008,9 @@ class Cards:
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([handler])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_HANDLER", f"carte {c.id} : pas de handler, {where}")
+        cwd, told = self._pass.workplace(c)
         return self._agents.tell(
-            self._pass.address(
-                c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c), self._pass.mother(c)
-            ).model_copy(update={"files": files or []}),
+            self._pass.address(c, o, cwd, text, told, self._pass.mother(c)).model_copy(update={"files": files or []}),
             caller,
         )
 
@@ -1128,6 +1129,7 @@ class Cards:
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
+        shown = sorted([*sessions, *below], key=lambda s: s.started_at, reverse=True)  # `doing` takes `sessions` alone: `below` counts once
         doing = self._activity(
             c,
             journal,
@@ -1156,7 +1158,7 @@ class Cards:
             board_icon=board.icon if board else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
-            sessions=sessions,
+            sessions=shown,
             handler=handler,
             type=t,
             outcome=cycles.cards.outcome(c.state) if cycles else "",
@@ -1240,6 +1242,21 @@ class Cards:
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
         return ArtifactFile(path=str(path), name=a.name, form=self._form(c, a.deposit.type))
+
+    def tree(self, key: str) -> Tree:
+        """The card's tree: its handler's family, with the sessions of its delegations drawn under the current session of the
+        assignment that owns each (a delegation is owned by an assignment, in no session's tree). A read of the ledger alone."""
+        with self._lock:
+            c = self._need(key)
+        owner = f"card:{c.id}"
+        owned = self._agents.owned(owner)
+        handler = owned.current()
+        if handler is None:
+            raise not_found("NO_HANDLER", f"carte {c.id} : la carte n'a pas de handler")
+        delegated = self._pass.delegations({owner: owned})[owner]
+        current = {a.key: a.current.id for a in [*owned.assignments, *(a for _, a, _ in delegated)] if a.current is not None}
+        under = {s.id: current[a.owner] for _, a, mine in delegated if a.owner in current for s in mine}
+        return self._sessions.tree(handler.id, under=under)
 
     def deposited(self, key: str, type: str) -> Deposited:
         """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept; a link:
@@ -1539,25 +1556,26 @@ class Cards:
         placed, _, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
         return live, {c.id: placed[c.id].activity for c in live}, spoke
 
-    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool]]:
+    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
         due (told or not) and whether it is silent rather than stalled (D2 bis): the live ones, read for their activity alone, whatever
         the page of the board shows. A stalled card is keyed by the stamp it stands still since (`stalls_at`); a silent one, by its
-        journal's last line, whoever wrote it (`silences_at`)."""
+        journal's last line, whoever wrote it (`silences_at`). Each also says whom the card waits for and what (`waits_for`, `waits_on`:
+        empty when nothing is identified)."""
         return self._signalled(cycles, *self._unfinished(board, cycles))
 
     def _signalled(
         self, cycles: Cycles, live: builtins.list[CardEntry], activities: dict[int, CardActivity], spoke: dict[int, str]
-    ) -> builtins.list[tuple[CardEntry, str, str, bool]]:
+    ) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         with self._lock:
             last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
-        out: builtins.list[tuple[CardEntry, str, str, bool]] = []
+        out: builtins.list[tuple[CardEntry, str, str, bool, str, str]] = []
         for c in live:
             a = activities[c.id]
             if at := cycles.cards.stalls_at(a.word, a.since, spoke.get(c.id, "")):
-                out.append((c, a.since, at, False))
+                out.append((c, a.since, at, False, a.waits_for, a.waits_on))
             elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
-                out.append((c, last[c.id], at, True))
+                out.append((c, last[c.id], at, True, a.waits_for, a.waits_on))
         return out
 
     def watch(self, board: str) -> BoardWatch:
@@ -1596,7 +1614,7 @@ class Cards:
             keepers.append(
                 Keeper(name=name, session=current.id if current else "", status=current.status if current else "", cards=cards[name])
             )
-        unsaid = [c.id for c, since, _, _ in sorted(signalled, key=lambda x: x[0].id) if (told.get(c.id) or ("",))[-1] != since]
+        unsaid = [c.id for c, since, *_ in sorted(signalled, key=lambda x: x[0].id) if (told.get(c.id) or ("",))[-1] != since]
         return BoardWatch(board=board, keepers=keepers, unsaid=unsaid)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
@@ -1659,7 +1677,7 @@ class Cards:
                         told=d.stop_told(watch_told.get(c.id), since),
                         kept_by=kept.get(c.id, ""),
                     )
-                    for c, since, at, _ in candidates
+                    for c, since, at, *_ in candidates
                 ]
             found.sort(key=lambda x: (not x.told, x.since if x.told else x.at, x.card))
             agents = theirs.get(key, [])
