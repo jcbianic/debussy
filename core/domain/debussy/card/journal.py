@@ -29,6 +29,8 @@ the instance's (every card's line). Lines always come in the journal's order.
     unanswered(lines, held, deposits)              the current questionnaires that still have a question with no answer (ADR 0025, D3)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label
+    lines(lines, cards, names, words, held)        the same, in the module Journal's form (`Line`, ADR 0070): its role, weight and tone,
+                                                   the rank and end of its state, a deposit's file; what `Cards.reader` reads with
     WEIGHED                                        the core's kinds of line a board reads on its page (it adds, to know what
                                                    waits, the kinds of an answer: `Rules.cards.weighed`)
 
@@ -38,9 +40,10 @@ decision closes it, the next deposit opens the next one. An answer is to a quest
 from __future__ import annotations
 
 import json
+import mimetypes
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, cast
 
 from debussy.artifact import AnswerView, Artifact, ArtifactType, ArtifactView, CommentView, Version, applicable, proofs, shelves
 from debussy.card import measure as ms
@@ -62,9 +65,10 @@ from debussy.card.views import (
 )
 from debussy.cycle import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.git import FilePatch, locate
-from debussy.journal import Entry
+from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
+from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
-from debussy.kernel.caller import DIRECTOR, Caller, key, shown
+from debussy.kernel.caller import Caller, key, shown
 
 OFF_BOARD = (
     "off-board",
@@ -72,23 +76,28 @@ OFF_BOARD = (
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply")
-TITLED: tuple[EntryKind, ...] = ("created", "renamed")  # the lines that give a card its title: the last one is the title's
 
 
-def titled(lines: Iterable[Entry]) -> Entry | None:
-    """The line that gave the card its title now: the last of its `created` and `renamed` lines."""
-    return next((e for e in reversed(list(lines)) if e.kind in TITLED), None)
-
-
-def provisional(line: Entry | None) -> bool:
-    """Whether the title was derived from the brief and nobody gave it since: a `created` line whose data says `provisional`."""
-    return line is not None and line.kind == "created" and bool(line.data.get("provisional"))
-
-
-def directors_title(line: Entry | None) -> bool:
-    """Whether the title is one the Director gave (at its creation, with the pencil, or with `annotate`): the line is the Director's
-    and is not provisional. Only the Director changes it."""
-    return line is not None and line.actor == DIRECTOR and not provisional(line)
+ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, which gives it its icon (ADR 0070)
+    "created": "opens",
+    "state": "moves",
+    "type": "edits",
+    "renamed": "edits",
+    "archived": "holds",
+    "unarchived": "holds",
+    "paused": "holds",
+    "resumed": "holds",
+    "recap": "keeps",
+    "pruned": "keeps",
+    "artifact": "attaches",
+    "progress": "reports",
+    "decision": "judges",
+    "demand": "asks",
+    "reply": "answers",
+    "closing": "closes",
+    "comment": "says",
+}
+TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposit, a word on where the card is
 
 
 @dataclass(frozen=True)
@@ -102,6 +111,9 @@ class Words:
     types: Sequence[ArtifactTypeView] = ()
     decisions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     kinds: Mapping[str, str] = field(default_factory=dict)
+    answers: Mapping[str, str] = field(default_factory=dict)  # the kinds of line that answer another, by the kind they answer
+    ends: Mapping[str, str] = field(default_factory=dict)  # how a card ends at each state that ends one
+    director_asks: frozenset[str] = frozenset()  # the kinds of line the Director may answer: a line of one waits on him until answered
 
     @property
     def artifacts(self) -> dict[str, str]:
@@ -312,7 +324,9 @@ def review_message(card: int, title: str, branch: str, commit: str, spots: Seque
 # ---------------------------------------------------------------------------------------------------------------- the reads
 
 
-def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "") -> Facts:
+def facts(
+    state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "", children: tuple[tuple[int, str], ...] = ()
+) -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
     of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
@@ -322,7 +336,15 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
-        state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed, interactive_at=at, unresolved=open_
+        state=state,
+        type=type,
+        deposits=deposits,
+        decisions=decisions,
+        demands=demands,
+        lines=placed,
+        interactive_at=at,
+        unresolved=open_,
+        children=children,
     )
 
 
@@ -620,6 +642,82 @@ def read(
             line = line.model_copy(update={"label": w.kinds[e.kind]})
         out.append(line)
     return out
+
+
+def lines(
+    entries: Iterable[Entry],
+    cards: Mapping[int, CardEntry],
+    names: Mapping[str, str],
+    words: Mapping[tuple[str, str], Words],
+    held: Mapping[int, Artifact],
+) -> list[Read]:
+    """The lines as the module Journal reads them, in the order given (ADR 0070): `read`'s, in the module's form. Each has its card as its
+    owner (its title), its board as the owner it falls under, its role, weight and tone, and, as its board names its states now, the rank
+    of its state in the course and the end that state leads to. A deposit's `file` is read from its row (`held`, by place)."""
+    out: list[Read] = []
+    for e in entries:
+        c = cards[number(e)]
+        w = words.get((c.board, c.type), Words())
+        out.append(_line(e, c, w, names, held.get(e.id or 0)))
+    return out
+
+
+def _line(e: Entry, c: CardEntry, w: Words, names: Mapping[str, str], row: Artifact | None) -> Read:
+    states = list(w.states)
+    line = Read(
+        id=e.id or 0,
+        at=e.at,
+        actor=key(e.actor),
+        actor_name=shown(e.actor, names),
+        owner=e.owner,
+        owner_name=c.title,
+        parent=f"board:{c.board}" if c.board else "",
+        kind=e.kind,
+        text=e.text,
+        to=answered(e),
+        weight=_weight(e.kind),
+        role=_role(e.kind, w),
+        state=e.state,
+        state_label=w.states.get(e.state, e.state),
+        state_rank=states.index(e.state) if e.state in states else -1,
+        state_ranks=len(states),
+        state_end=cast(End, w.ends.get(e.state, "")),
+    )
+    if e.kind == "artifact":
+        t = e.data["type"]
+        label = w.artifacts.get(t, t)
+        line = line.model_copy(update={"label": label, "file": _file(e, label, row)})
+    elif e.kind == "decision":
+        x = chosen(e)
+        tone: Tone = "green" if x.green else "not_green"
+        line = line.model_copy(update={"note": x.note, "tone": tone})
+    elif e.kind == "reply":
+        line = line.model_copy(update={"note": replied(e).note})
+    elif e.kind in w.kinds:
+        line = line.model_copy(update={"label": w.kinds[e.kind]})
+    return line
+
+
+def _weight(kind: str) -> Weight:
+    return "trace" if kind in TRACES else "fact"
+
+
+def _role(kind: str, w: Words) -> Role:
+    """The role of a line's kind: the core's own, else a kind its type declares: one that answers, one that is answered (it asks), any
+    other (it says)."""
+    if kind in ROLES:
+        return ROLES[kind]
+    if kind in w.answers:
+        return "answers"
+    return "asks" if kind in w.answers.values() else "says"
+
+
+def _file(e: Entry, label: str, row: Artifact | None) -> FileRef:
+    """The file a deposit is, from its row (a link, or a row not found, is never an image)."""
+    if row is None:
+        return FileRef(name=e.text, label=label)
+    image = bool(row.deposit.shot) or (not row.deposit.url and (mimetypes.guess_type(row.name)[0] or "").startswith("image/"))
+    return FileRef(name=row.name, label=label, image=image)
 
 
 def _seconds(start: str, end: str) -> int:

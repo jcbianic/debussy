@@ -23,6 +23,8 @@ its files kept by `kernel.media`)."""
 from debussy.artifact.model import (
     AXES_MAX,
     AXIS_VALUES_MAX,
+    BACKGROUND_MAX,
+    CONTEXT_MAX,
     FORMS,
     INTERACTIVES,
     Artifact,
@@ -39,6 +41,8 @@ from debussy.artifact.views import AnswerView, ArtifactFile, ArtifactSource, Art
 __all__ = [
     "AXES_MAX",
     "AXIS_VALUES_MAX",
+    "BACKGROUND_MAX",
+    "CONTEXT_MAX",
     "FORMS",
     "INTERACTIVES",
     "SCHEMA_V1",
