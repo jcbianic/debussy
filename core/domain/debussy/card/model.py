@@ -25,7 +25,7 @@ from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, get_args
 
-from debussy.board import Posting, post_of, steward_name
+from debussy.board import Posting, steward_name
 from debussy.cycle import PostView
 from debussy.git import Issue
 from debussy.journal import Entry

@@ -95,7 +95,7 @@ from pathlib import Path
 from debussy import git
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
-from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state
+from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of
 from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
 from debussy.card import measure as ms
@@ -1609,7 +1609,7 @@ class Cards:
             return Stewards(board=board)
         theirs: dict[str, builtins.list[AssignmentView]] = {}
         for a in self._agents.owned(f"board:{board}").assignments:  # the newest first
-            if (post := d.post_of(a.thread)) is not None:
+            if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         guarded = cycles.cards.watched
         unfinished, activities, spoke = self._unfinished(board, cycles) if guarded else ([], {}, {})

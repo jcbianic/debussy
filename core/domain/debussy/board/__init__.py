@@ -253,8 +253,8 @@ __all__ = [
     "WorkflowText",
     "checked_id",
     "checked_state",
-    "read_post",
     "post_of",
+    "read_post",
     "steward_name",
     "wire",
 ]
