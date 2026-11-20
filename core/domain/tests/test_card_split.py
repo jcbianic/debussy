@@ -246,3 +246,280 @@ def test_a_sub_card_s_opening_message_names_its_mother_and_where_to_read_her(cut
     brief = bodies(cut, "card-2")[0]
     assert "carte mère" in brief and "1 « Regrouper »" in brief and "debussy card show --id 1" in brief
     assert "carte mère" not in " ".join(bodies(cut, "card-1"))
+
+
+# ----------------------------------------------------------------------------------------------------- drawing the split on the board (T2.1)
+
+COLUMNS = (
+    BOARD.replace('[[states]]\nid = "build"', '[[states]]\nid = "build"\n\n[[states]]\nid = "review"')
+    + """
+[[types]]
+id = "short"
+label = "Court"
+states = ["framing", "done"]
+
+[[columns]]
+id = "before"
+label = "Avant"
+states = ["framing"]
+
+[[columns]]
+id = "during"
+label = "Pendant"
+states = ["build", "review"]
+
+[[columns]]
+id = "after"
+label = "Après"
+states = ["done", "closed"]
+"""
+)
+
+
+@pytest.fixture
+def drawn(world):
+    """Card 1 cut into 2, 3 and 4, on a board of three columns; card 5 is no one's."""
+    world.define("cut", COLUMNS)
+    world.cards.create(NewCard(title="Regrouper", board="cut"))
+    world.cards.split("1", pieces("Lien", "Rendu", "Cycle"))
+    world.cards.create(NewCard(title="Seule", board="cut"))
+    return world
+
+
+def placed(on):
+    """Every card the board shows, by number, each with where: (column, state, "at" for a state's own list, "group" for a halo)."""
+    seen = []
+    for col in on.columns:
+        for s in col.states:
+            seen += [(p.card.id, col.id, s.state, "at") for p in s.cards]
+        for g in col.groups:
+            seen += [(p.card.id, col.id, p.card.state, "group") for p in g.cards]
+    return seen + [(p.card.id, "", p.card.state, "stray") for p in on.strays]
+
+
+def test_a_board_with_no_split_is_drawn_as_before(world):
+    world.define("cut", COLUMNS)
+    for t in ("A", "B"):
+        world.cards.create(NewCard(title=t, board="cut"))
+    world.cards.set_state("2", "build")
+    on = world.cards.on_board("cut")
+    assert on.splits == [] and all(c.groups == [] and all(s.grouped == 0 for s in c.states) for c in on.columns)
+    assert sorted(placed(on)) == [(1, "before", "framing", "at"), (2, "during", "build", "at")]
+    assert [c.count for c in on.columns] == [1, 1, 0]
+
+
+def test_the_mother_opens_her_group_in_her_column_and_the_sub_cards_follow_where_they_stand(drawn):
+    drawn.cards.set_state("3", "build")
+    drawn.cards.set_state("4", "review")
+    on = drawn.cards.on_board("cut")
+    assert sorted(placed(on)) == [
+        (1, "before", "framing", "group"),
+        (2, "before", "framing", "group"),
+        (3, "during", "build", "group"),
+        (4, "during", "review", "group"),
+        (5, "before", "framing", "at"),
+    ]
+    before, during, after = on.columns
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in before.groups] == [
+        (1, 1, [1, 2])
+    ]  # the mother first: she is not counted in `here`
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in during.groups] == [(1, 2, [3, 4])]  # by number, not by recency
+    assert after.groups == []
+    assert [[s.grouped for s in c.states] for c in on.columns] == [[1], [1, 1], [0, 0]]
+    assert [c.count for c in on.columns] == [3, 2, 0]  # a column counts the cards at its states, grouped or not, the mother's among them
+    assert [[len(s.cards) for s in c.states] for c in on.columns] == [
+        [1],
+        [0, 0],
+        [0, 0],
+    ]  # only card 5 is left to its state; the mother is in her group
+
+
+def test_the_split_says_its_counts_and_the_columns_it_spans(drawn):
+    drawn.cards.set_state("3", "review")
+    drawn.cards.set_state("4", "done")
+    (s,) = drawn.cards.on_board("cut").splits
+    assert (s.parent, s.title, s.done, s.total, s.waiting) == (1, "Regrouper", 1, 3, 0)
+    assert [x.id for x in s.cards] == [2, 3, 4]
+    assert s.columns == ["before", "during"]  # her own column and her grouped members', in the board's order, not the end state's
+    assert drawn.cards.get("1").split.columns == []  # a card's own page has no use of them
+
+
+def test_a_sub_card_at_an_end_state_is_not_grouped_but_is_counted(drawn):
+    drawn.cards.set_state("3", "done")
+    drawn.cards.set_state("4", "closed")
+    on = drawn.cards.on_board("cut")
+    assert sorted(placed(on)) == [
+        (1, "before", "framing", "group"),
+        (2, "before", "framing", "group"),
+        (3, "after", "done", "at"),
+        (4, "after", "closed", "at"),
+        (5, "before", "framing", "at"),
+    ]
+    assert [s.grouped for s in on.columns[2].states] == [0, 0]
+    assert (on.splits[0].done, on.splits[0].total, on.splits[0].columns) == (2, 3, ["before"])
+
+
+def test_a_split_whose_mother_ended_or_was_archived_is_not_drawn(drawn):
+    drawn.cards.set_state("3", "build")
+    drawn.cards.set_state("1", "done")
+    on = drawn.cards.on_board("cut")
+    assert on.splits == [] and {k for *_, k in placed(on)} == {"at"} and all(c.groups == [] for c in on.columns)
+    drawn.cards.set_state("1", "framing")
+    drawn.cards.archive("1")
+    on = drawn.cards.on_board("cut")
+    assert on.splits == [] and all(c.groups == [] for c in on.columns) and 1 not in [p[0] for p in placed(on)]
+
+
+def test_an_archived_sub_card_is_neither_drawn_nor_counted(drawn):
+    drawn.cards.archive("2")
+    on = drawn.cards.on_board("cut")
+    assert 2 not in [p[0] for p in placed(on)]
+    assert (on.splits[0].total, [x.id for x in on.splits[0].cards]) == (2, [3, 4])
+
+
+def test_a_split_none_of_whose_members_is_read_is_not_drawn(drawn):
+    on = drawn.cards.on_board("cut", query="Seule")
+    assert on.splits == [] and placed(on) == [(5, "before", "framing", "at")]
+    assert drawn.cards.on_board("cut", only=[5]).splits == []
+
+
+def test_the_counts_are_the_split_s_whatever_is_searched_or_asked_for(drawn):
+    drawn.cards.set_state("3", "build")
+    drawn.cards.set_state("4", "build")
+    for on in (drawn.cards.on_board("cut", query="Cycle"), drawn.cards.on_board("cut", only=[4])):
+        assert [p[0] for p in placed(on)] == [4]
+        (s,) = on.splits
+        assert (s.total, s.done, [x.id for x in s.cards], s.columns) == (3, 0, [2, 3, 4], ["before", "during"])
+        (g,) = on.columns[1].groups
+        assert (g.here, [p.card.id for p in g.cards]) == (2, [4])  # k of M here: k counts the members at the column, read or not
+        assert on.columns[1].states[0].grouped == 2
+        assert on.columns[0].groups == [] and on.columns[0].states[0].grouped == 1  # one member there, none read: no group to draw
+
+
+def test_a_member_the_board_no_longer_declares_a_state_of_is_a_stray_and_is_not_grouped(drawn):
+    drawn.cards.set_state("3", "review")
+    drawn.define("cut", COLUMNS.replace('"build", "review"', '"build"').replace('[[states]]\nid = "review"\n', ""))
+    on = drawn.cards.on_board("cut")
+    assert [p for p in placed(on) if p[3] == "stray"] == [(3, "", "review", "stray")]
+    assert on.columns[1].groups == [] and on.splits[0].total == 3
+    assert 3 not in [p.card.id for c in on.columns for g in c.groups for p in g.cards]
+
+
+def test_two_splits_are_drawn_each_with_its_own_group_and_no_card_twice(drawn):
+    drawn.cards.split("5", pieces("Un", "Deux"))
+    on = drawn.cards.on_board("cut")
+    assert [s.parent for s in on.splits] == [1, 5]
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(1, 3, [1, 2, 3, 4]), (5, 2, [5, 6, 7])]
+    ids = [p[0] for p in placed(on)]
+    assert sorted(ids) == [1, 2, 3, 4, 5, 6, 7] and len(ids) == len(set(ids))
+
+
+def test_the_mother_alone_read_opens_a_group_of_her_own_and_is_counted(drawn):
+    drawn.cards.set_state("3", "build")
+    on = drawn.cards.on_board("cut", only=[1, 3])  # a sub-card is read elsewhere: the split is drawn
+    assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(1, 2, [1])]
+    assert on.columns[0].states[0].cards == [] and on.columns[0].count == 3 and [p.card.id for p in on.columns[1].groups[0].cards] == [3]
+    assert [s.parent for s in on.splits] == [1] and on.splits[0].columns == ["before", "during"]
+    assert drawn.cards.on_board("cut", only=[1]).splits == []  # the mother alone read draws nothing: no member is read
+
+
+def test_the_mother_is_where_she_stands_and_not_with_her_sub_cards(drawn):
+    drawn.cards.set_state("1", "build")
+    drawn.cards.set_state("3", "build")
+    on = drawn.cards.on_board("cut")
+    assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(2, [2, 4])]
+    assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[1].groups] == [(1, [1, 3])]
+    assert on.columns[1].count == 2 and on.splits[0].columns == ["before", "during"]
+
+
+def test_a_mother_off_her_path_stays_an_ordinary_card(drawn):
+    drawn.cards.set_state("1", "review")
+    drawn.define("cut", COLUMNS.replace('"build", "review"', '"build"').replace('[[states]]\nid = "review"\n', ""))
+    on = drawn.cards.on_board("cut")
+    assert [p for p in placed(on) if p[0] == 1] == [(1, "", "review", "stray")]
+    assert [g.parent for g in on.columns[0].groups] == [1] and [p.card.id for p in on.columns[0].groups[0].cards] == [2, 3, 4]
+
+
+
+# ---------------------------------------------------------------------------------------- { children = "ended" } (ADR 0069, D7)
+
+SEALED = BOARD.replace('[[states]]\nid = "done"', '[[states]]\nid = "validation"\nwhen = { children = "ended" }\n\n[[states]]\nid = "done"')
+
+
+@pytest.fixture
+def sealed(world):
+    world.define("cut", SEALED)
+    world.mother = world.cards.create(NewCard(title="Regrouper", board="cut")).id
+    return world
+
+
+def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_each_is_at_an_end_state(sealed):
+    sealed.cards.split("1", pieces("A", "B", "C"))
+    sealed.cards.set_state("2", "done")
+    sealed.cards.set_state("3", "closed")  # an end state of failure counts as ended
+    err = refusal(lambda: sealed.cards.set_state("1", "validation"))
+    assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
+    assert err.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 4 est en cours"
+    sealed.cards.set_state("4", "done")
+    assert sealed.cards.set_state("1", "validation").state == "validation"
+
+
+def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
+    sealed.cards.split("1", pieces("A", "B"))
+    moves = {m.state: m.refused for m in sealed.cards.get("1").moves}
+    assert "toutes ses sous-cartes" in moves["validation"]
+    sealed.cards.set_state("2", "done")
+    sealed.cards.set_state("3", "done")
+    assert {m.state: m.refused for m in sealed.cards.get("1").moves}["validation"] == ""
+
+
+def test_a_card_with_no_sub_card_enters_that_state_and_an_archived_sub_card_is_not_waited_for(sealed):
+    sealed.cards.create(NewCard(title="Seule", board="cut"))
+    assert sealed.cards.set_state("2", "validation").state == "validation"
+    sealed.cards.split("1", pieces("A", "B"))
+    sealed.cards.set_state("3", "done")
+    sealed.cards.set_state("4", "done")
+    sealed.cards.archive("4")
+    sealed.cards.archive("3")
+    assert sealed.cards.set_state("1", "validation").state == "validation"
+
+
+def woke(w, card="card-1"):
+    return [b for b in bodies(w, card) if "terminées" in b and "sous-cartes" in b]
+
+
+def test_the_orchestrator_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(cut):
+    cut.cards.split("1", pieces("A", "B", "C"))
+    cut.cards.set_state("2", "done")
+    cut.cards.set_state("3", "closed")
+    assert woke(cut) == []
+    cut.cards.set_state("4", "done")  # the move itself tells it: no pass needed
+    assert len(woke(cut)) == 1 and "debussy card show --id 1" in woke(cut)[0]
+    cut.cards.sweep()
+    cut.cards.set_state("4", "done")
+    assert len(woke(cut)) == 1  # once
+
+
+def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(cut):
+    cut.cards.split("1", pieces("A", "B"))
+    cut.cards.pause("1")
+    cut.cards.set_state("2", "done")
+    cut.cards.set_state("3", "done")
+    cut.cards.sweep()
+    assert woke(cut) == []
+    cut.cards.resume("1")
+    cut.cards.sweep()
+    assert len(woke(cut)) == 1
+    cut.cards.sweep()
+    assert len(woke(cut)) == 1
+
+
+def test_a_parent_card_that_ended_or_has_no_sub_card_is_never_woken(cut):
+    cut.cards.split("1", pieces("A", "B"))
+    cut.cards.create(NewCard(title="Seule", board="cut"))
+    cut.cards.set_state("1", "done")
+    cut.cards.set_state("2", "done")
+    cut.cards.set_state("3", "done")
+    cut.cards.set_state("4", "done")
+    cut.cards.sweep()
+    assert woke(cut) == [] and woke(cut, "card-4") == []

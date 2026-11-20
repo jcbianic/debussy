@@ -3,6 +3,8 @@ console takes their shapes from the gateway's (`core/console/layers/queue/app/ut
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, StrictInt
 
 from debussy.kernel.views import View
@@ -31,6 +33,9 @@ class JobView(View):
     place: int | None  # a job that waits: its place in line, 1 the next to start
     held_by: str  # a job that waits: why, in words
     lost: bool  # it ended with no return code: its supervisor vanished
+    mem_limit_mib: int  # the memory limit it was born with (0: none), the most its tree weighed (None: never measured), and `memory` when the queue killed it for it
+    peak_mib: int | None
+    stopped_by: Literal["", "memory"]
 
 
 class OutputView(View):

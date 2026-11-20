@@ -65,6 +65,13 @@ def jobs_text(jobs: list[JobView]) -> str:
     return "\n".join(job_line(j) for j in jobs) or "no job"
 
 
+def _size(mib: int) -> str:
+    """A size in MiB as a person reads it: `700 MiB` under a GiB, else `1.4 GiB` (`4 GiB` when whole)."""
+    if mib < 1024:
+        return f"{mib} MiB"
+    return f"{mib // 1024} GiB" if mib % 1024 == 0 else f"{mib / 1024:.1f} GiB"
+
+
 def job_text(j: JobView) -> str:
     lines = [
         f"job {j.id}  {j.state}{'  (lost)' if j.lost else ''}",
@@ -81,6 +88,12 @@ def job_text(j: JobView) -> str:
         lines.append(f"ended     {j.ended_at}")
     if j.returncode is not None:
         lines.append(f"return    {j.returncode}")
+    if j.started_at:
+        lines.append(
+            f"memory    peak {'—' if j.peak_mib is None else _size(j.peak_mib)}, {'no limit' if not j.mem_limit_mib else 'limit ' + _size(j.mem_limit_mib)}"
+        )
+    if j.stopped_by:
+        lines.append(f"stopped   by the queue: {j.stopped_by}")
     return "\n".join(lines)
 
 
@@ -100,7 +113,13 @@ def follow(queue: Queue, job: JobView) -> int:
         offset = said.offset
     said = queue.output(job.id, offset)  # what it wrote between the last read and its end
     typer.echo(said.text, nl=False)
-    if job.lost:
+    if job.stopped_by == "memory":
+        typer.echo(
+            f"job {job.id}: killed by the queue, memory {_size(job.peak_mib or 0)} over its {_size(job.mem_limit_mib)} limit;"
+            " make the test lighter (the limit is the Director's)",
+            err=True,
+        )
+    elif job.lost:
         typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
     elif job.state in ("expired", "cancelled"):
         typer.echo(f"job {job.id}: {'past its timeout' if job.state == 'expired' else 'cancelled'}", err=True)
