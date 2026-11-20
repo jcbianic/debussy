@@ -85,8 +85,8 @@ def test_a_session_cannot_set_a_ceiling_but_reads_it(world):
 
 def test_a_ceiling_is_read_and_written_in_one_transaction(tmp_path):
     path = tmp_path / "debussy.sqlite"
-    one = Brick(open_ledger(path), FakeAgent(), media=tmp_path)
-    other = Brick(open_ledger(path), FakeAgent(), media=tmp_path)  # a second process on the same file
+    one = Brick(open_ledger(path, migrate=True), FakeAgent(), media=tmp_path)
+    other = Brick(open_ledger(path, migrate=True), FakeAgent(), media=tmp_path)  # a second process on the same file
     one.set_ceilings(SetCeilings(cap=3), DIRECTOR)
     assert other.ceilings().cap == 3  # no stale read: the file is the truth
     other.set_ceilings(SetCeilings(cap=5), DIRECTOR)
@@ -95,8 +95,8 @@ def test_a_ceiling_is_read_and_written_in_one_transaction(tmp_path):
 
 def test_a_ledger_migrated_from_v7_keeps_its_behaviour(tmp_path):
     path = tmp_path / "debussy.sqlite"
-    Ledger(path, MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V8)])  # a ledger as it was before the ceilings (the brick's V7)
-    migrated = open_ledger(path)
+    Ledger(path, MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V8)], migrate=True)  # a ledger as it was before the ceilings (the brick's V7)
+    migrated = open_ledger(path, migrate=True)
     assert migrated.db.execute("SELECT COUNT(*) FROM session_ceilings").fetchone()[0] == 0
     s = Brick(migrated, FakeAgent(), media=tmp_path, cap=6, cap_from_env=True)
     assert (s.ceilings().cap, s.ceilings().cap_source) == (6, "env")
