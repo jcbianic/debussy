@@ -85,7 +85,8 @@
 .chat__none { color: var(--sk-ink3); }
 .chat__down { position: absolute; right: 16px; bottom: calc(100% + 8px); box-shadow: 0 4px 14px var(--sk-shadow); }
 /* The foot sticks to the window's bottom: a header taller than the room reckoned, a short window or a notice never push the send button out. Opaque, so that the thread scrolls under it. */
-.chat__footer { position: sticky; bottom: 0; z-index: 3; padding: 10px 0 4px; border-top: 1px solid var(--sk-line); background: var(--sk-docked); }
+.chat__footer { position: sticky; bottom: 0; z-index: 3; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--sk-line); background: var(--sk-docked); }
+@media (max-width: 700px) { .chat__footer { padding: 8px 8px max(8px, env(safe-area-inset-bottom)); } }
 .tool-arg { margin: 2px 0 6px; padding: 8px 10px; border-radius: var(--sk-radius); background: var(--sk-sunk); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* SessionRunNav: the strip of runs (up to six), or the compact bar (previous, current run and its list, a timeline with a tick per run). */
