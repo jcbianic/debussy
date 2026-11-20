@@ -1,5 +1,5 @@
-"""A dag on a card, through `Cards`: deposited and checked whole, read as boxes each in its state (ADR 0025, D2 quater), not yet answered
-(`answer` refuses it)."""
+"""A dag on a card, through `Cards`: deposited and checked whole, read as boxes each in its state (ADR 0025, D2 quater), sent a box at a
+time by the Director (`answer`) and followed from sent to taken."""
 
 import pytest
 
@@ -129,14 +129,6 @@ def test_only_the_last_dag_of_a_type_has_its_boxes_in_the_view(auto, tmp_path):
     assert (old.nodes, old.tally) == ([], {}) and [n.label for n in last.nodes] == ["Cadre", "Données", "API"]
 
 
-def test_a_dag_cannot_be_answered_yet(auto, tmp_path):
-    a = put(auto, "plan", tmp_path, "dag.toml", V1)
-    assert kind_of(lambda: auto.cards.answer("1", Answer(artifact=a.id, question="q1", option="x"), DIRECTOR)) == (
-        Kind.NOT_FOUND,
-        "QUESTIONNAIRE",
-    )
-
-
 # ---- the answers carried from a version to the next, by the pure read of the journal
 
 
@@ -171,3 +163,220 @@ def test_a_box_whose_label_alone_changed_stays_done_and_a_question_not_asked_is_
     a, b, _ = last.nodes
     assert (a.label, a.state, [q.asked for q in a.questions]) == ("Cadre", "done", [True, False])
     assert b.state == "ready"
+
+
+# ---- sending a box (D2 quater: the whole box, one at a time, by the Director)
+
+
+def rest(w):
+    """The orchestrator's runs end: it rests."""
+    while w.sessions.get("card-1").runs[-1].status in ("starting", "running"):
+        w.agent.finish(w.sessions.get("card-1").runs[-1].id)
+        w.sessions.sweep()
+
+
+def ans(place, question, option="x", note=""):
+    return Answer(artifact=place, question=question, option=option, note=note)
+
+
+def box(w, id, version=-1):
+    plan = [a for a in w.cards.get("1").artifacts if a.type == "plan"]
+    return next(n for n in plan[-1].nodes if n.id == id)
+
+
+def mail(w):
+    return [m.body for m in w.sessions.get("card-1").messages]
+
+
+def a_done(auto, tmp_path):
+    """V1 deposited, box `a` sent whole: the place of V1."""
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2", "y")], DIRECTOR)
+    return place
+
+
+def test_a_whole_box_sent_is_done_with_one_message_that_names_it_its_answers_and_what_it_unblocks(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    before = len(mail(auto))
+    told = auto.cards.answer("1", [ans(place, "q1", "x", "Surtout ça."), ans(place, "q2", "y")], DIRECTOR, "Allons-y.")
+    assert told.count == 2
+    sent = mail(auto)[before:]
+    assert len(sent) == 1
+    body = sent[0]
+    assert body.startswith("Boîte traitée sur ta carte 1 « Le DAG » : `a` « Périmètre »\n")
+    assert "(renvoyée)" not in body
+    assert "- Quelle cible ? : X\n  Note : Surtout ça.\n- Quel délai ? : Y" in body
+    assert "Message du Directeur : Allons-y." in body
+    assert "\nDébloque : `b` (prête)\n" in body + "\n" and "`c`" not in body.split("Débloque")[1].split("\n")[0]
+    assert (box(auto, "a").state, box(auto, "b").state) == ("done", "ready")
+
+
+def test_the_message_says_what_a_box_unblocks_by_comparing_the_states_before_and_after(auto, tmp_path):
+    place = a_done(auto, tmp_path)
+    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    assert "\nDébloque : `c` (en pointillé, à remplir)" in mail(auto)[-1]
+
+
+def test_a_box_sent_again_says_it_is_resent(auto, tmp_path):
+    place = a_done(auto, tmp_path)
+    auto.cards.answer("1", [ans(place, "q1", "y"), ans(place, "q2")], DIRECTOR)
+    assert mail(auto)[-1].startswith("Boîte traitée sur ta carte 1 « Le DAG » : `a` « Périmètre » (renvoyée)\n")
+    assert box(auto, "a").questions[0].answer.option == "y"
+
+
+def test_the_message_names_no_command(auto, tmp_path):
+    a_done(auto, tmp_path)
+    assert "debussy" not in mail(auto)[-1].split("Relis-la")[0]  # the pointer the core adds to every message is not the message's
+
+
+def test_three_answers_out_of_five_are_refused_with_the_count(auto, tmp_path):
+    five = "[[nodes]]\nid = 'a'\nlabel = 'A'\nneeds = []\n" + "".join(Q.format(f"q{i}", f"Question {i} ?") for i in range(1, 6))
+    place = put(auto, "plan", tmp_path, "dag.toml", five).id
+    kind, code = kind_of(lambda: auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2"), ans(place, "q3")], DIRECTOR))
+    assert (kind, code) == (Kind.INVALID, "BOX")
+    with pytest.raises(DomainError) as e:
+        auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2"), ans(place, "q3")], DIRECTOR)
+    assert "la boîte `a` attend 5 réponses, l'envoi en porte 3" in e.value.why
+    assert [x.kind for x in auto.cards.get("1").journal].count("reply") == 0  # all or none
+
+
+def test_a_note_alone_is_an_answer(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.answer("1", [ans(place, "q1", "", "Ni l'un ni l'autre."), ans(place, "q2", "x")], DIRECTOR)
+    assert box(auto, "a").state == "done"
+    assert "- Quelle cible ? : Ni l'un ni l'autre." in mail(auto)[-1]
+
+
+def test_two_boxes_in_one_send_are_refused(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    with pytest.raises(DomainError) as e:
+        auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2"), ans(place, "q3")], DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BOX")
+    assert "un envoi porte sur une seule boîte : `a` et `b`" in e.value.why
+
+
+def test_a_session_cannot_send_a_box(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    kind, code = kind_of(lambda: auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], ORCHESTRATOR))
+    assert (kind, code) == (Kind.REFUSED, "DIRECTOR_ONLY")
+
+
+def test_a_blocked_box_and_a_dashed_box_are_not_sent(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    with pytest.raises(DomainError) as e:
+        auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "BLOCKED") and "envoyez d'abord `a`" in e.value.why
+    assert box(auto, "c").state == "dashed"  # it asks nothing, so nothing of it can be answered
+    assert kind_of(lambda: auto.cards.answer("1", ans(place, "zz"), DIRECTOR)) == (Kind.INVALID, "QUESTION")
+
+
+def test_a_box_rewritten_since_is_refused(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    put(auto, "plan", tmp_path, "dag.toml", V1.replace("Quel délai ?", "Quel délai, enfin ?"))
+    with pytest.raises(DomainError) as e:
+        auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "STALE") and "réécrite depuis, relisez-la" in e.value.why
+    assert [x for x in auto.cards.get("1").journal if x.kind == "reply"] == []
+
+
+def test_a_box_removed_since_is_refused_as_rewritten(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    put(auto, "plan", tmp_path, "dag.toml", V1.split("[[nodes]]\nid = 'b'")[0])  # b and c are gone, neither was done
+    with pytest.raises(DomainError) as e:
+        auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "STALE")
+
+
+def test_a_box_unchanged_after_a_redeposit_is_sent_on_the_current_version(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes.").replace("Données", "Les données")).id
+    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)  # `b` is the box the Director saw on the first version
+    replies = [x for x in auto.cards.get("1").journal if x.kind == "reply"]
+    assert len(replies) == 3
+    assert box(auto, "b").state == "done" and box(auto, "c").state == "dashed"
+    assert v2 > place
+
+
+def test_the_last_answer_to_a_box_written_on_the_current_version_counts_for_its_state(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre")).id
+    auto.cards.answer("1", [ans(v2, "q1", "y"), ans(v2, "q2")], DIRECTOR)  # a resend, on the current version
+    assert box(auto, "a").questions[0].answer.option == "y"
+
+
+# ---- the verdict and the wait, box by box
+
+
+def test_the_verdict_waits_until_every_box_is_done_dashed_ones_included_then_for_the_pieces_after_the_last_send(auto, tmp_path):
+    put(auto, "notes", tmp_path, "cadrage.md", "x")
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    assert auto.cards.get("1").groups  # dag deposited
+    assert open_types(auto) == ["plan"]
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    assert open_types(auto) == ["plan"]  # c is dashed: not done
+    v2 = V1.replace("needs = ['a', 'b']\ncontext = 'À préciser.'\n", "needs = ['a', 'b']\n") + Q.format("q4", "Quelle API ?")
+    place2 = put(auto, "plan", tmp_path, "dag.toml", v2).id
+    assert open_types(auto) == ["plan"]
+    auto.cards.answer("1", ans(place2, "q4"), DIRECTOR)
+    assert open_types(auto) == []  # every box done...
+    assert interactive_at(auto) > place2  # ...and the verdict only on the pieces deposited after the last send
+
+
+def facts(w):
+    from debussy.card import journal as jr
+
+    lines, held = w.cards._journal(1)
+    return jr.facts("framing", lines, held, "work")
+
+
+def open_types(w):
+    return list(facts(w).unresolved)
+
+
+def interactive_at(w):
+    return facts(w).interactive_at
+
+
+def waits(w):
+    return w.cards.get("1").activity.waits_for
+
+
+def test_the_card_waits_for_the_director_only_with_a_box_ready_or_reopened_else_for_the_agent(auto, tmp_path):
+    rest(auto)
+    dashed_only = "[[nodes]]\nid = 'a'\nlabel = 'A'\nneeds = []\n"
+    put(auto, "plan", tmp_path, "dag.toml", dashed_only)
+    assert waits(auto) != "director"  # a box dashed: the agent fills it
+    rest(auto)
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    assert waits(auto) == "director"  # `a` is ready
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    rest(auto)
+    assert waits(auto) != "director"  # only `c`, dashed, is left: the agent's
+
+
+def test_the_shelf_counts_the_boxes_ready_or_reopened_as_open(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    shelf = lambda: next(t for g in auto.cards.get("1").groups for t in g.types if t.type == "plan")  # noqa: E731
+    assert shelf().open == 1
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    assert shelf().open == 1  # `b` is ready now
+
+
+# ---- the follow-up of a box sent: sent, working, taken (vN)
+
+
+def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_that_took_it(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    rest(auto)
+    assert (box(auto, "a").progress, box(auto, "a").taken) == ("", 0)
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    assert (box(auto, "a").progress, box(auto, "b").progress) == ("working", "")  # the orchestrator was woken: a run is going
+    rest(auto)
+    assert (box(auto, "a").progress, box(auto, "a").taken) == ("sent", 0)
+    put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes."))
+    assert (box(auto, "a").progress, box(auto, "a").taken) == ("taken", 2)
+    assert box(auto, "b").progress == ""
