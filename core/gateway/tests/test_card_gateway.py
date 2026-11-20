@@ -1,7 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from conftest import card_branch
-from debussy.card import NewCard, Write
+from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
@@ -562,3 +562,36 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     [talk] = world.assignments.agent("reviewer").conversations
     assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
+
+
+def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Regrouper", "board": "self"})
+    assert client.get("/cards/1").json()["split"] is None
+    world.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    world.cards.archive("3")
+    mother, sub = client.get("/cards/1").json(), client.get("/cards/2").json()
+    assert mother["card"]["parent"] == 0 and sub["card"]["parent"] == 1
+    for s in (mother["split"], sub["split"]):
+        assert (s["parent"], s["title"], s["done"], s["total"], s["waiting"]) == (1, "Regrouper", 0, 1, 0)
+        assert [(c["id"], c["title"], c["state"], c["column"], c["outcome"], c["word"]) for c in s["cards"]] == [
+            (2, "Lien", "todo", "todo", "", s["cards"][0]["word"])
+        ]
+
+
+def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(client, world):
+    world.add_board("self", "todo", "draft")
+    for title in ("Mère", "Seule"):
+        client.post("/cards", json={"title": title, "board": "self"})
+    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    world.cards.set_state("4", "draft")
+    on = client.get("/cards/board/self").json()
+    (split,) = on["splits"]
+    assert (split["parent"], split["title"], split["done"], split["total"], split["waiting"]) == (1, "Mère", 0, 2, 0)
+    assert [x["id"] for x in split["cards"]] == [3, 4] and split["columns"] == ["todo", "draft"]
+    todo, draft = on["columns"]
+    assert [c["card"]["id"] for c in todo["states"][0]["cards"]] == [2] and todo["states"][0]["grouped"] == 1
+    assert [(g["parent"], g["here"], [c["card"]["id"] for c in g["cards"]]) for g in todo["groups"]] == [(1, 1, [1, 3])]
+    assert [(g["here"], [c["card"]["id"] for c in g["cards"]]) for g in draft["groups"]] == [(1, [4])] and draft["states"][0]["cards"] == []
+    narrowed = client.get("/cards/board/self", params={"query": "B"}).json()
+    assert narrowed["splits"][0]["total"] == 2 and narrowed["columns"][0]["groups"] == []
