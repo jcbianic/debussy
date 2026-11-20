@@ -1,6 +1,7 @@
 """The Queue brick on the real executor: a job is a command in a process group of its own, whose output and return code are files."""
 
 import contextlib
+import json
 import os
 import signal
 import subprocess
@@ -9,6 +10,7 @@ import time
 
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
+from debussy.kernel.work import CONTEXT, Work
 from debussy.queue import Queue, wire
 from debussy.queue.runner import Local
 from debussy.schema import open_ledger
@@ -75,6 +77,18 @@ def test_a_job_started_by_another_queue_runs_in_the_environment_its_caller_had(t
     assert other.output(job.id).text.split() == ["yes", str(job.id)]
 
 
+def test_a_job_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path):
+    """ADR 0073: the caller's environment, which a session's `debussy` filled with the instance's context, reaches the job without it."""
+    q = queue(tmp_path)
+    env = {"PATH": os.environ["PATH"], **dict.fromkeys(CONTEXT, "/the/instance"), "DEBUSSY_SESSION_ID": "s-1"}
+    job = q.submit([sys.executable, "-c", "import os, json; print(json.dumps(dict(os.environ)))"], str(tmp_path), DIRECTOR, env=env)
+    assert q.wait(job.id, timeout=30).returncode == 0
+    seen = json.loads(q.output(job.id).text)
+    assert not set(CONTEXT) & seen.keys()
+    assert (seen["DEBUSSY_SESSION_ID"], seen["DEBUSSY_JOB_ID"]) == ("s-1", str(job.id))
+    assert seen["PATH"].split(os.pathsep)[0] == str(tmp_path / "bin")
+
+
 # --- a real tree: a parent, a child that ignores SIGTERM, and a grandchild, all in the job's group
 
 TREE = """
@@ -117,7 +131,7 @@ def survivors(pids):
 
 def stopped(tmp_path, how, script=TREE, names=("parent", "child", "grandchild"), settle=0.5):
     """Cancel (or let expire) a job running `script`; the ended job, and the pids of `names` still alive. `settle`: seconds for the supervisor to have read the tree."""
-    q = Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", grace=0.5, every=0.1))
+    q = Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)), grace=0.5, every=0.1))
     job = q.submit([sys.executable, "-c", script], str(tmp_path), DIRECTOR, timeout_s=3 if how == "expire" else None)
     pids = pids_said(q, job, *names)
     try:
@@ -188,7 +202,11 @@ HEAVY = "b = bytearray(256 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\npr
 
 def guarded(tmp_path, mem="64"):
     """A queue on the real executor reading every tenth of a second, its memory ceiling from the environment."""
-    return Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", grace=0.5, every=0.1), env={"DEBUSSY_QUEUE_MEM": mem})
+    return Queue(
+        open_ledger(":memory:"),
+        Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)), grace=0.5, every=0.1),
+        env={"DEBUSSY_QUEUE_MEM": mem},
+    )
 
 
 def command(tmp_path, name, body):

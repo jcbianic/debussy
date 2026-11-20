@@ -11,7 +11,8 @@ detached. The test double is `fake.FakeAgent`: two adapters, a real seam.
 
 What the adapter hides: the run's files (<logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code) and a
 small supervisor (`_supervise.py`, started by its path) that waits for claude and writes `<run>.rc` once, so a run whose process is
-gone and whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID in its environment.
+gone and whose `.rc` is missing is a lost one. A launched process runs in the work's environment (`kernel.work`, ADR 0073: no context of the
+instance, its launcher first on the PATH), with DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID.
 The stream is read by `stream.parse_stream` (the same parse the fake's runs go through), again only when it has changed (its size or its time), so a run that ended is parsed once, and Claude Code's
 transcript is looked for only once the run has ended, and not again once the ledger keeps it (`Ref.transcript`).
 """
@@ -29,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from debussy.kernel.work import Work
 from debussy.session.stream import Step, Summary, parse_stream
 from debussy.session.trace import RunTrace
 
@@ -87,10 +89,20 @@ class AgentRunner(Protocol):
 
 class ClaudeLocal:
     """`claude -p` runs on this machine. `logs`: where the run's files go; `claude`: the executable; `claude_dir`: Claude Code's own
-    folder, the instance's (its login, its transcripts): the runs get it as CLAUDE_CONFIG_DIR, made if missing."""
+    folder, the instance's (its login, its transcripts): the runs get it as CLAUDE_CONFIG_DIR, made if missing; `work`: the environment
+    a run gets, its launcher among it."""
 
-    def __init__(self, logs: Path | str, *, claude: str = "claude", claude_dir: Path | str, permission_mode: str = "bypassPermissions"):
+    def __init__(
+        self,
+        logs: Path | str,
+        *,
+        work: Work,
+        claude: str = "claude",
+        claude_dir: Path | str,
+        permission_mode: str = "bypassPermissions",
+    ):
         self._logs = Path(logs)
+        self._work = work
         self._claude = claude
         self._claude_dir = Path(claude_dir)
         self._permission_mode = permission_mode
@@ -150,8 +162,13 @@ class ClaudeLocal:
             "args": args,
         }
         self._claude_dir.mkdir(parents=True, exist_ok=True)
-        env = {**os.environ, "CLAUDE_CONFIG_DIR": str(self._claude_dir), "DEBUSSY_SESSION_ID": launch.session, "DEBUSSY_RUN_ID": launch.run}
         try:
+            env = {
+                **self._work.env(os.environ),  # its launcher written, or nothing starts
+                "CLAUDE_CONFIG_DIR": str(self._claude_dir),
+                "DEBUSSY_SESSION_ID": launch.session,
+                "DEBUSSY_RUN_ID": launch.run,
+            }
             proc = subprocess.Popen(
                 [sys.executable, str(SUPERVISOR), json.dumps(cfg)],
                 stdin=subprocess.DEVNULL,

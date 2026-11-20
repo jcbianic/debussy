@@ -145,6 +145,7 @@ class Command:
     url: str = ""
     marker: tuple[Path, str] | None = None
     origin: Origin | None = None  # for a service: where its port was set, said when something else already answers there
+    inherit: bool = True  # False: `env` is the whole environment of the command, not added to this process's (a test step, ADR 0073)
 
 
 def stage_console(s: Site, shipped: Path | None = None, version: str | None = None, keep: tuple[str, ...] = ()) -> bool:
@@ -315,7 +316,7 @@ class Stack:
                 rc = self._run(
                     list(st.argv),
                     cwd=st.cwd,
-                    env={**os.environ, **st.env},
+                    env={**(os.environ if st.inherit else {}), **st.env},
                     stdout=out,
                     stderr=subprocess.STDOUT if logged else None,
                     stdin=subprocess.DEVNULL,

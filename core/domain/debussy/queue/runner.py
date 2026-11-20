@@ -7,7 +7,8 @@ its process group, and every process it has seen (a pid and its start time) even
 past the job's `mem_mib` it SIGKILLs the whole tree (a failed read kills nothing) and writes 137. A process that was never seen and left the
 group escapes it: this is a line, not a sandbox; one that left it is stopped with the job once the supervisor has seen it. `stop` sends SIGTERM to
 the group; the supervisor, told by it, stops the tree it knows (SIGTERM, `grace` seconds, SIGKILL), and `stop` waits up to `grace` + 2 seconds for the group
-to be gone (a zombie of ours is reaped first). Only if it is not (a supervisor dead or stuck) does `stop` SIGKILL the group itself. The job runs in the environment it was asked in (its caller's), else the sweeping process's, plus DEBUSSY_JOB_ID."""
+to be gone (a zombie of ours is reaped first). Only if it is not (a supervisor dead or stuck) does `stop` SIGKILL the group itself. The job runs in the environment it was asked in (its caller's), else the sweeping process's, as the work's
+(`kernel.work`, ADR 0073: no context of the instance, its launcher first on the PATH), plus DEBUSSY_JOB_ID."""
 
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from debussy.kernel.work import Work
 from debussy.queue.model import JOB_ENV
 
 SUPERVISOR = Path(__file__).with_name("_supervise.py")
@@ -59,8 +61,9 @@ class Executor(Protocol):
 
 
 class Local:
-    def __init__(self, jobs: Path | str, *, grace: float = 5.0, every: float = 1.0):
+    def __init__(self, jobs: Path | str, *, work: Work, grace: float = 5.0, every: float = 1.0):
         self._jobs = Path(jobs)
+        self._work = work
         self._grace = grace
         self._every = every
         self._procs: dict[int, subprocess.Popen[bytes]] = {}
@@ -85,7 +88,7 @@ class Local:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            env={**(env if env is not None else os.environ), JOB_ENV: str(job)},
+            env={**self._work.env(env if env is not None else os.environ), JOB_ENV: str(job)},
             start_new_session=True,
             close_fds=True,
         )

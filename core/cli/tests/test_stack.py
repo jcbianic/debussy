@@ -262,7 +262,7 @@ class Fakes:
             kill=lambda pid, sig: self.killed.append((pid, sig)),
             say=lambda m: self.said.append(m),
         )
-        self.said, self.ran, self.rc = [], [], 0
+        self.said, self.ran, self.envs, self.rc = [], [], [], 0
 
     def popen(self, argv, **kw):
         p = Proc(100 + len(self.procs))
@@ -272,6 +272,7 @@ class Fakes:
 
     def run(self, argv, **kw):
         self.ran.append((argv, kw["cwd"], kw["stdout"]))
+        self.envs.append(kw["env"])
         return subprocess.CompletedProcess(argv, self.rc)
 
     def probe(self, url):
@@ -410,6 +411,14 @@ def test_steps_not_logged_write_to_the_terminal_and_fail_without_a_tail(tmp_path
     f.rc = 2
     with pytest.raises(StartError, match=r"^ruff failed \(exit 2\)$"):
         f.stack.run([Command("ruff", ("uv", "run", "ruff"), tmp_path)], logged=False)
+
+
+def test_a_step_that_does_not_inherit_runs_in_its_own_environment_alone(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEBUSSY_RUNTIME", "/the/instance")
+    f = Fakes(tmp_path)
+    f.stack.run([Command("ruff", ("ruff",), tmp_path, {"A": "1"}, inherit=False), Command("fmt", ("fmt",), tmp_path, {"A": "1"})])
+    assert f.envs[0] == {"A": "1"}  # a test step: its environment, whole (ADR 0073)
+    assert f.envs[1]["A"] == "1" and f.envs[1]["DEBUSSY_RUNTIME"] == "/the/instance"  # anything else: added to this process's
 
 
 # ---- the pid file: `debussy stop` finds the `debussy start` that is up

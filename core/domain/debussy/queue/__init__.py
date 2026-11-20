@@ -36,6 +36,7 @@ from collections.abc import Callable
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.work import Work
 from debussy.queue.fake import FakeExecutor
 from debussy.queue.model import Pressure, Terms, duration, inside_a_job, size
 from debussy.queue.runner import Local
@@ -54,7 +55,14 @@ def wire(
     """The brick on the ledger and on this machine; its variables are read from `settings.env` (refused outside their bounds). `pressure`: how
     loaded the machine is and `terms_for` what an owner's group asks, which the composition root reads for it (the queue names no brick):
     unloaded and no group when none is given."""
-    return Queue(ledger, Local(settings.runtime / "jobs"), env=settings.env, paused=settings.paused, pressure=pressure, terms_for=terms_for)
+    return Queue(
+        ledger,
+        Local(settings.runtime / "jobs", work=Work.of(settings)),
+        env=settings.env,
+        paused=settings.paused,
+        pressure=pressure,
+        terms_for=terms_for,
+    )
 
 
 __all__ = [
