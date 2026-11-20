@@ -85,6 +85,9 @@ before(async () => {
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
+  // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error("no browser full screen in the e2e")); });
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
@@ -2218,45 +2221,47 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
   writeFileSync(manifest, MANIFEST);
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f])).status, 0);
   const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, name) }); };   // for a demo, not a check
-  await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
-  const captures = page.locator("[data-test=card-captures]");
-  await captures.waitFor();
-  await hydrated();
-  await page.click("button:has-text('Balayage')");
-  const frame = page.locator("[data-test=card-sweep-frame]");
-  await frame.waitFor();
-  await page.keyboard.press("f");   // the command of the page, in the palette as « Plein écran »
-  await page.waitForSelector("[data-test=card-captures][data-full]");
-  assert.deepEqual(await captures.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), [1200, 800]);
-  assert.ok(await page.evaluate(() => document.activeElement?.matches("[data-test=card-captures]")), "the frame has the focus: the arrows reach it");
-  assert.match(await page.locator("[data-test=card-feedback-send]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // the queue stays in sight
-  const box = await frame.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + 40);
-  assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "50%");
-  await shot("captures-full-sweep.png");
-  const shots = page.locator("[data-test=card-shots]");
-  for (const zoom of [1, 2, 3, 4, 5, 6]) {
-    if (zoom > 1) await page.click("[data-test=viewer-zoom-in]");
-    await shots.evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
-    const grip = await page.locator("[data-test=card-sweep-grip]").boundingBox();
-    const stage = await shots.boundingBox();
-    assert.ok(grip.y >= stage.y - 1 && grip.y + grip.height <= stage.y + stage.height + 1, `the grip is in sight at ${await page.locator("[data-test=viewer-zoom-level]").innerText()}: ${JSON.stringify({ grip, stage })}`);
+  try {
+    await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
+    const captures = page.locator("[data-test=card-captures]");
+    await captures.waitFor();
+    await hydrated();
+    await page.click("button:has-text('Balayage')");
+    const frame = page.locator("[data-test=card-sweep-frame]");
+    await frame.waitFor();
+    await page.keyboard.press("f");   // the command of the page, in the palette as « Plein écran »
+    await page.waitForSelector("[data-test=card-captures][data-full]");
+    assert.deepEqual(await captures.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
+    assert.ok(await page.evaluate(() => document.activeElement?.matches("[data-test=card-captures]")), "the frame has the focus: the arrows reach it");
+    assert.match(await page.locator("[data-test=card-feedback-send]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // the queue stays in sight
+    const box = await frame.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + 40);
+    assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "50%");
+    await shot("captures-full-sweep.png");
+    const shots = page.locator("[data-test=card-shots]");
+    for (const zoom of [1, 2, 3, 4, 5]) {   // 100, 150, 200, 300, 400 %
+      if (zoom > 1) await page.click("[data-test=viewer-zoom-in]");
+      await shots.evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+      const grip = await page.locator("[data-test=card-sweep-grip]").boundingBox();
+      const stage = await shots.boundingBox();
+      assert.ok(grip.y >= stage.y - 1 && grip.y + grip.height <= stage.y + stage.height + 1, `the grip is in sight at ${await page.locator("[data-test=viewer-zoom-level]").innerText()}: ${JSON.stringify({ grip, stage })}`);
+    }
+    await page.keyboard.press("ArrowRight");   // still full: the key changes
+    assert.ok(await captures.getAttribute("data-full") !== null);
+    await page.keyboard.press("Escape");   // no browser full screen here: the frame's own Escape
+    await page.waitForSelector("[data-test=card-captures]:not([data-full])");
+    await page.keyboard.press("f");
+    await page.waitForSelector("[data-test=card-captures][data-full]");
+    await page.click("[data-test=viewer-full]");
+    await page.waitForSelector("[data-test=card-captures]:not([data-full])");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click("[data-test=viewer-full]");
+    await page.waitForSelector("[data-test=card-captures][data-full]");
+    await shot("captures-full-390.png");
+    await page.click("[data-test=viewer-full]");
+  } finally {   // a window left narrow would fail the next tests
+    await page.setViewportSize({ width: 1200, height: 800 });
   }
-  await page.keyboard.press("ArrowRight");   // still full: the key changes
-  assert.ok(await captures.getAttribute("data-full") !== null);
-  await page.keyboard.press("Escape");   // the browser's, or the frame's
-  await page.waitForSelector("[data-test=card-captures]:not([data-full])");
-  await page.keyboard.press("f");
-  await page.waitForSelector("[data-test=card-captures][data-full]");
-  await page.click("[data-test=viewer-full]");
-  await page.waitForSelector("[data-test=card-captures]:not([data-full])");
-  assert.equal(await page.evaluate(() => document.fullscreenElement === null), true);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.click("[data-test=viewer-full]");
-  await page.waitForSelector("[data-test=card-captures][data-full]");
-  await shot("captures-full-390.png");
-  await page.click("[data-test=viewer-full]");
-  await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
@@ -2908,8 +2913,8 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, closed 
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-3-next-zoomed.png") });
   const viewer = page.locator("[data-test=card-viewer]");
   await page.click("[data-test=viewer-full]");   // the whole frame covers the window, its bar kept
-  assert.equal(await viewer.getAttribute("data-full"), "");
-  assert.deepEqual(await viewer.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), [1200, 800]);
+  assert.equal(await viewer.getAttribute("data-full"), "true");
+  assert.deepEqual(await viewer.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
   assert.equal(await page.locator("[data-test=viewer-full]").getAttribute("aria-label"), "Quitter le plein écran (Échap)");
   await page.click("[data-test=viewer-full]");
   assert.equal(await viewer.getAttribute("data-full"), null);
