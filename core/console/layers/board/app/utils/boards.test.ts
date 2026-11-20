@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", decided_by: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", agent_name: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", decided_by: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
@@ -317,7 +317,7 @@ test("the rail lists a board's three most recent conversations that are not arch
 });
 
 test("a board's agents are those who hold one of its posts, once each, with the posts they hold", () => {
-  const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
+  const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
   const board: BoardView = {
     ...BOARD,
     master: post("board-master", "lead"),
@@ -398,7 +398,7 @@ test("the header draws the master and two other recruits, then folds the rest in
 });
 
 test("the head of a board is the first holder of its master's post, none without one; a recruit says where its button leads", () => {
-  const held = (...agents: string[]) => ({ function: "board-master", agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
+  const held = (...agents: string[]) => ({ function: "board-master", agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
   assert.equal(boardHeadOf({ ...BOARD, master: held("ravel", "satie") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, master: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel")), "Voir RAVEL : sa page");

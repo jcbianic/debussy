@@ -8,7 +8,7 @@ import Repository from "./Repository.vue";
 const board = (repositories: BoardView["repositories"], migration = ""): BoardView => ({
   id: "b", name: "B", description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [{ id: "todo", label: "todo", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }], columns: [], types: [], issues: [],
-  master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 },
+  master: { function: "board-master", agents: [{ agent: "board-master", agent_name: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 },
   repositories, migration, decided_by: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 });
 const repo = (id: string, repository: string, isDefault = false, role = "", product = false) => ({ id, repository, role, default: isDefault, product });

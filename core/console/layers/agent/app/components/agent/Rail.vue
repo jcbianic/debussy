@@ -5,6 +5,7 @@
 import type { AgentPost, AgentView } from "../../utils/assignments";
 
 const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[] }>();
+defineEmits<{ copy: [id: string] }>();
 const broken = ref(false);
 const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
 const facts = computed(() => [
@@ -26,6 +27,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: `${p
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
       <BaseEmpty v-else>Aucun persona : l'agent ne se présente pas.</BaseEmpty>
+      <p data-test="agent-id">Identifiant · <BaseCopyId :id="agent.id" @copy="(id) => $emit('copy', id)" /></p>
       <p v-if="agent.department" data-test="agent-department">Département · <NuxtLink to="/organisation?view=departments" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>
