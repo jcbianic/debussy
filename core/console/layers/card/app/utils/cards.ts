@@ -252,6 +252,7 @@ export const cardOutcomeText = (o: string): string => (o === "success" ? "finie,
 export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label" | "label">>): string {
   if (l.kind === "created") return `a créé la carte « ${l.text} »`;
   if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
+  if (l.kind === "split") return `a découpé la carte en sous-cartes : ${l.text.split(" : ").pop()}`;
   if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
   if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
@@ -270,7 +271,7 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
 const LINE_ICONS: Record<CardLine["kind"], string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors",
+  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split",
 };
 /** A line's icon, by its kind. */
 export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";
@@ -327,18 +328,35 @@ export function cardRowSpot(r: CardDiffRow): { line: number; side: "new" | "old"
   return r.old != null ? { line: r.old, side: "old" } : null;
 }
 
+/**
+ * The range from `a` to `b` on one side, the two ends put in order: `null` when they are not on the same side or a number is missing between
+ * them in the diff (a hole, or a line that is not on that side). The brick's rule (`locate`), which stays the judge: it serves the shift-click,
+ * the drag and the check that a range queued is still whole in the diff read again. One line is a range of one.
+ */
+export function cardSpotRange(rows: readonly CardDiffRow[], a: { line: number; side: string }, b: { line: number; side: string }): { line: number; end_line: number; side: "new" | "old" } | null {
+  if (a.side !== b.side || (a.side !== "new" && a.side !== "old")) return null;
+  const side = a.side;
+  const [line, end_line] = a.line <= b.line ? [a.line, b.line] : [b.line, a.line];
+  const have = new Set(rows.flatMap((r) => (r[side] == null ? [] : [r[side]!])));
+  for (let n = line; n <= end_line; n++) if (!have.has(n)) return null;
+  return { line, end_line, side };
+}
+
+/** The lines a comment covers, as a person reads them: `10`, or `10–14` (`sep` changes the dash). */
+export const cardSpanText = (c: { line: number; end_line?: number | null }, sep = "–") => (c.end_line && c.end_line > c.line ? `${c.line}${sep}${c.end_line}` : `${c.line}`);
+
 /** What tells a line of a file from another: `new:5`, `old:5`. */
 export const cardSpotKey = (c: { line: number; side: string }) => `${c.side}:${c.line}`;
 
 /** Where a card's queue of comments is kept in the browser (`sessionStorage`), one per card. */
 export const cardReviewStore = (card: string) => `debussy:card:${card}:review`;
 
-/** The queue read back from what was kept: the comments that are whole, none if it is not a list. */
+/** The queue read back from what was kept: the comments that are whole (a queue from before ranges has no `end_line`; one that is not a whole number from `line` up is left out), none if it is not a list. */
 export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old"));
+    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old") && (c.end_line == null || (Number.isInteger(c.end_line) && c.end_line >= c.line)));
   } catch {
     return [];
   }

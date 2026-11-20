@@ -1,12 +1,16 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
-        a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
+    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
+        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
+    debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
+        the card cut into 2 to 5 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
+        (none, or one per title; one --type is for all). Once, while the card is at its birth state; the Director's and its orchestrator's
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
     debussy card waiting --board B [--json]
-        what waits on a board, each card with its reason, its rank and since when
+        what waits on a board, what waits for the Director first (asks, awaits, late or not), then what the machine holds, each card with
+        its reason, its rank and since when
     debussy card issues --board B [--group G] [--json]
         the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
     debussy card arm --board B --issue N [--group G] [--type T] [--json]
@@ -61,10 +65,11 @@
         a line of a kind its type declares written to its journal; told to its orchestrator. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--closing TEXT] [--json]
-    debussy card review --id N --path P --line L [--side new|old] TEXT... [--json]
+    debussy card review --id N --path P --line L [--end-line E] [--side new|old] TEXT... [--json]
     debussy card review --id N --batch FILE [--json]
-        a comment on a line of the diff of the card's branch (--side old: a removed line), or several in one go (--batch: a JSON file, a
-        list of {path, line, side, text}), all or none, as the diff shows them now; the orchestrator is told once, in one message, and
+        a comment on a line of the diff of the card's branch (--side old: a removed line), or on a range of consecutive lines of one side
+        (--end-line: the last), or several in one go (--batch: a JSON file, a list of {path, line, end_line, side, text}; not with
+        --end-line), all or none, as the diff shows them now; the orchestrator is told once, in one message, and
         nothing moves
     debussy card answer --id N --batch FILE [--closing TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal (an option, a note, or both: a note alone is a
@@ -85,6 +90,7 @@ A card is its number (`--id 12`); its orchestrator is an assignment it owns (`de
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -105,6 +111,7 @@ from debussy.card import (
     CardCost,
     CardDetail,
     CardListing,
+    CardSplit,
     CardView,
     Comment,
     Commented,
@@ -114,6 +121,8 @@ from debussy.card import (
     NewCard,
     ReviewComment,
     Reviewed,
+    Split,
+    SubCard,
     Timeline,
     TimelineRow,
     TimeSplit,
@@ -121,6 +130,7 @@ from debussy.card import (
     Write,
     Written,
 )
+from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
@@ -161,6 +171,18 @@ def line(c: CardView) -> str:
     return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}" + ("  archived" if c.archived_at else "")
 
 
+def split_lines(s: CardSplit, card: int) -> list[str]:
+    """A card's split as `card show` tells it (ADR 0069): the parent card says how many sub-cards ended and how many await the Director,
+    then a line per sub-card; a sub-card says its parent card."""
+    if card != s.parent:
+        return [f"Parent: {s.parent} « {s.title} »"]
+    waiting = f", {s.waiting} {'awaits' if s.waiting == 1 else 'await'} the Director" if s.waiting else ""
+    return [
+        f"Sub-cards: {s.done} of {s.total} ended{waiting}",
+        *(f"  {x.id}  « {x.title} »  {x.state or '-'}  {x.word}" + (f"  finished: {x.outcome}" if x.outcome else "") for x in s.cards),
+    ]
+
+
 def activity_lines(a: CardActivity) -> list[str]:
     """What the card is doing now: its activity since when, late or stalled or not, its sessions at work and what they cost; its last progress."""
     working = f"  {a.active} session(s) at work" if a.active else ""
@@ -181,7 +203,9 @@ def activity_lines(a: CardActivity) -> list[str]:
 @app.command()
 @guarded
 def create(
-    title: Annotated[str, typer.Option(help="What is to be done, in a few words on one line.")] = "",
+    title: Annotated[
+        str, typer.Option(help="What is to be done, in a few words on one line (default: the first line of the brief, provisional).")
+    ] = "",
     brief: Annotated[str, typer.Option(help="What is asked, in free text.")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
@@ -254,6 +278,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.split:
+            lines += split_lines(d.split, c.id)
         if d.outcome:
             lines.append(f"finished: {d.outcome}")
         if d.stray:
@@ -433,13 +459,23 @@ def stats(board: Board = "", as_json: Json = False) -> None:
 @app.command()
 @guarded
 def waiting(board: Board = "", as_json: Json = False) -> None:
-    """The cards of a board that wait, whatever the reason (`capacity`, `start`, `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
+    """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first,
+    `late` when it has waited as long as the board's threshold; none on a paused board), then what the machine holds (`capacity`, `start`,
+    `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
     if not board:
         raise invalid("BOARD", "give --board")
 
     def text(waits: WaitingCards) -> str:
-        rows = [f"{w.card:>4}  {w.reason:<9} {'n° ' + str(w.rank) if w.rank else '-':<5} since {w.since}  {w.title}" for w in waits.cards]
-        return "\n".join([*rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}"])
+        rows = [
+            f"{w.card:>4}  {w.reason:<9} {'n° ' + str(w.rank) if w.rank else '-':<5} since {w.since}  {w.title}"
+            + ("  late" if w.late else "")
+            for w in waits.cards
+        ]
+        yours = sum(w.reason in DIRECTOR_WORDS for w in waits.cards)
+        note = ["board paused: what waits for the Director is not listed"] if waits.paused else []
+        return "\n".join(
+            [*note, *rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}" + (f", {yours} for the Director" if yours else "")]
+        )
 
     output(wiring.debussy().cards.waiting(board), as_json, text)
 
@@ -472,6 +508,33 @@ def rename(
     """Change a card's title; the journal keeps the old one and says who renamed it. Its number, branch and orchestrator stay."""
     debussy = wiring.debussy()
     output(debussy.cards.rename(_needed(id), title, caller_of(debussy)), as_json, lambda c: f"renamed {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def split(
+    id: Id = "",
+    title: Annotated[list[str] | None, typer.Option("--title", help="A sub-card's title; repeat it, 2 to 5 times.")] = None,
+    brief: Annotated[
+        list[str] | None, typer.Option("--brief", help="The brief of the sub-card whose --title is at the same place.")
+    ] = None,
+    type: Annotated[list[str] | None, typer.Option("--type", help="Its card type: one for all, or one per --title.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Cut a card into 2 to 5 sub-cards, in one transaction: each has the card as its parent for good. Once, at its birth state."""
+    titles, briefs, types = title or [], brief or [], type or []
+    if briefs and len(briefs) != len(titles):
+        raise invalid("SPLIT_PAIRS", f"{len(briefs)} --brief pour {len(titles)} --title : un par sous-carte, ou aucun")
+    if len(types) > 1 and len(types) != len(titles):
+        raise invalid("SPLIT_PAIRS", f"{len(types)} --type pour {len(titles)} --title : un pour toutes, un par sous-carte, ou aucun")
+    types = types * len(titles) if len(types) == 1 else types
+    req = Split(cards=[SubCard(title=t, brief=briefs[i] if briefs else "", type=types[i] if types else "") for i, t in enumerate(titles)])
+    debussy = wiring.debussy()
+    made = debussy.cards.split(_needed(id), req, caller_of(debussy))
+    if as_json:
+        typer.echo(json.dumps([c.model_dump() for c in made], indent=2))
+    else:
+        typer.echo("\n".join([f"split {_needed(id)} into {len(made)} sub-cards", *(f"{c.id:>4}  {c.title}" for c in made)]))
 
 
 @app.command()
@@ -705,23 +768,32 @@ def review(
         ),
     ] = "",
     line: Annotated[int, typer.Option("--line", min=0, help="The line's number on its side (card diff shows the rows).")] = 0,
+    end_line: Annotated[
+        int,
+        typer.Option(
+            "--end-line", min=0, help="The last line of a range of consecutive lines on the same side, from --line (default: --line alone)."
+        ),
+    ] = 0,
     side: Annotated[str, typer.Option("--side", help="new: a line added or kept (default); old: a line removed.")] = "new",
     batch: Annotated[
-        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {path, line, side, text}.")
+        Path | None,
+        typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {path, line, end_line?, side, text}."),
     ] = None,
     as_json: Json = False,
 ) -> None:
     """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the orchestrator is told once, and nothing moves."""
     req: ReviewComment | list[ReviewComment]
     if batch is not None:
-        if text or path or line:
+        if text or path or line or end_line:
             raise invalid("BATCH", "--batch : seul, les commentaires sont dans le fichier")
         try:
             req = TypeAdapter(list[ReviewComment]).validate_json(read_text(batch))
         except ValidationError as e:
-            raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, side, text}} : {e.errors()[0]['msg']}") from None
+            raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, end_line, side, text}} : {e.errors()[0]['msg']}") from None
     else:
-        req = ReviewComment.model_validate({"path": path, "line": line, "side": side, "text": " ".join(text or [])})
+        req = ReviewComment.model_validate(
+            {"path": path, "line": line, "end_line": end_line or None, "side": side, "text": " ".join(text or [])}
+        )
     debussy = wiring.debussy()
 
     def lines(x: Reviewed) -> str:
