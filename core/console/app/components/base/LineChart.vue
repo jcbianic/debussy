@@ -10,6 +10,7 @@ const props = defineProps<{
   label: string;
 }>();
 
+const { dayTime } = useFormat();
 const W = 600, H = 160, PAD = 6;
 const from = computed(() => Date.parse(props.start));
 const span = computed(() => Math.max(1, Date.parse(props.end) - from.value));

@@ -15,8 +15,9 @@ function generated(file) {
   catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
 }
 
-/** The shell's composables with no effect (they only read the locale): a presenter may use them, and a test loads them with it. */
-const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat"]);
+/** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language). A presenter's test
+ * gets them as Nuxt would auto-import them, from the composables' maps. */
+export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat"]);
 
 let maps;
 /** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's
@@ -50,7 +51,7 @@ async function autoImports() {
 }
 
 /** The imports Nuxt would add to this component: each name it uses and does not declare. */
-function imports(source, filename, { values, components, stubs, nuxt, compileScript, parse }) {
+function imports(source, filename, { values, composables, components, stubs, nuxt, compileScript, parse }) {
   const { descriptor } = parse(source, { filename });
   const declared = compileScript(descriptor, { id: filename }).bindings ?? {};
   const template = descriptor.template?.content ?? "";
@@ -59,6 +60,7 @@ function imports(source, filename, { values, components, stubs, nuxt, compileScr
   for (const word of new Set(source.match(/[A-Za-z_$][\w$]*/g))) {
     if (word in declared) continue;
     if (nuxt.has(word)) named.set(url("test/nuxt.ts"), [...(named.get(url("test/nuxt.ts")) ?? []), word]);   // `useRoute`, as a presenter may read the address
+    else if (PURE_COMPOSABLES.has(word) && composables.has(word)) lines.push(`import { ${word} } from "${composables.get(word)}";`);
     else if (values.has(word)) named.set(values.get(word), [...(named.get(values.get(word)) ?? []), word]);
     else if (/^[A-Z]/.test(word) && new RegExp(`<${word}[\\s/>]`).test(template)) {
       if (components.has(word)) lines.push(`import ${word} from "${components.get(word)}";`);

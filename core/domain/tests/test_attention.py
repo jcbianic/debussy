@@ -130,6 +130,11 @@ def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo,
     assert by["changed"].detail == "name : Démo → Démo II"
     (demo / FILE).write_text("[instance]\n")  # the file does not read: the session can fix it
     k.start("")
+    with world.ledger.lock:
+        world.ledger.db.execute("PRAGMA user_version=1000")  # a ledger the code reads wrongly comes before all
+    assert [a.kind for a in k.state().attention][:2] == ["ledger_mismatch", "unreadable"]
+    with world.ledger.lock:
+        world.ledger.db.execute(f"PRAGMA user_version={len(__import__('debussy.schema').schema.MIGRATIONS)}")
     first = k.state().attention[0]
     assert (first.kind, first.tone, first.act, first.text) == ("unreadable", "bad", "start", "debussy.toml ne se lit pas")
 
@@ -304,3 +309,50 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
     )[-1:]
     assert (a.kind, a.tone, a.text) == ("unfilled", "info", "1 agent sans fichier tenant un poste : générique")
     assert a.detail == "hr (Poste (B)) : debussy instance agents pull --id hr"
+
+
+def ledger_alert(ledger, reads):
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    return attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=True,
+        budget_held=False,
+        budget_recomputed=False,
+        queue_held="",
+        update=None,
+        ledger=ledger,
+        reads=reads,
+    )
+
+
+def test_a_ledger_ahead_of_the_code_or_behind_it_is_said_first_with_both_versions_and_nothing_to_press():
+    [ahead, *others] = ledger_alert(89, 88)
+    assert (ahead.kind, ahead.tone, ahead.act) == ("ledger_mismatch", "bad", "")
+    assert ahead.text == "Le ledger est en v89, ce Debussy lit jusqu'à v88 : un Debussy plus récent l'a migré"
+    assert ahead.detail == "redémarrer sur ce Debussy-là avant de laisser travailler l'instance"
+    assert [a.kind for a in others][:1] == ["paused"]  # it comes before what else waits
+    [behind, *_] = ledger_alert(87, 88)
+    assert behind.text == "Le ledger est en v87, ce Debussy lit jusqu'à v88 : il a été remplacé par une copie plus ancienne"
+
+
+def test_a_ledger_the_code_reads_says_nothing():
+    assert "ledger_mismatch" not in [a.kind for a in ledger_alert(88, 88)]
+
+
+def test_the_keeper_gives_the_ledger_and_the_version_its_code_reads_and_waits_when_they_differ(world, demo, tmp_path):
+    from debussy import schema
+
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    n = len(schema.MIGRATIONS)
+    st = k.state()
+    assert (st.ledger, st.reads) == (n, n) and "ledger_mismatch" not in kinds(k)
+    with world.ledger.lock:
+        world.ledger.db.execute(f"PRAGMA user_version={n + 1}")  # a newer Debussy migrated the file
+    st = k.state()
+    assert (st.ledger, st.reads, st.attention[0].kind) == (n + 1, n, "ledger_mismatch")

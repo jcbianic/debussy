@@ -3,6 +3,7 @@
 // page has read it (open, merged, closed; nothing for a link it cannot say anything of), and a way to open it in another tab. It draws;
 // the page reads.
 import type { CardArtifact, CardLinkState } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ link: CardArtifact; read?: CardLinkState }>();
 // A link deposited with no title is named by its address: GitHub's title, when it gave one, says more.

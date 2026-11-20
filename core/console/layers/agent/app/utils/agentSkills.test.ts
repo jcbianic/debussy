@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { installable, skillProblem, skillUse, sourceLine, toSourceRequest, type LibrarySkill } from "./agentSkills.ts";
 
 test("a skill's use says never used, or its calls and the day of the last one", () => {
-  assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }), "jamais utilisé");
-  assert.equal(skillUse({ calls: 1, never_used: false, last_used: "2026-11-16T21:00:00Z" }), "1 appel · dernier 2026-11-16");
-  assert.equal(skillUse({ calls: 3, never_used: false, last_used: "" }), "3 appels · dernier —");
+  assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC"), "jamais utilisé");
+  assert.equal(skillUse({ calls: 1, never_used: false, last_used: "2026-11-16T21:00:00Z" }, "UTC"), "1 appel · dernier 2026-11-16");
+  assert.equal(skillUse({ calls: 1, never_used: false, last_used: "2026-11-16T23:30:00Z" }, "Europe/Paris"), "1 appel · dernier 2026-11-17");
+  assert.equal(skillUse({ calls: 3, never_used: false, last_used: "" }, "UTC"), "3 appels · dernier —");
 });
 
 test("an installed skill no library holds is a problem; the others are not", () => {

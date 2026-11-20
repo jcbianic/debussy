@@ -12,7 +12,7 @@ const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/person
 
 const session = (status: string) => ({ session: { id: "s1", name: "card-42", status }, runs: [], messages: [], steps: [] });
 
-test("the orchestrator's conversation is read only while the talk tab is open, and once the card has one", async () => {
+test("the handler's conversation is read only while the talk tab is open, and once the card has one", async () => {
   gateway.on("GET /api/sessions/s1", session("done"));
   const id = ref("");
   const open = ref(false);
@@ -28,7 +28,7 @@ test("the orchestrator's conversation is read only while the talk tab is open, a
   await unmount();
 });
 
-test("a card with no orchestrator reads nothing; its trace is read while a run goes, and the conversation again on demand", async () => {
+test("a card with no handler reads nothing; its trace is read while a run goes, and the conversation again on demand", async () => {
   gateway.on("GET /api/sessions/s1", session("running"));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const id = ref("");
@@ -46,21 +46,32 @@ test("a card with no orchestrator reads nothing; its trace is read while a run g
 test("the family's tree is read with the conversation, and again when a run starts or ends", async () => {
   gateway.on("GET /api/sessions/s1", session("running"));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  gateway.on("GET /api/sessions/s1/tree", { sessions: [{ id: "s1", status: "running" }], messages: [], links: [] });
+  gateway.on("GET /api/cards/1/tree", { sessions: [{ id: "s1", status: "running" }], messages: [], links: [] });
   const open = ref(false);
-  const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => open.value));
+  const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => open.value, () => "1"));
   await tick(0);
   assert.equal(result.tree.value, null);
-  assert.equal(gateway.to("GET /api/sessions/s1/tree").length, 0, "another tab is open");
+  assert.equal(gateway.to("GET /api/cards/1/tree").length, 0, "another tab is open");
   open.value = true;
   await tick(0);
-  assert.equal(gateway.to("GET /api/sessions/s1/tree").length, 1);
+  assert.equal(gateway.to("GET /api/cards/1/tree").length, 1, "the card's tree, its delegations drawn in it");
+  assert.equal(gateway.to("GET /api/sessions/s1/tree").length, 0);
   assert.notEqual(result.tree.value, null);
   await unmount();
 });
 
-test("its conversation carries the persona of the orchestrator's agent", async () => {
-  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
+test("without a card, no tree is read: a session that is not a handler has none to draw", async () => {
+  gateway.on("GET /api/sessions/s1", session("running"));
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => true));
+  await tick(0);
+  assert.equal(result.tree.value, null);
+  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/tree")).length, 0);
+  await unmount();
+});
+
+test("its conversation carries the persona of the handler's agent", async () => {
+  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "handler" };
   gateway.on("GET /api/sessions/s1", { ...session("done"), session: { id: "s1", name: "card-42", status: "done", owner: "assignment:4" } });
   gateway.on("GET /api/assignments/assignment%3A4/persona", ravel);
   const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => true));
@@ -72,7 +83,7 @@ test("its conversation carries the persona of the orchestrator's agent", async (
 const director = { name: "jc", has_avatar: true };
 const detail = { session: { id: "s1", owner: "assignment:1", status: "done" }, runs: [], messages: [{ id: null, at: "2026-11-08T01:00:00Z", sender: "director", sender_name: "director", body: "salut", state: "delivered", run: "", files: [] }], steps: [] };
 
-test("the Director is drawn with their name and image in the orchestrator's conversation", async () => {
+test("the Director is drawn with their name and image in the handler's conversation", async () => {
   gateway.on("GET /api/director/persona", director);
   gateway.on("GET /api/sessions/s1", detail);
   const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => true));

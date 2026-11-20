@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The board in columns, as the brick gives them, for every page that draws a board's cards: each column carries its states, each state
-// its cards, each card what it is doing (its activity, ADR 0023), drawn by BaseCardTile. The Director moves no card: its orchestrator
+// its cards, each card what it is doing (its activity, ADR 0023), drawn by BaseCardTile. The Director moves no card: its handler
 // does (ADR 0065). The state a card is born in
 // offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. A card is
 // folded to a line when the page says so (`dense`, or one by one), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
@@ -8,13 +8,13 @@
 // to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`. In a column,
 // the sub-cards of a split stand together in a halo above the column's own cards (`CardColumn.groups`, BaseSplitGroup), the parent card
 // first in a meta tile when she is there, else her ghost; a state whose sub-cards are in a halo (`grouped`) points up to it. Nothing folds.
-import type { CardColumn, PlacedCard } from "../../utils/tile";
+import type { CardColumn, PlacedCard, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 
 const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { board: string; id: number }) => string; sessionTo: (id: string) => string;
-  now?: number; dense?: boolean; folded?: Record<number, boolean>; splits?: CardSplit[]; board?: string;
-}>(), { now: 0, dense: false, folded: () => ({}), splits: () => [], board: "" });
+  now?: number; dense?: boolean; folded?: Record<number, boolean>; splits?: CardSplit[]; board?: string; watched?: Record<number, TileWatch>;
+}>(), { now: 0, dense: false, folded: () => ({}), splits: () => [], board: "", watched: () => ({}) });
 const { t } = useI18n();
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
@@ -28,7 +28,7 @@ const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: bo
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
 /** Whether the state of a halo's card is folded by its board by default, and the state's name when the column has several. */
 const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
-const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessionTo(p.activity.orchestrator) : "");
+const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p.activity.handler) : "");
 </script>
 
 <template>
@@ -43,7 +43,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
       <BaseSplitGroup v-for="g in groupsOf(col)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">
         <template #default="{ placed: p }">
           <BaseCardTile :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
-                        :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
+                        :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]"
                         @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))" />
         </template>
       </BaseSplitGroup>
@@ -54,7 +54,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
         </div>
         <slot v-if="s.start" name="start" />
         <BaseCardTile v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
-                      :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
+                      :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
         <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ t('shell.split.above', { n: s.grouped }) }}</p>
         <p v-else-if="!s.cards.length && !s.grouped" class="columns__state-empty">—</p>
@@ -65,7 +65,7 @@ const orchestratorTo = (p: PlacedCard) => (p.activity.orchestrator ? props.sessi
     <h2>{{ $t('shell.columns.strays') }}</h2>
     <p>{{ $t('shell.columns.straysText') }}</p>
     <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :now="now" :busy="busy" :folded="isFolded(p)"
-                  :to="cardTo(p.card)" :orchestrator-to="orchestratorTo(p)"
+                  :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]"
                   @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>
 </template>

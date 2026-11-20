@@ -9,6 +9,7 @@ const props = defineProps<{ digest: JournalDigest; day: string; now: number; own
 const { t } = useI18n();
 const tongue = useTongue();
 const today = computed(() => journalToday(props.digest, props.day));
+const { zone } = useFormat();
 /** What an owner is called in a chip: a card by its number, anything else by its name. */
 const chip = (o: JournalOwnerRef) => (o.owner.startsWith("card:") ? t("shell.journal.cardRef", { id: o.owner.slice(5) }) : o.name || o.owner.split(":").slice(1).join(":"));
 const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.parse(iso)) / 1000), tongue.value);
@@ -18,7 +19,7 @@ const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.par
   <section class="journal-today" :aria-label="t('shell.journal.today')" data-test="journal-today">
     <div class="journal-today__grid">
     <header>
-      <span class="journal-today__title">{{ journalDayLabel(day, now, tongue) }}</span>
+      <span class="journal-today__title">{{ dayLabel(day, now, zone, tongue) }}</span>
       <span>{{ t('shell.journal.glance.summary', { lines: t('shell.journal.glance.lines', { n: today.lines }), traces: t('shell.journal.glance.traces', { n: today.traces }) }) }}</span>
     </header>
     <div data-test="journal-today-moved">

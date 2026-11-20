@@ -43,6 +43,7 @@ from debussy import git
 from debussy.board import TestStepView
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, invalid
+from debussy.kernel.work import Work
 from debussy.queue import inside_a_job
 from debussy.runtime import UpdateCheck
 from debussy_cli import stack, wiring
@@ -238,7 +239,9 @@ def run_tests(
     if detach:
         if not queued:
             raise invalid("INLINE", "dans un job, une commande s'exécute en ligne : il n'y a rien à détacher, pas de --detach")
-        job = d.queue.submit(["debussy", "test", *(["--board", board] if board else [])], os.getcwd(), who, timeout, os.environ)
+        job = d.queue.submit(
+            ["debussy", "test", *(["--board", board] if board else [])], os.getcwd(), who, timeout, os.environ, detached=True
+        )
         typer.echo(job.id)
         return
     for x in steps:
@@ -246,8 +249,9 @@ def run_tests(
             x.report.unlink(missing_ok=True)  # what an earlier run left is no report of this one
     report: str | None = None
     timings: dict[str, float] = {}
+    work = Work.of(d.settings).env(os.environ)  # a step run here runs as the work does (ADR 0075); a job is made so by the queue
     for x in steps:
-        failed, took = _step(s, d, who, x, timeout) if queued else _timed(s, x)
+        failed, took = _step(s, d, who, x, timeout, work) if queued else _timed(s, x, work)
         if took is not None:
             timings[x.id] = took
         if failed and x.report:
@@ -264,7 +268,7 @@ def run_tests(
 
 
 def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
-    """The board a session works for, through Card's home (its card's, or the board whose master it is): empty when it has none."""
+    """The board a session works for, through Card's home (its card's, or the board whose steward it is): empty when it has none."""
     try:
         return str(d.cards.home(session).board)
     except DomainError:
@@ -284,28 +288,28 @@ def _measure(d, who, root: Path, report: str | None, timings: dict[str, float]) 
         typer.echo(f"TEST: the tree was not measured: {e.why}", err=True)
 
 
-def _line(s: Site, x: Step) -> str:
-    """Run a step here, on the terminal; why it failed, empty when it passed."""
+def _line(s: Site, x: Step, env: dict[str, str]) -> str:
+    """Run a step here, on the terminal, in `env` alone; why it failed, empty when it passed."""
     try:
-        wiring.stack(s).run([Command(x.id, x.argv, x.cwd)], logged=False)
+        wiring.stack(s).run([Command(x.id, x.argv, x.cwd, env, inherit=False)], logged=False)
     except stack.StartError as e:
         return str(e)
     return ""
 
 
-def _timed(s: Site, x: Step) -> tuple[str, float]:
+def _timed(s: Site, x: Step, env: dict[str, str]) -> tuple[str, float]:
     """Run a step here, and the seconds it took."""
     started = _timer()
-    failed = _line(s, x)
+    failed = _line(s, x, env)
     return failed, _timer() - started
 
 
-def _step(s: Site, d, who, x: Step, timeout: int | None) -> tuple[str, float | None]:  # type: ignore[no-untyped-def]
+def _step(s: Site, d, who, x: Step, timeout: int | None, env: dict[str, str]) -> tuple[str, float | None]:  # type: ignore[no-untyped-def]
     """A light step runs here; a heavy one is a job of the queue, waited for here. Why it failed, empty when it passed, and the seconds it
     took: a light step's own, a heavy one's from its job's start to its end, never the wait in line for a place (None when the job has no
     such span, as one that never started)."""
     if not x.heavy:
-        return _timed(s, x)
+        return _timed(s, x, env)
     typer.echo(f"{x.id}… (queue)")
     job = d.queue.submit(list(x.argv), str(x.cwd), who, timeout, os.environ)
     code = follow(d.queue, job)
