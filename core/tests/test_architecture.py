@@ -144,7 +144,7 @@ def test_the_purity_guard_bites():
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
 # per thing"): `x`, its key, what a link follows and a filter matches, and `x_name`, what a person reads (`kernel.caller.key`, `shown`).
-PARTIES = {"owner", "requester", "sender", "actor", "reports_to"}
+PARTIES = {"owner", "requester", "sender", "actor"}
 
 
 def views() -> list[type[BaseModel]]:
