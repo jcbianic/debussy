@@ -247,7 +247,8 @@
       "none": "none",
       "requests": "Requests · {post}, {scope}",
       "noPost": "No post: it only receives delegations.",
-      "heldPost": "{scope} · weight {weight} · {share} %"
+      "heldPost": "{scope} · weight {weight} · {share} %",
+      "id": "ID"
     },
     "roster": {
       "effort": "effort {effort}"

@@ -36,6 +36,7 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: MessageKey | ""; icon: str
   failed: { label: tk("shell.tile.activities.failed"), icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: tk("shell.tile.activities.running"), icon: "i-lucide-activity", act: "open" },
   queued: { label: tk("shell.tile.activities.queued"), icon: "i-lucide-clock", act: "open" },
+  handed: { label: tk("shell.tile.activities.handed"), icon: "i-lucide-flag", act: "open" },
   unstarted: { label: tk("shell.tile.activities.unstarted"), icon: "i-lucide-play", act: "start" },
   idle: { label: tk("shell.tile.activities.idle"), icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: tk("shell.tile.activities.manual"), icon: "i-lucide-user", act: "open" },
@@ -76,6 +77,7 @@ export const tileCost = (a: PlacedActivity) => (a.handler || a.cost_usd ? usd(a.
  * and what (`waits_on`); the tile only adds the prefix of who. */
 export function tileWait(a: PlacedActivity, { t }: Tongue = FRENCH): string {
   const on = a.waits_on;
+  if (a.waits_for === "stage") return "Son stage steward l'a en charge";   // not `waits_on`: it is the state's id
   if (!on) return "";
   if (a.waits_for === "handler") return t("shell.tile.wait.handler", { on });
   if (a.waits_for === "job") return t("shell.tile.wait.job", { on });
@@ -84,7 +86,7 @@ export function tileWait(a: PlacedActivity, { t }: Tongue = FRENCH): string {
   return "";
 }
 
-export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
+export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the gate that holds
  * it, what it waits for (a job, a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number, tongue: Tongue = FRENCH): TileMessage | null {
@@ -99,6 +101,7 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue = FRENCH)
   if (a.word === "queued" && a.turn && a.handler) return say("quiet", t("shell.tile.say.queuedFull", { turn: a.turn }));
   if (a.word === "queued" && a.turn) return say("quiet", t("shell.tile.say.queuedBoard", { turn: a.turn }));
   if (a.word === "unstarted") return say("quiet", t("shell.tile.say.unstarted"));
+  if (a.word === "handed") return say("kept", t("shell.tile.say.handed"));   // the tile adds the way to its panel
   const wait = tileWait(a, tongue);
   if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, now, tongue) }));

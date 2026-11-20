@@ -113,6 +113,7 @@ def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
     assert w.stalls_at("failed", since, "2026-11-19T09:00:00Z") == "2026-11-19T10:15:00Z"  # a line from before the stop explains nothing
     assert w.stalls_at("working", since, "") == "" and w.stalls_at("done", since, "") == ""  # not a stop
     assert w.stalls_at("idle", since, "2026-11-19T10:05:00Z") == ""  # a line since the stop explains it
+    assert w.stalls_at("handed", since, "") == ""  # a stage steward has it: not a stop
     for now, at in (("2026-11-19T10:14:59Z", False), ("2026-11-19T10:15:00Z", True), ("2026-11-19T10:16:00Z", True)):
         assert w.stalls("idle", since, "", now) is at
 
@@ -135,7 +136,7 @@ def test_a_card_is_silent_silent_minutes_after_its_last_line_when_it_runs():
     assert w.silences_at("running", "2026-11-19T10:00:00Z") == "2026-11-19T10:45:00Z"  # a later line moves it
     assert w.silences_at("running", "2026-11-19T10:30:00Z") == "2026-11-19T11:15:00Z"
     assert w.silences_at("running", "") == ""
-    for word in ("idle", "failed", "unstarted", "awaits", "asks", "queued", "paused", "done", "manual"):
+    for word in ("idle", "failed", "unstarted", "awaits", "asks", "queued", "paused", "done", "manual", "handed"):
         assert w.silences_at(word, "2026-11-19T10:00:00Z") == ""  # only a card at work, and no state's name
 
 

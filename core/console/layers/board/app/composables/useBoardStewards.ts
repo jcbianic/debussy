@@ -29,8 +29,9 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const routine = computed(() => (shown.value.startsWith(ROUTINE) ? shown.value.slice(ROUTINE.length) : ""));
   /** Open the panel on an entry, at a tab and, for a card to light, its number. */
   const show = (key: string, at: BoardStewardsTab = "overview", card = 0, by = "") => { shown.value = key; tab.value = at; highlight.value = card; keeper.value = by; talking.value = false; };
-  /** A tile's keeper: the task steward's panel on its Cartes tab, the card lit, « Converser » on the session of the agent that keeps it. */
-  const keep = (card: number, by: string) => show("watch", "cards", card, by);
+  /** A tile's keeper: the panel of the post whose agent is named `by` (a stage steward's, found among what the brick already paired, the
+   * name never cut here), the task steward's by default, on its Cartes tab, the card lit, « Converser » on the session of that agent. */
+  const keep = (card: number, by: string) => show(stewards.value.find((m) => m.agents.some((a) => a.name === by))?.id ?? "watch", "cards", card, by);
 
   // The conversation: with the session the post's most recent assignment holds now, read while it is open, said to by its id.
   const saying = useAct();

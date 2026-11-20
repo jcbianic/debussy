@@ -87,7 +87,7 @@ test("a prototype is played in a frame, with its link kept below it to open it a
 });
 
 test("the version leads to its page, on its board or none", async () => {
-  assert.equal((await stage(FRAMING, 2, { board: "self" })).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/boards/self/cards/1/artifacts/framing/2");
+  assert.equal((await stage(FRAMING, 2, { board: "self" })).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/cards/1/artifacts/framing/2");
   assert.equal((await stage(FRAMING, 1)).find("[data-test=card-version-open-1]")!.getAttribute("href"), "/cards/1/artifacts/framing/1");
   for (const form of ["prototype", "questionnaire"] as const)
     assert.equal((await stage({ ...FRAMING, form }, 2)).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/cards/1/artifacts/framing/2", form);

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
-import { detail, FRAMING, PR, QUESTIONS_WIDE } from "../../test/fixtures.ts";
+import { CAPTURES, DEMO, detail, FRAMING, PR, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import { useCardArtifactPage } from "./useCardArtifactPage.ts";
 
 startEach(import.meta.url);
@@ -48,8 +48,8 @@ test("a link has no text to read, and the trail ends on the card with the tab", 
   await settle();
   assert.deepEqual(result.texts.value, {});
   assert.equal(gateway.calls.filter((c) => c.path.includes("/artifacts/")).length, 0);
-  assert.deepEqual(result.crumbs.value?.slice(-2), [{ label: "La PR", to: "/boards/self/cards/1?vue=pr" }, { label: "version 1" }]);
-  assert.equal(result.back.value, "/boards/self/cards/1?vue=pr");
+  assert.deepEqual(result.crumbs.value?.slice(-2), [{ label: "La PR", to: "/cards/1?vue=pr" }, { label: "version 1" }]);
+  assert.equal(result.back.value, "/cards/1?vue=pr");
   await unmount();
 });
 
@@ -105,5 +105,35 @@ test("on the page of a questionnaire with a wider context, `c` unfolds and folds
   const none = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
   await settle();
   assert.equal(acts().at(-1), undefined);   // not a questionnaire: `c` stays « Nouvelle carte »
+  await none.unmount();
+});
+
+test("`f` on the page of a viewer goes full screen and back; a questionnaire has no such act; another version leaves it", async () => {
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Preuves", types: [CAPTURES, DEMO, { ...QUESTIONS_WIDE }] }] }));
+  const acts = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()["card.viewer.full"]);
+  const n = ref(1);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("screens"), n));
+  await settle();
+  assert.equal(result.full.value, false);
+  acts()[0]!();
+  assert.equal(result.full.value, true);
+  n.value = 2;
+  await settle();
+  assert.equal(result.full.value, false);   // another version: back to the page
+  result.full.value = true;
+  n.value = 1;
+  await settle();
+  assert.equal(result.full.value, false);
+  acts()[0]!();
+  acts()[0]!();
+  assert.equal(result.full.value, false);
+  await unmount();
+  const image = await mountComposable(() => useCardArtifactPage(ref("1"), ref("demo"), ref(1)));
+  await settle();
+  assert.equal(typeof acts().at(-1), "function");   // an image has its viewer
+  await image.unmount();
+  const none = await mountComposable(() => useCardArtifactPage(ref("1"), ref("questions"), ref(1)));
+  await settle();
+  assert.equal(acts().at(-1), undefined);
   await none.unmount();
 });

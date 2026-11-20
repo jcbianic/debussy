@@ -1,6 +1,7 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
 import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
@@ -50,6 +51,12 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** Comments on lines of the diff, sent in one batch: a journal line each, one message to its handler; it moves nothing. */
   review: (id: string, body: CardReviewComment[]) => gateway<Schemas["Reviewed"]>(`${at(id)}/review`, { method: "POST", body }),
 
+  /** Who worked on it, with whom, and what they said (the registry alone: cheap, read again while a party runs). */
+  relations: (id: string) => gateway<CardRelationsRead>(`${at(id)}/relations`),
+
+  /** The tools, skills and connectors one party used (the traces of its sessions: read on demand, never on a tick). */
+  instruments: (id: string, party: string) => gateway<CardInstrumentsRead>(`${at(id)}/instruments`, { query: { party } }),
+
   /** A deposit's file, as text (a framing, a patch). */
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
   /** A file of text, line by line, as a comment's `line` counts them (from 1). */
@@ -66,6 +73,4 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   cardHandler: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its handler's runs did (dearer: read while a run goes, and when one starts or ends). */
   cardHandlerTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
-  /** Its tree: its handler's family with the sessions of its delegations drawn under their owner, who said what to whom. */
-  cardTree: (card: string) => gateway<Schemas["Tree"]>(`/api/cards/${encodeURIComponent(card)}/tree`),
 });
