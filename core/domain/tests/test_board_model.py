@@ -502,6 +502,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
         (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler.prompt : le poids d'un agent"),
         (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator.prompt : le poids d'un agent"),
+        (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler.prompt : le poids d'un agent"),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),
