@@ -25,6 +25,10 @@
         what the card cost and how that splits, each way adding up to the total: by who worked (its handler, each agent it
         delegated to; the stewards of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
         not say which served it), and by phase of its timeline
+    debussy card relations --id N [--json]
+        who worked on the card, with whom, and what they said: the Director, its handler and each delegation in the order of their
+        first exchange, one line each: its rank, name, persona · agent, state now, runs, cost, what went down (↓) and came back (↑)
+        between it and the party above it, and when they first spoke
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
@@ -110,6 +114,7 @@ from debussy.card import (
     CardCost,
     CardDetail,
     CardListing,
+    CardRelations,
     CardSplit,
     CardView,
     Comment,
@@ -399,6 +404,44 @@ def cost(id: Id = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().cards.cost(_needed(id)), as_json, text)
+
+
+@app.command()
+@guarded
+def relations(id: Id = "", as_json: Json = False) -> None:
+    """Who worked on a card, with whom, and what they said: one line a party, the Director first, then its handler and the delegations in order of entry."""
+
+    def text(r: CardRelations) -> str:
+        exchange = {(e.a, e.b): e for e in r.exchanges}
+        parent = {p.key: p.owner if p.depth > 0 else r.root for p in r.parties}
+        lines = [
+            f"card {r.card}  {'live' if r.live else 'ended'}  root {r.root_name or '-'}  {len(r.parties)} part(ies)  {len(r.messages)} message(s)"
+        ]
+        for p in r.parties:
+            above = parent[p.key]
+            e = exchange.get((p.key, above)) or exchange.get((above, p.key)) or next((x for x in r.exchanges if p.key in (x.a, x.b)), None)
+            down, up = (e.down, e.up) if e and e.b == p.key else (e.up, e.down) if e else (0, 0)
+            who = " · ".join(x for x in (p.persona, p.agent) if x)
+            state = p.states[-1].state if p.states else "-"
+            lines.append(
+                "  ".join(
+                    x
+                    for x in (
+                        f"{p.entered or '·':>2}",
+                        p.name,
+                        who,
+                        state if p.kind == "assignment" else "",
+                        f"{len(p.runs)} run(s)" if p.kind == "assignment" else "",
+                        f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
+                        f"↓{down} ↑{up}" if e else "",
+                        p.first_at[11:16] if p.first_at else "",
+                    )
+                    if x
+                )
+            )
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.relations(_needed(id)), as_json, text)
 
 
 def split_text(x: TimeSplit) -> str:

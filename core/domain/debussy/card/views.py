@@ -1114,6 +1114,99 @@ class CardCost(View):
     phases: list[CostPhase]
 
 
+class RelationRun(View):
+    """A run of one of a party's sessions. `by`: who set it off, the sender of the first message this run read (`by_name`, its name)."""
+
+    session: str
+    n: int
+    status: str
+    started_at: str
+    ended_at: str | None = None
+    by: str = ""
+    by_name: str = ""
+
+
+class RelationState(View):
+    """A party's state from `at` on: a step function, in order, of which the last one is now."""
+
+    at: str
+    state: Literal["running", "idle", "done", "failed", "archived"]
+
+
+class RelationParty(View):
+    """Who took part in a card: the Director, an assignment of the card (its handler at depth 0, a delegation at depth 1, 2…: one
+    party whatever its number of sessions), or another (the engine, a session of no card). `key`: `director`, `assignment:<id>`,
+    `engine:…`, or a session's id; `owner`: `card:<n>` for the card's own, `assignment:<id>` for a delegation; `entered`: its rank among
+    the delegations by first exchange (1, 2…; 0 for the others)."""
+
+    key: str
+    name: str
+    kind: Literal["director", "assignment", "other"]
+    agent: str = ""
+    role: str = ""
+    persona: str = ""
+    has_face: bool = False
+    owner: str = ""
+    owner_name: str = ""
+    depth: int = 0
+    entered: int = 0
+    first_at: str = ""
+    sessions: int = 0
+    cost_usd: float = 0.0
+    runs: list[RelationRun] = []
+    states: list[RelationState] = []
+
+
+class RelationMessage(View):
+    """What one party said to another: a message (`m<id>`) or a line of the card's journal (`j<place>`) signed by a party's session,
+    which goes to the Director. `preamble` is the brief its start put first, shown apart from `text`; `delivered_at` and `run` say when,
+    and by which run of `to`, it was read."""
+
+    id: str
+    at: str
+    kind: Literal["message", "journal"]
+    sender: str
+    sender_name: str
+    to: str
+    to_name: str
+    preamble: str = ""
+    text: str
+    label: str = ""
+    delivered_at: str | None = None
+    run: int | None = None
+
+
+class RelationExchange(View):
+    """What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what
+    went from `a` to `b`, `up` what came back."""
+
+    a: str
+    a_name: str
+    b: str
+    b_name: str
+    messages: list[str]
+    down: int
+    up: int
+    first_at: str
+    last_at: str
+
+
+class CardRelations(View):
+    """Who worked on a card, with whom, and what they said, from the registry alone. `parties`: the Director, the card's own
+    assignments, the delegations by entry, then the others; `messages` in time; `exchanges` by first message. `root`: its handler's
+    assignment ("" when it has none)."""
+
+    card: int
+    start: str
+    end: str
+    live: bool
+    root: str = ""
+    root_name: str = ""
+    parties: list[RelationParty]
+    messages: list[RelationMessage]
+    exchanges: list[RelationExchange]
+
+
 class WatchedCard(View):
     """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
     try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is

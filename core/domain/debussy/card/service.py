@@ -100,6 +100,7 @@ from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
 from debussy.card import measure as ms
 from debussy.card import model as d
+from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
@@ -127,6 +128,7 @@ from debussy.card.views import (
     CardDiff,
     CardLinks,
     CardListing,
+    CardRelations,
     CardsAtState,
     CardsOnBoard,
     CardSplit,
@@ -197,6 +199,8 @@ class _Reach:
     spends: list[d.Spend]
     sessions: list[SessionView]
     owners: list[str]
+    direct: list[SessionView]  # the sessions given to the card by hand
+    assigned: list[tuple[int, AssignmentView, list[SessionView]]]  # each assignment, its depth and its sessions
 
 
 Awake = Callable[
@@ -1884,6 +1888,55 @@ class Cards:
             phases=[CostPhase(state=p.state, label=p.label, cost_usd=p.cost_usd) for p in self._told(c, reach.sessions).phases],
         )
 
+    def relations(self, key: str) -> CardRelations:
+        """Who worked on the card, with whom, and what they said (`CardRelations`): the Director, its handler, the delegations in
+        the order of their first exchange, and any other that wrote to them; each party's runs and states, each exchange word for word
+        (the messages its sessions received, the lines of its journal its sessions signed, which go to the Director). From the ledger
+        alone: no file, no process, nothing read of a session's trace."""
+        with self._lock:
+            c = self._need(key)
+            journal = self._journals.of(d.owner(c.id))
+        reach = self._reach(c.id)
+        cycles = self._cycles(c)
+        words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
+        members, ignored = [], {s.id for s in reach.direct}
+        for depth, a, mine in sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id)):
+            runs, received = [], []
+            for s in mine:
+                got = self._sessions.get(s.id)
+                runs += [rel.Run(r.id, s.id, r.n, r.status, r.started_at, r.ended_at) for r in got.runs]
+                received += [
+                    rel.Said(m.id, m.at, m.sender, m.sender_name, s.id, m.text, m.preamble, m.run) for m in got.messages if m.id is not None
+                ]
+                ignored |= {x.id for x in self._sessions.tree(s.id).sessions} - {t.id for t in mine}
+            try:
+                persona = self._agents.persona(a.key)
+            except DomainError:
+                persona = None
+            members.append(
+                rel.Member(
+                    key=a.key,
+                    name=a.name,
+                    owner=a.owner,
+                    owner_name=a.owner_name,
+                    depth=depth,
+                    agent=a.role,
+                    persona=persona.name if persona else "",
+                    has_face=persona.has_face if persona else False,
+                    archived=a.archived,
+                    sessions=[s.id for s in mine],
+                    cost_usd=round(sum(s.tree_cost_usd for s in mine), 6),
+                    runs=runs,
+                    received=received,
+                )
+            )
+        lines = [
+            rel.Line(e.id or 0, e.at, e.actor.ref, e.kind, e.text, words.kinds.get(e.kind, ""))
+            for e in journal
+            if e.actor.kind == "session"
+        ]
+        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored)
+
     def works(self, agent: str) -> builtins.list[PostWork]:
         """The work of each handler post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
         card type of a board, so its cards, archived ones too, are the same work for each of its agents; each says how it ended (its
@@ -1931,6 +1984,7 @@ class Cards:
         first = self._agents.owned(owner)
         spends = [d.Spend(None, "", s.tree_cost_usd) for s in direct]
         sessions, owners = [*direct], [owner]
+        assigned = [(0, a, [s for s in first.sessions if s.owner == a.key]) for a in first.assignments]
         spends += [d.Spend(0, a.role, sum(s.tree_cost_usd for s in first.sessions if s.owner == a.key)) for a in first.assignments]
         sessions += first.sessions
         owners += [a.key for a in first.assignments]
@@ -1938,7 +1992,8 @@ class Cards:
             spends.append(d.Spend(depth, a.role, sum(s.tree_cost_usd for s in mine)))
             sessions += mine
             owners.append(a.key)
-        return _Reach(spends, sessions, owners)
+            assigned.append((depth, a, mine))
+        return _Reach(spends, sessions, owners, direct, assigned)
 
     def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
         """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations

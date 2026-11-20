@@ -14,6 +14,7 @@ another brick, an extension):
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, with no cap of 500)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
+    cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board, by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
@@ -60,7 +61,7 @@ another brick, an extension):
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
-card keeps of itself, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
+card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -111,6 +112,7 @@ from debussy.card.views import (
     CardDiff,
     CardLinks,
     CardListing,
+    CardRelations,
     CardsOnBoard,
     CardSplit,
     CardView,
@@ -226,6 +228,7 @@ __all__ = [
     "CardDiff",
     "CardLinks",
     "CardListing",
+    "CardRelations",
     "CardSplit",
     "CardView",
     "Cards",

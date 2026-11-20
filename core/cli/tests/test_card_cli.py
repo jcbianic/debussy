@@ -821,6 +821,30 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
 
 
+def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_they_said(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("archi-1", "dev-1"):
+        told = world.assignments.tell(
+            AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
+        )
+        world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", told.session))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert out[0].startswith("card 1  live  ") and "root card-1" in out[0]
+    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-1", "archi-1", "dev-1"]
+    assert "↓1 ↑1" in out[3] and out[3].split()[0] == "1" and out[4].split()[0] == "2"
+    got = json.loads(cli("card", "relations", "--id", "1", "--json").output)
+    assert (got["card"], got["root_name"], [p["name"] for p in got["parties"]]) == (
+        1,
+        "card-1",
+        ["Directeur", "card-1", "archi-1", "dev-1"],
+    )
+    assert len(got["exchanges"]) == 3
+    assert cli("card", "relations", "--id", "9").exit_code == 1
+
+
 FRAMED = """
 [board]
 name = "Framed"

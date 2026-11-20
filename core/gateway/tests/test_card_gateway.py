@@ -595,6 +595,16 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
 
 
+def test_a_cards_relations_are_read_apart_from_the_registry_and_an_unknown_card_is_not_found(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    c = client.get("/cards/1/relations")
+    assert c.status_code == 200
+    got = c.json()
+    assert (got["card"], got["live"], [p["kind"] for p in got["parties"]]) == (1, True, ["director"])
+    assert client.get("/cards/9/relations").status_code == 404
+
+
 DAG = """
 [board]
 name = "Dag"
