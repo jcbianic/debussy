@@ -5,7 +5,7 @@
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
 // handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
-// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a stalled card its board's task steward was told of (`kept_by`, the brick's: the tile counts nothing), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
+// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a stage steward's when it is handed), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
 // activity of her own, her sub-cards' bar and what ended; the brick computes the counts.
 import type { PlacedCard, TileWatch } from "../../utils/tile";
@@ -43,7 +43,7 @@ const stalledTip = computed(() => tileStalledTip(props.watch));
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
-        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
+        <button v-if="a.kept_by" type="button" class="cardtile__keeper" :class="a.stalled ? 'cardtile__stalled' : undefined" :title="a.stalled ? `Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.` : `Prise en charge par ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">sans un mot</span>
         <span class="num">{{ tileCost(a) }}</span>
       </span>
@@ -57,7 +57,7 @@ const stalledTip = computed(() => tileStalledTip(props.watch));
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
         <span v-if="a.late" class="cardtile__late">en retard</span>
-        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
+        <button v-if="a.kept_by" type="button" class="cardtile__keeper" :class="a.stalled ? 'cardtile__stalled' : undefined" :title="a.stalled ? `Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.` : `Prise en charge par ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">sans un mot</span>
         <span class="cardtile__since num">{{ tileSince(a, now) }}</span>
         <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="`Replier la carte ${card.id}`" @click="emit('fold', card.id)">

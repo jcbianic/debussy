@@ -35,6 +35,7 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act:
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
   queued: { label: "En file", icon: "i-lucide-clock", act: "open" },
+  handed: { label: "Prise en charge", icon: "i-lucide-hand-helping", act: "open" },
   unstarted: { label: "Sans handler", icon: "i-lucide-play", act: "start" },
   idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
