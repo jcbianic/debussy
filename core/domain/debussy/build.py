@@ -12,7 +12,8 @@ Debussy builds a brick.
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
 `queue_pressure(host)`: how loaded the machine is, as the queue reads it (Host's strain). `queue_terms(cards, boards)`: what
-an owner's board asks of its jobs (its id, its share of the queue).
+an owner's board asks of its jobs (its id, its share of the queue). `card_jobs(line)`: the live jobs of the queue, as Card is handed them
+(each a wait of the card its session belongs to).
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
@@ -27,7 +28,7 @@ from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller
-from debussy.kernel.errors import DomainError
+from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
@@ -142,6 +143,25 @@ def product_clone(boards: board.Boards, s: Settings) -> Path | None:
     return None
 
 
+def card_jobs(line: queue.Queue) -> Callable[[], list[card.Job]]:
+    """The jobs that wait or run, for Card (which names no Queue): read at each ask, by the queue's own list, none that ended."""
+
+    def jobs() -> list[card.Job]:
+        return [
+            card.Job(
+                j.id,
+                j.owner,
+                j.command,
+                j.state == "running",
+                (j.started_at if j.state == "running" else j.requested_at) or "",
+                j.place or 0,
+            )
+            for j in line.list(history=0)
+        ]
+
+    return jobs
+
+
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
@@ -176,7 +196,8 @@ def build(settings: Settings | None = None) -> Debussy:
         cycle_for=lambda b: boards.cycles(b),
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
-    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
+        jobs=lambda: card_jobs(line)(),
+    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
     journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)
     line = queue.wire(
@@ -234,7 +255,29 @@ class LedgerState:
 
 
 def init_ledger(settings: Settings | None = None) -> LedgerState:
-    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent."""
+    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent. The one opener that migrates: `debussy start`
+    calls it before the services start, and at each restart while they are down (an update is one). A ledger behind this code is
+    migrated by the instance's own Debussy alone (`its_own_debussy`): a checkout started on it is refused, the file left as it was."""
     s = settings or Settings.from_env()
-    ledger = open_ledger(s.ledger)
+    try:
+        ledger = open_ledger(s.ledger)
+    except DomainError as e:
+        if e.code != "LEDGER_BEHIND":
+            raise
+        its_own_debussy(s, Path(__file__))
+        ledger = open_ledger(s.ledger, migrate=True)
     return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
+
+
+def its_own_debussy(s: Settings, code: Path) -> None:
+    """Refused (LEDGER_NOT_ITS_DEBUSSY) when the instance installs its own Debussy (a `.venv` in its folder, where its version is
+    pinned) and `code`, a file of the Debussy that runs, is not inside it: the schema of an instance's ledger moves with the version it
+    pins, never with a branch's code. Without an instance, or one that installs none, any Debussy migrates its ledger."""
+    own = s.instance.folder / ".venv" if s.instance else None
+    if own is None or not own.is_dir() or own.resolve() in code.resolve().parents:
+        return
+    raise refused(
+        "LEDGER_NOT_ITS_DEBUSSY",
+        f"{s.ledger} is behind this code, which is not the Debussy the instance installs ({own}): only that one migrates its "
+        "ledger, when the instance updates. Run this code on a ledger of its own (DEBUSSY_RUNTIME=$(mktemp -d))",
+    )

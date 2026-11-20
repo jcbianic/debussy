@@ -43,7 +43,7 @@ async function autoImports() {
 }
 
 /** The imports Nuxt would add to this component: each name it uses and does not declare. */
-function imports(source, filename, { values, components, stubs, compileScript, parse }) {
+function imports(source, filename, { values, components, stubs, nuxt, compileScript, parse }) {
   const { descriptor } = parse(source, { filename });
   const declared = compileScript(descriptor, { id: filename }).bindings ?? {};
   const template = descriptor.template?.content ?? "";
@@ -51,7 +51,8 @@ function imports(source, filename, { values, components, stubs, compileScript, p
   const lines = [];
   for (const word of new Set(source.match(/[A-Za-z_$][\w$]*/g))) {
     if (word in declared) continue;
-    if (values.has(word)) named.set(values.get(word), [...(named.get(values.get(word)) ?? []), word]);
+    if (nuxt.has(word)) named.set(url("test/nuxt.ts"), [...(named.get(url("test/nuxt.ts")) ?? []), word]);   // `useRoute`, as a presenter may read the address
+    else if (values.has(word)) named.set(values.get(word), [...(named.get(values.get(word)) ?? []), word]);
     else if (/^[A-Z]/.test(word) && new RegExp(`<${word}[\\s/>]`).test(template)) {
       if (components.has(word)) lines.push(`import ${word} from "${components.get(word)}";`);
       else if (stubs.has(word)) lines.push(`import { ${word} } from "${url("test/stubs.mjs")}";`);

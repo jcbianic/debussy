@@ -146,7 +146,7 @@ def test_the_pass_writes_the_three_line_file_of_each_post_that_has_none_and_regi
     boards = {b.id: b for b in world.boards.list().boards}
     instance, requests = world.post_of(), world.post_of("livraison")
     assert set(boards) == {"livraison", instance, requests}
-    assert all(is_issued(i) and world.registry.known(i, "board") for i in (instance, requests))  # emitted, not composed (ADR 0071)
+    assert all(is_issued(i) and world.registry.known(i, "board") for i in (instance, requests))  # emitted, not composed (ADR 0073)
     assert (world.folder / f"{requests}.toml").read_text() == poste.stub("Requêtes du Board Master de Livraison", "master:livraison")
     assert boards[instance].name == "Requêtes de l'Instance Master"
     assert boards[requests].model == "poste" and boards["livraison"].model == ""

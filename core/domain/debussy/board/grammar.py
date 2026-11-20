@@ -67,8 +67,9 @@ whose grammar is this module's:
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
-                                        # prototype (one self-contained HTML page the console plays in an isolated frame)
-                                        # or link (an https address, a PR, a ticket); see the Card brick
+                                        # prototype (one self-contained HTML page the console plays in an isolated frame),
+                                        # dag (a TOML of [[nodes]], boxes joined by their needs, each with its [[nodes.questions]]; always
+                                        # interactive) or link (an https address, a PR, a ticket); see the Card brick
     optional = false                    # optional: true: a card may never carry it, and no entry may ask for it (a decision's `on` may
                                         # name it: it covers it when deposited, and ignores it when not)
     description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
@@ -76,7 +77,7 @@ whose grammar is this module's:
                                         # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` may ask for it; a decision's `on` may name it (ADR 0021, card 67)
-    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
+    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire and the only one of a dag): a deposit of
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
@@ -1016,9 +1017,14 @@ class _Reader:
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        interactive = a.get("interactive", "always" if form == "questionnaire" else "never")
+        interactive = a.get("interactive", "always" if form in ("questionnaire", "dag") else "never")
         if interactive not in INTERACTIVES:
             raise self.bad(f"{at}.interactive", f"{', '.join(INTERACTIVES[:-1])} ou {INTERACTIVES[-1]}, pas {interactive!r}")
+        if form == "dag" and interactive != "always":
+            raise self.bad(
+                f"{at}.interactive",
+                f'un DAG est toujours interactif, ses boîtes non traitées suspendent le verdict : interactive = "always", pas {interactive!r}',
+            )
         description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
         if len(description) > DESCRIPTION_MAX:
             raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")

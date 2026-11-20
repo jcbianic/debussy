@@ -1,4 +1,4 @@
-"""`agent.SCHEMA_V9` gives each assignment of a ledger from before it the thread its name said (ADR 0071, H6): the last reading of the
+"""`agent.SCHEMA_V9` gives each assignment of a ledger from before it the thread its name said (ADR 0073, H6): the last reading of the
 names, frozen in a migration. One case per category."""
 
 from debussy import agent, ids
@@ -8,7 +8,7 @@ from debussy.schema import MIGRATIONS, open_ledger
 
 def before_the_rekey(path):
     """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
-    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)])
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
 
 
 BEFORE = MIGRATIONS[: MIGRATIONS.index(agent.SCHEMA_V9)]

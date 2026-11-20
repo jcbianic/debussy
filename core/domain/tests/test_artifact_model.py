@@ -6,7 +6,16 @@ import json
 import pytest
 
 from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, Artifact, ArtifactType, ArtifactView, applicable, shelves, versions
-from debussy.artifact.model import Deposit, checked_url, content, is_image, questionnaire  # the forms' rules, behind `Artifacts.prepare`
+from debussy.artifact.model import (  # the forms' rules, behind `Artifacts.prepare`
+    MERMAID_MAX,
+    SVG_MAX,
+    Deposit,
+    checked_url,
+    content,
+    diagram,
+    is_image,
+    questionnaire,
+)
 from debussy.artifact.model import held as held_row
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
@@ -150,6 +159,22 @@ def test_shelves_follow_the_declared_types_by_category_an_optional_one_from_its_
         "": [("notes", 0), ("gone", 1)],
     }  # every type declared, but the optional one with nothing yet; one no longer declared after, with no category
     assert [t for t, _ in shelves([held(5, "extra")], {}, declared)["framing"]] == ["plan", "extra"]
+
+
+@pytest.mark.parametrize(
+    ("name", "limit", "said"), [("a.mmd", MERMAID_MAX, "Mermaid"), ("a.svg", SVG_MAX, "SVG"), ("A.SVG", SVG_MAX, "SVG")]
+)
+def test_a_diagram_is_bounded_to_the_byte(name, limit, said):
+    diagram(name, limit)
+    with pytest.raises(DomainError) as e:
+        diagram(name, limit + 1)
+    assert (e.value.code, name in e.value.why, said in e.value.why) == ("DIAGRAM", True, True)
+
+
+def test_a_file_that_is_no_diagram_has_no_limit():
+    diagram("a.png", 2_000_000)
+    diagram("notes.md", 2_000_000)
+    diagram("mmd", 2_000_000)  # a name with no extension
 
 
 _ASK = "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
