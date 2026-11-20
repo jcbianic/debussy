@@ -18,5 +18,6 @@ def test_the_removal_is_read_then_the_board_is_deleted_and_answers_what_went(cli
 def test_an_unknown_board_is_404_and_a_posts_board_is_409(client, world):
     assert client.delete("/boards/nope").status_code == 404 and client.get("/boards/nope/removal").status_code == 404
     world.boards.sync()
-    assert client.delete("/boards/poste-instance").status_code == 409
-    assert client.get("/boards/poste-instance").status_code == 200
+    post = world.post_of()
+    assert client.delete(f"/boards/{post}").status_code == 409
+    assert client.get(f"/boards/{post}").status_code == 200
