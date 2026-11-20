@@ -29,7 +29,7 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 
 # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
-# ADR 0064; Cycle, ADR 0065; Ids, ADR 0071)
+# ADR 0064; Cycle, ADR 0065; Ids, ADR 0073)
 NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids"}
 MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
@@ -447,7 +447,7 @@ INTERFACE = {
     "board": (
         65,
         40,
-    ),  # + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0071); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+    ),  # + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0073); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         69,
         54,
@@ -1254,7 +1254,7 @@ REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 IN_RUN = {
     "board/service.py": {
         "debussy board create"
-    },  # why a file at the form of an id is left aside, read by the Director in `board list` (ADR 0071)
+    },  # why a file at the form of an id is left aside, read by the Director in `board list` (ADR 0073)
     "agent/service.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
     "agent/fiche.py": {"debussy agent show"},  # the fiche ends on the pointer to the rest of the agent
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies

@@ -12,7 +12,7 @@ Its interface is this package, and nothing else may be imported from outside the
 another brick, an extension):
 
     from debussy.board import Boards, NewBoard
-    made = boards.create(NewBoard(name="Livraison", brief="…"), caller)   # the system emits its id (`made.board`, `k7m2qx`: ADR 0071); its Board Master, an agent, writes boards/k7m2qx.toml
+    made = boards.create(NewBoard(name="Livraison", brief="…"), caller)   # the system emits its id (`made.board`, `k7m2qx`: ADR 0073); its Board Master, an agent, writes boards/k7m2qx.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that hold no post of it and have one of their function; boards.recruit("livraison", NewRecruit(agent="ravel", post=""))
@@ -183,7 +183,7 @@ def wire(
         archive=lambda: inst.archive,
         held=held,
         purge=purge,
-        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the boards its repository carries are adopted (ADR 0071, D7)
+        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the boards its repository carries are adopted (ADR 0073, D7)
     )
 
 

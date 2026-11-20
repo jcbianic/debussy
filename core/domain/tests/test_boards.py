@@ -59,7 +59,7 @@ def kind_of(fn):
 def test_a_board_initiated_makes_its_board_master_born_an_agent_of_the_board_working_in_the_instances_repository(world):
     told = world.boards.create(NewBoard(name="Livraison", brief="Trois états, la revue exige un diff."))
     id = told.board
-    assert is_issued(id) and world.registry.known(id, "board")  # emitted by the system, in the registry from its birth (ADR 0071)
+    assert is_issued(id) and world.registry.known(id, "board")  # emitted by the system, in the registry from its birth (ADR 0073)
     assert (told.outcome, told.name) == ("started", f"master-{id}")
     s = world.sessions.get(f"master-{id}").session
     master = world.assignments.get(s.owner).assignment
@@ -108,7 +108,7 @@ def test_a_board_is_asked_for_by_a_name_and_no_id_is_taken(world):
     assert kind_of(lambda: world.boards.create(NewBoard(name="  "))) == (Kind.INVALID, "NAME")
     with pytest.raises(ValidationError):
         NewBoard(name="")
-    assert "id" not in NewBoard.model_fields  # the creation reads no id typed (ADR 0071, D1)
+    assert "id" not in NewBoard.model_fields  # the creation reads no id typed (ADR 0073, D1)
     assert world.sessions.list().total == 0
 
 
@@ -910,7 +910,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
     assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
 
 
-# ---- adoption: only the files whose id was emitted (ADR 0071, D1, D7)
+# ---- adoption: only the files whose id was emitted (ADR 0073, D1, D7)
 
 
 def test_a_file_written_by_hand_at_the_form_of_an_id_is_refused_with_its_reason(world):
