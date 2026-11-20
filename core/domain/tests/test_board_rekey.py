@@ -157,7 +157,10 @@ def test_the_step_on_old_posts_twice_changes_nothing(world, tmp_path):
 
 
 def test_the_agents_its_recruits_list_are_translated_with_the_comment_beside_them():
-    text = FILE.replace('steward = { ravel = 2, satie = 1 }  # ravel d\'abord\n', 'steward = "ravel"\nrecruits = ["satie", "ravel"]  # l\'équipe : satie, ravel\n')
+    text = FILE.replace(
+        "steward = { ravel = 2, satie = 1 }  # ravel d'abord\n",
+        'steward = "ravel"\nrecruits = ["satie", "ravel"]  # l\'équipe : satie, ravel\n',
+    )
     out = grammar.translated(text, BOARDS, AGENTS)
     assert 'recruits = ["p3d9ra", "k7m2qx"]  # l\'équipe : satie, ravel\n' in out and 'steward = "k7m2qx"\n' in out
     assert grammar.translated('[board]\nname = "N"\nrecruits = []\n', BOARDS, AGENTS) == '[board]\nname = "N"\nrecruits = []\n'
