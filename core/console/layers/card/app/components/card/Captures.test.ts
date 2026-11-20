@@ -153,7 +153,7 @@ test("a commit declared with no date is said without one", async () => {
 test("the versions say their commit, short, and its date; the key and the config are kept from one version to the other", async () => {
   const { find, findAll } = await mount(Captures, two);
   const versions = () => findAll("[aria-label=Version] button");
-  assert.deepEqual(versions().map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Version 2 · 9f8e7d6 · 10/11 16:30", "Version 1 · a1b2c3d · 09/11 10:00"]);
+  assert.deepEqual(versions().map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Version 2 · 9f8e7d6 · 10/11 17:30", "Version 1 · a1b2c3d · 09/11 11:00"]);
   click(findAll(".card-config")[1]!);
   await Promise.resolve();
   click(versions()[1]!);

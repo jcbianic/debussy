@@ -25,9 +25,9 @@ def test_the_folder_holds_the_readme_the_template_and_extensions_with_their_inte
             assert re.search(rf"^## {section}", text, re.M), f"{folder.name}: {section}"
 
 
-def test_the_readme_gives_the_intent_of_the_three_extensions():
+def test_the_readme_gives_the_intent_of_the_two_extensions():
     text = (EXTENSIONS / "README.md").read_text()
-    for name in ("Voice", "VPN", "Schedule"):
+    for name in ("VPN", "Schedule"):
         assert f"**{name}.**" in text
 
 

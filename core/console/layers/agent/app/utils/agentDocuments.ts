@@ -1,6 +1,7 @@
 // The documents an agent keeps (`owns`, ADR 0068) in the console, without Vue or Nuxt: the gateway's shapes, how the paths are grouped
 // and how a mode, a path and an edit are said.
 import type { Schemas } from "~/utils/gateway.gen";
+import { dayOf, hour } from "../../../../app/utils/format.ts";
 
 export type DocumentList = Schemas["DocumentList"];
 export type DocumentRead = Schemas["DocumentRead"];
@@ -33,7 +34,7 @@ export const documentRelative = (d: Pick<DocumentEntry, "path">, owned: Pick<Own
 export const documentSize = (bytes: number): string => (bytes < 1024 ? `${bytes} o` : `${(bytes / 1024).toFixed(1).replace(/\.0$/, "")} Ko`);
 
 /** The Director's last edit of a document, in a line; empty when there is none. */
-export const lastEdit = (edits: readonly { at: string }[]): string => (edits[0] ? `modifié par le Directeur le ${edits[0].at.slice(0, 10)} à ${edits[0].at.slice(11, 16)}` : "");
+export const lastEdit = (edits: readonly { at: string }[], zone: string): string => (edits[0] ? `modifié par le Directeur le ${dayOf(edits[0].at, zone)} à ${hour(edits[0].at, zone)}` : "");
 
 /** What the question zone is for: the document open, or the agent in general. */
 export const askLabel = (doc: Pick<DocumentRead, "name"> | null): string => (doc ? `Poser une question sur ${doc.name}` : "Poser une question à l'agent");

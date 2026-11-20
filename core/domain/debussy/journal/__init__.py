@@ -8,15 +8,37 @@ places, the order its readers judge on.
         journal.write(Entry("ticket:12", at, actor, "opened", "…", state="new"))   # placed: the entry with its place (`id`)
     journal.of("ticket:12"); journal.of_each(["ticket:12", "ticket:13"], kinds=("opened",))   # each owner's lines, in order
     journal.last(["ticket:12", …], ("progress",))   # each owner's last line of these kinds
-    journal.lines(owners=[…] | of_kind="ticket", state=, actor=, before=, limit=)   # a page of the last lines at a scope, and more?
+    journal.lines(owners=[…], of_kinds=[…], state=, actor=, before=, after=, since=, until=, limit=)   # a window of the lines at a scope, and more?
+    journal = Journal(ledger, readers=(tickets.reader(), shelves.reader()))   # each reader: its `kind`, the `owners(scope)` a scope reaches
+                                                # (`ALL`, or a list), the `read(entries)` of their lines as `Line`s
+    journal.page("shelf:a", actor=, state=, day= | before= | after=)   # `Page`: a UTC day of the lines at a scope, merged in the order of
+                                                # their places, at most 500; `more`, are there older ones (newer, for `after`)
 
 No line is rewritten, and none removed while its owner stays: the ledger refuses it (two triggers of its table). `purge` removes the
 journal of an owner that is itself deleted, in its transaction (SCHEMA_V2).
 
-Behind it: model.py (`Entry`, the owner's form, pure), store.py (its table), service.py (`Journal`)."""
+Behind it: model.py (`Entry`, the owner's form, pure), views.py (`Line`, `Page`, pure), store.py (its table), service.py (`Journal`)."""
 
 from debussy.journal.model import Entry
-from debussy.journal.service import Journal
+from debussy.journal.service import ALL, Every, Journal, Reader
 from debussy.journal.store import SCHEMA_V1, SCHEMA_V2
+from debussy.journal.views import Digest, End, FileRef, Line, Page, Role, Tone, Wait, Weight
 
-__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Entry", "Journal"]
+__all__ = [
+    "ALL",
+    "SCHEMA_V1",
+    "SCHEMA_V2",
+    "Digest",
+    "End",
+    "Entry",
+    "Every",
+    "FileRef",
+    "Journal",
+    "Line",
+    "Page",
+    "Reader",
+    "Role",
+    "Tone",
+    "Wait",
+    "Weight",
+]

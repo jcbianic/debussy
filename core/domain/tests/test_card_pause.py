@@ -18,7 +18,7 @@ name = "Pause"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.artifacts]]
 id = "framing"
@@ -46,7 +46,7 @@ id = "done"
 end = "success"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 
 
 @pytest.fixture
@@ -120,10 +120,10 @@ def test_an_archived_card_is_not_put_aside_and_an_unknown_one_is_not_found(aside
 def test_the_director_alone_puts_a_card_aside_and_takes_it_back(aside):
     c = new(aside)
     other = new(aside)
-    for session in (ORCHESTRATOR, Caller("session", "id-0002")):  # its orchestrator, then another card's
+    for session in (HANDLER, Caller("session", "id-0002")):  # its handler, then another card's
         assert refused(lambda s=session: aside.cards.pause(str(c), s)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     aside.cards.pause(str(other))
-    assert refused(lambda: aside.cards.resume(str(other), ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert refused(lambda: aside.cards.resume(str(other), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert aside.cards.get(str(other)).activity.word == "paused" and aside.cards.get(str(c)).activity.word == "running"
 
 
@@ -169,7 +169,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     assert (decided.told, decided.taken.decision) == ("", "framing") and "en pause" in decided.why
     assert aside.cards.tell(str(c), "vas-y").outcome == "held"
     assert [e.kind for e in aside.cards.get(str(c)).journal[-3:]] == ["artifact", "note", "decision"]  # written, not lost
-    assert len(bodies(aside)) == told  # and nothing said to the orchestrator
+    assert len(bodies(aside)) == told  # and nothing said to the handler
     aside.cards.resume(str(c))
     said = bodies(aside)[told:]
     assert len(said) == 1 and said[0].index("une note") < said[0].index("allons-y") < said[0].index("vas-y")
@@ -203,7 +203,7 @@ def test_a_paused_card_is_not_started_by_the_pass_and_takes_no_place(aside):
     assert aside.cards.sweep().started == []
     on = aside.cards.on_board("pause")
     assert (on.turns.active, on.turns.queue) == ([], [])
-    assert aside.cards.get(str(c)).orchestrator is None
+    assert aside.cards.get(str(c)).handler is None
 
 
 def test_a_card_resumed_takes_its_turn_by_its_number_not_the_place_it_had(aside):
@@ -265,11 +265,11 @@ def test_archiving_keeps_the_pause_and_unarchiving_gives_it_back(aside):
 
 
 def test_the_limit_of_a_soft_pause_a_message_to_the_session_itself_still_wakes_it(aside):
-    """Session knows no card: `Sessions.tell` reaches the orchestrator's session whatever Card holds. Said so, not forgotten (ADR 0059)."""
+    """Session knows no card: `Sessions.tell` reaches the handler's session whatever Card holds. Said so, not forgotten (ADR 0059)."""
     c = new(aside)
     rest(aside, c)
     aside.cards.pause(str(c))
-    session = aside.cards.get(str(c)).orchestrator
+    session = aside.cards.get(str(c)).handler
     told = aside.sessions.tell(Tell(name=session.name, text="Debussy te parle"), DIRECTOR)
     assert told.outcome in ("resumed", "started")
     assert aside.sessions.get(session.id).messages[-1].body == "Debussy te parle"

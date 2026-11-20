@@ -1,15 +1,16 @@
-"""A session that gives way to a new one when its context reached what a brick above says (`Renewal`, ADR 0042 D5): read at the launch
+"""A session that gives way to a new one when its context reached what a brick above says (`LaunchTerms`, ADR 0042 D5): read at the launch
 of a run, never during one, by the tell that would launch it and by the pass that delivers what waited. Through `Sessions`, on a
 FakeAgent and an in-memory ledger."""
 
-from debussy.session import Renewal, Start, Tell
+from debussy.session import LaunchTerms, Start, Tell
 
 OWNER, ROLE = "ticket:12", "lead"
 START = Start(cwd="/w", model="opus", effort="high", title="Le ticket 12", instructions="Tu mènes le ticket 12.")
 
 
 def tell(w, text, renew=None, files=()):
-    return w.sessions.tell(Tell(name="lead-12", text=text, owner=OWNER, role=ROLE, start=START, renew=renew, files=list(files)))
+    w.terms_of = lambda owner, role: renew  # what the owner says at this launch
+    return w.sessions.tell(Tell(name="lead-12", text=text, owner=OWNER, role=ROLE, start=START, files=list(files)))
 
 
 def filled(w, t, used, result="fini"):
@@ -22,7 +23,7 @@ def filled(w, t, used, result="fini"):
 def test_a_tell_past_the_threshold_starts_a_new_session_of_the_same_owner_and_role(world):
     first = tell(world, "un")
     filled(world, first, 150_000, result="J'ai fini l'étape 2.")  # 75 %
-    second = tell(world, "deux", Renewal(at=0.7, instructions="Tu mènes le ticket 12."))
+    second = tell(world, "deux", LaunchTerms(at=0.7, instructions="Tu mènes le ticket 12."))
 
     assert (second.outcome, second.name) == ("started", "lead-12") and second.session != first.session
     old, new = world.sessions.get(first.session).session, world.sessions.get(second.session).session
@@ -38,7 +39,7 @@ def test_a_tell_past_the_threshold_starts_a_new_session_of_the_same_owner_and_ro
 def test_below_the_threshold_or_without_a_renewal_the_session_is_resumed(world):
     first = tell(world, "un")
     filled(world, first, 100_000)  # 50 %
-    assert tell(world, "deux", Renewal(at=0.7)).session == first.session
+    assert tell(world, "deux", LaunchTerms(at=0.7)).session == first.session
     last = world.sessions.get(first.session).runs[-1].id
     world.agent.usage(last, used=190_000, window=200_000)
     world.agent.finish(last)
@@ -49,7 +50,7 @@ def test_below_the_threshold_or_without_a_renewal_the_session_is_resumed(world):
 def test_a_session_never_run_or_running_is_not_renewed_during_its_run(world):
     first = tell(world, "un")
     world.agent.usage(first.run, used=190_000, window=200_000)  # still going: what it holds is read at its end
-    queued = tell(world, "deux", Renewal(at=0.7))
+    queued = tell(world, "deux", LaunchTerms(at=0.7))
     assert (queued.outcome, queued.session) == ("queued", first.session)
 
 
@@ -62,9 +63,10 @@ def test_what_waited_on_a_full_session_is_delivered_by_the_pass_to_its_successor
 
     def renew(owner, role):
         asked.append((owner, role))
-        return Renewal(at=0.8, instructions="Tu mènes le ticket 12.") if role == ROLE else None
+        return LaunchTerms(at=0.8, instructions="Tu mènes le ticket 12.") if role == ROLE else None
 
-    swept = world.sessions.sweep(renew=renew)
+    world.terms_of = renew
+    swept = world.sessions.sweep()
     assert swept.delivered == 1 and asked == [(OWNER, ROLE)]
     new = world.sessions.held(OWNER, ROLE)
     assert new.id != first.session and world.sessions.get(first.session).session.archived
@@ -80,7 +82,8 @@ def test_the_pass_without_a_renewal_resumes_the_full_session(world):
     tell(world, "deux")
     world.agent.usage(first.run, used=180_000, window=200_000)
     world.agent.finish(first.run)
-    world.sessions.sweep(renew=lambda owner, role: None)
+    world.terms_of = lambda owner, role: None
+    world.sessions.sweep()
     assert world.sessions.held(OWNER, ROLE).id == first.session and world.agent.launches[-1][0].prompt == "deux"
 
 
@@ -91,7 +94,8 @@ def test_a_file_that_waited_is_read_where_its_predecessor_kept_it(world):
     tell(world, "regarde", files=[Attachment(name="a.png", data=b"\x89PNG")])
     world.agent.usage(first.run, used=180_000, window=200_000)
     world.agent.finish(first.run)
-    world.sessions.sweep(renew=lambda owner, role: Renewal(at=0.5))
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.5)
+    world.sessions.sweep()
     [view] = world.sessions.get(first.session).messages[-1].files
     path = world.sessions.attachment(first.session, view.name)
     assert path.read_bytes() == b"\x89PNG" and str(path) in world.agent.launches[-1][0].prompt
@@ -100,30 +104,31 @@ def test_a_file_that_waited_is_read_where_its_predecessor_kept_it(world):
 def test_the_trail_says_which_session_took_over(world):
     first = tell(world, "un")
     filled(world, first, 150_000)
-    second = tell(world, "deux", Renewal(at=0.7))
+    second = tell(world, "deux", LaunchTerms(at=0.7))
     old = [(t.verb, t.detail) for t in world.sessions.trail(first.session)]
     new = [(t.verb, t.detail) for t in world.sessions.trail(second.session)]
     assert old[0][0] == "archive" and "75 %" in old[0][1]
     assert ("create", f"prend la suite de {first.session}") in new
 
 
-# ---- held for a relief, then handed over (ADR 0042, D5: a master's post relieves it, a brick above's act)
+# ---- held for a relief, then handed over (ADR 0042, D5: a steward's post relieves it, a brick above's act)
 
 
 def test_past_its_threshold_a_held_renewal_keeps_the_message_and_starts_nothing(world):
     first = tell(world, "un")
     filled(world, first, 150_000)
-    held = tell(world, "deux", Renewal(at=0.7, hold=True))
+    held = tell(world, "deux", LaunchTerms(at=0.7, hold=True))
     assert (held.outcome, held.session) == ("held", first.session) and "relève" in held.why
     assert len(world.agent.launches) == 1 and not world.sessions.get(first.session).session.archived
-    world.sessions.sweep(renew=lambda owner, role: Renewal(at=0.7, hold=True))
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, hold=True)
+    world.sessions.sweep()
     assert len(world.agent.launches) == 1  # the pass holds it too: it waits for its relief
 
 
 def test_a_session_hands_what_waits_for_it_to_another_and_is_archived(world):
     first = tell(world, "un")
     filled(world, first, 150_000)
-    tell(world, "deux", Renewal(at=0.7, hold=True))
+    tell(world, "deux", LaunchTerms(at=0.7, hold=True))
     other = Tell(name="lead-12.b", text="Ta passation.", start=Start(owner="ticket:13", role=ROLE, instructions="Tu mènes."))
     told = world.sessions.hand_over(first.session, other, "relevée")
     assert told.outcome == "started" and told.session != first.session

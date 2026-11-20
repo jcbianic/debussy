@@ -63,3 +63,20 @@ test("a browser that keeps nothing still works", async () => {
   await none.unmount();
   keeping(storage);
 });
+
+test("what is begun in a box survives a remount and is forgotten once the box has none left", async () => {
+  store.clear();
+  keeping(storage);
+  const BOX = { drafts: { q1: ANSWER }, prints: { q1: "p1" } };
+  const first = await mountComposable(() => useCardDrafts(() => "42"));
+  await tick(0);
+  first.result.boxes.value = { "plan:a": BOX };
+  assert.equal(JSON.parse(store.get("debussy:card:42:drafts")!).boxes["plan:a"].prints.q1, "p1");
+  await first.unmount();
+  const again = await mountComposable(() => useCardDrafts(() => "42"));
+  await tick(0);
+  assert.deepEqual(again.result.boxes.value, { "plan:a": BOX });
+  again.result.boxes.value = {};
+  assert.equal(store.has("debussy:card:42:drafts"), false);
+  await again.unmount();
+});

@@ -4,9 +4,9 @@ below is the one `prompts` gives the session that writes a board.
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
-carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **orchestrator** it is given,
+carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **handler** it is given,
 the agent that makes it move forward), the **repositories** its cards move forward (one by default: the instance's Product unless it names others), its look
-(an icon and a colour, to tell it apart at a glance), the post of its **master**, the agent it owns that watches over it as a whole, the
+(an icon and a colour, to tell it apart at a glance), the post of its **steward**, the agent it owns that watches over it as a whole, the
 which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023), and its **routines** (ADR 0041), the cards it opens
 by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
@@ -18,15 +18,18 @@ whose grammar is this module's:
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
                                         # one board at most in an instance
-    master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the instance's); a post is an agent
+    steward = { chef = 2, sous-chef = 1 } # optional: its Board Steward's post (default: board-steward, the instance's); a post is an agent
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60, brief = "…" }:
                                         # the threshold in percent of its sessions' context window, over its model's and the instance's
                                         # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
-                                        # `master = false` says it has none: `board tell` is refused, nobody is woken for it
+                                        # `steward = false` says it has none: `board tell` is refused, nobody is woken for it
+                                        # `master` is the former key of `steward` here, at a state's and at the watch's (and `master_after`
+                                        # of `steward_after`): read for one more version and said (`Definition.former`); both at once
+                                        # are refused: keep `steward` (ADR 0074)
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
-                                        # type `requete`, no master. The file then says only name, description, icon and color; any other
+                                        # type `requete`, no steward. The file then says only name, description, icon and color; any other
                                         # key or table is the model's, refused (the models: poste)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
@@ -44,8 +47,8 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
-    master = "promoter"                 # optional: its Stage Master's post, an agent the board owns, told each card that enters (ADR 0040)
-    master_after = "7d"                 # optional, with master: told a card only once it has stayed that long (1m to 7d), not on entry
+    steward = "promoter"                # optional: its Stage Steward's post, an agent the board owns, told each card that enters (ADR 0040)
+    steward_after = "7d"                # optional, with steward: told a card only once it has stayed that long (1m to 7d), not on entry
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -55,8 +58,9 @@ whose grammar is this module's:
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
-    orchestrator = "card-orchestrator"  # optional: the Orchestrator's post of this type, the agent each card is given, born with the
-                                        # card (default: none)
+    handler = "card-handler"            # optional: the Handler's post of this type, the agent each card is given, born with the
+                                        # card (default: none). `orchestrator` is its former key, read for one more version and said
+                                        # (`Definition.former`); both at once are refused: keep `handler` (ADR 0073)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
     from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
@@ -66,20 +70,22 @@ whose grammar is this module's:
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
-                                        # prototype (one self-contained HTML page the console plays in an isolated frame)
-                                        # or link (an https address, a PR, a ticket); see the Card brick
-    optional = false                    # optional: true: a card may never carry it, and no entry or decision may ask for it
+                                        # prototype (one self-contained HTML page the console plays in an isolated frame),
+                                        # dag (a TOML of [[nodes]], boxes joined by their needs, each with its [[nodes.questions]]; always
+                                        # interactive) or link (an https address, a PR, a ticket); see the Card brick
+    optional = false                    # optional: true: a card may never carry it, and no entry may ask for it (a decision's `on` may
+                                        # name it: it covers it when deposited, and ignores it when not)
     description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
-                                        # orchestrator reads it under the artifact in `board show --card-type`, with a demand and
+                                        # handler reads it under the artifact in `board show --card-type`, with a demand and
                                         # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
-                                        # and no `when` or `on` may ask for it
-    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
+                                        # and no `when` may ask for it; a decision's `on` may name it (ADR 0021, card 67)
+    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire and the only one of a dag): a deposit of
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
     skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
-                                        # produce and deposit this type; the orchestrator reads it under the artifact in `board show --card-type`
+                                        # produce and deposit this type; the handler reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
                                         # optional, and only with form = "captures": the axes a capture's config gives a value on
                                         # (words, up to 4 axes of up to 12 unique values); a capture's config then names every axis, and
@@ -91,16 +97,17 @@ whose grammar is this module's:
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
     label = "Verdict de cadrage"        # optional (default: the id)
-    on = ["diff"]                       # optional: the artifacts it is taken on (each deposited before it may be taken)
+    on = ["diff"]                       # optional: the artifacts it is taken on (each required one deposited before it may be taken; an
+                                        # optional one is covered when deposited, ignored when not)
                                         # (always the Director's: an agent asks for it, never takes it, ADR 0065; the former `by` is
                                         # still read, and said to be removed)
     options = [                         # one or more, at least one green
       { id = "go", label = "Go", green = true },               # green: it opens the condition `{ decision = "framing" }`
-      { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the orchestrator
+      { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the handler
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
-    id = "question"                     # a word, none of the core's (created, renamed, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
+    id = "question"                     # a word, none of the core's (created, renamed, split, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
@@ -114,13 +121,15 @@ whose grammar is this module's:
 
     [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
     first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
-                                        # and its orchestrator failed
+                                        # and its handler failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
-    [watch]                             # optional: the task masters, who are told of a card that stopped without a word (ADR 0046)
-    master = "gardien"                  # required: their post (like a state's `master`)
+    [watch]                             # optional: the task stewards, who are told of a card that stopped without a word (ADR 0046)
+    steward = "gardien"                 # required: their post (like a state's `steward`)
     stalled = "30m"                     # required: how long a card must have stood still, unexplained, to be told (1m to 7d)
-    pool = 5                            # optional: the cards each task master keeps at most (1 to 20; default 5)
+    silent = "45m"                      # optional: how long a card at work may go without a line in its journal, of anyone, before it is
+                                        # told (1m to 7d; no key: the board does not watch for it; there is no 0)
+    pool = 5                            # optional: the cards each task steward keeps at most (1 to 20; default 5)
 
     [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
     id = "architecture"                 # a word, unique among the routines
@@ -167,19 +176,20 @@ board does not declare (a **stray**, after the board was edited or its type chan
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
-An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `orchestrator`) is declared by the instance
-(`agents/<id>.toml`; the board declares none, ADR 0067), and the kind of the post is the key that declares it: a Board Master, a Stage Master, a
-Task Master or an Orchestrator; checked when the file is checked, edited or adopted, given what the instance declares
+An agent a post takes (its `steward`, a state's `steward`, the watch's `steward`, a type's `handler`) is declared by the instance
+(`agents/<id>.toml`; the board declares none, ADR 0067), and the kind of the post is the key that declares it: a Board Steward, a Stage Steward, a
+Task Steward or a Handler; checked when the file is checked, edited or adopted, given what the instance declares
 (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
-A condition (`when`) is one of three forms, the first two naming what at least one card type declares, and
+A condition (`when`) is one of four forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
 deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
-the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
+the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's handler
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
-conditions, never replaces them (ADR 0044). A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
+state, whatever its outcome (ADR 0069, D7), and when the card has none; no other value is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
 only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
@@ -206,7 +216,7 @@ from debussy.board.definition import (
     TestStep,
 )
 from debussy.board.model import (
-    BOARD_MASTER,
+    BOARD_STEWARD,
     CAPACITY_MAX,
     COLORS,
     CORE_KINDS,
@@ -215,20 +225,26 @@ from debussy.board.model import (
     EVERY,
     EVERY_MAX,
     EVERY_UNIT,
+    FORMER_MASTER,
+    FORMER_MASTER_AFTER,
+    FORMER_ORCHESTRATOR,
+    HANDLER,
     ICONS,
     LABEL_MAX,
     LATE_MAX,
-    MASTER_ROLE,
     NAME_AN_AGENT,
-    ORCHESTRATOR,
     POOL_MAX,
     REPOSITORY,
     ROLE,
     ROUTINE_QUOTAS,
     SHELL_OPERATORS,
-    STAGE_MASTER,
-    TASK_MASTER,
+    STAGE_STEWARD,
+    STEWARD,
+    STEWARD_AFTER,
+    STEWARD_ROLE,
+    TASK_STEWARD,
     TEST_STEPS_MAX,
+    TRIES_MAX,
     WEIGHT_MAX,
     WORD,
 )
@@ -239,8 +255,10 @@ from debussy.cycle import (
     OUTCOMES,
     SESSION_ONLY,
     WATCH_POOL,
+    WATCH_TRIES,
     Activity,
     CardType,
+    ChildrenEnded,
     Column,
     Condition,
     Cycle,
@@ -255,6 +273,9 @@ from debussy.cycle import (
     Watch,
 )
 from debussy.kernel.errors import invalid
+from debussy.kernel.views import Former
+
+HANDLER_KEY = HANDLER  # the key of a card type's post is the word of its function: `handler` (ADR 0073)
 
 
 def derived_id(repository: str) -> str:
@@ -272,16 +293,19 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
     x = _Reader().board(data)
     if agents is not None:
-        posts = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
-        posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
-        posts += [("watch.master", x.watch.master)] if x.watch else []
+        old = {f.place for f in x.former}
+        posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.steward)] + [
+            (_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)
+        ]
+        posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.steward) for i, s in enumerate(x.cards.states)]
+        posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.steward)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
             _held(at, post, agents)
     return x
 
 
 def post(value: Any, at: str, function: str, agents: Collection[str] | None = None) -> Post:
-    """A post declared outside a board's file (the instance's Instance Master, ADR 0042), in the grammar of a board's: an agent, a list
+    """A post declared outside a board's file (the instance's Instance Steward, ADR 0042), in the grammar of a board's: an agent, a list
     of agents or their weights, refused with its place `at`; `agents`: the ids of the agents the instance
     declares, those it takes checked declared; None: not checked."""
     p = _Reader().post(value, at, function)
@@ -341,12 +365,27 @@ def describe(text: str, changes: Mapping[str, str]) -> str:
     return "".join(out)
 
 
+def _said(place: str, new: str, old: str, former: set[str]) -> str:
+    """Where the file says a post of `place`: its key `new`, or the former key `old` it still says (`former`: their places)."""
+    return f"{place}.{old if f'{place}.{old}' in former else new}"
+
+
+def _key_at(i: int, former: set[str]) -> str:
+    """Where the file says the post of the `i`th card type: its `handler`, or the former key it still says (`former`: their places)."""
+    return f"types[{i}].{FORMER_ORCHESTRATOR if f'types[{i}].{FORMER_ORCHESTRATOR}' in former else HANDLER_KEY}"
+
+
 def _places(x: Definition) -> list[tuple[str, int, str]]:
     """Where the file says each post of `x.posts()`, in that order: its table's header, which one of that header (from 0) and its key."""
-    found = [("[board]", 0, "master")] if x.master else []
-    found += [("[[states]]", i, "master") for i, s in enumerate(x.cards.states) if s.master]
-    found += [("[[types]]", i, "orchestrator") for i, t in enumerate(x.cards.types) if t.orchestrator]
-    return [*found, ("[watch]", 0, "master")] if x.watch else found
+    old = {f.place for f in x.former}
+    found = [("[board]", 0, _said("board", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.steward else []
+    found += [
+        ("[[states]]", i, _said(f"states[{i}]", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])
+        for i, s in enumerate(x.cards.states)
+        if s.steward
+    ]
+    found += [("[[types]]", i, _key_at(i, old).rsplit(".", 1)[1]) for i, t in enumerate(x.cards.types) if t.handler]
+    return [*found, ("[watch]", 0, _said("watch", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.watch else found
 
 
 def _value(chunk: str, key: str) -> Any:
@@ -402,8 +441,8 @@ def recruit(text: str, x: Definition, n: int, agent: str) -> str:
     if start is None:
         raise invalid("DEFINITION", f"le fichier n'a pas le tableau {header} d'où vient ce poste")
     first = next((i for i in body if re.match(rf"\s*{key}\s*=", lines[i])), None)
-    if first is None:  # the default Board Master's post, which the file does not say: its agents, then the new one
-        post = x.master
+    if first is None:  # the default Board Steward's post, which the file does not say: its agents, then the new one
+        post = x.steward
         held = [a for a, _ in post.agents] if post else []
         end = max((i for i in body if lines[i].strip() and not lines[i].lstrip().startswith("#")), default=start - 1) + 1
         return "".join([*lines[:end], f"{key} = {_toml(_added(held[0] if len(held) == 1 else held, agent))}\n", *lines[end:]])
@@ -487,7 +526,7 @@ class _Reader:
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
         self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
-        self.decided_by: list[str] = []  # where a decision still says `by`, the former form (before ADR 0065): to remove
+        self.former: list[Former] = []  # where the file still says a former form, read for a version (ADR 0073)
 
     def board(self, data: dict[str, Any]) -> Definition:
         for moved in ("artifacts", "decisions", "orchestrator"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
@@ -496,16 +535,16 @@ class _Reader:
                     moved,
                     f"se déclare dans un type de carte : [[types]] puis [[types.{moved}]]"
                     if moved != "orchestrator"
-                    else 'se déclare dans un type de carte : [[types]] puis orchestrator = "<agent>"',
+                    else 'se déclare dans un type de carte : [[types]] puis handler = "<agent>"',
                 )
         if "roles" in data or "agents" in data:  # the agents' former forms, before ADR 0042 and before ADR 0067
             raise self.bad(
                 "agents" if "agents" in data else "roles",
                 "ne se lit plus : un agent s'écrit dans agents/<id>.toml de l'instance ; le texte propre au board est le brief du poste"
-                ' (orchestrator = { agents = "<id>", brief = "…" })',
+                ' (handler = { agents = "<id>", brief = "…" })',
             )
         if "master" in data:  # its inline instructions, before ADR 0032
-            raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
+            raise self.bad("master", NAME_AN_AGENT.format(key=STEWARD) + ", dans [board]")
         self.keys(
             data,
             "",
@@ -515,7 +554,8 @@ class _Reader:
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
             data, head = self.modeled(data, head)
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", STEWARD, FORMER_MASTER})
+        steward = self.former_key(head, "board", STEWARD, FORMER_MASTER)
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         former = self.repository(head.get("repository", ""), "board.repository")  # empty: the key is absent or says nothing
@@ -527,7 +567,9 @@ class _Reader:
             raise self.bad("board.self", f"true ou false, pas {is_self!r}")
         cards = self.cycle(name, data)
         columns = self.columns(data.get("columns"), cards.states)
-        master = None if head.get("master") is False else self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
+        board_steward = (
+            None if head.get(steward) is False else self.post(head.get(steward, STEWARD_ROLE), f"board.{steward}", BOARD_STEWARD)
+        )
         activity = self.activity(data.get("activity", {}))
         routines = self.routines(data.get("routines", []), cards)
         presets = self.presets(data.get("presets", []), cards)
@@ -538,7 +580,7 @@ class _Reader:
             cards,
             columns,
             description,
-            master,
+            board_steward,
             repositories,
             icon,
             color,
@@ -550,7 +592,7 @@ class _Reader:
             model,
             tests,
             bool(former),
-            tuple(self.decided_by),
+            tuple(self.former),
         )
 
     def repository(self, value: Any, at: str) -> str:
@@ -625,7 +667,12 @@ class _Reader:
         return replace(cycle, types=tuple(self.path(t, cycle) for t in types))
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
-        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator", "states", "from"})
+        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, FORMER_ORCHESTRATOR, "states", "from"})
+        if HANDLER_KEY in x and FORMER_ORCHESTRATOR in x:  # both: which is meant? the new key wins, and the file says so (ADR 0073)
+            raise self.bad(
+                at,
+                f"`{HANDLER_KEY}` et `{FORMER_ORCHESTRATOR}` à la fois : {FORMER_ORCHESTRATOR} est l'ancienne clé de {HANDLER_KEY}, garde `{HANDLER_KEY}`",
+            )
         id = self.word(x.get("id"), f"{at}.id")
         self.paths[id] = (x.get("states"), x.get("from", {}), at)
         artifacts = tuple(
@@ -634,15 +681,17 @@ class _Reader:
         self.unique([a.id for a in artifacts], f"{at}.artifacts")
         own = {a.id for a in artifacts}
         decisions = tuple(
-            self.decision(y, f"{at}.decisions[{i}]", own, {a.id for a in artifacts if a.optional})
-            for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
+            self.decision(y, f"{at}.decisions[{i}]", own) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
         )
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
         self.unique([k.id for k in journal], f"{at}.journal")
         self.answering(journal, f"{at}.journal")
-        orchestrator = self.post(x["orchestrator"], f"{at}.orchestrator", ORCHESTRATOR) if "orchestrator" in x else None
-        return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
+        key = HANDLER_KEY if HANDLER_KEY in x else FORMER_ORCHESTRATOR  # the former key reads as the handler's, and is said
+        if key == FORMER_ORCHESTRATOR and key in x:
+            self.former.append(Former(f"{at}.{key}", HANDLER_KEY))
+        handler = self.post(x[key], f"{at}.{key}", HANDLER) if key in x else None
+        return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, handler)
 
     def path(self, t: CardType, cycle: Cycle) -> CardType:
         """A type's path read against its board's states: in their order (all of them when it names none), its own `from` taken from
@@ -705,7 +754,26 @@ class _Reader:
                 raise self.bad(where, f"{k.answers!r} n'est pas un genre de ce type de carte ([[types.journal]])")
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start", "end", "fold", "master", "master_after", "demandable"})
+        self.keys(
+            s,
+            at,
+            {
+                "id",
+                "label",
+                "from",
+                "when",
+                "start",
+                "end",
+                "fold",
+                STEWARD,
+                STEWARD_AFTER,
+                FORMER_MASTER,
+                FORMER_MASTER_AFTER,
+                "demandable",
+            },
+        )
+        key = self.former_key(s, at, STEWARD, FORMER_MASTER)
+        delay = self.former_key(s, at, STEWARD_AFTER, FORMER_MASTER_AFTER)
         id = s["id"]
         sources = None
         if "from" in s:
@@ -717,12 +785,12 @@ class _Reader:
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une carte y finit : "success" ou "failure", pas {end!r}')
-        master = self.post(s["master"], f"{at}.master", STAGE_MASTER) if "master" in s else None
-        after = self.minutes(s["master_after"], f"{at}.master_after") if "master_after" in s else 0
-        if after and not master:
-            raise self.bad(f"{at}.master_after", "un délai n'a de sens qu'avec un stage master : ajoutez master = \"<agent>\"")
+        steward = self.post(s[key], f"{at}.{key}", STAGE_STEWARD) if key in s else None
+        after = self.minutes(s[delay], f"{at}.{delay}") if delay in s else 0
+        if after and not steward:
+            raise self.bad(f"{at}.{delay}", "un délai n'a de sens qu'avec un stage steward : ajoutez steward = \"<agent>\"")
         return State(
-            id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master, after, demandable
+            id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), steward, after, demandable
         )
 
     def demandable(self, value: Any, at: str) -> tuple[str, ...]:
@@ -734,12 +802,12 @@ class _Reader:
         self.unique(list(found), at)
         return found
 
-    def minutes(self, value: Any, at: str) -> int:
-        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week."""
+    def minutes(self, value: Any, at: str, example: str = '"30m"') -> int:
+        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week (`example`: the one the refusal quotes)."""
         found = EVERY.fullmatch(value) if isinstance(value, str) else None
         minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
         if not 1 <= minutes <= EVERY_MAX:
-            raise self.bad(at, f'une durée de 1m à 7d ("30m", "2h", "1d"), pas {value!r}')
+            raise self.bad(at, f'une durée de 1m à 7d ({example}, "2h", "1d"), pas {value!r}')
         return minutes
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
@@ -752,8 +820,14 @@ class _Reader:
 
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
-        if len(c) != 1 or not {"artifact", "decision", "demanded"} & c.keys():
-            raise self.bad(at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true }')
+        if len(c) != 1 or not {"artifact", "decision", "demanded", "children"} & c.keys():
+            raise self.bad(
+                at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true } ou { children = "ended" }'
+            )
+        if "children" in c:
+            if c["children"] != "ended":
+                raise self.bad(f"{at}.children", '"ended" : toutes les sous-cartes de la carte sont à un état de fin')
+            return ChildrenEnded()
         if "demanded" in c:
             if c["demanded"] is not True:
                 raise self.bad(f"{at}.demanded", "true : les artefacts demandés pour entrer dans cet état")
@@ -766,21 +840,17 @@ class _Reader:
         what = "une décision d'un type de carte ([[types.decisions]])"
         return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, what))
 
-    def decision(self, x: dict[str, Any], at: str, artifacts: set[str], optional: set[str]) -> Decision:
+    def decision(self, x: dict[str, Any], at: str, artifacts: set[str]) -> Decision:
         self.keys(x, at, {"id", "label", "on", "by", "options"})
         id = self.word(x.get("id"), f"{at}.id")
         on = tuple(
-            self.not_optional(
-                self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])"),
-                f"{at}.on",
-                optional,
-            )
+            self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])")
             for a in self.items(x.get("on", []), f"{at}.on")
         )
         if "by" in x:  # the former form: a decision is always the Director's now (ADR 0065, D6)
             if x["by"] not in ("", DIRECTOR_ONLY):
                 raise self.bad(f"{at}.by", "une décision est toujours prise par le Directeur : retirez by")
-            self.decided_by.append(f"{at}.by")
+            self.former.append(Former(f"{at}.by"))
         raw = self.tables(x.get("options", []), f"{at}.options")
         options = tuple(self.option(o, f"{at}.options[{i}]") for i, o in enumerate(raw))
         self.unique([o.id for o in options], f"{at}.options")
@@ -844,19 +914,28 @@ class _Reader:
         return Activity(first, late)
 
     def watch(self, value: Any) -> Watch:
-        """The board's watch (ADR 0046): its task masters' post and its threshold, both required, and its pool."""
+        """The board's watch (ADR 0046): its task stewards' post and its threshold, both required, its pool, and `silent`, a second threshold
+        for a card at work that says nothing, which it may leave out (ADR 0046, D2 bis)."""
         w = self.table(value, "watch")
-        self.keys(w, "watch", {"master", "pool", "stalled"})
-        if "master" not in w:
-            raise self.bad("watch.master", NAME_AN_AGENT.format(key="master") + ", dans [watch]")
-        master = self.post(w["master"], "watch.master", TASK_MASTER)
+        self.keys(w, "watch", {STEWARD, FORMER_MASTER, "pool", "stalled", "silent", "tries"})
+        key = self.former_key(w, "watch", STEWARD, FORMER_MASTER)
+        if key not in w:
+            raise self.bad(f"watch.{key}", NAME_AN_AGENT.format(key=STEWARD) + ", dans [watch]")
+        steward = self.post(w[key], f"watch.{key}", TASK_STEWARD)
         if "stalled" not in w:
             raise self.bad("watch.stalled", 'depuis combien de temps une carte arrêtée est signalée : stalled = "30m" (de 1m à 7d)')
         stalled = self.minutes(w["stalled"], "watch.stalled")
+        silent = self.minutes(w["silent"], "watch.silent", '"45m"') if "silent" in w else 0
         pool = w.get("pool", WATCH_POOL)
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
-            raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
-        return Watch(master, stalled, pool)
+            raise self.bad("watch.pool", f"le nombre de cartes d'un task steward, un entier de 1 à {POOL_MAX}, pas {pool!r}")
+        tries = w.get("tries", WATCH_TRIES)
+        if not isinstance(tries, int) or isinstance(tries, bool) or not 1 <= tries <= TRIES_MAX:
+            raise self.bad(
+                "watch.tries",
+                f"les fois qu'une carte arrêtée est signalée avant qu'on interroge le Directeur, un entier de 1 à {TRIES_MAX}, pas {tries!r}",
+            )
+        return Watch(steward, stalled, pool, silent, tries)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
         raw = self.tables(value, "test")
@@ -984,9 +1063,14 @@ class _Reader:
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        interactive = a.get("interactive", "always" if form == "questionnaire" else "never")
+        interactive = a.get("interactive", "always" if form in ("questionnaire", "dag") else "never")
         if interactive not in INTERACTIVES:
             raise self.bad(f"{at}.interactive", f"{', '.join(INTERACTIVES[:-1])} ou {INTERACTIVES[-1]}, pas {interactive!r}")
+        if form == "dag" and interactive != "always":
+            raise self.bad(
+                f"{at}.interactive",
+                f'un DAG est toujours interactif, ses boîtes non traitées suspendent le verdict : interactive = "always", pas {interactive!r}',
+            )
         description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
         if len(description) > DESCRIPTION_MAX:
             raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
@@ -1035,9 +1119,9 @@ class _Reader:
         return tuple(axes)
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
-        """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the
-        types its own card type declares optional; an entry (`when`), which names a type for every card type, to those any type of the
-        cycle declares optional: an id optional in one type and not in another is refused there."""
+        """A type an entry asks for: never an optional one, which a card may go without. An entry (`when`), which names a type for every
+        card type, is held to those any type of the cycle declares optional: an id optional in one type and not in another is refused
+        there. A decision's `on` may name an optional type (ADR 0021, card 67)."""
         if type in optional:
             raise self.bad(at, f"un artefact optionnel ne peut pas être exigé : {type!r} est optional = true")
         return type
@@ -1046,6 +1130,16 @@ class _Reader:
 
     def bad(self, at: str, why: str) -> Exception:
         return invalid("DEFINITION", f"{at} : {why}" if at else why)
+
+    def former_key(self, t: dict[str, Any], at: str, new: str, old: str) -> str:
+        """The key table `t` (at `at`) says a post or a delay at: `new`, or `old`, its former key, read as it and said (ADR 0074); both at
+        once are refused, the new one to keep."""
+        if new in t and old in t:
+            raise self.bad(at, f"`{new}` et `{old}` à la fois : {old} est l'ancienne clé de {new}, garde `{new}`")
+        if old in t:
+            self.former.append(Former(f"{at}.{old}", new))
+            return old
+        return new
 
     def keys(self, t: dict[str, Any], at: str, known: set[str]) -> None:
         if unknown := sorted(set(t) - known):

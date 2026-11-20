@@ -49,6 +49,8 @@ commande `gh` ou le `.git` d'un arbre. `test_the_core_runs_git_only_in_its_modul
 - **Les versions de Debussy** (`tags`, `run`, `PULL`, `repository.py`) : Debussy se met à jour lui-même ; ce n'est pas le travail
   d'un agent. L'instance ne fait plus que comparer des versions.
 - **La racine de l'arbre de `debussy test`** (`root`) : un regard sur les dossiers, sans processus.
+- **La mesure de l'arbre de `debussy test`** (`tree`) : le commit, l'état non commité, le diff contre la base et les lignes de chaque
+  fichier suivi, lus par Debussy ; un chiffre déposé par un agent ne serait qu'une affirmation de sa part (ajouté par l'ADR 0072).
 
 **D4. Un module, pas une extension, pour l'instant.** Une extension demanderait des prises que le core n'a pas (un panneau dans la page
 d'une carte, une remarque à adresse opaque). Le module rassemble ce qui reste ; s'il devait sortir du core, ce serait d'un bloc.

@@ -4,11 +4,10 @@
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
-import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
+import { dayOf, hour, lasting, shortTime, usd } from "../../../../app/utils/format.ts";
+import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
-/** A line of a card's journal, as a person reads it: its card, the state it was at, who wrote it, its data. */
-export type CardLine = Schemas["JournalLine"];
 /** A session the card owns, as the gateway gives it. */
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
@@ -25,7 +24,7 @@ export type CardLinkState = Schemas["LinkState"];
 /** A decision its board declares, which the card awaits: its options, each green or not, with a note or not. */
 export type CardDecision = Schemas["DecisionView"];
 export type CardOption = Schemas["OptionView"];
-/** A decision taken on the card, and what telling its orchestrator came to. */
+/** A decision taken on the card, and what telling its handler came to. */
 export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
@@ -69,12 +68,12 @@ export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
-/** The answers of a questionnaire sent at once, with the Director's closing word for the orchestrator (absent when there is none). */
+/** The answers of a questionnaire sent at once, with the Director's closing word for the handler (absent when there is none). */
 export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -108,7 +107,7 @@ export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
 export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
 
-/** The tab of the conversation with the card's orchestrator. */
+/** The tab of the conversation with the card's handler. */
 export const CARD_TALK_TAB = "echange";
 
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
@@ -131,7 +130,7 @@ export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string 
 export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
 
 /** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype not yet decided and newer than what a
- *  decision awaits on), else the type a decision awaits, else the talk when its orchestrator said something not read yet, else the type deposited last,
+ *  decision awaits on), else the type a decision awaits, else the talk when its handler said something not read yet, else the type deposited last,
  *  else its journal. */
 export function cardDefaultTab(groups: readonly CardGroup[], unread = false): string {
   const shelves = groups.flatMap((g) => g.types);
@@ -160,7 +159,7 @@ export function cardVerdictPieces(awaited: readonly Pick<CardAwaited, "deposits"
   return types.flatMap((type) => { const t = shelves.find((s) => s.type === type); return t ? [{ type, label: t.label, count: t.count }] : []; });
 }
 
-/** Whether the orchestrator ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
+/** Whether the handler ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
 export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs ?? 0) > seen;
 
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
@@ -221,98 +220,28 @@ export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board"
 export const cardAuthorMessage = (card: Pick<CardView, "id">, type: string, version: number, name: string) =>
   `À propos de ton artefact « ${name} » (${type}, version ${version}, carte ${card.id}) : `;
 
-/** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
-export type CardJournalPage = Schemas["JournalPage"];
-/** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
-export type CardJournalWho = "all" | "director";
-/** What a journal is read for: a card (and, put forward, one of its states), a board (and one of its states), or every
- *  card (nothing). */
-export type CardJournalScope = { card?: number | string; board?: string; state?: string };
-/** The lines a journal shows at first, then adds at each « plus anciennes »; the gateway gives 500 at most. */
-export const CARD_JOURNAL_PAGE = 50;
-export const CARD_JOURNAL_MAX = 500;
-
-/** A journal's read as the gateway takes it: its scope, whose lines, how many of the last ones. */
-export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, limit = CARD_JOURNAL_PAGE): Record<string, string | number> {
-  const q: Record<string, string | number> = { limit: Math.min(limit, CARD_JOURNAL_MAX) };
-  if (scope.card !== undefined && scope.card !== "") q.card = String(scope.card);
-  if (scope.board) q.board = scope.board;
-  if (scope.state && (q.card || scope.board)) q.state = scope.state;
-  if (who === "director") q.actor = "director";
-  return q;
-}
-
 /** A type in the card's menu: its label, and its board's reason when it refuses it. */
 export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.refused ? `${t.label} — ${t.refused}` : t.label);
 
 /** Where a card stands, in words: finished and how, or in progress. */
 export const cardOutcomeText = (o: string): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
 
-/** A line in words, after who wrote it: « a passé la carte à Construction ». */
-export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label" | "label">>): string {
-  if (l.kind === "created") return `a créé la carte « ${l.text} »`;
-  if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
-  if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
-  if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
-  if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
-  if (l.kind === "resumed") return "a repris la carte";
-  if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
-  if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
-  if (l.kind === "artifact") return `a déposé « ${l.text} »`;
-  if (l.kind === "decision") return `a décidé : ${l.text}`;
-  if (l.kind === "reply") return `a répondu : ${l.text}`;
-  if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
-  if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
-  if (l.kind === "type") return `a changé le type de la carte : ${l.text}`;
-  return `${l.label || l.kind} : ${l.text}`;   // a kind its card type declares, as it names it
-}
-
-const LINE_ICONS: Record<CardLine["kind"], string> = {
-  created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
-  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors",
-};
-/** A line's icon, by its kind. */
-export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";
-
-/** A line's hour, as the ledger writes it (UTC): « 14:02 ». */
-export const cardLineHour = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
-
-const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-/** A day of the ledger (UTC, `2026-11-07`) in words, from `now`: « Aujourd'hui », « Hier », « samedi 7 novembre ». */
-export function cardDayLabel(day: string, now: number): string {
-  const today = new Date(now).toISOString().slice(0, 10);
-  const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
-  if (day === today) return "Aujourd'hui";
-  if (day === yesterday) return "Hier";
-  const t = Date.parse(`${day}T12:00:00Z`);
-  return Number.isNaN(t) ? day : DAY.format(t);
-}
-
-/** A journal's lines (given oldest first) as they are read: by day, the newest day first, the newest line first in it. */
-export function cardJournalDays(lines: readonly CardLine[], now: number): { day: string; label: string; lines: CardLine[] }[] {
-  const days: { day: string; label: string; lines: CardLine[] }[] = [];
-  for (const l of [...lines].reverse()) {
-    const day = l.at.slice(0, 10);
-    const last = days[days.length - 1];
-    if (last && last.day === day) last.lines.push(l);
-    else days.push({ day, label: cardDayLabel(day, now), lines: [l] });
-  }
-  return days;
-}
-
-/** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
-export type CardsShown = "current" | "archived";
+/** Which cards the list shows: those not archived (the default), the ones that await the Director (« À vous », the brick's own list of them),
+ * or the archived ones. It lives in the URL (`?mine=1`, `?archived=1`). */
+export type CardsShown = "current" | "mine" | "archived";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
-/** What the URL asks the list to show; an odd value is the default. */
-export function cardsShown(query: RouteQuery): CardsShown {
-  const v = Array.isArray(query.archived) ? query.archived[0] : query.archived;
-  return v === "1" || v === "true" ? "archived" : "current";
-}
+const flag = (v: string | (string | null)[] | null | undefined) => {
+  const one = Array.isArray(v) ? v[0] : v;
+  return one === "1" || one === "true";
+};
+
+/** What the URL asks the list to show; an odd value is the default, and the archive wins over « À vous ». */
+export const cardsShown = (query: RouteQuery): CardsShown => (flag(query.archived) ? "archived" : flag(query.mine) ? "mine" : "current");
 
 /** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
-export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (shown === "archived" ? { archived: "1" } : {});
+export const cardsShownQuery = (shown: CardsShown): Record<string, string> =>
+  shown === "archived" ? { archived: "1" } : shown === "mine" ? { mine: "1" } : {};
 
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
@@ -374,7 +303,10 @@ export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
 export type CardCaptureDraft = { artifact: number; validated: boolean; text: string };
 export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
-export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts };
+/** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
+export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };
+export type CardBoxDrafts = Record<string, CardBoxDraft>;
+export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts; boxes: CardBoxDrafts };
 
 /** Where a card's drafts (and, apart, the proposal of its prototype) are kept in the browser, one each per card. */
 export const cardDraftsStore = (card: string) => `debussy:card:${card}:drafts`;
@@ -384,31 +316,81 @@ const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 
 /** The drafts read back from what was kept: the sound ones, none if it is not what was written. */
 export function cardDraftsRead(raw: string | null): CardDrafts {
-  const none: CardDrafts = { answers: {}, captures: {} };
+  const none: CardDrafts = { answers: {}, captures: {}, boxes: {} };
   try {
     const kept: unknown = raw ? JSON.parse(raw) : null;
     if (!isRecord(kept)) return none;
     const answers = isRecord(kept.answers) ? Object.entries(kept.answers).flatMap(([deposit, qs]) => (isRecord(qs) ? [[deposit, Object.fromEntries(Object.entries(qs).filter(([, d]) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string"))]] : [])) : [];
     const captures = isRecord(kept.captures) ? Object.entries(kept.captures).filter(([, d]) => isRecord(d) && Number.isInteger(d.artifact) && typeof d.validated === "boolean" && typeof d.text === "string") : [];
-    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts };
+    const sound = (d: unknown) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string";
+    const boxes = isRecord(kept.boxes) ? Object.entries(kept.boxes).filter(([, b]) => isRecord(b) && isRecord(b.drafts) && isRecord(b.prints) && Object.values(b.drafts).every(sound) && Object.values(b.prints).every((p) => typeof p === "string")) : [];
+    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts, boxes: Object.fromEntries(boxes) as CardBoxDrafts };
   } catch {
     return none;
   }
 }
 
-/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, and the page of the open tab's artifact (f). The page declares them in its meta and gives them their acts. */
+/** The command that unfolds, or folds, the wider contexts of the questionnaire's current deposit (`c`; card 61). The card's tab and the questionnaire's artifact page both declare it. */
+export const CARD_QUESTION_CONTEXT = { id: "card.question.context", label: "Contexte élargi : déplier, replier tout", icon: "i-lucide-chevrons-up-down", keys: ["c"] } as const;
+
+/** The commands of a card's dag: back to the whole DAG from a box (Échap), and the next box that waits for the Director (no key of its own). */
+const CARD_DAG_BACK = { id: "card.dag.back", label: "Revenir au DAG", icon: "i-lucide-network", keys: ["escape"] } as const;
+const CARD_DAG_NEXT = { id: "card.dag.next", label: "Prochaine boîte prête", icon: "i-lucide-arrow-right-to-line", keys: [] } as const;
+/** Moving in the DAG in full: the arrows follow the links (left, the box this one needs; right, the one it unblocks) and go along a level (up, down), the box chosen taking the focus, so that Enter, on a button, enters it. The dag gives their acts. */
+const CARD_DAG_MOVES = [
+  { id: "card.dag.need", label: "DAG : la boîte dont dépend la choisie", icon: "i-lucide-arrow-left", keys: ["arrowleft"] },
+  { id: "card.dag.unblock", label: "DAG : la boîte que débloque la choisie", icon: "i-lucide-arrow-right", keys: ["arrowright"] },
+  { id: "card.dag.prev", label: "DAG : la boîte avant, dans le même niveau", icon: "i-lucide-arrow-up", keys: ["arrowup"] },
+  { id: "card.dag.after", label: "DAG : la boîte après, dans le même niveau", icon: "i-lucide-arrow-down", keys: ["arrowdown"] },
+] as const;
+
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
   { id: "card.pause", label: "Mettre la carte en pause, ou la reprendre", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
+  CARD_QUESTION_CONTEXT,
+  CARD_DAG_BACK,
+  CARD_DAG_NEXT,
+  ...CARD_DAG_MOVES,
 ] };
 
+/** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES] };
+
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
- *  the open tab holds a version that has one (`open`), and `pause`, which puts the card aside or takes it back when it is not archived. */
-export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause,
+ *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
+ *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
+ *  (otherwise Échap is left to the page), and `next`, given only when another box waits. */
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next,
 });
+
+/** What a wider context is kept open by: the deposit and the question, so that two versions of one questionnaire never share a state. */
+export const cardContextKey = (deposit: { id: number }, question: { id: string }) => `${deposit.id}:${question.id}`;
+
+/** The keys of the questions of a deposit that have a wider context. */
+export const cardContextKeys = (deposit: { id: number; questions: readonly { id: string; background: string }[] }) =>
+  deposit.questions.filter((q) => q.background).map((q) => cardContextKey(deposit, q));
+
+/** The set once `c` is pressed: every one of `keys` unfolded when one of them is folded, else every one folded; the others stay as they were. */
+export function cardContextsToggled(open: ReadonlySet<string>, keys: readonly string[]): Set<string> {
+  const next = new Set(open);
+  const unfold = keys.some((k) => !open.has(k));
+  for (const k of keys) {
+    if (unfold) next.add(k); else next.delete(k);
+  }
+  return next;
+}
+
+/** The current deposit of a questionnaire: the last one of its last version (none: not a questionnaire, or nothing deposited). Of a dag, the
+ *  box open (`box`) as one: the dag's deposit with the questions of that box (none when no box is open). */
+export function cardContextDeposit(shelf: Pick<CardShelf, "form" | "versions"> | undefined, box = ""): { id: number; questions: CardQuestion[] } | undefined {
+  const last = shelf?.versions.at(-1)?.deposits.at(-1);
+  if (shelf?.form === "dag") { const n = last?.nodes.find((x) => x.id === box); return last && n ? { id: last.id, questions: n.questions } : undefined; }
+  return shelf?.form === "questionnaire" ? last : undefined;
+}
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */
 export function cardFileName(path: string): { name: string; dir: string } {
@@ -420,7 +402,7 @@ export function cardFileName(path: string): { name: string; dir: string } {
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
 /** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
-export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv)$/i.test(a.name);
+export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv|mmd)$/i.test(a.name);
 
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);
@@ -430,6 +412,9 @@ export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|d
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
+
+/** Whether an image artifact is an SVG, the one kind that follows the palette (inverted in dark mode). */
+export const cardArtifactIsSvg = (a: Pick<CardArtifact, "name">) => /\.svg$/i.test(a.name);
 
 /** Whether an artifact is shown as a video in a player, by its name. */
 export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(a.name);
@@ -525,10 +510,10 @@ export const cardFrictionChips = (t: CardTimelineView): CardFrictionChip[] =>
 export const cardPhaseLabel = (p: CardPhase): string => (p.state ? p.label : "Avant son premier état");
 
 /** When a phase began and ended, to the minute (« maintenant » while the card is in it; its end's hour alone, the same day). */
-export function cardPhaseWindow(p: CardPhase): string {
-  const start = shortTime(p.start);
-  const end = shortTime(p.end);
-  return `${start} → ${p.open ? "maintenant" : end.slice(0, 5) === start.slice(0, 5) ? end.slice(6) : end}`;
+export function cardPhaseWindow(p: CardPhase, zone: string): string {
+  const start = shortTime(p.start, zone);
+  if (p.open) return `${start} → maintenant`;
+  return `${start} → ${dayOf(p.end, zone) === dayOf(p.start, zone) ? hour(p.end, zone) : shortTime(p.end, zone)}`;
 }
 
 /** A phase is unfolded at first when it is the card's last (it is in it, or ended there), or when it met friction. */
@@ -538,7 +523,7 @@ export const cardPhaseUnfolded = (p: CardPhase, last: boolean): boolean => last 
 export function cardRowText(r: CardRow): string {
   if (r.kind === "run") return `${r.session_name} · run ${r.run} ${CARD_RUN[r.status] ?? r.status}`;
   if (r.kind === "wait") return `Attente du Directeur : ${r.text}${r.open ? " (en cours)" : ""}`;
-  return `${r.actor_name} ${cardLineText(r)}`;
+  return `${r.actor_name} ${journalLineText(r)}`;
 }
 const CARD_RUN: Record<string, string> = { starting: "qui démarre", running: "en cours", done: "terminé", failed: "en échec", stopped: "arrêté", lost: "perdu" };
 
@@ -546,7 +531,7 @@ const CARD_RUN: Record<string, string> = { starting: "qui démarre", running: "e
 export function cardRowIcon(r: CardRow): string {
   if (r.kind === "run") return r.friction ? "i-lucide-circle-x" : "i-lucide-terminal";
   if (r.kind === "wait") return "i-lucide-hourglass";
-  return cardLineIcon(r);
+  return journalLineIcon(r);
 }
 
 /** The icon a card's board draws, from its name (Lucide's, as the view gives it: callers draw none for an empty name). */
@@ -587,7 +572,7 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
 
-const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { orchestrator: "Orchestrateur", delegation: "Délégation", direct: "Donnée à la main" };
+const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main" };
 const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
 
 /** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
@@ -638,15 +623,62 @@ export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string;
   });
 }
 
-/** The cost's split in a bar: who worked, by part (the orchestrator, the delegations together, what was given by hand), each with its
+/** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
  * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
-export function cardRailCost(c: CardCost): { parts: { part: "orchestrator" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
-  const labels = { orchestrator: "Orchestrateur", delegation: "Délégations", direct: "À la main" } as const;
-  const sum = (p: "orchestrator" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
+export function cardRailCost(c: CardCost): { parts: { part: "handler" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
+  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main" } as const;
+  const sum = (p: "handler" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
   const pct = (n: number) => (c.total_usd ? Math.round((n / c.total_usd) * 100) : 0);
-  const parts = (["orchestrator", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
+  const parts = (["handler", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
+}
+
+export type CardMeasureRow = Schemas["MeasureRow"];
+
+const QUALITY_LABELS = { lines: "Lignes", concentration: "Concentration", hotspots: "Points chauds", coverage: "Couverture", tests: "Tests", complexity: "Complexité", debts: "Dettes" } as const;
+const QUALITY_FIGURES: Record<string, string> = { source: "source", test: "test", ratio: "ratio" };
+const QUALITY_SPREAD: Record<string, string> = { p95: "p95", top5: "top 5 %", grown: "grossit au-dessus du p95" };
+
+// The words of the repository's report (ADR 0070), by metric: a figure is named in its metric, so « lines » of the coverage is not the lines'.
+const QUALITY_REPORTED: Record<string, Record<string, string>> = {
+  coverage: { total: "globale", lines: "lignes", branches: "branches", patch_covered: "lignes du patch couvertes", patch_total: "lignes du patch" },
+  complexity: { python: "Python", console: "console" },
+  debts: { lists: "listes", escapes: "échappatoires" },
+  tests: { pytest: "pytest", console: "console", e2e: "e2e", slow: "de plus d'1 s" },
+};
+const QUALITY_PERCENT = new Set(["total", "lines", "branches"]);
+const QUALITY_HOT: Record<string, string> = { touched: "points chauds touchés", top5_share: "part des 5 premiers" };
+
+/** A number with its sign, comma for decimals: `+2`, `−1`, `+0,2`; a zero has none. */
+function signed(v: number): string {
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${String(Math.abs(v)).replace(".", ",")}`;
+}
+
+/** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
+function cardQualityFigure(f: Schemas["MeasureFigure"], metric = ""): string {
+  if (f.name.endsWith("_delta")) {  // the card against the reference, frozen when it was measured
+    const name = f.name.slice(0, -6);
+    const word = name.startsWith("time.") ? `durée ${name === "time.total" ? "totale" : name.slice(5)}` : (QUALITY_REPORTED[metric]?.[name] ?? name);
+    return `Δ ${word} ${signed(f.value)}${name.startsWith("time.") ? " s" : metric === "coverage" ? " pt" : ""}`;
+  }
+  if (metric === "hotspots" && QUALITY_HOT[f.name]) return `${QUALITY_HOT[f.name]} ${f.name === "top5_share" ? `${Math.round(f.value * 100)} %` : f.value}`;
+  if (f.name.startsWith("time.")) return `durée ${f.name === "time.total" ? "totale" : f.name.slice(5)} ${String(f.value).replace(".", ",")} s`;
+  const word = QUALITY_REPORTED[metric]?.[f.name];
+  if (word) return `${word} ${String(f.value).replace(".", ",")}${metric === "coverage" && QUALITY_PERCENT.has(f.name) ? " %" : ""}`;
+  const [kind, change] = f.name.split("_");
+  const spread = QUALITY_SPREAD[change ?? ""];
+  if (spread) return `${QUALITY_FIGURES[kind!] ?? kind} ${spread} ${change === "top5" ? `${Math.round(f.value * 100)} %` : f.value}`;
+  if (change === "added" || change === "removed") return `${QUALITY_FIGURES[kind!] ?? kind} ${change === "added" ? "+" : "−"}${f.value}`;
+  return `${QUALITY_FIGURES[f.name] ?? f.name} ${String(f.value).replace(".", ",")}`;
+}
+
+/** The seven metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
+ * measure does not give is « absente », never 0. */
+export function cardQualityRows(rows: readonly CardMeasureRow[]): { metric: string; label: string; card: string; repo: string }[] {
+  const reading = (metric: string, figures: CardMeasureRow["card"], files: readonly string[] = []) =>
+    figures ? figures.map((f) => cardQualityFigure(f, metric)).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : "absente";
+  return rows.map((r) => ({ metric: r.metric, label: QUALITY_LABELS[r.metric], card: reading(r.metric, r.card, r.files), repo: reading(r.metric, r.repo) }));
 }
 
 /** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */
@@ -659,3 +691,46 @@ export function cardRailMetrics(t: CardTimelineView): { label: string; value: st
     { label: "Interventions du Directeur", value: String(t.interventions) },
   ];
 }
+
+/** The version a type shows: the one `?v=` asks for (as the address says it, a string, or as a number) when the type has it, else the one pinned (`known`: the newest the page knew when the type opened, so that a version that arrives moves nothing), else the newest (0 when nothing is deposited). */
+export function cardVersionShown(asked: unknown, versions: readonly { n: number }[], known = 0): number {
+  const n = typeof asked === "number" ? asked : typeof asked === "string" && /^\d+$/.test(asked) ? Number(asked) : 0;
+  if (versions.some((v) => v.n === n)) return n;
+  return versions.some((v) => v.n === known) ? known : (versions.at(-1)?.n ?? 0);
+}
+
+/** The versions that arrived while the type was read: those numbered above the newest known (nothing is new while nothing is known). */
+export function cardVersionsFresh(versions: readonly { n: number }[], known: number): number[] {
+  return known ? versions.filter((v) => v.n > known).map((v) => v.n) : [];
+}
+
+/** What a version says of itself: `ok` (its decision is green), `bad` (it is not), `awaited` (the current one, while a decision awaits on it), else nothing. */
+export function cardVersionState(shelf: { awaited: boolean; versions: readonly { n: number }[] }, v: Pick<CardVersion, "n" | "decision">): "ok" | "bad" | "awaited" | undefined {
+  if (v.decision) return v.decision.green ? "ok" : "bad";
+  return shelf.awaited && shelf.versions.at(-1)?.n === v.n ? "awaited" : undefined;
+}
+
+
+/** The pieces a verdict is taken on, as the panel shows them: the last deposit of each type its decisions are taken on, in the order they come. */
+export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas["ArtifactView"][] }[]): Schemas["ArtifactView"][] {
+  const last = new Map<string, Schemas["ArtifactView"]>();
+  for (const d of awaited.flatMap((x) => x.deposits)) if (d.id > (last.get(d.type)?.id ?? 0)) last.set(d.type, d);
+  return [...last.values()];
+}
+
+/** The answers given to the card's questionnaires (the last deposit of each one's current version): what the Director said, read beside the pieces. */
+export function cardDecideAnswers(groups: readonly Schemas["ArtifactGroup"][]): Schemas["QuestionView"][] {
+  return groups.flatMap((g) => g.types).filter((s) => s.form === "questionnaire")
+    .flatMap((s) => s.versions.at(-1)?.deposits.at(-1)?.questions ?? []).filter((q) => q.answer);
+}
+
+/** What the panel says when a card has no verdict to take: its handler owes a deposit (the card's own `waits_on`), else the verdict already taken (« Déjà tranchée : Go, 12:50 »), else nothing. */
+export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" | "decisions">): string {
+  if (card.activity.waits_for === "handler") return `Rien à trancher : son handler doit ${card.activity.waits_on}`;
+  const taken = card.decisions.at(-1);
+  if (taken) return `Déjà tranchée : ${taken.text.split(" : ").pop()}, ${taken.at.slice(11, 16)}`;
+  return "Rien à trancher sur cette carte.";
+}
+
+/** The button that leaves a card for the next, with how many wait. */
+export const cardDecideNextText = (left: number) => `Carte suivante (${left} restante${left > 1 ? "s" : ""})`;

@@ -16,22 +16,22 @@ def commands(id: str) -> set[str]:
     return {" ".join(m.group(1).split()[:2]) for m in re.finditer(r"`debussy ((?:[a-z]+ ?){1,2})", text)}
 
 
-def test_the_card_orchestrator_template_carries_how_to_move_a_card_and_how_to_test():
-    assert commands("card-orchestrator") >= {
+def test_the_card_handler_template_carries_how_to_move_a_card_and_how_to_test():
+    assert commands("card-handler") >= {
         *(f"card {w}" for w in ("show", "artifact", "decide", "write", "state", "progress")),
         *("test", "run"),
     }
 
 
-def test_the_board_master_template_carries_the_board_the_cards_and_the_title_of_its_conversation():
-    assert commands("board-master") >= {
+def test_the_board_steward_template_carries_the_board_the_cards_and_the_title_of_its_conversation():
+    assert commands("board-steward") >= {
         *(f"card {w}" for w in ("list", "show", "state", "type", "write", "issues", "arm")),
         *("board show", "board note", "session annotate"),
     }
 
 
-def test_the_task_master_template_carries_how_to_relaunch_a_stalled_card():
-    assert commands("task-master") >= {"card show", "card relaunch"}
+def test_the_task_steward_template_carries_how_to_relaunch_a_stalled_card():
+    assert commands("task-steward") >= {"card show", "card relaunch"}
 
 
 def test_the_archivist_template_carries_how_to_file_a_finished_card():
@@ -40,7 +40,7 @@ def test_the_archivist_template_carries_how_to_file_a_finished_card():
 
 def test_an_agent_with_no_file_is_known_by_its_template_and_a_file_is_known_by_itself(world):
     """What a post may name: with no file, the package's template (the core declares no agent: ADR 0042, D1 bis)."""
-    assert {"card-orchestrator", "board-master", "task-master"} <= set(world.assignments.declared())
+    assert {"card-handler", "board-steward", "task-steward"} <= set(world.assignments.declared())
     (world.folder.parent / "agents").mkdir(parents=True, exist_ok=True)
     (world.folder.parent / "agents" / "poulenc.toml").write_text("")
     assert "poulenc" in world.assignments.declared()

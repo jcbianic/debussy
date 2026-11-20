@@ -2,13 +2,14 @@
 it studies, reads the assignments the Director chose and proposes a new version of its file, kept and shown on its page against its file
 now. Through `Assignments`' interface, on the World's ledger (a FakeAgent runs nothing); the owners are made up (`ticket:7`)."""
 
+import json
 from typing import Literal
 
 import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import AssignmentTell, Birth, Learning
+from debussy.agent import AssignmentTell, Birth, Learning, model
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -206,6 +207,21 @@ def test_one_born_before_its_agent_was_kept_says_where_to_read_it(world):
     _, brief = learning_of(world)
     assert "Le core le déclare aussi" not in brief
     assert "Née avant que l'affectation garde son agent : ses sessions disent ce qu'il était." in brief
+
+
+def test_one_born_of_an_agent_that_kept_a_reports_to_is_still_read_as_the_same_version(world):
+    declare(world, "lead", FILE)
+    play(world, 7)
+    play(world, 8)
+    kept = json.loads(world.ledger.db.execute("SELECT agent FROM assignments WHERE name = 'lead-8'").fetchone()[0])
+    old = json.dumps({**kept, "reports_to": "ravel"}, ensure_ascii=False)  # what an agent kept before ADR 0069
+    world.ledger.db.execute("UPDATE assignments SET agent = ? WHERE name = 'lead-8'", (old,))
+    versions = world.assignments.agent("lead").versions
+    assert [(v.number, v.assignments) for v in versions] == [(1, 2)]  # the same version as the one without the key
+    assert model.changed(old, json.dumps(kept, ensure_ascii=False)) == []
+    world.assignments.learn("lead", Learning(among="all"))
+    _, brief = learning_of(world)
+    assert " lead-8 " in brief and "### Version 1\n\n- toutes les permissions de Claude Code\n\nTu mènes." in brief
 
 
 def test_a_brief_lists_the_newest_assignments_and_says_how_many_more_there_are(world):
