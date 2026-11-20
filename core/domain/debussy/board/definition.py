@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, STEWARD_POST
-from debussy.cycle import Activity, Column, Cycle, Post, Watch
+from debussy.cycle import Activity, Column, Cycle, Post, Targets, Watch
 from debussy.kernel.views import Former
 
 
@@ -107,6 +107,7 @@ class Definition:
     requests_for: str = (
         ""  # a post's board: whose requests it holds, `for` ("instance" or "steward:<board>", card 58); empty: it says nothing
     )
+    targets: Targets = field(default_factory=Targets)  # its indicative figures, by type and by state (`[targets]`, ADR 0077); none: none
 
     @property
     def addressee(self) -> tuple[str, str] | None:

@@ -6,10 +6,12 @@ handlers), the conditions of a state and their judgement, and how a board weighs
 Its interface is this package:
 
     from debussy.cycle import Cycle, Cycles, Facts
-    cycles = Cycles.of(cards, columns, activity, watch)    # what a board's file gives: its cycle, its columns; a card reads
+    cycles = Cycles.of(cards, columns, activity, watch, targets)    # what a board's file gives: its cycle, its columns; a card reads
                                                    # its board's through `cycle_for(board)`, which the composition root hands it
     cycles.columns; Cycles.none()                  # its cards' states grouped for the console; the cycles of a card on no board
     rules = cycles.cards                           # (`CycleRules`) a cycle's judgement read once, in views
+    rules.targets.gaps(type, state, cost=, lead_s=, stay_s=)    # a board's targets (ADR 0077), `Targets`: each figure read against its
+                                                   # target; a `Gap` says whether it is `over` and by how much (`delta`)
     rules.start; rules.states; rules.types         # where a card is born, its states (`StateView`, `end`), its types (`CardTypeView`)
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
     rules.moves(facts); rules.awaited(facts)       # each other state and why it may not enter it now; the decisions it awaits
@@ -26,7 +28,7 @@ Its interface is this package:
     fold(lines)                                    # what a cycle reads of a journal (any brick's lines): the last deposit of each type,
                                                    # the last decision of each, the last demand for each state (`Facts`)
 
-    Cycle, State, CardType, Column, Post, Activity, Watch, the conditions    what a board's grammar builds a cycle of
+    Cycle, State, CardType, Column, Post, Activity, Watch, Targets, the conditions    what a board's grammar builds a cycle of
 
 Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), views.py (what crosses the
 interface), rules.py (`CycleRules`, `Cycles`). Refusals are `kernel.errors.DomainError`s."""
@@ -58,6 +60,7 @@ from debussy.cycle.model import (
     Option,
     Post,
     State,
+    Targets,
     Wait,
     Watch,
     Works,
@@ -119,6 +122,7 @@ __all__ = [
     "State",
     "StateView",
     "StepView",
+    "Targets",
     "Wait",
     "WaitingView",
     "Watch",

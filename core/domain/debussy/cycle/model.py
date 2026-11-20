@@ -203,6 +203,50 @@ class State:
 
 
 @dataclass(frozen=True)
+class Gap:
+    """A figure read against its target (ADR 0077): the `measure` (`cost`, `lead` or `stay`), the `state` it is read in (`stay` alone),
+    its `value` and its `target`, in dollars for a cost and in seconds for the others."""
+
+    measure: str
+    state: str
+    value: float
+    target: float
+
+    @property
+    def over(self) -> bool:
+        """Whether the figure is above its target: a target is indicative, and one met exactly is met."""
+        return self.value > self.target
+
+    @property
+    def delta(self) -> float:
+        """What the figure is above its target; negative under it."""
+        return self.value - self.target
+
+
+@dataclass(frozen=True)
+class Targets:
+    """A board's targets (ADR 0077): `cost` in dollars and `lead` in seconds by card type, `stay` in seconds by state. Indicative:
+    nothing is refused, held back or moved for them. False when the board sets none."""
+
+    cost: tuple[tuple[str, float], ...] = ()
+    lead: tuple[tuple[str, int], ...] = ()
+    stay: tuple[tuple[str, int], ...] = ()
+
+    def __bool__(self) -> bool:
+        return bool(self.cost or self.lead or self.stay)
+
+    def gaps(self, type: str, state: str, *, cost: float | None, lead_s: float | None, stay_s: float | None) -> tuple[Gap, ...]:
+        """The gap of each figure read (None: not read) that has a target for the card's `type` or its `state`, in the order cost,
+        lead, stay. The figures are the caller's to compute; the rule that sets them against a target is this one."""
+        found = (
+            ("cost", "", cost, dict(self.cost).get(type)),
+            ("lead", "", lead_s, dict(self.lead).get(type)),
+            ("stay", state, stay_s, dict(self.stay).get(state)),
+        )
+        return tuple(Gap(m, st, value, target) for m, st, value, target in found if value is not None and target is not None)
+
+
+@dataclass(frozen=True)
 class Watch:
     """A board's watch (ADR 0046): the post of its task stewards, `stalled` the minutes a card must have stood still, unexplained, to be
     told to one of them, `pool` the cards each keeps at most, `silent` the minutes a card at work may go without a line (0: the

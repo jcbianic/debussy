@@ -141,4 +141,4 @@ class Rules:
 def cycles(x: definition.Definition) -> Cycles:
     """What a board's definition gives of its cycles (`Boards.cycles`): the cycle of its cards, the columns of its
     cards' states, weighed by its `[activity]` and its `[watch]`."""
-    return Cycles.of(x.cards, x.columns, x.activity, x.watch)
+    return Cycles.of(x.cards, x.columns, x.activity, x.watch, x.targets)

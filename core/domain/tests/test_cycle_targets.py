@@ -1,0 +1,40 @@
+"""A board's targets (ADR 0077): what the module Cycle says of a figure against its target, pure; and `Cycles` carrying them."""
+
+from debussy.cycle import Cycle, Cycles, State, Targets
+from debussy.cycle import model as c
+
+TARGETS = Targets(cost=(("m", 8.0),), lead=(("m", 172800),), stay=(("landing", 900),))
+
+
+def gaps(targets=TARGETS, type="m", state="landing", **read):
+    return targets.gaps(type, state, **{"cost": None, "lead_s": None, "stay_s": None, **read})
+
+
+def test_a_gap_is_over_only_above_its_target():
+    (under,) = gaps(cost=8.0)
+    (over,) = gaps(cost=11.2)
+    assert (under.measure, under.value, under.target, under.over) == ("cost", 8.0, 8.0, False)
+    assert (over.over, round(over.delta, 2)) == (True, 3.2)
+
+
+def test_a_measure_with_no_target_or_no_value_is_not_read():
+    assert gaps(type="s", cost=99.0, lead_s=1e9) == ()  # no target for the type `s`
+    assert gaps(state="build", stay_s=1e9) == ()  # none for the state `build`
+    assert gaps() == ()  # nothing was read
+
+
+def test_each_target_that_applies_gives_a_gap_in_the_order_cost_lead_stay():
+    found = gaps(cost=1.0, lead_s=2.0, stay_s=3.0)
+    assert [(g.measure, g.state) for g in found] == [("cost", ""), ("lead", ""), ("stay", "landing")]
+
+
+def test_no_targets_is_false_and_reads_nothing():
+    assert not Targets() and TARGETS
+    assert Targets().gaps("m", "landing", cost=9.0, lead_s=9.0, stay_s=9.0) == ()
+
+
+def test_the_cycles_of_a_board_carry_its_targets():
+    cycle = Cycle("a", (State("a", "A"),), "")
+    assert Cycles.of(cycle).cards.targets == Targets()
+    assert Cycles.of(cycle, targets=TARGETS).cards.targets == TARGETS
+    assert c.Gap("cost", "", 1.0, 2.0).delta == -1.0
