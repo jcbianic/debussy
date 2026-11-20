@@ -2018,6 +2018,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   const first = await atSession("instance-1");
   await said("Réponse à : L'instance « Démo », c'est son dépôt").waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/instance`);
+  await hydrated();   // a text typed before the page is hydrated is lost: the form starts from empty
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
   await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second sub-agent
