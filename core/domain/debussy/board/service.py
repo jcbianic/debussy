@@ -193,8 +193,8 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `ids`: the registry that emits a board's id (ADR 0071; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
-        files of the folder at the form of an emitted id are adopted by the registry now (ADR 0071, D7; default: no)."""
+        (default: it has none); `ids`: the registry that emits a board's id (ADR 0073; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
+        files of the folder at the form of an emitted id are adopted by the registry now (ADR 0073, D7; default: no)."""
         self._held, self._purge = held, purge
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
@@ -208,7 +208,7 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
-        """A board initiated (ADR 0065, D9): its id is emitted now (ADR 0071) and its Board Master, the agent the board owns, is born in
+        """A board initiated (ADR 0065, D9): its id is emitted now (ADR 0073) and its Board Master, the agent the board owns, is born in
         the instance's repository, its first conversation told the board to write and the Director's brief. The board exists once its
         file is there and valid (the pass registers it); until then the list shows it as pending."""
         files, name = self._folder(), req.name.strip()
@@ -773,7 +773,7 @@ class Boards:
         of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
         A file at the id the core composed before `for`, that takes the model and says none, is given the line `for` and left as it is
         (the transition, to remove once every instance has gone through it). A file that is there is never written over; one that went
-        while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0071)."""
+        while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0073)."""
         assert self._files is not None
         with self._lock:
             boards = self._store.listed()
@@ -1100,7 +1100,7 @@ class Boards:
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("master", board)), "")
 
     def _not_emitted(self, id: str) -> bool:
-        """Whether a file's id has the form of an emitted id that Debussy never emitted (ADR 0071, D1): what a hand can imitate. A file at a
+        """Whether a file's id has the form of an emitted id that Debussy never emitted (ADR 0073, D1): what a hand can imitate. A file at a
         word (`livraison`) is adopted as before: the transition, removed once the ids are migrated."""
         with self._lock:
             return is_issued(id) and not self._ids.known(id, "board")

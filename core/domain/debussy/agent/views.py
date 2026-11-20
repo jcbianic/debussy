@@ -28,7 +28,7 @@ class Birth(BaseModel):
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
-    thread: str = ""  # what its owner gives it to hold (ADR 0071, H6), kept at its birth: `master`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
+    thread: str = ""  # what its owner gives it to hold (ADR 0073, H6), kept at its birth: `master`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 

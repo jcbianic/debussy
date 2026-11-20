@@ -365,7 +365,7 @@ def test_the_list_is_narrowed_and_paged(world):
 
 def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_leaves_the_others(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)], migrate=True)
     rows = [
         ("s1", "lead-12", "2026-01-01", "ticket", "12", "lead", None),
         ("s2", "lead-12", "2026-01-02", "ticket", "12", "lead", "2026-01-03"),  # archived since
@@ -380,7 +380,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
             (id, name, at, kind, ref, role, archived),
         )
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     owners = dict(ledger.db.execute("SELECT id, owner_kind || ':' || owner_ref FROM sessions").fetchall())
     assert owners == {"s1": "assignment:1", "s2": "assignment:2", "s3": "director:", "s4": "session:s1", "s5": "assignment:3"}
     assignments = ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, model, born_at FROM assignments ORDER BY id").fetchall()
@@ -397,7 +397,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
 
 def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V3)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V3)], migrate=True)
     old.db.execute("INSERT INTO agents (name, born_at, role, owner_kind, requester_kind) VALUES ('master', 't', 'm', 'ticket', 'director')")
     old.db.execute(
         "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind) VALUES ('sub', 't', 's', 'agent', '1', 'director')"
@@ -407,7 +407,7 @@ def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner
         " VALUES ('s1', 'master', 't', 'agent', '1', 'director', 'done', 'm', 'opus')"
     )
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     assert [tuple(r) for r in ledger.db.execute("SELECT name, owner_kind, owner_ref FROM assignments ORDER BY id")] == [
         ("master", "ticket", ""),
         ("sub", "assignment", "1"),

@@ -129,6 +129,7 @@ WRITES = {
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
     "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
+    "measure": lambda w, k, c: w.cards.measure(k, w.file.parent, c),
 }
 
 

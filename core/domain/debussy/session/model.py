@@ -286,6 +286,7 @@ class Listed:
     entry: SessionEntry
     runs: int = 0
     pending: int = 0
+    pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
     sub_sessions: int = 0  # its sub-sessions not archived
     owner_name: str = ""
     requester_name: str = ""

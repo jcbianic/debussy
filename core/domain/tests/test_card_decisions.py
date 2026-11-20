@@ -464,11 +464,11 @@ def test_a_boards_cards_are_offered_the_moves_their_own_journal_opens(auto, tmp_
 
 def test_the_migration_that_brings_the_journals_data_keeps_every_line(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V3)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V3)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
     old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, 't', 'director', 'created', 'Ancienne')")
     del old
-    [e] = Journal(open_ledger(path)).of("card:1")
+    [e] = Journal(open_ledger(path, migrate=True)).of("card:1")
     assert (e.kind, e.text, e.data) == ("created", "Ancienne", {})
 
 
@@ -521,10 +521,10 @@ def test_a_card_whose_type_its_board_no_longer_declares_is_off_its_type(auto):
 
 def test_the_migration_that_brings_the_cards_type_keeps_every_card_with_none(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V4)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V4)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
     del old
-    [c] = CardStore(open_ledger(path)).listed()
+    [c] = CardStore(open_ledger(path, migrate=True)).listed()
     assert (c.title, c.type) == ("Ancienne", "")
 
 

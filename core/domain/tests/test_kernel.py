@@ -48,8 +48,8 @@ class Notes(Ledger):
     V1 = "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL);"
     V2 = "ALTER TABLE notes ADD COLUMN tag TEXT NOT NULL DEFAULT '';"
 
-    def __init__(self, path, migrations=(V1, V2)):
-        super().__init__(path, migrations)
+    def __init__(self, path, migrations=(V1, V2), *, migrate=True):  # its opener migrates, as `debussy start` does
+        super().__init__(path, migrations, migrate=migrate)
 
     def add(self, body):
         self.db.execute("INSERT INTO notes (body) VALUES (?)", (body,))
@@ -68,6 +68,20 @@ def test_an_older_file_gets_only_what_it_lacks_and_keeps_its_rows(tmp_path):
     old.add("kept")
     n = Notes(tmp_path / "n.sqlite")
     assert (n.version, n.migrated_from, n.bodies()) == (2, 1, ["kept"])
+
+
+def test_an_older_file_is_refused_unless_its_opener_migrates_and_is_left_as_it_was(tmp_path):
+    old = Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
+    old.add("kept")
+    with pytest.raises(DomainError) as e:  # a code ahead of the file (a branch's, run where the instance's ledger is) only reads it
+        Notes(tmp_path / "n.sqlite", migrate=False)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "LEDGER_BEHIND") and "v1" in e.value.why and "v2" in e.value.why
+    assert Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,), migrate=False).bodies() == ["kept"]  # still v1, its rows there
+
+
+def test_a_new_file_is_created_without_asking(tmp_path):
+    n = Notes(tmp_path / "new.sqlite", migrate=False)  # nothing in it to lose
+    assert (n.version, n.migrated_from) == (2, 0)
 
 
 def test_opening_an_up_to_date_file_changes_nothing(tmp_path):
@@ -100,7 +114,7 @@ class Family(Ledger):
     """
 
     def __init__(self, path, migrations=(V1, REBUILD)):
-        super().__init__(path, migrations)
+        super().__init__(path, migrations, migrate=True)
 
 
 def test_a_migration_may_rebuild_a_table_that_others_reference(tmp_path):
@@ -123,7 +137,7 @@ def test_a_migration_another_process_applied_meanwhile_is_not_run_again(tmp_path
     early = Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
     Notes(tmp_path / "n.sqlite")  # another process migrates to v2 first
     early._migrations = (Notes.V1, Notes.V2)
-    early._migrate()  # it reads v2 under the lock: nothing to run, no duplicate column
+    early._migrate(True)  # it reads v2 under the lock: nothing to run, no duplicate column
     assert early.version == 2 and early.migrated_from == 2
 
 
