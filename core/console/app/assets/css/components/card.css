@@ -157,11 +157,18 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-version__head b { color: var(--sk-ink); font-size: 13.5px; }
 .card-version__files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 /* CardVersionRow and CardVersionStage: the versions of a type as a row of chips, the newest on the left, and the one shown under it. */
-.card-version-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.card-version-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+/* The row never wraps: thirty versions scroll sideways (snapping loosely to a chip, the vertical wheel left to the page), with a chevron laid over each edge that has more. */
+.card-version-bar { position: relative; min-width: 0; }
+.card-version-row { display: flex; gap: 6px; padding-bottom: 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+.card-version-row::-webkit-scrollbar { display: none; }
+.card-version-bar__more { position: absolute; top: 0; bottom: 4px; z-index: 1; display: flex; align-items: center; padding: 0 6px; border: 0; color: var(--sk-ink); font-size: 16px; cursor: pointer; }
+.card-version-bar__more[data-side="newer"] { left: 0; background: linear-gradient(to right, var(--sk-docked) 55%, transparent); }
+.card-version-bar__more[data-side="older"] { right: 0; background: linear-gradient(to left, var(--sk-docked) 55%, transparent); }
+.card-version-chip { flex: none; scroll-snap-align: start; min-width: 64px; justify-content: center; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
 .card-version-chip b { color: var(--sk-ink); font-size: 13px; }
 .card-version-chip:hover { background: var(--sk-surface); color: var(--sk-ink); }
 .card-version-chip[aria-selected="true"] { background: var(--sk-raised); box-shadow: inset 0 -2px 0 var(--sk-accent); color: var(--sk-ink); }
+@media (max-width: 900px) { .card-version-chip__time, .card-version-chip__new, .card-version-chip__latest { display: none; } }
 .card-version-chip__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink2); }
 .card-version-chip__dot[data-state="ok"] { background: var(--sk-ok); }
 .card-version-chip__dot[data-state="bad"] { background: var(--sk-bad); }

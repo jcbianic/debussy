@@ -73,3 +73,91 @@ test("a version that arrived while reading says « nouvelle », and the newest s
   await set({ fresh: [] });
   assert.match(chips(findAll)[0]!.textContent!, /dernière/);
 });
+
+// The test DOM has no layout: how wide the row is, how wide its chips, how far it is scrolled, and what is scrolled into view, is what a test says.
+function layout(scrollWidth: number, clientWidth: number, scrollLeft = { value: 0 }) {
+  const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+  const into: { el: Element; arg: unknown }[] = [];
+  const by: unknown[] = [];
+  Object.defineProperty(proto, "scrollWidth", { configurable: true, get: () => scrollWidth });
+  Object.defineProperty(proto, "clientWidth", { configurable: true, get: () => clientWidth });
+  Object.defineProperty(proto, "scrollLeft", { configurable: true, get: () => scrollLeft.value, set: (v: number) => { scrollLeft.value = v; } });
+  proto.scrollIntoView = function (this: Element, arg: unknown) { into.push({ el: this, arg }); };
+  proto.scrollBy = (arg: unknown) => { by.push(arg); };
+  return { into, by, undo: () => { for (const p of ["scrollWidth", "clientWidth", "scrollLeft", "scrollIntoView", "scrollBy"]) Reflect.deleteProperty(proto, p); } };
+}
+const thirty = { ...DEMO, awaited: false, versions: Array.from({ length: 30 }, (_, i) => ({ ...DEMO.versions[0]!, n: i + 1 })) };
+const more = (find: (s: string) => Element | null, side: "newer" | "older") => find(`[data-test=card-version-${side}]`) as HTMLElement | null;
+const settle = () => new Promise((r) => setTimeout(r));
+
+test("thirty versions are thirty chips in the one row, the newest first", async () => {
+  const l = layout(1900, 600);
+  try {
+    const { findAll } = await mount(VersionRow, { shelf: thirty, shown: 30 });
+    assert.equal(findAll("[role=tablist]").length, 1);
+    assert.deepEqual(chips(findAll).map((c) => c.getAttribute("data-test")).slice(0, 2), ["card-version-tab-30", "card-version-tab-29"]);
+    assert.equal(chips(findAll).length, 30);
+  } finally { l.undo(); }
+});
+
+test("the chevrons show only on the side where the row overflows, and none when all fits", async () => {
+  const fits = layout(300, 400);
+  try {
+    const { find } = await mount(VersionRow, { shelf: three, shown: 3 });
+    assert.equal(more(find, "newer"), null);
+    assert.equal(more(find, "older"), null);
+  } finally { fits.undo(); }
+  const at = { value: 0 };
+  const l = layout(1900, 600, at);
+  try {
+    const { find } = await mount(VersionRow, { shelf: thirty, shown: 30 });
+    const row = find("[role=tablist]")!;
+    assert.equal(more(find, "newer"), null);
+    assert.equal(more(find, "older")!.getAttribute("aria-label"), "Versions plus anciennes");
+    at.value = 400;
+    row.dispatchEvent(new Event("scroll"));
+    await settle();
+    assert.equal(more(find, "newer")!.getAttribute("aria-label"), "Versions plus récentes");
+    assert.ok(more(find, "older"));
+    at.value = 1300;   // 1300 + 600 = 1900: the oldest is seen
+    row.dispatchEvent(new Event("scroll"));
+    await settle();
+    assert.ok(more(find, "newer"));
+    assert.equal(more(find, "older"), null);
+  } finally { l.undo(); }
+});
+
+test("a chevron scrolls the row by its width and does not change the version shown", async () => {
+  const l = layout(1900, 600);
+  try {
+    const { find, emitted } = await mount(VersionRow, { shelf: thirty, shown: 30 });
+    more(find, "older")!.click();
+    assert.deepEqual(l.by, [{ left: 600, behavior: "smooth" }]);
+    assert.equal(emitted.show, undefined);
+    assert.equal(find("[role=tablist]")!.contains(more(find, "older")), false, "the tablist holds only tabs");
+  } finally { l.undo(); }
+  const at = { value: 700 };
+  const back = layout(1900, 600, at);
+  try {
+    const { find, emitted } = await mount(VersionRow, { shelf: thirty, shown: 30 });
+    more(find, "newer")!.click();
+    assert.deepEqual(back.by, [{ left: -600, behavior: "smooth" }]);
+    assert.equal(emitted.show, undefined);
+  } finally { back.undo(); }
+});
+
+test("the version shown is brought into view when the row opens, and when it changes, the nearest way", async () => {
+  const l = layout(1900, 600);
+  try {
+    const { findAll, set } = await mount(VersionRow, { shelf: thirty, shown: 1 });
+    const at = (n: number) => findAll(`[data-test=card-version-tab-${n}]`)[0]!;
+    assert.equal(l.into.length, 1);
+    assert.equal(l.into[0]!.el, at(1));
+    assert.deepEqual(l.into[0]!.arg, { inline: "nearest", block: "nearest" });
+    await set({ shown: 12 });
+    await settle();
+    assert.equal(l.into.length, 2);
+    assert.equal(l.into[1]!.el, at(12));
+    assert.deepEqual(l.into[1]!.arg, { inline: "nearest", block: "nearest" });
+  } finally { l.undo(); }
+});
