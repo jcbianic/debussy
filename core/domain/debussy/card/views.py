@@ -209,14 +209,6 @@ class JournalLine(View):
     to: int = 0
 
 
-class JournalPage(View):
-    """A journal read at a scope: a page of its lines, in the journal's order (oldest first), and whether older ones remain (`more`: the
-    next page is `before` the first line's id)."""
-
-    lines: list[JournalLine]
-    more: bool = False
-
-
 class Write(BaseModel):
     """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
     answers, when its kind answers another, and for no other kind."""

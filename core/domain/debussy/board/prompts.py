@@ -8,6 +8,7 @@ master (`task_master`). In French, as the Director reads them. The board is desc
 
 from __future__ import annotations
 
+from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX
 from debussy.board import grammar
 from debussy.board.definition import (
     Definition,
@@ -22,8 +23,16 @@ from debussy.board.model import (
 from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType
 
 QUESTIONNAIRE = (
-    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
-    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
+    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text` (le titre, une ligne),"
+    ' `context`, `options` (deux au moins, `{ id = "…", label = "…" }`) et, au choix, `background`, `recommend` (l\'option que tu'
+    " conseilles) et `why`. `context` est la description, toujours affichée sous le titre, en Markdown : 2 à 3 lignes, environ 250"
+    f" caractères ({CONTEXT_MAX} au plus), qui disent ce qui est demandé et ce qu'engage chaque option. `background` est le contexte"
+    f" élargi : du Markdown, {BACKGROUND_MAX} caractères au plus, que la console replie sous la description et que le Directeur ouvre"
+    " s'il en a besoin ; une question simple n'en a pas. Le titre et `context` se suffisent, le contexte élargi replié : le Directeur"
+    " répond souvent plus tard, sans ta session ni le cadrage sous les yeux. `context` ne renvoie pas à `background` (pas de « voir plus"
+    " bas ») : le contexte élargi ajoute, il ne remplace pas. `text` ne commence pas par un numéro (« Q1. », « 2) ») : le dépôt le"
+    " refuse. Aucun renvoi (« Q1 », « S1 ») sans dire ce qu'il désigne, ni dans `text` ni dans `context` : le dépôt ne le voit pas, ta"
+    " relecture le tient. Le Directeur répond"
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
     " dépôt suspend le verdict tant qu'une question n'a pas de réponse ; après la réponse, redépose les pièces du verdict."
 )

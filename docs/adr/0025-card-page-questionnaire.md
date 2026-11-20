@@ -36,6 +36,17 @@ posées) et n'envoie que celles-là. **Le domaine refuse** (`QUESTION`, invalide
 les réponses du lot comptant avec les précédentes : c'est le plus simple, et un envoi de la console ne s'y heurte jamais. Une
 réponse donnée avant que son option parente change reste au journal, sans effet : la question cachée n'est plus ouverte.
 
+**D2 ter (amendement, carte 61). Une question a quatre éléments, bornés au dépôt.** Le titre (`text`, une ligne, 300 caractères
+au plus, sans numéro en tête), la description (`context`, **obligatoire**, `CONTEXT_MAX` = 600 caractères au plus ; la cible, environ
+250, est écrite dans la grammaire `QUESTIONNAIRE` seulement, aucune règle ne la lit), le contexte élargi (`background`, facultatif,
+Markdown, `BACKGROUND_MAX` = 4000) et les options. Le titre et la description se suffisent, contexte élargi replié : le Directeur
+répond souvent plus tard, sans la session ni le cadrage sous les yeux. **Seul le dépôt vérifie ces bornes** : `held` ne revalide
+rien, et une ligne d'avant se relit et s'affiche telle quelle, avec un `context` vide ou trop long. La console a un présenteur
+unique, `CardQuestionHead` (question à l'étape et question répondue) : titre, description, puis le contexte élargi dans un
+`BaseDisclosure` replié ; le Récapitulatif garde le seul titre. La commande `c` (`card.question.context`) déplie ou replie tous les
+contextes élargis du **dépôt courant** ; elle n'a d'acte que si ce dépôt en contient un, sinon `c` reste « Nouvelle carte ». L'état
+déplié est celui de la page (clés `<dépôt>:<question>`), jamais persisté.
+
 **D3. Le Directeur répond question par question, et une réponse ne déplace rien.** `debussy card answer --id N --artifact L
 --question Q [--option O] [--note …]` (`POST /cards/{id}/answers` ; la console : un bouton par option, une note) écrit une ligne
 `reply` au journal, signée, et la transmet à l'orchestrateur, comme une décision (ADR 0021, D7). `reply` est un genre du core : un type
