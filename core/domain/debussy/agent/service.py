@@ -186,7 +186,7 @@ class Assignments:
         """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
         the text), working in the folder the caller's works in. It is open to any agent declared (`declared`) and bounded by the chain:
         an agent already in the chain of owners of the caller's assignment, the caller's own included, is refused, so that a chain
-        always ends (ADR 0070, D2); a declared right, never a security boundary (ADR 0018). What a brick above gives an assignment
+        always ends (ADR 0071, D2); a declared right, never a security boundary (ADR 0018). What a brick above gives an assignment
         (the Instance Master's subjects) is no delegation and goes through `tell`."""
         if caller.kind != "session":
             raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID)")

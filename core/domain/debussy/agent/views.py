@@ -59,7 +59,7 @@ class AssignmentTell(BaseModel):
 
 
 class Delegation(BaseModel):
-    """What a session of an assignment asks an agent declared, not already in its chain of owners (ADR 0070, D2): `to`, that agent's id; `brief`, what the
+    """What a session of an assignment asks an agent declared, not already in its chain of owners (ADR 0071, D2): `to`, that agent's id; `brief`, what the
     delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
     brick names it); `title`, what its sessions are for."""
 
