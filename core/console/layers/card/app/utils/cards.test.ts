@@ -26,6 +26,8 @@ test("a journal line says what happened", () => {
   assert.equal(cardLineIcon({ kind: "recap" }), "i-lucide-scroll-text");
   assert.equal(cardLineText({ kind: "pruned", text: "2 fichiers retirés" }), "a élagué les anciennes versions : 2 fichiers retirés");
   assert.equal(cardLineIcon({ kind: "pruned" }), "i-lucide-scissors");
+  assert.equal(cardLineText({ kind: "measured", text: "mesure 3f2a1c : source +1 −0, test +0 −0 (commité)" }), "a mesuré l'arbre : mesure 3f2a1c : source +1 −0, test +0 −0 (commité)");
+  assert.equal(cardLineIcon({ kind: "measured" }), "i-lucide-ruler");
   assert.equal(cardLineText({ kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
   assert.equal(cardLineText({ kind: "paused", text: "le temps de réfléchir" }), "a mis la carte en pause : le temps de réfléchir");
   assert.equal(cardLineText({ kind: "paused", text: "" }), "a mis la carte en pause");

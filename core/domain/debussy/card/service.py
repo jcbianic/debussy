@@ -15,6 +15,7 @@ its verbs:
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
+  measure(key, root, caller)    the card's tree measured: a line `measured` of its journal, read by the module Git, told to no one (ADR 0070)
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
   pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
@@ -85,10 +86,12 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from debussy import git
 from debussy.agent import Assignments, AssignmentTell, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state
 from debussy.card import journal as j
+from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import prune, recap
 from debussy.card import stats as st
@@ -931,6 +934,22 @@ class Cards:
         with self._lock, self._store.transaction():
             c = self._live(key)
             e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
+        return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
+
+    def measure(self, key: str, root: Path, caller: Caller = DIRECTOR) -> JournalLine:
+        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
+        the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
+        says nothing of `root`."""
+        self._own(key, caller)
+        with self._lock:
+            self._live(key)
+        found = git.tree(root)
+        if found is None:
+            raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
+        m = ms.measure(found)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            e = self._journals.write(j.measured(c.id, self._clock(), caller, m, c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
     # ------------------------------------------------------------------------------------------------------------------- reads

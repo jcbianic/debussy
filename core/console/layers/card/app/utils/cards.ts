@@ -262,6 +262,7 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
   if (l.kind === "artifact") return `a déposé « ${l.text} »`;
   if (l.kind === "decision") return `a décidé : ${l.text}`;
   if (l.kind === "reply") return `a répondu : ${l.text}`;
+  if (l.kind === "measured") return `a mesuré l'arbre : ${l.text}`;
   if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
   if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
   if (l.kind === "type") return `a changé le type de la carte : ${l.text}`;
@@ -271,7 +272,7 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
 const LINE_ICONS: Record<CardLine["kind"], string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split",
+  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split", measured: "i-lucide-ruler",
 };
 /** A line's icon, by its kind. */
 export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";
