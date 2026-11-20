@@ -1717,6 +1717,14 @@ by = "director"
 `;
 // A PNG of one pixel: an artifact the card's page draws.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+/** A real restart, with no rebuild, leaves the gateway and the console away for about a second and a half: less than two polls of the page.
+ *  So that the curtain has an outage to draw over, the browser too cannot reach `/api` for `ms` (a refused connection, as a server that is
+ *  down answers it): the restart really happens underneath. */
+async function blackout(ms) {
+  const refuse = (route) => route.abort("connectionrefused");
+  await page.route("**/api/**", refuse);
+  setTimeout(() => page.unroute("**/api/**", refuse).catch(() => {}), ms);
+}
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 /** An agent asked for by its name, as ADR 0076 wants: the system emits its id, and its file carries the name (`extra` is added to it). */
 const agentNamed = (name, extra = "") => {
@@ -2402,10 +2410,13 @@ test("an icon sent from the page and a definition changed are announced, and the
   await page.click("[data-test=attention-act-restart]");
   assert.match(await page.locator("[data-test=attention-act-restart]").innerText(), /Confirmer le redémarrage/);   // a second click
   await page.click("[data-test=attention-act-restart]");
+  await blackout(5_000);   // once the request is on its way
   await page.locator("[data-test=transition]").waitFor();
+  await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });   // the gateway and the console are away: the curtain
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
   await page.locator("#rail [data-test=nav-instance]", { hasText: "Démo II" }).waitFor();
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor();   // followed until back, and how it went
+  await page.locator("[data-test=curtain]").waitFor({ state: "detached" });   // and gone, with the server back
   assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
   assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
   assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
@@ -2423,6 +2434,27 @@ test("an icon sent from the page and a definition changed are announced, and the
   assert.ok(drawn.ok() && drawn.headers()["content-type"].startsWith("image/svg+xml") && (await drawn.text()).includes("data:image/svg+xml;base64,"));
   assert.match(await page.locator("[data-test=last-restart]").innerText(), /Redémarré/);
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
+  // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
+  errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
+test("a restart asked from the terminal draws the curtain on a page left open, which comes back by itself: the page is not reloaded, a draft is kept", async () => {
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.evaluate(() => { window.__curtainMark = "still here"; });   // a reload would lose it
+  await page.click("[data-test=master-pill]");
+  const draft = page.locator("textarea[data-test=master-new], [data-test=master-new] textarea").first();
+  await draft.fill("un brouillon du Directeur");
+  const before = errors.length;
+  const asked = debussy("instance", "restart");   // the checkout's CLI, as a terminal would
+  assert.equal(asked.status, 0, asked.stderr);
+  await blackout(5_000);
+  await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });
+  assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Debussy redémarre…");
+  await page.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 90_000 });   // back by itself
+  assert.equal(await page.evaluate(() => window.__curtainMark), "still here");
+  assert.equal(await draft.inputValue(), "un brouillon du Directeur");
+  await page.locator("[data-test=tab-Sessions]").waitFor();   // and the page is there again
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
