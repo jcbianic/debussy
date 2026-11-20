@@ -73,7 +73,7 @@ export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -226,18 +226,22 @@ export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.r
 /** Where a card stands, in words: finished and how, or in progress. */
 export const cardOutcomeText = (o: string): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
 
-/** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
-export type CardsShown = "current" | "archived";
+/** Which cards the list shows: those not archived (the default), the ones that await the Director (« À vous », the brick's own list of them),
+ * or the archived ones. It lives in the URL (`?mine=1`, `?archived=1`). */
+export type CardsShown = "current" | "mine" | "archived";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
-/** What the URL asks the list to show; an odd value is the default. */
-export function cardsShown(query: RouteQuery): CardsShown {
-  const v = Array.isArray(query.archived) ? query.archived[0] : query.archived;
-  return v === "1" || v === "true" ? "archived" : "current";
-}
+const flag = (v: string | (string | null)[] | null | undefined) => {
+  const one = Array.isArray(v) ? v[0] : v;
+  return one === "1" || one === "true";
+};
+
+/** What the URL asks the list to show; an odd value is the default, and the archive wins over « À vous ». */
+export const cardsShown = (query: RouteQuery): CardsShown => (flag(query.archived) ? "archived" : flag(query.mine) ? "mine" : "current");
 
 /** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
-export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (shown === "archived" ? { archived: "1" } : {});
+export const cardsShownQuery = (shown: CardsShown): Record<string, string> =>
+  shown === "archived" ? { archived: "1" } : shown === "mine" ? { mine: "1" } : {};
 
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
@@ -299,7 +303,10 @@ export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
 export type CardCaptureDraft = { artifact: number; validated: boolean; text: string };
 export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
-export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts };
+/** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
+export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };
+export type CardBoxDrafts = Record<string, CardBoxDraft>;
+export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts; boxes: CardBoxDrafts };
 
 /** Where a card's drafts (and, apart, the proposal of its prototype) are kept in the browser, one each per card. */
 export const cardDraftsStore = (card: string) => `debussy:card:${card}:drafts`;
@@ -309,13 +316,15 @@ const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 
 /** The drafts read back from what was kept: the sound ones, none if it is not what was written. */
 export function cardDraftsRead(raw: string | null): CardDrafts {
-  const none: CardDrafts = { answers: {}, captures: {} };
+  const none: CardDrafts = { answers: {}, captures: {}, boxes: {} };
   try {
     const kept: unknown = raw ? JSON.parse(raw) : null;
     if (!isRecord(kept)) return none;
     const answers = isRecord(kept.answers) ? Object.entries(kept.answers).flatMap(([deposit, qs]) => (isRecord(qs) ? [[deposit, Object.fromEntries(Object.entries(qs).filter(([, d]) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string"))]] : [])) : [];
     const captures = isRecord(kept.captures) ? Object.entries(kept.captures).filter(([, d]) => isRecord(d) && Number.isInteger(d.artifact) && typeof d.validated === "boolean" && typeof d.text === "string") : [];
-    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts };
+    const sound = (d: unknown) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string";
+    const boxes = isRecord(kept.boxes) ? Object.entries(kept.boxes).filter(([, b]) => isRecord(b) && isRecord(b.drafts) && isRecord(b.prints) && Object.values(b.drafts).every(sound) && Object.values(b.prints).every((p) => typeof p === "string")) : [];
+    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts, boxes: Object.fromEntries(boxes) as CardBoxDrafts };
   } catch {
     return none;
   }
@@ -324,23 +333,38 @@ export function cardDraftsRead(raw: string | null): CardDrafts {
 /** The command that unfolds, or folds, the wider contexts of the questionnaire's current deposit (`c`; card 61). The card's tab and the questionnaire's artifact page both declare it. */
 export const CARD_QUESTION_CONTEXT = { id: "card.question.context", label: "Contexte élargi : déplier, replier tout", icon: "i-lucide-chevrons-up-down", keys: ["c"] } as const;
 
-/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card and the wider contexts of its questionnaire (c). The page declares them in its meta and gives them their acts. */
+/** The commands of a card's dag: back to the whole DAG from a box (Échap), and the next box that waits for the Director (no key of its own). */
+const CARD_DAG_BACK = { id: "card.dag.back", label: "Revenir au DAG", icon: "i-lucide-network", keys: ["escape"] } as const;
+const CARD_DAG_NEXT = { id: "card.dag.next", label: "Prochaine boîte prête", icon: "i-lucide-arrow-right-to-line", keys: [] } as const;
+/** Moving in the DAG in full: the arrows follow the links (left, the box this one needs; right, the one it unblocks) and go along a level (up, down), the box chosen taking the focus, so that Enter, on a button, enters it. The dag gives their acts. */
+const CARD_DAG_MOVES = [
+  { id: "card.dag.need", label: "DAG : la boîte dont dépend la choisie", icon: "i-lucide-arrow-left", keys: ["arrowleft"] },
+  { id: "card.dag.unblock", label: "DAG : la boîte que débloque la choisie", icon: "i-lucide-arrow-right", keys: ["arrowright"] },
+  { id: "card.dag.prev", label: "DAG : la boîte avant, dans le même niveau", icon: "i-lucide-arrow-up", keys: ["arrowup"] },
+  { id: "card.dag.after", label: "DAG : la boîte après, dans le même niveau", icon: "i-lucide-arrow-down", keys: ["arrowdown"] },
+] as const;
+
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: "Ouvrir l'artefact en pleine page", icon: "i-lucide-maximize", keys: ["f"] },
   { id: "card.pause", label: "Mettre la carte en pause, ou la reprendre", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
   CARD_QUESTION_CONTEXT,
+  CARD_DAG_BACK,
+  CARD_DAG_NEXT,
+  ...CARD_DAG_MOVES,
 ] };
 
-/** The commands of a questionnaire's artifact page: the same `c`, which creates no card there. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT] };
+/** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES] };
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
- *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »). */
-export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context,
+ *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
+ *  (otherwise Échap is left to the page), and `next`, given only when another box waits. */
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next,
 });
 
 /** What a wider context is kept open by: the deposit and the question, so that two versions of one questionnaire never share a state. */
@@ -360,9 +384,13 @@ export function cardContextsToggled(open: ReadonlySet<string>, keys: readonly st
   return next;
 }
 
-/** The current deposit of a questionnaire: the last one of its last version (none: not a questionnaire, or nothing deposited). */
-export const cardContextDeposit = (shelf: Pick<CardShelf, "form" | "versions"> | undefined) =>
-  shelf?.form === "questionnaire" ? shelf.versions.at(-1)?.deposits.at(-1) : undefined;
+/** The current deposit of a questionnaire: the last one of its last version (none: not a questionnaire, or nothing deposited). Of a dag, the
+ *  box open (`box`) as one: the dag's deposit with the questions of that box (none when no box is open). */
+export function cardContextDeposit(shelf: Pick<CardShelf, "form" | "versions"> | undefined, box = ""): { id: number; questions: CardQuestion[] } | undefined {
+  const last = shelf?.versions.at(-1)?.deposits.at(-1);
+  if (shelf?.form === "dag") { const n = last?.nodes.find((x) => x.id === box); return last && n ? { id: last.id, questions: n.questions } : undefined; }
+  return shelf?.form === "questionnaire" ? last : undefined;
+}
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */
 export function cardFileName(path: string): { name: string; dir: string } {
@@ -374,7 +402,7 @@ export function cardFileName(path: string): { name: string; dir: string } {
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
 /** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
-export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv)$/i.test(a.name);
+export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv|mmd)$/i.test(a.name);
 
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);
@@ -384,6 +412,9 @@ export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|d
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
+
+/** Whether an image artifact is an SVG, the one kind that follows the palette (inverted in dark mode). */
+export const cardArtifactIsSvg = (a: Pick<CardArtifact, "name">) => /\.svg$/i.test(a.name);
 
 /** Whether an artifact is shown as a video in a player, by its name. */
 export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(a.name);
@@ -603,6 +634,53 @@ export function cardRailCost(c: CardCost): { parts: { part: "orchestrator" | "de
   return { parts, models };
 }
 
+export type CardMeasureRow = Schemas["MeasureRow"];
+
+const QUALITY_LABELS = { lines: "Lignes", concentration: "Concentration", hotspots: "Points chauds", coverage: "Couverture", tests: "Tests", complexity: "Complexité", debts: "Dettes" } as const;
+const QUALITY_FIGURES: Record<string, string> = { source: "source", test: "test", ratio: "ratio" };
+const QUALITY_SPREAD: Record<string, string> = { p95: "p95", top5: "top 5 %", grown: "grossit au-dessus du p95" };
+
+// The words of the repository's report (ADR 0070), by metric: a figure is named in its metric, so « lines » of the coverage is not the lines'.
+const QUALITY_REPORTED: Record<string, Record<string, string>> = {
+  coverage: { total: "globale", lines: "lignes", branches: "branches", patch_covered: "lignes du patch couvertes", patch_total: "lignes du patch" },
+  complexity: { python: "Python", console: "console" },
+  debts: { lists: "listes", escapes: "échappatoires" },
+  tests: { pytest: "pytest", console: "console", e2e: "e2e", slow: "de plus d'1 s" },
+};
+const QUALITY_PERCENT = new Set(["total", "lines", "branches"]);
+const QUALITY_HOT: Record<string, string> = { touched: "points chauds touchés", top5_share: "part des 5 premiers" };
+
+/** A number with its sign, comma for decimals: `+2`, `−1`, `+0,2`; a zero has none. */
+function signed(v: number): string {
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${String(Math.abs(v)).replace(".", ",")}`;
+}
+
+/** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
+function cardQualityFigure(f: Schemas["MeasureFigure"], metric = ""): string {
+  if (f.name.endsWith("_delta")) {  // the card against the reference, frozen when it was measured
+    const name = f.name.slice(0, -6);
+    const word = name.startsWith("time.") ? `durée ${name === "time.total" ? "totale" : name.slice(5)}` : (QUALITY_REPORTED[metric]?.[name] ?? name);
+    return `Δ ${word} ${signed(f.value)}${name.startsWith("time.") ? " s" : metric === "coverage" ? " pt" : ""}`;
+  }
+  if (metric === "hotspots" && QUALITY_HOT[f.name]) return `${QUALITY_HOT[f.name]} ${f.name === "top5_share" ? `${Math.round(f.value * 100)} %` : f.value}`;
+  if (f.name.startsWith("time.")) return `durée ${f.name === "time.total" ? "totale" : f.name.slice(5)} ${String(f.value).replace(".", ",")} s`;
+  const word = QUALITY_REPORTED[metric]?.[f.name];
+  if (word) return `${word} ${String(f.value).replace(".", ",")}${metric === "coverage" && QUALITY_PERCENT.has(f.name) ? " %" : ""}`;
+  const [kind, change] = f.name.split("_");
+  const spread = QUALITY_SPREAD[change ?? ""];
+  if (spread) return `${QUALITY_FIGURES[kind!] ?? kind} ${spread} ${change === "top5" ? `${Math.round(f.value * 100)} %` : f.value}`;
+  if (change === "added" || change === "removed") return `${QUALITY_FIGURES[kind!] ?? kind} ${change === "added" ? "+" : "−"}${f.value}`;
+  return `${QUALITY_FIGURES[f.name] ?? f.name} ${String(f.value).replace(".", ",")}`;
+}
+
+/** The seven metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
+ * measure does not give is « absente », never 0. */
+export function cardQualityRows(rows: readonly CardMeasureRow[]): { metric: string; label: string; card: string; repo: string }[] {
+  const reading = (metric: string, figures: CardMeasureRow["card"], files: readonly string[] = []) =>
+    figures ? figures.map((f) => cardQualityFigure(f, metric)).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : "absente";
+  return rows.map((r) => ({ metric: r.metric, label: QUALITY_LABELS[r.metric], card: reading(r.metric, r.card, r.files), repo: reading(r.metric, r.repo) }));
+}
+
 /** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */
 export function cardRailMetrics(t: CardTimelineView): { label: string; value: string }[] {
   return [
@@ -613,3 +691,46 @@ export function cardRailMetrics(t: CardTimelineView): { label: string; value: st
     { label: "Interventions du Directeur", value: String(t.interventions) },
   ];
 }
+
+/** The version a type shows: the one `?v=` asks for (as the address says it, a string, or as a number) when the type has it, else the one pinned (`known`: the newest the page knew when the type opened, so that a version that arrives moves nothing), else the newest (0 when nothing is deposited). */
+export function cardVersionShown(asked: unknown, versions: readonly { n: number }[], known = 0): number {
+  const n = typeof asked === "number" ? asked : typeof asked === "string" && /^\d+$/.test(asked) ? Number(asked) : 0;
+  if (versions.some((v) => v.n === n)) return n;
+  return versions.some((v) => v.n === known) ? known : (versions.at(-1)?.n ?? 0);
+}
+
+/** The versions that arrived while the type was read: those numbered above the newest known (nothing is new while nothing is known). */
+export function cardVersionsFresh(versions: readonly { n: number }[], known: number): number[] {
+  return known ? versions.filter((v) => v.n > known).map((v) => v.n) : [];
+}
+
+/** What a version says of itself: `ok` (its decision is green), `bad` (it is not), `awaited` (the current one, while a decision awaits on it), else nothing. */
+export function cardVersionState(shelf: { awaited: boolean; versions: readonly { n: number }[] }, v: Pick<CardVersion, "n" | "decision">): "ok" | "bad" | "awaited" | undefined {
+  if (v.decision) return v.decision.green ? "ok" : "bad";
+  return shelf.awaited && shelf.versions.at(-1)?.n === v.n ? "awaited" : undefined;
+}
+
+
+/** The pieces a verdict is taken on, as the panel shows them: the last deposit of each type its decisions are taken on, in the order they come. */
+export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas["ArtifactView"][] }[]): Schemas["ArtifactView"][] {
+  const last = new Map<string, Schemas["ArtifactView"]>();
+  for (const d of awaited.flatMap((x) => x.deposits)) if (d.id > (last.get(d.type)?.id ?? 0)) last.set(d.type, d);
+  return [...last.values()];
+}
+
+/** The answers given to the card's questionnaires (the last deposit of each one's current version): what the Director said, read beside the pieces. */
+export function cardDecideAnswers(groups: readonly Schemas["ArtifactGroup"][]): Schemas["QuestionView"][] {
+  return groups.flatMap((g) => g.types).filter((s) => s.form === "questionnaire")
+    .flatMap((s) => s.versions.at(-1)?.deposits.at(-1)?.questions ?? []).filter((q) => q.answer);
+}
+
+/** What the panel says when a card has no verdict to take: its orchestrator owes a deposit (the card's own `waits_on`), else the verdict already taken (« Déjà tranchée : Go, 12:50 »), else nothing. */
+export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" | "decisions">): string {
+  if (card.activity.waits_for === "orchestrator") return `Rien à trancher : son orchestrateur doit ${card.activity.waits_on}`;
+  const taken = card.decisions.at(-1);
+  if (taken) return `Déjà tranchée : ${taken.text.split(" : ").pop()}, ${taken.at.slice(11, 16)}`;
+  return "Rien à trancher sur cette carte.";
+}
+
+/** The button that leaves a card for the next, with how many wait. */
+export const cardDecideNextText = (left: number) => `Carte suivante (${left} restante${left > 1 ? "s" : ""})`;
