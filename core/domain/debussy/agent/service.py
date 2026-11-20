@@ -160,7 +160,7 @@ class Assignments:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def resolve(self, ref: str) -> str:
-        """The agent a reference to one names (ADR 0071), whoever gives it (a post, `[instance] master`, `[archive] agent`, a default of
+        """The agent a reference to one names (ADR 0073), whoever gives it (a post, `[instance] master`, `[archive] agent`, a default of
         the core): an id that has a file; else a template's word, the agent that comes from it, or the generic one served under it when
         none does. INVALID when two agents come from the word: a reference then names one by its id."""
         return self.templates.resolve(ref)

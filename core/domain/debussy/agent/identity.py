@@ -13,7 +13,7 @@ refused:
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
-    template = "hr"                          # the word of the template it was copied from (ADR 0071): where it comes from, not received, no part of its version
+    template = "hr"                          # the word of the template it was copied from (ADR 0073): where it comes from, not received, no part of its version
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
     [persona]                                # optional: who the agent presents itself as
@@ -204,7 +204,7 @@ def an_image(face: str) -> bool:
 
 
 def template_of(table: Any, where: str) -> str | None:
-    """The word of the template a file says it was copied from (ADR 0071): None when it says none; INVALID when it is no word. It is
+    """The word of the template a file says it was copied from (ADR 0073): None when it says none; INVALID when it is no word. It is
     where the agent comes from: the agent does not receive it and it is no part of its version."""
     if not isinstance(table, dict) or "template" not in table:
         return None

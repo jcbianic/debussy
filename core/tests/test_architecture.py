@@ -439,7 +439,7 @@ INTERFACE = {
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
-    # ADR 0071 (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
+    # ADR 0073 (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
     # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
     "agent": (49, 28),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
