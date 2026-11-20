@@ -179,10 +179,10 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.mark.parametrize("fixture", ["board_with_briefs_long.toml", "board_with_briefs_short.toml"])
-@pytest.mark.parametrize("which", ["master", "orchestrator"])
+@pytest.mark.parametrize("which", ["steward", "handler"])
 def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(fixture, which):
     def post_of(d):
-        post = d.master if which == "master" else d.cards.types[0].orchestrator
+        post = d.steward if which == "steward" else d.cards.types[0].handler
         assert post is not None
         return post
 
@@ -211,6 +211,6 @@ def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(f
 def test_a_long_form_keeps_its_brief_whatever_the_order_of_its_keys_and_the_form_of_its_agents(said, grown):
     brief = 'brief = """\nagents = "z" # [{ }]\n  texte\n"""'
     for table in (f"{{ agents = {said}, {brief} }}", f"{{ {brief}, agents = {said} }}"):
-        text = f'[board]\nname = "N"\nmaster = {table}\n[[states]]\nid = "todo"\n'
+        text = f'[board]\nname = "N"\nsteward = {table}\n[[states]]\nid = "todo"\n'
         after = grammar.recruit(text, grammar.parse(text), 0, "chopin")
         assert after == text.replace(f"agents = {said}", f"agents = {grown}")
