@@ -6,7 +6,7 @@ import History from "./History.vue";
 
 const ended = (over: Partial<QueueJob>): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:10Z", ended_at: "2026-11-11T10:03:10Z",
-  pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, ...over,
+  pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 
 test("each ended job says how it ended, with the tone that goes with it, and how long it ran", async () => {

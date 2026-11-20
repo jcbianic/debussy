@@ -3,11 +3,9 @@
 import contextlib
 import os
 import signal
+import subprocess
 import sys
 import time
-from pathlib import Path
-
-import pytest
 
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
@@ -105,11 +103,9 @@ def pids_of(q, job):
 
 
 def gone(pid):
-    """The process is gone, a zombie not yet reaped by init aside (it runs nothing)."""
-    try:
-        return Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1][0] == "Z"
-    except OSError:
-        return True
+    """The process is gone, a zombie not yet reaped by init aside (it runs nothing): `ps` says nothing of it, or `Z`."""
+    stat = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return not stat or stat.startswith("Z")
 
 
 def survivors(pids):
@@ -136,7 +132,6 @@ def stopped(tmp_path, how):
                 os.kill(p, signal.SIGKILL)
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="gone() reads /proc, which only Linux has")
 def test_a_cancelled_job_leaves_no_survivor_not_even_the_one_that_ignores_sigterm(tmp_path):
     ended, left = stopped(tmp_path, "cancel")
     assert (ended.state, left) == ("cancelled", [])
@@ -145,3 +140,102 @@ def test_a_cancelled_job_leaves_no_survivor_not_even_the_one_that_ignores_sigter
 def test_a_job_past_its_timeout_expires_with_its_whole_tree_gone(tmp_path):
     ended, left = stopped(tmp_path, "expire")
     assert (ended.state, left) == ("expired", [])
+
+
+# --- the memory of a job's tree (ADR 0052, D9): weighed by its supervisor, killed whole past the limit. Sober: 256 MiB at most, under a 64 MiB limit
+
+HEAVY = "b = bytearray(256 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\nprint('heavy', os.getpid(), flush=True)\ntime.sleep(60)\n"
+
+
+def guarded(tmp_path, mem="64"):
+    """A queue on the real executor reading every tenth of a second, its memory ceiling from the environment."""
+    return Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", grace=0.5, every=0.1), env={"DEBUSSY_QUEUE_MEM": mem})
+
+
+def command(tmp_path, name, body):
+    path = tmp_path / f"{name}.py"
+    path.write_text("import os, subprocess, sys, time\n" + body)
+    return [sys.executable, str(path)]
+
+
+def pids_said(q, job, *names):
+    """The pids a tree says it has (`name pid` words in the job's output), once every one of `names` is there."""
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        words = q.output(job.id).text.split()
+        if all(n in words for n in names):
+            return [int(words[words.index(n) + 1]) for n in names]
+        time.sleep(0.05)
+    raise AssertionError(f"the tree never said {names}: {q.output(job.id).text!r}")
+
+
+def run_to_the_end(q, tmp_path, name, body, names):
+    """Submit the script, wait for the job to end; its view, and the pids it said. Every one is killed by pid at the end, whatever happened."""
+    job = q.submit(command(tmp_path, name, body), str(tmp_path), DIRECTOR)
+    pids = []
+    try:
+        ended = q.wait(job.id, timeout=30)
+        pids = pids_said(q, job, *names)
+        return ended, pids, survivors(pids)
+    finally:
+        for p in [job.pid, *pids]:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(p, signal.SIGKILL)
+
+
+def assert_killed_for_memory(ended):
+    assert (ended.state, ended.returncode, ended.stopped_by, ended.mem_limit_mib) == ("done", 137, "memory", 64)
+    assert ended.peak_mib is not None and ended.peak_mib >= 64
+
+
+def test_a_job_over_its_memory_limit_is_killed_whole_with_137_and_its_cause(tmp_path):
+    q, started = guarded(tmp_path), time.monotonic()
+    ended, _pids, left = run_to_the_end(q, tmp_path, "over", HEAVY, ["heavy"])
+    assert_killed_for_memory(ended)
+    assert (left, time.monotonic() - started < 5) == ([], True)
+
+
+def test_a_process_that_left_the_group_still_weighs_and_is_killed_with_the_job(tmp_path):
+    body = f"""
+child = subprocess.Popen([sys.executable, "-c", "import os, time\\n" + {HEAVY!r}], start_new_session=True)
+print('parent', os.getpid(), flush=True)
+child.wait()
+"""
+    ended, _pids, left = run_to_the_end(guarded(tmp_path), tmp_path, "left", body, ["parent", "heavy"])
+    assert_killed_for_memory(ended)
+    assert left == []
+
+
+def test_an_orphan_seen_once_still_weighs_and_is_killed_with_the_job(tmp_path):
+    """The job's command starts B in a session of its own; B starts C in another and dies; C, now init's, grows later."""
+    heavy_later = "time.sleep(1.5)\n" + HEAVY
+    middle = f"""
+import subprocess, sys, time
+subprocess.Popen([sys.executable, "-c", "import os, time\\n" + {heavy_later!r}], start_new_session=True)
+time.sleep(1)
+"""
+    body = f"""
+subprocess.Popen([sys.executable, "-c", {middle!r}], start_new_session=True)
+print('job', os.getpid(), flush=True)
+time.sleep(60)
+"""
+    ended, _pids, left = run_to_the_end(guarded(tmp_path), tmp_path, "orphan", body, ["job", "heavy"])
+    assert_killed_for_memory(ended)
+    assert left == []
+
+
+def test_a_job_under_its_limit_ends_with_its_own_code_and_its_peak(tmp_path):
+    q = guarded(tmp_path, mem="1G")
+    body = "b = bytearray(32 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\ntime.sleep(1)\nsys.exit(3)\n"
+    ended = q.wait(q.submit(command(tmp_path, "under", body), str(tmp_path), DIRECTOR).id, timeout=30)
+    assert (ended.state, ended.returncode, ended.stopped_by, ended.mem_limit_mib) == ("done", 3, "", 1024)
+    assert ended.peak_mib is not None and ended.peak_mib > 0
+    assert (tmp_path / "jobs" / f"{ended.id}.rc").read_text() == "3"
+
+
+def test_a_limit_of_zero_kills_nothing(tmp_path):
+    q = guarded(tmp_path, mem="0")
+    body = "b = bytearray(128 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\ntime.sleep(1)\n"
+    ended = q.wait(q.submit(command(tmp_path, "free", body), str(tmp_path), DIRECTOR).id, timeout=30)
+    assert (ended.state, ended.returncode, ended.stopped_by, ended.mem_limit_mib) == ("done", 0, "", 0)
+    assert ended.peak_mib is not None and ended.peak_mib > 0

@@ -11,7 +11,6 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   const fresh = ref(false);   // a new conversation being begun
   const archived = ref(false);   // the archived conversations drawn too
   const archiving = useAct();
-  const retitling = useAct();
 
   const conversations = computed(() => detail.value?.conversations ?? []);
   const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.master ?? null));
@@ -67,11 +66,5 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
     if (picked.value === name) picked.value = "";
     await reload();
   });
-  /** The conversation shown retitled by the Director: the board (rail and list) and the conversation are read again. */
-  const retitle = (title: string) => retitling.run(async () => {
-    if (!session.value) return;
-    await api.annotateMaster(session.value.id, title);
-    await Promise.all([reload(), read.refresh()]);
-  });
-  return { retitling, retitle, open, fresh, masterPersona, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
+  return { open, fresh, masterPersona, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
 }
