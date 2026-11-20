@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Ask the board for a card type: its id (a word), its label, and in words what it is for (its path, when to choose it). The board's
-// master writes it in the board's file, with the Director if need be; the board takes no card before it has one (ADR 0030).
+// steward writes it in the board's file, with the Director if need be; the board takes no card before it has one (ADR 0030).
 // Presenter: the page holds the form (v-model:form) and sends it (useBoard).
 import type { NewBoardType } from "../../utils/boards";
 
@@ -12,10 +12,10 @@ defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-  <BaseFormDialog v-model:open="open" title="Nouveau type de carte" trigger="Créer un type de carte" submit="Demander au master" :busy="busy" :error="error" :ready="canAskBoardType(form)" data-test="board-new-type" @submit="$emit('submit')">
+  <BaseFormDialog v-model:open="open" title="Nouveau type de carte" trigger="Créer un type de carte" submit="Demander au Steward" :busy="busy" :error="error" :ready="canAskBoardType(form)" data-test="board-new-type" @submit="$emit('submit')">
     <UFormField label="Id" required help="un mot : minuscules, chiffres, _ -"><UInput :model-value="form.id" class="field-wide" autofocus data-test="board-new-type-id" @update:model-value="(v) => set('id', v)" /></UFormField>
     <UFormField label="Libellé"><UInput :model-value="form.label" class="field-wide" data-test="board-new-type-label" @update:model-value="(v) => set('label', v)" /></UFormField>
-    <UFormField label="Ce qu'il est" help="son chemin parmi les états du board, quand le choisir ; le master du board l'écrit dans son fichier">
+    <UFormField label="Ce qu'il est" help="son chemin parmi les états du board, quand le choisir ; le Steward du board l'écrit dans son fichier">
       <UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="board-new-type-brief" @update:model-value="(v) => set('brief', v)" />
     </UFormField>
   </BaseFormDialog>

@@ -1,4 +1,4 @@
-"""No verb that creates takes an id (ADR 0073): the system emits it, so `create` and `pull` declare no `--id`, and no body of a creation
+"""No verb that creates takes an id (ADR 0076): the system emits it, so `create` and `pull` declare no `--id`, and no body of a creation
 the gateway takes has an `id` field."""
 
 import typer

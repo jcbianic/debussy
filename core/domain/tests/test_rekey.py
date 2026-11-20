@@ -1,4 +1,4 @@
-"""`ids.SCHEMA_V2` and `schema.REKEYED` give each board and each agent a ledger cites an emitted id, and rewrite the ledger under it (ADR 0073,
+"""`ids.SCHEMA_V2` and `schema.REKEYED` give each board and each agent a ledger cites an emitted id, and rewrite the ledger under it (ADR 0076,
 H7 and H8): a migration may change the key of a row's owner, never the row's content. The journal is translated in place."""
 
 import sqlite3
@@ -42,7 +42,7 @@ def old_ledger(path):
     run("INSERT INTO card_watch (card_id, watcher) VALUES (1, 'task-alpha-1')")
     for i, (role, kind, ref, thread) in enumerate(
         [
-            ("developer", "board", "alpha", "master"),
+            ("developer", "board", "alpha", "steward"),
             ("architect", "card", "1", "task:1"),
             ("hr", "agent", "reviewer", "about:developer"),
             ("", "director", "", "talk"),
@@ -141,7 +141,7 @@ def test_every_board_and_agent_the_ledger_cites_gets_an_emitted_id_and_the_ledge
         new[("agent", "tester")],
     ]
     assert one("SELECT agent FROM agent_proposals ORDER BY id") == [dev, new[("agent", "tester")]]
-    assert one("SELECT thread FROM assignments ORDER BY id") == ["master", "task:1", f"about:{dev}", "talk"]
+    assert one("SELECT thread FROM assignments ORDER BY id") == ["steward", "task:1", f"about:{dev}", "talk"]
     assert one("SELECT owner_ref FROM assignments WHERE owner_kind = 'agent'") == [
         new[("agent", "reviewer")]
     ]  # an agent owns what it was asked
@@ -160,7 +160,7 @@ def test_the_history_is_not_touched(tmp_path):
     ]
     assert led.db.execute("SELECT name FROM assignments ORDER BY id").fetchone()[0] == "name-developer-alpha"
     assert led.db.execute("SELECT name FROM sessions WHERE id = 's1'").fetchone()[0] == "name-developer-alpha"
-    assert led.db.execute("SELECT count(*) FROM card_watch").fetchone()[0] == 0  # the task masters are born again at the next stop
+    assert led.db.execute("SELECT count(*) FROM card_watch").fetchone()[0] == 0  # the task stewards are born again at the next stop
 
 
 def test_the_journal_has_the_same_lines_and_only_its_owners_change(tmp_path):
@@ -299,7 +299,7 @@ WITHOUT_ID = {
     "card_pause": "since reason held",
     "card_off": "what since",
     "card_told": "kind key",
-    "card_watch": "watcher",  # emptied: the task masters are born again at the next stop
+    "card_watch": "watcher",  # emptied: the task stewards are born again at the next stop
     "cards": "state created_at updated_at requester_kind archived_at type state_at routine",
     "events": "at actor_kind verb outcome",
     "host_samples": "at",

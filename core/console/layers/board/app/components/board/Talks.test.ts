@@ -5,22 +5,22 @@ import type { BoardConversation } from "../../utils/boards.ts";
 import Talks from "./Talks.vue";
 
 const talk = (name: string, o: Record<string, unknown> = {}, session: Record<string, unknown> | null = {}) =>
-  ({ name, title: "Master du board Le flux", archived: false, due: false, cost_usd: 0, current: session && { status: "done", pending: 0, title: "", ...session }, ...o }) as unknown as BoardConversation;
+  ({ name, title: "Steward du board Le flux", archived: false, due: false, cost_usd: 0, current: session && { status: "done", pending: 0, title: "", ...session }, ...o }) as unknown as BoardConversation;
 const base = { conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false };
 const rows = (r: { findAll: (s: string) => Element[] }) => r.findAll("[data-test=board-talk-row]");
 
 test("a conversation is a row: its title, its name in small, its status, what waits, its cost", async () => {
-  const conversations = [talk("master-flux.2", { cost_usd: 1.5 }, { title: "Les cartes bloquées", status: "running", pending: 2 }), talk("master-flux", {}, { title: "" })];
-  const r = await mount(Talks, { ...base, conversations, selected: "master-flux.2" });
+  const conversations = [talk("steward-flux.2", { cost_usd: 1.5 }, { title: "Les cartes bloquées", status: "running", pending: 2 }), talk("steward-flux", {}, { title: "" })];
+  const r = await mount(Talks, { ...base, conversations, selected: "steward-flux.2" });
   const [first, second] = rows(r);
   assert.equal(rows(r).length, 2);
   assert.equal(first!.querySelector(".board-talks__title")!.textContent, "Les cartes bloquées");
-  assert.equal(first!.querySelector("small")!.textContent, "master-flux.2");
+  assert.equal(first!.querySelector("small")!.textContent, "steward-flux.2");
   assert.equal(first!.querySelector("[data-test=status]")!.textContent, "running");
   assert.match(first!.textContent!, /\+2/);
   assert.match(first!.textContent!, /\$1\.50/);
   assert.equal(first!.getAttribute("aria-current"), "true");
-  assert.equal(second!.querySelector(".board-talks__title")!.textContent, "Master du board Le flux");   // untitled: the default title
+  assert.equal(second!.querySelector(".board-talks__title")!.textContent, "Steward du board Le flux");   // untitled: the default title
   assert.equal(second!.getAttribute("aria-current"), null);
 });
 

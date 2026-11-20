@@ -91,7 +91,7 @@ class AssignmentEntry:
     threshold: int = 0  # its post's threshold, in percent of its sessions' window, as its birth gave it; 0: none (ADR 0042, D6)
     relief: bool = False  # its post relieves it at its threshold (ADR 0042, D5): what waits on its full session is held for that
     thread: str = (
-        ""  # what its owner gave it to hold (ADR 0073, H6): `master`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`; '' for none
+        ""  # what its owner gave it to hold (ADR 0076, H6): `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`; '' for none
     )
     id: int | None = None  # the ledger's, None before it is added
 

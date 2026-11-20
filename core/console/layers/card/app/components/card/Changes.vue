@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What a card's branch changed, in two columns: its files stacked on the left, the diff of the open one on the right. Nothing read yet says so,
-// and so does a failed read; a card with no branch has nothing to review (`branch` empty). The orchestrator holds the open file (`selected`); this draws it and emits `select`.
+// and so does a failed read; a card with no branch has nothing to review (`branch` empty). The handler holds the open file (`selected`); this draws it and emits `select`.
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 
 const props = defineProps<{ files: readonly CardChange[] | null; selected?: CardChange | null; branch?: string | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string }>();

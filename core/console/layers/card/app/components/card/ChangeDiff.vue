@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The diff of the open file, alone: its path and its lines added and removed above, then its numbered rows, tinted (the numbers on
 // each side are the brick's: nothing is counted here). A file cut short says so. The margin's « + » of a row opens a field under it;
-// the comment is emitted (`comment`), the queue is the orchestrator's. Under a row: the comments already sent, then those queued.
+// the comment is emitted (`comment`), the queue is the handler's. Under a row: the comments already sent, then those queued.
 // The sent comments whose line is no longer in the diff (`outdated`), and the queued ones with no row, close the file.
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 const { shortTime } = useFormat();

@@ -25,7 +25,7 @@ export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">): str
 };
 
 /** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
- * the gesture its foot offers: answer (a reply is asked), decide (a verdict is), relaunch (ask its orchestrator where it is), start (its orchestrator),
+ * the gesture its foot offers: answer (a reply is asked), decide (a verdict is), relaunch (ask its handler where it is), start (its handler),
  * or open the card. */
 const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act: "decide" | "answer" | "relaunch" | "start" | "open" }> = {
   done: { label: "", icon: "i-lucide-circle-check", act: "open" },
@@ -35,7 +35,7 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act:
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
   queued: { label: "En file", icon: "i-lucide-clock", act: "open" },
-  unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
+  unstarted: { label: "Sans handler", icon: "i-lucide-play", act: "start" },
   idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
 };
@@ -62,14 +62,14 @@ export const tileSince = (a: PlacedActivity, now: number) => (a.word === "done" 
 export const tileTime = (p: PlacedCard, now: number) => tileSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now);
 
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
-export const tileCost = (a: PlacedActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
+export const tileCost = (a: PlacedActivity) => (a.handler || a.cost_usd ? usd(a.cost_usd) : "—");
 
 /** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
  * and what (`waits_on`); the tile only adds the prefix of who. */
 export function tileWait(a: PlacedActivity): string {
   const on = a.waits_on;
   if (!on) return "";
-  if (a.waits_for === "orchestrator") return `Son orchestrateur doit ${on}`;
+  if (a.waits_for === "handler") return `Son handler doit ${on}`;
   if (a.waits_for === "job") return `Job ${on}`;
   if (a.waits_for === "delegation") return `Attend le ${on}`;
   if (a.waits_for === "queue") return on.charAt(0).toUpperCase() + on.slice(1);
@@ -77,7 +77,7 @@ export function tileWait(a: PlacedActivity): string {
 }
 
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
-/** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
+/** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the gate that holds
  * it, what it waits for (a job, a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const a = p.activity;
@@ -85,14 +85,24 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   if (a.word === "paused") return say("quiet", a.paused_reason ? `Mise de côté : ${a.paused_reason}` : "Mise de côté par le Directeur : rien ne démarre pour elle.");
   if (a.word === "asks") return say("asks", tileAwaitedText({ awaited: [], waiting: p.waiting }) || "attend : les réponses à un questionnaire");   // an answer first: the verdict waits for it
   if (a.word === "awaits") return say("awaits", tileAwaitedText({ awaited: p.awaited, waiting: [] }));
-  if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "failed") return say("failed", "Son handler a échoué :");
   if (a.word === "queued" && a.turn && a.paused) return say("quiet", `Son état est en pause : elle attend, en file, la reprise (n° ${a.turn}).`);
-  if (a.word === "queued" && a.turn && a.orchestrator) return say("quiet", `Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° ${a.turn}).`);
-  if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son orchestrateur part dès qu'une place se libère (n° ${a.turn}).`);
-  if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
+  if (a.word === "queued" && a.turn && a.handler) return say("quiet", `Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° ${a.turn}).`);
+  if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son handler part dès qu'une place se libère (n° ${a.turn}).`);
+  if (a.word === "unstarted") return say("quiet", "Son type lui donne un handler ; il n'a pas démarré.");
   const wait = tileWait(a);
   if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
   const awaited = tileAwaitedText(p);
   return awaited ? say("quiet", awaited) : null;
+}
+
+/** The round a task steward made on a stalled card (`GET /boards/{id}/watch`): who keeps it, when it was told (empty: before the round was written), the try. */
+export type TileWatch = { keeper: string; told_at: string; n: number; tries: number };
+
+const STALLED = "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.";
+/** The tooltip of the « sans un mot » badge: why, then who was told, when (the ledger's UTC hour) and at which try, or that nobody was yet. */
+export function tileStalledTip(watch?: TileWatch | null): string {
+  const hour = /T(\d{2}:\d{2})/.exec(watch?.told_at ?? "")?.[1];
+  return watch && hour ? `${STALLED} Signalée à ${watch.keeper} à ${hour}, essai ${watch.n}/${watch.tries}` : `${STALLED} Pas encore signalée`;
 }

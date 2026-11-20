@@ -28,7 +28,7 @@ test("a journal is drawn by day, the newest first, in episodes: each fact with w
   assert.deepEqual(items.map((li) => li.getAttribute("data-kind")), ["state", "decision"]);
   assert.match(items[0]!.textContent!, /^card-42 a passé la carte à À valider.*À valider/);
   assert.equal(items[1]!.getAttribute("data-director"), "true");
-  assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée à l'orchestrateur/);
+  assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée au handler/);
   assert.equal(items[1]!.querySelector("blockquote")!.textContent, "La colonne déborde.");   // the Director's note, quoted
   assert.equal(findAll("[data-test=journal-owner]").length, 0);   // on its own scope, no line names its owner
 });
@@ -96,7 +96,7 @@ test("on another scope, a card's line names its card and a board's its board; ea
   assert.deepEqual(names.map((n) => n.textContent), ["Le flux", "n° 42 · Le tri"]);   // the newest first
   assert.equal(names[0]!.getAttribute("href"), null);   // no link for a board here
   assert.equal(names[1]!.getAttribute("href"), "/boards/self/cards/42");
-  assert.match(find1(find, "[data-test=journal]").textContent!, /director a dit au master : Où en est le flux \?/);
+  assert.match(find1(find, "[data-test=journal]").textContent!, /director a dit au steward : Où en est le flux \?/);
 });
 
 test("a line of the scope's own owner does not name it", async () => {
