@@ -901,10 +901,13 @@ class StewardState(View):
 
 
 class Stewards(View):
-    """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward."""
+    """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward.
+    `at_work`: the agents with a session at work for the board, whether or not it declares a steward: its Board Steward, its stewards, the
+    handlers of its live cards (by agent id)."""
 
     board: str
     stewards: list[StewardState] = []
+    at_work: list[str] = []
 
 
 class CardsOnBoard(View):

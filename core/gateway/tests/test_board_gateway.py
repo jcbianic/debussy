@@ -356,7 +356,10 @@ def test_a_boards_stewards_are_read(client, world):
     assert (watch["kind"], watch["status"], watch["stalled"], watch["pool"], watch["cards"]) == ("task", "unborn", 15, 5, [])
     assert watch["post"]["agents"][0]["agent"] == "gardien" and (stage["after"], stage["state"]) == (240, "landing")
     world.define("plain", FLOW)
-    assert client.get("/boards/plain/stewards").json() == {"board": "plain", "stewards": []}
+    assert got["at_work"] == []
+    assert client.get("/boards/plain/stewards").json() == {"board": "plain", "stewards": [], "at_work": []}
+    assert client.post("/cards", json={"title": "T", "board": "b"}).status_code in (200, 201)  # its handler is at work
+    assert client.get("/boards/b/stewards").json()["at_work"] == ["card-handler"]
     assert client.get("/boards/zz/stewards").status_code == 404
 
 

@@ -1649,16 +1649,19 @@ class Cards:
         board = checked_id(board)
         rules, cycles = self._boards.rules(board), self._cycle_for(board)
         declared = rules.cards.stewards()
+        with self._lock:
+            live = self._store.listed(board=board)
+        owned = self._agents.owned_by([f"board:{board}", *(f"card:{c.id}" for c in live)])  # the steward's and the handlers': one read
+        working = d.at_work([a for o in owned.values() for a in o.assignments])
         if not declared:
-            return Stewards(board=board)
+            return Stewards(board=board, at_work=working)
         theirs: dict[str, builtins.list[AssignmentView]] = {}
-        for a in self._agents.owned(f"board:{board}").assignments:  # the newest first
+        for a in owned[f"board:{board}"].assignments:  # the newest first
             if (post := d.post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         guarded = cycles.cards.watched
         candidates = self._stalled(board, cycles) if guarded else []
         with self._lock:
-            live = self._store.listed(board=board)
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", (c.id for c, *_ in candidates))
             stage_keys = self._store.told("stage", (c.id for c in live))
@@ -1709,7 +1712,7 @@ class Cards:
                     next_at=due.at if due else "",
                 )
             )
-        return Stewards(board=board, stewards=out)
+        return Stewards(board=board, stewards=out, at_work=working)
 
     def switch_steward(self, board: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Stewards:
         """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)
