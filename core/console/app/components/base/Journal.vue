@@ -1,49 +1,84 @@
 <script setup lang="ts">
-// A journal, as the V4 drew a card's: by day, the newest first; each line its hour, its role's icon, who wrote it and what, the state its
-// owner was at, a decision's note quoted. It shows what a line belongs to (a card's number and title, a board's name) when that is not
-// the scope the page reads (`scope`: the card's page shows none; a board's, its cards; the instance's, all). The links are the page's
-// (props in, nothing read, nothing navigated here): `lineTo`, where the owner of a line leads (empty: nowhere, the name alone); `fileTo`,
-// the file a deposit holds. Whose lines it shows (`who`) is the caller's, read by the gateway; older lines are asked for (`older`)
-// while `more`.
-import type { JournalLine, JournalWho } from "~/utils/journal";
+// A journal as a frieze (the V4 drew a card's): by day, the newest first, a sticky header each; a day is made of episodes (the lines of one
+// owner and one side written close together), each with a pastille for its kind (a verdict, a return, an end, the Director's act, a board's
+// line). An episode's facts are read as lines; its traces (deposits, « où en est la carte ») are folded in one summary, and open on a click:
+// the files with their versions, a thumbnail of each image loaded only then. It names an episode's owner once (a card's number and title, a
+// board's name) when that is not the scope the page reads (`scope`), unless the page hides it (`owner`, a card's page). The links are the
+// page's (props in, nothing read, nothing navigated here): `lineTo`, where an owner leads (empty: nowhere, the name alone); `fileTo`, the
+// file a deposit holds. Whose lines it shows (`who`) is the caller's, read by the gateway; the page puts its own filters in the slot
+// `filters`; older lines are asked for (`older`) while `more`. Nothing here writes.
+import type { JournalEpisode, JournalLine, JournalWho } from "~/utils/journal";
 
-const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
-  lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: "Rien n'est écrit.",
+const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
+  owner: true, lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: "Rien n'est écrit.",
 });
 const who = defineModel<JournalWho>("who", { default: "all" });
 defineEmits<{ older: [] }>();
 const WHO: { id: JournalWho; label: string }[] = [{ id: "all", label: "Tout" }, { id: "director", label: "Le Directeur" }];
-const days = computed(() => journalDays(props.lines, props.now));
-/** What a line belongs to, in words: a card by its number and title, anything else by its name. */
+const days = computed(() => journalDays(props.lines, props.now).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at) })) })));
+const folded = computed(() => days.value.flatMap((d) => d.episodes).filter((x) => x.fold.summary));
+const opened = reactive(new Set<number>());   // the folds open, by their episode
+const repliesOpen = reactive(new Set<number>());   // the episodes whose replies are all shown
+const allOpen = computed(() => folded.value.length > 0 && folded.value.every((x) => opened.has(x.e.id)));
+const toggle = (e: JournalEpisode) => { if (!opened.delete(e.id)) opened.add(e.id); };
+const toggleAll = () => { const close = allOpen.value; for (const x of folded.value) { if (close) opened.delete(x.e.id); else opened.add(x.e.id); } };
+/** What an owner is called, in words: a card by its number and title, anything else by its name. */
 const ownerText = (l: JournalLine) => (journalOwner(l).kind === "card" ? `n° ${journalOwner(l).ref} · ${l.owner_name}` : l.owner_name || journalOwner(l).ref);
+const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
 </script>
 
 <template>
-<div class="journal" data-test="card-journal">
-    <BaseSegmented v-model="who" :options="WHO" label="Lignes montrées" />
+  <div class="journal" data-test="journal">
+    <div class="journal__bar">
+      <BaseSegmented v-model="who" :options="WHO" label="Lignes montrées" />
+      <slot name="filters" />
+      <UButton v-if="folded.length" size="sm" color="neutral" variant="ghost" :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" :label="allOpen ? 'Tout replier' : 'Tout déplier'" @click="toggleAll" />
+    </div>
     <BaseEmpty v-if="!lines.length">{{ who === "director" ? "Le Directeur n'a rien écrit ici." : empty }}</BaseEmpty>
-    <section v-for="d in days" :key="d.day" class="journal__day">
+    <section v-for="d in days" :key="d.day" class="journal__day" data-test="journal-day">
       <h3>{{ d.label }}</h3>
-      <ol>
-        <li v-for="l in d.lines" :key="l.id" class="journal-line" :data-kind="l.kind" :data-director="l.actor === 'director' || undefined" :data-role="l.role" :data-green="l.tone === 'green' || undefined">
-          <time class="num" :datetime="l.at">{{ journalLineHour(l.at) }}</time>
-          <span class="journal-line__icon"><UIcon :name="journalLineIcon(l)" /></span>
-          <div class="journal-line__what">
-            <!-- one line: Vue drops a blank that holds a line break between two elements -->
-            <p><b>{{ l.actor_name }}</b> <template v-if="l.role === 'attaches' && l.file">a déposé <a :href="fileTo?.(l)" target="_blank" rel="noopener" class="card-link">{{ l.text }}</a> <small>{{ l.file.label }}</small></template><template v-else>{{ journalLineText(l) }}</template> <BasePill v-if="l.role === 'judges'" :tone="l.tone === 'green' ? 'ok' : 'bad'" outline>{{ l.tone === "green" ? "verte" : "renvoyée à l'orchestrateur" }}</BasePill></p>
-            <template v-if="l.owner !== scope">
-              <NuxtLink v-if="lineTo?.(l)" :to="lineTo(l)" class="journal-line__card" data-test="card-line-card">{{ ownerText(l) }}</NuxtLink>
-              <span v-else class="journal-line__card" data-test="card-line-card">{{ ownerText(l) }}</span>
+      <article v-for="{ e, fold, tone, icon, step, span } in d.episodes" :key="e.id" class="journal-episode" data-test="journal-episode" :data-tone="tone || undefined" :data-thin="fold.thin || undefined">
+        <time class="journal-episode__time num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}<small v-if="span >= 120_000">dès {{ journalLineHour(e.lines[0]!.at) }}</small></time>
+        <span class="journal-episode__pastille" :data-tone="tone || undefined" :data-step="step ?? undefined" aria-hidden="true"><UIcon :name="icon" /></span>
+        <div class="journal-episode__body">
+          <template v-if="named(e)">
+            <NuxtLink v-if="lineTo?.(e.lines[0]!)" :to="lineTo(e.lines[0]!)" class="journal-episode__owner" data-test="journal-owner">{{ ownerText(e.lines[0]!) }}</NuxtLink>
+            <span v-else class="journal-episode__owner" data-test="journal-owner">{{ ownerText(e.lines[0]!) }}</span>
+          </template>
+          <ol v-if="fold.items.length">
+            <template v-for="(item, i) in fold.items" :key="i">
+              <BaseJournalLine v-if="item.type === 'line'" :line="item.line" :file-to="fileTo" />
+              <template v-else>
+                <BaseJournalLine v-for="r in repliesOpen.has(e.id) ? [...item.shown, ...item.more] : item.shown" :key="r.id" :line="r" :file-to="fileTo" />
+                <li v-if="item.rest && !repliesOpen.has(e.id)" class="journal-line__rest"><button type="button" @click="repliesOpen.add(e.id)">et {{ item.rest }} {{ item.rest > 1 ? "autres" : "autre" }}</button></li>
+              </template>
             </template>
-            <blockquote v-if="l.note" class="journal-line__note">{{ l.note }}</blockquote>
+          </ol>
+          <div v-if="fold.summary" class="journal-fold" data-test="journal-fold">
+            <button type="button" class="journal-fold__toggle" :aria-expanded="opened.has(e.id)" @click="toggle(e)">
+              <UIcon :name="opened.has(e.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" /><span class="journal-fold__summary"><template v-for="(part, i) in fold.parts" :key="part"><template v-if="i"> · </template><span class="journal-fold__part">{{ part }}</span></template></span>
+              <time class="num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}</time>
+            </button>
+            <div v-if="opened.has(e.id)" class="journal-fold__open">
+              <ul v-if="fold.files.length" class="journal-fold__files">
+                <li v-for="f in fold.files" :key="f.name">
+                  <!-- a thumbnail exists only while the fold is open: nothing is asked of the gateway before -->
+                  <img v-if="f.image && fileTo" :src="fileTo(f.latest)" :alt="f.name" loading="lazy">
+                  <a v-if="fileTo" :href="fileTo(f.latest)" target="_blank" rel="noopener" class="card-link">{{ f.name }}</a><b v-else>{{ f.name }}</b>
+                  <small>{{ f.label }}<template v-if="f.versions.length > 1"> · {{ f.versions.length }} versions</template></small>
+                </li>
+              </ul>
+              <ol v-if="fold.progress.length || fold.others.length">
+                <BaseJournalLine v-for="l in [...fold.progress, ...fold.others]" :key="l.id" :line="l" :file-to="fileTo" />
+              </ol>
+            </div>
           </div>
-          <BasePill v-if="l.state_label" outline class="journal-line__state">{{ l.state_label }}</BasePill>
-        </li>
-      </ol>
+        </div>
+      </article>
     </section>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <div v-if="more" class="journal__more">
-      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-history" label="Lignes plus anciennes" :loading="busy" data-test="card-journal-older" @click="$emit('older')" />
+      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-history" label="Lignes plus anciennes" :loading="busy" data-test="journal-older" @click="$emit('older')" />
     </div>
   </div>
 </template>

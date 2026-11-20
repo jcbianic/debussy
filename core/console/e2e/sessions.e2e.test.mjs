@@ -957,7 +957,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
-  assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
+  assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
   await page.click("[data-test=card-tab-diff]");
@@ -973,8 +973,8 @@ test("the rail offers no move: the state is changed by the CLI, as an orchestrat
   assert.equal(debussy("card", "state", "--id", "1", "--to", "on-hold").status, 0);
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
-  await page.waitForFunction(() => document.querySelectorAll("[data-test=card-journal] li").length === 3);   // its journal, read again once the card is
-  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a passé la carte à En attente/);   // the newest first
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=journal] li").length === 3);   // its journal, read again once the card is
+  await page.locator("[data-test=journal] li", { hasText: /director a passé la carte à En attente/ }).waitFor();   // in its episode, in the order they came
 });
 
 test("the sessions a card owns are in its rail", async () => {
@@ -1003,11 +1003,11 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.waitForURL("**/boards/self/cards/1");
   await page.goto(`${BASE}/boards/self`);
   // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
-  const journal = page.locator("[data-test=page-rail] [data-test=card-journal]");
-  await journal.locator("[data-test=card-line-card]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
+  const journal = page.locator("[data-test=page-rail] [data-test=journal]");
+  await journal.locator("[data-test=journal-owner]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
   await page.selectOption("[data-test=board-journal-state]", "on-hold");
-  await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=card-journal] li").length === 1);
-  assert.match(await journal.locator("li").first().innerText(), /director a passé la carte à En attente/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 1);
+  await journal.locator("li", { hasText: /director a passé la carte à En attente/ }).waitFor();
   await page.selectOption("[data-test=board-journal-state]", "");
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
@@ -1045,7 +1045,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
-  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a archivé la carte/);
+  await page.locator("[data-test=journal] li", { hasText: /director a archivé la carte/ }).waitFor();
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
 });
 
@@ -1062,7 +1062,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.click("[data-test=card-unarchive]");
   await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
-  await page.waitForFunction(() => /director a désarchivé la carte/.test(document.querySelector("[data-test=card-journal] li")?.textContent ?? ""));   // the newest first
+  await page.locator("[data-test=journal] li", { hasText: /director a désarchivé la carte/ }).waitFor();
   await page.goto(`${BASE}/boards/self`);
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });
@@ -1400,7 +1400,7 @@ test("a message told to a board's master is a line in the journal of its board, 
   try {
     await page.goto(`${BASE}/boards/flux`);
     await openFold("Journal");
-    const journal = page.locator("[data-test=page-rail] [data-test=card-journal]");
+    const journal = page.locator("[data-test=page-rail] [data-test=journal]");
     await journal.locator("li", { hasText: "director a dit au master : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
     assert.ok(await journal.locator("li[data-role=says] .journal-line__icon").count() > 0);
     // a line written while the page is open comes in within 2 s, by a read `after`, the page not read again
@@ -1468,7 +1468,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.selectOption("[data-test=card-retype]", "rapide");
   await page.click("[data-test=card-retype-submit]");
   await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
-  await page.locator("[data-test=card-journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
   assert.equal(debussy("card", "state", "--id", new URL(page.url()).pathname.split("/").at(-1), "--to", "done").status, 0);   // as its orchestrator would
   await page.reload();
   await openFold("Réglages");
@@ -1691,7 +1691,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
   await page.click("button[type=submit][aria-label='Écrire : Réponse']");
   await page.click("[data-test=card-tab-journal]");
-  await page.locator("[data-test=card-journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
+  await page.locator("[data-test=journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await page.click("[data-test=card-tab-demo]");
   // Its decisions are docked at the foot of the screen, whatever the height of the page, on a ground that is opaque under every palette, with every style.
   for (const [palette, style] of [["strip", "orbite"], ["orbite", "contraste"], ["contraste", "strip"]]) {
@@ -1712,7 +1712,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.click("[data-test=card-option-validation-fix]");
   await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
-  await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
   const early = debussy("card", "state", "--id", String(id), "--to", "delivered");   // as its orchestrator would: its board refuses it
   assert.equal(early.status, 3);
@@ -1720,7 +1720,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a new demo
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // awaited again, read on the next poll
   await page.click("[data-test=card-option-validation-ok]");
-  await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
   assert.equal(debussy("card", "state", "--id", String(id), "--to", "delivered").status, 0);   // its orchestrator moves it
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
@@ -1892,7 +1892,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
   assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
-  await page.locator("[data-test=card-journal], [data-test=card-version-1] summary", { hasText: /Validation : Validé/ }).first().waitFor();
+  await page.locator("[data-test=journal], [data-test=card-version-1] summary", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/boards/livraison/cards/${first}`));
   assert.deepEqual(awaiting(), []);
 });
@@ -1995,7 +1995,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.locator("[data-test=card-comments]", { hasText: "Le bandeau déborde." }).waitFor();
   await page.locator("[data-test=card-validated]").waitFor();
   await page.click("[data-test=card-tab-journal]");
-  await page.locator("[data-test=card-journal] li", { hasText: "Le bandeau déborde." }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: "Le bandeau déborde." }).waitFor();
 });
 
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
@@ -3511,7 +3511,7 @@ test("a card is renamed in place from its header; the shortcut letters are text 
   await page.goto(`${BASE}/boards/self/cards/${id}`);
   const edit = page.locator("[data-test=card-title-edit]");
   const field = page.locator("[data-test=card-title-field]");
-  const renamed = () => page.locator("[data-test=card-journal] li", { hasText: "a renommé la carte" });
+  const renamed = () => page.locator("[data-test=journal] li", { hasText: "a renommé la carte" });
   await edit.waitFor();
   // the heading's name, with the pencil in it (what a screen reader reads)
   assert.equal(await page.getByRole("heading", { level: 1, name: "Une idée vague Renommer la carte" }).count(), 1);

@@ -77,7 +77,7 @@
 .board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 
 /* BoardJournalState: which lines of the board's journal its rail shows, all of its cards' or those written at one of its states. */
-.board-journal-state { width: 100%; margin-bottom: 8px; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
+.board-journal-state { width: 100%; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
 /* A board's capacity: a pill with a square per place (a card at work, ringed when it awaits the Director; a free place, empty) and what waits, a minus and a plus beside it. */
 .board-capacity { display: inline-flex; align-items: center; gap: 6px; }
