@@ -1535,25 +1535,26 @@ class Cards:
         placed, _, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
         return live, {c.id: placed[c.id].activity for c in live}, spoke
 
-    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool]]:
+    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
         due (told or not) and whether it is silent rather than stalled (D2 bis): the live ones, read for their activity alone, whatever
         the page of the board shows. A stalled card is keyed by the stamp it stands still since (`stalls_at`); a silent one, by its
-        journal's last line, whoever wrote it (`silences_at`)."""
+        journal's last line, whoever wrote it (`silences_at`). Each also says whom the card waits for and what (`waits_for`, `waits_on`:
+        empty when nothing is identified)."""
         return self._signalled(cycles, *self._unfinished(board, cycles))
 
     def _signalled(
         self, cycles: Cycles, live: builtins.list[CardEntry], activities: dict[int, CardActivity], spoke: dict[int, str]
-    ) -> builtins.list[tuple[CardEntry, str, str, bool]]:
+    ) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         with self._lock:
             last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
-        out: builtins.list[tuple[CardEntry, str, str, bool]] = []
+        out: builtins.list[tuple[CardEntry, str, str, bool, str, str]] = []
         for c in live:
             a = activities[c.id]
             if at := cycles.cards.stalls_at(a.word, a.since, spoke.get(c.id, "")):
-                out.append((c, a.since, at, False))
+                out.append((c, a.since, at, False, a.waits_for, a.waits_on))
             elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
-                out.append((c, last[c.id], at, True))
+                out.append((c, last[c.id], at, True, a.waits_for, a.waits_on))
         return out
 
     def watch(self, board: str) -> BoardWatch:
@@ -1592,7 +1593,7 @@ class Cards:
             keepers.append(
                 Keeper(name=name, session=current.id if current else "", status=current.status if current else "", cards=cards[name])
             )
-        unsaid = [c.id for c, since, _, _ in sorted(signalled, key=lambda x: x[0].id) if (told.get(c.id) or ("",))[-1] != since]
+        unsaid = [c.id for c, since, *_ in sorted(signalled, key=lambda x: x[0].id) if (told.get(c.id) or ("",))[-1] != since]
         return BoardWatch(board=board, keepers=keepers, unsaid=unsaid)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
@@ -1655,7 +1656,7 @@ class Cards:
                         told=d.stop_told(watch_told.get(c.id), since),
                         kept_by=kept.get(c.id, ""),
                     )
-                    for c, since, at, _ in candidates
+                    for c, since, at, *_ in candidates
                 ]
             found.sort(key=lambda x: (not x.told, x.since if x.told else x.at, x.card))
             agents = theirs.get(key, [])
