@@ -239,3 +239,18 @@ test("a layer uses no message of another layer: its own, or the shell's", async 
   const own = await reports("layers/agent/app/components/agent/Good.vue", vue("const { t } = useI18n();\nconst a = t('agent.title');\nconst b = t('shell.ask.optional', 1);"));
   assert.ok(!own.some((r) => r.rule === "debussy/layer-calls"));
 });
+
+test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String and the local accessors of Date are refused elsewhere", async () => {
+  for (const [path, code] of [
+    ["layers/card/app/utils/bad.ts", 'export const f = (at: string) => new Date(at).toLocaleString("fr-FR", { timeZone: "UTC" });\n'],
+    ["layers/card/app/utils/bad.ts", 'export const f = new Intl.DateTimeFormat("fr-FR");\n'],
+    ["layers/card/app/utils/bad.ts", 'export const f = { timeZone: "UTC" };\n'],
+    ["app/utils/bad.ts", "export const f = (d: Date) => d.toLocaleTimeString();\n"],
+    ["app/utils/bad.ts", "export const f = (d: Date) => d.getHours();\n"],
+    ["app/utils/bad.ts", "export const f = (d: Date) => d.getTimezoneOffset();\n"],
+  ]) assert.ok((await eslintRules(path, code)).includes("debussy/time-zone"), code);
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const d = new Date();", "<p>{{ d.toLocaleDateString() }}</p>"))).includes("debussy/time-zone"));
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const d = new Date(); const h = d.getMinutes();"))).includes("debussy/time-zone"));
+  assert.deepEqual(await eslintRules("app/utils/format.ts", 'export const f = (at: string, timeZone: string) => new Intl.DateTimeFormat("fr-FR", { timeZone }).format(new Date(at));\n'), []);
+  assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", "export const q = (d: Date) => [d.toISOString(), d.getUTCHours()];\n"), []);   // they do not depend on the zone
+});

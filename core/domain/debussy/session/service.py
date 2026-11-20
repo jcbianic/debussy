@@ -45,7 +45,7 @@ from __future__ import annotations
 import builtins
 import json
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -55,6 +55,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.instance import debussy_build
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
@@ -130,6 +131,12 @@ type Rank = Callable[[str, str], tuple[int, ...]]
 type TermsFor = Callable[[str, str], LaunchTerms | None]
 """What a brick above says of the sessions an owner holds in a role, given once at the wiring and read before every act that may launch a
 run, the lock released: when they give way to a new one, the tools they must have (None: nothing to say)."""
+
+
+def _launcher() -> str:
+    """The Debussy launching a run, `version` or `version@commit`: what the run keeps of it."""
+    version, commit = debussy_build()
+    return f"{version}@{commit}" if commit else version
 
 
 class Sessions:
@@ -508,23 +515,28 @@ class Sessions:
         with self._lock:
             return self._store.names(ids)
 
-    def tree(self, key: str) -> Tree:
+    def tree(self, key: str, under: Mapping[str, str] = {}) -> Tree:
         """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below
-        it, depth first, with every message told to a session of it. A read: nothing is written."""
+        it, depth first, with every message told to a session of it. `under` draws sessions below others (session id to the id it hangs
+        from), for a brick above that owns them otherwise. A read: nothing is written."""
         with self._lock:
             focus = s = self._need(key)
             seen = {s.id}
             while s.owner.kind == "session" and (up := self._store.session(s.owner.ref)) is not None and up.id not in seen:
                 seen.add(up.id)
                 s = up
-            found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1)
+            found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1, under)
             partial = len(found) > tree.MAX_SESSIONS
             found = found[: tree.MAX_SESSIONS]
             ids = {x.id for x in found}
-            who = {x.owner.ref for x in found if x.owner.kind == "session"} | {m.by.ref for m in said if m.by.kind == "session"}
+            who = (
+                {x.owner.ref for x in found if x.owner.kind == "session"}
+                | set(under.values())
+                | {m.by.ref for m in said if m.by.kind == "session"}
+            )
             names = {**self._store.names(who), **{x.id: x.name for x in found}}
             kept = [m for m in said if m.session in ids]
-            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial)
+            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -685,7 +697,16 @@ class Sessions:
             return None
         at = self._clock()
         expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
-        run = Run(id=self._new_id(), session=s.id, n=len(runs) + 1, status="starting", started_at=at, requested_by=caller, expects=expects)
+        run = Run(
+            id=self._new_id(),
+            session=s.id,
+            n=len(runs) + 1,
+            status="starting",
+            started_at=at,
+            requested_by=caller,
+            expects=expects,
+            debussy=_launcher(),
+        )
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)

@@ -5,6 +5,7 @@
 // folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn: the agent is its persona (BasePersona). Its marker (`data-run`) serves the navigation.
 import type { ChatRun, Who } from "../../utils/chat";
 import type { Persona } from "~/utils/persona";
+const { shortTime } = useFormat();
 
 const { t } = useI18n();
 const { duration } = useFormat();
@@ -20,6 +21,7 @@ defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | nu
       <span v-if="run.turns">{{ t('session.runs.turns', { n: run.turns }) }}</span>
       <span v-if="run.cost !== null">{{ usd(run.cost) }}</span>
       <span v-for="m in run.models" :key="m.model" data-test="run-model" :title="m.estimated ? t('session.runs.modelAsked') : m.model">{{ m.estimated ? "~" : "" }}{{ m.family }} {{ usd(m.cost_usd) }}</span>
+      <span data-test="run-debussy" :title="t('session.runs.debussyTitle')">{{ run.debussy || t('session.runs.debussyUnknown') }}</span>
       <BasePill v-if="run.live" tone="active">{{ t('session.live') }}</BasePill>
       <BasePill v-else-if="run.failed" tone="bad">{{ t('session.failed') }}</BasePill>
     </div>
