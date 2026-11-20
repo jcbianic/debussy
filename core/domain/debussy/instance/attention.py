@@ -3,6 +3,8 @@
     changes(running, defined)   the fields of `debussy.toml` that differ between the definition Debussy runs with and the file now
     attention(...)              the list of what waits, the most pressing first, each with its act (what the page offers to do):
 
+        ledger_mismatch bad    the ledger is at another version than the code      —
+                               reads: a newer Debussy migrated it, or an older copy replaced it
         unreadable      bad    debussy.toml does not read                      start (a session of the instance, to fix it)
         not_restarted   bad    the last restart or update failed               —
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
@@ -51,6 +53,7 @@ class Change(View):
 
 class Attention(View):
     kind: Literal[
+        "ledger_mismatch",
         "unreadable",
         "not_restarted",
         "session_failed",
@@ -131,10 +134,22 @@ def attention(
     queue_held: str,
     update: UpdateCheck | None,
     unfilled: Sequence[Unfilled] = (),
+    ledger: int = 0,
+    reads: int = 0,
 ) -> list[Attention]:
     if instance is None:
         return []
     out: list[Attention] = []
+    if ledger != reads:  # first: a ledger this code reads wrongly skews everything else; no act, a restart may not mend it
+        why = "un Debussy plus récent l'a migré" if ledger > reads else "il a été remplacé par une copie plus ancienne"
+        out.append(
+            Attention(
+                kind="ledger_mismatch",
+                tone="bad",
+                text=f"Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : {why}",
+                detail="redémarrer sur ce Debussy-là avant de laisser travailler l'instance" if ledger > reads else "",
+            )
+        )
     if problem:
         out.append(Attention(kind="unreadable", tone="bad", text=f"{FILE} ne se lit pas", detail=problem, act="start"))
     if cycle.state == "failed":

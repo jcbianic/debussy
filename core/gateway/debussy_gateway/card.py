@@ -18,6 +18,7 @@ GET    /cards/board/{board}/issues?group=       the issues of one of its groups,
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 GET    /cards/{id}/relations                    who worked on it, with whom, and what they said (parties, runs, states, exchanges word for word): the ledger alone
 GET    /cards/{id}/cost                         what it cost and how that splits: by who worked, by model and family, by phase; the ledger alone
+GET    /cards/{id}/tree                         its handler's family, the sessions of its delegations drawn under their owner's current session; 404 without a handler
 GET    /cards/{id}/recap                        its last recap, a file read now (a read of its own, never polled): the archivist's words then Debussy's
                                                  figures; null when it has none
 POST   /cards/{id}/prune                         the files of its earlier versions dropped, each type of artifact keeping its last (a link, and what the
@@ -92,7 +93,7 @@ from debussy.card import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Told
+from debussy.session import Told, Tree
 from debussy_gateway.session import Upload
 
 # A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
@@ -219,6 +220,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/relations", response_model=CardRelations)
     def card_relations(id: str) -> CardRelations:
         return bricks().cards.relations(id)
+
+    @r.get("/{id}/tree", response_model=Tree)
+    def card_tree(id: str) -> Tree:
+        return bricks().cards.tree(id)
 
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title) -> CardView:

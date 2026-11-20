@@ -79,6 +79,12 @@ def test_an_older_file_is_refused_unless_its_opener_migrates_and_is_left_as_it_w
     assert Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,), migrate=False).bodies() == ["kept"]  # still v1, its rows there
 
 
+def test_a_ledger_knows_the_version_its_code_reads_up_to_and_the_files_apart(tmp_path):
+    first = Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
+    Notes(tmp_path / "n.sqlite")  # a newer code migrates the same file
+    assert (first.latest, first.version) == (1, 2)
+
+
 def test_a_new_file_is_created_without_asking(tmp_path):
     n = Notes(tmp_path / "new.sqlite", migrate=False)  # nothing in it to lose
     assert (n.version, n.migrated_from) == (2, 0)
