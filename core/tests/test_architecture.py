@@ -462,9 +462,9 @@ INTERFACE = {
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (
-        23,
+        25,
         8,
-    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag (card 55)
+    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
     "journal": (
         16,
         8,
@@ -1006,10 +1006,10 @@ def test_the_instance_guard_bites():
 
 
 # ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
-# The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « voice »
-# is also the persona's, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
+# The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « schedule »
+# is also an everyday word, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
 # its table or folder (`extensions.<name>`, `extensions/<name>`); and its engine's name is held as a word.
-ENGINES = ("whisper",)  # what an extension runs on, which the core knows no more than the extension
+ENGINES: tuple[str, ...] = ()  # what an extension runs on, which the core knows no more than the extension
 
 
 def extension_names() -> list[str]:
@@ -1026,7 +1026,7 @@ def names_of_extensions_in(text: str, names: list[str]) -> list[str]:
 
 def test_the_core_names_no_extension_and_holds_none_of_their_code():
     names = extension_names()
-    assert {"voice", "vpn", "schedule"} <= set(names), "the intents of extensions/README.md are not read: the guard would hold nothing"
+    assert {"vpn", "schedule"} <= set(names), "the intents of extensions/README.md are not read: the guard would hold nothing"
     found = []
     for path in files_of_the_core():
         if path == Path(__file__).resolve():
@@ -1051,10 +1051,10 @@ def test_the_core_provides_no_extension_through_its_own_entry_points():
 
 
 def test_the_extension_guard_bites():
-    names = ["voice", "vpn"]
-    assert names_of_extensions_in("from debussy_voice import wire; [extensions.vpn]; Whisper", names) == ["voice", "vpn", "whisper"]
-    assert names_of_extensions_in("the persona's voice, a debussy_voiceover", names) == []
-    assert names_of_extensions_in("`extensions/voice/` and debussy-voice", names) == ["voice"]
+    names = ["vpn", "schedule"]
+    assert names_of_extensions_in("from debussy_vpn import wire; [extensions.schedule]", names) == ["vpn", "schedule"]
+    assert names_of_extensions_in("a schedule for the vpn, a debussy_scheduler", names) == []
+    assert names_of_extensions_in("`extensions/vpn/` and debussy-vpn", names) == ["vpn"]
 
 
 # The ledger's lock guards its connection (conftest: `Watched`, `outside`): production code uses the connection only with the lock held,

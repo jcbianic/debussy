@@ -39,7 +39,7 @@ fetcher.create = (o: { onResponseError?: (ctx: { response: { status: number } })
 
 /** The route, where the composables sent the browser, and the data they keep. */
 export const nuxt = {
-  route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]> }),
+  route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "" }),
   navigations: [] as unknown[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown> }>(),
@@ -48,7 +48,7 @@ export const nuxt = {
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {} }); nuxt.navigations.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0;
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0;
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };

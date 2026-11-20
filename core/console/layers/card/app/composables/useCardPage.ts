@@ -38,20 +38,32 @@ export function useCardPage(id: Ref<string>) {
     const n = version.shown.value;
     return data.value && shelf.value && n && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, n)) : undefined;
   };
-  const widened = useCardContexts(() => cardContextDeposit(shelf.value));   // the wider contexts unfolded, and `c` on the current deposit of the open tab
+  const box = ref("");   // the box of a dag that is open (empty: the DAG in full); the page holds it, the dag draws it
+  watch([id, tab], () => { box.value = ""; });
+  /** The ready box after the one open, when there is one and it is not the one open: the act of « Prochaine boîte prête ». */
+  const dagNext = () => {
+    const to = cardDagReady(shelf.value?.versions.at(-1)?.deposits.at(-1)?.nodes ?? [], box.value, 1);
+    return to ? () => { box.value = to; } : undefined;
+  };
+  const dag = useCardDagNav(() => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1)?.nodes ?? [] : []), () => `${id.value}:${shelf.value?.type ?? ""}`, box);
+  const widened = useCardContexts(() => cardContextDeposit(shelf.value, box.value));   // the wider contexts unfolded, and `c` on the current deposit of the open tab (of a dag, on the box open)
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
   // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; putting the card aside or back; unfolding the wider contexts of a questionnaire.
-  useCommands(() =>
-    cardActs(
+  useCommands(() => ({
+    ...cardActs(
       tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined,
       openArtifact(),
       data.value && !data.value.card.archived_at ? togglePause : undefined,
       widened.toggle(),
+      box.value ? () => { box.value = ""; } : undefined,
+      shelf.value?.form === "dag" ? dagNext() : undefined,
     ),
-  );
-  const texts = useCardTexts(() => id.value, () => shelf.value?.versions.find((v) => v.n === version.shown.value)?.deposits.filter((d) => !d.pruned) ?? []);
+    ...dag.acts(),
+  }));
+  // The texts of the version shown; a dag is always read at its last version (the boxes as they are now), whatever the version pinned.
+  const texts = useCardTexts(() => id.value, () => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1) : shelf.value?.versions.find((v) => v.n === version.shown.value))?.deposits.filter((d) => !d.pruned) ?? []);
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();
@@ -93,6 +105,12 @@ export function useCardPage(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
+  /** A box sent, the Director is back at the DAG; a refusal leaves the box open, its why in `answering.failure`, its draft whole. */
+  const answer: typeof card.answer = async (a) => {
+    const done = await card.answer(a);
+    if (done) box.value = "";
+    return done;
+  };
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

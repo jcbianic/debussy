@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from debussy.artifact import AnswerView, Artifact, NodeState, applicable, dag_states, versions
+from debussy.artifact import AnswerView, Artifact, CommentView, NodeState, applicable, dag_states, versions
 from debussy.kernel.errors import invalid, refused
 
 Given = Sequence[tuple[int, str, AnswerView]]  # what was answered: the place of the deposit, the question, the answer (journal order)
@@ -49,6 +49,45 @@ def undone(states: Mapping[str, NodeState]) -> bool:
 def _names(ids: Sequence[str]) -> str:
     quoted = [f"`{i}`" for i in ids]
     return quoted[0] if len(quoted) == 1 else f"{', '.join(quoted[:-1])} et {quoted[-1]}"
+
+
+def rewrites(held: Mapping[int, Artifact], given: Given, new: Artifact) -> None:
+    """A dag deposited again (`new`, not yet written) is checked against the current version of its type, under the lock: a done box whose
+    questions change needs `reopen = true` on it, one that disappears needs its id in `dropped`; a `reopen` or a `dropped` that has no
+    such box to reopen or drop is refused too (code `REOPEN` or `DROPPED`, naming every box at fault). A first deposit has neither."""
+    seen = places(held).get(new.deposit.type, [])
+    now = states(held, seen, given) if seen else {}
+    done = {b for b, s in now.items() if s.state == "done"}
+    after = dag_states(
+        [*((p, held[p].deposit.nodes) for p in seen), (max(held, default=0) + 1, new.deposit.nodes)],
+        {q: (p, a.option, a) for p, q, a in given if p in set(seen)},
+    )
+    changed = sorted(b for b in done if b in after and after[b].state != "done")
+    gone = sorted(b for b in done if b not in after)
+    reopened = {n.id for n in new.deposit.nodes if n.reopen}
+    dropped = set(new.deposit.dropped)
+    if lacking := [b for b in changed if b not in reopened]:
+        if len(lacking) > 1:
+            raise refused(
+                "REOPEN",
+                f"{_names(lacking)} sont traitées par le Directeur : les réécrire les rouvre ; ajoute `reopen = true` sur chacune si c'est voulu",
+            )
+        raise refused(
+            "REOPEN", f"{_names(lacking)} est traitée par le Directeur : la réécrire la rouvre ; ajoute `reopen = true` si c'est voulu"
+        )
+    if lacking := [b for b in gone if b not in dropped]:
+        ids = ", ".join(f'"{b}"' for b in lacking)
+        raise refused(
+            "DROPPED",
+            f"{_names(lacking)} {'sont traitées' if len(lacking) > 1 else 'est traitée'} par le Directeur : retirer du fichier ce qu'il a "
+            f"traité demande `dropped = [{ids}]` en tête du fichier, si c'est voulu",
+        )
+    if pointless := sorted(reopened - set(changed)):
+        raise refused(
+            "REOPEN", f"{_names(pointless)} : `reopen = true` sans objet, la boîte n'est pas traitée ou ses questions n'ont pas changé"
+        )
+    if pointless := sorted(dropped - set(gone)):
+        raise refused("DROPPED", f"{_names(pointless)} : `dropped` sans objet, ce n'est pas une boîte traitée qui a disparu du fichier")
 
 
 @dataclass(frozen=True)
@@ -130,22 +169,28 @@ def message(
     return "\n".join(lines)
 
 
-def follow(held: Mapping[int, Artifact], sends: Sequence[tuple[int, int, str]], working: bool) -> dict[int, dict[str, tuple[str, int]]]:
-    """For the last deposit of each dag type (by its place), each of its boxes: how far its last send went and the number of the version
-    that took it. `sends`: each reply line `(its place, the place of the deposit it was written on, its question)`. A box is `sent` from its
-    last send, `working` while its orchestrator has a run (`working`), `taken` by the first version of its type deposited after it
-    (`taken`: its number)."""
-    out: dict[int, dict[str, tuple[str, int]]] = {}
+def follow(
+    held: Mapping[int, Artifact],
+    sends: Sequence[tuple[int, int, str]],
+    comments: Mapping[tuple[str, str], Sequence[CommentView]],
+    working: bool,
+) -> dict[int, dict[str, tuple[Sequence[CommentView], str, int]]]:
+    """For the last deposit of each dag type (by its place), each of its boxes: the comments on it in every version, how far its last send
+    went and the number of the version that took it. `sends`: each reply line `(its place, the place of the deposit it was written on, its
+    question)`. A box is `sent` from its last send, `working` while its orchestrator has a run (`working`), `taken` by the first version of
+    its type deposited after it (`taken`: its number)."""
+    out: dict[int, dict[str, tuple[Sequence[CommentView], str, int]]] = {}
     for type, seen in places(held).items():
         every = versions([held[p] for p in seen], {})[type]
         ever: dict[str, set[str]] = {}
         for p in seen:
             for n in held[p].deposit.nodes:
                 ever.setdefault(n.id, set()).update(q.id for q in n.questions)
-        boxes: dict[str, tuple[str, int]] = {}
+        boxes: dict[str, tuple[Sequence[CommentView], str, int]] = {}
         for n in held[seen[-1]].deposit.nodes:
             last = max((at for at, p, q in sends if p in seen and q in ever[n.id]), default=0)
             first = next((i for i, v in enumerate(every, 1) if v.artifacts[0].place > last), 0) if last else 0
-            boxes[n.id] = ("" if not last else "taken" if first else "working" if working else "sent", first)
+            progress = "" if not last else "taken" if first else "working" if working else "sent"
+            boxes[n.id] = (list(comments.get((type, n.id), ())), progress, first)
         out[seen[-1]] = boxes
     return out
