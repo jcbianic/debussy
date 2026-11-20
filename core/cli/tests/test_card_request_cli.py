@@ -17,7 +17,10 @@ def test_a_session_makes_a_request_and_the_master_reads_and_moves_it(world, cli)
     assert len(told) == 1 and "`debussy card show --id 1`" in told[0]
     master = {"DEBUSSY_SESSION_ID": world.sessions.get("master-livraison").session.id}
     shown = cli("card", "show", "--id", "1", env=master).output
-    assert f"board {post}  type requete  state cadrage  by orch" in shown and "Où en est-on ?" in shown
+    assert (
+        f"board {post} « Requêtes du Board Master de Livraison »  type requete  state cadrage  by orch" in shown
+        and "Où en est-on ?" in shown
+    )
     assert "Un état des lieux" in cli("card", "list", "--board", post, env=master).output
     assert cli("card", "state", "--id", "1", "--to", "en-cours", env=master).output.strip() == "state 1 en-cours"
     assert cli("card", "state", "--id", "1", "--to", "fait", env=master).exit_code == 0

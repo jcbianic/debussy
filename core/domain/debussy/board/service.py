@@ -1028,7 +1028,12 @@ class Boards:
         problem = _problem(b.definition)
         if problem:
             return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place)
-        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused, halted, place, applied)
+        view = BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused, halted, place, applied)
+        posts = view.posts()
+        known = self._agents.agent_names({h.agent for p in posts for h in p.agents})
+        for p in posts:
+            p.named(known)
+        return view
 
     def _places(self) -> Callable[[str], tuple[str, int]]:
         """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group

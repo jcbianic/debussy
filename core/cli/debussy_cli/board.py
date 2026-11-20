@@ -105,7 +105,7 @@ from debussy.card import Masters, Routines, RoutineState, StateLineView, TurnsVi
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
 
 app = typer.Typer(
     help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
@@ -164,7 +164,7 @@ def board_text(b: BoardView) -> str:
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
-        agents = ", ".join(h.agent for h in b.watch.master.agents)
+        agents = ", ".join(named(h.agent, h.agent_name) for h in b.watch.master.agents)
         lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
@@ -195,7 +195,7 @@ def type_lines(t: CardTypeView) -> list[str]:
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.orchestrator:
-        held = ", ".join(f"{a.agent} ({a.share} %)" for a in t.orchestrator.agents)
+        held = ", ".join(f"{named(a.agent, a.agent_name)} ({a.share} %)" for a in t.orchestrator.agents)
         lines.append(f"  orchestrator: each card is given one, its agent drawn among {held}")
     return lines
 
@@ -594,7 +594,7 @@ def every_text(minutes: int) -> str:
 def masters_text(x: Masters) -> str:
     out = []
     for m in x.masters:
-        post = ", ".join(f"{h.agent} ({h.share}%)" for h in m.post.agents)
+        post = ", ".join(f"{named(h.agent, h.agent_name)} ({h.share}%)" for h in m.post.agents)
         if m.kind == "task":
             head = f"{m.id}: task master, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
         else:

@@ -323,6 +323,12 @@ class BoardView(View):
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
+    def posts(self) -> list[PostView]:
+        """Every post the board's file names: its Board Master's, its watch's, its stage masters' and its orchestrators'."""
+        found = [self.master, self.watch.master if self.watch else None]
+        found += [s.master for s in self.states] + [t.orchestrator for t in self.types]
+        return [p for p in found if p is not None]
+
     @classmethod
     def unreadable(
         cls,

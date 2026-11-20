@@ -887,6 +887,15 @@ class Assignments:
         ids = sorted({*self._files(), *played})
         return _Organisation({id: self._declarations(id) for id in ids})
 
+    def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
+        """The name of each of these agents, by id: its persona's in its file today, else its id. Files are read, once each; the lock is not held."""
+        return {id: self._persona_name(id) for id in set(ids)}
+
+    def _persona_name(self, id: str) -> str:
+        """What a person reads of the agent `id`: its persona's name in its file today, else its id (a file that does not read: its id)."""
+        mine, _ = self._declarations(id)
+        return (mine.persona.name if mine else None) or id
+
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The agent a birth gives, read before the lock (a file): the instance's declaration, and nothing completes it. An agent
         declared nowhere is a bare one: Claude Code's defaults."""
@@ -1056,7 +1065,7 @@ class Assignments:
         return self._shown(a, names, self._sessions.held(_own(a), a.entry.role))
 
     def _shown(self, a: Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
-        return AssignmentView.of(a, names, current, self._due(a, current))
+        return AssignmentView.of(a, names, current, self._due(a, current), self._persona_name(a.entry.role))
 
 
 class _Organisation:

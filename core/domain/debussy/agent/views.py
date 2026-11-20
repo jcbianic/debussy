@@ -96,7 +96,8 @@ class AssignmentView(View):
     id: int
     key: str  # `assignment:<id>`: what a link follows and an owner names
     name: str
-    role: str
+    role: str  # the agent it plays, by its id
+    role_name: str = ""  # that agent's name, what a person reads (its persona's, else its id)
     owner: str
     owner_name: str
     requester: str
@@ -114,9 +115,11 @@ class AssignmentView(View):
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
 
     @classmethod
-    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False) -> AssignmentView:
+    def of(
+        cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False, role_name: str = ""
+    ) -> AssignmentView:
         """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it; `due`: whether
-        its context reached its threshold, as the service reads it."""
+        its context reached its threshold, as the service reads it; `role_name`: its agent's name, from the agent's file."""
         a = x.entry
         assert a.id is not None
         return cls(
@@ -124,6 +127,7 @@ class AssignmentView(View):
             key=f"assignment:{a.id}",
             name=a.name,
             role=a.role,
+            role_name=role_name or a.role,
             owner=key(a.owner),
             owner_name=x.owner_name or key(a.owner),  # an agent owner by its name
             requester=key(a.requester),

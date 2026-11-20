@@ -446,7 +446,9 @@ INTERFACE = {
     # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
     # ADR 0071 (card 58, PR 4b): + create, NewAgent, AgentCreated: an agent is born by its name and the system emits its id, as a board is
     # (`debussy agent create --name`; `pull` emits one too, through `templates`, which is no new name)
-    "agent": (51, 29),
+    # ADR 0071 (card 58, PR 6b): + agent_names: the name of each agent by id (its persona's, else its id), which Board and Card ask for to show
+    # the agents of a post beside their ids; the file is read, and the CLI and the console read the name from the view
+    "agent": (51, 30),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (

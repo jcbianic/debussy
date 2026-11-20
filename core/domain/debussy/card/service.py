@@ -361,7 +361,7 @@ class Cards:
         for c, cycles in born:
             if cycles is not None:
                 self._orchestrate(c, rules, cycles, caller)
-        return [CardView.of(c, self._names([caller])) for c, _ in born]
+        return [self._card(c, self._names([caller])) for c, _ in born]
 
     def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
         """The card's title becomes `title`, one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
@@ -1019,7 +1019,7 @@ class Cards:
             told,
         )
         return CardDetail(
-            card=CardView.of(c, names),
+            card=self._card(c, names),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",
             board_icon=board.icon if board else "",
             activity=doing,
@@ -1134,8 +1134,8 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset)
             total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
-            names = self._names(c.requester for c in found)
-            return CardListing(cards=[CardView.of(c, names) for c in found], total=total)
+            names, boards = self._names(c.requester for c in found), self._board_names(c.board for c in found)
+            return CardListing(cards=[self._card(c, names, boards) for c in found], total=total)
 
     def armable(self, board: str, group: str = "") -> ArmableIssues:
         """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
@@ -1283,9 +1283,10 @@ class Cards:
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: cycles.cards.waiting(facts[c.id]) for c in found}
         spoke = self._spoke(found, facts, cycles) if cycles.cards.watched else {}
+        boards = self._board_names([board])
         placed = {
             c.id: PlacedCard(
-                card=CardView.of(c, names),
+                card=self._card(c, names, boards),
                 activity=self._activity(
                     c,
                     weighed[f"card:{c.id}"],
@@ -1380,6 +1381,7 @@ class Cards:
             watch_told = self._store.told("watch", (c.id for c, *_ in candidates))
             stage_told = self._store.told("stage", (c.id for c in live))
             off = self._store.off(board)
+        known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
         out = []
         for m in declared:
             key = f"stage:{m.state}" if m.state else "watch"
@@ -1410,7 +1412,7 @@ class Cards:
                     id=key,
                     kind="stage" if m.state else "task",
                     state=m.state,
-                    post=m.post,
+                    post=m.post.named(known),
                     brief=m.brief,
                     after=m.after,
                     archiving=m.archiving,
@@ -1723,7 +1725,7 @@ class Cards:
             c, cycles = self._born(c, type, caller, ask)
         if cycles is not None:
             self._orchestrate(c, self._boards.rules(c.board), cycles, caller)
-        return CardView.of(c, self._names([caller]))
+        return self._card(c, self._names([caller]))
 
     def _born(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, text: str = "") -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
@@ -1786,8 +1788,21 @@ class Cards:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
         return self._sessions.names(p.ref for p in parties if p.kind == "session")
 
+    def _board_names(self, ids: Iterable[str]) -> dict[str, str]:
+        """The name of each of these boards, by id (the ledger's active definition: no file); a board that does not read is its id."""
+        found: dict[str, str] = {}
+        for id in {i for i in ids if i}:
+            try:
+                found[id] = self._boards.rules(id).name
+            except DomainError:
+                found[id] = id
+        return found
+
+    def _card(self, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None) -> CardView:
+        return CardView.of(c, names, boards if boards is not None else self._board_names([c.board]))
+
     def _view(self, c: CardEntry) -> CardView:
-        return CardView.of(c, self._names([c.requester]))
+        return self._card(c, self._names([c.requester]))
 
     @staticmethod
     def _activity(
