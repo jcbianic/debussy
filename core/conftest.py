@@ -19,7 +19,7 @@ import pytest
 from debussy import account, instance, runtime
 from debussy.agent import Assignments
 from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
-from debussy.build import Debussy, waking
+from debussy.build import Debussy, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
@@ -100,14 +100,15 @@ class Watched:
         return getattr(self._db, name)
 
 
-def outside(ledger: Ledger, what: str, f: Any) -> Any:
+def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True) -> Any:
     """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach; called
-    while `touching()` is open, noted there."""
+    while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, which only the first
+    watch applies to)."""
 
     def call(*args: Any, **kwargs: Any) -> Any:
         if held(ledger.lock):
             FAULTS.append(f"{what} called with the ledger's lock held")
-        if TOUCHED:
+        if noted and TOUCHED:
             TOUCHED[-1].append(what)
         return f(*args, **kwargs)
 
@@ -310,6 +311,9 @@ class World:
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
+            jobs=outside(
+                ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False
+            ),  # the queue is on the ledger: no process, no file
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
         )
@@ -328,7 +332,7 @@ class World:
         ):  # processes and files: never with the ledger's lock held, noted when touched
             setattr(self.executor, verb, outside(ledger, f"the queue's {verb}", getattr(self.executor, verb)))
         self.pressure = Pressure()  # how loaded the machine is, for the queue: unloaded, unless a test says otherwise
-        self.queue = Queue(
+        self.queue: Queue = Queue(
             ledger,
             self.executor,
             paused=lambda: self.paused,

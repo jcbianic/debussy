@@ -20,7 +20,7 @@ from debussy.session import FakeAgent, Sessions, Start, Tell, Told
 
 def before_the_rekey(path):
     """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
-    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)])
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
 
 
 LEAD = Birth(
@@ -115,7 +115,7 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
         "lead",
         'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
     )
-    declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0071)
+    declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0073)
     declare(world, "scribe", 'effort = "low"\n')
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     lead, keeper, scribe = world.assignments.agents().agents  # by id
@@ -372,7 +372,7 @@ def test_the_list_is_narrowed_and_paged(world):
 
 def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_leaves_the_others(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)], migrate=True)
     rows = [
         ("s1", "lead-12", "2026-01-01", "ticket", "12", "lead", None),
         ("s2", "lead-12", "2026-01-02", "ticket", "12", "lead", "2026-01-03"),  # archived since
@@ -404,7 +404,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
 
 def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V3)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V3)], migrate=True)
     old.db.execute("INSERT INTO agents (name, born_at, role, owner_kind, requester_kind) VALUES ('master', 't', 'm', 'ticket', 'director')")
     old.db.execute(
         "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind) VALUES ('sub', 't', 's', 'agent', '1', 'director')"
@@ -414,7 +414,7 @@ def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner
         " VALUES ('s1', 'master', 't', 'agent', '1', 'director', 'done', 'm', 'opus')"
     )
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     assert [tuple(r) for r in ledger.db.execute("SELECT name, owner_kind, owner_ref FROM assignments ORDER BY id")] == [
         ("master", "ticket", ""),
         ("sub", "assignment", "1"),

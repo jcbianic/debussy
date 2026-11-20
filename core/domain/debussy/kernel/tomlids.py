@@ -1,4 +1,4 @@
-"""tomlids: the ids a TOML file cites, translated in its text and nothing else touched (ADR 0071: the one migration that gives the boards
+"""tomlids: the ids a TOML file cites, translated in its text and nothing else touched (ADR 0073: the one migration that gives the boards
 and the agents their emitted ids rewrites the files that cite them). Pure, and word for word: a comment, a blank line, a free text (a
 `brief`) stays as it was, byte for byte; only the place named, at a key of a table, is read.
 

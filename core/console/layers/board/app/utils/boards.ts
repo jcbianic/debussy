@@ -108,7 +108,7 @@ export interface NewBoard { name: string; brief: string; repository: string; clo
 
 export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository: "", clone: "" });
 
-/** A name is all it needs: the system emits the board's id (ADR 0071), the Director never types one. */
+/** A name is all it needs: the system emits the board's id (ADR 0073), the Director never types one. */
 export const canCreateBoard = (f: NewBoard) => f.name.trim().length > 0;
 
 /** What the gateway receives: the fields trimmed. */
@@ -380,6 +380,19 @@ export function boardCapacityText(t: BoardTurns): string {
 /** The cards of the board that ask the Director an answer or await his verdict, by number: their place in the board's capacity is drawn with a ring. */
 export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
   (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
+
+/** What the Director has to do on a board's cards: the verdicts they await and the answers they ask (the same cards the sidebar's badge counts, in
+ * all: `boardAwaiting`). A card that is due its orchestrator's deposit is neither: it is idle, and says so. */
+export const boardToDecide = (cards: BoardCards | null | undefined): { verdicts: number; answers: number } => {
+  const of = (word: string) => boardPlaced(cards).filter((p) => p.activity.word === word).length;
+  return { verdicts: of("awaits"), answers: of("asks") };
+};
+
+const boardPlaced = (cards: BoardCards | null | undefined) => (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards)).concat(cards?.strays ?? []);
+
+/** The card of the board that has waited longest for a verdict (the one the header's pill leads to), as the brick lists them (`since`, then the number). */
+export const boardLongestAwaiting = (cards: BoardCards | null | undefined): BoardCards["strays"][number]["card"] | undefined =>
+  boardPlaced(cards).filter((p) => p.activity.word === "awaits").sort((a, b) => a.activity.since.localeCompare(b.activity.since) || a.card.id - b.card.id)[0]?.card;
 
 export type BoardWaiting = Schemas["WaitingCard"];
 export type BoardStats = Schemas["BoardStats"];

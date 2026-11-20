@@ -4,6 +4,7 @@ in-memory ledger shared with `Sessions` and `Boards`."""
 
 import pytest
 
+from conftest import card_branch
 from debussy.card import NewCard
 from debussy.card.recap import Figures, render
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -53,11 +54,20 @@ def test_the_recap_is_the_archivists_words_then_a_block_of_figures_debussy_compu
         "- en travail : 1h00 ; en attente du Directeur : 20m ; système : 10m",
         "- runs : 3",
         "- artefacts déposés : demo (1), framing (2)",
+        "- aucune mesure",
     ]
 
 
 def test_a_card_that_deposited_nothing_says_none():
-    assert render("x", figures()).endswith("- artefacts déposés : aucun\n")
+    assert "- artefacts déposés : aucun\n" in render("x", figures())
+
+
+def test_a_measured_card_says_its_measure_in_one_line():
+    text = render("x", figures(measure="mesure 3f2a1c : source +120 \N{MINUS SIGN}30, test +80 \N{MINUS SIGN}0 (commité)"))
+    assert (
+        text.endswith("- mesure 3f2a1c : source +120 \N{MINUS SIGN}30, test +80 \N{MINUS SIGN}0 (commité)\n")
+        and "aucune mesure" not in text
+    )
 
 
 def test_the_figures_the_archivist_wrote_in_its_words_are_not_the_ones_kept():
@@ -168,3 +178,10 @@ def test_a_recap_line_without_a_file_is_no_recap_it_neither_breaks_the_read_nor_
     assert world.cards.recap_of(done) is None and world.cards.get(done).recapped_at == ""
     world.cards.recap(done, "Le vrai.")
     assert world.cards.recap_of(done).text.startswith("Le vrai.") and world.cards.get(done).recapped_at != "2026-11-08T11:00:00Z"
+
+
+def test_a_recap_keeps_the_measure_of_the_card_or_says_there_is_none(world, done):
+    assert "- aucune mesure\n" in world.cards.recap(done, "Le récap.").text
+    world.cards.measure(done, card_branch(world, done))
+    text = world.cards.recap(done, "Le récap.").text
+    assert "- mesure " in text and "source +3 \N{MINUS SIGN}1, test +0 \N{MINUS SIGN}0" in text and "aucune mesure" not in text
