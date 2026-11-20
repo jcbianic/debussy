@@ -95,3 +95,84 @@ test("a change of scope, of state or of whose lines starts again from the first 
   assert.deepEqual(ids(result), [9]);
   await unmount();
 });
+
+const DIGEST = { days: [{ day: "2026-11-09", hours: Array(24).fill(0), facts: 1, traces: 0, roles: {}, moved: ["card:1"], green: [], not_green: [], ended: [], waits: 0, longest: 0 }], owners: [], waiting_now: [] };
+const digests = () => gateway.to("GET /api/journal/digest").map((c) => c.query);
+
+test("it reads the digest of its scope at the start, with no filter: the glance does not follow the state nor whose lines", async () => {
+  gateway.on("GET /api/journal", page([3, 4]));
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const state = ref("");
+  const { result, unmount } = await mountComposable(() => useJournal(() => "board:debussy", { state: () => state.value }));
+  assert.deepEqual(result.digest.value, DIGEST);
+  assert.deepEqual(digests(), [{ scope: "board:debussy" }]);
+  state.value = "build";
+  await settle();
+  result.who.value = "director";
+  await settle();
+  assert.equal(digests().length, 1);   // neither a state nor a person's lines reads the glance again
+  await unmount();
+});
+
+test("the digest is read again only when a page of newer lines brings places, never on an empty tick", async () => {
+  gateway.on("GET /api/journal", page([3, 4]));
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const { result, unmount } = await mountComposable(() => useJournal(() => "*", { poll: true }));
+  gateway.on("GET /api/journal", page([]));
+  await tick(2000);
+  await tick(2000);
+  assert.equal(digests().length, 1);
+  gateway.on("GET /api/journal", page([5]));
+  gateway.on("GET /api/journal/digest", { ...DIGEST, waiting_now: [{ owner: "card:1", owner_name: "T", since: "2026-11-09T10:00:00Z", what: [] }] });
+  await tick(2000);
+  assert.equal(digests().length, 2);
+  assert.equal(result.digest.value!.waiting_now.length, 1);   // the bar follows without a reload
+  gateway.on("GET /api/journal", page([]));
+  await tick(2000);
+  assert.equal(digests().length, 2);
+  await unmount();
+});
+
+test("a card's page that is told its journal grew reads the digest too, once", async () => {
+  gateway.on("GET /api/journal", page([1]));
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const grown = ref(1);
+  const { unmount } = await mountComposable(() => useJournal(() => "card:1", { changed: () => grown.value }));
+  gateway.on("GET /api/journal", page([2]));
+  grown.value = 2;
+  await settle();
+  assert.equal(digests().length, 2);
+  await unmount();
+});
+
+test("a day asked for that is not held is read by `day`, with the days between it and what is held; a day held asks nothing", async () => {
+  gateway.on("GET /api/journal", { lines: [line(10, { at: "2026-11-09T09:00:00Z" })], more: true, day: "2026-11-09" });
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const { result, unmount } = await mountComposable(() => useJournal(() => "board:b"));
+  gateway.on("GET /api/journal", (c: { query?: Record<string, unknown> }) => (c.query?.day
+    ? { lines: [line(2, { at: "2026-11-06T09:00:00Z" }), line(3, { at: "2026-11-06T10:00:00Z" })], more: true, day: "2026-11-06" }
+    : { lines: [line(4, { at: "2026-11-07T09:00:00Z" }), line(5, { at: "2026-11-08T09:00:00Z" })], more: false, day: "" }));
+  await result.goTo("2026-11-06");
+  assert.deepEqual(ids(result), [2, 3, 4, 5, 10]);   // no day missing between the day and the first page
+  assert.deepEqual(asked().slice(1), [{ scope: "board:b", day: "2026-11-06" }, { scope: "board:b", after: 3 }]);
+  await result.goTo("2026-11-09");
+  await result.goTo("2026-11-06");
+  assert.equal(asked().length, 3);   // held: nothing more is asked
+  await unmount();
+});
+
+test("the rhythm is folded on a narrow screen and open otherwise", async () => {
+  gateway.on("GET /api/journal", page([1]));
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const was = (globalThis as { window?: { matchMedia?: unknown } }).window?.matchMedia;
+  const media = (matches: boolean) => { (window as unknown as Record<string, unknown>).matchMedia = (q: string) => ({ matches: matches && /639px/.test(q), addEventListener() {}, removeEventListener() {} }); };
+  media(true);
+  const narrow = await mountComposable(() => useJournal(() => "*"));
+  assert.equal(narrow.result.rhythmOpen.value, false);
+  await narrow.unmount();
+  media(false);
+  const wide = await mountComposable(() => useJournal(() => "*"));
+  assert.equal(wide.result.rhythmOpen.value, true);
+  await wide.unmount();
+  (window as unknown as Record<string, unknown>).matchMedia = was;
+});
