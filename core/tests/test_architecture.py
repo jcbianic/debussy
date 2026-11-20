@@ -465,7 +465,10 @@ INTERFACE = {
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
-    "ids": (4, 3),  # Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1; the interface of a registry of the emitted ids (card 58)
+    "ids": (
+        5,
+        3,
+    ),  # Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
     "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
     "git": (
         18,

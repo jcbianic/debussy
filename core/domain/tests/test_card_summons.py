@@ -2,12 +2,19 @@
 they are given: no ledger, no agent. The contract of the telling, once per entry and retried by the next pass when it was refused, is
 proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a master)."""
 
+from debussy import ids
 from debussy.board import Orchestration, SetCapacity
 from debussy.card import SCHEMA_V15, SCHEMA_V16, NewCard
 from debussy.card import model as d
 from debussy.card.store import CardStore
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
+
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)])
+
 
 LANDING = """
 [board]
@@ -200,7 +207,7 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
     old.db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (3, 'task-x-1')")
     old.db.execute("INSERT INTO card_watch_told (card_id, since) VALUES (3, 'c')")
     del old
-    store = CardStore(open_ledger(path))
+    store = CardStore(before_the_rekey(path))
     assert store.told("line", [1, 2, 3]) == {1: ("landing", "a")}
     assert store.told("stage", [1, 2, 3]) == {2: ("staging", "b")}
     assert store.told("wake", [1, 2, 3]) == {2: ("staging", "b")}

@@ -9,12 +9,19 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
+from debussy import ids
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions, Start, Tell, Told
+
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)])
+
 
 LEAD = Birth(
     role="lead",
@@ -380,7 +387,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
             (id, name, at, kind, ref, role, archived),
         )
     del old
-    ledger = open_ledger(path)
+    ledger = before_the_rekey(path)
     owners = dict(ledger.db.execute("SELECT id, owner_kind || ':' || owner_ref FROM sessions").fetchall())
     assert owners == {"s1": "assignment:1", "s2": "assignment:2", "s3": "director:", "s4": "session:s1", "s5": "assignment:3"}
     assignments = ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, model, born_at FROM assignments ORDER BY id").fetchall()

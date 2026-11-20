@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import board as board_brick
+from debussy import ids
 from debussy.board import (
     CAPACITY_MAX,
     MASTER_ROLE,
@@ -37,6 +38,12 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
+
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)])
+
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 
@@ -733,7 +740,7 @@ def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(t
         (TWO,),
     )
     del old
-    [line] = Journal(open_ledger(path)).of("board:b")
+    [line] = Journal(before_the_rekey(path)).of("board:b")
     assert (line.at, line.actor, line.kind, line.text) == ("2026-11-01T10:00:00Z", Caller("engine", "sweep"), "created", "Deux")
 
 
@@ -755,7 +762,7 @@ def test_the_migration_hands_each_boards_journal_to_the_module_journal_in_its_or
     )
     old.db.commit()
     del old
-    ledger = open_ledger(path)
+    ledger = before_the_rekey(path)
     journals = Journal(ledger).of_each(["board:a", "board:b", "card:1"])
     assert [(x.actor, x.kind, x.text, x.state) for x in journals["board:b"]] == [
         (Caller("director"), "created", "Deux", ""),
@@ -1450,8 +1457,8 @@ def _rows(ledger, sql):
 def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the_default_repositorys(world, tmp_path):
     path = tmp_path / "d.sqlite"
     _ledger_before_the_repository_clones(path)
-    ledger = open_ledger(path)
-    assert ledger.version == len(MIGRATIONS)
+    ledger = before_the_rekey(path)
+    assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert _rows(ledger, "SELECT board, repository, path FROM board_repository_clones ORDER BY board") == [
         ("a", "", "/srv/a"),
         ("later", "", "/srv/later"),
@@ -1525,8 +1532,8 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
     old = _ledger_before_the_groups_name_a_repository(path)
     before = [tuple(r) for r in old.db.execute(GROUP_FIELDS).fetchall()]
     del old
-    ledger = open_ledger(path)
-    assert ledger.version == len(MIGRATIONS)
+    ledger = before_the_rekey(path)
+    assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert [tuple(r) for r in ledger.db.execute(GROUP_FIELDS).fetchall()] == before  # every filter intact
     assert _rows(ledger, "SELECT board, id, repository FROM board_issue_groups ORDER BY board, rowid") == [
         ("a", "tout", ""),
