@@ -252,13 +252,14 @@ class Commented(View):
 
 
 class ReviewComment(BaseModel):
-    """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
-    `old`: what was removed), and the comment."""
+    """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
+    what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
 
     path: str = Field(min_length=1)
     line: int = Field(ge=1)
     side: Literal["new", "old"] = "new"
     text: str = Field(min_length=1)
+    end_line: int | None = Field(default=None, ge=1)
 
 
 class Reviewed(View):
@@ -674,10 +675,12 @@ class DiffRow(View):
 
 
 class DiffComment(View):
-    """A comment of a review on a line of a file's diff, as the card shows it: where, what, when and by whom. `anchor` is the line's
-    text when it was made; `outdated`: that line is no longer in the diff read now (the branch moved), so it is shown at the file's end."""
+    """A comment of a review on a line, or a range of lines, of a file's diff, as the card shows it: where (`end_line` is `line` for one
+    line), what, when and by whom. `anchor` is the text of its lines when it was made; `outdated`: they are no longer, whole and as they
+    were, in the diff read now (the branch moved), so it is shown at the file's end."""
 
     line: int
+    end_line: int
     side: Literal["new", "old"]
     text: str
     at: str

@@ -2,7 +2,7 @@
 
 import json
 
-from conftest import card_branch
+from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
 from debussy.card import TimelineRow
@@ -790,6 +790,23 @@ def test_a_review_comments_lines_of_the_diff_alone_or_in_a_batch_and_the_handler
     assert cli("card", "review", "--id", "1", "--batch", str(tmp_path / "absent.json")).exit_code == 1
     assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2").exit_code == 2  # no text
     assert cli("card", "review", "--id", "7", "--path", "a.py", "--line", "2", "x").exit_code == 1
+
+
+def test_a_review_comments_a_range_with_end_line_and_a_batch_may_carry_it_but_not_the_option(world, tmp_path, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    repo = card_branch(world, "1")
+    (repo / "a.py").write_text("one\ndeux\ntrois\nquatre\n")
+    git(repo, "commit", "-qam", "more")
+    r = cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "--end-line", "4", "Ces", "trois")
+    assert r.exit_code == 0 and r.output.startswith("reviewed 1")
+    assert "a.py:2-4 : Ces trois" in cli("card", "show", "--id", "1").output
+    batch = tmp_path / "r.json"
+    batch.write_text(json.dumps([{"path": "a.py", "line": 2, "end_line": 3, "text": "Deux"}]))
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 0
+    assert cli("card", "review", "--id", "1", "--batch", str(batch), "--end-line", "3").exit_code == 2
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "--end-line", "9", "x").exit_code == 2  # not in the diff
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "3", "--end-line", "2", "x").exit_code == 2  # backward
 
 
 def test_the_handler_of_another_card_cannot_review(world, cli):

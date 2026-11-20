@@ -219,14 +219,15 @@ def answered(e: Entry) -> int:
 
 @dataclass(frozen=True)
 class Spot:
-    """A line of the card's diff a comment is made on: the file, the line's number on `side`, its text (`anchor`) and the branch's last
-    commit when it was made, so that the comment stays readable when the diff moves."""
+    """The lines of the card's diff a comment is made on: the file, the number of the first (`line`) and last (`end`, `line` for one) on
+    `side`, their text (`anchor`) and the branch's last commit when it was made, so that the comment stays readable when the diff moves."""
 
     path: str
     line: int
     side: Literal["new", "old"]
     anchor: str
     commit: str
+    end: int
 
 
 def commented(
@@ -365,9 +366,24 @@ def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:
 
 
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
-    """The line of a comment on a line of the diff (its kind: `comment`): it reads `path:line : comment`, its comment alone in `comment`."""
+    """The line of a comment on lines of the diff (its kind: `comment`): it reads `path:line : comment`, or `path:line-end : comment` for
+    a range, its comment alone in `comment`; `end_line` is written only for a range."""
     data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit}
-    return Entry(owner(card), at, actor, "comment", f"{spot.path}:{spot.line} : {text}", data={**data, "comment": text}, state=state)
+    if spot.end > spot.line:
+        data["end_line"] = str(spot.end)
+    return Entry(owner(card), at, actor, "comment", f"{_where(spot)} : {text}", data={**data, "comment": text}, state=state)
+
+
+def _removed(spot: Spot) -> str:
+    """What a message says of a comment on removed lines: nothing for the new side."""
+    if spot.side == "new":
+        return ""
+    return " (lignes supprimées)" if spot.end > spot.line else " (ligne supprimée)"
+
+
+def _where(spot: Spot) -> str:
+    """`path:line`, or `path:line-end` for a range."""
+    return f"{spot.path}:{spot.line}" + (f"-{spot.end}" if spot.end > spot.line else "")
 
 
 def anchor(texts: Iterable[str]) -> str:
@@ -383,11 +399,13 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
         if e.kind != "comment" or "path" not in e.data or e.data["path"] not in found:
             continue
         x, side = e.data, e.data["side"]
-        here = locate(list(files), x["path"], "new" if side == "new" else "old", int(x["line"]))
-        outdated = here is None or anchor([here[1].text]) != x["anchor"]
+        first, last = int(x["line"]), int(x.get("end_line") or x["line"])
+        here = locate(list(files), x["path"], "new" if side == "new" else "old", first, last)
+        outdated = here is None or anchor(r.text for r in here[1]) != x["anchor"]
         found[x["path"]].append(
             DiffComment(
-                line=int(x["line"]),
+                line=first,
+                end_line=last,
                 side="new" if side == "new" else "old",
                 text=x["comment"],
                 at=e.at,
@@ -401,10 +419,10 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
 
 
 def review_message(card: int, title: str, branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
-    """What a review tells the card's handler, in one message: each comment as `path:line` and its text, grouped by file in the
-    diff's order (`spots` come in it); a removed line says so."""
+    """What a review tells the card's handler, in one message: each comment as `path:line` (`path:line-end` for a range) and its
+    text, grouped by file in the diff's order (`spots` come in it); removed lines say so."""
     lines = [f"Revue de ta carte {card} « {title} », sur la branche {branch} ({commit}) :"]
-    lines += [f"- `{s.path}:{s.line}`{' (ligne supprimée)' if s.side == 'old' else ''} : {text}" for s, text in spots]
+    lines += [f"- `{_where(s)}`{_removed(s)} : {text}" for s, text in spots]
     return "\n".join(lines)
 
 

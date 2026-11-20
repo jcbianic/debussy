@@ -75,10 +75,11 @@
         a line of a kind its type declares written to its journal; told to its handler. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--closing TEXT] [--json]
-    debussy card review --id N --path P --line L [--side new|old] TEXT... [--json]
+    debussy card review --id N --path P --line L [--end-line E] [--side new|old] TEXT... [--json]
     debussy card review --id N --batch FILE [--json]
-        a comment on a line of the diff of the card's branch (--side old: a removed line), or several in one go (--batch: a JSON file, a
-        list of {path, line, side, text}), all or none, as the diff shows them now; the handler is told once, in one message, and
+        a comment on a line of the diff of the card's branch (--side old: a removed line), or on a range of consecutive lines of one side
+        (--end-line: the last), or several in one go (--batch: a JSON file, a list of {path, line, end_line, side, text}; not with
+        --end-line), all or none, as the diff shows them now; the handler is told once, in one message, and
         nothing moves
     debussy card answer --id N --batch FILE [--closing TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal (an option, a note, or both: a note alone is a
@@ -947,23 +948,32 @@ def review(
         ),
     ] = "",
     line: Annotated[int, typer.Option("--line", min=0, help="The line's number on its side (card diff shows the rows).")] = 0,
+    end_line: Annotated[
+        int,
+        typer.Option(
+            "--end-line", min=0, help="The last line of a range of consecutive lines on the same side, from --line (default: --line alone)."
+        ),
+    ] = 0,
     side: Annotated[str, typer.Option("--side", help="new: a line added or kept (default); old: a line removed.")] = "new",
     batch: Annotated[
-        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {path, line, side, text}.")
+        Path | None,
+        typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {path, line, end_line?, side, text}."),
     ] = None,
     as_json: Json = False,
 ) -> None:
     """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the handler is told once, and nothing moves."""
     req: ReviewComment | list[ReviewComment]
     if batch is not None:
-        if text or path or line:
+        if text or path or line or end_line:
             raise invalid("BATCH", "--batch : seul, les commentaires sont dans le fichier")
         try:
             req = TypeAdapter(list[ReviewComment]).validate_json(read_text(batch))
         except ValidationError as e:
-            raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, side, text}} : {e.errors()[0]['msg']}") from None
+            raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, end_line, side, text}} : {e.errors()[0]['msg']}") from None
     else:
-        req = ReviewComment.model_validate({"path": path, "line": line, "side": side, "text": " ".join(text or [])})
+        req = ReviewComment.model_validate(
+            {"path": path, "line": line, "end_line": end_line or None, "side": side, "text": " ".join(text or [])}
+        )
     debussy = wiring.debussy()
 
     def lines(x: Reviewed) -> str:
