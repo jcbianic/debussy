@@ -12,12 +12,12 @@ def test_the_migration_gives_the_card_orchestrator_role_its_new_word_and_changes
     old.db.execute(
         "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, threshold, agent)"
         " VALUES ('card-7', 't', 'card-orchestrator', 'card', '7', 'engine', 80, '{}'),"
-        " ('board-b', 't', 'board-master', 'board', 'b', 'engine', 0, '')"
+        " ('board-b', 't', 'architect', 'board', 'b', 'engine', 0, '')"
     )
     for sid, name, role, cost in (
         ("s1", "card-7", "card-orchestrator", 1.5),
         ("s2", "card-7.2", "card-orchestrator", 0.25),
-        ("s3", "b", "board-master", 3),
+        ("s3", "b", "architect", 3),
     ):
         old.db.execute(
             "INSERT INTO sessions (id, name, started_at, owner_kind, owner_ref, requester_kind, status, role, model, cost_usd)"
@@ -30,12 +30,12 @@ def test_the_migration_gives_the_card_orchestrator_role_its_new_word_and_changes
         tuple(r) for r in ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, threshold FROM assignments ORDER BY id")
     ] == [
         (1, "card-7", "card-handler", "card", "7", 80),
-        (2, "board-b", "board-master", "board", "b", 0),
+        (2, "board-b", "architect", "board", "b", 0),
     ]
     assert [tuple(r) for r in ledger.db.execute("SELECT id, name, role, cost_usd FROM sessions ORDER BY id")] == [
         ("s1", "card-7", "card-handler", 1.5),
         ("s2", "card-7.2", "card-handler", 0.25),
-        ("s3", "b", "board-master", 3),
+        ("s3", "b", "architect", 3),
     ]
     assert ledger.db.execute("SELECT agent, assignment FROM agent_proposals").fetchone()[:] == (
         "card-orchestrator",

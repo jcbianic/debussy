@@ -6,7 +6,7 @@ name = "Auto-amélioration"
 description = "Une idée devient une PR fusionnée : cadrage, verdict du Directeur, construction, démo, validation, livraison."
 icon = "sparkles"
 color = "violet"
-steward = { agents = "board-master", brief = """
+steward = { agents = "board-steward", brief = """
 Tu es le steward de ce board. Tu regardes ses cartes (`debussy card list --board self`) : celles qui attendent une décision du
 Directeur, celles dont le handler ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
 """ }

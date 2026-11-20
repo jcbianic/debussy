@@ -1,5 +1,5 @@
 """rename: the instance's name, as `debussy.toml` writes it (`debussy instance rename`). Only `name`, the label the console shows: the
-`id` is the instance's identity (its state's folder, its master) and stays as it is. The rest of the file is kept as it was, the
+`id` is the instance's identity (its state's folder, its steward) and stays as it is. The rest of the file is kept as it was, the
 comment after the value too."""
 
 from __future__ import annotations

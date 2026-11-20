@@ -122,6 +122,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
     queue.SCHEMA_V7,  # 74. jobs.detached and jobs.told_at: a detached job's end is told to its owner, once (ADR 0052)
     card.SCHEMA_V20,  # 75. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0073)
+    board.SCHEMA_V15,  # 76. the masters are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0074)
 )
 
 

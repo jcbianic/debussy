@@ -1,4 +1,4 @@
-"""The recruits of a board (card 75): the agents that hold its posts, each once, with every post it holds, the Board Master first.
+"""The recruits of a board (card 75): the agents that hold its posts, each once, with every post it holds, the Board Steward first.
 Read from its active definition and from the agents' files, through `Boards.recruits`."""
 
 import pytest
@@ -24,30 +24,30 @@ def agents(world, **declared):
         (folder / f"{id}.toml").write_text(text)
 
 
-def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_the_master_is_the_head(world):
+def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_the_steward_is_the_head(world):
     agents(world, ravel='[persona]\nname = "Ravel"\n', satie='[persona]\nname = "Satie"\n')
     world.define("b", STAFFED)
     recruits = world.boards.recruits("b")
     assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure"]  # the posts' order; the head first
     assert [r.agent_name for r in recruits][:2] == ["Ravel", "Satie"]
-    assert recruits[0].posts == ["Board Steward"] and len(recruits[1].posts) == 2  # Satie: the stage master of two states
-    assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]  # the task master is a recruit too
+    assert recruits[0].posts == ["Board Steward"] and len(recruits[1].posts) == 2  # Satie: the stage steward of two states
+    assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]  # the task steward is a recruit too
 
 
-def test_a_board_naming_no_agent_has_the_core_master_as_its_only_recruit(world):
+def test_a_board_naming_no_agent_has_the_core_steward_as_its_only_recruit(world):
     world.define("b", TWO)
-    assert [(r.agent, r.posts) for r in world.boards.recruits("b")] == [("board-master", ["Board Steward"])]
+    assert [(r.agent, r.posts) for r in world.boards.recruits("b")] == [("board-steward", ["Board Steward"])]
 
 
-def test_a_board_without_master_nor_agent_has_no_recruit(world):
+def test_a_board_without_steward_nor_agent_has_no_recruit(world):
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = false\n'))
     assert world.boards.recruits("b") == []
 
 
-def test_the_master_that_wrote_a_board_s_file_is_its_head_on_duty(world):
+def test_the_steward_that_wrote_a_board_s_file_is_its_head_on_duty(world):
     world.boards.create(NewBoard(id="b", name="Deux", brief="x"))
     world.define("b", TWO)
-    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits("b")] == [("board-master", ["Board Steward"], True)]
+    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits("b")] == [("board-steward", ["Board Steward"], True)]
 
 
 def test_a_recruit_is_on_duty_when_a_relief_of_its_post_lives(world):
@@ -115,11 +115,11 @@ def test_recruiting_into_the_one_post_of_a_board_makes_a_list_and_keeps_the_rest
     assert "chopin" not in [r.agent for r in world.boards.recruitable("b")]
 
 
-def test_the_default_board_master_post_is_written_out_when_a_second_agent_joins_it(world):
+def test_the_default_board_steward_post_is_written_out_when_a_second_agent_joins_it(world):
     roster(world, "debussy")
     world.define("b", TWO)
     world.boards.recruit("b", NewRecruit(agent="debussy"))  # the board's only post: no need to name it
-    assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = ["board-master", "debussy"]\n')
+    assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = ["board-steward", "debussy"]\n')
 
 
 def test_a_post_of_weights_gives_the_agent_one_and_a_long_form_keeps_its_threshold_and_its_brief(world):
@@ -149,7 +149,7 @@ def test_when_a_board_has_several_posts_the_agent_is_told_which_and_goes_to_the_
         world.boards.recruit("b", NewRecruit(agent="vivaldi"))
     assert e.value.kind is Kind.INVALID and "plusieurs postes" in e.value.why
     posts = world.boards.recruitable("b")[0].posts
-    assert len(posts) == 5  # the master, two stage masters, a type, the watch: the file's order
+    assert len(posts) == 5  # the steward, two stage stewards, a type, the watch: the file's order
     before = file_of(world)
     world.boards.recruit("b", NewRecruit(agent="vivaldi", post=posts[1]))
     after = file_of(world)

@@ -12,9 +12,9 @@ def test_a_session_makes_a_request_and_the_master_reads_and_moves_it(world, cli)
     r = cli("card", "create", "--board", "poste-master-livraison", "--title", "Un état des lieux", "--brief", "Où en est-on ?", env=asking)
     assert r.exit_code == 0 and r.output.strip() == "created 1 « Un état des lieux »"  # whatever the caller's own card: no guard
     world.cards.sweep()
-    told = [m.body for m in world.sessions.get("master-livraison").messages if "t'attend" in m.body]
+    told = [m.body for m in world.sessions.get("steward-livraison").messages if "t'attend" in m.body]
     assert len(told) == 1 and "`debussy card show --id 1`" in told[0]
-    master = {"DEBUSSY_SESSION_ID": world.sessions.get("master-livraison").session.id}
+    master = {"DEBUSSY_SESSION_ID": world.sessions.get("steward-livraison").session.id}
     shown = cli("card", "show", "--id", "1", env=master).output
     assert "board poste-master-livraison  type requete  state cadrage  by orch" in shown and "Où en est-on ?" in shown
     assert "Un état des lieux" in cli("card", "list", "--board", "poste-master-livraison", env=master).output

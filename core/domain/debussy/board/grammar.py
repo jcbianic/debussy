@@ -18,7 +18,7 @@ whose grammar is this module's:
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
                                         # one board at most in an instance
-    steward = { chef = 2, sous-chef = 1 } # optional: its Board Steward's post (default: board-master, the instance's); a post is an agent
+    steward = { chef = 2, sous-chef = 1 } # optional: its Board Steward's post (default: board-steward, the instance's); a post is an agent
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60, brief = "…" }:
                                         # the threshold in percent of its sessions' context window, over its model's and the instance's
@@ -232,7 +232,6 @@ from debussy.board.model import (
     ICONS,
     LABEL_MAX,
     LATE_MAX,
-    MASTER_ROLE,
     NAME_AN_AGENT,
     POOL_MAX,
     REPOSITORY,
@@ -242,6 +241,7 @@ from debussy.board.model import (
     STAGE_STEWARD,
     STEWARD,
     STEWARD_AFTER,
+    STEWARD_ROLE,
     TASK_STEWARD,
     TEST_STEPS_MAX,
     TRIES_MAX,
@@ -294,7 +294,7 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
     x = _Reader().board(data)
     if agents is not None:
         old = {f.place for f in x.former}
-        posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.master)] + [
+        posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.steward)] + [
             (_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)
         ]
         posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.master) for i, s in enumerate(x.cards.states)]
@@ -378,7 +378,7 @@ def _key_at(i: int, former: set[str]) -> str:
 def _places(x: Definition) -> list[tuple[str, int, str]]:
     """Where the file says each post of `x.posts()`, in that order: its table's header, which one of that header (from 0) and its key."""
     old = {f.place for f in x.former}
-    found = [("[board]", 0, _said("board", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.master else []
+    found = [("[board]", 0, _said("board", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.steward else []
     found += [
         ("[[states]]", i, _said(f"states[{i}]", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])
         for i, s in enumerate(x.cards.states)
@@ -442,7 +442,7 @@ def recruit(text: str, x: Definition, n: int, agent: str) -> str:
         raise invalid("DEFINITION", f"le fichier n'a pas le tableau {header} d'où vient ce poste")
     first = next((i for i in body if re.match(rf"\s*{key}\s*=", lines[i])), None)
     if first is None:  # the default Board Steward's post, which the file does not say: its agents, then the new one
-        post = x.master
+        post = x.steward
         held = [a for a, _ in post.agents] if post else []
         end = max((i for i in body if lines[i].strip() and not lines[i].lstrip().startswith("#")), default=start - 1) + 1
         return "".join([*lines[:end], f"{key} = {_toml(_added(held[0] if len(held) == 1 else held, agent))}\n", *lines[end:]])
@@ -567,7 +567,9 @@ class _Reader:
             raise self.bad("board.self", f"true ou false, pas {is_self!r}")
         cards = self.cycle(name, data)
         columns = self.columns(data.get("columns"), cards.states)
-        master = None if head.get(steward) is False else self.post(head.get(steward, MASTER_ROLE), f"board.{steward}", BOARD_STEWARD)
+        board_steward = (
+            None if head.get(steward) is False else self.post(head.get(steward, STEWARD_ROLE), f"board.{steward}", BOARD_STEWARD)
+        )
         activity = self.activity(data.get("activity", {}))
         routines = self.routines(data.get("routines", []), cards)
         presets = self.presets(data.get("presets", []), cards)
@@ -578,7 +580,7 @@ class _Reader:
             cards,
             columns,
             description,
-            master,
+            board_steward,
             repositories,
             icon,
             color,

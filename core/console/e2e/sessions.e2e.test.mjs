@@ -857,7 +857,7 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet, and its
   // master holds a post with no file (a template to pull).
   assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session", "attention-unfilled"]);
-  assert.match(await page.locator("[data-test=attention-unfilled]").innerText(), /instance agents pull --id instance-master/);
+  assert.match(await page.locator("[data-test=attention-unfilled]").innerText(), /instance agents pull --id instance-steward/);
   assert.match(await page.locator("[data-test=attention-behind]").innerText(), /Debussy 99\.0\.0 est publié/);
   assert.ok(await page.locator("[data-test=attention-act-update]").isVisible());   // not clicked: it would pull
   assert.ok(await page.locator("[data-test=apply]").isVisible());
@@ -1243,11 +1243,11 @@ test("asking for a board starts its Board Master in the instance's repository, a
   await page.getByText("Dépôt et clone").click();
   await page.fill("[data-test=new-board-repository]", "acme/flux");
   await page.click("button:has-text('Demander')");
-  await atSession("master-flux");
+  await atSession("steward-flux");
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: its master writes it
   await page.goto(`${BASE}/instance/boards`);
-  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— son master\s+master-flux\s+écrit son fichier/);
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— son master\s+steward-flux\s+écrit son fichier/);
 });
 
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
@@ -1385,15 +1385,15 @@ test("the board's master, born with the board, is told in its panel opened from 
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/flux");   // the cards' rail leads to the master too: wait for the configuration's
   await page.locator("[data-test=board-editor]").waitFor();
-  await page.click("[data-test=board-conversation]:has-text('master-flux')");   // the conversation that wrote its file
+  await page.click("[data-test=board-conversation]:has-text('steward-flux')");   // the conversation that wrote its file
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
   await panel.locator("button[type=submit][aria-label='Dire au master']").click();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
+  await page.locator("[data-test=board-master] a", { hasText: "steward-flux" }).waitFor();
   await page.locator("[data-test=board-master] a").click();
-  await atSession("master-flux");
+  await atSession("steward-flux");
   await said("Où en est le flux ?").first().waitFor();
 });
 
@@ -1428,15 +1428,15 @@ test("a board's master has several conversations: a new one is begun, each is re
   await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
   await panel.locator("button[type=submit][aria-label='Dire au master']").click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
-  await row("master-flux.2").waitFor();
-  await pick("master-flux").click();   // the first one keeps its own talk
+  await row("steward-flux.2").waitFor();
+  await pick("steward-flux").click();   // the first one keeps its own talk
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
-  await pick("master-flux.2").click();
-  await row("master-flux.2").locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
-  await row("master-flux.2").waitFor({ state: "detached" });
+  await pick("steward-flux.2").click();
+  await row("steward-flux.2").locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await row("steward-flux.2").waitFor({ state: "detached" });
   await panel.locator("[data-test=board-talk-archived]").check();
-  await row("master-flux.2").locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
+  await row("steward-flux.2").locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
   // the panel is wide, in two columns: the list at the left of the chat
   const [list, chat] = await Promise.all([panel.locator("[data-test=board-talks]").boundingBox(), panel.locator("[data-test=chat]").boundingBox()]);
   assert.ok(chat.x >= list.x + list.width);
@@ -2317,7 +2317,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   assert.equal(await page.locator("[data-test=extensions-restart-needed]").count(), 0);   // the file says what runs
   assert.equal(await (await gateway("/instance/extensions")).json().then((es) => es.map((e) => `${e.name}:${e.state}`).join()), "probe:loaded,ghost:absent");
   // the agent that manages them is on the page: the instance master, by its post until a subject has made its persona known
-  assert.match(await page.locator("[data-test=extensions-meta] [data-test=agent-pill]").innerText(), /instance-master|Debussy/);
+  assert.match(await page.locator("[data-test=extensions-meta] [data-test=agent-pill]").innerText(), /instance-steward|Debussy/);
   // « Discuter » of one extension: its composer, a suggestion that fills it, and a session of the instance told that extension's state
   await page.locator("[data-test=extension-ghost-talk]").click();
   await page.locator("[data-test=extension-ghost] [data-test=extension-suggestion]", { hasText: "Pourquoi" }).click();
@@ -2434,8 +2434,8 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.waitForURL(/\/organisation$/);
   // its posts first: each board's Board Master, its agent and its share
   await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().waitFor();
-  assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().innerText(), /board-master[\s\S]*100 %/);
-  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Steward[\s\S]*instance-master/);   // the instance's first
+  assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().innerText(), /board-steward[\s\S]*100 %/);
+  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Steward[\s\S]*instance-steward/);   // the instance's first
   await page.keyboard.press("d");   // its departments: the core's agents bear none, one column
   await page.waitForURL(/view=departments/);
   await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
@@ -2448,11 +2448,11 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
-  assert.deepEqual(ids, ["board-master", "card-handler", "instance", "instance-master"]);
+  assert.deepEqual(ids, ["board-steward", "card-handler", "instance", "instance-steward"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
-  await page.click("[data-test=agent-row] a:has-text('board-master')");
-  await page.waitForURL(/\/organisation\/board-master$/);
+  await page.click("[data-test=agent-row] a:has-text('board-steward')");
+  await page.waitForURL(/\/organisation\/board-steward$/);
   await page.locator("[data-test=agent-tab]").waitFor();
   assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /personne/);
   await page.keyboard.press("i");
@@ -2460,7 +2460,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.getByText("Aucune instruction : Claude Code tel qu'il est.").waitFor();   // no file: a generic agent, until the instance pulls its template
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
-  assert.match(await crumbs().innerText(), /Organisation\s+Board-master/);
+  assert.match(await crumbs().innerText(), /Organisation\s+Board-steward/);
   await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no handler post
   await page.waitForURL(/view=comparison/);
   await page.getByText("Rien à comparer").waitFor();
