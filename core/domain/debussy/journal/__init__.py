@@ -22,11 +22,10 @@ Behind it: model.py (`Entry`, the owner's form, pure), views.py (`Line`, `Page`,
 from debussy.journal.model import Entry
 from debussy.journal.service import ALL, Every, Journal, Reader
 from debussy.journal.store import SCHEMA_V1, SCHEMA_V2
-from debussy.journal.views import JOURNAL_MAX, End, FileRef, Line, Page, Role, Tone, Weight
+from debussy.journal.views import End, FileRef, Line, Page, Role, Tone, Weight
 
 __all__ = [
     "ALL",
-    "JOURNAL_MAX",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "End",

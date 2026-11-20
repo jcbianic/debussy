@@ -29,7 +29,7 @@ await limitsReady;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
-const journal = useJournal(() => ({ board: id.value, state: at.value }), { poll: true });
+const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, poll: true });
 const { who, lines, more, older } = journal;
 const now = useNow();
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
@@ -109,10 +109,10 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
       <BoardRail :detail="data" />
-      <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
+      <BaseFold title="Journal" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
-        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :line-to="(l) => boardCardPath(l.board, l.card)" :file-to="(l) => cardArtifactUrl(l.card, l.id)"
-                     empty="Rien n'est écrit sur ses cartes." @older="older" />
+        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :line-to="(l) => (journalOwner(l).kind === 'card' ? boardCardPath(id, Number(journalOwner(l).ref)) : '')" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)"
+                     empty="Rien n'est écrit ici." @older="older" />
       </BaseFold>
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"

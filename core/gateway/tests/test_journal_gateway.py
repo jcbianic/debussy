@@ -31,32 +31,8 @@ def test_a_journal_is_refused_on_a_bad_scope_an_unknown_owner_or_a_malformed_pag
     assert client.get("/journal", params={"scope": "*", "before": -1}).status_code == 422
 
 
-# `/cards/journal` stays until T1b of the card 45 (the console reads it still): a read-only alias on the module Journal, cards' lines only.
-
-
-def test_the_old_cards_journal_route_is_an_alias_of_the_module_for_the_cards_lines(client, world):
-    world.add_board("self", "todo", "draft")
-    client.post("/cards", json={"title": "Le tableau", "board": "self"})
-    world.cards.set_state("1", "draft")
-    scoped = client.get("/cards/journal", params={"board": "self", "state": "draft", "card": "1", "limit": 5}).json()
-    assert [x["kind"] for x in scoped["lines"]] == ["state"]
-    line = scoped["lines"][0]
-    assert (line["card"], line["card_title"], line["board"], line["state_label"], line["actor_name"]) == (
-        1,
-        "Le tableau",
-        "self",
-        "draft",
-        "director",
-    )
-    every = client.get("/cards/journal").json()
-    assert {x["card"] for x in every["lines"]} == {1} and [x["kind"] for x in every["lines"]] == [
-        "created",
-        "state",
-        "state",
-    ]  # no board's line
-    assert [x["kind"] for x in client.get("/cards/journal", params={"board": "self", "limit": 2}).json()["lines"]] == ["state", "state"]
-    assert client.get("/cards/journal", params={"board": "self", "limit": 2}).json()["more"] is True
-    assert [x["actor"] for x in client.get("/cards/journal", params={"actor": "id-9"}).json()["lines"]] == []
-    assert client.get("/cards/journal", params={"limit": 0}).status_code == 422
-    assert client.get("/cards/journal", params={"card": "9"}).status_code == 404
-    assert client.get("/cards/1").status_code == 200  # /journal is no card
+def test_the_cards_journal_route_is_gone(client, world):
+    world.add_board("self", "todo")
+    client.post("/cards", json={"title": "Un", "board": "self"})
+    assert client.get("/cards/journal", params={"card": "1"}).status_code == 404
+    assert client.get("/cards/1").status_code == 200
