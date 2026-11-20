@@ -15,7 +15,7 @@ test("the relations are read once the Relations view is the one shown, and not b
   const { result, unmount } = await mountComposable(() => useCardRelations(() => "42", () => open.value, () => null));
   await settle();
   assert.equal(gateway.to(PATH).length, 0, "another view is open");
-  assert.equal(result.relations.value, null);
+  assert.equal(result.relations.value === null, true);
   open.value = true;
   await settle();
   assert.equal(gateway.to(PATH).length, 1);
