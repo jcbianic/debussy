@@ -7,6 +7,7 @@
     queue/     the Queue brick, beside Session: the line of the long commands sessions ask to run (ADR 0052); `Queue`
     artifact/  the module Artefact, beside Session (ADR 0060; a module, not a brick: it names none): what may be deposited, in which form
     journal/   the module Journal, beside Session (ADR 0062; a module, not a brick: it names none): an owner's append-only lines; `Journal`
+    ids/       the module Ids, beside Session (ADR 0076; a module, not a brick: it names none): the registry of the ids the system emits; `Ids`
     git/       the module Git, beside Session (ADR 0063; a module, not a brick: it names none): all the core still asks of git and GitHub
     cycle/     the module Cycle, beside Agent (ADR 0065; a module, not a brick: it names none): a board's rules, in its file's words
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`

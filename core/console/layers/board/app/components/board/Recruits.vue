@@ -9,7 +9,7 @@ defineProps<{
   recruits: BoardRecruit[]; head?: string;
   adding?: boolean; options?: BoardRecruitable[]; added?: string; busy?: boolean; failure?: string; written?: string; warned?: boolean;
 }>();
-const emit = defineEmits<{ open: [agent: string]; toggle: []; recruit: [agent: BoardRecruitable]; dismiss: [agent: string] }>();
+const emit = defineEmits<{ open: [agent: string]; toggle: []; recruit: [agent: BoardRecruitable]; dismiss: [agent: string]; copy: [id: string] }>();
 const menu = ref("");   // the recruit whose « ⋯ » menu is open
 const sure = ref("");   // the recruit whose dismissal waits for its confirmation
 const toggleMenu = (agent: string) => { menu.value = menu.value === agent ? "" : agent; sure.value = ""; };
@@ -32,7 +32,7 @@ const dismiss = (agent: string) => {
       <button v-for="o in options" :key="o.agent" type="button" class="board-recruits__option" :disabled="busy" data-test="board-recruit-option" @click="$emit('recruit', o)">
         <BasePersonaFace :persona="{ id: o.agent, name: o.agent_name, has_face: o.has_face }" />
         <span class="board-recruit__text">
-          <span class="board-recruit__name">{{ o.agent_name }}</span>
+          <span class="board-recruit__name">{{ o.agent_name }} <code class="mono board-recruit__id" data-test="board-recruit-option-id">{{ o.agent }}</code></span>
         </span>
       </button>
       <p v-if="!options?.length" class="board-recruits__none" data-test="board-recruit-none">Aucun agent à recruter.</p>
@@ -50,6 +50,7 @@ const dismiss = (agent: string) => {
           <span class="board-recruit__name">{{ r.agent_name }}</span>
           <small class="board-recruit__posts">{{ boardRecruitSub(r) }}</small>
         </span>
+        <BaseCopyId :id="r.agent" @copy="(id) => $emit('copy', id)" />
         <BaseTalkButton :name="r.agent_name" @talk="$emit('open', r.agent)" />
         <BasePill v-if="r.on_duty" tone="ok" data-test="board-recruit-duty">en service</BasePill>
         <span v-if="r.assignments" class="board-recruit__count num" :title="`${r.assignments} affectation${r.assignments > 1 ? 's' : ''} en cours`" data-test="board-recruit-assignments">{{ r.assignments }}</span>

@@ -106,7 +106,7 @@ test("the + beside the title asks to open the list of the agents to recruit into
   const open = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [option("farrenc"), option("chopin")] });
   assert.match(open.find("[data-test=board-recruit-pick]")!.textContent!, /Recruter dans l'équipe/);
   const rows = open.findAll("[data-test=board-recruit-option]");
-  assert.deepEqual(rows.map((r) => r.querySelector(".board-recruit__name")!.textContent), ["FARRENC", "CHOPIN"]);
+  assert.deepEqual(rows.map((r) => r.querySelector(".board-recruit__name")!.textContent), ["FARRENC farrenc", "CHOPIN chopin"]);   // the name, then its id
   const none = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [] });
   assert.ok(none.find("[data-test=board-recruit-none]"));
 });
@@ -162,4 +162,12 @@ test("after an edit one line says where it was written, and a first recruitment 
   const done = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", written: "boards/flux.toml", warned: true });
   assert.equal(done.find("[data-test=board-recruit-written]")!.textContent!.trim(), "Écrit dans boards/flux.toml, pas encore commité.");
   assert.equal(done.find("[data-test=board-recruit-bound]")!.textContent!.trim(), "L'équipe borne désormais les délégations.");
+});
+
+test("a recruit gives its id to copy, and an agent to recruit shows its name with its id beside it", async () => {
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("k7m2qx"), recruit("b3xk9d")], head: "k7m2qx", adding: true, options: [{ agent: "m4n8pr", agent_name: "Fauré", has_face: false }] });
+  (findAll("[data-test=board-recruit] [data-test=copy-id]")[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["b3xk9d"]]);
+  assert.match(find("[data-test=board-recruit-option]")!.textContent!, /Fauré\s*m4n8pr/);
+  assert.equal(find("[data-test=board-recruit-option-id]")!.className.includes("mono"), true);
 });
