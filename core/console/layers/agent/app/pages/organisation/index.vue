@@ -15,6 +15,7 @@ const { ready, data, agents, error } = useAgentList();
 await ready;
 const { view, show } = useOrganisationView();
 const now = useNow();
+const copy = useCopyId();
 const panel = useAgentTalkPanel();   // « Converser » on an agent of any view: its conversations in a panel, on the spot
 useCommands(() => organisationActs(show));
 </script>
@@ -32,7 +33,7 @@ useCommands(() => organisationActs(show));
       <BaseEmpty v-if="!agents.length">{{ $t('agent.page.noAgent') }}</BaseEmpty>
       <AgentPosts v-else-if="view === 'posts'" :posts="data.posts" :agents="agents" @talk="panel.show" />
       <AgentDepartments v-else-if="view === 'departments'" :departments="data.departments" :agents="agents" @talk="panel.show" />
-      <AgentRoster v-else :agents="agents" />
+      <AgentRoster v-else :agents="agents" @copy="copy" />
     </template>
 
     <SessionTalk v-model:open="panel.open.value" v-model:message="panel.message.value" v-model:files="panel.files.value" :title="panel.title.value" :conversations="panel.conversations.value" :session="panel.session.value"

@@ -29,7 +29,7 @@ const agentsOpen = ref(false);
         <small v-if="!k.cards.length">{{ t('board.rail.keepsNone') }}</small>
         <ul v-else class="board-watch__cards">
           <li v-for="c in k.cards" :key="c.id" data-test="board-watch-card">
-            <NuxtLink :to="boardCardPath(board.id, c.id)" class="board-link">{{ c.title }}</NuxtLink>
+            <NuxtLink :to="cardPath({ id: c.id })" class="board-link">{{ c.title }}</NuxtLink>
             <small>{{ t('board.rail.stalledSince', { state: c.state, since: shortTime(c.since) }) }}</small>
             <small>{{ c.told_at ? t('board.rail.tried', { n: c.n, tries: c.tries, at: shortTime(c.told_at) }) : t('board.rail.notTold') }}<template v-if="c.asks"> · {{ t('board.rail.asks') }}</template></small>
           </li>

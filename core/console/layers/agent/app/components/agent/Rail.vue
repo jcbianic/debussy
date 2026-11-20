@@ -6,6 +6,7 @@ import type { AgentPost, AgentView } from "../../utils/assignments";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
 const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[] }>();
+defineEmits<{ copy: [id: string] }>();
 const broken = ref(false);
 const { t } = useI18n();
 const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
@@ -29,6 +30,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
       <BaseEmpty v-else>{{ $t('agent.rail.noPersona') }}</BaseEmpty>
+      <p data-test="agent-id">{{ $t('agent.rail.id') }} · <BaseCopyId :id="agent.id" @copy="(id) => $emit('copy', id)" /></p>
       <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink to="/organisation?view=departments" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>

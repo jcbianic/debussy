@@ -101,9 +101,16 @@ def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_
 # ---- what it no longer says (ADR 0067): a post's kind is the key that declares it, a template is only a model
 
 
-def test_a_file_that_still_says_function_or_template_is_refused_saying_what_replaced_it():
+def test_a_file_that_still_says_function_is_refused_saying_what_replaced_it():
     assert why({"function": "chief"}).startswith("agents/lead.toml.function : le type d'un poste se lit à la clé qui le déclare")
-    assert why({"template": "hr@2"}).startswith("agents/lead.toml.template : un template n'est qu'un modèle")
+
+
+def test_a_file_may_name_the_template_it_was_copied_from_and_it_makes_no_part_of_the_agent():
+    plain = parse_agent("lead", {"instructions": "Tu mènes."}, "agents/lead.toml")
+    named = parse_agent("lead", {"template": "archivist", "instructions": "Tu mènes."}, "agents/lead.toml")
+    assert named == plain and named.kept() == plain.kept()  # not received, not in its version
+    for bad in ("hr@2", "Deux mots", 3, ""):
+        assert why({"template": bad}).startswith("agents/lead.toml.template : le mot d'un template")
 
 
 def test_an_agent_declares_its_brief_as_text():

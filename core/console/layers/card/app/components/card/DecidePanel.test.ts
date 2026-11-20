@@ -14,7 +14,7 @@ test("the panel is the card's: its title, its board and number, and a way to its
   const { find } = await mount(DecidePanel, base);
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Le tri");
   assert.equal(find("[data-description]")!.textContent, "Self · n° 1");
-  assert.equal(find("[data-test=card-decide-page]")!.getAttribute("href"), "/boards/self/cards/1");
+  assert.equal(find("[data-test=card-decide-page]")!.getAttribute("href"), "/cards/1");
 });
 
 test("above the verdict, the piece it is taken on, read as markdown", async () => {

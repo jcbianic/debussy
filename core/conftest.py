@@ -18,12 +18,15 @@ import pytest
 
 from debussy import account, instance, runtime
 from debussy.agent import Assignments
+from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
+from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
+from debussy.kernel import director
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
@@ -33,6 +36,9 @@ from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
 
+# The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
+director.SCRYPT = (2**10, 8, 1)
+
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
     sys.path.insert(0, str(_ext.parent))
@@ -41,6 +47,29 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
 for _tests in ("cli", "gateway"):
     sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
 pytest_plugins = ["cli_harness", "gateway_harness"]
+
+
+class FixtureIds(Ids):
+    """The registry of the suite's World. A fixture names its boards and agents by readable words (`ravel`, `lead`) that nothing emitted:
+    the first time one is asked about, it is inscribed (`adopt`, ADR 0076) as the kind asked, as `define` does for a board. An id at the
+    form of an emitted one with a digit in it (`k7m2qx`; `keeper` is a word that fits the form) is left as it is, and so is a template's word (`hr`) unless a file of the instance's `agents/` bears it
+    (a fixture's agent of that name); so that what they stand for is still tested. A test of
+    the refusal of a hand-written file asks a plain `Ids` over a ledger of its own."""
+
+    def __init__(self, ledger: Any, agents: Path | None = None):
+        super().__init__(ledger)
+        self._agents = agents
+        self.lenient = True  # a test of the refusal or of the migration of words turns it off
+
+    def known(self, id: str, kind: str) -> bool:
+        with self._lock:
+            if not self.lenient:
+                return super().known(id, kind)
+            word = (TEMPLATES / f"{id}.toml").is_file() and not (self._agents is not None and (self._agents / f"{id}.toml").is_file())
+            if self._store.has(id) is None and not (is_issued(id) and any(c.isdigit() for c in id)) and not word:
+                self.adopt([id], kind)
+            return super().known(id, kind)
+
 
 # The ledger's lock guards its connection (kernel/sqlite.py): production code reads or writes the ledger only with it held, and calls
 # what is slow and outside it (a process, a file, the network) only with it released. The whole suite holds both: every ledger a test
@@ -254,10 +283,14 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
+        self.registry = FixtureIds(
+            ledger, self.folder.parent / "agents"
+        )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.assignments = Assignments(
             ledger,
             self.sessions,
             agents=self.folder.parent / "agents",
+            ids=self.registry,
             labels=labels,
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
@@ -294,6 +327,7 @@ class World:
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
             clock=clock,
+            ids=self.registry,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
         levels = ("neutral", "ok", "warn", "bad")
@@ -400,6 +434,7 @@ class World:
             self.assignments,
             self.runtime_for(s),
             boards=self.boards,
+            ids=self.registry,
             queue_held=lambda: self.queue.held(),
             extensions=extensions,
         )
@@ -471,9 +506,25 @@ class World:
         """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
+        self.registry.adopt([id], "board")  # a fixture's id is readable (`ravel`), so the registry adopts it: nothing emitted it
         self.declare_agents(text)
         self.boards.sync()
         return self.boards.get(id).board
+
+    def written(self, id, text):
+        """The file of a board whose id was emitted (`boards.create`), as its Board Steward writes it: at that id, then the pass. Its id is the
+        registry's already, so it is not adopted."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / f"{id}.toml").write_text(text)
+        self.declare_agents(text)
+        self.boards.sync()
+        return self.boards.get(id).board
+
+    def post_of(self, board=None):
+        """The id of the board of post that holds the requests of `board`'s Board Steward (None: the Instance Steward's): emitted, so found by its `for`."""
+        to = ("steward", board) if board else ("instance", "")
+        [found] = [b.id for b in self.boards.list().boards if self.boards.addressee(b.id) == to]
+        return found
 
     def declare_agents(self, text):
         """An empty file for each agent the posts of `text` name that the instance does not declare yet (a post takes declared agents)."""
@@ -488,6 +539,9 @@ class World:
                     return
                 agents.mkdir(parents=True, exist_ok=True)
                 (agents / f"{named[1]}.toml").write_text("")
+                self.registry.adopt(
+                    [named[1]], "agent"
+                )  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
 
     def outdate(self, id, text):
         """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads

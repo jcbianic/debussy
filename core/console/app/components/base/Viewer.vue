@@ -3,15 +3,32 @@
 // previous or the next one. Keys: ← → step, + - 0 zoom. It knows nothing of what it shows: the default slot draws the
 // stage and is given the zoom (`data-zoom` on the frame sizes every `img` in it), `bar` adds its own controls to the bar. A step is told
 // to its user (`step`), who holds which one is shown. With `autofocus` the frame takes the focus on opening, so the arrows work at once.
+// Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
+// its full screen, so what is drawn over the page (the palette, the discussion) stays visible; a browser with no such API (iPhone) leaves the CSS alone, and Escape leaves.
 
 const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean }>(), { count: 0, index: 0, autofocus: false });
 const emit = defineEmits<{ step: [by: 1 | -1] }>();
 
+const full = defineModel<boolean>("full", { default: false });
 const zoom = ref<number>(VIEWER_ZOOMS[0]);
 const root = ref<HTMLElement | null>(null);
 onMounted(() => { if (props.autofocus) root.value?.focus(); });
+// Synchronous, so that the request leaves while the user's gesture is still on.
+watch(full, (now) => {
+  if (now) {
+    document.documentElement.requestFullscreen?.()?.catch(() => {});   // refused: the CSS is enough
+    root.value?.focus();   // without it, after `f`, the arrows would not reach the frame
+  } else if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
+}, { flush: "sync" });
+function onScreen() { if (full.value && !document.fullscreenElement) full.value = false; }
+onMounted(() => document.addEventListener("fullscreenchange", onScreen));
+onBeforeUnmount(() => {
+  document.removeEventListener("fullscreenchange", onScreen);
+  if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
+});
 function onKey(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest("textarea,input")) return;
+  if (e.key === "Escape" && full.value && !document.fullscreenElement) { full.value = false; e.preventDefault(); return; }   // in the browser's full screen, it takes Escape itself
   if (e.key === "ArrowRight") emit("step", 1);
   else if (e.key === "ArrowLeft") emit("step", -1);
   else if (e.key === "+" || e.key === "=") zoom.value = viewerZoomed(zoom.value, 1);
@@ -23,7 +40,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" class="viewer" tabindex="0" :data-zoom="zoom" data-test="viewer" @keydown="onKey">
+  <div ref="root" class="viewer" tabindex="0" :data-zoom="zoom" :data-full="full || undefined" data-test="viewer" @keydown="onKey">
     <div class="viewer__bar">
       <template v-if="props.count > 1">
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="$t('shell.viewer.previous')" data-test="viewer-prev" @click="emit('step', -1)" />
@@ -36,6 +53,7 @@ function onKey(e: KeyboardEvent) {
         <button type="button" class="viewer__level num" :aria-label="$t('shell.viewer.zoomReset')" data-test="viewer-zoom-level" @click="zoom = viewerZoomed(zoom, 0)">{{ zoom }} %</button>
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-in" :aria-label="$t('shell.viewer.zoomIn')" :disabled="zoom === VIEWER_ZOOMS[VIEWER_ZOOMS.length - 1]" data-test="viewer-zoom-in" @click="zoom = viewerZoomed(zoom, 1)" />
       </span>
+      <UButton size="xs" color="neutral" variant="ghost" :icon="full ? 'i-lucide-minimize' : 'i-lucide-maximize'" :aria-label="full ? 'Quitter le plein écran (Échap)' : 'Plein écran'" :aria-pressed="full" data-test="viewer-full" @click="full = !full" />
     </div>
     <slot :zoom="zoom" />
   </div>
