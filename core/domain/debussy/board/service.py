@@ -65,7 +65,7 @@ to adopt it is caught up by the pass."""
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -125,8 +125,9 @@ from debussy.board.views import (
     WorkflowText,
 )
 from debussy.cycle import Cycles, Draw, weighted
-from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
+from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
+from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
@@ -259,7 +260,7 @@ class Boards:
             )
 
     def recruit(self, key: str, req: NewRecruit, caller: Caller = DIRECTOR) -> BoardView:
-        """An agent recruited into the board's team (ADR 0068), as an edit is (the file checked whole, journalled; a refusal changes
+        """An agent recruited into the board's team (ADR 0075), as an edit is (the file checked whole, journalled; a refusal changes
         nothing): without `req.post` it is added to the end of `[board] recruits`, a key a file without it gets, so that the team is bounded
         from then on, and it draws for no post; with one, to the posts' agents of that post, which `req.post` must name. Refused when it
         is of the team already (without a post) or holds a post already (with one)."""
@@ -605,7 +606,7 @@ class Boards:
         return held
 
     def recruits(self, key: str) -> builtins.list[Recruit]:
-        """The board's team (ADR 0068): the agents that hold the posts of its active definition, each once with all its posts, in the
+        """The board's team (ADR 0075): the agents that hold the posts of its active definition, each once with all its posts, in the
         order of the file (the Board Master's holder first, its head), then those `[board] recruits` lists that hold none, in the list's
         order: none when the definition no longer reads. The agents' files are read, the lock is not
         held for it: a read of its own, dearer than `get`."""
@@ -821,6 +822,11 @@ class Boards:
             sessions=owned.sessions,
             journal=[BoardLineView.of(line, names) for line in journal],
         )
+
+    def reader(self) -> Reader:
+        """What the module Journal reads this brick's lines with (ADR 0070): the owners `board:<id>` a scope reaches, and their lines.
+        `build.py` hands it to the module."""
+        return _Reader(self)
 
     def file(self, key: str) -> FileView:
         """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
@@ -1205,3 +1211,46 @@ def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[As
         return {a.role for a in live if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")}
     stage = next((s.id for s in x.cards.states if s.master and label == definition.stage_post(s.label)), None)
     return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}
+
+
+_ROLES: dict[str, Role] = {"created": "opens", "defined": "edits", "told": "says", "note": "says", "handover": "hands"}
+
+
+class _Reader:
+    """Board's reader for the module Journal: the lines of the owners `board:<id>`, as a person reads them (the board's name, who
+    signed them, their role). It never reads a board's definition."""
+
+    kind = "board"
+
+    def __init__(self, boards: Boards):
+        self._boards = boards
+
+    def owners(self, scope: str) -> Iterable[str] | Every:
+        """The boards a scope reaches: that one at `board:<id>` (refused when there is none), all of them at `*`; none at another."""
+        if scope == "*":
+            return ALL
+        kind, _, ref = scope.partition(":")
+        if kind != "board":
+            return []
+        with self._boards._lock:
+            return [f"board:{self._boards._need(ref).id}"]
+
+    def read(self, entries: Sequence[Entry]) -> builtins.list[Line]:
+        b = self._boards
+        with b._lock:
+            named = {e.owner: x.name for e in entries if (x := b._store.board(e.owner.partition(":")[2]))}
+        names = b._actors(builtins.list(entries))
+        return [
+            Line(
+                id=e.id or 0,
+                at=e.at,
+                actor=party_key(e.actor),
+                actor_name=shown(e.actor, names),
+                owner=e.owner,
+                owner_name=named.get(e.owner, e.owner.partition(":")[2]),
+                kind=e.kind,
+                text=e.text,
+                role=_ROLES.get(e.kind, "says"),
+            )
+            for e in entries
+        ]

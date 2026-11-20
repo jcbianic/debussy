@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // The team of a board in its rail: its recruits, all of them in the brick's order, the head (the master's holder, crowned) first,
-// each a face (its image, or its initial) with the posts it holds (or its department), a mark while a relief of it lives and the number of its live assignments; a click on the face
-// reaches it: the panel of its conversation (the head's is the master's). Its number is in the gutter. The « + » opens the agents to recruit: one
+// each a face (its image, or its initial) with the posts it holds (or its department), a mark while a relief of it lives and the number of its live assignments; its face leads to its page and « Converser » (BaseTalkButton) beside it to the panel of its conversation (the head's is the master's). Its number is in the gutter. The « + » opens the agents to recruit: one
 // click recruits. Each line has a « ⋯ » menu: its page, and « Renvoyer du board », confirmed in the menu, greyed with its reason for a holder.
 // After an edit, one line says where it was written (`written`, the brick's path), and `warned` says a first recruitment bounded the team. Presenter: it emits what is asked.
 import type { BoardRecruit, BoardRecruitable } from "../../utils/boards";
@@ -43,14 +42,15 @@ const dismiss = (agent: string) => {
     <p v-if="!recruits.length" class="board-recruits__none" data-test="board-recruits-empty">Aucune recrue</p>
     <ul v-else class="board-recruits" data-test="board-recruits">
       <li v-for="r in recruits" :key="r.agent" class="board-recruit" :data-duty="r.on_duty || undefined" :data-new="r.agent === added || undefined" data-test="board-recruit">
-        <button type="button" class="board-recruit__face" :aria-label="boardRecruitText(r)" :title="boardRecruitText(r)" data-test="board-recruit-talk" @click="$emit('open', r.agent)">
+        <NuxtLink :to="agentPath(r.agent)" class="board-recruit__face" :aria-label="boardRecruitText(r)" :title="boardRecruitText(r)" data-test="board-recruit-page">
           <BasePersonaFace :persona="{ id: r.agent, name: r.agent_name, has_face: r.has_face }" />
           <UIcon v-if="r.agent === head" name="i-lucide-crown" class="icon-s board-recruit__crown" data-head />
-        </button>
+        </NuxtLink>
         <span class="board-recruit__text">
           <span class="board-recruit__name">{{ r.agent_name }}</span>
           <small class="board-recruit__posts">{{ boardRecruitSub(r) }}</small>
         </span>
+        <BaseTalkButton :name="r.agent_name" @talk="$emit('open', r.agent)" />
         <BasePill v-if="r.on_duty" tone="ok" data-test="board-recruit-duty">en service</BasePill>
         <span v-if="r.assignments" class="board-recruit__count num" :title="`${r.assignments} affectation${r.assignments > 1 ? 's' : ''} en cours`" data-test="board-recruit-assignments">{{ r.assignments }}</span>
         <span class="board-recruit__more">
@@ -58,7 +58,7 @@ const dismiss = (agent: string) => {
             <UIcon name="i-lucide-ellipsis" class="icon-s" />
           </button>
           <div v-if="menu === r.agent" class="board-recruit__menu" role="menu" data-test="board-recruit-menu">
-            <NuxtLink :to="boardRecruitPage(r.agent)" role="menuitem" data-test="board-recruit-page" @click="menu = ''">Voir sa page</NuxtLink>
+            <NuxtLink :to="boardRecruitPage(r.agent)" role="menuitem" data-test="board-recruit-menu-page" @click="menu = ''">Voir sa page</NuxtLink>
             <button type="button" role="menuitem" :disabled="!!boardRecruitKept(r) || busy" :title="boardRecruitKept(r) || undefined" data-danger data-test="board-recruit-dismiss" @click="dismiss(r.agent)">{{ sure === r.agent ? "Confirmer le renvoi" : "Renvoyer du board" }}</button>
             <small v-if="boardRecruitKept(r)" class="board-recruits__none" data-test="board-recruit-kept">{{ boardRecruitKept(r) }}</small>
           </div>

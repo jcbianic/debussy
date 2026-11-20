@@ -137,12 +137,13 @@ def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_
 
 def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_master_with_a_place_else_a_new_one():
     o = Orchestration(role="watcher", brief="", pool=2)
-    cards = [(card(i), f"2026-11-10T09:0{i}:00Z") for i in (1, 2, 3, 4, 5)]
+    cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False) for i in (1, 2, 3, 4, 5)]
     kept = {4: "task-b-1", 5: "task-b-2"}
     out = d.watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
     assert [(s.card.id, s.master.name) for s in out if s.master] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
     assert [s.card.id for s in out] == [1, 2, 4, 5]  # 3 was told this stop
-    assert out[0].proof == d.Proof("watch", ("2026-11-10T09:01:00Z",), "task-b-1") and "il y a 59 min" in out[0].text
+    assert out[0].proof == d.Proof("watch", (card(1).state_at, "1", "2026-11-10T09:01:00Z"), "task-b-1")
+    assert "il y a 59 min" in out[0].text and "Essai 1/2" in out[0].text
     assert out[0].master is not None and out[0].master.title == "Task master 1 du board b"
 
 
@@ -186,7 +187,7 @@ def test_a_state_that_names_a_stage_master_and_wakes_a_post_tells_both(world):
 
 def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_too(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V15)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V15)], migrate=True)
     for i in (1, 2, 3):
         old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES (?, 't', 't', 'director')", (f"C{i}",))
     old.db.execute("INSERT INTO card_in_line (card_id, state, state_at) VALUES (1, 'landing', 'a')")
@@ -194,7 +195,7 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
     old.db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (3, 'task-x-1')")
     old.db.execute("INSERT INTO card_watch_told (card_id, since) VALUES (3, 'c')")
     del old
-    store = CardStore(open_ledger(path))
+    store = CardStore(open_ledger(path, migrate=True))
     assert store.told("line", [1, 2, 3]) == {1: ("landing", "a")}
     assert store.told("stage", [1, 2, 3]) == {2: ("staging", "b")}
     assert store.told("wake", [1, 2, 3]) == {2: ("staging", "b")}
@@ -204,17 +205,60 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
 
 def test_a_stalled_card_with_every_pool_full_gets_a_new_task_master():
     o = Orchestration(role="watcher", brief="", pool=1)
-    out = d.watched("b", [(card(1), "2026-11-10T09:01:00Z"), (card(2), "2026-11-10T09:02:00Z")], {}, {}, o, "2026-11-10T10:00:00Z")
+    out = d.watched(
+        "b", [(card(1), "2026-11-10T09:01:00Z", False), (card(2), "2026-11-10T09:02:00Z", False)], {}, {}, o, "2026-11-10T10:00:00Z"
+    )
     assert [s.master.name for s in out if s.master] == ["task-b-1", "task-b-2"]
 
 
 def test_the_tables_card_told_replaces_are_dropped_and_what_it_holds_stays(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V16)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V16)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('C', 't', 't', 'director')")
     old.db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (1, 'line', '[\"landing\", \"a\"]')")
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"card_in_line", "card_stage_told", "card_watch_told"}.isdisjoint(tables) and "card_told" in tables
     assert CardStore(ledger).told("line", [1]) == {1: ("landing", "a")}
+
+
+# ------------------------------------------------------------------------------------- the parent card's wake, as data (ADR 0069)
+
+
+def sub(id, parent, state="build", at="2026-11-10T10:00:00Z"):
+    return d.CardEntry(f"S{id}", "", id=id, board="b", state=state, state_at=at, parent=parent)
+
+
+def ended(state):
+    return {"done": "success", "closed": "failure"}.get(state, "")
+
+
+def test_a_parent_card_is_told_once_when_the_last_of_its_sub_cards_has_ended_whatever_the_outcome():
+    mother = card(1, "framing", title="Regrouper")
+    live = [mother, sub(2, 1, "done", "2026-11-10T11:00:00Z"), sub(3, 1, "closed", "2026-11-10T12:00:00Z")]
+    out = d.reunited(live, ended, {}, [])
+    assert [s.card.id for s in out] == [1] and out[0].proof == d.Proof("children", ("2026-11-10T12:00:00Z",))
+    assert out[0].master is None and out[0].wake is None and not out[0].archiving
+    assert "1 « Regrouper »" in out[0].text and "2 (success)" in out[0].text and "3 (failure)" in out[0].text
+    assert "debussy card show --id 1" in out[0].text
+    assert d.reunited(live, ended, {1: ("2026-11-10T12:00:00Z",)}, []) == []  # told already: not again
+
+
+def test_a_parent_card_is_told_nothing_while_a_sub_card_is_at_work_or_it_has_none_or_it_is_aside_or_it_ended_itself():
+    mother = card(1, "framing")
+    done = [sub(2, 1, "done"), sub(3, 1, "done")]
+    assert d.reunited([mother, *done, sub(4, 1, "build")], ended, {}, []) == []
+    assert d.reunited([mother, card(5, "framing")], ended, {}, []) == []
+    assert d.reunited([mother, *done], ended, {}, [1]) == []  # aside: a later pass tells it once it resumes
+    assert d.reunited([card(1, "done"), *done], ended, {}, []) == []
+    assert d.reunited(done, ended, {}, []) == []  # its parent is not among the live cards: archived
+    assert [s.card.id for s in d.reunited([mother, *done], ended, {}, [])] == [1]
+
+
+def test_sub_cards_that_end_again_after_the_parent_was_told_tell_it_again():
+    mother, one = card(1, "framing"), sub(2, 1, "done", "2026-11-10T11:00:00Z")
+    told = {1: ("2026-11-10T11:00:00Z",)}
+    assert d.reunited([mother, one], ended, told, []) == []
+    again = sub(2, 1, "done", "2026-11-10T15:00:00Z")  # reopened, then ended anew
+    assert [s.card.id for s in d.reunited([mother, again], ended, told, [])] == [1]

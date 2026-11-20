@@ -407,4 +407,4 @@ def archive(name: Name = "", reason: Reason = "", as_json: Json = False) -> None
 def sweep(as_json: Json = False) -> None:
     """The engine's pass: settle the runs whose process ended, deliver what waits."""
     d = wiring.debussy()
-    output(d.sessions.sweep(d.ranking(), d.renewal), as_json, lambda x: f"settled {x.settled}, delivered {x.delivered}")
+    output(d.sessions.sweep(d.ranking()), as_json, lambda x: f"settled {x.settled}, delivered {x.delivered}")
