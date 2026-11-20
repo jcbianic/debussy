@@ -81,6 +81,7 @@ why = "Elle sert à trier."
 [[questions]]
 id = "default"
 text = "Quel tri par défaut ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "activity", label = "Activité" }, { id = "created", label = "Création" }]
 """
 
@@ -515,6 +516,7 @@ BRANCH = (
 [[questions]]
 id = "why"
 text = "Pourquoi la retirer ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "wide", label = "Trop large" }, { id = "ugly", label = "Peu lisible" }]
 after = { question = "mobile", option = "drop" }
 """
@@ -793,7 +795,7 @@ def test_a_batch_of_verdicts_and_comments_is_written_whole_and_told_once(shots, 
 
 def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
-    before = shots.cards.journal(card="1").model_dump()
+    before = shots.journal.page("card:1").model_dump()
     assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, validated=True), Comment(artifact=999, text="x")], DIRECTOR)) == (
         Kind.NOT_FOUND,
         "CAPTURE",
@@ -802,19 +804,19 @@ def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path)
         Kind.INVALID,
         "COMMENT",
     )
-    assert shots.cards.journal(card="1").model_dump() == before
+    assert shots.journal.page("card:1").model_dump() == before
 
 
 def test_a_verdict_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
-    before = shots.cards.journal(card="1").model_dump()
+    before = shots.journal.page("card:1").model_dump()
     assert kind_of(
         lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], ORCHESTRATOR)
     ) == (
         Kind.REFUSED,
         "NOT_YOURS",
     )
-    assert shots.cards.journal(card="1").model_dump() == before
+    assert shots.journal.page("card:1").model_dump() == before
     assert shots.cards.comment("1", Comment(artifact=a, text="Un mot"), ORCHESTRATOR).count == 1  # a text stays open to it
 
 

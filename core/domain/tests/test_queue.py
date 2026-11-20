@@ -265,9 +265,9 @@ def test_a_job_claimed_but_never_started_is_lost_after_a_minute(world):
 
 def test_a_job_cancelled_while_it_starts_is_stopped_the_moment_its_process_exists(world):
     class Racing(FakeExecutor):
-        def start(self, job, command, cwd, env):
+        def start(self, job, command, cwd, env, mem_mib=0):
             world.queue.cancel(job)  # someone cancels between the claim and the start
-            return super().start(job, command, cwd, env)
+            return super().start(job, command, cwd, env, mem_mib)
 
     racing = Racing()
     racing.stay = True
@@ -331,3 +331,55 @@ def test_the_list_keeps_the_jobs_that_wait_or_run_and_the_last_few_that_ended(wo
     assert [j.id for j in world.queue.list(history=2)] == [3, 4, running.id, waiting.id]
     assert [j.id for j in world.queue.list(history=0)] == [running.id, waiting.id]
     assert len(world.queue.list()) == 6 and len(world.queue.list(history=99)) == 6
+
+
+# --- the memory limit, the peak and the cause (ADR 0052, D9)
+
+
+def test_a_job_is_born_with_the_memory_limit_of_its_submit(world):
+    world.executor.stay = True
+    ram = 16 << 30
+    first = Queue(world.ledger, world.executor, ram=ram).submit(["a"], "/w", DIRECTOR)
+    assert (first.mem_limit_mib, world.executor.limits[first.id]) == (4096, 4096)  # a quarter of the RAM
+    queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_MEM": "8G", "DEBUSSY_QUEUE_CAP": "2"}, ram=ram)
+    second = queue.submit(["b"], "/w", DIRECTOR)
+    assert (second.mem_limit_mib, world.executor.limits[second.id]) == (8192, 8192)
+    assert queue.get(first.id).mem_limit_mib == 4096  # a job keeps the limit it was born with
+
+
+def test_a_job_killed_for_memory_is_done_with_its_peak_and_its_cause(world):
+    world.executor.stay = True
+    job = world.queue.submit(["a"], "/w", DIRECTOR)
+    world.executor.finish(job.id, 137, peak_mib=300, stopped_by="memory")
+    assert world.queue.sweep().ended == 1
+    killed = world.queue.get(job.id)
+    assert (killed.state, killed.returncode, killed.lost, killed.peak_mib, killed.stopped_by) == ("done", 137, False, 300, "memory")
+
+
+def test_a_job_that_ends_on_its_own_has_its_peak_and_no_cause(world):
+    world.executor.stay = True
+    job = world.queue.submit(["a"], "/w", DIRECTOR)
+    world.executor.finish(job.id, 0, peak_mib=42)
+    world.queue.sweep()
+    assert (world.queue.get(job.id).peak_mib, world.queue.get(job.id).stopped_by) == (42, "")
+
+
+def test_a_cancelled_or_expired_job_keeps_the_peak_it_had(world):
+    world.executor.stay = True
+    world.at = "2026-11-11T10:00:00Z"
+    queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_CAP": "2"}, clock=lambda: world.at)
+    cancelled, expired = queue.submit(["a"], "/w", DIRECTOR), queue.submit(["b"], "/w", DIRECTOR, timeout_s=60)
+    world.executor.weigh(cancelled.id, 111)
+    world.executor.weigh(expired.id, 222)
+    assert queue.cancel(cancelled.id).peak_mib == 111
+    world.at = "2026-11-11T10:01:00Z"
+    queue.sweep()
+    assert (queue.get(expired.id).state, queue.get(expired.id).peak_mib, queue.get(expired.id).stopped_by) == ("expired", 222, "")
+
+
+def test_a_job_from_before_the_peak_has_none(world):
+    world.ledger.db.execute(
+        "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s) VALUES ('director', 'x', '/w', 'done', '2026-11-11T10:00:00Z', 1)"
+    )
+    old = world.queue.list()[0]
+    assert (old.mem_limit_mib, old.peak_mib, old.stopped_by) == (0, None, "")
