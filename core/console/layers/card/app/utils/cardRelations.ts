@@ -273,3 +273,79 @@ export function cardRelationsTray(layout: CardRelationsLayout, open: CardRingOpe
   });
   return { head: label, rows: placed, bottom: placed.at(-1)?.y ?? label.y };
 }
+
+// ---------------------------------------------------------------- the replay
+
+const stamp = (iso: string | null | undefined) => (iso ? Date.parse(iso) : NaN);
+
+/** The card as it stood at `t` (ms), in the very shape of the reading, so that the star draws it unchanged: a party is there from its first
+ * exchange (the Director, the handler and `keep` always), its state is the last step of its function up to `t`, its runs the ones begun
+ * (one not over yet is running), the messages and exchanges what precedes `t`, and so ↓↑. No rule of state is here: the brick's `states` say. */
+export function cardRelationsAt(r: CardRelationsRead, t: number, keep = ""): CardRelationsRead {
+  const said = r.messages.filter((m) => stamp(m.at) <= t), ids = new Set(said.map((m) => m.id)), by = new Map(r.messages.map((m) => [m.id, m]));
+  const there = (p: CardRelationParty) => p.key === DIRECTOR || p.key === r.root || p.key === keep || stamp(p.first_at) <= t;
+  const exchanges = r.exchanges.flatMap((x) => {
+    const own = x.messages.filter((id) => ids.has(id));
+    if (!own.length) return [];
+    const down = own.filter((id) => by.get(id)?.sender === x.a).length;
+    return [{ ...x, messages: own, down, up: own.length - down, last_at: by.get(own.at(-1)!)?.at ?? x.last_at }];
+  });
+  const parties = r.parties.filter(there).map((p) => ({
+    ...p,
+    states: p.states.filter((s) => stamp(s.at) <= t),
+    runs: p.runs.filter((x) => stamp(x.started_at) <= t).map((x) => (stamp(x.ended_at) > t ? { ...x, status: "running", ended_at: null } : x)),
+  }));
+  return { ...r, live: r.live && t >= stamp(r.end), parties, messages: said, exchanges };
+}
+
+/** What a party had used by `t`: the calls and the activations that precede it, the uses recounted (and Bash's commands). */
+export function cardInstrumentsAt(read: CardInstrumentsRead, t: number): CardInstrumentsRead {
+  const tools = read.tools.flatMap((x) => {
+    const calls = x.calls.filter((c) => stamp(c.at) <= t);
+    if (!calls.length) return [];
+    const commands = new Map<string, number>();
+    for (const c of calls) if (c.command) commands.set(c.command, (commands.get(c.command) ?? 0) + 1);
+    return [{ ...x, calls, uses: calls.length, commands: [...commands].map(([name, uses]) => ({ name, uses })).sort((a, b) => b.uses - a.uses) }];
+  }).sort((a, b) => b.uses - a.uses);
+  const skills = read.skills.flatMap((s) => { const at = s.at.filter((a) => stamp(a) <= t); return at.length ? [{ ...s, at, uses: at.length }] : []; });
+  return { ...read, tools, skills };
+}
+
+/** The runs begun after `t0` and up to `t1`, in time order, each with who set it off (`by`): the sign the star makes of them. Going back: none. */
+export function cardActivations(r: CardRelationsRead, t0: number, t1: number): { key: string; by: string }[] {
+  if (t1 <= t0) return [];
+  return r.parties.flatMap((p) => p.runs.filter((x) => stamp(x.started_at) > t0 && stamp(x.started_at) <= t1).map((x) => ({ key: p.key, by: x.by, at: stamp(x.started_at) })))
+    .sort((a, b) => a.at - b.at).map(({ key, by }) => ({ key, by }));
+}
+
+export interface CardFriezeTick { key: string; n: number; name: string; hue: string; at: number; x: number; row: number }
+export interface CardFrieze { start: number; end: number; marks: number[]; ticks: CardFriezeTick[] }
+const TOUCH = 2.2;   // % of the frieze under which two rings touch
+/** The frieze of a card, from its creation to `end` (ms): the place (in %) of each message, and a ring per entry (one whose first exchange has
+ * no date has none), numbered, stacked on a row above when it touches the one before. */
+export function cardFrieze(r: CardRelationsRead, end: number): CardFrieze {
+  const start = stamp(r.start), span = Math.max(1, end - start), place = (t: number) => Math.max(0, Math.min(100, ((t - start) / span) * 100));
+  let before = -99, row = 0;
+  const ticks = r.parties.filter((p) => p.entered > 0 && Number.isFinite(stamp(p.first_at))).sort((a, b) => a.entered - b.entered).map((p): CardFriezeTick => {
+    const x = place(stamp(p.first_at));
+    row = x - before < TOUCH ? row + 1 : 0;
+    before = x;
+    return { key: p.key, n: p.entered, name: p.name, hue: cardPartyHue(p), at: stamp(p.first_at), x, row };
+  });
+  return { start, end, marks: r.messages.map((m) => place(stamp(m.at))), ticks };
+}
+
+/** `10:15`, the time of a stamp in ms, in `zone`. */
+export const cardClock = (t: number, zone: string) => hour(new Date(t).toISOString(), zone);
+
+/** One step of a glide: each number of `cur` goes a share `k` (0 to 1) of the way to `target`, and lands on it when close; `busy` says it is not there yet. */
+export function cardGlideStep(cur: Record<string, number>, target: Record<string, number>, k: number): { next: Record<string, number>; busy: boolean } {
+  let busy = false;
+  const next = Object.fromEntries(Object.entries(target).map(([p, goal]) => {
+    const from = cur[p] ?? goal, d = goal - from;
+    if (k >= 1 || Math.abs(d) <= 0.3) return [p, goal];
+    busy = true;
+    return [p, from + d * k];
+  }));
+  return { next, busy };
+}

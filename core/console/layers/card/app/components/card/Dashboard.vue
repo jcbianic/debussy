@@ -43,8 +43,20 @@ const picked = ref<string | null>(null);
 const centreName = defineModel<string>("centre", { default: "" });
 const centre = computed(() => (props.relations ? cardRelationsCentre(props.relations, centreName.value) : ""));
 const centreParty = (key: string) => props.relations?.parties.find((p) => p.key === key);
-const exchange = computed(() => (props.relations && picked.value && picked.value !== centre.value ? cardExchangeView(props.relations, centre.value, picked.value, zone.value, props.now) : null));
-const stepExchange = (by: number) => { if (props.relations && picked.value) picked.value = cardRelationsStep(props.relations, centre.value, picked.value, by) ?? picked.value; };
+// The replay: the time of the frieze's cursor (ms; null is the card as it is), and the card and its tools as they stood then: the star, its panel and
+// its pills all read these; the brick's `states` give each state at that time.
+const at = ref<number | null>(null);
+watch(talkView, (v) => { if (v !== "relations") at.value = null; });
+const end = computed(() => (props.relations ? Math.max(Date.parse(props.relations.end), props.relations.live ? props.now : 0) : 0));
+const relationsAtTime = computed(() => (props.relations && at.value !== null ? cardRelationsAt(props.relations, at.value, centre.value) : props.relations));
+const seen = computed(() => {
+  if (at.value === null || !props.instruments) return props.instruments;
+  const when = at.value;
+  return Object.fromEntries(Object.entries(props.instruments).map(([k, v]) => [k, cardInstrumentsAt(v, when)]));
+});
+const readingNote = computed(() => (at.value === null ? "" : `Lecture à ${cardClock(at.value, zone.value)} : ce qui vient après est masqué`));
+const exchange = computed(() => (relationsAtTime.value && picked.value && picked.value !== centre.value ? cardExchangeView(relationsAtTime.value, centre.value, picked.value, zone.value, props.now) : null));
+const stepExchange = (by: number) => { if (relationsAtTime.value && picked.value) picked.value = cardRelationsStep(relationsAtTime.value, centre.value, picked.value, by) ?? picked.value; };
 // Moving the centre lets go of the choice; the handler is "" in the address.
 const recentre = (key: string) => {
   if (!props.relations) return;
@@ -62,7 +74,7 @@ watch(centre, () => unfold(null));
 watch(() => (props.relations && talkView.value === "relations" ? [centre.value, delegate.value].filter((k): k is string => !!k && !!centreParty(k)) : []), (now, before) => {
   if (!before || now.join() !== before.join()) emit("want", now);
 }, { immediate: true });
-const asked = computed(() => unfolded.value ? { read: props.instruments?.[unfolded.value.who], name: centreParty(unfolded.value.who)?.name ?? "" } : null);
+const asked = computed(() => unfolded.value ? { read: seen.value?.[unfolded.value.who], name: centreParty(unfolded.value.who)?.name ?? "" } : null);
 const command = computed(() => (pill.value?.startsWith("cmd:") ? pill.value.slice(4) : null));
 const tool = computed(() => (pill.value?.startsWith("tool:") ? pill.value.slice(5) : command.value ? "Bash" : null));
 const up = () => { const above = props.relations ? cardRelationsUp(props.relations, centre.value) : null; if (above) recentre(above); };
@@ -140,10 +152,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <BaseEmpty v-if="!detail.handler" data-test="relations-none">Pas de handler : les relations apparaîtront quand la carte en aura un.</BaseEmpty>
             <BaseEmpty v-else-if="!relations" data-test="relations-loading">Les relations se lisent…</BaseEmpty>
             <div v-else class="card-rel" :data-open="picked !== null || unfolded !== null || undefined" data-test="relations-view">
+              <p v-if="readingNote" class="card-rel__lecture" data-test="relations-lecture">{{ readingNote }}</p>
               <CardRelations
-                :relations="relations" :centre="centre" :selected="picked" :instruments="instruments" :open="unfolded" :pill="pill"
+                :relations="relationsAtTime!" :centre="centre" :selected="picked" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
                 @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)"
-              />
+              >
+                <template #frieze><CardRelationsReplay v-model:at="at" :relations="relations" :end="end" /></template>
+              </CardRelations>
               <CardRelationsInstruments v-if="unfolded && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
                 <template v-if="canCentre || delegate" #actions>
@@ -151,13 +166,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
                     <b class="card-rel__usedtitle">Ce qu'a utilisé {{ centreParty(delegate)?.name }}</b>
                     <UButton
                       v-for="k in (['tools', 'skills'] as const)" :key="k" size="xs" color="neutral" variant="outline" :icon="k === 'tools' ? 'i-lucide-wrench' : 'i-lucide-zap'"
-                      :label="`${k === 'tools' ? 'Outils' : 'Skills'} · ${cardInstrumentsSummary(instruments?.[delegate], k)}`" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
+                      :label="`${k === 'tools' ? 'Outils' : 'Skills'} · ${cardInstrumentsSummary(seen?.[delegate], k)}`" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
                     />
                   </template>
                   <UButton v-if="canCentre" size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="`Centrer sur ${centreParty(picked!)?.name}`" data-test="relations-centre-on" @click="recentre(picked!)" />
                 </template>
               </SessionLinkPanel>
-              <CardRelationsSummary v-else :relations="relations" :centre="centre" @select="(k) => (picked = k)" />
+              <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" @select="(k) => (picked = k)" />
             </div>
           </template>
           <template v-else-if="talkView === 'tree' && detail.handler">

@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt } from "./cardRelations.ts";
 
-const { T, party, exchange, message, card, instruments, DIRECTOR } = relationsFixture;
+const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
@@ -281,4 +281,79 @@ test("an open ring lays its pills in a column on the left, under the head, the c
   assert.ok(tray.rows.find((r) => r.sub)!.x > tray.rows[0]!.x);
   assert.equal(cardRelationsTray(l, null, [], "").rows.length, 0);
   assert.equal(tray.bottom, tray.rows.at(-1)!.y);
+});
+
+// ---------------------------------------------------------------- the replay
+
+const ms = (min: number) => Date.parse(T(min));
+test("at T, a party appears at its first exchange and not before; the Director and the handler are always there", () => {
+  const keys = (min: number) => cardRelationsAt(staircase(), ms(min)).parties.map((p) => p.key);
+  assert.deepEqual(keys(2), ["director", "assignment:1"]);
+  assert.deepEqual(keys(5), ["director", "assignment:1", "assignment:2"]);
+  assert.deepEqual(keys(30), ["director", "assignment:1", "assignment:2", "assignment:3", "assignment:4"]);
+  assert.equal(cardRelationsAt(staircase(), ms(2), "assignment:4").parties.length, 3, "the centre asked for stays, even before it came in");
+});
+
+test("at T, the state is read in `states` at that time, and the card's own is not changed", () => {
+  const r = staircase();
+  const states = (min: number) => cardRelationsAt(r, ms(min)).parties.map((p) => cardPartyState(p));
+  assert.deepEqual(states(10), ["", "running", "running"]);
+  assert.deepEqual(states(13), ["", "idle", "done"]);
+  assert.deepEqual(states(16), ["", "running", "done", "running"]);
+  assert.equal(r.parties[1]!.states.length, 3, "a reading is not modified");
+  const live = cardRelationsAt(r, ms(59));
+  assert.deepEqual(live.parties.map((p) => cardPartyState(p)), r.parties.map((p) => cardPartyState(p)));
+});
+
+test("at T, ↓↑ and the exchanges count only what precedes T; a run not yet over is running", () => {
+  const r = staircase();
+  const before = cardRelationsAt(r, ms(19)), after = cardRelationsAt(r, ms(21));
+  assert.deepEqual(cardExchangeCounts(before, "assignment:1", "assignment:2"), { down: 1, up: 0 });
+  assert.deepEqual(cardExchangeCounts(after, "assignment:1", "assignment:2"), { down: 1, up: 1 });
+  assert.deepEqual(before.messages.map((m) => m.id), ["m0", "m1", "m2"]);
+  assert.equal(before.exchanges.length, 3);
+  assert.equal(cardRelationsAt(r, ms(2)).exchanges.length, 1, "an exchange not begun is not there");
+  const mid = cardRelationsAt(r, ms(8)).parties[2]!.runs[0]!;
+  assert.deepEqual([mid.status, mid.ended_at], ["running", null]);
+  assert.equal(cardRelationsAt(r, ms(59)).live, true);
+  assert.equal(cardRelationsAt(r, ms(30)).live, false);
+});
+
+test("at T, the tools and skills count only the calls before T, and Bash recounts its commands", () => {
+  const read = instruments();
+  const names = (min: number) => cardInstrumentsAt(read, ms(min)).tools.map((t) => [t.name, t.uses]);
+  assert.deepEqual(names(0), []);
+  assert.deepEqual(names(1), [["Bash", 2], ["Read", 1]]);
+  assert.deepEqual(names(2), [["Bash", 4], ["Read", 2]]);
+  assert.deepEqual(cardInstrumentsAt(read, ms(3)).tools[0]!.commands, [{ name: "sed", uses: 3 }, { name: "grep", uses: 2 }]);
+  assert.deepEqual(cardInstrumentsAt(read, ms(1)).tools[0]!.commands, [{ name: "sed", uses: 1 }, { name: "grep", uses: 1 }]);
+  assert.deepEqual(cardInstrumentsAt(read, ms(1)).skills.map((s) => [s.name, s.uses]), [["tdd", 1]]);
+  assert.equal(cardInstrumentsAt(read, ms(0)).skills.length, 0);
+  assert.equal(cardInstrumentsAt(read, ms(59)).tools[0]!.uses, 5, "after the last call, all of them");
+});
+
+test("between two times, each run begun is an activation, with who set it off", () => {
+  const r = staircase();
+  assert.deepEqual(cardActivations(r, ms(0), ms(10)), [{ key: "assignment:2", by: "assignment:1" }]);
+  assert.deepEqual(cardActivations(r, ms(5), ms(30)).map((a) => [a.key, a.by]), [["assignment:3", "assignment:1"], ["assignment:4", "assignment:2"]], "the start itself is behind the first time");
+  assert.deepEqual(cardActivations(r, ms(30), ms(5)), [], "going back is not an activation");
+});
+
+test("the frieze: a tick per entry at its place on the card's time, stacked when two touch; a trait per message", () => {
+  const r = staircase();
+  const z = cardFrieze(r, ms(59));
+  assert.deepEqual(z.ticks.map((t) => t.n), [1, 2, 3]);
+  assert.equal(z.marks.length, r.messages.length);
+  assert.ok(z.ticks[0]!.x > 8 && z.ticks[0]!.x < 9, "10:05 on 10:00–10:59");
+  assert.deepEqual(z.ticks.map((t) => t.row), [0, 0, 0]);
+  const close = cardFrieze({ ...r, parties: r.parties.map((p) => (p.key === "assignment:3" ? { ...p, first_at: T(6) } : p)) } as never, ms(59));
+  assert.deepEqual(close.ticks.map((t) => t.row), [0, 1, 0], "10:05 and 10:06 touch: the second sits above");
+  assert.equal(close.ticks[1]!.hue, roleHue("reviewer"));
+});
+
+test("the glide closes on its target and says when it is done; a newcomer starts from what it is given", () => {
+  const first = cardGlideStep({ x: 0, r: 0 }, { x: 100, r: 20 }, 0.5);
+  assert.deepEqual([first.next.x, first.busy], [50, true]);
+  assert.deepEqual(cardGlideStep({ x: 99.9, r: 19.9 }, { x: 100, r: 20 }, 0.5), { next: { x: 100, r: 20 }, busy: false });
+  assert.deepEqual(cardGlideStep({ x: 0 }, { x: 100 }, 1), { next: { x: 100 }, busy: false }, "under reduced motion it lands at once");
 });

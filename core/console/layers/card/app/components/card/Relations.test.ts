@@ -230,3 +230,55 @@ test("Escape goes by notches: the pill, then the ring, then the chosen agent, an
   esc();
   assert.equal(emitted.up!.length, 1);
 });
+
+const shownR = (find: (s: string) => Element | null, key: string) => nodes(find, key)!.getAttribute("transform");
+
+test("a newcomer grows from nothing and the others slide to their new place; under reduced motion everything lands at once and nothing is drawn but a still mark", async () => {
+  const frames: ((t: number) => void)[] = [];
+  globalThis.requestAnimationFrame = ((f: (t: number) => void) => frames.push(f)) as never;
+  globalThis.cancelAnimationFrame = (() => {}) as never;
+  const { find, set } = await mount(Relations, { relations: card(6), centre: "assignment:1", selected: null, reduced: false });
+  const before = shownR(find, "assignment:3");
+  await set({ relations: card(7) });
+  assert.equal(nodes(find, "assignment:8")!.querySelector(".card-rel__disc")!.getAttribute("r"), "0", "the newcomer starts from nothing");
+  assert.equal(shownR(find, "assignment:3"), before, "the others have not moved yet");
+  for (let t = 0; t < 40 && frames.length; t++) { const f = frames.splice(0); f.forEach((g) => g(16 * (t + 1))); await new Promise((r) => setTimeout(r)); }
+  assert.ok(Number(nodes(find, "assignment:8")!.querySelector(".card-rel__disc")!.getAttribute("r")) > 10, "it has grown");
+  assert.notEqual(shownR(find, "assignment:3"), before, "the others have closed up");
+  assert.equal(frames.length, 0, "at rest, nothing waits for a frame");
+});
+
+test("reduced: no glide at all, a newcomer is at its place at once", async () => {
+  const frames: unknown[] = [];
+  globalThis.requestAnimationFrame = ((f: unknown) => frames.push(f)) as never;
+  const { find, set } = await mount(Relations, { relations: card(6), centre: "assignment:1", selected: null, reduced: true });
+  const before = shownR(find, "assignment:3");
+  await set({ relations: card(7) });
+  assert.ok(Number(nodes(find, "assignment:8")!.querySelector(".card-rel__disc")!.getAttribute("r")) > 10);
+  assert.notEqual(shownR(find, "assignment:3"), before, "already in its new place");
+  assert.equal(frames.length, 0);
+});
+
+test("a run begun between two times sends a spark from who set it off, then a wave from the bubble; reduced, a fixed ring in their place", async () => {
+  const frames: ((t: number) => void)[] = [];
+  globalThis.requestAnimationFrame = ((f: (t: number) => void) => frames.push(f)) as never;
+  globalThis.cancelAnimationFrame = (() => {}) as never;
+  const T0 = Date.parse(T(0)), run = (r: ReturnType<typeof card>) => { r.parties[2]!.runs = [{ session: "s", n: 1, status: "running", started_at: T(5), ended_at: null, by: "assignment:1" }] as never; return r; };
+  const { find, set } = await mount(Relations, { relations: run(card(2)), centre: "assignment:1", selected: null, at: T0, reduced: false });
+  assert.equal(!!find("[data-test=relations-spark]"), false, "nothing yet");
+  await set({ at: Date.parse(T(6)) });
+  const run1 = async (t: number) => { frames.splice(0).forEach((g) => g(t)); await set({}); };
+  await run1(1000);
+  await run1(1200);
+  assert.equal(!!find("[data-test=relations-spark]"), true, "the spark is on its way");
+  await run1(2600);
+  assert.equal(!!find("[data-test=relations-spark]"), false, "then it is gone");
+  assert.equal(frames.length, 0, "and nothing waits for a frame");
+  await set({ at: Date.parse(T(4)) });
+  await run1(3000);
+  assert.equal(!!find("[data-test=relations-spark]"), false, "going back sends nothing");
+  const still = await mount(Relations, { relations: run(card(2)), centre: "assignment:1", selected: null, at: T0, reduced: true });
+  await still.set({ at: Date.parse(T(6)) });
+  assert.equal(!!still.find("[data-test=relations-spark]"), false);
+  assert.equal(!!still.find("[data-test=relations-flash]"), true, "a fixed ring instead");
+});
