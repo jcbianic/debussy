@@ -14,7 +14,8 @@
       "dagNeed": "DAG: the box the chosen one depends on",
       "dagUnblock": "DAG: the box the chosen one unblocks",
       "dagPrevious": "DAG: the box before, in the same level",
-      "dagAfter": "DAG: the box after, in the same level"
+      "dagAfter": "DAG: the box after, in the same level",
+      "viewerFull": "Full screen"
     },
     "artifact": "Artifact"
   }

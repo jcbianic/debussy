@@ -9,6 +9,7 @@ import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
+from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, STEWARD_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Watch
 from debussy.kernel.views import Former
@@ -103,6 +104,14 @@ class Definition:
     former: tuple[
         Former, ...
     ] = ()  # where its file still says a former form, read for a version (ADR 0073): `orchestrator`, a decision's `by`
+    requests_for: str = (
+        ""  # a post's board: whose requests it holds, `for` ("instance" or "steward:<board>", card 58); empty: it says nothing
+    )
+
+    @property
+    def addressee(self) -> tuple[str, str] | None:
+        """Whose requests a post's board holds: `("instance", "")`, or `("steward", <board>)`; None when its file says nothing."""
+        return poste.addressed(self.requests_for)
 
     @property
     def default_repository(self) -> str:

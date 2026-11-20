@@ -5,7 +5,7 @@ and how they go. Through `Boards`, on a World wired as `build` wires it."""
 
 import pytest
 
-from debussy.board import SetCapacity, poste
+from debussy.board import SetCapacity
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
@@ -111,17 +111,13 @@ def test_a_board_that_does_not_exist_is_not_found(world):
 def test_a_posts_board_is_refused_and_a_board_stewards_goes_with_its_board(world):
     world.define("brd", '[board]\nname = "Brd"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
     world.boards.sync()
-    assert poste.master_of("brd") in [b.id for b in world.boards.list().boards] and poste.INSTANCE in [
-        b.id for b in world.boards.list().boards
-    ]
-    for post in (poste.INSTANCE, poste.master_of("brd")):
+    instance, requests = world.post_of(), world.post_of("brd")
+    for post in (instance, requests):
         assert refusal(lambda post=post: world.boards.delete(post, DIRECTOR)) == (Kind.REFUSED, "POSTE")
         assert (world.folder / f"{post}.toml").exists()
     world.boards.delete("brd", DIRECTOR)
     ids = [b.id for b in world.boards.list().boards]
-    assert (
-        poste.master_of("brd") not in ids and not (world.folder / f"{poste.master_of('brd')}.toml").exists()
-    )  # its Board Steward's requests go with it
-    assert poste.INSTANCE in ids
+    assert requests not in ids and not (world.folder / f"{requests}.toml").exists()  # its Board Steward's requests go with it
+    assert instance in ids
     world.boards.sync()
-    assert poste.master_of("brd") not in [b.id for b in world.boards.list().boards]  # and the pass does not write them again
+    assert requests not in [b.id for b in world.boards.list().boards]  # and the pass does not write them again

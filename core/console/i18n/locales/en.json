@@ -227,7 +227,8 @@
         "queued": "Queued",
         "unstarted": "No handler",
         "idle": "Stopped",
-        "manual": "By hand"
+        "manual": "By hand",
+        "handed": "In charge"
       },
       "say": {
         "pausedWhy": "Set aside: {why}",
@@ -236,7 +237,8 @@
         "queuedPaused": "Its state is paused: it waits, queued, for the resumption (no. {turn}).",
         "queuedFull": "Its state is full: it waits, queued, for the card that holds it to leave (no. {turn}).",
         "queuedBoard": "The board is full: its handler starts as soon as a place frees up (no. {turn}).",
-        "unstarted": "Its type gives it a handler; it has not started."
+        "unstarted": "Its type gives it a handler; it has not started.",
+        "handed": "Its stage steward has it:"
       },
       "wait": {
         "handler": "Its handler must {on}",
@@ -244,7 +246,10 @@
         "delegation": "Waiting for the {on}"
       },
       "keeperTitle": "Stalled, told to {by}: open its panel.",
-      "keptBy": "kept by {by}"
+      "keptBy": "kept by {by}",
+      "handedTitle": "Open its stage steward's panel.",
+      "handedOpen": "open its watch",
+      "handedLabel": "Open the watch of card {id}"
     },
     "home": {
       "title": "Home",

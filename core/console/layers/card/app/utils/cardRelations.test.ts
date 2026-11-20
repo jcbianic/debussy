@@ -1,0 +1,369 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { relationsFixture } from "../../../../test/relations.ts";
+import { roleHue } from "../../../../app/utils/role.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
+
+const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
+
+const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
+
+test("around the handler: the Director on top, the delegations on the right in the order of their first exchange, as the reading gave it", () => {
+  const around = cardRelationsAround(card(3), "assignment:1");
+  assert.equal(around.top?.key, "director");
+  assert.deepEqual(around.right.map((p) => p.key), ["assignment:2", "assignment:3", "assignment:4"]);
+  const r = card(3);
+  r.exchanges.reverse();   // the order is the reading's: nothing is sorted here
+  assert.deepEqual(cardRelationsAround(r, "assignment:1").right.map((p) => p.key), ["assignment:4", "assignment:3", "assignment:2"]);
+});
+
+test("the parties outside the card (the engine, another session) are not drawn", () => {
+  const r = card(1);
+  r.parties.push(party("engine:x", { kind: "other", depth: 0 }) as never);
+  r.exchanges.push(exchange("engine:x", "assignment:1", ["m9"]) as never);
+  assert.deepEqual(cardRelationsAround(r, "assignment:1").right.map((p) => p.key), ["assignment:2"]);
+});
+
+test("the Director is at 12 o'clock, the centre in the middle, and one delegation sits at 1 o'clock", () => {
+  const l = cardRelationsLayout(card(1), "assignment:1", 1200);
+  const top = l.nodes.find((n) => n.key === "director")!;
+  assert.equal(Math.round(top.x), 0);
+  assert.equal(Math.round(top.y), -262);
+  assert.deepEqual([l.nodes[0]!.key, l.nodes[0]!.x, l.nodes[0]!.y], ["assignment:1", 0, 0]);
+  const one = l.nodes.find((n) => n.key === "assignment:2")!;
+  assert.equal(Math.round((Math.atan2(one.y, one.x) * 180) / Math.PI), -60);
+});
+
+test("up to 6 delegations the step is 30°, then the arc tightens until the last one is at 6 o'clock, without overlap, at 7 and at 20", () => {
+  const steps = [1, 2, 5, 6, 7, 20].map((n) => cardRelationsLayout(card(n), "assignment:1", 1200).step);
+  assert.deepEqual(steps.slice(0, 4), [0, 30, 30, 30]);
+  assert.ok(steps[4]! < 30 && steps[4]! > steps[5]!, "the step shrinks as they come");
+  for (const n of [6, 7, 20]) {
+    const l = cardRelationsLayout(card(n), "assignment:1", 1200);
+    const right = l.nodes.filter((p) => p.slot === "right");
+    assert.equal(right.length, n);
+    assert.equal(Math.round(right.at(-1)!.y), 262, "the last one, at 6 o'clock");
+    assert.equal(overlap(l.nodes), false, `${n} delegations`);
+  }
+});
+
+test("a bubble's area follows its cost, and shrinks when the chord runs short", () => {
+  const few = cardRelationsLayout(card(2), "assignment:1", 1200).nodes.filter((n) => n.slot === "right");
+  assert.ok(few[1]!.r > few[0]!.r, "the dearer one is the bigger");
+  const crowd = cardRelationsLayout(card(20), "assignment:1", 1200).nodes.filter((n) => n.slot === "right");
+  assert.ok(crowd.at(-1)!.r < few[1]!.r, "the bubbles shrink with the room");
+});
+
+test("a label is on 3 lines beside the bubble, then under it past 4 o'clock on 2 lines, and on fewer as the arc tightens", () => {
+  const places = (n: number) => cardRelationsLayout(card(n), "assignment:1", 1200).nodes.filter((p) => p.slot === "right").map((p) => `${p.label.side}${p.label.lines}`);
+  assert.deepEqual(places(6), ["right3", "right3", "right3", "right3", "below2", "below2"]);
+  const crowd = places(20);
+  assert.equal(crowd[0], "right1");
+  assert.equal(crowd.at(-1), "below0", "at 20 the names are in the tooltip");
+});
+
+test("a line's width follows the volume of the exchange; the line to a running agent is dashed, still", () => {
+  const r = card(2);
+  r.exchanges[1] = exchange("assignment:1", "assignment:2", ["m1", "m1", "m1", "m1"], 3, 1) as never;
+  r.parties[2]!.states = [{ at: T(0), state: "running" }] as never;
+  const edges = cardRelationsLayout(r, "assignment:1", 1200).edges;
+  const w = (k: string) => edges.find((e) => e.key === k)!;
+  assert.ok(w("assignment:2").width > w("assignment:3").width, "four messages weigh more than one");
+  assert.equal(w("assignment:2").live, true);
+  assert.equal(w("assignment:3").live, false);
+});
+
+test("a party's state is the last step of its function; the Director has none", () => {
+  assert.equal(cardPartyState(party("a", { states: [{ at: T(0), state: "idle" }, { at: T(5), state: "running" }] }) as never), "running");
+  assert.equal(cardPartyState(DIRECTOR as never), "");
+});
+
+test("a label tells the name, the role and persona, then the span of its runs, its exchange and its cost", () => {
+  const r = card(1);
+  const d = r.parties[2]!;
+  Object.assign(d, { persona: "Farrenc", runs: [{ session: "s", n: 1, status: "done", started_at: T(3), ended_at: T(9) }] });
+  assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key, "UTC"), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · $1.00"]);
+  assert.deepEqual([{ state: "running" }, { state: "idle" }, { state: "done" }].map((s) => cardPartyMark({ ...d, states: [s] } as never)), ["● actif", "en pause", ""]);
+});
+
+test("the exchange of the centre with a delegation, word for word: ↓ the order, ↑ the report, the brief apart", () => {
+  const r = card(1);
+  r.messages.push(message("m5", "assignment:2", "assignment:1", { at: T(8), text: "done", run: 2, delivered_at: null }) as never, message("m6", "assignment:1", "assignment:2", { preamble: "You are d1", text: "do it" }) as never);
+  r.exchanges[1] = exchange("assignment:1", "assignment:2", ["m6", "m5"], 1, 1) as never;
+  const view = cardExchangeView(r, "assignment:1", "assignment:2", "UTC")!;
+  assert.equal(view.title, "card-42 ⇄ d1");
+  assert.deepEqual([view.index, view.total], [1, 2], "the second of the centre's exchanges: the Director's, then this one");
+  assert.deepEqual(view.items.map((i) => [i.dir, i.body]), [["↓", "do it"], ["↑", "done"]]);
+  assert.deepEqual(view.items[0]!.brief, { label: "brief de naissance", text: "You are d1" });
+  assert.equal(view.items[1]!.brief, undefined);
+  assert.match(view.items[1]!.wait, /en attente/);
+  assert.match(view.summary, /délégation · ↓1 ↑1 · entré n° 1/);
+});
+
+test("the Director's exchange: his messages down, the card's journal lines up, the journal named as the place they are written", () => {
+  const r = card(1);
+  r.messages.push(message("j3", "assignment:1", "director", { kind: "journal", label: "Rapport", text: "built" }) as never);
+  r.exchanges[0] = exchange("director", "assignment:1", ["m0", "j3"], 1, 1) as never;
+  const view = cardExchangeView(r, "assignment:1", "director", "UTC")!;
+  assert.deepEqual(view.items.map((i) => [i.dir, i.kind, i.hue]), [["↓", "msg", "director"], ["↑", "journal", roleHue("card-handler")]]);
+  assert.match(view.items[1]!.route, /journal · Rapport/);
+  assert.equal(view.kind, "director");
+});
+
+test("no exchange, no view", () => {
+  assert.equal(cardExchangeView(card(1), "assignment:1", "assignment:1", "UTC"), null);
+  assert.equal(cardExchangeView(card(1), "assignment:1", "nobody", "UTC"), null);
+});
+
+test("◀ ▶ go round the centre's exchanges: the one on top, then those on the right", () => {
+  const r = card(2);
+  assert.equal(cardRelationsStep(r, "assignment:1", "director", 1), "assignment:2");
+  assert.equal(cardRelationsStep(r, "assignment:1", "assignment:3", 1), "director", "turning round");
+  assert.equal(cardRelationsStep(r, "assignment:1", "director", -1), "assignment:3");
+});
+
+test("the view of the talk tab is the one the address asks for, else the conversation", () => {
+  assert.equal(cardLecture("relations"), "relations");
+  assert.equal(cardLecture("tree"), "tree");
+  assert.equal(cardLecture(undefined), "chat");
+  assert.equal(cardLecture("ailleurs"), "chat");
+  assert.equal(cardLecture(["relations"]), "chat");
+});
+
+/** The handler's delegation d1 (assignment:2) has itself asked d2 (assignment:3), which has asked d3 (assignment:4). */
+const nested = () => {
+  const r = card(3);
+  r.parties[3]!.owner = "assignment:2"; r.parties[3]!.depth = 2;
+  r.parties[4]!.owner = "assignment:3"; r.parties[4]!.depth = 3;
+  r.exchanges[2] = exchange("assignment:2", "assignment:3", ["m2"]) as never;
+  r.exchanges[3] = exchange("assignment:3", "assignment:4", ["m3"]) as never;
+  return r;
+};
+
+test("the breadcrumb is the chain of owners from the handler down to the centre, and is deduced from the centre alone", () => {
+  const r = nested();
+  assert.deepEqual(cardRelationsTrail(r, "assignment:1").map((p) => p.name), ["card-42"]);
+  assert.deepEqual(cardRelationsTrail(r, "assignment:4").map((p) => p.name), ["card-42", "d1", "d2", "d3"]);
+  assert.deepEqual(cardRelationsTrail(r, "nobody").map((p) => p.name), ["card-42"], "an unknown centre is the handler");
+});
+
+test("going up is one step along the chain, and nothing at the handler", () => {
+  const r = nested();
+  assert.equal(cardRelationsUp(r, "assignment:4"), "assignment:3");
+  assert.equal(cardRelationsUp(r, "assignment:2"), "assignment:1");
+  assert.equal(cardRelationsUp(r, "assignment:1"), null);
+});
+
+test("the address names the centre by its assignment; a name nobody bears, or the Director's, brings back the handler", () => {
+  const r = card(2);
+  assert.equal(cardRelationsCentre(r, "d2"), "assignment:3");
+  assert.equal(cardRelationsCentre(r, "card-42"), "assignment:1");
+  assert.equal(cardRelationsCentre(r, "nope"), "assignment:1");
+  assert.equal(cardRelationsCentre(r, "Directeur"), "assignment:1");
+  assert.equal(cardRelationsCentre(r, ""), "assignment:1");
+});
+
+test("a delegation at the centre has on top the one who set it off, and on the right the others it spoke to (none here: the star)", () => {
+  const r = card(3);
+  const around = cardRelationsAround(r, "assignment:3");
+  assert.equal(around.top?.key, "assignment:1");
+  assert.deepEqual(around.right, []);
+  const deep = nested(), inner = cardRelationsAround(deep, "assignment:3");
+  assert.equal(inner.top?.key, "assignment:2");
+  assert.deepEqual(inner.right.map((p) => p.key), ["assignment:4"]);
+});
+
+test("on top, a delegation says it set the centre off, and when", () => {
+  const r = nested();
+  const label = cardRelationsLabel(r, "assignment:3", "assignment:2", "UTC");
+  assert.match(label[0]!, /^d1/);
+  assert.equal(label[1], "l'a déclenché · 10:01");
+  assert.equal(cardRelationsLabel(r, "assignment:1", "director", "UTC")[1]?.startsWith("crée la carte"), true, "the Director still creates the card");
+});
+
+test("the note of a delegation at the centre names who it spoke to and says there is no sub-delegation", () => {
+  assert.match(cardRelationsNote(card(3), "assignment:3"), /^d2 n'a parlé qu'à card-42 : aucune sous-délégation sur cette carte\.$/);
+  assert.equal(cardRelationsNote(card(0), "assignment:1"), "card-42 n'a encore sollicité personne : les relations apparaîtront à sa première délégation.");
+  assert.equal(cardRelationsNote(card(2), "assignment:1"), "");
+  assert.equal(cardRelationsNote(nested(), "assignment:3"), "");
+});
+
+test("the legend names the roles present around the centre, once each, with the colour slot of each", () => {
+  const legend = cardRelationsLegend(card(3), "assignment:1");
+  assert.deepEqual(legend.map((l) => l.label), ["card-handler", "Directeur", "architect", "reviewer"]);
+  assert.equal(legend[1]!.hue, "director");
+  assert.equal(legend[2]!.hue, roleHue("architect"));
+  assert.deepEqual(cardRelationsLegend(card(3), "assignment:3").map((l) => l.label), ["reviewer", "card-handler"], "the centre's role first, then its owner's");
+});
+
+test("on a narrow stage the geometry is the compact one: a smaller circle, bigger bubbles at least, one line of label on the arc", () => {
+  const wide = cardRelationsLayout(card(3), "assignment:1", 900), narrow = cardRelationsLayout(card(3), "assignment:1", 390);
+  assert.equal(wide.compact, false);
+  assert.equal(narrow.compact, true);
+  const at = (l: typeof wide, k: string) => l.nodes.find((n) => n.key === k)!;
+  assert.ok(Math.hypot(at(narrow, "assignment:2").x, at(narrow, "assignment:2").y) < Math.hypot(at(wide, "assignment:2").x, at(wide, "assignment:2").y));
+  assert.equal(at(narrow, "assignment:1").r, 40);
+  assert.ok(narrow.nodes.filter((n) => n.slot === "right" && n.label.side === "right").every((n) => n.label.lines <= 1));
+  assert.ok(narrow.viewBox[2] < wide.viewBox[2]);
+  assert.equal(overlap(cardRelationsLayout(card(20), "assignment:1", 390).nodes), false);
+});
+
+// ---------------------------------------------------------------- tools and skills
+
+test("the two rings of the centre sit on the same circle as the others, Tools at 10 o'clock and Skills at 11", () => {
+  const l = cardRelationsLayout(card(2), "assignment:1", 900);
+  assert.deepEqual(l.rings.map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false]]);
+  const [tools, skills] = l.rings as [typeof l.rings[0], typeof l.rings[0]];
+  assert.ok(Math.abs(Math.hypot(tools.x, tools.y) - 262) < 0.1 && Math.abs(tools.x / 262 - Math.cos((-150 * Math.PI) / 180)) < 0.01);
+  assert.ok(Math.abs(skills.y / 262 - Math.sin((-120 * Math.PI) / 180)) < 0.01);
+  assert.equal(overlap([...l.nodes, ...l.rings.map((g) => ({ x: g.x, y: g.y, r: g.r }))]), false);
+});
+
+test("a chosen delegate has its two mini rings at its own 10 and 11 o'clock; the Director and the centre have none", () => {
+  const l = cardRelationsLayout(card(3), "assignment:1", 900, "assignment:3");
+  const minis = l.rings.filter((g) => g.mini);
+  assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"]]);
+  const at = l.nodes.find((n) => n.key === "assignment:3")!;
+  assert.ok(minis.every((g) => Math.hypot(g.x - at.x, g.y - at.y) > at.r && g.x < at.x), "to its left");
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini).length, 0);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini).length, 0);
+});
+
+test("a ring says what it holds: how many tools and calls, none, unreadable, or that it is being read", () => {
+  assert.equal(cardInstrumentsSummary(instruments({ tools: [instruments().tools[0]!] }), "tools"), "1 outil · 5 appels");
+  assert.equal(cardInstrumentsSummary(instruments(), "tools"), "2 outils · 7 appels");
+  assert.equal(cardInstrumentsSummary(instruments(), "skills"), "1 skill · 2 activations");
+  assert.equal(cardInstrumentsSummary(instruments({ skills: [] }), "skills"), "aucun");
+  assert.equal(cardInstrumentsSummary(instruments({ readable: false, tools: [] }), "tools"), "illisibles");
+  assert.equal(cardInstrumentsSummary(undefined, "tools"), "se lit…");
+});
+
+test("the states of an open ring: reading, unreadable, no tool called, no skill activated", () => {
+  assert.equal(cardInstrumentsEmpty(undefined, "tools", "t3"), "Les outils se lisent…");
+  assert.equal(cardInstrumentsEmpty(undefined, "skills", "t3"), "Les skills se lisent…");
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false, tools: [] }), "tools", "t3"), "outils illisibles")
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false }), "tools", "t3"), "", "what was read is given all the same");
+  assert.equal(cardInstrumentsEmpty(instruments({ tools: [] }), "tools", "t3"), "aucun outil appelé");
+  assert.equal(cardInstrumentsEmpty(instruments({ skills: [] }), "skills", "t3"), "aucun skill activé par t3");
+  assert.equal(cardInstrumentsEmpty(instruments(), "tools", "t3"), "");
+});
+
+test("the rows of the tools: a pill per tool with its share of the busiest, Bash split into its commands, the Agent tool with its icon", () => {
+  const rows = cardInstrumentRows(instruments({ tools: [...instruments().tools, { name: "Agent", uses: 1, commands: [], calls: [] }] }), "tools");
+  assert.deepEqual(rows.map((r) => [r.id, r.n, r.sub, r.icon]), [
+    ["tool:Bash", 5, false, "tools"], ["cmd:sed", 3, true, undefined], ["cmd:grep", 2, true, undefined], ["tool:Read", 2, false, "tools"], ["tool:Agent", 1, false, "agent"],
+  ]);
+  assert.equal(rows[0]!.frac, 1);
+  assert.equal(rows[3]!.frac, 0.4);
+});
+
+test("Bash shows 8 commands at most, then « + n autres » for the rest", () => {
+  const commands = Array.from({ length: 11 }, (_, i) => ({ name: `c${i}`, uses: 11 - i }));
+  const bash = { name: "Bash", uses: 66, commands, calls: [] };
+  const rows = cardInstrumentRows(instruments({ tools: [bash] }), "tools");
+  assert.equal(rows.filter((r) => r.sub).length, 9);
+  const rest = rows.at(-1)!;
+  assert.deepEqual([rest.label, rest.n, rest.id], ["+ 3 autres", 3 + 2 + 1, "tool:Bash"]);
+  assert.equal(cardInstrumentRows(instruments({ tools: [{ ...bash, commands: commands.slice(0, 8) }] }), "tools").filter((r) => r.label.startsWith("+")).length, 0);
+});
+
+test("the rows of the skills: a pill per skill with its activations", () => {
+  assert.deepEqual(cardInstrumentRows(instruments(), "skills").map((r) => [r.id, r.label, r.n]), [["skill:tdd", "tdd", 2]]);
+  assert.deepEqual(cardInstrumentRows(undefined, "tools"), []);
+});
+
+test("an open ring lays its pills in a column on the left, under the head, the commands of Bash indented; one ring is open at a time", () => {
+  const l = cardRelationsLayout(card(2), "assignment:1", 900);
+  const tray = cardRelationsTray(l, { who: "assignment:1", kind: "tools" }, cardInstrumentRows(instruments(), "tools"), "Outils de card-42");
+  assert.equal(tray.head.label, "Outils de card-42");
+  assert.ok(tray.rows.every((r, i) => i === 0 || r.y > tray.rows[i - 1]!.y), "top to bottom");
+  assert.ok(tray.rows.every((r) => r.x < l.rings[0]!.x), "on the left of the ring");
+  assert.ok(tray.rows.find((r) => r.sub)!.x > tray.rows[0]!.x);
+  assert.equal(cardRelationsTray(l, null, [], "").rows.length, 0);
+  assert.equal(tray.bottom, tray.rows.at(-1)!.y);
+});
+
+// ---------------------------------------------------------------- the replay
+
+const ms = (min: number) => Date.parse(T(min));
+test("at T, a party appears at its first exchange and not before; the Director and the handler are always there", () => {
+  const keys = (min: number) => cardRelationsAt(staircase(), ms(min)).parties.map((p) => p.key);
+  assert.deepEqual(keys(2), ["director", "assignment:1"]);
+  assert.deepEqual(keys(5), ["director", "assignment:1", "assignment:2"]);
+  assert.deepEqual(keys(30), ["director", "assignment:1", "assignment:2", "assignment:3", "assignment:4"]);
+  assert.equal(cardRelationsAt(staircase(), ms(2), "assignment:4").parties.length, 3, "the centre asked for stays, even before it came in");
+});
+
+test("at T, the state is read in `states` at that time, and the card's own is not changed", () => {
+  const r = staircase();
+  const states = (min: number) => cardRelationsAt(r, ms(min)).parties.map((p) => cardPartyState(p));
+  assert.deepEqual(states(10), ["", "running", "running"]);
+  assert.deepEqual(states(13), ["", "idle", "done"]);
+  assert.deepEqual(states(16), ["", "running", "done", "running"]);
+  assert.equal(r.parties[1]!.states.length, 3, "a reading is not modified");
+  const live = cardRelationsAt(r, ms(59));
+  assert.deepEqual(live.parties.map((p) => cardPartyState(p)), r.parties.map((p) => cardPartyState(p)));
+});
+
+test("at T, ↓↑ and the exchanges count only what precedes T; a run not yet over is running", () => {
+  const r = staircase();
+  const before = cardRelationsAt(r, ms(19)), after = cardRelationsAt(r, ms(21));
+  assert.deepEqual(cardExchangeCounts(before, "assignment:1", "assignment:2"), { down: 1, up: 0 });
+  assert.deepEqual(cardExchangeCounts(after, "assignment:1", "assignment:2"), { down: 1, up: 1 });
+  assert.deepEqual(before.messages.map((m) => m.id), ["m0", "m1", "m2"]);
+  assert.equal(before.exchanges.length, 3);
+  assert.equal(cardRelationsAt(r, ms(2)).exchanges.length, 1, "an exchange not begun is not there");
+  const mid = cardRelationsAt(r, ms(8)).parties[2]!.runs[0]!;
+  assert.deepEqual([mid.status, mid.ended_at], ["running", null]);
+  assert.equal(cardRelationsAt(r, ms(59)).live, true);
+  assert.equal(cardRelationsAt(r, ms(30)).live, false);
+});
+
+test("at T, the tools and skills count only the calls before T, and Bash recounts its commands", () => {
+  const read = instruments();
+  const names = (min: number) => cardInstrumentsAt(read, ms(min)).tools.map((t) => [t.name, t.uses]);
+  assert.deepEqual(names(0), []);
+  assert.deepEqual(names(1), [["Bash", 2], ["Read", 1]]);
+  assert.deepEqual(names(2), [["Bash", 4], ["Read", 2]]);
+  assert.deepEqual(cardInstrumentsAt(read, ms(3)).tools[0]!.commands, [{ name: "sed", uses: 3 }, { name: "grep", uses: 2 }]);
+  assert.deepEqual(cardInstrumentsAt(read, ms(1)).tools[0]!.commands, [{ name: "sed", uses: 1 }, { name: "grep", uses: 1 }]);
+  assert.deepEqual(cardInstrumentsAt(read, ms(1)).skills.map((s) => [s.name, s.uses]), [["tdd", 1]]);
+  assert.equal(cardInstrumentsAt(read, ms(0)).skills.length, 0);
+  assert.equal(cardInstrumentsAt(read, ms(59)).tools[0]!.uses, 5, "after the last call, all of them");
+});
+
+test("between two times, each run begun is an activation, with who set it off", () => {
+  const r = staircase();
+  assert.deepEqual(cardActivations(r, ms(0), ms(10)), [{ key: "assignment:2", by: "assignment:1" }]);
+  assert.deepEqual(cardActivations(r, ms(5), ms(30)).map((a) => [a.key, a.by]), [["assignment:3", "assignment:1"], ["assignment:4", "assignment:2"]], "the start itself is behind the first time");
+  assert.deepEqual(cardActivations(r, ms(30), ms(5)), [], "going back is not an activation");
+});
+
+test("the frieze: a tick per entry at its place on the card's time, stacked when two touch; a trait per message", () => {
+  const r = staircase();
+  const z = cardFrieze(r, ms(59));
+  assert.deepEqual(z.ticks.map((t) => t.n), [1, 2, 3]);
+  assert.equal(z.marks.length, r.messages.length);
+  assert.ok(z.ticks[0]!.x > 8 && z.ticks[0]!.x < 9, "10:05 on 10:00–10:59");
+  assert.deepEqual(z.ticks.map((t) => t.row), [0, 0, 0]);
+  const close = cardFrieze({ ...r, parties: r.parties.map((p) => (p.key === "assignment:3" ? { ...p, first_at: T(6) } : p)) } as never, ms(59));
+  assert.deepEqual(close.ticks.map((t) => t.row), [0, 1, 0], "10:05 and 10:06 touch: the second sits above");
+  assert.equal(close.ticks[1]!.hue, cardHues(r).get("reviewer"), "the colour the card gives the role, not the one its word hashes to");
+});
+
+test("the glide closes on its target and says when it is done; a newcomer starts from what it is given", () => {
+  const first = cardGlideStep({ x: 0, r: 0 }, { x: 100, r: 20 }, 0.5);
+  assert.deepEqual([first.next.x, first.busy], [50, true]);
+  assert.deepEqual(cardGlideStep({ x: 99.9, r: 19.9 }, { x: 100, r: 20 }, 0.5), { next: { x: 100, r: 20 }, busy: false });
+  assert.deepEqual(cardGlideStep({ x: 0 }, { x: 100 }, 1), { next: { x: 100 }, busy: false }, "under reduced motion it lands at once");
+});
+
+test("the exchange chosen is held as a pair, whichever way round its two ends are named; from a centre it is the other end, or none", () => {
+  assert.equal(cardPairKey("assignment:2", "assignment:1"), cardPairKey("assignment:1", "assignment:2"));
+  assert.equal(cardPairKey("director", "assignment:1"), "assignment:1|director");
+  const pair = cardPairKey("assignment:1", "assignment:2");
+  assert.equal(cardPickedOf(pair, "assignment:1"), "assignment:2");
+  assert.equal(cardPickedOf(pair, "assignment:2"), "assignment:1", "seen from the other end");
+  assert.equal(cardPickedOf(pair, "assignment:3"), null, "a pair that does not touch the centre is not one of its exchanges");
+  assert.equal(cardPickedOf(null, "assignment:1"), null);
+});
