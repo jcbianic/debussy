@@ -543,6 +543,37 @@ class MeasureRow(View):
     metric: Metric
     card: list[MeasureFigure] | None = None
     repo: list[MeasureFigure] | None = None
+    files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
+
+
+class QualityHot(View):
+    """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
+
+    path: str
+    cards: int
+    lines: int
+
+
+class QualityPoint(View):
+    """The repository as a card's final measure reads it, the card ended in success at `at`: `values` are the repository's own figures,
+    by `<metric>.<figure>` (`lines.source`, `complexity.python`…), those the measure gives and no other (absent, never 0)."""
+
+    card: int
+    at: str
+    commit: str
+    values: dict[str, int | float]
+
+
+class QualityTrend(View):
+    """What a board's repository did over its cards (ADR 0070): `points`, the final measures of the cards that ended in success, in the
+    order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
+    `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
+
+    board: str
+    points: list[QualityPoint]
+    hot: list[QualityHot]
+    hot_share: float = 0.0
+    time_median_s: float | None = None
 
 
 class CardDetail(View):
