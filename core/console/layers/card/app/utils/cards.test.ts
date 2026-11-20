@@ -470,6 +470,20 @@ test("an artifact is a video by its name, never an image or a text", () => {
   assert.equal(cardArtifactIsVideo({ name: "cadrage.md" }), false);
 });
 
+test("the quality rows say a delta against the reference with its sign, and the hot spots a card touches", () => {
+  const r = cardQualityRows([
+    { metric: "hotspots", card: [{ name: "touched", value: 2 }], repo: [{ name: "top5_share", value: 0.93 }], files: ["core/a.py", "core/c.py"] },
+    { metric: "coverage", card: [{ name: "total_delta", value: 0.2 }], repo: [{ name: "total", value: 98.4 }], files: [] },
+    { metric: "complexity", card: [{ name: "python_delta", value: -1 }, { name: "console_delta", value: 0 }], repo: [{ name: "python", value: 22 }], files: [] },
+    { metric: "tests", card: [{ name: "time.total_delta", value: 20 }], repo: [{ name: "time.total", value: 150 }], files: [] },
+  ]);
+  assert.equal(r[0]!.card, "points chauds touchés 2 (core/a.py, core/c.py)");
+  assert.equal(r[0]!.repo, "part des 5 premiers 93 %");
+  assert.equal(r[1]!.card, "Δ globale +0,2 pt");
+  assert.equal(r[2]!.card, "Δ Python −1 · Δ console 0");
+  assert.equal(r[3]!.card, "Δ durée totale +20 s");
+});
+
 test("the quality rows say each reading in words, an absent one « absente », never 0", () => {
   const r = cardQualityRows([
     { metric: "lines", card: [{ name: "source_added", value: 120 }, { name: "source_removed", value: 0 }, { name: "test_added", value: 80 }], repo: [{ name: "source", value: 49010 }, { name: "ratio", value: 1.15 }], files: [] },

@@ -956,11 +956,22 @@ class Cards:
         found = git.tree(root)
         if found is None:
             raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
-        m = ms.measure(found, report, timings)
         with self._lock, self._store.transaction():
             c = self._live(key)
+            m = ms.measure(found, report, timings, self._ended_measures(c))
             e = self._journals.write(j.measured(c.id, self._clock(), caller, m, c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
+
+    def _ended_measures(self, card: CardEntry) -> builtins.list[ms.Measure]:
+        """The last measure of each card of the board, but this one, that ended in success (as its cycle says), the last to end first and
+        no more than the window of the hot spots: what a measure is compared with. Read in the transaction that writes it."""
+        if not card.board:
+            return []
+        outcome = self._cycle_for(card.board).cards.outcome
+        ended = [x for x in self._store.listed(board=card.board, archived=None) if x.id != card.id and outcome(x.state) == "success"]
+        ended.sort(key=lambda x: (x.state_at, x.id), reverse=True)
+        found = self._journals.last([d.owner(x.id) for x in ended], ["measured"])
+        return [j.measurement(found[o]) for x in ended if (o := d.owner(x.id)) in found][: ms.WINDOW]
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
