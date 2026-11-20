@@ -18,6 +18,12 @@ plus de `stalled` minutes (l'instant que l'activité date déjà : la fin du der
 que rien ne l'explique : ni ligne `progress`, ni ligne d'un genre que son type déclare, écrite depuis. `unstarted` compte : c'est le cas où
 la passe aurait dû démarrer la carte sans y parvenir. `awaits`, `queued`, `running`, `done` et `manual` ne le sont jamais.
 
+*Amendement (carte 46, T3).* « Arrêtée » exige aussi que **rien ne travaille pour la carte** : ni run, ni délégation (même sous un orchestrateur
+`failed` ou `lost`, que le mot d'activité place avant `running`), ni message en attente d'une place, ni job en file ou en cours d'une de
+ses sessions ou de leurs délégations (un job détaché, un `debussy test` en file). Un orchestrateur qui ne tourne pas et dont un message
+attend une place donne `queued`, quel que soit son statut. Sans cela, un seuil court signalerait à tort une carte qui attend un job de
+sept minutes. Card ne nomme pas Queue : la racine lui remet le décompte (`wire(jobs=…)`).
+
 Deux conséquences assumées. (1) Une ligne écrite *avant* l'arrêt n'explique rien : un orchestrateur qui écrit « j'attends la CI » puis
 rend la main est signalé après `stalled` minutes, comme le cadrage le veut (l'explication suit l'arrêt) ; le Directeur peut préférer
 compter aussi une ligne postérieure au début du dernier run, ce qui se change en une ligne de Card. (2) Sous la pause du Directeur, toute
