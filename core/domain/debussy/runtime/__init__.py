@@ -5,7 +5,8 @@ instance's module):
 
     from debussy.runtime import Runtime, wire
     runtime = wire(ledger, settings)        # `Debussy.runtime`, wired by `debussy.build`
-    runtime.about()                         # RuntimeView: Debussy's version, its checkout and commit, the mode here (`dev`)
+    runtime.about()                         # RuntimeView: Debussy's version, its checkout and commit, the mode here (`dev`), the ledger's
+                                            # version now (`ledger`) and the one this code reads up to (`reads`)
     runtime.set_dev(dev, caller, checkout=) # the instance runs here as a dev instance, from a checkout, or in production
     runtime.updates(fresh=False)            # UpdateCheck: the versions above the running one (the gateway checks at start and every 6 h)
     runtime.last()                          # the last check that answered, or None
