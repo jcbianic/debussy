@@ -53,3 +53,19 @@ test("the miniature draws the same boxes without their words, the current one ma
   assert.deepEqual(findAll("rect[data-current]").length, 1);
   assert.equal(find("svg")!.textContent, "");
 });
+
+test("a box carries the bubble of its comments and « nouvelle » or « précisée » once the page says so", async () => {
+  const boxes = [{ ...BOXES[1]!, comments: 2, fresh: "new" as const }, { ...BOXES[3]!, fresh: "refined" as const }];
+  const { find } = await mount(DagMap, { boxes });
+  assert.match(find("[data-test=card-dag-comments-b]")!.textContent!, /2/);
+  assert.equal(find("[data-test=card-dag-comments-b]")!.getAttribute("title"), "2 commentaires");
+  assert.equal(find("[data-test=card-dag-fresh-b]")!.textContent, "Nouvelle");
+  assert.equal(find("[data-test=card-dag-fresh-d]")!.textContent, "Précisée");
+  assert.match(find("[data-test=card-dag-box-b]")!.getAttribute("aria-label")!, /Nouvelle.*2 commentaires/);
+});
+
+test("focusing a box tells the page, so that the arrows go on from it", async () => {
+  const { find, emitted } = await mount(DagMap, { boxes: BOXES });
+  (find("[data-test=card-dag-box-b]") as HTMLElement).dispatchEvent(new Event("focus"));
+  assert.deepEqual(emitted.focus, [["b"]]);
+});

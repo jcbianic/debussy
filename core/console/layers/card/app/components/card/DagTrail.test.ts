@@ -36,3 +36,9 @@ test("« ← DAG » and the miniature lead back, a chip leads to its box, the re
   assert.deepEqual(emitted.open, [["a"], ["x"], ["y"]]);
   assert.match(find("[data-test=card-dag-previous]")!.textContent!, /Avant/);
 });
+
+test("for the narrow screen the trail adds the strip of marks and one line: the level, what the box comes after, what it unblocks", async () => {
+  const { find } = await mount(DagTrail, { boxes: BOXES, current: "d" });
+  assert.equal(find("[data-test=card-dag-trail] [data-test=card-dag-strip]") !== null, true);
+  assert.equal(find("[data-test=card-dag-level-line]")!.textContent, "Niveau 2 sur 3 · après A, B, C · débloque E, F, G");
+});

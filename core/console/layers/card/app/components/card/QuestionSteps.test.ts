@@ -126,3 +126,15 @@ test("the questions read again with other answers end the editing", async () => 
   assert.ok(find("[data-test=card-done]"));
   assert.equal(find("[data-test=card-progress]"), null);
 });
+
+test("locked: the questions can be read one by one, the options and the note are off, and nothing can be sent", async () => {
+  const { find, findAll } = await mount(QuestionSteps, { ...base, locked: true });
+  const options = findAll("[data-test^=card-answer-]").filter((e) => e.tagName === "BUTTON");
+  assert.equal(options.length > 0 && options.every((o) => (o as HTMLButtonElement).disabled), true);
+  assert.equal((find("textarea") as HTMLTextAreaElement).disabled, true);
+  await click(find("[data-test=card-next]"));
+  assert.equal(progress(find), "Question 2 / 2");
+  await click(find("[data-test=card-next]"));
+  assert.equal(find("[data-test=card-send]"), null);
+  assert.equal(find("[data-test=card-closing]"), null);
+});

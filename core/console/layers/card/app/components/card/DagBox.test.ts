@@ -59,13 +59,57 @@ test("the follow-up of a send is told on the box: sent, the agent working, taken
   assert.equal(none("[data-test=card-dag-track]"), null);
 });
 
-test("a box that is blocked, or dashed, says what it waits for and offers no send", async () => {
-  const { find } = await mount(DagBox, base("stockage"));
-  assert.match(find("[data-test=card-dag-waits]")!.textContent!, /Bloquée\. Envoyez d'abord « Données »\./);
+test("a box that is blocked is read: its questions show, the options are off, nothing is sent, and it says what to send first", async () => {
+  const { find, findAll } = await mount(DagBox, base("stockage"));
+  assert.match(find("[data-test=card-dag-waits]")!.textContent!, /Bloquée\. Envoyez d'abord « Données »\. Vous pouvez déjà lire les questions et commenter\./);
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
+  assert.equal(findAll("[data-test^=card-answer-stockage1-]").every((o) => (o as HTMLButtonElement).disabled), true);
   assert.equal(find("[data-test=card-send]"), null);
-  const { find: dashed } = await mount(DagBox, base("rythme"));
-  assert.match(dashed("[data-test=card-dag-waits]")!.textContent!, /L'agent y mettra ses questions quand « Stockage » sera envoyée/);
-  assert.match(dashed("[data-test=card-dag-context]")!.textContent!, /Selon le stockage\./);
+});
+
+test("a box that is dashed says when the agent will fill it, shows what it decides, and has no question to read", async () => {
+  const { find } = await mount(DagBox, base("rythme"));
+  assert.match(find("[data-test=card-dag-waits]")!.textContent!, /L'agent y mettra ses questions quand « Stockage » sera envoyée/);
+  assert.match(find("[data-test=card-dag-context]")!.textContent!, /Selon le stockage\./);
+  assert.equal(find("[data-test=card-progress]"), null);
+});
+
+test("any box can be commented: the comment goes up alone, empty it cannot, and the label says what it is for", async () => {
+  for (const [id, label] of [["donnees", /Commenter sans envoyer la boîte/], ["rythme", /Orienter ce qui reste à préciser/]] as const) {
+    const { find, emitted } = await mount(DagBox, base(id));
+    assert.match(find("[data-test=card-dag-comment-label]")!.textContent!, label);
+    assert.equal((find("[data-test=card-dag-comment-send]") as HTMLButtonElement).disabled, true);
+    const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
+    area.value = "  Pensez au bruit.  ";
+    area.dispatchEvent(new Event("input"));
+    await tick();
+    await click(find("[data-test=card-dag-comment-send]"));
+    assert.deepEqual(emitted.comment, [["Pensez au bruit."]]);
+    assert.equal(emitted.send, undefined);
+  }
+});
+
+test("the thread lists the send and the comments of the box, or says there is none", async () => {
+  const said = { text: "Sans bruit.", validated: false, line: 0, anchor: "", at: "2026-11-20T09:30:00", actor: "director", actor_name: "Directeur" };
+  const { find } = await mount(DagBox, base("perimetre", { node: node("perimetre", { progress: "sent", comments: [said] }) }));
+  assert.match(find("[data-test=card-dag-thread]")!.textContent!, /Vous · 09:12.*Boîte envoyée : 2 réponses.*Vous · 09:30.*Sans bruit\./s);
+  const { find: none } = await mount(DagBox, base("canal"));
+  assert.match(none("[data-test=card-dag-thread-empty]")!.textContent!, /Aucun échange sur cette boîte/);
+});
+
+test("a comment refused is told, the text stays; sent, the text is cleared", async () => {
+  const { find, set } = await mount(DagBox, base("canal", { commenting: false, commentFailure: "" }));
+  const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
+  area.value = "Un mot.";
+  area.dispatchEvent(new Event("input"));
+  await tick();
+  await set({ commenting: true });
+  await set({ commenting: false, commentFailure: "Refusé." });
+  assert.match(find("[data-test=card-dag-comment-failure]")!.textContent!, /Refusé\./);
+  assert.equal((find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement).value, "Un mot.");
+  await set({ commenting: true, commentFailure: "" });
+  await set({ commenting: false });
+  assert.equal((find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement).value, "");
 });
 
 test("a refusal is told and the draft stays", async () => {

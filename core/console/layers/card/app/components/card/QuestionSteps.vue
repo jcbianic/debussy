@@ -4,12 +4,12 @@
 // with a note. A click on an option moves on to the next question (the last one opens the recap); a text typed with no option chosen
 // chooses « Autre… », and « Valider » moves on. Nothing leaves before the recap: one `send` carries every answer, once all the questions have
 // one, and the closing word (empty if none). Once every question asked has an answer, it is read only (`doneLabel`); « Modifier mes réponses »
-// reopens the steps, the only way to send again. The drafts (`v-model:drafts`, those of one container, by question) and the wider contexts
+// reopens the steps, the only way to send again. `locked`: the questions are read and nothing is answered or sent (a box of a dag that waits for another). The drafts (`v-model:drafts`, those of one container, by question) and the wider contexts
 // unfolded (`v-model:contexts`, keys of `deposit` and question) are the parent's to keep; a question with no draft starts from the answer it
 // already has. Starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
 import type { CardAnswerDraft as Draft, CardQuestion } from "../../utils/cards";
 
-const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string }>();
+const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean }>();
 const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string] }>();
 const every = computed(() => props.questions);
 
@@ -101,17 +101,17 @@ function send() {
       <div class="card-options">
         <UButton
           v-for="o in shown.options" :key="o.id" size="sm" :color="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'primary' : 'neutral'" :variant="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'solid' : 'outline'"
-          :label="o.id === shown.recommend ? `${o.label} (conseillée)` : o.label" :data-test="`card-answer-${shown.id}-${o.id}`" @click="choose(shown.id, o.id)"
+          :label="o.id === shown.recommend ? `${o.label} (conseillée)` : o.label" :disabled="locked" :data-test="`card-answer-${shown.id}-${o.id}`" @click="choose(shown.id, o.id)"
         />
         <UButton
-          size="sm" :color="draftOf(shown.id).other ? 'primary' : 'neutral'" :variant="draftOf(shown.id).other ? 'solid' : 'outline'" label="Autre…"
+          size="sm" :color="draftOf(shown.id).other ? 'primary' : 'neutral'" :variant="draftOf(shown.id).other ? 'solid' : 'outline'" label="Autre…" :disabled="locked"
           :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })"
         />
       </div>
       <p v-if="shown.recommend && shown.why" class="card-question__why">Conseillée : {{ shown.why }}</p>
       <UTextarea
         :model-value="draftOf(shown.id).note" class="field-wide" :rows="draftOf(shown.id).other ? 3 : 1"
-        :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'orchestrateur (facultative)'" :data-test="`card-answer-note-${shown.id}`"
+        :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'orchestrateur (facultative)'" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
         @update:model-value="(v: string) => type(shown!.id, v)"
       />
       <UButton v-if="draftOf(shown.id).other" size="sm" color="primary" label="Valider" :disabled="!answered(shown.id)" :data-test="`card-answer-validate-${shown.id}`" @click="advance" />
@@ -125,12 +125,12 @@ function send() {
           <UButton size="xs" color="neutral" variant="ghost" label="Modifier" @click="edit(i)" />
         </li>
       </ol>
-      <UTextarea v-model="closing" class="field-wide" :rows="2" placeholder="Un mot de clôture, pour l'orchestrateur (facultatif)" data-test="card-closing" />
+      <UTextarea v-if="!locked" v-model="closing" class="field-wide" :rows="2" placeholder="Un mot de clôture, pour l'orchestrateur (facultatif)" data-test="card-closing" />
     </article>
     <div class="card-steps">
       <UButton size="sm" color="neutral" variant="outline" label="Précédent" :disabled="step === 0" data-test="card-prev" @click="step--" />
       <UButton v-if="!recap" size="sm" color="neutral" variant="outline" :label="step === steps.length - 1 ? 'Récapitulatif' : 'Suivant'" data-test="card-next" @click="step++" />
-      <UButton v-else size="sm" color="primary" :label="sendLabel" :disabled="!complete" :loading="busy" data-test="card-send" @click="send" />
+      <UButton v-else-if="!locked" size="sm" color="primary" :label="sendLabel" :disabled="!complete" :loading="busy" data-test="card-send" @click="send" />
       <UButton v-if="editing" size="sm" color="neutral" variant="ghost" label="Annuler" data-test="card-cancel" @click="cancel" />
     </div>
   </template>

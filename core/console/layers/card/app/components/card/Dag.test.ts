@@ -68,3 +68,38 @@ test("a refusal keeps the box open with its reason", async () => {
   assert.match(find("[data-test=card-dag-failure]")!.textContent!, /réécrite/);
   assert.ok(find("[data-test=card-dag-box]"));
 });
+
+test("a comment on a box goes up with its box and the dag's deposit, and a box with comments says how many", async () => {
+  const said = { text: "Sans bruit.", validated: false, line: 0, anchor: "", at: "2026-11-20T09:30:00", actor: "director", actor_name: "Directeur" };
+  const nodes = DAG_NODES.map((n) => (n.id === "canal" ? { ...n, comments: [said] } : n));
+  const { find, emitted } = await mount(Dag, props({ nodes, box: "canal" }));
+  const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
+  area.value = "Un mot.";
+  area.dispatchEvent(new Event("input"));
+  await tick();
+  await click(find("[data-test=card-dag-comment-send]"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 40, box: "canal", text: "Un mot." }]]);
+  const { find: nav } = await mount(Dag, props({ nodes }));
+  assert.match(nav("[data-test=card-dag-comments-canal]")!.textContent!, /1/);
+});
+
+test("both drawings are in the page, the graph and the list by level, so that the sheet can show either", async () => {
+  const { find, findAll } = await mount(Dag, props());
+  assert.notEqual(find("[data-test=card-dag-graph]"), null);
+  assert.equal(findAll("[data-test^=card-dag-row-]").length, 5);
+});
+
+test("the boxes the page marks as new or refined say so, and the arrows' choice is the box marked", async () => {
+  const { find } = await mount(Dag, props({ fresh: { rythme: "refined", canal: "new" }, last: "donnees" }));
+  assert.equal(find("[data-test=card-dag-fresh-rythme]")!.textContent, "Précisée");
+  assert.equal(find("[data-test=card-dag-fresh-canal]")!.textContent, "Nouvelle");
+  assert.equal(find("[data-test=card-dag-fresh-donnees]"), null);
+  assert.equal(find("[data-test=card-dag-box-donnees]")!.hasAttribute("data-last"), true);
+});
+
+test("the box the arrows chose takes the focus, so that Enter on it enters the box", async () => {
+  const { set } = await mount(Dag, props({ last: "" }));
+  await set({ last: "canal" });
+  await tick();
+  assert.match(document.activeElement?.getAttribute("data-test") ?? "", /^card-dag-(box|row)-canal$/);   // both drawings are here; the sheet hides one, which cannot take it
+});
