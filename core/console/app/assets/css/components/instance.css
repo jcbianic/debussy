@@ -124,21 +124,21 @@
   .shortcuts__field { grid-column: 1; }
 }
 
-/* The instance master's pill, in the header (InstanceMasterPill), and its panel */
-.instance-master { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.instance-master:hover, .instance-master:focus-visible, .instance-master[aria-expanded="true"] { background: var(--sk-sunk); }
-.instance-master__crown { margin-left: 8px; color: var(--sk-accent); }
-.instance-master__text { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
+/* The instance steward's pill, in the header (InstanceStewardPill), and its panel */
+.instance-steward { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.instance-steward:hover, .instance-steward:focus-visible, .instance-steward[aria-expanded="true"] { background: var(--sk-sunk); }
+.instance-steward__crown { margin-left: 8px; color: var(--sk-accent); }
+.instance-steward__text { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
 /* Under 1320 px the pill keeps its face or crown: its name and what is at work give way to the crumbs, which need the room. */
-@media (width < 1320px) { .instance-master__label, .instance-master__text { display: none; } }
-.instance-master__pop { width: min(380px, calc(100vw - 32px)); }
-.instance-master__list { display: grid; max-height: 50vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); }
-.instance-master__list > li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
-.instance-master__list > li + li { border-top: 1px solid var(--sk-line); }
+@media (width < 1320px) { .instance-steward__label, .instance-steward__text { display: none; } }
+.instance-steward__pop { width: min(380px, calc(100vw - 32px)); }
+.instance-steward__list { display: grid; max-height: 50vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); }
+.instance-steward__list > li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.instance-steward__list > li + li { border-top: 1px solid var(--sk-line); }
 
 /* The Extensions page: what the instance declares, one card each, and the agent that manages them. */
 .instance-agent { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font-size: 13px; }
-.instance-agent .instance-master__crown { margin-left: 8px; }
+.instance-agent .instance-steward__crown { margin-left: 8px; }
 .instance-agent__post { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
 .instance-extensions { display: grid; gap: 12px; }
 .instance-extensions__intro { max-width: 70ch; margin: 0; color: var(--sk-ink2); }

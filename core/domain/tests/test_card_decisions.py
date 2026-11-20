@@ -1,4 +1,4 @@
-"""`Cards` and what its board declares (ADR 0021): the orchestrator a card is given, the artifacts deposited on it, the decisions taken
+"""`Cards` and what its board declares (ADR 0021): the handler a card is given, the artifacts deposited on it, the decisions taken
 on it, and the conditions they open. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from debussy import card as card_brick
-from debussy.board import ORCHESTRATOR_ROLE
+from debussy.board import HANDLER_ROLE
 from debussy.card import Decide, NewCard, Write
 from debussy.card.store import CardStore
 from debussy.journal import Journal
@@ -22,7 +22,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -76,7 +76,7 @@ id = "fix"
 label = "Correction"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 FREE = Caller("session", "id-0099")  # a session no card owns (and the ledger does not know): the card's own rule holds it to none
 
 
@@ -99,32 +99,32 @@ def new(w, title="Un tableau", board="auto", caller=DIRECTOR):
 def deposit(w, c, type, tmp_path, name="f.txt", caller=None, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit(c, type, f, caller or (ORCHESTRATOR if c == "1" else FREE))
+    return w.cards.deposit(c, type, f, caller or (HANDLER if c == "1" else FREE))
 
 
 def decide(w, c, decision, option, note="", caller=DIRECTOR):
     return w.cards.decide(c, Decide(decision=decision, option=option, note=note), caller)
 
 
-# ---- the orchestrator
+# ---- the handler
 
 
-def test_a_cards_orchestrator_is_of_the_role_its_type_names_and_keeps_it_when_the_board_names_another(world):
+def test_a_cards_handler_is_of_the_role_its_type_names_and_keeps_it_when_the_board_names_another(world):
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
-    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "dev-lead"'))
+    world.define("dev", AUTO.replace('handler = "card-handler"', 'handler = "dev-lead"'))
     c = new(world, board="dev")
-    o = world.cards.get(c).orchestrator
+    o = world.cards.get(c).handler
     assert o is not None and (o.role, o.model) == ("dev-lead", "opus")
-    world.define("dev", AUTO)  # the board names another role: the card's orchestrator keeps its own
-    assert world.cards.tell(c, "Où en es-tu ?").session == o.id and world.cards.get(c).orchestrator.role == "dev-lead"
+    world.define("dev", AUTO)  # the board names another role: the card's handler keeps its own
+    assert world.cards.tell(c, "Où en es-tu ?").session == o.id and world.cards.get(c).handler.role == "dev-lead"
 
 
-def test_each_card_draws_its_orchestrator_among_the_agents_of_its_types_post_by_their_weights(world):
+def test_each_card_draws_its_handler_among_the_agents_of_its_types_post_by_their_weights(world):
     (world.folder.parent / "agents").mkdir()
     for id in ("satie", "poulenc"):
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
-    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', "orchestrator = { satie = 3, poulenc = 1 }"))
+    world.define("dev", AUTO.replace('handler = "card-handler"', "handler = { satie = 3, poulenc = 1 }"))
     asked = []
 
     def chance(ids, weights):
@@ -135,11 +135,11 @@ def test_each_card_draws_its_orchestrator_among_the_agents_of_its_types_post_by_
     first = new(world, board="dev")
     world.chance = lambda ids, weights: "satie"
     second = new(world, board="dev")
-    assert [world.cards.get(c).orchestrator.role for c in (first, second)] == ["poulenc", "satie"]
+    assert [world.cards.get(c).handler.role for c in (first, second)] == ["poulenc", "satie"]
     assert asked[0] == (["satie", "poulenc"], [3, 1])
     world.chance = lambda ids, weights: "satie"
     world.cards.tell(first, "Où en es-tu ?")  # born: it keeps its agent, whatever is drawn now
-    assert world.cards.get(first).orchestrator.role == "poulenc"
+    assert world.cards.get(first).handler.role == "poulenc"
 
 
 BRIEF_BEFORE_ADR_0056 = (
@@ -159,28 +159,26 @@ APP_API = (
 
 
 @pytest.mark.parametrize("repositories", ["", '[[repositories]]\nid = "only"\nrepository = "acme/only"\ndefault = true\n'])
-def test_a_board_with_one_repository_gives_its_orchestrator_the_same_brief_as_before(world, repositories):
+def test_a_board_with_one_repository_gives_its_handler_the_same_brief_as_before(world, repositories):
     world.define("auto", AUTO + repositories)
     c = new(world)
     [first] = world.sessions.get(f"card-{c}").messages
     assert first.body == BRIEF_BEFORE_ADR_0056
 
 
-def test_the_orchestrator_is_told_its_agents_brief_then_its_posts_brief_then_the_data_of_its_birth(world):
+def test_the_handler_is_told_its_agents_brief_then_its_posts_brief_then_the_data_of_its_birth(world):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "card-orchestrator.toml").write_text('brief = "Tu es un orchestrateur."\n')
+    (world.folder.parent / "agents" / "card-handler.toml").write_text('brief = "Tu es un handler."\n')
     world.define(
         "auto",
-        AUTO.replace(
-            'orchestrator = "card-orchestrator"', 'orchestrator = { agents = "card-orchestrator", brief = "Ici : cadrage puis PR." }'
-        ),
+        AUTO.replace('handler = "card-handler"', 'handler = { agents = "card-handler", brief = "Ici : cadrage puis PR." }'),
     )
     c = new(world)
     [first] = world.sessions.get(f"card-{c}").messages
-    assert first.body.index("Tu es un orchestrateur.") < first.body.index("Ici : cadrage puis PR.") < first.body.index("## Le board")
+    assert first.body.index("Tu es un handler.") < first.body.index("Ici : cadrage puis PR.") < first.body.index("## Le board")
 
 
-def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
+def test_the_handler_is_told_each_repository_and_where_it_is(world):
     world.remote("acme/api")
     world.define("auto", APP_API)
     world.clone("auto", repository="api")
@@ -197,9 +195,9 @@ def test_the_orchestrator_is_told_each_repository_and_where_it_is(world):
 def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_told_its_data(world):
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "satie.toml").write_text("")  # no instructions, no brief
-    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "satie"'))
+    world.define("dev", AUTO.replace('handler = "card-handler"', 'handler = "satie"'))
     c = new(world, board="dev")
-    o = world.cards.get(c).orchestrator
+    o = world.cards.get(c).handler
     assert o is not None and o.role == "satie"  # born, its first session started
     [first] = world.sessions.get(o.id).messages
     assert (
@@ -208,13 +206,13 @@ def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_
     assert not world.agent.launches[0][0].args  # nothing of its own to be told: no system prompt
 
 
-def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(auto):
+def test_a_card_is_given_its_boards_handler_an_agent_it_owns_born_with_it(auto):
     c = new(auto)
     d = auto.cards.get(c)
-    o = d.orchestrator
-    assert o is not None and (o.name, o.role, o.cwd) == ("card-1", ORCHESTRATOR_ROLE, str(auto.folder.parent))
+    o = d.handler
+    assert o is not None and (o.name, o.role, o.cwd) == ("card-1", HANDLER_ROLE, str(auto.folder.parent))
     agent = auto.assignments.get(o.owner).assignment
-    assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", ORCHESTRATOR_ROLE, o.id)
+    assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", HANDLER_ROLE, o.id)
     assert [s.id for s in d.sessions] == [o.id]
     [first] = auto.sessions.get("card-1").messages
     assert first.body.startswith("## Le board") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
@@ -228,18 +226,18 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     )
 
 
-def test_a_board_without_an_orchestrator_gives_none_and_a_card_on_no_board_has_none(auto):
+def test_a_board_without_an_handler_gives_none_and_a_card_on_no_board_has_none(auto):
     auto.add_board("plain", "todo", "done")
     c, loose = new(auto, board="plain"), new(auto, board="")
-    assert auto.cards.get(c).orchestrator is None and auto.sessions.list().total == 0
-    assert kind_of(lambda: auto.cards.tell(c, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
-    assert kind_of(lambda: auto.cards.tell(loose, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
+    assert auto.cards.get(c).handler is None and auto.sessions.list().total == 0
+    assert kind_of(lambda: auto.cards.tell(c, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_HANDLER")
+    assert kind_of(lambda: auto.cards.tell(loose, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_HANDLER")
 
 
-def test_a_card_created_during_the_pause_stays_and_the_first_message_starts_its_orchestrator(auto):
+def test_a_card_created_during_the_pause_stays_and_the_first_message_starts_its_handler(auto):
     auto.paused = True
     c = new(auto)
-    assert auto.cards.get(c).orchestrator is None  # the pause refused it: the card stays
+    assert auto.cards.get(c).handler is None  # the pause refused it: the card stays
     auto.paused = False
     told = auto.cards.tell(c, "Commence.")
     assert (told.outcome, told.name) == ("started", "card-1")
@@ -248,7 +246,7 @@ def test_a_card_created_during_the_pause_stays_and_the_first_message_starts_its_
     assert auto.cards.tell(c, "Et ensuite ?").name == "card-1"  # the same session, from then on
 
 
-def test_a_session_of_another_owner_under_the_orchestrators_name_does_not_block_it(auto):
+def test_a_session_of_another_owner_under_the_handlers_name_does_not_block_it(auto):
     auto.paused = True
     c = new(auto)
     auto.paused = False
@@ -256,12 +254,12 @@ def test_a_session_of_another_owner_under_the_orchestrators_name_does_not_block_
     told = auto.cards.tell(c, "Commence.")
     assert told.outcome == "started" and told.name != "card-1"  # started under a name the brick chose
     d = auto.cards.get(c)
-    assert d.orchestrator is not None and d.orchestrator.name == told.name
-    assert auto.assignments.get(d.orchestrator.owner).assignment.owner == "card:1"
+    assert d.handler is not None and d.handler.name == told.name
+    assert auto.assignments.get(d.handler.owner).assignment.owner == "card:1"
     assert [m.body for m in auto.sessions.get("card-1").messages] == ["x"]  # the squatter was not told
 
 
-def test_two_messages_in_a_row_start_one_orchestrator(auto):
+def test_two_messages_in_a_row_start_one_handler(auto):
     auto.paused = True
     c = new(auto)
     auto.paused = False
@@ -270,7 +268,7 @@ def test_two_messages_in_a_row_start_one_orchestrator(auto):
     assert len(auto.assignments.owned("card:1").sessions) == 1 and auto.assignments.list(owner="card:1").total == 1
 
 
-def test_a_blank_message_to_the_orchestrator_is_refused(auto):
+def test_a_blank_message_to_the_handler_is_refused(auto):
     c = new(auto)
     before = len(auto.sessions.get("card-1").messages)
     assert kind_of(lambda: auto.cards.tell(c, "")) == (Kind.INVALID, "TEXT")
@@ -374,16 +372,16 @@ def test_a_decision_awaited_once_its_artifacts_are_there_opens_the_state_it_guar
     )
     d = auto.cards.get(c)
     assert d.awaited == [] and d.moves[0].refused == "" and [x.text for x in d.decisions] == ["Verdict de cadrage : Go"]
-    assert auto.cards.set_state(c, "build", ORCHESTRATOR).state == "build"  # the orchestrator moves the card, not the core
+    assert auto.cards.set_state(c, "build", HANDLER).state == "build"  # the handler moves the card, not the core
 
 
-def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_orchestrator(auto, tmp_path):
+def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_handler(auto, tmp_path):
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
     assert kind_of(lambda: decide(auto, c, "framing", "revise")) == (Kind.INVALID, "NOTE")
     decided = decide(auto, c, "framing", "revise", "  Trop large : une page seulement.  ")
     assert (decided.taken.green, decided.taken.note, decided.told) == (False, "Trop large : une page seulement.", "queued")
-    assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []  # the orchestrator's turn
+    assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []  # the handler's turn
     told = auto.sessions.get("card-1").messages[-1].body
     assert told.startswith("Décision sur ta carte 1 « Un tableau » : Verdict de cadrage : Réviser le cadrage.")
     assert "Note : Trop large : une page seulement." in told and "`debussy card show --id 1`" in told
@@ -391,17 +389,17 @@ def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_orc
     assert [x.id for x in auto.cards.get(c).awaited] == ["framing"]
 
 
-def test_a_decision_is_refused_to_a_session_even_its_own_cards_orchestrator(auto, tmp_path):
+def test_a_decision_is_refused_to_a_session_even_its_own_cards_handler(auto, tmp_path):
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
-    for caller in (ORCHESTRATOR, Caller("session", "id-0099")):  # a decision is the Director's: a session asks for it (ADR 0065, D6)
+    for caller in (HANDLER, Caller("session", "id-0099")):  # a decision is the Director's: a session asks for it (ADR 0065, D6)
         assert kind_of(lambda caller=caller: decide(auto, c, "framing", "go", caller=caller)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert auto.cards.get(c).decisions == []
     decide(auto, c, "framing", "go")
-    auto.cards.set_state(c, "build", ORCHESTRATOR)
+    auto.cards.set_state(c, "build", HANDLER)
     deposit(auto, c, "demo", tmp_path)
-    auto.cards.set_state(c, "review", ORCHESTRATOR)
-    assert kind_of(lambda: decide(auto, c, "validation", "ok", caller=ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    auto.cards.set_state(c, "review", HANDLER)
+    assert kind_of(lambda: decide(auto, c, "validation", "ok", caller=HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     d = auto.cards.get(c)  # a party is keyed by its id and read by its name, in every view of the card
     assert {(x.actor, x.actor_name) for x in d.artifacts} == {("id-0001", "card-1")}
     assert {(x.actor, x.actor_name) for x in d.decisions} == {("director", "director")}
@@ -429,7 +427,7 @@ def test_a_decision_is_refused_with_the_reason(auto, tmp_path):
     assert kind_of(lambda: decide(auto, c, "framing", "go")) == (Kind.REFUSED, "ARCHIVED")
 
 
-def test_a_decision_is_kept_when_telling_the_orchestrator_is_refused(auto, tmp_path):
+def test_a_decision_is_kept_when_telling_the_handler_is_refused(auto, tmp_path):
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
     auto.paused = True
@@ -437,7 +435,7 @@ def test_a_decision_is_kept_when_telling_the_orchestrator_is_refused(auto, tmp_p
     assert decided.told == "" and "pause" in decided.why and [x.text for x in auto.cards.get(c).decisions] == ["Verdict de cadrage : Go"]
 
 
-def test_a_decision_on_a_card_whose_orchestrator_was_born_during_the_pause_starts_its_first_session(auto, tmp_path):
+def test_a_decision_on_a_card_whose_handler_was_born_during_the_pause_starts_its_first_session(auto, tmp_path):
     auto.paused = True
     c = new(auto)
     auto.paused = False
@@ -479,7 +477,7 @@ def test_a_card_has_its_boards_first_type_or_the_one_it_is_given_and_is_carried_
     c, fix = new(auto), str(auto.cards.create(NewCard(title="Un bug", board="auto", type="fix")).id)
     assert auto.cards.get(c).card.type == "work" and auto.cards.get(fix).card.type == "fix"
     d = auto.cards.get(fix)
-    assert d.type is not None and (d.type.id, d.type.label) == ("fix", "Correction") and d.orchestrator is None  # its type gives none
+    assert d.type is not None and (d.type.id, d.type.label) == ("fix", "Correction") and d.handler is None  # its type gives none
     assert kind_of(lambda: deposit(auto, fix, "demo", tmp_path)) == (Kind.INVALID, "ARTIFACT")
     assert auto.cards.set_state(fix, "build").state == "build"  # the framing decision is not a correction's: it does not concern it
     assert kind_of(lambda: auto.cards.create(NewCard(title="T", board="auto", type="bug"))) == (Kind.INVALID, "TYPE")
@@ -487,9 +485,9 @@ def test_a_card_has_its_boards_first_type_or_the_one_it_is_given_and_is_carried_
     assert auto.cards.get(new(auto, board="")).type is None
 
 
-def test_a_line_of_a_kind_its_type_declares_is_written_by_whom_it_allows_and_told_to_the_orchestrator(auto):
+def test_a_line_of_a_kind_its_type_declares_is_written_by_whom_it_allows_and_told_to_the_handler(auto):
     c = new(auto)
-    asked = auto.cards.write(c, Write(kind="question", text="  Une page ou deux ?  "), ORCHESTRATOR)
+    asked = auto.cards.write(c, Write(kind="question", text="  Une page ou deux ?  "), HANDLER)
     assert (asked.entry.kind, asked.entry.label, asked.entry.text, asked.told) == (
         "question",
         "Question au Directeur",
@@ -528,7 +526,7 @@ def test_the_migration_that_brings_the_cards_type_keeps_every_card_with_none(tmp
     assert (c.title, c.type) == ("Ancienne", "")
 
 
-def test_files_alone_go_to_the_orchestrator_and_the_text_is_not_asked(auto):
+def test_files_alone_go_to_the_handler_and_the_text_is_not_asked(auto):
     from debussy.session import Attachment
 
     c = new(auto)
@@ -538,15 +536,15 @@ def test_files_alone_go_to_the_orchestrator_and_the_text_is_not_asked(auto):
     assert auto.sessions.attachment(told.session, view.name).read_bytes() == b"\x89PNG"
 
 
-def test_the_orchestrator_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
+def test_the_handler_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
     c = new(auto)
-    before = auto.cards.get(c).orchestrator
+    before = auto.cards.get(c).handler
     assert before is not None
     auto.cards.rename(c, "Un tableau précis", Caller("session", before.id))  # by itself: not told
     assert not any("renommée" in m.body for m in auto.sessions.get("card-1").messages)
     auto.cards.rename(c, "Un autre titre")  # by the Director: told
     assert "Ta carte 1 a été renommée : « Un tableau précis » devient « Un autre titre »." in auto.sessions.get("card-1").messages[-1].body
-    after = auto.cards.get(c).orchestrator
+    after = auto.cards.get(c).handler
     assert after is not None and (after.name, after.id) == (before.name, before.id)
     assert [s.id for s in auto.cards.get(c).sessions] == [before.id]
 
@@ -559,7 +557,7 @@ name = "Planned"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -600,7 +598,7 @@ def test_a_decision_on_an_optional_artifact_is_awaited_and_taken_without_it(plan
     deposit(planned, c, "framing", tmp_path)
     assert awaited_on(planned, c) == [("framing", ["framing"])]  # the plan, not deposited, is ignored
     decide(planned, c, "framing", "go")  # and does not refuse the verdict
-    assert planned.cards.set_state(c, "build", ORCHESTRATOR).state == "build"
+    assert planned.cards.set_state(c, "build", HANDLER).state == "build"
 
 
 def test_an_optional_artifact_deposited_is_covered_by_the_decision_and_closed_by_it(planned, tmp_path):

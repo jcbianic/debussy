@@ -68,7 +68,7 @@ class CycleRules:
         return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.awaited(facts)]
 
     def due(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the card is due: its orchestrator must deposit their pieces first (`judge.Cycle.due`)."""
+        """The decisions the card is due: its handler must deposit their pieces first (`judge.Cycle.due`)."""
         return [DecisionView.of(x) for x in self._cycle.due(facts)]
 
     def allow(self, facts: d.Facts, decision: str, option: str, note: str) -> Allowed:
@@ -107,7 +107,7 @@ class CycleRules:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
         the decisions only he takes among those it `awaited` (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
-        its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
+        its handler and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
         is the board's (`[activity]`), not the cycle's. `spoke`: when the card last said where it is, or wrote a line of a
         kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
         the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
@@ -145,7 +145,7 @@ class CycleRules:
     ) -> tuple[str, str]:
         """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
         line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
-        name, or what the card says of what waits (`works.wait`); its orchestrator, once it rests, for the pieces it still owes
+        name, or what the card says of what waits (`works.wait`); its handler, once it rests, for the pieces it still owes
         (`judge.Cycle.owed`). A card in line by its rank (`works.turn`) waits for its own session's place."""
         wait = works.wait
         lines = [w.id for w in asked if w.answerable]
@@ -160,7 +160,7 @@ class CycleRules:
                 return "queue", f"session {session}"
             return (wait.who, wait.what) if wait else ("queue", f"message à une sous-session de {session}, attend une place")
         if word == "idle" and (owed := self._cycle.owed(facts)):
-            return "orchestrator", ", ".join(
+            return "handler", ", ".join(
                 f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed
             )
         return "", ""
@@ -177,7 +177,7 @@ class CycleRules:
 
     @property
     def watched(self) -> bool:
-        """Whether the board watches its cards (ADR 0046): it has task masters, and a card's `stalled` is worth computing."""
+        """Whether the board watches its cards (ADR 0046): it has task stewards, and a card's `stalled` is worth computing."""
         return self._watch is not None
 
     def kinds(self, facts: d.Facts) -> tuple[str, ...]:
@@ -232,7 +232,7 @@ class CycleRules:
         if not self._cycle.types:
             raise refused(
                 "NO_TYPE",
-                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite",
+                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son Board Steward, une carte ne s'y pose qu'ensuite",
             )
         t = self._cycle.type(type)
         if t is None:
@@ -262,7 +262,7 @@ class CycleRules:
         return self._cycle.outcome(state)
 
     def post(self, type: str = "") -> str:
-        """What a person reads of the post of the orchestrator of a type of the board ("" its first) (`judge.Cycle.post`)."""
+        """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""
         return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
 
     def on_path(self, facts: d.Facts) -> bool:
