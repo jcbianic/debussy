@@ -99,8 +99,8 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
                      :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" />
-      <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
-        <BoardLine :board="data.board.id" :cards="waiting" />
+      <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count)">
+        <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
       </BaseFold>
       <BaseFold v-if="!data.board.problem" title="Stats" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
@@ -116,8 +116,8 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseFold>
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
-                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
+                 :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.archiving.failure.value || talk.retitling.failure.value"
+                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" @retitle="talk.retitle" />
     <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                  :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value" :failure="recruited.telling.failure.value"
                  @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />

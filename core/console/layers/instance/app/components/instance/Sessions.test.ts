@@ -22,7 +22,7 @@ test("without any, it says what one is for; a new one may start without a subjec
   const { find, emitted } = await mount(Sessions, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "" });
   assert.match(find(".instance-panel__text")!.textContent!, /Une session par sujet/);
   const start = find("button[type=submit]") as HTMLButtonElement;
-  assert.equal(start.textContent, "Nouvelle session");
+  assert.equal(start.getAttribute("aria-label"), "Nouvelle session");
   assert.equal(start.disabled, false);
   (find("form") as HTMLFormElement).dispatchEvent(new Event("submit"));
   assert.deepEqual(emitted.start, [[]]);

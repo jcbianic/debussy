@@ -3,6 +3,7 @@
 // (read as Markdown, or edited: the Director's edit is written straight in the file, and the agent is told at its next assignment), and
 // a question to the agent, in general or about the document open (its text goes with it). Presenter: the page acts (useAgentDocuments,
 // useAgentConversation).
+import { askLabel, documentGroups, documentRelative, documentSize, lastEdit, modeHint, modeLabel } from "../../utils/agentDocuments.ts";
 import type { DocumentList, DocumentRead } from "../../utils/agentDocuments";
 
 const props = defineProps<{ list: DocumentList; doc: DocumentRead | null; editing: boolean; busy?: boolean; error?: string; canAsk: boolean }>();

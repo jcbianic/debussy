@@ -14,10 +14,10 @@ def refusal(fn):
     return e.value.kind, e.value.code
 
 
-def declare(world, id="air", conversation="conversation = true\n"):
+def declare(world, id="air", extra=""):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / f"{id}.toml").write_text(f'instructions = "Tu crées des agents."\n{conversation}')
+    (folder / f"{id}.toml").write_text(f'instructions = "Tu crées des agents."\n{extra}')
 
 
 def test_a_first_message_opens_a_conversation_owned_by_the_director_in_the_instances_repository(world):
@@ -100,19 +100,21 @@ def test_while_debussy_is_paused_nothing_is_born(world):
     assert world.assignments.agent("air").conversations == []
 
 
-def test_an_agent_whose_file_does_not_write_conversation_is_refused_and_says_so_in_its_view(world):
-    declare(world, conversation="")
-    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR)) == ("refused", "CONVERSATION")
-    assert world.assignments.agent("air").agent.conversation is False
-    declare(world, conversation="conversation = false\n")
-    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR)) == ("refused", "CONVERSATION")
+def test_every_agent_converses_whatever_its_file_writes_or_not(world):
     declare(world)
-    assert world.assignments.agent("air").agent.conversation is True
+    assert world.assignments.converse("air", "x", DIRECTOR).outcome == "started"
+    declare(world, "lead", "")
+    assert world.assignments.converse("lead", "y", DIRECTOR).outcome == "started"
+    assert not hasattr(world.assignments.agent("lead").agent, "conversation")  # no flag to read
 
 
-def test_conversation_must_be_a_boolean(world):
-    declare(world, conversation='conversation = "yes"\n')
-    assert ".conversation" in world.assignments.agent("air").agent.error
+def test_a_file_that_still_writes_the_former_conversation_flag_is_refused_saying_to_remove_it(world):
+    for id, line in (("old", "conversation = true\n"), ("off", "conversation = false\n")):
+        declare(world, id, line)
+        error = world.assignments.agent(id).agent.error
+        assert ".conversation" in error and "retirez la clé" in error  # said, not silently ignored (ADR 0067's way for a former key)
+    declare(world, "odd", "weather = true\n")
+    assert ".weather" in world.assignments.agent("odd").agent.error
 
 
 def test_a_conversation_takes_files_and_a_message_may_be_only_files(world):
@@ -132,8 +134,27 @@ def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(wor
     declare(world)
     world.assignments.converse("air", "Crée un agent", DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
-    assert talk.title == "Conversation avec air"
+    assert talk.title == "Crée un agent"
     assert talk.current is not None
     first = world.sessions.get(talk.current.id).messages[0].body
     assert first.endswith("Crée un agent")
     assert "session annotate --help" in first and "qu'une fois" in first and "dérive" in first
+    assert "titre par défaut" not in first
+
+
+def test_a_conversation_about_a_document_is_titled_by_the_directors_line_not_by_the_preface(world):
+    declare(world)
+    world.assignments.converse("air", "Relis-le\navec soin", DIRECTOR, preface="Contexte : un pointeur")
+    [talk] = world.assignments.agent("air").conversations
+    assert talk.title == "Relis-le"
+    first = world.sessions.get(talk.current.id).messages[0].body
+    assert first.endswith("Contexte : un pointeur\n\nRelis-le\navec soin")
+
+
+def test_a_conversation_of_only_files_keeps_the_fallback_title(world):
+    from debussy.session import Attachment
+
+    declare(world)
+    world.assignments.converse("air", "", DIRECTOR, files=[Attachment(name="n.txt", data=b"notes")])
+    [talk] = world.assignments.agent("air").conversations
+    assert talk.title == "Conversation avec air"
