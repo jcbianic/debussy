@@ -207,7 +207,8 @@ def test_a_failed_orchestrator_relaunched_while_the_capacity_is_full_is_queued(a
     assert act.cards.relaunch(c).outcome == "held"
     d = act.cards.get(c)
     assert d.orchestrator is not None and d.orchestrator.status == "failed"  # its runs say so; the message waits
-    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.ended_at)
+    # dated from the arrival of the message that waits, not from the failure
+    assert (d.activity.word, d.activity.since) == ("queued", act.sessions.get(d.orchestrator.name).messages[-1].at)
 
 
 def test_a_card_whose_orchestrator_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):
@@ -305,6 +306,46 @@ def test_a_failed_orchestrator_keeps_its_card_failed_while_a_sub_session_waits(a
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
+
+
+# ---- what moves for a card outside its orchestrator's run (card 50)
+
+
+def _full(w):
+    for name in "abcd":  # the capacity is full
+        w.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+
+
+def _both(w, c):
+    """What the card and its board say of its wait, which are the same."""
+    pair = [(a.word, a.waits_for, a.waits_on, a.since) for a in (w.cards.get(c).activity, placed(w, c).activity)]
+    assert pair[0] == pair[1]
+    return pair[0]
+
+
+def test_a_message_for_a_resting_orchestrator_waits_a_place_in_line_since_it_came(act):
+    c = new(act)
+    end_run(act, cost=0.25)  # the orchestrator is done
+    _full(act)
+    act.cards.tell(c, "reprends")
+    word, who, what, since = _both(act, c)
+    assert (word, who, what) == ("queued", "queue", "message à card-1, attend une place")
+    assert since == act.sessions.get("card-1").messages[-1].at
+
+
+def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for_its_report(act):
+    c = new(act)
+    end_run(act, cost=0.25)
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    _full(act)
+    act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    word, who, what, _ = _both(act, c)
+    assert (word, who, what) == ("queued", "queue", "message à relecture, attend une place")
+    act.agent.finish(act.sessions.get("a").runs[-1].id)
+    act.sessions.sweep()  # a place frees up: the delegation goes
+    word, who, what, since = _both(act, c)
+    assert (word, who, what) == ("running", "delegation", "rapport de reviewer (session relecture)")
+    assert since == act.sessions.get("relecture").session.started_at
 
 
 # ---- progress and relaunching

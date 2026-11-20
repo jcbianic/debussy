@@ -966,7 +966,7 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_r
             orchestrated=True,
             orchestrator=orchestrator,
             active=active,
-            sub_waiting=sub_waiting,
+            waiting=sub_waiting,
         )
 
     assert word() == "queued"

@@ -170,7 +170,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Wait, WaitingView, Works
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -1999,6 +1999,15 @@ class Cards:
         entered = c.state_at or c.created_at
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
         status = "held" if waiting else orchestrator.status if orchestrator is not None else ""  # a message waits for a place
+        waits = [
+            Wait("delegation", f"rapport de {s.role} (session {s.name})", s.started_at, going=True)
+            if s.status in ("starting", "running") or s.tree_active
+            else Wait("queue", f"message à {s.name}, attend une place", s.pending_since or s.started_at)
+            for s in below
+            if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
+        ]
+        if orchestrator is not None and orchestrator.pending and orchestrator.status not in ("starting", "running"):
+            waits.append(Wait("queue", f"message à {orchestrator.name}, attend une place", orchestrator.pending_since))
         works = Works(
             orchestrated=type is not None and type.orchestrator is not None,
             orchestrator_status=status,
@@ -2008,6 +2017,7 @@ class Cards:
             sub_waiting=sub_waiting,
             turn=turn,
             paused=pause[0] if pause else "",
+            waits=tuple(waits),
         )
         at = {e.id: e.at for e in journal if e.id is not None}
         opened = j.unanswered(journal, held, facts.deposits.values()) if cycles is not None and c.archived_at is None else []
