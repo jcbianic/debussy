@@ -56,7 +56,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
         <span v-if="a.late" class="cardtile__late">en retard</span>
-        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">arrêtée · gardée par {{ a.kept_by }}</button>
+        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
         <span class="cardtile__since num">{{ tileSince(a, now) }}</span>
         <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="`Replier la carte ${card.id}`" @click="emit('fold', card.id)">

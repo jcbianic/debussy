@@ -135,3 +135,30 @@ test("a routine opens the same panel with no tab: its presenter with its actions
   assert.deepEqual(emitted.switch, [["hygiene", false]]);
   assert.equal(findAll("[data-test=talk-button]").length, 0);
 });
+
+test("the foot offers to suspend a post, with a note, and asks for it without a confirmation", async () => {
+  const { find, emitted } = await mount(MastersPanel, base);
+  const button = find("[data-test=board-masters-switch]") as HTMLButtonElement;
+  assert.equal(flat(button), "Suspendre");
+  assert.match(flat(find("[data-test=board-masters-switch-note]")!), /Suspendre vaut pour tout le poste \(tous ses task masters\), sur cette machine ; le fichier du board ne change pas\./);
+  assert.equal(find("[data-test=board-masters-off]"), null);
+  button.click();
+  assert.deepEqual(emitted.switch, [["watch", false]]);
+});
+
+test("a post switched off says so in a banner (both effects), and its button resumes it", async () => {
+  const { find, emitted } = await mount(MastersPanel, { ...base, entry: task({ status: "off", off_since: "2026-11-19T09:05:00Z" } as Partial<BoardMasterState>) });
+  assert.match(text(find, "[data-test=board-masters-off]"), /^Suspendu sur cette machine depuis 09:05 : rien ne lui est dit\. Une session déjà au travail continue\. À la reprise, tout ce qui est dû part d'un coup, et de nouveaux task masters peuvent naître, un par tranche de 5 cartes\.$/);
+  assert.equal(find("[data-test=masters-status]")!.getAttribute("data-status"), "off");
+  const button = find("[data-test=board-masters-switch]") as HTMLButtonElement;
+  assert.equal(flat(button), "Reprendre");
+  button.click();
+  assert.deepEqual(emitted.switch, [["watch", true]]);
+});
+
+test("a stage master's banner has no word of new task masters; a routine has no such button", async () => {
+  const { find, set } = await mount(MastersPanel, { ...base, entry: stage({ status: "off", off_since: "2026-11-19T09:05:00Z" } as Partial<BoardMasterState>), stateLabel: "Atterrissage" });
+  assert.doesNotMatch(text(find, "[data-test=board-masters-off]"), /task masters/);
+  await set({ entry: undefined, routine: routine() });
+  assert.equal(find("[data-test=board-masters-switch]"), null);
+});

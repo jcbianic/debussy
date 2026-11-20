@@ -13,6 +13,10 @@ export function useBoardMasters(board: MaybeRefOrGetter<string>, problem: () => 
   const read = usePolledRead<BoardMasters | null>(() => `board-masters-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.masters(toValue(board))), { watch: [() => problem()] });
   const masters = computed<BoardMasterState[]>(() => read.data.value?.masters ?? []);
 
+  // A post switched off or on: the answer is what watches the board now, and takes the place of what was read.
+  const switching = useAct();
+  const switchMaster = (post: string, on: boolean) => switching.run(async () => { read.data.value = await api.switchMaster(toValue(board), post, on); });
+
   const talking = ref(false);
   const message = ref("");
   const shown = ref("");   // the key of the entry whose panel is open, or `routine:<id>`; "": closed
@@ -41,5 +45,5 @@ export function useBoardMasters(board: MaybeRefOrGetter<string>, problem: () => 
     await conversation.refresh();
     return true;
   };
-  return { masters, ready: read.ready, shown, tab, highlight, open, current, routine, show, keeper: keep, talking, talk, message, saying, session, title, chat, say };
+  return { masters, switching, switchMaster, ready: read.ready, shown, tab, highlight, open, current, routine, show, keeper: keep, talking, talk, message, saying, session, title, chat, say };
 }

@@ -108,3 +108,20 @@ test("opening on a card's keeper shows the task master on its Cartes tab, the ca
   assert.equal(result.session.value?.id, "s1");   // a plain opening forgets the keeper
   await unmount();
 });
+
+test("switching a post puts the answer in place of what was read, without reading again", async () => {
+  gateway.on("GET /api/boards/flux/masters", masters);
+  const off = { ...masters, masters: [entry("watch", { status: "off", off_since: "2026-11-19T09:05:00Z" }), masters.masters[1]] };
+  gateway.on("PUT /api/boards/flux/masters/watch", off);
+  gateway.on("PUT /api/boards/flux/masters/stage%3Alanding", off);
+  const { result, unmount } = await mountComposable(() => useBoardMasters("flux", () => false));
+  await tick(0);
+  const reads = gateway.to("GET /api/boards/flux/masters").length;
+  assert.equal(await result.switchMaster("watch", false), true);
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/masters/watch").map((c) => c.body), [{ on: false }]);
+  assert.equal(result.masters.value[0]!.status, "off");
+  assert.equal(gateway.to("GET /api/boards/flux/masters").length, reads);
+  await result.switchMaster("stage:landing", false);   // the key is encoded
+  assert.equal(gateway.to("PUT /api/boards/flux/masters/stage%3Alanding").length, 1);
+  await unmount();
+});

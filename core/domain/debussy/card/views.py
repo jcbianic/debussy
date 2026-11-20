@@ -818,7 +818,8 @@ class MasterState(View):
     stalled: int = 0
     pool: int = 0
     agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
-    status: Literal["unborn", "idle", "running", "failed"]
+    status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
+    off_since: str = ""
     in_charge: int = 0  # the cards told to it
     cards: list[MasterCard] = []  # those told first (by `since`), then those to tell (by `at`)
     next_card: int = 0  # the first card to tell; 0: none known (a stage master's: at the next entry)
