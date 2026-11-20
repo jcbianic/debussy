@@ -202,13 +202,14 @@ class Spot:
 
 
 def commented(
-    card: int, at: str, actor: Caller, text: str, artifact: int, validated: bool, state: str, line: int = 0, anchor: str = ""
+    card: int, at: str, actor: Caller, text: str, artifact: int, validated: bool, state: str, line: int = 0, anchor: str = "", box: str = ""
 ) -> Entry:
     """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare verdict), `validated` its verdict;
     `artifact`, its line; `line`, the line of its file the comment is made on (0: the artifact as a whole) and `anchor` that line's
-    text, which keeps the comment readable when the file is pruned."""
+    text, which keeps the comment readable when the file is pruned; `box`, the box of a dag it is made on."""
     data = {
         "artifact": str(artifact),
+        **({"box": box} if box else {}),
         **({"validated": "1"} if validated else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
     }
@@ -441,14 +442,15 @@ class Notes:
     replies: Mapping[int, Mapping[str, AnswerView]]
     comments: Mapping[int, list[CommentView]]
     states: Mapping[int, Mapping[str, NodeState]] = field(default_factory=dict)  # the boxes of the last dag of each type, by its place
-    follow: Mapping[int, Mapping[str, tuple[str, int]]] = field(
+    follow: Mapping[int, Mapping[str, tuple[Sequence[CommentView], str, int]]] = field(
         default_factory=dict
-    )  # each of those boxes: how far its last send went, the version that took it
+    )  # each of those boxes: its comments, how far its last send went, the version that took it
 
 
 def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str], working: bool = False) -> Notes:
     found = list(lines)
     comments: dict[int, list[CommentView]] = {}
+    boxed: dict[tuple[str, str], list[CommentView]] = {}
     for e in found:
         if e.kind == "comment" and "artifact" in e.data:
             said = CommentView(
@@ -462,8 +464,10 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
             )
             place = int(e.data["artifact"])
             comments.setdefault(place, []).append(said)
+            if e.data.get("box") and place in held:
+                boxed.setdefault((held[place].deposit.type, e.data["box"]), []).append(said)
     sends = [(e.id, r.artifact, r.question) for e in found if e.kind == "reply" and e.id is not None and (r := replied(e))]
-    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, working))
+    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, boxed, working))
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
