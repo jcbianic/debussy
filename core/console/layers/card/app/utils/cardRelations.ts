@@ -10,6 +10,7 @@ export type CardRelationsRead = Schemas["CardRelations"];
 export type CardRelationParty = Schemas["RelationParty"];
 export type CardRelationMessage = Schemas["RelationMessage"];
 export type CardRelationExchange = Schemas["RelationExchange"];
+export type CardInstrumentsRead = Schemas["CardInstruments"];
 
 /** The views of the talk tab; `?lecture=` keeps the one chosen. */
 export type CardLecture = "chat" | "tree" | "relations";
@@ -47,6 +48,36 @@ export function cardRelationsAround(r: CardRelationsRead, centre: string): { top
   return { top, right };
 }
 
+/** The chain of owners from the card's handler down to the centre: the breadcrumb. Deduced from the centre alone, so it stays right
+ * after a reload. A centre nobody knows is the handler. */
+export function cardRelationsTrail(r: CardRelationsRead, centre: string): CardRelationParty[] {
+  const chain: CardRelationParty[] = [];
+  for (let p = party(r, centre); p && !chain.includes(p); p = party(r, p.owner)) { chain.unshift(p); if (p.key === r.root) break; }
+  const root = party(r, r.root);
+  return chain[0]?.key === r.root || !root ? chain : [root];
+}
+/** One step up: the owner of the centre; null at the handler (nothing above to go to). */
+export const cardRelationsUp = (r: CardRelationsRead, centre: string): string | null => {
+  const chain = cardRelationsTrail(r, centre);
+  return chain.length > 1 ? chain.at(-2)!.key : null;
+};
+/** The centre the address asks for (`?centre=`, an assignment's name): that delegation, else the handler, without a word. */
+export const cardRelationsCentre = (r: CardRelationsRead, name: string): string =>
+  (name && r.parties.find((p) => p.kind === "assignment" && p.name === name)?.key) || r.root;
+/** The sentence under a star that has no one on the right: the handler has asked no one yet; a delegation spoke only to its owner. */
+export function cardRelationsNote(r: CardRelationsRead, centre: string): string {
+  const { top, right } = cardRelationsAround(r, centre), name = party(r, centre)?.name ?? "";
+  if (right.length) return "";
+  if (centre === r.root) return `${name} n'a encore sollicité personne : les relations apparaîtront à sa première délégation.`;
+  return `${name} n'a parlé qu'à ${top?.name ?? "personne"} : aucune sous-délégation sur cette carte.`;
+}
+/** The legend of the colours: the roles present around the centre, once each (the Director's own). */
+export function cardRelationsLegend(r: CardRelationsRead, centre: string): { label: string; hue: string }[] {
+  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, string>();
+  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? "Directeur" : p.role, cardPartyHue(p));
+  return [...seen].map(([label, hue]) => ({ label, hue }));
+}
+
 // ---------------------------------------------------------------- the layout
 
 const RADIUS = 262, RADIUS_COMPACT = 215, ARC_FROM = -60, ARC_TO = 90, STEP_MAX = (ARC_TO - ARC_FROM) / 5, COMPACT_BELOW = 600;
@@ -54,19 +85,26 @@ const rad = (deg: number) => (deg * Math.PI) / 180;
 export type CardLabelSide = "centre" | "top" | "right" | "below";
 export interface CardRelationsNode { key: string; slot: "centre" | "top" | "right"; x: number; y: number; r: number; label: { side: CardLabelSide; lines: number } }
 export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean }
-export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; step: number; compact: boolean; viewBox: [number, number, number, number] }
+/** What a ring holds: tools or skills. */
+export type CardInstrumentKind = "tools" | "skills";
+/** A ring (Tools, Skills): at the centre, or a mini one beside the delegate chosen; `who` is the party it speaks of. */
+export interface CardRelationsRing { who: string; kind: CardInstrumentKind; x: number; y: number; r: number; mini: boolean }
+/** The ring that is unfolded (one at a time). */
+export interface CardRingOpen { who: string; kind: CardInstrumentKind }
+export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; rings: CardRelationsRing[]; step: number; compact: boolean; viewBox: [number, number, number, number] }
 
 /** How a label sits: beside the bubble on the right of the circle, under it past 4 o'clock; on as many lines (3 to 0) as the room allows. */
-function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number): CardRelationsNode["label"] {
+function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number, compact = false): CardRelationsNode["label"] {
   if (slot !== "right") return { side: slot, lines: 3 };
-  if (angle >= 45) return { side: "below", lines: step >= 15 || !step ? 2 : step >= 11 ? 1 : 0 };
+  if (angle >= 45) return { side: "below", lines: Math.min(compact ? 1 : 2, step >= 15 || !step ? 2 : step >= 11 ? 1 : 0) };
   const room = step ? RADIUS * rad(step) * Math.cos(rad(angle)) : 99;
-  return { side: "right", lines: room >= 46 ? 3 : room >= 30 ? 2 : room >= 15 ? 1 : 0 };
+  const lines = room >= 46 ? 3 : room >= 30 ? 2 : room >= 15 ? 1 : 0;
+  return { side: "right", lines: compact ? Math.min(1, lines) : lines };   // on a narrow stage the name alone, in a larger type
 }
 
 /** The star around `centre`, for a drawing `width` px wide (narrower than 600: the compact one). The step between two bubbles is 30° up to
  * 6, then the arc closes so that all fit between 1 and 6 o'clock, and the bubbles shrink if the chord runs short. */
-export function cardRelationsLayout(r: CardRelationsRead, centre: string, width: number): CardRelationsLayout {
+export function cardRelationsLayout(r: CardRelationsRead, centre: string, width: number, selected: string | null = null): CardRelationsLayout {
   const { top, right } = cardRelationsAround(r, centre);
   const compact = width > 0 && width < COMPACT_BELOW, R = compact ? RADIUS_COMPACT : RADIUS;
   const dearest = Math.max(0.01, ...r.parties.map((p) => p.cost_usd));
@@ -80,7 +118,7 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
   if (top) nodes.push({ key: top.key, slot: "top", ...on(-90), r: radius(top), label: labelPlace("top", -90, 0) });
   right.forEach((p, i) => {
     const angle = ARC_FROM + i * step;
-    nodes.push({ key: p.key, slot: "right", ...on(angle), r: radius(p) * shrink, label: labelPlace("right", angle, step) });
+    nodes.push({ key: p.key, slot: "right", ...on(angle), r: radius(p) * shrink, label: labelPlace("right", angle, step, compact) });
   });
   const volume = (k: string) => { const c = cardExchangeCounts(r, centre, k); return c.down + c.up; };
   const busiest = Math.max(1, ...nodes.slice(1).map((p) => volume(p.key)));
@@ -93,13 +131,18 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
     key: p.key, ...rim(nodes[0]!, p), width: 1 + 3.5 * Math.sqrt(volume(p.key) / busiest),
     live: cardPartyState(party(r, p.key) ?? ({ states: [] } as never)) === "running" || (centreRuns && p.slot === "top"),
   }));
+  // Tools at 10 o'clock and Skills at 11 on the same circle; the delegate chosen has two small ones at its own 10 and 11.
+  const KINDS: [CardInstrumentKind, number][] = [["tools", -150], ["skills", -120]];
+  const rings: CardRelationsRing[] = KINDS.map(([kind, a]) => ({ who: centre, kind, ...on(a), r: compact ? 28 : 30, mini: false }));
+  const chosen = nodes.find((n) => n.slot !== "centre" && n.key === selected && n.key !== DIRECTOR);
+  if (chosen) for (const [kind, a] of KINDS) rings.push({ who: chosen.key, kind, x: chosen.x + (chosen.r + 24) * Math.cos(rad(a)), y: chosen.y + (chosen.r + 24) * Math.sin(rad(a)), r: 16, mini: true });
   const [x0, top0, x1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
   let y0 = top0, y1 = bottom0;
   for (const p of nodes) {
     y1 = Math.max(y1, p.y + p.r + (p.slot === "centre" ? 70 : p.label.side === "below" ? 60 : 26));
     y0 = Math.min(y0, p.y - p.r - (p.slot === "top" ? 56 : 14));
   }
-  return { nodes, edges, step, compact, viewBox: [x0, y0, x1 - x0, y1 - y0] };
+  return { nodes, edges, rings, step, compact, viewBox: [x0, y0, x1 - x0, y1 - y0] };
 }
 
 // ---------------------------------------------------------------- what a bubble says
@@ -112,6 +155,7 @@ export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: st
   const talk = `↓${down} ↑${up}`;
   if (key === centre) return [`${p.name}${p.persona ? ` · ${p.persona}` : ""}`, `${p.role} · ${plural(p.runs.length, "run")} · ${usd(p.cost_usd)}`];
   if (key === DIRECTOR) return ["Directeur", `crée la carte · ${hour(r.start, zone)}`, talk];
+  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${p.persona || p.role}`, `l'a déclenché · ${hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone)}`, talk];
   const first = p.runs[0], last = p.runs.at(-1);
   const span = first ? `${hour(first.started_at, zone)}–${last?.ended_at ? hour(last.ended_at, zone) : ""}` : "";
   return [p.name, p.persona || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
@@ -165,4 +209,67 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
   const what = x.a === DIRECTOR ? "Directeur" : "délégation";
   const entered = other?.entered ? ` · entré n° ${other.entered} à ${hour(other.first_at, zone)}` : "";
   return { index, total: cardRelationsPartners(r, centre).length, kind: x.a === DIRECTOR ? "director" : "link", title: `${x.a_name} ⇄ ${x.b_name}`, what, summary: `${what} · ↓${x.down} ↑${x.up}${entered}`, items };
+}
+
+// ---------------------------------------------------------------- tools and skills
+
+const KIND_WORD: Record<CardInstrumentKind, { one: string; use: string }> = { tools: { one: "outil", use: "appel" }, skills: { one: "skill", use: "activation" } };
+const held = (read: CardInstrumentsRead, kind: CardInstrumentKind) => (kind === "tools" ? read.tools : read.skills);
+
+/** What a ring says under its name: « 1 outil · 48 appels », « aucun », « illisibles », or « se lit… » while the reading is awaited. */
+export function cardInstrumentsSummary(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind): string {
+  if (!read) return "se lit…";
+  const list = held(read, kind), w = KIND_WORD[kind];
+  if (!list.length) return read.readable ? "aucun" : "illisibles";
+  return `${plural(list.length, w.one)} · ${plural(list.reduce((n, x) => n + x.uses, 0), w.use)}`;
+}
+
+/** The sentence of an open ring that has nothing to list: being read, unreadable, no tool called, no skill activated by `name`; "" when there is something. */
+export function cardInstrumentsEmpty(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, name: string): string {
+  const what = kind === "tools" ? "outils" : "skills";
+  if (!read) return `Les ${what} se lisent…`;
+  if (held(read, kind).length) return "";
+  if (!read.readable) return `${what} illisibles`;
+  return kind === "tools" ? "aucun outil appelé" : `aucun skill activé par ${name}`;
+}
+
+export interface CardInstrumentRow { id: string; label: string; n: number; frac: number; sub: boolean; icon?: "tools" | "skills" | "agent"; empty?: boolean }
+const COMMANDS_SHOWN = 8;
+
+/** The pills of an open ring, in the order read (most used first): a pill per tool with its share of the busiest, a pill per command
+ * under `Bash` (8 at most, then « + n autres »), `Agent` with its own icon; a pill per skill. */
+export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind): CardInstrumentRow[] {
+  if (!read) return [];
+  const list = held(read, kind), most = Math.max(1, ...list.map((x) => x.uses));
+  return list.flatMap((x): CardInstrumentRow[] => {
+    const tool = x as { name: string; uses: number; commands?: { name: string; uses: number }[] };
+    const head: CardInstrumentRow = { id: `${kind === "tools" ? "tool" : "skill"}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / most, sub: false, icon: kind === "skills" ? "skills" : x.name === "Agent" ? "agent" : "tools" };
+    const commands = x.name === "Bash" ? tool.commands ?? [] : [];
+    const rest = commands.slice(COMMANDS_SHOWN);
+    return [
+      head,
+      ...commands.slice(0, COMMANDS_SHOWN).map((c): CardInstrumentRow => ({ id: `cmd:${c.name}`, label: c.name, n: c.uses, frac: c.uses / x.uses, sub: true })),
+      ...(rest.length ? [{ id: "tool:Bash", label: `+ ${plural(rest.length, "autre")}`, n: rest.reduce((n, c) => n + c.uses, 0), frac: 0, sub: true }] : []),
+    ];
+  });
+}
+
+export interface CardRelationsTray { head: { label: string; x: number; y: number }; rows: (CardInstrumentRow & { x: number; y: number; w: number })[]; bottom: number }
+/** The column of an open ring, on the left: its head, then its pills from top to bottom, the commands of Bash indented. A delegate's column
+ * starts at its own height. Nothing open: no rows. `bottom` is the lowest pill, for the drawing to leave room. */
+export function cardRelationsTray(layout: CardRelationsLayout, open: CardRingOpen | null, rows: CardInstrumentRow[], head: string): CardRelationsTray {
+  const x0 = layout.compact ? -285 : -505, w = layout.compact ? 210 : 240;
+  if (!open) return { head: { label: "", x: x0, y: 0 }, rows: [], bottom: 0 };
+  const anchor = layout.nodes.find((n) => n.key === open.who && n.slot !== "centre");
+  const base = layout.compact ? 128 : (layout.rings[0]?.y ?? 0) + 66;
+  let y = anchor ? Math.max(base, anchor.y - 30) : base;
+  const label = { label: head, x: x0, y: y - 6 };
+  y += 20;
+  const placed = rows.map((row, i) => {
+    const out = { ...row, x: row.sub ? x0 + 28 : x0, w: row.sub ? w - 28 : w, y };
+    y += row.sub ? 26 : 33;
+    if (row.sub && !rows[i + 1]?.sub) y += 8;
+    return out;
+  });
+  return { head: label, rows: placed, bottom: placed.at(-1)?.y ?? label.y };
 }

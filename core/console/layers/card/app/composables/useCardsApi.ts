@@ -1,7 +1,7 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardRelationsRead } from "../utils/cardRelations";
+import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
 import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
@@ -53,6 +53,9 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
 
   /** Who worked on it, with whom, and what they said (the registry alone: cheap, read again while a party runs). */
   relations: (id: string) => gateway<CardRelationsRead>(`${at(id)}/relations`),
+
+  /** The tools, skills and connectors one party used (the traces of its sessions: read on demand, never on a tick). */
+  instruments: (id: string, party: string) => gateway<CardInstrumentsRead>(`${at(id)}/instruments`, { query: { party } }),
 
   /** A deposit's file, as text (a framing, a patch). */
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
