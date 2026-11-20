@@ -167,7 +167,7 @@ def test_a_session_signs_its_own_recap_and_writes_on_its_own_card_alone(world, d
     mine, other = (Caller("session", world.sessions.get(f"card-{n}").session.id) for n in (1, 2))
     assert world.cards.recap(done, "Par l'orchestrateur.", mine).by == mine.ref
     assert kind_of(lambda: world.cards.recap(done, "Pas la mienne.", other)) == (Kind.REFUSED, "NOT_YOURS")
-    assert [e.actor for e in world.cards.journal(card=done).lines if e.kind == "recap"] == [mine.ref]
+    assert [e.actor for e in world.journal.page(f"card:{done}").lines if e.kind == "recap"] == [mine.ref]
 
 
 def test_a_recap_line_without_a_file_is_no_recap_it_neither_breaks_the_read_nor_counts(world, done):

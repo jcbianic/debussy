@@ -35,8 +35,9 @@ tiennent pas n'ouvre pas de carte qui irait gonfler la file.
 **D5. La carte née garde sa routine, et le journal le dit.** `cards.routine` (migration 27) la fixe à la création ; la première ligne
 du journal est « née de la routine <id> », signée `engine:routine` (celle de la passe) ou du Directeur (D7). Le dernier
 déclenchement n'est pas gardé à part : c'est la carte la plus récente de la routine, archivée ou non, lue dans `cards` (rien à
-tenir en pas avec elle). L'interrupteur est, lui, un réglage de la machine, comme la capacité : `card_routine_off` (board, routine,
-depuis quand) ; sans ligne, la routine est allumée. Il coupe une routine sans éditer le fichier ; il ne dit rien du fichier.
+tenir en pas avec elle). L'interrupteur est, lui, un réglage de la machine, comme la capacité : une ligne `routine:<id>` de `card_off`
+(board, what, depuis quand) ; sans ligne, la routine est allumée. `card_off` a repris `card_routine_off` (migrations 69 et 70, qui la copient puis la
+suppriment) : l'interrupteur des masters (ADR 0040 et 0046, carte 56) en était le deuxième usage, il l'a généralisé (« Frugal »). Il coupe une routine sans éditer le fichier ; il ne dit rien du fichier.
 
 **D6. Card ne nomme pas Account : le quota est une question que la racine lui passe.** `build.py` donne à `card.wire` une fonction
 `quota(worst) -> bool` (`Accounts.within`) : le niveau du quota est au pire `worst`, un quota inconnu (`neutral`) l'étant de

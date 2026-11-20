@@ -172,3 +172,26 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
     (second,) = stall(w)
     w.cards.sweep()
     assert masters(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}
+
+
+def kept_on_board(w, card):
+    """The `kept_by` of the card's activity, as the board's page reads it."""
+    placed = [p for col in w.cards.on_board("veille").columns for at in col.states for p in at.cards]
+    return next(p.activity.kept_by for p in placed if str(p.card.id) == card)
+
+
+def test_a_stalled_card_says_who_keeps_it_once_told(watched):
+    (c,) = stall(watched)
+    assert watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""  # stalled, not told yet
+    watched.cards.sweep()
+    assert watched.cards.get(c).activity.kept_by == "task-veille-1"
+    assert kept_on_board(watched, c) == "task-veille-1"  # the same field, whoever reads the view
+
+
+def test_a_card_that_goes_on_loses_its_keeper_though_the_watch_still_keeps_it(watched):
+    (c,) = stall(watched)
+    watched.cards.sweep()
+    watched.cards.progress(c, "Je reprends.", ORCHESTRATOR)
+    assert not watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""
