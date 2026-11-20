@@ -1,6 +1,6 @@
 """What a card cost and how that splits (`Cards.cost`): by who worked, by model and by phase, each adding up to one total; the
-delegations below its orchestrator one line per agent delegated to; what belongs to no card never imputed to it. Through the
-interface, on an in-memory ledger; the orchestrator is the session `card-<n>`, the delegations are made up on its assignment."""
+delegations below its handler one line per agent delegated to; what belongs to no card never imputed to it. Through the
+interface, on an in-memory ledger; the handler is the session `card-<n>`, the delegations are made up on its assignment."""
 
 import pytest
 
@@ -16,7 +16,7 @@ name = "Coûts"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"
@@ -34,18 +34,18 @@ def spend(depth, agent, cost):
     return d.Spend(depth, agent, cost)
 
 
-def test_the_orchestrator_the_delegations_and_the_hand_are_told_apart_a_line_for_each_agent_delegated_to():
+def test_the_handler_the_delegations_and_the_hand_are_told_apart_a_line_for_each_agent_delegated_to():
     rows = d.interveners(
         [
             spend(1, "satie", 1.0),
-            spend(0, "card-orchestrator", 4.0),
+            spend(0, "card-handler", 4.0),
             spend(2, "poulenc", 0.5),
             spend(1, "satie", 0.5),
             spend(None, "", 0.25),
         ]
     )
     assert [(r.part, r.agent, r.count, r.cost) for r in rows] == [
-        ("orchestrator", "card-orchestrator", 1, 4.0),
+        ("handler", "card-handler", 1, 4.0),
         ("delegation", "satie", 2, 1.5),
         ("delegation", "poulenc", 1, 0.5),
         ("direct", "", 1, 0.25),
@@ -55,7 +55,7 @@ def test_the_orchestrator_the_delegations_and_the_hand_are_told_apart_a_line_for
 
 @pytest.fixture
 def card(world):
-    """Card 1: its orchestrator's run cost 4 (opus served 3, sonnet 1), and `ravel` delegated 1 then `satie` 0.5 and 0.25."""
+    """Card 1: its handler's run cost 4 (opus served 3, sonnet 1), and `ravel` delegated 1 then `satie` 0.5 and 0.25."""
     world.define("costs", BOARD)
     world.at = "2026-11-08T10:00:00Z"
     n = world.cards.create(NewCard(title="Une carte", board="costs")).id
@@ -76,14 +76,14 @@ def card(world):
 def test_a_card_splits_its_cost_by_who_worked_one_line_per_agent_delegated_to(world, card):
     got = world.cards.cost(str(card))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts] == [
-        ("orchestrator", "card-orchestrator", 1, 4.0),
+        ("handler", "card-handler", 1, 4.0),
         ("delegation", "ravel", 1, 1.0),
         ("delegation", "satie", 2, 0.75),
     ]
     assert got.total_usd == pytest.approx(5.75)
 
 
-def test_the_three_splits_add_up_to_the_total_and_the_orchestrators_share_is_the_cards_activity(world, card):
+def test_the_three_splits_add_up_to_the_total_and_the_handlers_share_is_the_cards_activity(world, card):
     got = world.cards.cost(str(card))
     assert sum(m.cost_usd for m in got.models) == pytest.approx(got.total_usd)
     assert sum(f.cost_usd for f in got.families) == pytest.approx(got.total_usd)
@@ -134,13 +134,13 @@ def test_a_card_with_no_cost_says_zeros(world):
     world.define("costs", BOARD)
     world.cards.create(NewCard(title="Une carte", board="costs"))
     got = world.cards.cost("1")
-    assert got.total_usd == 0 and [(p.part, p.cost_usd) for p in got.parts] == [("orchestrator", 0.0)]
+    assert got.total_usd == 0 and [(p.part, p.cost_usd) for p in got.parts] == [("handler", 0.0)]
     assert got.models == [] and got.families == []
     assert world.cards.cost("1").card == 1
 
 
 def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_models_and_phases(world):
-    """The orchestrator's three runs and a delegation's two each cost what they added to their session's cumulative: the card's cost
+    """The handler's three runs and a delegation's two each cost what they added to their session's cumulative: the card's cost
     is the last cumulative of each session, never a cumulative added again."""
     world.define("costs", BOARD)
     world.at = "2026-11-08T10:00:00Z"
@@ -150,7 +150,7 @@ def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_model
         run = world.sessions.get(name).runs[0].id if i == 0 else world.sessions.tell(Tell(name=name, text="x")).run
         world.agent.served(run, "claude-opus-5-5", cost)
         world.agent.finish(run, cost=cost)
-        world.sessions.sweep()  # the orchestrator's runs read 1.0, 2.5 and 3.0 in the stream
+        world.sessions.sweep()  # the handler's runs read 1.0, 2.5 and 3.0 in the stream
     owner = world.assignments.list(owner=f"card:{n}").assignments[0].key
     told = world.assignments.tell(AssignmentTell(name="rev", text="x", birth=Birth(role="ravel", owner=owner, cwd="/w")))
     world.agent.finish(told.run, cost=0.6)
@@ -160,11 +160,11 @@ def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_model
     world.sessions.sweep()
     got = world.cards.cost(str(n))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts] == [
-        ("orchestrator", "card-orchestrator", 1, 3.0),
+        ("handler", "card-handler", 1, 3.0),
         ("delegation", "ravel", 1, 1.0),
     ]
     assert got.total_usd == pytest.approx(4.0)
     assert sum(m.cost_usd for m in got.models) == pytest.approx(4.0)
     assert sum(p.cost_usd for p in got.phases) == pytest.approx(4.0)
-    orchestrator = world.sessions.get(name).session
-    assert orchestrator.cost_usd == orchestrator.tree_cost_usd == pytest.approx(3.0)  # the tree is the sum of its sessions' own costs
+    handler = world.sessions.get(name).session
+    assert handler.cost_usd == handler.tree_cost_usd == pytest.approx(3.0)  # the tree is the sum of its sessions' own costs
