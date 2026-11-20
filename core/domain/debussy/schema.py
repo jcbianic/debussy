@@ -120,7 +120,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
     card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
-    agent.SCHEMA_V9,  # 74. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0071, H6)
+    agent.SCHEMA_V9,  # 74. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0073, H6)
 )
 
 

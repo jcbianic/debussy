@@ -334,7 +334,7 @@ def master_name(board: str, state: str = "", n: int = 1) -> str:
 
 
 def post_of(thread: str) -> str | None:
-    """The post a master holds by the thread it was born with (ADR 0071, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
+    """The post a master holds by the thread it was born with (ADR 0073, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
     the Board Master's or a recruit's. A name is never cut."""
     return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
 
@@ -513,7 +513,7 @@ class Master:
     name: str
     title: str
     o: Orchestration
-    thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0071, H6)
+    thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0073, H6)
 
 
 @dataclass(frozen=True)
