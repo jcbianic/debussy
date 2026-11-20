@@ -122,3 +122,29 @@ export const CHANGES: CardChange[] = [
     { kind: "add", old: null, new: 2, text: "deux" },
   ] },
 ];
+
+/** A box's question, answered (« x ») at 09:12 or not. */
+const boxQuestion = (id: string, answered = false) => ({
+  id, text: `Question ${id} ?`, context: "", background: "", options: [{ id: "x", label: "X" }, { id: "y", label: "Y" }], recommend: "x", why: "Parce que.", after: null, asked: true,
+  answer: answered ? { option: "x", label: "X", note: "", at: "2026-11-20T09:12:00", actor: "director", actor_name: "Directeur" } : null,
+});
+const box = (id: string, label: string, state: string, level: number, needs: string[], more: Record<string, unknown> = {}) => ({
+  id, label, needs, unblocks: [] as string[], context: "", level, state, questions: [] as ReturnType<typeof boxQuestion>[], prints: {} as Record<string, string>, comments: [], progress: "", taken: 0, ...more,
+});
+const asked = (id: string, n: number, answered = 0) => {
+  const questions = Array.from({ length: n }, (_, i) => boxQuestion(`${id}${i + 1}`, i < answered));
+  return { questions, prints: Object.fromEntries(questions.map((q) => [q.id, `p-${q.id}`])) };
+};
+/** A dag on four levels: « Périmètre » treated, « Données » and « Canal » ready (3 and 2 questions), « Stockage » blocked after « Données », « Rythme » dashed after « Stockage ». */
+export const DAG_NODES = [
+  box("perimetre", "Périmètre", "done", 0, [], { unblocks: ["donnees", "canal"], context: "Ce que le dag couvre.", ...asked("perimetre", 2, 2) }),
+  box("donnees", "Données", "ready", 1, ["perimetre"], { unblocks: ["stockage"], context: "Où vivent les données.", ...asked("donnees", 3) }),
+  box("canal", "Canal", "ready", 1, ["perimetre"], asked("canal", 2)),
+  box("stockage", "Stockage", "blocked", 2, ["donnees"], { unblocks: ["rythme"], ...asked("stockage", 2) }),
+  box("rythme", "Rythme", "dashed", 3, ["stockage"], { context: "Selon le stockage." }),
+];
+export const DAG_TALLY = { done: 1, ready: 2, blocked: 1, dashed: 1 };
+export const DAG: CardShelf = {
+  type: "plan", label: "Le DAG", form: "dag", description: "", count: 1, awaited: false, open: 5, questions: 9, answered: 2,
+  versions: [{ n: 3, validated: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(40, "plan", "plan.toml", { nodes: DAG_NODES, tally: DAG_TALLY })] }],
+};
