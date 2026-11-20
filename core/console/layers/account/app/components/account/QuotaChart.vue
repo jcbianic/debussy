@@ -6,6 +6,7 @@ import type { AccountQuotaHistory, AccountQuotaPeriod } from "../../utils/accoun
 const props = defineProps<{ history: AccountQuotaHistory }>();
 const period = defineModel<AccountQuotaPeriod>({ required: true });
 const series = computed(() => quotaSeries(props.history));
+const { zone } = useFormat();
 </script>
 
 <template>
@@ -14,7 +15,7 @@ const series = computed(() => quotaSeries(props.history));
       <h2>Consommation</h2>
       <BaseSegmented v-model="period" :options="QUOTA_PERIODS" label="Période de la consommation" />
     </div>
-    <p class="quota-history__status" role="status" data-test="quota-history-status">{{ quotaHistoryStatus(history) }}</p>
+    <p class="quota-history__status" role="status" data-test="quota-history-status">{{ quotaHistoryStatus(history, zone) }}</p>
     <BaseLineChart v-if="history.series.length" :start="history.start" :end="history.end" :series="series" unit="de 0 à 100 % utilisé"
                    label="Consommation du quota : la part utilisée de chaque fenêtre, en pourcentage" />
   </section>
