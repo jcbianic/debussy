@@ -1,6 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from conftest import card_branch
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
@@ -449,6 +450,19 @@ def test_a_cards_cost_is_read_apart_and_splits_three_ways(client, world):
         == 0.5
     )
     assert client.get("/cards/9/cost").status_code == 404
+
+
+def test_a_cards_tree_is_its_orchestrators_family_with_its_delegations(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    key = world.assignments.owned("card:1").assignments[0].key
+    world.assignments.tell(AssignmentTell(name="relecture", text="Lis.", birth=Birth(role="reviewer", owner=key)))
+    t = client.get("/cards/1/tree").json()
+    assert [(s["name"], s["depth"]) for s in t["sessions"]] == [("card-1", 0), ("relecture", 1)]
+    assert t["sessions"][1]["link"] == 0 and t["links"][0]["session"] == t["sessions"][1]["id"]
+    world.add_board("plain", "todo")
+    client.post("/cards", json={"title": "U", "board": "plain"})
+    assert client.get("/cards/2/tree").status_code == 404 and client.get("/cards/9/tree").status_code == 404
 
 
 def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(client, world, tmp_path):

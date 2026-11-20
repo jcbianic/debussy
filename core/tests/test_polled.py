@@ -86,7 +86,10 @@ def polled_routes() -> set[str]:
 
 
 def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
-    world.add_board("b", "todo", "doing")
+    world.define(  # its cards have an orchestrator: a card's tree is read from it
+        "b",
+        '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\norchestrator = "card-orchestrator"\n',
+    )
     card = world.cards.create(NewCard(title="Un tableau", board="b"))
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
     job = world.queue.submit(["make"], "/w", DIRECTOR)
