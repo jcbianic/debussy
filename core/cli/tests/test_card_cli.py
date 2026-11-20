@@ -831,6 +831,7 @@ def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli
     assert cli("card", "list", "--board", "self", "--agent", "nobody").output.strip().endswith("-- 0 of 0 card(s)")
     assert cli("card", "list", "--agent", served).exit_code == 2
 
+
 def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_they_said(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
