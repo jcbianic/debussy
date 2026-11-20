@@ -1675,7 +1675,9 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   const { id } = await r.json();
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
-  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo);
+  const schema = join(tmp, "schema.svg");
+  writeFileSync(schema, '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="white"/></svg>');
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo, "--file", schema);
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator(`[data-test=rail-agent-card-orchestrator]`).waitFor();   // started with the card: among the agents that intervened
@@ -1683,8 +1685,13 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
   // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
-  await page.locator("[data-test=card-versions] img").waitFor();
-  assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  await page.locator("[data-test=card-versions] img").first().waitFor();
+  assert.ok(await page.locator("[data-test=card-versions] img[alt='demo.png']").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  // The console is dark by default: an SVG, drawn for a light page, is inverted there (hues kept); a raster never is.
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), true);
+  const filter = (alt) => page.locator(`[data-test=card-versions] img[alt='${alt}']`).evaluate((img) => getComputedStyle(img).filter);
+  assert.equal(await filter("schema.svg"), "invert(1) hue-rotate(180deg)");
+  assert.equal(await filter("demo.png"), "none");
   // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
   assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
@@ -2837,6 +2844,52 @@ test("opened alone, the address of an artifact runs no script in the console's o
   assert.match(await page.locator("#out").innerText(), /cookie : refusé \(SecurityError\)/);   // the Director's cookie is not read there either
   await page.goto(at("notes"));
   assert.equal(await page.title(), "vide");   // its script never ran
+  blocked(before);
+});
+
+// An SVG that tries what a hostile one would: its handler, its script, and a request out. Drawn as an image, none of it runs or leaves.
+const PIEGE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" onload="fetch('/api/svg-a-couru')">
+  <script>fetch('/api/svg-a-couru')</script>
+  <image href="https://diagramme.invalid/x.png" width="10" height="10"/>
+  <rect width="40" height="20" fill="teal"/>
+</svg>`;
+
+test("a trapped SVG is drawn in the tab, the viewer and the page of its artifact, and opened alone: no script runs, no request leaves", async () => {
+  const id = await prototypeCard("Un SVG piégé");
+  const piege = join(tmp, "piege.svg");
+  writeFileSync(piege, PIEGE);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", piege).status, 0);
+  const { artifacts } = await (await gateway(`/cards/${id}`)).json();
+  const raw = `${BASE}/api/cards/${id}/artifacts/${artifacts.find((a) => a.type === "notes").id}`;
+  const before = errors.length;
+  // A request the CSP refuses is still announced by the browser, then fails: what must not happen is one that is answered.
+  const asked = [], left = [];
+  const trap = (req) => /svg-a-couru|diagramme\.invalid/.test(req.url());
+  const spy = (req) => { if (trap(req)) asked.push(req); };
+  const answered = (res) => { if (trap(res.request())) left.push(res.url()); };
+  page.on("request", spy);
+  page.on("response", answered);
+  const drawn = (selector) => page.locator(selector).evaluate((img) => img.complete && img.naturalWidth > 0);
+  try {
+    await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+    await page.locator("[data-test=card-versions] img[alt='piege.svg']").waitFor();
+    assert.ok(await page.waitForFunction(() => { const i = document.querySelector("[data-test=card-versions] img[alt='piege.svg']"); return i?.complete && i.naturalWidth > 0; }), "the thumbnail is drawn");
+    await page.click("[data-test=card-image-open]");
+    await page.locator("[data-test=card-viewer] img[alt='piege.svg']").waitFor();
+    await page.waitForFunction(() => { const i = document.querySelector("[data-test=card-viewer] img"); return i?.complete && i.naturalWidth > 0; });
+    assert.ok(await drawn("[data-test=card-viewer] img"), "the viewer draws it");
+    await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);
+    await page.locator("[data-test=artifact-page] img[alt='piege.svg']").waitFor();
+    await page.waitForFunction(() => { const i = document.querySelector("[data-test=artifact-page] img"); return i?.complete && i.naturalWidth > 0; });
+    assert.ok(await drawn("[data-test=artifact-page] img"), "its page draws it");
+    await page.goto(raw);   // alone, as a document: the root is the svg, and nothing of it ran
+    await page.waitForLoadState("load");
+    assert.equal(await page.evaluate(() => document.documentElement.localName), "svg");
+    await page.waitForTimeout(500);   // a script that ran would have asked by now
+  } finally { page.off("request", spy); page.off("response", answered); }
+  assert.deepEqual(left, [], "no request to svg-a-couru nor diagramme.invalid was answered");
+  for (const req of asked) assert.match(req.failure()?.errorText ?? "", /csp/i, `${req.url()} was stopped by the CSP`);
+  assert.ok(!asked.some((r) => /svg-a-couru/.test(r.url())), "the script and the handler never ran");
   blocked(before);
 });
 

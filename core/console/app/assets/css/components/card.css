@@ -148,7 +148,9 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-version__files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .card-file { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
 .card-file[data-wide] { grid-column: 1 / -1; }
-.card-file__open { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.card-file__open { padding: 0; border: 0; background: var(--sk-surface); cursor: zoom-in; }
+/* An SVG draws its own colours for a light page: in dark mode it is inverted, hues kept. A raster never is. */
+html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file video { display: block; width: 100%; max-height: 70vh; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
 .card-file figcaption { font-size: 12.5px; }

@@ -362,7 +362,8 @@
 .viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .viewer__zoom { display: inline-flex; align-items: center; margin-left: auto; }
 .viewer__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
-.viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; }
+.viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; background: var(--sk-surface); }
+html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .viewer img { display: block; width: 100%; max-width: none; height: auto; }
 .viewer[data-zoom="150"] img { width: 150%; }
 .viewer[data-zoom="200"] img { width: 200%; }
