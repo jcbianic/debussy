@@ -66,6 +66,6 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   orchestrator: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its orchestrator's runs did (dearer: read while a run goes, and when one starts or ends). */
   orchestratorTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
-  /** Its orchestrator's family: its root and every sub-session below, who said what to whom. */
-  orchestratorTree: (id: string) => gateway<Schemas["Tree"]>(`/api/sessions/${encodeURIComponent(id)}/tree`),
+  /** Its tree: its orchestrator's family with the sessions of its delegations drawn under their owner, who said what to whom. */
+  cardTree: (card: string) => gateway<Schemas["Tree"]>(`/api/cards/${encodeURIComponent(card)}/tree`),
 });

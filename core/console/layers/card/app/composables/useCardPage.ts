@@ -77,7 +77,7 @@ export function useCardPage(id: Ref<string>) {
   const recapped = useCardRecap(id, () => data.value?.recapped_at);   // read once it exists and again when a new one is written
   const costed = useCardCost(id, computed(() => !!data.value), () => changes.value);   // the cost, in the rail and beside the timeline: read when the card moved, never on a tick
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
-  const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
+  const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB, () => id.value);
   /** Told to its orchestrator, its conversation is read again (the first message makes it born: the card is read again, which names it). */
   const tell: typeof card.tell = async () => {
     const done = await card.tell();
