@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // An agent's rail: who it presents itself as (its face, its name, its personality), what it may do (who declares it, its model and
 // effort, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
-// of their assignments. Its department sits with its persona, leading to the departments (ADR 0069). `face`: where its image is served, null when it names none; an image that does not load is not drawn.
+// of their assignments. Its department sits with its persona, leading to the departments (ADR 0070). `face`: where its image is served, null when it names none; an image that does not load is not drawn.
 import type { AgentPost, AgentView } from "../../utils/assignments";
 
 const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[] }>();

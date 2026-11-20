@@ -48,7 +48,7 @@ FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what
     "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
     "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
     "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
-    "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0069) : retirez la clé",
+    "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0070) : retirez la clé",
 }
 NAME_MAX = 60
 SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
