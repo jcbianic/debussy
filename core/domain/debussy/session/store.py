@@ -216,6 +216,11 @@ SCHEMA_V13 = """
     ALTER TABLE runs ADD COLUMN missing TEXT NOT NULL DEFAULT '';
 """
 
+# 76. the Debussy that launched a run: its version, and the commit it was installed at (`version@commit`); "" for a run of before.
+SCHEMA_V14 = """
+    ALTER TABLE runs ADD COLUMN debussy TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
