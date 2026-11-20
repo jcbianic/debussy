@@ -58,7 +58,7 @@ def refusal(fn):
 
 
 def kinds(w, card):
-    return [x.kind for x in w.cards.journal(card=str(card)).lines]
+    return [x.kind for x in w.journal.page(f"card:{card}").lines]
 
 
 def bodies(w, name):
@@ -82,10 +82,10 @@ def test_a_card_is_cut_into_consecutive_sub_cards_that_know_their_parent(cut):
 
 def test_the_journal_says_the_split_on_the_mother_and_the_birth_on_each_sub_card(cut):
     cut.cards.split("1", pieces("A", "B"))
-    split = next(x for x in cut.cards.journal(card="1").lines if x.kind == "split")
+    split = next(x for x in cut.journal.page("card:1").lines if x.kind == "split")
     assert "2" in split.text and "3" in split.text and split.actor == "director"
     for n in (2, 3):
-        created = cut.cards.journal(card=str(n)).lines[0]
+        created = cut.journal.page(f"card:{n}").lines[0]
         assert (created.kind, created.text) == ("created", "née du découpage de la carte 1")
 
 
@@ -100,7 +100,7 @@ def test_the_mother_s_own_orchestrator_is_not_told_of_what_it_did_itself(cut):
     before = len(bodies(cut, "card-1"))
     cut.cards.split("1", pieces("A", "B"), mine)
     assert len(bodies(cut, "card-1")) == before
-    assert next(x for x in cut.cards.journal(card="1").lines if x.kind == "split").actor == mine.ref
+    assert next(x for x in cut.journal.page("card:1").lines if x.kind == "split").actor == mine.ref
 
 
 def test_all_or_nothing(cut):
