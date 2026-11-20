@@ -926,3 +926,25 @@ def test_a_session_whose_model_said_no_window_is_shown_against_the_default_one(w
     assert (s.context_used, s.context_window) == (20_000, 0)  # kept as said
     c = world.sessions.get("alpha").session.context
     assert c is not None and c.window == 200_000 and c.share == 0.1
+
+
+# ---- awaits: the agent spoke last, and nothing is left to read
+
+
+def test_a_session_awaits_the_director_once_its_run_has_said_something_and_nothing_waits(world):
+    t = tell(world, "alpha", "un", START)
+    assert not world.sessions.get("alpha").session.awaits  # it runs
+    settle(world, t, result="voici ma réponse", cost=0.1)
+    assert world.sessions.get("alpha").session.awaits
+    assert [s.awaits for s in world.sessions.list().sessions] == [True]
+    tell(world, "alpha", "merci")
+    assert not world.sessions.get("alpha").session.awaits  # the Director answered: it runs again
+
+
+def test_a_session_that_said_nothing_or_failed_awaits_nothing(world):
+    t = tell(world, "alpha", "un", START)
+    settle(world, t, result="", cost=0.1)
+    assert not world.sessions.get("alpha").session.awaits
+    u = tell(world, "beta", "un", START)
+    settle(world, u, result="boum", error=True, rc=1)
+    assert world.sessions.get("beta").session.status == "failed" and not world.sessions.get("beta").session.awaits
