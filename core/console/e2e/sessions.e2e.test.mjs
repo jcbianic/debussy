@@ -25,7 +25,7 @@ const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--s
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "";
-let fluxId;   // the id the system emitted for the board « Le flux » (ADR 0071), read once it is asked for
+let fluxId;   // the id the system emitted for the board « Le flux » (ADR 0073), read once it is asked for
 // The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const json = { "content-type": "application/json" };

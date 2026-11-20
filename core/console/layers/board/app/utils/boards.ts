@@ -108,7 +108,7 @@ export interface NewBoard { name: string; brief: string; repository: string; clo
 
 export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository: "", clone: "" });
 
-/** A name is all it needs: the system emits the board's id (ADR 0071), the Director never types one. */
+/** A name is all it needs: the system emits the board's id (ADR 0073), the Director never types one. */
 export const canCreateBoard = (f: NewBoard) => f.name.trim().length > 0;
 
 /** What the gateway receives: the fields trimmed. */
