@@ -1,7 +1,7 @@
 // The console's ESLint: Nuxt's recommended rules (Vue, TypeScript), without formatting, and the project's architecture rules
 // (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, SESSION_PATH_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 export default withNuxt(
   {
@@ -31,6 +31,13 @@ export default withNuxt(
     ignores: [SESSION_PATH_HOME, "layers/session/nuxt.config.ts", "**/*.test.ts"],
     plugins: { debussy: plugin },
     rules: { "debussy/session-link": "error" },
+  },
+  {
+    name: "debussy/time-zone",
+    files: ["app/**/*.{ts,vue}", "layers/**/*.{ts,vue}"],
+    ignores: [TIME_ZONE_HOME],
+    plugins: { debussy: plugin },
+    rules: { "debussy/time-zone": "error" },
   },
   {
     name: "debussy/shell-names-no-brick",

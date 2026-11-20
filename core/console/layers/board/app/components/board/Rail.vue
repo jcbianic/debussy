@@ -1,18 +1,16 @@
 <script setup lang="ts">
 // The rail of a board, beside its cards and on its definition's page: where its definition is (a link, unless it is the page one is on),
-// what its page does not say (how late a card waits for the Director, who watches its cards), and, on its definition's page, the posts held, in a
+// what its page does not say (how late a card waits for the Director; who watches its cards is the Veille's, above the columns), and, on its definition's page, the posts held, in a
 // fold called « Postes » that starts folded: each holder with the posts it holds, as the brick labels them (its page's rail has the whole team as
 // the recruits). A post is filled from this page, never from the Recrues fold. Its master is the rail's head (MasterRail). Presenter.
 import type { BoardDetail, BoardRecruit } from "../../utils/boards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ detail: BoardDetail; here?: boolean; recruits?: BoardRecruit[] }>();
 const board = computed(() => props.detail.board);
 const facts = computed(() => [
   { label: "Définition", value: shortTime(board.value.updated_at) },
   ...(board.value.activity.late ? [{ label: "Retard", value: `après ${board.value.activity.late} min d'attente du Directeur` }] : []),
-  ...(board.value.watch
-    ? [{ label: "Garde", value: `${board.value.watch.master.agents.map((x) => x.agent).join(", ")} : ${board.value.watch.pool} carte${board.value.watch.pool > 1 ? 's' : ''} chacun, arrêtée après ${board.value.watch.stalled} min` }]
-    : []),
 ]);
 const holders = computed(() => (props.recruits ?? []).filter((r) => r.posts.length));
 const agentsOpen = ref(false);

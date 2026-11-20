@@ -97,7 +97,7 @@ def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_i
         "lead  as Ravel  declared by instance",
         "model opus  effort -  face imagery/ravel.png",
         "skills tdd  tools all  never WebFetch",
-        "department -  reports to -  reported to by -",
+        "department -",
         "1 assignment(s)  $0.00",
     ]
     assert out[5:7] == ["Précis.", "Tu mènes."] and out[7] == "La suite."
@@ -158,28 +158,24 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     assert agent(world, monkeypatch, "compare", noun="agent").exit_code == 2
 
 
-def test_agent_show_prints_its_department_and_its_line_and_list_its_department(world, monkeypatch):
+def test_agent_show_prints_its_department_and_list_its_department(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     (agents / "ravel.toml").write_text('department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
-    (agents / "satie.toml").write_text('department = "Tech"\nreports_to = "ravel"\n')
-    (agents / "faure.toml").write_text('reports_to = "poulenc"\n')
-    satie = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert "department Tech  reports to ravel (Maurice Ravel)  reported to by -" in satie
+    (agents / "faure.toml").write_text("")
     ravel = agent(world, monkeypatch, "show", "--name", "ravel", noun="agent").output.splitlines()
-    assert "department Tech  reports to -  reported to by satie" in ravel
+    assert "department Tech" in ravel and not any("reports to" in x for x in ravel)
     faure = agent(world, monkeypatch, "show", "--name", "faure", noun="agent").output.splitlines()
-    assert "department -  reports to -  reported to by -" in faure
-    assert '  ! reports_to = "poulenc" : aucun agent de ce nom ; il est lu en tête de sa ligne' in faure
+    assert "department -" in faure
     listed = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
-    assert listed[0].startswith("faure") and listed[1].startswith("  ! reports_to") and listed[2].split()[-2:] == ["in", "Tech"]
+    assert listed[0].startswith("faure") and listed[1].split()[-2:] == ["in", "Tech"]
 
 
-def test_agent_delegate_asks_an_agent_below_the_callers_own_in_the_line_and_out_of_it_is_refused(world, cli):
+def test_agent_delegate_asks_any_agent_declared_and_one_already_in_the_chain_is_refused(world, cli):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "ravel.toml").write_text("")
-    (folder / "satie.toml").write_text('reports_to = "ravel"\n')
+    (folder / "satie.toml").write_text("")
     told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
     inside = {"DEBUSSY_SESSION_ID": told.session}
     r = cli("agent", "delegate", "--to", "satie", "--name", "relecture", "--brief", "Relis la PR 12.", "Dis-moi", "tout.", env=inside)
@@ -188,7 +184,8 @@ def test_agent_delegate_asks_an_agent_below_the_callers_own_in_the_line_and_out_
     assert (d.role, d.owner_name, d.requester) == ("satie", "ravel-7", told.session)
     assert world.sessions.get("relecture").messages[0].body == "Relis la PR 12.\n\n---\n\nDis-moi tout."
     refused = cli("agent", "delegate", "--to", "ravel", "x", env={"DEBUSSY_SESSION_ID": world.sessions.get("relecture").session.id})
-    assert refused.exit_code == 3 and "satie n'a personne sous lui" in refused.output
+    assert refused.exit_code == 3 and "ravel est déjà dans la chaîne (ravel → satie)" in refused.output
+    assert cli("agent", "delegate", "--to", "nobody", "x", env=inside).exit_code == 3
     assert cli("agent", "delegate", "--to", "satie", "x").exit_code == 3  # outside any session: the Director delegates to nobody
     assert [x.split()[:4] for x in cli("agent", "show", "--name", "ravel").output.splitlines() if x.startswith("delegated")] == [
         ["delegated", "to", "satie", d.key]
@@ -321,6 +318,30 @@ def test_agent_costs_prints_what_a_session_costs_in_a_window_and_its_exit_codes(
     assert agent(world, monkeypatch, "costs", "--id", "personne", noun="agent").exit_code == 1
 
 
+def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps_what_in_the_list(world, monkeypatch):
+    repository = world.folder.parent
+    (repository / "agents").mkdir(exist_ok=True)
+    (repository / "agents" / "architect.toml").write_text('owns = ["instance:notes/", { path = "repo:docs/", mode = "strict" }]\n')
+    (repository / "notes").mkdir()
+    (repository / "notes" / "a.md").write_text("Un arbitrage\n")
+    r = agent(world, monkeypatch, "documents", "--name", "architect", noun="agent")
+    assert r.exit_code == 0
+    assert r.output.splitlines()[0].split() == ["instance:notes", "shared"]
+    assert r.output.splitlines()[1].split()[:2] == ["repo:docs", "strict"] and "!" in r.output.splitlines()[1]
+    assert "instance:notes/a.md" in r.output
+    assert (
+        agent(world, monkeypatch, "documents", "--name", "architect", "--path", "instance:notes/a.md", noun="agent").output
+        == "Un arbitrage\n\n"
+    )
+    assert (
+        json.loads(agent(world, monkeypatch, "documents", "--name", "architect", "--json", noun="agent").output)["documents"][0]["name"]
+        == "a.md"
+    )
+    assert "keeps instance:notes, repo:docs (strict)" in agent(world, monkeypatch, "list", noun="agent").output
+    assert agent(world, monkeypatch, "documents", "--name", "ghost", noun="agent").output.strip() == "this agent keeps no document"
+    assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0
+
+
 # ---- the Director talks about an agent with the instance's master (card 34)
 
 
@@ -353,3 +374,17 @@ def test_tell_is_refused_inside_a_session(world, cli, monkeypatch, tmp_path):
     monkeypatch.setenv("DEBUSSY_SESSION_ID", lead)
     r = run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "x"])
     assert r.exit_code == 3 and "seul le Directeur" in r.output
+
+
+def test_session_tell_by_name_launches_a_run_of_an_assignment_that_expects_the_tools_of_its_agent(world, monkeypatch):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Bash(debussy *)", "Read"]\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    first = world.sessions.get("lead-7").runs[-1].id
+    world.agent.finish(first, result="Fait.")
+    world.sessions.sweep()
+
+    agent(world, monkeypatch, "list")  # the CLI is wired to this world
+    r = agent(world, monkeypatch, "tell", "--name", "lead-7", "encore", noun="session")  # the direct path, no owner given
+    assert r.exit_code == 0, r.output
+    assert world.sessions.get("lead-7").runs[-1].expects == ["Bash", "Read"]

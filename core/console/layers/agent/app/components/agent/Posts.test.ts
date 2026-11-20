@@ -7,7 +7,7 @@ import Posts from "./Posts.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o,
   }) as AgentView;
 
 test("a box per post, where it is and its function, its agents each with its weight and its share, the one on duty said", async () => {
@@ -35,4 +35,11 @@ test("a post that holds requests leads to them from its box, and one that has no
   const boxes = findAll("[data-test=org-post]");
   assert.equal(boxes[0]!.querySelector("[data-test=org-post-requests]")!.getAttribute("href")!.endsWith("/poste-master-flux"), true);
   assert.equal(boxes[1]!.querySelector("[data-test=org-post-requests]"), null);
+});
+
+test("« Converser » on an agent that holds a post asks for its conversation", async () => {
+  const posts = [{ scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef", function: "chief", function_name: "Chef", agents: [{ id: "ravel", name: "Ravel", weight: 1, share: 100, on_duty: false }], requests: "" }];
+  const { find, emitted } = await mount(Posts, { posts, agents: [agent("ravel", { name: "Ravel" })] });
+  (find("[data-test=org-post-agent] [data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.talk, [["ravel"]]);
 });

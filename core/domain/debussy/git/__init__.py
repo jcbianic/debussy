@@ -15,9 +15,11 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills)
     READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
+    tree(root)                                what `debussy test` measures of that tree (`Tree`): its commit, whether it is dirty, its base, what
+                                              it changed against it and the lines of each tracked file; None when git says nothing
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
-`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
+`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
 anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions."""
 
 from debussy.git.branch import BranchChanges, branch_changes
@@ -27,6 +29,7 @@ from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import PULL, clone, head, root, run, tags, update
+from debussy.git.tree import Tree, tree
 
 __all__ = [
     "GH",
@@ -38,6 +41,7 @@ __all__ = [
     "Issue",
     "IssueProject",
     "Pull",
+    "Tree",
     "branch_changes",
     "clone",
     "head",
@@ -47,5 +51,6 @@ __all__ = [
     "root",
     "run",
     "tags",
+    "tree",
     "update",
 ]
