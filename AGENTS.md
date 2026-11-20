@@ -205,7 +205,7 @@ cd core && uv run debussy test
 
 It runs, in order, stopping at the first failure (`core/cli/debussy_cli/checkout.py`, `default_steps`: Debussy's own steps, a board's `[[test]]` replacing them for its cards): `uv run ruff check`, `uv run ruff
 format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest -n auto --cov` in `core/` (pytest-xdist, a worker per core), then `pnpm gen:gateway` (the gateway's types, which the console's tests import), `pnpm lint`, `pnpm test`, `pnpm
-typecheck`, `pnpm e2e` in `core/console/`; run one alone while you work. `uv run debussy test --fast` is the fast track, under a minute: the same up to
+typecheck`, `pnpm e2e` in `core/console/`; run one alone while you work. Run from a checkout (`cd core && uv run debussy test`), it runs on a temporary runtime of its own, removed at the end: it never touches the instance's ledger, measures nothing (it says so) and refuses `--detach`; the instance's `debussy test` is the one that queues, detaches and measures. `uv run debussy test --fast` is the fast track, under a minute: the same up to
 `pnpm test`, pytest with `-m "not slow"` and no coverage floor, no `typecheck`, `e2e` nor report, and no measure. A test that waits on real time (a
 timeout, a kill, a whole pytest run) is marked `@pytest.mark.slow` (`--strict-markers`: the marker is declared in `core/pyproject.toml`); the full
 suite runs it. Off Linux, the test that reads `/proc` (`test_listeners_finds_the_process_that_listens_on_a_port`) is skipped. After a `nuxt prepare`, or on a fresh clone, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then and lint fails on it. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
