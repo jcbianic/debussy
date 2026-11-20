@@ -1,4 +1,4 @@
-"""The agents' files under emitted ids (ADR 0073, PR 5b): `Assignments.rekey` renames `agents/<old>.toml` to the id the ledger's migration drew,
+"""The agents' files under emitted ids (ADR 0076, PR 5b): `Assignments.rekey` renames `agents/<old>.toml` to the id the ledger's migration drew,
 says where a file comes from when its old id is a template's word, gives an id to a file the ledger never cited (an agent never played), and
 leaves what has no file to the ledger alone (H8). Doing it twice changes nothing."""
 

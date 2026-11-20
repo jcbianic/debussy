@@ -35,7 +35,8 @@ démarre le job : sans cela, un job parti par la passerelle n'aurait ni le `PATH
 chaque variable utile aurait fait grossir ; il reste dans le grand livre, que seul l'utilisateur de la machine lit, et **n'est jamais montré** par une vue. Le superviseur pose
 `DEBUSSY_JOB_ID` ; un `debussy run` lancé sous un job (cette variable posée) **exécute la commande en ligne**, sans file, avec son code retour et son `--timeout` : le job
 tient la seule place qu'il attendrait, une file de plus serait un interblocage. `--detach` y est refusé (il n'y a rien à détacher). C'était le plus frugal : refuser aurait
-cassé `debussy test` lancé comme job, dont la tranche d'adoption met les étapes en file.
+cassé `debussy test` lancé comme job, dont la tranche d'adoption met les étapes en file. *Amendé par l'ADR 0075, D1 : le job reçoit
+l'environnement de son appelant moins le contexte de l'instance, et le lanceur en tête de son `PATH`.*
 
 **D4. Admission, pure** comme `session.gates.admit` (`queue/model.py`). Le PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand
 une place se libère, dans l'ordre d'arrivée) ; **la machine retient** (livré, tranche 5) : un niveau au moins égal à `hold_at` (réglage d'instance, `bad` par défaut ;

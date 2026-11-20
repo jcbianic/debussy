@@ -1,4 +1,4 @@
-"""`agent.SCHEMA_V9` gives each assignment of a ledger from before it the thread its name said (ADR 0073, H6): the last reading of the
+"""`agent.SCHEMA_V9` gives each assignment of a ledger from before it the thread its name said (ADR 0076, H6): the last reading of the
 names, frozen in a migration. One case per category."""
 
 from debussy import agent, ids
@@ -14,8 +14,8 @@ def before_the_rekey(path):
 BEFORE = MIGRATIONS[: MIGRATIONS.index(agent.SCHEMA_V9)]
 
 CASES = [
-    ("master-livraison", "board", "livraison", "master"),
-    ("master-livraison.3", "board", "livraison", "master"),
+    ("steward-livraison", "board", "livraison", "steward"),
+    ("steward-livraison.3", "board", "livraison", "steward"),
     ("stage-livraison-staging", "board", "livraison", "stage:staging"),
     ("stage-a-b-c-prod", "board", "a-b-c", "stage:prod"),
     ("task-livraison-2", "board", "livraison", "task:2"),
@@ -24,7 +24,7 @@ CASES = [
     ("agent-lead", "assignment", "1", "about:lead"),
     ("agent-lead.2", "assignment", "1", "about:lead"),
     ("keeper-1", "ticket", "7", ""),
-    ("orchestrator-9", "card", "9", ""),
+    ("handler-9", "card", "9", ""),
     ("talk-lead.x", "director", "", ""),
 ]
 

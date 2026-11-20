@@ -1,4 +1,4 @@
-"""service: `Ids`, the registry of the ids the system emitted (ADR 0073). `emit` draws one, checks it against the registry and what the
+"""service: `Ids`, the registry of the ids the system emitted (ADR 0076). `emit` draws one, checks it against the registry and what the
 caller says to avoid, and inscribes it, in one transaction: it is in the registry from its birth. `known` says whether an id was
 inscribed for a kind; `adopt` inscribes the ids a caller says it holds (a fixture, a machine's files, a migration: the paths the ADR
 names), whatever their form."""
@@ -47,7 +47,7 @@ class Ids:
 
     def rekeyed(self) -> dict[str, dict[str, str]]:
         """The correspondence old id -> emitted id that the ledger's migration left (`id_rekey`), by kind: empty once settled. It is
-        what the step that rewrites the files reads (ADR 0073)."""
+        what the step that rewrites the files reads (ADR 0076)."""
         with self._lock:
             return self._store.rekeyed()
 

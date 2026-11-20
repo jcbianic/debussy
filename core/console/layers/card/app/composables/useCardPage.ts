@@ -1,8 +1,8 @@
-// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: what a decision awaits, else the talk if its orchestrator said what is not read, `useCardSeen`), the state put forward
+// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: what a decision awaits, else the talk if its handler said what is not read, `useCardSeen`), the state put forward
 // on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time) and the split of its cost, which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
-// session's run starts or ends, and every 10 s while the card goes on; and the conversation with its orchestrator, read while its tab is open. Both card pages orchestrate through here; the dashboard draws.
+// session's run starts or ends, and every 10 s while the card goes on; and the conversation with its handler, read while its tab is open. Both card pages orchestrate through here; the dashboard draws.
 export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
@@ -12,7 +12,7 @@ export function useCardPage(id: Ref<string>) {
   watch(id, () => { focus.value = null; });
   const journal = useJournal(() => `card:${id.value}`, { state: () => focus.value ?? "", changed: () => data.value?.journal.length });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
-  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.orchestrator?.runs ?? 0 : undefined), () => talking.value);
+  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value);
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
   const opening = ref<string | null>(null);
   const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? cardDefaultTab(data.value?.groups ?? [], seen.opened.value)));
@@ -77,8 +77,8 @@ export function useCardPage(id: Ref<string>) {
   const recapped = useCardRecap(id, () => data.value?.recapped_at);   // read once it exists and again when a new one is written
   const costed = useCardCost(id, computed(() => !!data.value), () => changes.value);   // the cost, in the rail and beside the timeline: read when the card moved, never on a tick
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
-  const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
-  /** Told to its orchestrator, its conversation is read again (the first message makes it born: the card is read again, which names it). */
+  const talk = useCardTalk(() => data.value?.handler?.id ?? "", () => tab.value === CARD_TALK_TAB);
+  /** Told to its handler, its conversation is read again (the first message makes it born: the card is read again, which names it). */
   const tell: typeof card.tell = async () => {
     const done = await card.tell();
     if (done) await talk.refresh();

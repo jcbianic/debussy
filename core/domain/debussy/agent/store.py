@@ -100,15 +100,15 @@ SCHEMA_V8 = """
     CREATE TABLE assignment_ended (id INTEGER PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL);
 """
 
-# 9. The thread an assignment was born with (ADR 0073, H6): what its owner gave it to hold (`master`, `stage:<state>`, `task:<n>`,
+# 9. The thread an assignment was born with (ADR 0076, H6): what its owner gave it to hold (`steward`, `stage:<state>`, `task:<n>`,
 # `talk`, `about:<agent>`), opaque to the brick but for its own words. A name `<word>-<owner's ref>…` is read only of an owner that is
 # neither the Director nor an assignment: the brick names no other. An assignment born before has the one its name said: the last
-# time a name is read, frozen here. A name that says none (a subject, an orchestrator) leaves '' .
+# time a name is read, frozen here. A name that says none (a subject, an handler) leaves '' .
 SCHEMA_V9 = """
     ALTER TABLE assignments ADD COLUMN thread TEXT NOT NULL DEFAULT '';
-    UPDATE assignments SET thread = 'master'
-      WHERE owner_kind NOT IN ('director', 'assignment', 'session') AND (name = 'master-' || owner_ref OR (substr(name, 1, length('master-' || owner_ref || '.')) = 'master-' || owner_ref || '.'
-        AND substr(name, length('master-' || owner_ref || '.') + 1) != '' AND substr(name, length('master-' || owner_ref || '.') + 1) NOT GLOB '*[^0-9]*'));
+    UPDATE assignments SET thread = 'steward'
+      WHERE owner_kind NOT IN ('director', 'assignment', 'session') AND (name = 'steward-' || owner_ref OR (substr(name, 1, length('steward-' || owner_ref || '.')) = 'steward-' || owner_ref || '.'
+        AND substr(name, length('steward-' || owner_ref || '.') + 1) != '' AND substr(name, length('steward-' || owner_ref || '.') + 1) NOT GLOB '*[^0-9]*'));
     UPDATE assignments SET thread = 'stage:' || substr(name, length('stage-' || owner_ref || '-') + 1)
       WHERE owner_kind NOT IN ('director', 'assignment', 'session') AND substr(name, 1, length('stage-' || owner_ref || '-')) = 'stage-' || owner_ref || '-'
         AND length(name) > length('stage-' || owner_ref || '-');

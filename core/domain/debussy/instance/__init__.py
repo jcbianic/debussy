@@ -8,7 +8,7 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.about()                            # which Debussy runs (the runtime's: its version, its commit, the mode here), for
                                               # which instance, and how its extensions loaded
     keeper.state(); keeper.start(text, caller); keeper.restart(caller); keeper.update(caller)
-                                              # the instance's subjects (assignments of role `instance`, under its master); who may
+                                              # the instance's subjects (assignments of role `instance`, under its steward); who may
                                               # ask the runtime to restart (the Director, a session of the instance) and to update (the
                                               # Director); the state also says what waits for the Director (`attention`)
     keeper.rekey()                            # once, at start: the ids the ledger's migration drew given to the files, the sessions that kept an

@@ -1,6 +1,6 @@
-"""The step that gives the boards and the agents their emitted ids, past the ledger (ADR 0073, PR 5b; `Keeper.rekey`): on a test instance, the files
+"""The step that gives the boards and the agents their emitted ids, past the ledger (ADR 0076, PR 5b; `Keeper.rekey`): on a test instance, the files
 are renamed and translated with their comments as they were, `debussy.toml` too, the sessions that keep an old id are archived (not the card
-orchestrators'), the runtime's folders follow, `rekey.md` says what it did and what it did not touch, and a second pass changes nothing."""
+handlers'), the runtime's folders follow, `rekey.md` says what it did and what it did not touch, and a second pass changes nothing."""
 
 import pytest
 
@@ -17,7 +17,7 @@ TOML = """# L'instance de démonstration.
 id = "demo"
 name = "Démo"
 version = "0.1.0"
-master = { ravel = 2, satie = 1 }  # ravel d'abord
+steward = { ravel = 2, satie = 1 }  # ravel d'abord
 
 [priority]
 boards = ["livraison", "poste-master-livraison"]
@@ -34,15 +34,15 @@ after = "7d"
 BOARD = """# livraison : ravel le tient.
 [board]
 name = "Livraison"
-master = { ravel = 2 }  # ravel
+steward = { ravel = 2 }  # ravel
 [[types]]
 id = "carte"
-orchestrator = { agents = "satie", brief = "ravel, sur livraison" }
+handler = { agents = "satie", brief = "ravel, sur livraison" }
 [[states]]
 id = "todo"
 """
 
-POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"\nfor = "master:livraison"\n'
+POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"\nfor = "steward:livraison"\n'
 
 
 @pytest.fixture
@@ -73,6 +73,12 @@ def talk(world, name, owner, thread):
     world.assignments.tell(AssignmentTell(name=name, text="bonjour", birth=Birth(role="ravel", owner=owner, thread=thread)))
 
 
+def test_a_debussy_toml_that_still_says_the_former_key_is_translated_all_the_same():
+    assert rekey.translated('[instance]\nmaster = "ravel"  # read for a version (ADR 0074)\n', BOARDS, AGENTS) == (
+        '[instance]\nmaster = "k7m2qx"  # read for a version (ADR 0074)\n'
+    )
+
+
 def test_the_step_rewrites_the_files_and_keeps_their_comments(world, instance_):
     keeper, here, _state = instance_
     done = keeper.rekey()
@@ -81,7 +87,7 @@ def test_the_step_rewrites_the_files_and_keeps_their_comments(world, instance_):
     assert (here / "agents" / "w2x4yz.toml").read_text().startswith('template = "hr"\n[persona]')
     board = (world.folder / "b4n8vz.toml").read_text()
     assert board == BOARD.replace("ravel = 2", "k7m2qx = 2").replace('agents = "satie"', 'agents = "p3d9ra"')
-    assert (world.folder / "c5q7wm.toml").read_text() == POSTE.replace("master:livraison", "master:b4n8vz")
+    assert (world.folder / "c5q7wm.toml").read_text() == POSTE.replace("steward:livraison", "steward:b4n8vz")
     assert (here / FILE).read_text() == (
         TOML.replace("ravel = 2, satie = 1", "k7m2qx = 2, p3d9ra = 1")
         .replace('["livraison", "poste-master-livraison"]', '["b4n8vz", "c5q7wm"]')
@@ -104,15 +110,15 @@ def test_the_brief_is_not_touched_and_the_report_says_where_an_old_id_is_still_w
     assert not (state / "documents" / "ravel.jsonl").exists()
 
 
-def test_the_sessions_that_keep_an_old_id_are_archived_but_not_the_card_orchestrators(world, instance_):
+def test_the_sessions_that_keep_an_old_id_are_archived_but_not_the_card_handlers(world, instance_):
     keeper, _, _ = instance_
-    talk(world, "master", "board:livraison", "master")
+    talk(world, "steward", "board:livraison", "steward")
     talk(world, "stage", "board:livraison", "stage:todo")
     talk(world, "talk", "director", "talk")
-    talk(world, "orchestrator", "card:1", "")
+    talk(world, "handler", "card:1", "")
     done = keeper.rekey()
     assert done.archived == 3
-    assert {a.name for a in world.assignments.list(archived=False).assignments} == {"orchestrator"}
+    assert {a.name for a in world.assignments.list(archived=False).assignments} == {"handler"}
 
 
 def test_the_step_runs_only_while_the_ledger_holds_the_correspondence_and_empties_it(world, instance_):

@@ -1,4 +1,4 @@
-"""The module Ids (ADR 0073): the registry of the ids the system emits. A module of the domain, not a brick: it has no command, no
+"""The module Ids (ADR 0076): the registry of the ids the system emits. A module of the domain, not a brick: it has no command, no
 route and no screen of its own, and it names no brick: an id is of a **kind** it knows as a word (`board`, `agent`: the owner's), and it
 reads nothing else. The kernel has no table, and an id is drawn, checked and inscribed in one transaction: the registry is here.
 
