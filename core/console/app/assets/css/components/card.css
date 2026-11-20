@@ -628,6 +628,47 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
   .card-rel .linkpanel__close { display: block; }
 }
 
+/* Tools and skills: the rings, the column of pills they unfold, and the panel that follows. */
+.card-rel__ring { cursor: pointer; outline: none; }
+.card-rel__ring circle { fill: var(--sk-surface); stroke: var(--sk-ink2); stroke-width: 1.5; }
+.card-rel__ring path { fill: none; stroke: var(--sk-ink2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.card-rel__ring[data-mini] circle { stroke: var(--sk-accent); stroke-width: 2; }
+.card-rel__ring[data-mini] path { stroke: var(--sk-accent); }
+.card-rel__ring[data-empty] { opacity: .7; }
+.card-rel__ring[data-open] circle { fill: color-mix(in oklab, var(--sk-accent) 18%, var(--sk-surface)); stroke: var(--sk-accent); stroke-width: 2.5; }
+.card-rel__ring:is(:hover, :focus-visible) circle { stroke: var(--sk-accent); stroke-width: 2.5; }
+.card-rel__mlbl { fill: var(--sk-accent); font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--sk-raised); stroke-width: 4px; stroke-linejoin: round; }
+.card-rel__ring :is(.card-rel__l1, .card-rel__l3) { cursor: pointer; }
+.card-rel__colhead { fill: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; }
+.card-rel__row { cursor: pointer; outline: none; }
+.card-rel__row text { fill: var(--sk-ink); font-size: 12.5px; font-weight: 550; dominant-baseline: central; pointer-events: none; }
+.card-rel__row[data-sub] text { fill: var(--sk-ink2); font: 11.5px var(--sk-font-mono); }
+.card-rel__row[data-empty] { cursor: default; }
+.card-rel__row[data-empty] text { fill: var(--sk-ink3); font-weight: 400; }
+.card-rel__pill { fill: var(--sk-surface); stroke: var(--sk-line2); }
+.card-rel__row[data-empty] .card-rel__pill { fill: none; stroke-dasharray: 3 3; }
+.card-rel__fill { fill: color-mix(in oklab, var(--sk-accent) 15%, transparent); pointer-events: none; }
+.card-rel__rowicon { fill: none; stroke: var(--sk-ink2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.card-rel__tree { fill: none; stroke: var(--sk-line2); stroke-width: 1.2; }
+.card-rel__cnt rect { fill: var(--sk-raised); stroke: var(--sk-line2); }
+.card-rel__cnt text { font: 700 11px var(--sk-font-mono); text-anchor: middle; fill: var(--sk-ink); }
+.card-rel__row:is(:hover, [data-selected]) .card-rel__pill { stroke: var(--sk-accent); stroke-width: 2; }
+.card-rel__row:focus-visible .card-rel__pill { stroke: var(--sk-accent); stroke-width: 3; }
+.card-rel__row[data-selected] .card-rel__pill { fill: color-mix(in oklab, var(--sk-accent) 10%, var(--sk-surface)); }
+.card-rel__usedtitle { flex-basis: 100%; font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sk-ink3); }
+.card-rel__used { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); overflow: hidden; }
+.card-rel__tools { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 10px 12px; list-style: none; }
+.card-rel__tools details { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.card-rel__tools summary { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; cursor: pointer; font-size: 13px; }
+.card-rel__tools summary span { font: 11.5px var(--sk-font-mono); color: var(--sk-ink2); }
+.card-rel__cmds { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 0 8px 6px; }
+.card-rel__cmds button { font: 11px var(--sk-font-mono); padding: 1px 6px; }
+.card-rel__cmds button[aria-pressed="true"] { background: var(--sk-accent); color: var(--sk-on-accent); }
+.card-rel__calls { display: flex; flex-direction: column; gap: 3px; max-height: 320px; margin: 0; padding: 4px 8px 8px; overflow-y: auto; list-style: none; font: 11.5px/1.35 var(--sk-font-mono); }
+.card-rel__calls li { display: grid; grid-template-columns: 3.4em 1fr; gap: 6px; overflow-wrap: anywhere; }
+.card-rel__calls li span { color: var(--sk-ink3); }
+.card-rel__calls li[data-failed] code { color: var(--sk-bad); }
+
 /* CardDecidePanel: a card's verdict in a panel: one reading zone that alone scrolls (a piece, or the answers, by tab), the decisions fixed in the foot; the whole screen on a small one. */
 .card-decide { width: min(var(--sk-talk-width), 100vw); max-width: 100vw; }
 .card-decide__body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }

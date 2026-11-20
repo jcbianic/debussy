@@ -1,6 +1,6 @@
 // A card's relations as the console reads them, for the tests of what draws them: a card whose handler talked to the Director and to
 // `n` delegations, in this order (architects and reviewers by turns; all done: a test sets the states it needs).
-import type { CardRelationsRead } from "../layers/card/app/utils/cardRelations.ts";
+import type { CardInstrumentsRead, CardRelationsRead } from "../layers/card/app/utils/cardRelations.ts";
 
 const T = (min: number) => `2026-11-19T10:${String(min).padStart(2, "0")}:00Z`;
 const party = (key: string, o: object = {}) => ({ key, name: key, kind: "assignment", agent: "", role: "", persona: "", has_face: false, owner: "", owner_name: "", depth: 1, entered: 0, first_at: "", sessions: 1, cost_usd: 1, runs: [], states: [{ at: T(0), state: "done" }], ...o });
@@ -22,4 +22,17 @@ function card(n: number): CardRelationsRead {
 }
 
 
-export const relationsFixture = { T, party, exchange, message, card, DIRECTOR, ROOT };
+const call = (run: number, arg: string, o: object = {}) => ({ at: T(run), session: "s1", run, arg, ok: true, command: "", ...o });
+/** What a party used: Bash (sed 3 times, grep twice, one of them failed), Read, and one skill. `tools: []` for a party that used none. */
+function instruments(o: object = {}): CardInstrumentsRead {
+  return {
+    card: 42, party: "assignment:1", party_name: "card-42", readable: true,
+    tools: [
+      { name: "Bash", uses: 5, commands: [{ name: "sed", uses: 3 }, { name: "grep", uses: 2 }], calls: [call(1, "sed -n 1p a", { command: "sed" }), call(1, "grep x a", { command: "grep" }), call(2, "sed -n 2p a", { command: "sed" }), call(2, "sed -n 3p a", { command: "sed" }), call(3, "grep y a", { command: "grep", ok: false })] },
+      { name: "Read", uses: 2, commands: [], calls: [call(1, "a.py"), call(2, "b.py")] },
+    ],
+    skills: [{ name: "tdd", uses: 2, at: [T(1), T(2)] }], connectors: [], ...o,
+  } as unknown as CardInstrumentsRead;
+}
+
+export const relationsFixture = { T, party, exchange, message, card, instruments, DIRECTOR, ROOT };

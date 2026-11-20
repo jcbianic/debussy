@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp } from "./cardRelations.ts";
 
-const { T, party, exchange, message, card, DIRECTOR } = relationsFixture;
+const { T, party, exchange, message, card, instruments, DIRECTOR } = relationsFixture;
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
@@ -206,4 +206,79 @@ test("on a narrow stage the geometry is the compact one: a smaller circle, bigge
   assert.ok(narrow.nodes.filter((n) => n.slot === "right" && n.label.side === "right").every((n) => n.label.lines <= 1));
   assert.ok(narrow.viewBox[2] < wide.viewBox[2]);
   assert.equal(overlap(cardRelationsLayout(card(20), "assignment:1", 390).nodes), false);
+});
+
+// ---------------------------------------------------------------- tools and skills
+
+test("the two rings of the centre sit on the same circle as the others, Tools at 10 o'clock and Skills at 11", () => {
+  const l = cardRelationsLayout(card(2), "assignment:1", 900);
+  assert.deepEqual(l.rings.map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false]]);
+  const [tools, skills] = l.rings as [typeof l.rings[0], typeof l.rings[0]];
+  assert.ok(Math.abs(Math.hypot(tools.x, tools.y) - 262) < 0.1 && Math.abs(tools.x / 262 - Math.cos((-150 * Math.PI) / 180)) < 0.01);
+  assert.ok(Math.abs(skills.y / 262 - Math.sin((-120 * Math.PI) / 180)) < 0.01);
+  assert.equal(overlap([...l.nodes, ...l.rings.map((g) => ({ x: g.x, y: g.y, r: g.r }))]), false);
+});
+
+test("a chosen delegate has its two mini rings at its own 10 and 11 o'clock; the Director and the centre have none", () => {
+  const l = cardRelationsLayout(card(3), "assignment:1", 900, "assignment:3");
+  const minis = l.rings.filter((g) => g.mini);
+  assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"]]);
+  const at = l.nodes.find((n) => n.key === "assignment:3")!;
+  assert.ok(minis.every((g) => Math.hypot(g.x - at.x, g.y - at.y) > at.r && g.x < at.x), "to its left");
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini).length, 0);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini).length, 0);
+});
+
+test("a ring says what it holds: how many tools and calls, none, unreadable, or that it is being read", () => {
+  assert.equal(cardInstrumentsSummary(instruments({ tools: [instruments().tools[0]!] }), "tools"), "1 outil · 5 appels");
+  assert.equal(cardInstrumentsSummary(instruments(), "tools"), "2 outils · 7 appels");
+  assert.equal(cardInstrumentsSummary(instruments(), "skills"), "1 skill · 2 activations");
+  assert.equal(cardInstrumentsSummary(instruments({ skills: [] }), "skills"), "aucun");
+  assert.equal(cardInstrumentsSummary(instruments({ readable: false, tools: [] }), "tools"), "illisibles");
+  assert.equal(cardInstrumentsSummary(undefined, "tools"), "se lit…");
+});
+
+test("the states of an open ring: reading, unreadable, no tool called, no skill activated", () => {
+  assert.equal(cardInstrumentsEmpty(undefined, "tools", "t3"), "Les outils se lisent…");
+  assert.equal(cardInstrumentsEmpty(undefined, "skills", "t3"), "Les skills se lisent…");
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false, tools: [] }), "tools", "t3"), "outils illisibles")
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false }), "tools", "t3"), "", "what was read is given all the same");
+  assert.equal(cardInstrumentsEmpty(instruments({ tools: [] }), "tools", "t3"), "aucun outil appelé");
+  assert.equal(cardInstrumentsEmpty(instruments({ skills: [] }), "skills", "t3"), "aucun skill activé par t3");
+  assert.equal(cardInstrumentsEmpty(instruments(), "tools", "t3"), "");
+});
+
+test("the rows of the tools: a pill per tool with its share of the busiest, Bash split into its commands, the Agent tool with its icon", () => {
+  const rows = cardInstrumentRows(instruments({ tools: [...instruments().tools, { name: "Agent", uses: 1, commands: [], calls: [] }] }), "tools");
+  assert.deepEqual(rows.map((r) => [r.id, r.n, r.sub, r.icon]), [
+    ["tool:Bash", 5, false, "tools"], ["cmd:sed", 3, true, undefined], ["cmd:grep", 2, true, undefined], ["tool:Read", 2, false, "tools"], ["tool:Agent", 1, false, "agent"],
+  ]);
+  assert.equal(rows[0]!.frac, 1);
+  assert.equal(rows[3]!.frac, 0.4);
+});
+
+test("Bash shows 8 commands at most, then « + n autres » for the rest", () => {
+  const commands = Array.from({ length: 11 }, (_, i) => ({ name: `c${i}`, uses: 11 - i }));
+  const bash = { name: "Bash", uses: 66, commands, calls: [] };
+  const rows = cardInstrumentRows(instruments({ tools: [bash] }), "tools");
+  assert.equal(rows.filter((r) => r.sub).length, 9);
+  const rest = rows.at(-1)!;
+  assert.deepEqual([rest.label, rest.n, rest.id], ["+ 3 autres", 3 + 2 + 1, "tool:Bash"]);
+  assert.equal(cardInstrumentRows(instruments({ tools: [{ ...bash, commands: commands.slice(0, 8) }] }), "tools").filter((r) => r.label.startsWith("+")).length, 0);
+});
+
+test("the rows of the skills: a pill per skill with its activations", () => {
+  assert.deepEqual(cardInstrumentRows(instruments(), "skills").map((r) => [r.id, r.label, r.n]), [["skill:tdd", "tdd", 2]]);
+  assert.deepEqual(cardInstrumentRows(undefined, "tools"), []);
+});
+
+test("an open ring lays its pills in a column on the left, under the head, the commands of Bash indented; one ring is open at a time", () => {
+  const l = cardRelationsLayout(card(2), "assignment:1", 900);
+  const tray = cardRelationsTray(l, { who: "assignment:1", kind: "tools" }, cardInstrumentRows(instruments(), "tools"), "Outils de card-42");
+  assert.equal(tray.head.label, "Outils de card-42");
+  assert.ok(tray.rows.every((r, i) => i === 0 || r.y > tray.rows[i - 1]!.y), "top to bottom");
+  assert.ok(tray.rows.every((r) => r.x < l.rings[0]!.x), "on the left of the ring");
+  assert.ok(tray.rows.find((r) => r.sub)!.x > tray.rows[0]!.x);
+  assert.equal(cardRelationsTray(l, null, [], "").rows.length, 0);
+  assert.equal(tray.bottom, tray.rows.at(-1)!.y);
 });
