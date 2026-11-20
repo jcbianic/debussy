@@ -183,3 +183,11 @@ test("an Enter that ends a composition (IME) sends nothing", async () => {
   assert.notEqual(field(m), null);
   m.unmount();
 });
+
+test("a provisional title is marked for the style to dim it, once given it is not", async () => {
+  const m = await mount(Title, { ...base, provisional: true });
+  assert.equal(m.find(".card-title")!.hasAttribute("data-provisional"), true);
+  await m.set({ provisional: false });
+  assert.equal(m.find(".card-title")!.hasAttribute("data-provisional"), false);
+  m.unmount();
+});
