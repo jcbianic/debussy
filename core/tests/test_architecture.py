@@ -84,7 +84,7 @@ ADAPTERS = {
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "quota"},
-    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon"},  # icon: by pathlib
+    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey"},  # icon, rekey: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
@@ -448,33 +448,37 @@ INTERFACE = {
     # (`debussy agent create --name`; `pull` emits one too, through `templates`, which is no new name)
     # ADR 0073 (card 58, PR 6b): + agent_names: the name of each agent by id (its persona's, else its id), which Board and Card ask for to show
     # the agents of a post beside their ids; the file is read, and the CLI and the console read the name from the view
-    "agent": (51, 30),
+    # ADR 0073 (card 58, PR 5b): + rekey: the agents' files under the ids the ledger's migration drew; a verb of that one migration, to remove once every instance has passed it
+    "agent": (51, 31),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
-        65,
-        40,
-    ),  # + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0073); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+        64,
+        41,
+    ),  # - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0073, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0073); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
         69,
         54,
     ),  # + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070)
     "host": (8, 3),
     "queue": (
-        19,
-        10,
-    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54)
+        20,
+        11,
+    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1)
     "account": (12, 10),
     "instance": (
         13,
-        17,
-    ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        18,
+    ),  # + rekey: the step past the ledger of the one migration that emits the ids (ADR 0073, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (
         25,
         8,
     ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
-    "ids": (4, 3),  # Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1; the interface of a registry of the emitted ids (card 58)
+    "ids": (
+        5,
+        5,
+    ),  # + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
     "journal": (
         16,
         8,
@@ -484,9 +488,9 @@ INTERFACE = {
         0,
     ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
-        43,
+        44,
         0,
-    ),  # + Wait: what moves for a card outside its orchestrator's run (card 50); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    ),  # + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
 }
 
@@ -535,7 +539,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
-    "instance": {"attention", "icon", "rename", "scaffold", "shortcuts", "upkeep"},
+    "instance": {"attention", "icon", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
@@ -1268,6 +1272,7 @@ IN_RUN = {
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a master reads its board
+    "build.py": {"debussy run output"},  # the end of a detached job points to where its output is read
     "card/model.py": {"debussy card show"},
     "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},

@@ -740,6 +740,42 @@ class Boards:
             registered, adopted = registered + more, adopted + again
         return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
 
+    def rekey(self, boards: Mapping[str, str], agents: Mapping[str, str]) -> builtins.list[str]:
+        """The boards' files under the ids the ledger's migration drew (ADR 0073, the one migration; `Ids.rekeyed`, new id by old id): each
+        `boards/<old>.toml` becomes `boards/<new>.toml`, every file of the folder cites the new ids of its agents and of the board it is for
+        (comments and free text as they were; a post's board at the id the core composed, which says no `for`, is given the one that id said), the boards are read again, and a board that had no clone designated is given the one at its
+        old place, `<runtime>/clones/<old>` (nothing is moved). The ids renamed now. Doing it twice changes nothing. A verb of that migration
+        alone, removed once every instance has passed it."""
+        if self._files is None:
+            return []
+        renamed = []
+        for old, new in boards.items():
+            if (text := self._readable(old)) is not None:
+                if poste.takes_model(text) and poste.addressee_of(text) is None and (said := poste.composed_for(old, boards)):
+                    text = poste.with_for(text, said) or text  # a post's board that predates `for` is given the one its old id said
+                self._files.write(new, text)
+                self._files.delete(old)
+                renamed.append(new)
+        for id in self._files.ids():
+            if (text := self._readable(id)) is not None and (said := grammar.translated(text, boards, agents)) != text:
+                self._files.write(id, said)
+        self.sync()
+        for old, new in boards.items():
+            self._designate_old(old, new)
+        return renamed
+
+    def _designate_old(self, old: str, new: str) -> None:
+        """The clones a board had at its old place (`<clones>/<old>`, `<clones>/<old>+<repository>`) designated for its new id, where none is."""
+        if self._clones is None:
+            return
+        with self._lock, self._store.transaction():
+            if (b := self._store.board(new)) is None:
+                return
+            for which, _ in self._clone_ids(b):
+                path = self._clones / (f"{old}+{which}" if which else old)
+                if path.is_dir() and not self._store.clone(new, which):
+                    self._store.designate(new, str(path), which)
+
     def _read_folder(self) -> tuple[builtins.list[str], builtins.list[str]]:
         """The folder read into the ledger: the ids registered, the ids adopted."""
         assert self._files is not None
@@ -771,8 +807,7 @@ class Boards:
     def _write_posts(self) -> bool:
         """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's
         of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
-        A file at the id the core composed before `for`, that takes the model and says none, is given the line `for` and left as it is
-        (the transition, to remove once every instance has gone through it). A file that is there is never written over; one that went
+        A file that is there is never written over; one that went
         while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0073)."""
         assert self._files is not None
         with self._lock:
@@ -788,13 +823,9 @@ class Boards:
         texts = {id: self._readable(id) for id in self._files.ids()}
         held = {to: id for id, text in texts.items() if text is not None and (to := poste.addressee_of(text)) is not None}
         registered = {to: b.id for b in boards if (to := poste.addressee_of(b.definition)) is not None}
-        old = {("instance", ""): poste.INSTANCE, **{("master", b.id): poste.master_of(b.id) for b in boards}}
         written = False
         for to in wanted.keys() - held.keys():
-            text = texts.get(old[to]) if to in old else None
-            if text is not None and poste.takes_model(text) and (given := poste.with_for(text, _for(to))) is not None:
-                self._files.write(old[to], given)
-            elif to in registered:  # its file went, its board stays (its cards with it): made again at its own id
+            if to in registered:  # its file went, its board stays (its cards with it): made again at its own id
                 self._files.write(registered[to], poste.stub(wanted[to], _for(to)))
             else:
                 id = self._ids.emit("board", avoid=set(texts))  # a board of post is a board: its id is emitted too
@@ -1105,10 +1136,10 @@ class Boards:
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("master", board)), "")
 
     def _not_emitted(self, id: str) -> bool:
-        """Whether a file's id has the form of an emitted id that Debussy never emitted (ADR 0073, D1): what a hand can imitate. A file at a
-        word (`livraison`) is adopted as before: the transition, removed once the ids are migrated."""
+        """Whether a file's id is one Debussy never emitted (ADR 0073, D1): a word (`livraison`) or the form of an id that a hand imitated.
+        The registry alone adopts."""
         with self._lock:
-            return is_issued(id) and not self._ids.known(id, "board")
+            return not self._ids.known(id, "board")
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
@@ -1179,9 +1210,7 @@ class Boards:
         return found
 
 
-NOT_EMITTED = (
-    "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at the form of an id is left aside
-)
+NOT_EMITTED = "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at an id Debussy never emitted is left aside
 
 
 def _is_self(text: str) -> bool:

@@ -23,17 +23,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, queue, runtime, session
+from debussy import account, agent, board, card, host, ids, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, engine
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.queue import Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
+from debussy.queue import JobView, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
+from debussy.session import Tell
 
 
 @dataclass(frozen=True)
@@ -99,8 +101,23 @@ class Debussy:
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
+            "jobs": self.queue.report(self._told),
             "quota": self.account.sample(),
         }
+
+    def _told(self, job: JobView) -> bool:
+        """The end of a detached job, told to its owner when that is a session (its key is its id): it wakes, as at the end of a delegation's
+        run. Any other owner (the Director, an engine entry) has no one to wake: it is marked told. False: refused (the pause), said again."""
+        if ":" in job.owner or job.owner in ("director", "external"):
+            return True
+        lasted = f", en {round(seconds(job.started_at, job.ended_at) / 60)} min" if job.started_at and job.ended_at else ""
+        how = "perdu" if job.lost else "expiré" if job.state == "expired" else f"code {job.returncode}"
+        text = f"Ton job {job.id} (`{job.command}`) a fini : {how}{lasted}. Sa sortie : `debussy run output --id {job.id}`."
+        try:
+            self.sessions.tell(Tell(name=job.owner, text=text), engine("sweep"))
+        except DomainError:
+            return False
+        return True
 
 
 def queue_pressure(machine: Host) -> Callable[[], Pressure]:
@@ -185,7 +202,14 @@ def build(settings: Settings | None = None) -> Debussy:
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
     keeper = instance.wire(
-        s, sessions, assignments, here, boards=boards, queue_held=lambda: line.held(), extensions=lambda: extensions.report
+        s,
+        sessions,
+        assignments,
+        here,
+        boards=boards,
+        ids=ids.wire(ledger),
+        queue_held=lambda: line.held(),
+        extensions=lambda: extensions.report,
     )  # the line is wired below
     cards = card.wire(
         ledger,
@@ -241,11 +265,13 @@ def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str
 
 @dataclass(frozen=True)
 class LedgerState:
-    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now)."""
+    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now), and whether the step that
+    rewrites the files under the ids it emitted (`Keeper.rekey`) is still to do."""
 
     path: Path
     version: int
     migrated_from: int
+    rekeying: bool = False  # the ledger holds the correspondence old id -> emitted id (ADR 0073): the files are not rewritten yet
 
     @property
     def what(self) -> str:
@@ -266,7 +292,9 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
             raise
         its_own_debussy(s, Path(__file__))
         ledger = open_ledger(s.ledger, migrate=True)
-    return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
+    with ledger.lock:
+        waiting = bool(ledger.db.execute("SELECT EXISTS (SELECT 1 FROM id_rekey)").fetchone()[0])
+    return LedgerState(s.ledger, ledger.version, ledger.migrated_from, waiting)
 
 
 def its_own_debussy(s: Settings, code: Path) -> None:

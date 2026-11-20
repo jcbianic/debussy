@@ -1,9 +1,15 @@
 """`agent.SCHEMA_V9` gives each assignment of a ledger from before it the thread its name said (ADR 0073, H6): the last reading of the
 names, frozen in a migration. One case per category."""
 
-from debussy import agent
+from debussy import agent, ids
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
+
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
+
 
 BEFORE = MIGRATIONS[: MIGRATIONS.index(agent.SCHEMA_V9)]
 
@@ -31,7 +37,7 @@ def test_a_ledger_from_before_gets_each_assignment_the_thread_its_name_said(tmp_
             (i, name, kind, ref),
         )
     old.db.close()
-    new = open_ledger(tmp_path / "old.sqlite")
+    new = before_the_rekey(tmp_path / "old.sqlite")
     got = [r[0] for r in new.db.execute("SELECT thread FROM assignments ORDER BY id")]
     assert got == [thread for *_, thread in CASES]
 

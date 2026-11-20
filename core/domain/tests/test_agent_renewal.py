@@ -57,7 +57,11 @@ def test_below_its_threshold_the_session_is_resumed(world):
 
 def test_a_model_s_threshold_comes_over_the_instance_s_and_a_post_s_over_both(world):
     strict = Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", relief=Relief(threshold=90, models={"opus": 60})
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        relief=Relief(threshold=90, models={"opus": 60}),
     )
     world.terms_of = strict.terms  # the owner Session reads is this one
     first = tell(strict, "Commence.")

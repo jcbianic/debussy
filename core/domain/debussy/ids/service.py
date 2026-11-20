@@ -45,6 +45,17 @@ class Ids:
             with self._ledger.transaction():
                 return self._adopt(ids, kind)
 
+    def rekeyed(self) -> dict[str, dict[str, str]]:
+        """The correspondence old id -> emitted id that the ledger's migration left (`id_rekey`), by kind: empty once settled. It is
+        what the step that rewrites the files reads (ADR 0073)."""
+        with self._lock:
+            return self._store.rekeyed()
+
+    def settle(self) -> None:
+        """The correspondence emptied: the files are rewritten, the step has nothing left to do."""
+        with self._lock:
+            self._store.settle()
+
     def _emit(self, kind: str, avoid: Collection[str]) -> str:
         for _ in range(TRIES):
             id = self._draw()

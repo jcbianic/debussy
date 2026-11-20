@@ -3,6 +3,7 @@
 // what its page does not say (how late a card waits for the Director; who watches its cards is the Veille's, above the columns), and, on its definition's page, the agents that hold a post of it,
 // in a fold that starts folded (its page's rail has them as the recruits). Its master is the rail's head (MasterRail). Presenter.
 import type { BoardDetail } from "../../utils/boards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ detail: BoardDetail; here?: boolean }>();
 const board = computed(() => props.detail.board);

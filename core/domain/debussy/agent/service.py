@@ -449,6 +449,12 @@ class Assignments:
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
+    def rekey(self, agents: Mapping[str, str]) -> dict[str, str]:
+        """The files of the instance's agents under the ids the ledger's migration drew (`Ids.rekeyed`), the one migration of ADR 0073: each
+        renamed, `template` said for a template's word, an id emitted for a file the ledger never cited. The files that moved, by old id: the
+        agents with no file stay the ledger's. A verb of that migration alone, removed once every instance has passed it."""
+        return self.templates.rekey(agents)
+
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts and have no file in the instance, each with the template to pull (a read of files and of the bricks
         above's posts: the instance's upkeep, never a page that polls)."""

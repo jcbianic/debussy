@@ -91,6 +91,18 @@ def test_a_file_at_the_form_of_an_emitted_id_that_nothing_emitted_is_refused_wit
     assert world.assignments.list().assignments == []  # nothing was born
 
 
+def test_a_file_at_a_word_is_refused_with_its_reason_and_a_reference_to_what_is_neither_an_id_nor_a_template_is_invalid(world):
+    world.registry.lenient = False  # nothing adopts the word: `ravel` is a file written by hand
+    agents_of(world).mkdir()
+    (agents_of(world) / "ravel.toml").write_text('instructions = "Écrit à la main."\n')
+    [listed] = world.assignments.agents().agents
+    assert listed.id == "ravel" and "n'a pas émis cet id" in listed.error and "ravel" not in world.assignments.declared()
+    assert refusal(lambda: world.assignments.resolve("ravel"))[0] == Kind.INVALID  # neither a registered id nor a template's word
+    assert world.assignments.resolve("hr") == "hr"  # a template's word still names the generic agent
+    emitted = world.assignments.create(NewAgent(name="Ravel"), DIRECTOR).id
+    assert world.assignments.resolve(emitted) == emitted
+
+
 def test_a_hand_written_file_is_adopted_by_no_template_either(world):
     agents_of(world).mkdir()
     (agents_of(world) / "p3d9ra.toml").write_text('template = "hr"\ninstructions = "Écrit à la main."\n')
@@ -113,6 +125,7 @@ def test_a_ledger_new_on_this_machine_adopts_the_files_at_the_form_of_an_emitted
     fresh = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world), adopt=True)
     by = {a.id: a for a in fresh.agents().agents}
     assert by["p3d9ra"].error == "" and by["p3d9ra"].name == "Venue d'ailleurs"
+    world.registry.lenient = False
     assert world.registry.known("p3d9ra", "agent") and not world.registry.known("ravel", "agent")  # the word is no emission
 
 

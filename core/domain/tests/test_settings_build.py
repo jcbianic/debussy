@@ -7,17 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from debussy import account, board, build, host, instance, session
+from debussy import account, board, build, host, instance, queue, session
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.queue import FakeExecutor, Queue
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import Start, Tell
+from debussy.session import FakeAgent, Sessions, Start, Tell
 
 
 def test_defaults_derive_from_the_home():
@@ -180,6 +181,7 @@ def _instance(folder: Path, priority: str) -> build.Debussy:
         )
     env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(folder / "runtime"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
     d = build.build(Settings.from_env(env))
+    d.boards._ids.adopt(["a", "b"], "board")  # files written by hand at readable ids: nothing emitted them, the test's registry adopts them
     d.boards.sync()
     return d
 
@@ -306,8 +308,59 @@ def test_the_instance_says_which_claude_folder_it_runs_under(tmp_path):
 
 def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d = _instance(tmp_path, "")
+    d.assignments._ids.adopt(["lead"], "agent")  # registered, with no file: an agent the ledger knows
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
     assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
     assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
+
+
+def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path, monkeypatch):
+    agent, executor = FakeAgent(), FakeExecutor()  # nothing runs for real: the test plays each end and each pass, so no clock decides it
+    monkeypatch.setattr(
+        session, "wire", lambda ledger, s, terms=None: Sessions(ledger, agent, media=s.runtime / "media" / "sessions", terms=terms)
+    )
+    monkeypatch.setattr(
+        queue,
+        "wire",
+        lambda ledger, s, *, pressure=None, terms_for=lambda owner: queue.Terms(): Queue(
+            ledger,
+            executor,
+            env=s.env,
+            paused=s.paused,
+            terms_for=terms_for,  # the machine's load is not read: it would hold a job
+        ),
+    )
+    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    first = d.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))
+    agent.finish(first.run)  # its run ended: the session is idle, as an orchestrator that ended its run
+    d.sweep()
+    owner = d.sessions.get("alpha").session.id
+    executor.stay = True
+    job = d.queue.submit(["true"], str(tmp_path), Caller("session", owner), detached=True)
+
+    def told() -> list[str]:
+        return [m.body for m in d.sessions.get("alpha").messages if f"Ton job {job.id}" in m.body]
+
+    d.sweep()
+    assert told() == []  # the job still runs: nothing to tell
+    assert d.queue.get(job.id).state == "running"
+    executor.finish(job.id, 0)
+    d.sweep()
+    assert len(told()) == 1 and "code 0" in told()[0] and f"debussy run output --id {job.id}" in told()[0]
+    d.sweep()
+    assert len(told()) == 1
+
+
+def test_the_end_of_a_detached_job_of_the_director_is_marked_told_with_no_message(tmp_path):
+    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
+    job = d.queue.submit(["true"], str(tmp_path), DIRECTOR, detached=True)
+    db = sqlite3.connect(tmp_path / "runtime" / "debussy.sqlite")
+    for _ in range(100):
+        d.sweep()
+        if db.execute("SELECT told_at FROM jobs WHERE id = ?", (job.id,)).fetchone()[0]:
+            break
+        time.sleep(0.1)
+    db.close()
+    assert d.sessions.list().sessions == []  # marked told, and nobody to wake

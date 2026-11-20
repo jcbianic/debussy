@@ -125,10 +125,6 @@ def test_an_unknown_model_is_refused_with_the_known_ones_and_the_name_is_still_r
     assert "board.name" in refusal('[board]\nmodel = "poste"\n')
 
 
-def test_the_ids_the_core_composed_for_the_posts_boards_are_kept_for_the_transition_alone():
-    assert poste.INSTANCE == "poste-instance" and poste.master_of("livraison") == "poste-master-livraison"
-
-
 def test_a_board_that_takes_the_model_is_a_board_whose_master_nobody_speaks_to(world):
     b = world.define("poste-instance", poste.stub("Requêtes de l'Instance Master"))
     assert b.master is None and [s.id for s in b.states] == ["cadrage", "en-cours", "fait", "sans-suite"]
@@ -289,35 +285,6 @@ def test_a_request_made_in_such_a_board_wakes_the_master_it_names(world):
     n = world.cards.create(NewCard(title="Où en est-on ?", board="zz9")).id
     world.cards.sweep()
     assert any(f"La requête {n}" in m.body for m in world.sessions.get("master-livraison").messages)
-
-
-def test_a_board_of_post_with_the_old_id_and_no_for_is_given_its_for_line_and_nothing_else(world):
-    world.folder.mkdir(parents=True, exist_ok=True)
-    old = '# le courrier du chef\n[board]\nmodel = "poste"  # le modèle\nname = "Courrier du chef"\ncolor = "teal"\n\n# fin du fichier\n'
-    (world.folder / "poste-master-livraison.toml").write_text(old)
-    (world.folder / "poste-instance.toml").write_text(poste.stub("Requêtes de l'Instance Master"))
-    world.define("livraison", TWO)
-    text = (world.folder / "poste-master-livraison.toml").read_text()
-    assert text == old.replace('model = "poste"  # le modèle\n', 'model = "poste"  # le modèle\nfor = "master:livraison"\n')
-    assert (world.folder / "poste-instance.toml").read_text() == (
-        '[board]\nmodel = "poste"\nfor = "instance"\nname = "Requêtes de l\'Instance Master"\n'
-    )
-    assert world.boards.addressee("poste-master-livraison") == ("master", "livraison")
-    assert world.boards.addressee("poste-instance") == ("instance", "")
-    assert sorted(b.id for b in world.boards.list().boards) == ["livraison", "poste-instance", "poste-master-livraison"]  # none recreated
-    world.boards.sync()
-    assert (world.folder / "poste-master-livraison.toml").read_text() == text  # and the line is written once
-
-
-def test_the_cards_of_a_board_of_post_taken_over_by_the_transition_stay(world):
-    from debussy.card import NewCard
-
-    world.folder.mkdir(parents=True, exist_ok=True)
-    (world.folder / "poste-master-livraison.toml").write_text(poste.stub("Courrier"))
-    world.define("livraison", TWO)
-    n = world.cards.create(NewCard(title="Une requête", board="poste-master-livraison")).id
-    world.boards.sync()
-    assert world.cards.get(str(n)).card.board == "poste-master-livraison"
 
 
 def test_a_board_deleted_takes_the_board_of_requests_that_names_it_whatever_its_id(world):

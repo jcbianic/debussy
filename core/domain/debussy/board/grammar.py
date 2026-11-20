@@ -236,6 +236,7 @@ from debussy.board.model import (
     STAGE_MASTER,
     TASK_MASTER,
     TEST_STEPS_MAX,
+    TRIES_MAX,
     WEIGHT_MAX,
     WORD,
 )
@@ -246,6 +247,7 @@ from debussy.cycle import (
     OUTCOMES,
     SESSION_ONLY,
     WATCH_POOL,
+    WATCH_TRIES,
     Activity,
     CardType,
     ChildrenEnded,
@@ -263,6 +265,7 @@ from debussy.cycle import (
     Watch,
 )
 from debussy.kernel.errors import invalid
+from debussy.kernel.tomlids import Place, retranslate
 
 
 def derived_id(repository: str) -> str:
@@ -383,6 +386,16 @@ def _toml(value: Any) -> str:
             "{ " + ", ".join(f"{k} = {_toml(v) if k == 'agents' else json.dumps(v, ensure_ascii=False)}" for k, v in value.items()) + " }"
         )
     return json.dumps(value, ensure_ascii=False)
+
+
+def translated(text: str, boards: Mapping[str, str], agents: Mapping[str, str]) -> str:
+    """The file `text` with the ids it cites translated (ADR 0073): the agents its posts take (`[board]` and `[[states]]` `master`, `[[types]]`
+    `orchestrator`, `[watch]` `master`, a word, a list, a table of weights or the long form), and the board a post's board is for (`for = "master:<id>"`).
+    Nothing else is touched: a comment, a brief and every other line stay as they were. `boards`, `agents`: new id by old id."""
+    posts = [("[board]", "master"), ("[[states]]", "master"), ("[[types]]", "orchestrator"), ("[watch]", "master")]
+    return retranslate(
+        text, [*(Place(table, key, "post", agents) for table, key in posts), Place("[board]", "for", "word", boards, prefix="master:")]
+    )
 
 
 def recruit(text: str, x: Definition, n: int, agent: str) -> str:
@@ -867,7 +880,7 @@ class _Reader:
         """The board's watch (ADR 0046): its task masters' post and its threshold, both required, its pool, and `silent`, a second threshold
         for a card at work that says nothing, which it may leave out (ADR 0046, D2 bis)."""
         w = self.table(value, "watch")
-        self.keys(w, "watch", {"master", "pool", "stalled", "silent"})
+        self.keys(w, "watch", {"master", "pool", "stalled", "silent", "tries"})
         if "master" not in w:
             raise self.bad("watch.master", NAME_AN_AGENT.format(key="master") + ", dans [watch]")
         master = self.post(w["master"], "watch.master", TASK_MASTER)
@@ -878,7 +891,13 @@ class _Reader:
         pool = w.get("pool", WATCH_POOL)
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
             raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
-        return Watch(master, stalled, pool, silent)
+        tries = w.get("tries", WATCH_TRIES)
+        if not isinstance(tries, int) or isinstance(tries, bool) or not 1 <= tries <= TRIES_MAX:
+            raise self.bad(
+                "watch.tries",
+                f"les fois qu'une carte arrêtée est signalée avant qu'on interroge le Directeur, un entier de 1 à {TRIES_MAX}, pas {tries!r}",
+            )
+        return Watch(master, stalled, pool, silent, tries)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
         raw = self.tables(value, "test")

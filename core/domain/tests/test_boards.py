@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import board as board_brick
+from debussy import ids
 from debussy.board import (
     CAPACITY_MAX,
     MASTER_ROLE,
@@ -37,6 +38,12 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
+
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
+
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 
@@ -721,7 +728,7 @@ def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(t
         (TWO,),
     )
     del old
-    [line] = Journal(open_ledger(path, migrate=True)).of("board:b")
+    [line] = Journal(before_the_rekey(path)).of("board:b")
     assert (line.at, line.actor, line.kind, line.text) == ("2026-11-01T10:00:00Z", Caller("engine", "sweep"), "created", "Deux")
 
 
@@ -743,7 +750,7 @@ def test_the_migration_hands_each_boards_journal_to_the_module_journal_in_its_or
     )
     old.db.commit()
     del old
-    ledger = open_ledger(path, migrate=True)
+    ledger = before_the_rekey(path)
     journals = Journal(ledger).of_each(["board:a", "board:b", "card:1"])
     assert [(x.actor, x.kind, x.text, x.state) for x in journals["board:b"]] == [
         (Caller("director"), "created", "Deux", ""),
@@ -793,6 +800,7 @@ def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(wor
     boards.create(NewBoard(name="A"))
     world.folder.mkdir()
     world.folder.joinpath("b.toml").write_text(TWO)
+    world.registry.adopt(["b"], "board")
     boards.list()
     boards.sync()
     boards.get("b")
@@ -903,10 +911,17 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
 # ---- wiring
 
 
+def adopting(*names):
+    """A ledger of its own whose registry has these boards: files a test writes by hand at readable ids (nothing emitted them)."""
+    ledger = open_ledger(":memory:")
+    ids.Ids(ledger).adopt(names, "board")
+    return ledger
+
+
 def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )
@@ -932,12 +947,16 @@ def test_a_file_written_by_hand_at_the_form_of_an_id_is_refused_with_its_reason(
     assert kind_of(lambda: world.boards.get("k7m2qx")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_adopted_as_before(world):
+def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_refused_with_its_reason(world):
+    world.registry.lenient = False  # nothing adopts the word: it is a file written by hand
     emitted = world.boards.create(NewBoard(name="Essai")).board
     world.written(emitted, TWO)
-    world.folder.joinpath("livraison.toml").write_text(TWO)  # the transition: a word is adopted (removed with the old ids)
+    world.folder.joinpath("medicis.toml").write_text(TWO)
     world.boards.sync()
-    assert {emitted, "livraison"} <= {b.id for b in world.boards.list().boards}
+    assert emitted in {b.id for b in world.boards.list().boards} and "medicis" not in {b.id for b in world.boards.list().boards}
+    [refused] = [u for u in world.boards.list().unloaded if u.id == "medicis"]
+    assert refused.problem == "id non émis par Debussy : un board se crée par `debussy board create --name`"
+    assert kind_of(lambda: world.boards.get("medicis")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_a_ledger_new_on_this_machine_adopts_the_boards_its_repository_carries_and_an_existing_one_refuses_them(world, tmp_path):
@@ -1308,7 +1327,7 @@ def test_an_issue_group_is_refused_when_the_board_lacks_it_or_has_no_repository(
 def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )
@@ -1438,8 +1457,8 @@ def _rows(ledger, sql):
 def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the_default_repositorys(world, tmp_path):
     path = tmp_path / "d.sqlite"
     _ledger_before_the_repository_clones(path)
-    ledger = open_ledger(path, migrate=True)
-    assert ledger.version == len(MIGRATIONS)
+    ledger = before_the_rekey(path)
+    assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert _rows(ledger, "SELECT board, repository, path FROM board_repository_clones ORDER BY board") == [
         ("a", "", "/srv/a"),
         ("later", "", "/srv/later"),
@@ -1513,8 +1532,8 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
     old = _ledger_before_the_groups_name_a_repository(path)
     before = [tuple(r) for r in old.db.execute(GROUP_FIELDS).fetchall()]
     del old
-    ledger = open_ledger(path, migrate=True)
-    assert ledger.version == len(MIGRATIONS)
+    ledger = before_the_rekey(path)
+    assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert [tuple(r) for r in ledger.db.execute(GROUP_FIELDS).fetchall()] == before  # every filter intact
     assert _rows(ledger, "SELECT board, id, repository FROM board_issue_groups ORDER BY board, rowid") == [
         ("a", "tout", ""),
@@ -1929,7 +1948,7 @@ def test_a_board_that_was_self_may_stop_being_so_for_another(world):
 def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_it_does_not_read(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("a", "b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )

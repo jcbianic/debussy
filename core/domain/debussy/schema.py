@@ -46,6 +46,47 @@ LANES_DROPPED = """
     DROP TABLE lanes;
 """
 
+# The ids the system emitted take the place of the boards' and the agents' (ADR 0073, H7 and H8; ADR 0062 amended: a migration may change
+# the key of a line's owner, never its content). `ids.SCHEMA_V2` drew them into `id_rekey`; this entry reads that correspondence and
+# rewrites every column that cites one: the boards' own and their settings, the owners `board:<id>` and `agent:<id>`, the pending jobs'
+# group, the roles, the proposals' agents and the threads `about:<agent>`. The journal's two triggers go and come back identical, so that
+# the lines keep their places and their sequence. The history stays word for word: what an assignment was born of, the texts and data of
+# the journal, the names. `card_watch` is emptied: the task masters are born again at the next stop.
+REKEYED = """
+    UPDATE boards SET id = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = boards.id) WHERE id IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_capacity SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_capacity.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_clones SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_clones.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_issue_groups SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_issue_groups.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_pause SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_pause.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_preset SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_preset.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_queue_share SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_queue_share.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_repository_clones SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_repository_clones.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_state_capacity SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_state_capacity.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_state_pause SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_state_pause.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE card_off SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = card_off.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE cards SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = cards.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE jobs SET group_key = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = jobs.group_key) WHERE group_key IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE sessions SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = sessions.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE assignments SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = assignments.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE artifacts SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = artifacts.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE assignments SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = assignments.owner_ref) WHERE owner_kind = 'agent' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE assignments SET role = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = assignments.role) WHERE role IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE sessions SET role = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = sessions.role) WHERE role IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE agent_proposals SET agent = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = agent_proposals.agent) WHERE agent IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE assignments SET thread = 'about:' || (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = substr(assignments.thread, 7))
+      WHERE thread LIKE 'about:%' AND substr(thread, 7) IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    DELETE FROM card_watch;
+    DROP TRIGGER journal_never_rewritten;
+    DROP TRIGGER journal_never_removed;
+    UPDATE journal SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = journal.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE journal SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = journal.owner_ref) WHERE owner_kind = 'agent' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    CREATE TRIGGER journal_never_rewritten BEFORE UPDATE ON journal
+      BEGIN SELECT RAISE(ABORT, 'a line of a journal is never rewritten'); END;
+    CREATE TRIGGER journal_never_removed BEFORE DELETE ON journal
+      WHEN NOT EXISTS (SELECT 1 FROM journal_purged WHERE owner_kind = OLD.owner_kind AND owner_ref = OLD.owner_ref)
+      BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
+"""
+
 MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V1,  # 1. sessions, runs, messages, events
     session.SCHEMA_V2,  # 2. sessions.title; messages.sender_kind and sender_ref
@@ -120,8 +161,11 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
     card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
-    agent.SCHEMA_V9,  # 74. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0073, H6)
-    ids.SCHEMA_V1,  # 75. ids: the ids the system emitted, each with its kind (ADR 0073, D5)
+    queue.SCHEMA_V7,  # 74. jobs.detached and jobs.told_at: a detached job's end is told to its owner, once (ADR 0052)
+    agent.SCHEMA_V9,  # 75. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0073, H6)
+    ids.SCHEMA_V1,  # 76. ids: the ids the system emitted, each with its kind (ADR 0073, D5)
+    ids.SCHEMA_V2,  # 77. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0073, H8)
+    REKEYED,  # 78. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0073, H7; ADR 0062 amended)
 )
 
 

@@ -13,7 +13,7 @@ def write(world, toml):
 
 
 def assignments(world, denied=()):
-    a = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", denied=denied)
+    a = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", denied=denied)
     world.terms_of = a.terms
     return a
 
