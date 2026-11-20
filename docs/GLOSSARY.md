@@ -443,7 +443,8 @@ _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at on
 
 **Job**:
 One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
-`expired`), when it was asked, started and ended, its return code. French: *travail*.
+`expired`), when it was asked, started and ended, its return code. It is born with a memory limit (the instance's ceiling, copied), keeps the **peak** its tree weighed
+(the sum of the RSS of its processes, those that left its group included) and, when the queue killed the tree for passing the limit, `stopped_by` `memory` (return code 137). French: *travail*.
 _Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
 
 ### Test step
@@ -475,12 +476,23 @@ _Avoid_: Gauge (what draws it), health
 
 **Card**:
 A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its orchestrator may change, and a brief), the **board** it sits on and its
-**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
-levels at most), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
+**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one **parent card** (fixed at its birth, one level: see *Split*), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
 `card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
+
+**Parent card**:
+A card that was **split**: its sub-cards name it (`parent`, fixed at their birth, never changed), and nothing is stored on it (the sub-cards are read by their `parent`, in the order of their numbers). It has no mother of its own, and is split once. The core knows only that link: what a parent card does next (a type of its board that skips the build, `{ children = "ended" }` to validate once its sub-cards have ended) is the board's, declared in its file (ADR 0069). Not a lane (it has no branch, no destination, no common landing). French: *carte mère*.
+_Avoid_: Family (the former word of the legacy console; `CostFamily` is another thing), epic, parent (alone: an owner's parent is another thing), meta card
+
+**Sub-card**:
+A card born of a **split**, on the board of its **parent card**, whole in its own right: its own type, orchestrator, branch and delivery. It carries its `parent`, fixed at birth, and cannot be split. It counts in its parent's progress while it is not archived, and **ended** when it reaches an end state, whatever its outcome. French: *sous-carte*.
+_Avoid_: Child, subtask, task, family member
+
+**Split**:
+The act, and its result, of cutting a card into 2 to 5 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its orchestrator or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
+_Avoid_: Fork, breakdown, decomposition, subdivision
 
 **Own card**:
 The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
@@ -508,7 +520,14 @@ and the **notes** its master writes in it. A runtime has a journal of its own: e
 break something, and each that failed.
 A card's journal is kept by the module Journal (ADR 0062): one table for the lines of any owner, known as `<kind>:<ref>`, one sequence
 of places for all, a line never rewritten nor removed; what a kind means and what its data says stay its owner's.
-_Avoid_: Log, history, card log
+The module reads at any **scope** (ADR 0070): `card:12`, `board:debussy` (the lines of its cards and its own) or `*` (the instance:
+every card's and every board's). What it gives back is a **page**: the lines of one UTC day at a scope, in the order of their places,
+at most 500; `before` a place goes back to the day of the line that precedes it, and `after` a place gives the lines written since, to
+refresh. Each line is read by the **reader** of its owner's kind (Card's, Board's): it says what its owner says of it, in a closed
+vocabulary the module defines, a **weight** (a *fact*, or a *trace*: a deposit, a word on where the card is), a **role** (what the line
+does: opens, moves, edits, holds, keeps, attaches, reports, judges, asks, answers, says, hands, closes, which gives its icon) and a
+**tone** (green or not for a decision). The sentence that says a line is the console's.
+_Avoid_: Log, history, card log, feed, event
 
 **Place**:
 The number of a line in its journal, which says what came before what: the order the board judges on (a decision is fresh when it

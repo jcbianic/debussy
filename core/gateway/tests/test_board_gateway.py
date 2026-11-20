@@ -328,3 +328,21 @@ def test_the_recruitable_are_listed_and_recruiting_edits_the_board_file(client, 
     assert client.post("/boards/livraison/recruits", json={"agent": "ghost"}).status_code == 404
     assert client.post("/boards/livraison/recruits", json={"agent": ""}).status_code == 422
     assert client.get("/boards/absent/recruitable").status_code == 404
+
+
+def test_a_boards_masters_are_read(client, world):
+    world.define(
+        "b",
+        FLOW
+        + 'orchestrator = "card-orchestrator"\n'
+        + '[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nmaster = "lander"\nmaster_after = "4h"\n',
+    )
+    got = client.get("/boards/b/masters").json()
+    assert got["board"] == "b" and [m["id"] for m in got["masters"]] == ["watch", "stage:landing"]
+    watch, stage = got["masters"]
+    assert (watch["kind"], watch["status"], watch["stalled"], watch["pool"], watch["cards"]) == ("task", "unborn", 15, 5, [])
+    assert watch["post"]["agents"][0]["agent"] == "gardien" and (stage["after"], stage["state"]) == (240, "landing")
+    world.define("plain", FLOW)
+    assert client.get("/boards/plain/masters").json() == {"board": "plain", "masters": []}
+    assert client.get("/boards/zz/masters").status_code == 404

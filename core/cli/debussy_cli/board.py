@@ -44,6 +44,8 @@
     debussy board preset --id ID [--name N] [--json]
         the presets of pace the board's file declares (ADR 0054); with --name N, one applied at once: the capacity of the board and of
         its states and the states paused that it names (the others resumed), never the board's pause; says the turns like capacity
+    debussy board masters --id ID [--json]
+        what watches the board: its task masters and stage masters, each with its post, status, cards and next due card
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
@@ -95,7 +97,7 @@ from debussy.board import (
     SetPause,
     SetQueueShare,
 )
-from debussy.card import Routines, RoutineState, StateLineView, TurnsView
+from debussy.card import Masters, Routines, RoutineState, StateLineView, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
@@ -582,6 +584,29 @@ def every_text(minutes: int) -> str:
     return f"{minutes}m"
 
 
+def masters_text(x: Masters) -> str:
+    out = []
+    for m in x.masters:
+        post = ", ".join(f"{h.agent} ({h.share}%)" for h in m.post.agents)
+        if m.kind == "task":
+            head = f"{m.id}: task master, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
+        else:
+            who = f"archivist of {m.state} (stage master)" if m.archiving else f"stage master of {m.state}"
+            head = f"{m.id}: {who}, post {post}, " + (f"after {every_text(m.after)}" if m.after else "on entry")
+        out.append(f"{head}: {m.status}")
+        if m.agents:
+            seen = (f"{a.name} ({f'session {a.current.id}, {a.current.status}' if a.current else 'no session'})" for a in m.agents)
+            out.append(f"  agents: {', '.join(seen)}")
+        for c in m.cards:
+            when = f"stalled since {c.since}" if m.kind == "task" else f"in the state since {c.since}"
+            when = when if c.told else f"due at {c.at}"
+            kept = f", kept by {c.kept_by}" if c.kept_by else ""
+            out.append(f"  card {c.card} « {c.title} » {when}, {'told' if c.told else 'not told'}{kept}")
+        if m.next_card:
+            out.append(f"  next: card {m.next_card} at {m.next_at}")
+    return "\n".join(out or [f"{x.board}: no master (no [watch], no stage master)"])
+
+
 def routine_text(x: RoutineState) -> str:
     r = x.routine
     asks = ", ".join([*([f"quota {r.quota}"] if r.quota else []), *([f"{r.places} place(s)"] if r.places else [])])
@@ -597,6 +622,13 @@ def routines_text(x: Routines) -> str:
 routine_app = typer.Typer(help="A board's routines: the cards it opens by itself. Run one now, switch one off or on.", no_args_is_help=True)
 app.add_typer(routine_app, name="routine")
 Routine = Annotated[str, typer.Option("--routine", help="The routine, by id (a word of the board's file).")]
+
+
+@app.command()
+@guarded
+def masters(id: Id = "", as_json: Json = False) -> None:
+    """Say what watches a board: its task masters and stage masters, each with its post, status, cards and next due card."""
+    output(wiring.debussy().cards.masters(_needed(id)), as_json, masters_text)
 
 
 @app.command()
