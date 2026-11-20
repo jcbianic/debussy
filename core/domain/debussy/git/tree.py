@@ -1,4 +1,4 @@
-"""tree: what `debussy test` measures of a tree, read by Debussy itself, since a figure an agent deposited would only be its claim (ADR 0070):
+"""tree: what `debussy test` measures of a tree, read by Debussy itself, since a figure an agent deposited would only be its claim (ADR 0072):
 the commit, whether the tree holds more than that commit, the base it is compared with, what it changed against that base (the working
 tree included, renames followed) and the lines of every tracked file. Text is read here and counted; what a file is the work of
 (source, test) and what the figures mean are its caller's.

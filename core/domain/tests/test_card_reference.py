@@ -1,4 +1,4 @@
-"""A measure against its reference and the hot spots (ADR 0070): at the writing, in its transaction, the card's measure is compared with the
+"""A measure against its reference and the hot spots (ADR 0072): at the writing, in its transaction, the card's measure is compared with the
 last measure of the last card of its board that ended in success (the card measured left out), and the files most touched by the last 50 such
 cards are weighed. What is computed is kept in the line, frozen: it says `next` as it was then. Through the interface, on an in-memory
 ledger and a real repository."""

@@ -214,7 +214,7 @@ def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world
     assert "debussy run -- <command>" in out  # what is heavy and no step of the board goes through the line as well
 
 
-# --- the measure taken once every step passed in a card's session (ADR 0070)
+# --- the measure taken once every step passed in a card's session (ADR 0072)
 
 WORK = """
 [board]
@@ -307,7 +307,7 @@ def test_a_measure_that_cannot_be_taken_is_said_and_the_tests_still_pass(world, 
     assert r.exit_code == 0 and "the tree was not measured" in r.output and measures(world) == []
 
 
-# --- the report of named numbers (ADR 0070): a step writes it, it is erased before the suite and kept by the measure as it was written
+# --- the report of named numbers (ADR 0072): a step writes it, it is erased before the suite and kept by the measure as it was written
 
 REPORT_STEP = "report"
 

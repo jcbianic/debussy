@@ -1007,7 +1007,7 @@ class Cards:
         report: str | None = None,
         timings: Mapping[str, float] | None = None,
     ) -> JournalLine:
-        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
+        """The card's tree measured: one line `measured` of its journal (ADR 0072), written from what the module Git reads of `root` now,
         the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
         says nothing of `root`. `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
         that is no finite number ignored, a text that cannot be read noted on the line. `timings` are the seconds each step of the suite took,
@@ -1041,7 +1041,7 @@ class Cards:
         return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found][: ms.WINDOW]
 
     def trend(self, board: str) -> QualityTrend:
-        """What the board's repository did over its cards (`QualityTrend`, ADR 0070): the final measures of its cards that ended in
+        """What the board's repository did over its cards (`QualityTrend`, ADR 0072): the final measures of its cards that ended in
         success, in the order of their end, and the median duration of `debussy test` over the measures of the last 7 days. Read from
         the ledger alone, no run and no file; NOT_FOUND on a board that does not exist."""
         self._cycle_for(board)

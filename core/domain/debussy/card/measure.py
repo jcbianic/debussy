@@ -1,4 +1,4 @@
-"""measure: what a card's tree measures, as the core computes it (ADR 0070): the kind of each file (source, test, or not measured), the
+"""measure: what a card's tree measures, as the core computes it (ADR 0072): the kind of each file (source, test, or not measured), the
 lines of each kind and what the card added and removed in each. Pure: it is handed the `Tree` the module Git read, and returns what the
 journal's line `measured` keeps and says. The same tree always gives the same figures.
 

@@ -223,10 +223,18 @@ class Watch:
         at = self.stalls_at(word, since, spoke)
         return bool(at) and seconds(at, now) >= 0
 
+    def silences_at(self, word: str, last: str) -> str:
+        """The instant a card doing `word` is silent (ADR 0046, D2 bis): `silent` minutes after `last`, the stamp of the last line of
+        its journal, whoever wrote it, when it is `running`. Empty when it is no candidate, or when the board gives no `silent`. No
+        state's name enters it."""
+        if not (self.silent and word == "running" and last):
+            return ""
+        return shifted(last, self.silent * 60)
+
     def silences(self, word: str, last: str, now: str) -> bool:
-        """Whether a card doing `word` is silent at `now` (ADR 0046, D2 bis): it is `running`, and `last`, the stamp of the last line of
-        its journal, whoever wrote it, is `silent` minutes old at least. Off when the board gives no `silent`. No state's name enters it."""
-        return bool(self.silent) and word == "running" and bool(last) and minutes(last, now) >= self.silent
+        """Whether a card doing `word` is silent at `now`: its instant (`silences_at`) has come."""
+        at = self.silences_at(word, last)
+        return bool(at) and seconds(at, now) >= 0
 
 
 @dataclass(frozen=True)

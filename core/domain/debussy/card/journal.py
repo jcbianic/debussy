@@ -14,7 +14,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
                                                    for a step, of a question answered, of a kind its type declares (naming the line
                                                    it answers: `to`)
-    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0070) and the measure it holds, read back
+    measured(card, at, actor, m, state) / measurement(line)   the line of a card's measure (ADR 0072) and the measure it holds, read back
     commented(…) / reviews(lines, files, names) / review_message(…)   the line of a comment (on a capture, or on a line of the diff),
                                                    the comments made on the lines of each file of the diff, what a review tells
     chosen(line) / replied(line) / answered(line)  what such a line holds, typed

@@ -183,7 +183,7 @@ def split_lines(s: CardSplit, card: int) -> list[str]:
 
 
 def measure_lines(d: CardDetail) -> list[str]:
-    """A card's measure as `card show` tells it (ADR 0070): a line per metric, in the fixed order, `card` (its delta) then `repo`, each
+    """A card's measure as `card show` tells it (ADR 0072): a line per metric, in the fixed order, `card` (its delta) then `repo`, each
     `absent` when the measure does not give it."""
 
     def reading(figures: list[Any] | None) -> str:

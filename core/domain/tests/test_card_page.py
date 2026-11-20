@@ -910,7 +910,7 @@ def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_en
     assert [(a.actor, a.actor_kind) for a in made] == [("id-0001", "session"), ("director", "director"), ("engine", "engine")]
 
 
-# ---- the measure (ADR 0070)
+# ---- the measure (ADR 0072)
 
 METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
 

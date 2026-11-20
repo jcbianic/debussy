@@ -554,7 +554,7 @@ class CardSplit(View):
 
 
 class MeasureFigure(View):
-    """A named number of a measure (ADR 0070): `name` is its word, `value` an integer or a ratio."""
+    """A named number of a measure (ADR 0072): `name` is its word, `value` an integer or a ratio."""
 
     name: str
     value: int | float
@@ -571,7 +571,7 @@ class MeasureRow(View):
 
 
 class QualityHot(View):
-    """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
+    """A hot spot of the repository (ADR 0072): a file, the cards of the window that touched it and its lines in the tree measured."""
 
     path: str
     cards: int
@@ -589,7 +589,7 @@ class QualityPoint(View):
 
 
 class QualityTrend(View):
-    """What a board's repository did over its cards (ADR 0070): `points`, the final measures of the cards that ended in success, in the
+    """What a board's repository did over its cards (ADR 0072): `points`, the final measures of the cards that ended in success, in the
     order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
     `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
 
@@ -634,7 +634,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
-    measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
+    measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0072); every reading None before a first one
 
 
 class DiffRow(View):

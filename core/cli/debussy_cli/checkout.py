@@ -20,7 +20,7 @@
                      (`debussy run`), one per step, waited for here, in line when this runs under a job. `--list` says what would run and runs
                      nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`). When every step
                      passed in the session of a card, its tree is measured: one line `measured` in the card's journal, which this prints;
-                     a measure that cannot be taken is said on stderr, and the tests still pass (ADR 0070). A step may write a report of
+                     a measure that cannot be taken is said on stderr, and the tests still pass (ADR 0072). A step may write a report of
                      named numbers (`Step.report`, Debussy's own last step does): its file is erased before the steps, its text goes to the
                      measure as it is, and a failing report step is said and fails nothing. Each step is timed (a light one here, a heavy one from its job's start
                      to its end, the wait in line left out) and the durations go to the measure beside the report's numbers.
@@ -89,7 +89,7 @@ class Step:
     argv: tuple[str, ...]
     cwd: Path
     heavy: bool = False
-    report: Path | None = None  # the file this step writes, a report of named numbers for the measure (ADR 0070); its failure fails nothing
+    report: Path | None = None  # the file this step writes, a report of named numbers for the measure (ADR 0072); its failure fails nothing
 
 
 def default_steps(root: Path) -> list[Step]:
@@ -272,7 +272,7 @@ def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
 
 
 def _measure(d, who, root: Path, report: str | None, timings: dict[str, float]) -> None:  # type: ignore[no-untyped-def]
-    """Once every step passed in a card's session, the card's tree is measured (ADR 0070): a line of its journal, which this prints. A
+    """Once every step passed in a card's session, the card's tree is measured (ADR 0072): a line of its journal, which this prints. A
     caller who is no session of a card measures nothing. A measure that cannot be taken is said on stderr and never fails the tests."""
     if who.kind != "session":
         return

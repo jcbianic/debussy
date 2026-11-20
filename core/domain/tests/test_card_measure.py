@@ -1,4 +1,4 @@
-"""A card's measure (ADR 0070): a line `measured` of its journal, computed by Debussy from the tree the module Git reads, written for the
+"""A card's measure (ADR 0072): a line `measured` of its journal, computed by Debussy from the tree the module Git reads, written for the
 card of the session that asks and no other, told to no one. Through the interface, on an in-memory ledger and a real repository."""
 
 import subprocess
@@ -217,7 +217,7 @@ def test_a_measure_with_nothing_above_the_p95_says_no_file_in_its_text(two, repo
     assert " ; " not in two.cards.measure("1", repo).text
 
 
-# ---- the report of named numbers (ADR 0070): the repository's step writes it, Card keeps it without reading any tool's format
+# ---- the report of named numbers (ADR 0072): the repository's step writes it, Card keeps it without reading any tool's format
 
 REPORT = (
     '{"coverage.total": 98.4, "coverage.lines": 98.8, "coverage.branches": 96.4, "coverage.patch_covered": 9, "coverage.patch_total": 10,'
