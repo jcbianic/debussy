@@ -119,6 +119,18 @@ def test_listed_counts_runs_and_pending_and_names_the_sessions_behind_owner_and_
     assert (parent.runs, parent.pending, parent.owner_name, parent.requester_name) == (0, 0, "", "")
 
 
+def test_listed_dates_the_oldest_message_that_waits_and_forgets_it_once_delivered(store):
+    store.save_session(sess(1))
+    assert store.listed(id=sid(1))[0].pending_since == ""
+    first = store.add_message(Message(sid(1), "t1", "un"))
+    second = store.add_message(Message(sid(1), "t2", "deux"))
+    assert store.listed(id=sid(1))[0].pending_since == "t1"
+    store.deliver([first.id], "r1", "t3")
+    assert store.listed(id=sid(1))[0].pending_since == "t2"
+    store.deliver([second.id], "r1", "t3")
+    assert store.listed(id=sid(1))[0].pending_since == ""
+
+
 def test_runs_round_trip_and_order(store):
     store.save_session(sess(1))
     r2 = Run("r2", sid(1), 2, "running", "t2", engine("sweep"), pid=7)
