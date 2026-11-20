@@ -16,7 +16,7 @@ from debussy.board.records import BoardEntry, LineKind
 from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
-from debussy.kernel.views import View
+from debussy.kernel.views import Former, View
 
 type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
@@ -115,7 +115,7 @@ class Removal(View):
 
 class NewType(BaseModel):
     """A card type the Director asks of a board: its id (a word), its label, and in free text what it is for (its path, when to choose
-    it). The board's master writes it in the board's file from that."""
+    it). The board's steward writes it in the board's file from that."""
 
     id: str = Field(min_length=1)
     label: str = ""  # default: the id
@@ -131,7 +131,7 @@ class Designate(BaseModel):
 
 
 class ActivityView(View):
-    """How the board weighs its cards' activity (ADR 0023): which comes first when a card awaits the Director and its orchestrator
+    """How the board weighs its cards' activity (ADR 0023): which comes first when a card awaits the Director and its handler
     failed (`awaits` or `failed`), and after how many minutes a card awaiting the Director is late (0: never)."""
 
     first: str = AWAITS
@@ -189,18 +189,18 @@ class TestStepView(View):
 
 
 class WatchView(View):
-    """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
+    """The board's watch (ADR 0046): the post of its task stewards, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
     card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
     Director is asked."""
 
-    master: PostView
+    steward: PostView
     pool: int
     stalled: int
     tries: int
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled, tries=w.tries)
+        return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
 class IssueGroupView(View):
@@ -249,20 +249,22 @@ class IssueSource(View):
     repository: str
 
 
-class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, and what it is told first before its
+class Posting(View):
+    """What a card of the board is given as its handler, from the board's rules alone: its role, and what it is told first before its
     card (its post's brief, then the data of its birth). Where it works is
     the board's `workdir`."""
 
     role: str
     brief: str
-    after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
+    after: int = 0  # a stage steward's: the minutes a card must have stayed in its state before it is told (0: on entry)
     pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0056)
-    archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage master of a final state no state of the board names
+    archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage steward of a final state no state of the board names
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
-    pool: int = 0  # a task master's: the cards it keeps at most
-    stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
-    tries: int = WATCH_TRIES  # a task master's: the times a card is told to it for one entry in a state; at the last, the Director is asked
+    pool: int = 0  # a task steward's: the cards it keeps at most
+    stalled: int = 0  # a task steward's: the minutes a card must have stood still, unexplained, to be told to it
+    tries: int = (
+        WATCH_TRIES  # a task steward's: the times a card is told to it for one entry in a state; at the last, the Director is asked
+    )
 
 
 class RepositoryView(View):
@@ -294,17 +296,17 @@ class BoardView(View):
     issues: list[
         IssueGroupView
     ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
-    master: PostView | None = PostView.of(d.MASTER_POST)  # its Board Master's post; None: it has none (`master = false`)
+    steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
-    watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
+    watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
     repositories: list[
         RepositoryView
     ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
     migration: str = (
         ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
     )
-    decided_by: list[str] = []  # where a decision of its file still says `by`, the former form (ADR 0065): to remove; empty: none
+    former: list[Former] = []  # where its file still says a former form, read for a version (ADR 0073): to write anew; empty: none
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -395,7 +397,7 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
-            master=PostView.of(x.master) if x.master else None,
+            steward=PostView.of(x.steward) if x.steward else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
             presets=[PresetView.of(p) for p in x.presets],
@@ -404,7 +406,7 @@ class BoardView(View):
             watch=WatchView.of(x.watch) if x.watch else None,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
-            decided_by=list(x.decided_by),
+            former=list(x.former),
             bounded=x.recruits is not None,
             file=file,
             icon=x.icon,
@@ -469,7 +471,7 @@ class CardTypeText(View):
 
 class BoardLineView(View):
     """A line of a board's journal: its place, when, who signed it (`actor`, its key, and `actor_name`, what a person reads), what kind,
-    its text (the board's name, what a definition did to its states, what was told to its master, a note)."""
+    its text (the board's name, what a definition did to its states, what was told to its steward, a note)."""
 
     id: int
     at: str
@@ -518,14 +520,14 @@ class NewRecruit(BaseModel):
 
 class BoardDetail(View):
     """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too), its
-    master's current session among them, and its journal, oldest first. Its file is no part of it
+    steward's current session among them, and its journal, oldest first. Its file is no part of it
     (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
     clones: list[CloneView]  # one per repository, the default one first
-    master: SessionView | None = None  # the current session of its newest conversation not archived
-    conversations: list[AssignmentView] = []  # its master's conversations, archived ones too, newest first
+    steward: SessionView | None = None  # the current session of its newest conversation not archived
+    conversations: list[AssignmentView] = []  # its steward's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 
@@ -539,10 +541,10 @@ class Unloaded(View):
 
 
 class Pending(View):
-    """A board being created: its Board Master writing its file, until the pass registers it."""
+    """A board being created: its Board Steward writing its file, until the pass registers it."""
 
     id: str
-    session: str  # its master's current session's id, what its page's link follows ("" while it has none)
+    session: str  # its steward's current session's id, what its page's link follows ("" while it has none)
     session_name: str  # its name, for a person (its conversation's while it has none)
     status: str
 
@@ -653,7 +655,7 @@ class Checked(View):
     states: list[str]
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
-    decided_by: list[str] = []  # where a decision of the file still says `by`, the former form (ADR 0065): to remove
+    former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
 
 
 class Synced(View):

@@ -49,6 +49,7 @@ from __future__ import annotations
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.work import Work
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, env_cap
@@ -105,6 +106,7 @@ def wire(ledger: Ledger, settings: Settings, terms: TermsFor | None = None) -> S
     env = settings.env
     runner = ClaudeLocal(
         settings.logs,
+        work=Work.of(settings),
         claude=env.get("DEBUSSY_CLAUDE", "claude"),
         claude_dir=settings.claude_dir,
         permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
