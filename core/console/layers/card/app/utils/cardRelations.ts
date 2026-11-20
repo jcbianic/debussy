@@ -1,0 +1,168 @@
+// A card's relations in the console, without Vue or Nuxt: who is around the centre (the brick's `relations`, in its order, never sorted
+// again here), the fixed layout of the star (one circle: the Director at 12 o'clock, the others from 1 to 6 o'clock), how a bubble is
+// labelled, and an exchange as the Session layer's panel shows it (`PairView`, a type of that layer, taken as Nuxt gives it). The rules
+// (who is a party, what an exchange is, a state) are the brick's: the console draws them. Tested by `pnpm test`.
+import type { Schemas } from "~/utils/gateway.gen";
+import { hour, minutes, usd } from "../../../../app/utils/format.ts";
+import { DIRECTOR, roleHue } from "../../../../app/utils/role.ts";
+
+export type CardRelationsRead = Schemas["CardRelations"];
+export type CardRelationParty = Schemas["RelationParty"];
+export type CardRelationMessage = Schemas["RelationMessage"];
+export type CardRelationExchange = Schemas["RelationExchange"];
+
+/** The views of the talk tab; `?lecture=` keeps the one chosen. */
+export type CardLecture = "chat" | "tree" | "relations";
+export const cardLecture = (asked: unknown): CardLecture => (asked === "tree" || asked === "relations" ? asked : "chat");
+
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+const party = (r: CardRelationsRead, key: string) => r.parties.find((p) => p.key === key);
+/** The colour slot of a party: the Director's, or its role's. */
+export const cardPartyHue = (p: CardRelationParty | undefined) => (p?.key === DIRECTOR ? "director" : roleHue(p?.role ?? ""));
+/** Where a party stands now: the last step of its function of time (the Director has none: ""). */
+export const cardPartyState = (p: CardRelationParty): string => p.states.at(-1)?.state ?? "";
+export const CARD_STATE_WORD: Record<string, string> = { running: "actif", idle: "en pause", done: "fait", failed: "en échec", archived: "archivé" };
+/** What a label says beside the name for the states that move: « ● actif », « en pause ». */
+export const cardPartyMark = (p: CardRelationParty) => (cardPartyState(p) === "running" ? "● actif" : cardPartyState(p) === "idle" ? "en pause" : "");
+/** The agents that run now, whose reading is read again. */
+export const cardRelationsRunning = (r: CardRelationsRead | null | undefined) => !!r?.parties.some((p) => cardPartyState(p) === "running");
+
+/** The exchange of two parties, either way round. */
+const exchangeOf = (r: CardRelationsRead, a: string, b: string) => r.exchanges.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+/** What an exchange said, down (from the one above) and up. */
+export const cardExchangeCounts = (r: CardRelationsRead, a: string, b: string) => ({ down: exchangeOf(r, a, b)?.down ?? 0, up: exchangeOf(r, a, b)?.up ?? 0 });
+
+/** Who is around the centre: on top the one who set it off (the Director for the card's handler, its owner for a delegation), and
+ * on the right the others it has talked to, in the order of the first message of their exchange. The parties outside the card (the
+ * engine, another session) are not drawn. */
+export function cardRelationsAround(r: CardRelationsRead, centre: string): { top: CardRelationParty | undefined; right: CardRelationParty[] } {
+  const owner = party(r, centre)?.owner ?? "";
+  const top = party(r, centre === r.root ? DIRECTOR : owner) ?? party(r, DIRECTOR);
+  const right: CardRelationParty[] = [];
+  for (const x of r.exchanges) {
+    const other = x.a === centre ? x.b : x.b === centre ? x.a : "";
+    const p = other && other !== top?.key ? party(r, other) : undefined;
+    if (p && p.kind !== "other" && !right.includes(p)) right.push(p);
+  }
+  return { top, right };
+}
+
+// ---------------------------------------------------------------- the layout
+
+const RADIUS = 262, RADIUS_COMPACT = 215, ARC_FROM = -60, ARC_TO = 90, STEP_MAX = (ARC_TO - ARC_FROM) / 5, COMPACT_BELOW = 600;
+const rad = (deg: number) => (deg * Math.PI) / 180;
+export type CardLabelSide = "centre" | "top" | "right" | "below";
+export interface CardRelationsNode { key: string; slot: "centre" | "top" | "right"; x: number; y: number; r: number; label: { side: CardLabelSide; lines: number } }
+export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean }
+export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; step: number; compact: boolean; viewBox: [number, number, number, number] }
+
+/** How a label sits: beside the bubble on the right of the circle, under it past 4 o'clock; on as many lines (3 to 0) as the room allows. */
+function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number): CardRelationsNode["label"] {
+  if (slot !== "right") return { side: slot, lines: 3 };
+  if (angle >= 45) return { side: "below", lines: step >= 15 || !step ? 2 : step >= 11 ? 1 : 0 };
+  const room = step ? RADIUS * rad(step) * Math.cos(rad(angle)) : 99;
+  return { side: "right", lines: room >= 46 ? 3 : room >= 30 ? 2 : room >= 15 ? 1 : 0 };
+}
+
+/** The star around `centre`, for a drawing `width` px wide (narrower than 600: the compact one). The step between two bubbles is 30° up to
+ * 6, then the arc closes so that all fit between 1 and 6 o'clock, and the bubbles shrink if the chord runs short. */
+export function cardRelationsLayout(r: CardRelationsRead, centre: string, width: number): CardRelationsLayout {
+  const { top, right } = cardRelationsAround(r, centre);
+  const compact = width > 0 && width < COMPACT_BELOW, R = compact ? RADIUS_COMPACT : RADIUS;
+  const dearest = Math.max(0.01, ...r.parties.map((p) => p.cost_usd));
+  const radius = (p: CardRelationParty) => (p.key === DIRECTOR ? 24 : (compact ? 20 : 18) + (compact ? 12 : 14) * Math.sqrt(p.cost_usd / dearest));
+  const on = (a: number) => ({ x: R * Math.cos(rad(a)), y: R * Math.sin(rad(a)) });
+  const n = right.length;
+  const step = n > 1 ? Math.min(STEP_MAX, (ARC_TO - ARC_FROM) / (n - 1)) : 0;
+  const biggest = Math.max(1, ...right.map(radius));
+  const shrink = n > 1 ? Math.min(1, (2 * R * Math.sin(rad(step) / 2) - 8) / (2 * biggest)) : 1;
+  const nodes: CardRelationsNode[] = [{ key: centre, slot: "centre", x: 0, y: 0, r: compact ? 40 : 44, label: labelPlace("centre", 0, 0) }];
+  if (top) nodes.push({ key: top.key, slot: "top", ...on(-90), r: radius(top), label: labelPlace("top", -90, 0) });
+  right.forEach((p, i) => {
+    const angle = ARC_FROM + i * step;
+    nodes.push({ key: p.key, slot: "right", ...on(angle), r: radius(p) * shrink, label: labelPlace("right", angle, step) });
+  });
+  const volume = (k: string) => { const c = cardExchangeCounts(r, centre, k); return c.down + c.up; };
+  const busiest = Math.max(1, ...nodes.slice(1).map((p) => volume(p.key)));
+  const rim = (a: CardRelationsNode, b: CardRelationsNode) => {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    return { x1: a.x + (dx * a.r) / d, y1: a.y + (dy * a.r) / d, x2: b.x - (dx * (b.r + 2)) / d, y2: b.y - (dy * (b.r + 2)) / d };
+  };
+  const centreRuns = cardPartyState(party(r, centre) ?? ({ states: [] } as never)) === "running";
+  const edges = nodes.slice(1).map((p): CardRelationsEdge => ({
+    key: p.key, ...rim(nodes[0]!, p), width: 1 + 3.5 * Math.sqrt(volume(p.key) / busiest),
+    live: cardPartyState(party(r, p.key) ?? ({ states: [] } as never)) === "running" || (centreRuns && p.slot === "top"),
+  }));
+  const [x0, top0, x1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
+  let y0 = top0, y1 = bottom0;
+  for (const p of nodes) {
+    y1 = Math.max(y1, p.y + p.r + (p.slot === "centre" ? 70 : p.label.side === "below" ? 60 : 26));
+    y0 = Math.min(y0, p.y - p.r - (p.slot === "top" ? 56 : 14));
+  }
+  return { nodes, edges, step, compact, viewBox: [x0, y0, x1 - x0, y1 - y0] };
+}
+
+// ---------------------------------------------------------------- what a bubble says
+
+/** The lines of a bubble's label, from the most to the least important; the layout says how many fit (`label.lines`). */
+export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: string, zone: string): string[] {
+  const p = party(r, key);
+  if (!p) return [];
+  const { down, up } = cardExchangeCounts(r, centre, key);
+  const talk = `↓${down} ↑${up}`;
+  if (key === centre) return [`${p.name}${p.persona ? ` · ${p.persona}` : ""}`, `${p.role} · ${plural(p.runs.length, "run")} · ${usd(p.cost_usd)}`];
+  if (key === DIRECTOR) return ["Directeur", `crée la carte · ${hour(r.start, zone)}`, talk];
+  const first = p.runs[0], last = p.runs.at(-1);
+  const span = first ? `${hour(first.started_at, zone)}–${last?.ended_at ? hour(last.ended_at, zone) : ""}` : "";
+  return [p.name, p.persona || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
+}
+
+/** What a screen reader hears of a bubble, whole. */
+export function cardRelationsAria(r: CardRelationsRead, centre: string, key: string): string {
+  const p = party(r, key);
+  if (!p) return "";
+  const { down, up } = cardExchangeCounts(r, centre, key);
+  const bits = [p.name, key === centre ? "au centre" : "", p.persona, p.role, p.entered ? `entré n° ${p.entered}` : "", CARD_STATE_WORD[cardPartyState(p)] ?? "", key === centre ? "" : `↓${down} ↑${up}`];
+  return `${bits.filter(Boolean).join(", ")}. ${key === centre ? "Espace : son résumé" : "Espace : l'échange"}`;
+}
+
+// ---------------------------------------------------------------- an exchange, for the panel
+
+/** The keys with whom the centre has an exchange to show, in the order of the star (the one on top, then the right). */
+export function cardRelationsPartners(r: CardRelationsRead, centre: string): string[] {
+  const { top, right } = cardRelationsAround(r, centre);
+  return [top, ...right].flatMap((p) => (p && exchangeOf(r, centre, p.key) ? [p.key] : []));
+}
+
+/** The next (`by` 1) or the previous (-1) exchange of the centre, turning round. */
+export function cardRelationsStep(r: CardRelationsRead, centre: string, key: string, by: number): string | null {
+  const keys = cardRelationsPartners(r, centre), i = keys.indexOf(key);
+  return keys.length && i >= 0 ? keys[(i + by + keys.length) % keys.length]! : null;
+}
+
+/** The exchange of the centre with `key`, word for word, as the panel of an exchange draws it; null when they said nothing to each other.
+ * ↓ goes from the party above (the Director, the owner) to the other, ↑ comes back; a journal line is what the card's handler
+ * wrote to the Director. Times are read in `zone`. */
+export function cardExchangeView(r: CardRelationsRead, centre: string, key: string, zone: string, now?: number): PairView | null {
+  const x = exchangeOf(r, centre, key);
+  const index = cardRelationsPartners(r, centre).indexOf(key);
+  if (!x || index < 0) return null;
+  const said = new Map(r.messages.map((m) => [m.id, m]));
+  const items = x.messages.flatMap((id): ItemView[] => {
+    const m = said.get(id);
+    if (!m) return [];
+    const down = m.sender === x.a, journal = m.kind === "journal";
+    const nature = journal ? "journal" : x.a === DIRECTOR ? "message" : down ? "consigne" : "rapport";
+    const waited = m.delivered_at ? minutes(m.at, m.delivered_at) : 0;
+    const wait = m.delivered_at === null ? (now === undefined ? "en attente" : `en attente depuis ${minutes(m.at, now)} min`) : waited >= 2 ? `lu à ${hour(m.delivered_at, zone)} · attendu ${waited} min` : "";
+    return [{
+      id: m.id, kind: journal ? "journal" : "msg", dir: down ? "↓" : "↑", time: hour(m.at, zone), wait, pending: m.delivered_at === null,
+      route: `${m.sender_name} → ${journal ? `journal${m.label ? ` · ${m.label}` : ""}` : m.to_name}${m.run ? ` · run ${m.run}` : ""} · ${nature}`,
+      hue: cardPartyHue(party(r, m.sender)), body: m.text, ...(m.preamble ? { brief: { label: "brief de naissance", text: m.preamble } } : {}),
+    }];
+  });
+  const other = party(r, x.a === centre ? x.b : x.a);
+  const what = x.a === DIRECTOR ? "Directeur" : "délégation";
+  const entered = other?.entered ? ` · entré n° ${other.entered} à ${hour(other.first_at, zone)}` : "";
+  return { index, total: cardRelationsPartners(r, centre).length, kind: x.a === DIRECTOR ? "director" : "link", title: `${x.a_name} ⇄ ${x.b_name}`, what, summary: `${what} · ↓${x.down} ↑${x.up}${entered}`, items };
+}

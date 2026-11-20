@@ -4,12 +4,13 @@
 // its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
+import type { CardRelationsRead } from "../../utils/cardRelations";
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
 import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null; relations?: CardRelationsRead | null;
   telling?: boolean; told?: string; unread?: boolean;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -30,8 +31,17 @@ const dagLast = defineModel<string>("dagLast", { default: "" });   // the box th
 const box = defineModel<string>("box", { default: "" });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
-const talkView = ref<"chat" | "tree">("chat");
-const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "Le handler et ses sous-sessions" }];
+// The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
+const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
+const TALK_VIEWS = [
+  { id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "Le handler et ses sous-sessions" },
+  { id: "relations" as const, label: "Relations", hint: "Qui a travaillé sur la carte, avec qui, et ce qu'ils se sont dit" },
+];
+const { zone } = useFormat();
+const picked = ref<string | null>(null);
+const centre = computed(() => props.relations?.root ?? "");
+const exchange = computed(() => (props.relations && picked.value && picked.value !== centre.value ? cardExchangeView(props.relations, centre.value, picked.value, zone.value, props.now) : null));
+const stepExchange = (by: number) => { if (props.relations && picked.value) picked.value = cardRelationsStep(props.relations, centre.value, picked.value, by) ?? picked.value; };
 const briefLine = computed(() => props.detail.card.brief.split("\n").find((l) => l.trim())?.trim() ?? "");
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 // The panel fills the window (card.css) on the talk and on a type the stage shows: a file, a capture-less form with something deposited.
@@ -101,7 +111,16 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <BaseSegmented v-if="detail.handler" v-model="talkView" :options="TALK_VIEWS" label="Vue de l'échange" data-test="card-talk-view" />
             <UButton v-if="detail.handler" :to="sessionPath(detail.handler)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="card-talk-page" />
           </header>
-          <template v-if="talkView === 'tree' && detail.handler">
+          <template v-if="talkView === 'relations'">
+            <BaseEmpty v-if="!detail.handler" data-test="relations-none">Pas de handler : les relations apparaîtront quand la carte en aura un.</BaseEmpty>
+            <BaseEmpty v-else-if="!relations" data-test="relations-loading">Les relations se lisent…</BaseEmpty>
+            <div v-else class="card-rel" :data-open="picked !== null || undefined" data-test="relations-view">
+              <CardRelations :relations="relations" :centre="centre" :selected="picked" @select="(k) => (picked = k === centre ? null : k)" />
+              <SessionLinkPanel v-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null" />
+              <p v-else class="card-rel__hint" data-test="relations-hint">Un clic sur une bulle ou sur un trait ouvre l'échange, mot pour mot.</p>
+            </div>
+          </template>
+          <template v-else-if="talkView === 'tree' && detail.handler">
             <SessionTreeView v-if="tree" :tree="tree" :now="now" inline @enter="(id) => emit('session', id)" />
             <BaseEmpty v-else>L'arbre se lit…</BaseEmpty>
           </template>
