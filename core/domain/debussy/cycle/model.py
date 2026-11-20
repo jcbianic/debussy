@@ -25,6 +25,7 @@ AWAITS, FAILED = (
     "failed",
 )  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
 STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose handler stopped without a word, a watch's matter (ADR 0046)
+WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the Director is asked, when `[watch]` says no `tries`
 WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says no `pool`
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
@@ -204,13 +205,15 @@ class State:
 @dataclass(frozen=True)
 class Watch:
     """A board's watch (ADR 0046): the post of its task stewards, `stalled` the minutes a card must have stood still, unexplained, to be
-    told to one of them, `pool` the cards each keeps at most, and `silent` the minutes a card at work may go without a line (0: the
-    board does not watch for it, ADR 0046, D2 bis)."""
+    told to one of them, `pool` the cards each keeps at most, `silent` the minutes a card at work may go without a line (0: the
+    board does not watch for it, ADR 0046, D2 bis) and `tries` the times a card is told to one for the same entry in a state (at the
+    last, the core asks the Director)."""
 
     steward: Post
     stalled: int
     pool: int = WATCH_POOL
     silent: int = 0
+    tries: int = WATCH_TRIES
 
     def stalls_at(self, word: str, since: str, spoke: str) -> str:
         """The instant a card doing `word` since `since` is stalled (ADR 0046, D2): `stalled` minutes after its handler stopped
@@ -300,6 +303,11 @@ class CardType:
     def answering(self, id: str) -> tuple[JournalKind, ...]:
         """The kinds that answer the kind `id`, in the order the type declares them."""
         return tuple(k for k in self.journal if k.answers == id)
+
+    def question(self) -> JournalKind | None:
+        """The kind of line the Director answers (a kind of the type, `by` the Director, that answers another): the kind to ask him with;
+        None when the type has none."""
+        return next((q for k in self.journal if k.by == DIRECTOR_ONLY and k.answers and (q := self.kind(k.answers)) is not None), None)
 
     def answered(self, f: Facts) -> set[tuple[int, str]]:
         """The lines of the card already answered, each as (its place, its kind): those a line of a kind that answers it names (`to`)."""

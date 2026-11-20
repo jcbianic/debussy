@@ -29,7 +29,8 @@ test("a line stops at a gap and where the measure was not read", () => {
 test("the history says its step and since when, or that it holds nothing yet", () => {
   const h: HostHistoryView = { period: "30d", step: 3600, start: "2026-10-10T12:00:00Z", end: "2026-11-09T12:00:00Z", since: "2026-11-09T08:12:00Z",
     points: [point("2026-11-09T08:00:00Z", 1)] };
-  assert.equal(hostHistoryStatus(h), "Un point toutes les heures, depuis le 9 nov., 08:12 (UTC).");
-  assert.equal(hostHistoryStatus({ ...h, step: 300 }), "Un point toutes les 5 min, depuis le 9 nov., 08:12 (UTC).");
-  assert.match(hostHistoryStatus({ ...h, points: [], since: null }), /^Pas encore de relevé/);
+  assert.equal(hostHistoryStatus(h, "UTC"), "Un point toutes les heures, depuis le 9 nov., 08:12.");
+  assert.equal(hostHistoryStatus(h, "Europe/Paris"), "Un point toutes les heures, depuis le 9 nov., 09:12.");
+  assert.equal(hostHistoryStatus({ ...h, step: 300 }, "UTC"), "Un point toutes les 5 min, depuis le 9 nov., 08:12.");
+  assert.match(hostHistoryStatus({ ...h, points: [], since: null }, "UTC"), /^Pas encore de relevé/);
 });

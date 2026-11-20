@@ -193,9 +193,11 @@ test("friction is a chip per kind, toned and counted", () => {
 test("a phase says its state, its window, and unfolds when it is the card's last or it met friction", () => {
   assert.equal(cardPhaseLabel(phase({})), "Construction");
   assert.equal(cardPhaseLabel(phase({ state: "", label: "" })), "Avant son premier état");
-  assert.equal(cardPhaseWindow(phase({})), "09/11 10:00 → 10:41");
-  assert.equal(cardPhaseWindow(phase({ end: "2026-11-10T09:00:00Z" })), "09/11 10:00 → 10/11 09:00");
-  assert.equal(cardPhaseWindow(phase({ open: true })), "09/11 10:00 → maintenant");
+  assert.equal(cardPhaseWindow(phase({}), "UTC"), "09/11 10:00 → 10:41");
+  assert.equal(cardPhaseWindow(phase({ end: "2026-11-10T09:00:00Z" }), "UTC"), "09/11 10:00 → 10/11 09:00");
+  assert.equal(cardPhaseWindow(phase({ open: true }), "UTC"), "09/11 10:00 → maintenant");
+  assert.equal(cardPhaseWindow(phase({}), "Europe/Paris"), "09/11 11:00 → 11:41", "the zone passed is the one used");
+  assert.equal(cardPhaseWindow(phase({ start: "2026-11-09T22:30:00Z", end: "2026-11-09T23:30:00Z" }), "Europe/Paris"), "09/11 23:30 → 10/11 00:30", "the day is the zone's, not the stamp's");
   assert.equal(cardPhaseUnfolded(phase({}), false), false);
   assert.equal(cardPhaseUnfolded(phase({}), true), true);
   assert.equal(cardPhaseUnfolded(phase({ rows: [row({ friction: true })] }), false), true);
