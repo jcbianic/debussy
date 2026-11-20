@@ -1303,15 +1303,11 @@ class Cards:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
         played it and the agents that delegated to it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when
         it is no one's but the Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
-        owner, seen = self._sessions.get(session).session.owner, {session}
-        while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
-            seen.add(owner)
-            if owner.startswith("assignment:"):
-                owner = self._agents.get(owner).assignment.owner
-            elif ":" in owner or owner in ("director", "external"):
-                break
-            else:
-                owner = self._sessions.get(owner).session.owner
+        return self._home(session)[0]
+
+    def _home(self, session: str) -> tuple[SessionHome, bool]:
+        """`home`, and whether the session is a conversation of a board's (`_root`)."""
+        owner, talk = self._root(session)
         kind, _, ref = owner.partition(":")
         with self._lock:
             c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
@@ -1321,7 +1317,23 @@ class Cards:
                 name = self._boards.get(board).board.name
             except DomainError:  # a board not registered (yet): its master's session belongs to nothing shown
                 board = ""
-        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
+        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name), talk
+
+    def _root(self, session: str) -> tuple[str, bool]:
+        """The owner a session belongs to, climbing up through its owners (sub-sessions to the root, then the agent that played it and the
+        agents that delegated to it), and whether the climb went through a conversation of a board (`model.is_board_talk`)."""
+        owner, seen, talk = self._sessions.get(session).session.owner, {session}, False
+        while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
+            seen.add(owner)
+            if owner.startswith("assignment:"):
+                a = self._agents.get(owner).assignment
+                talk = talk or d.is_board_talk(a.name, a.owner)
+                owner = a.owner
+            elif ":" in owner or owner in ("director", "external"):
+                break
+            else:
+                owner = self._sessions.get(owner).session.owner
+        return owner, talk
 
     def converse(self, key: str, agent: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
         """The Director's message to the agent `agent`, in one of their conversations (ADR 0050), the card in its context: the message
@@ -1523,8 +1535,12 @@ class Cards:
             if e.kind != Kind.NOT_FOUND:
                 raise
             return  # the caller's own session is unknown to the ledger: it belongs to no card, so it is held to none
-        home = self.home(caller.ref).card  # a chain broken above it fails (not found), never opens the guard
-        d.own_card(home, d.key(key))
+        home, talk = self._home(caller.ref)  # a chain broken above it fails (not found), never opens the guard
+        if talk:
+            raise refused(
+                "READ_ONLY", "cette session est une conversation du board avec le Directeur : elle lit les cartes, n'en écrit aucune"
+            )
+        d.own_card(home.card, d.key(key))
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""

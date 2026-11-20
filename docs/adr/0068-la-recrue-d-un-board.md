@@ -48,7 +48,9 @@ affectation d'une carte : elle ne compte dans aucun nombre de missions.
 `Bash(…)` dans `tools` laisse Bash entier, et le placer dans les interdits retire Bash entier ; Write, Edit, NotebookEdit et Agent se
 retirent bien. La conversation naît donc sans ces quatre outils, Bash lu comme les motifs de lecture du module Git, et le brief de
 l'agent demande de ne rien écrire ; le panneau dit « lecture seule déclarée » (`Boards.talks`). Elle est une affectation de l'agent, de
-propriétaire `board:<id>`, nommée `talk-<board>-<agent>`, dont l'agent reste celui de son fichier : aucune version n'en naît.
+propriétaire `board:<id>`, nommée `talk-<board>-<agent>`, dont l'agent reste celui de son fichier : aucune version n'en naît. Côté
+cartes, la lecture seule est tenue : Card refuse (`READ_ONLY`) toute écriture à une session issue d'une telle conversation, là où le
+master du board garde les siennes.
 
 **D8. L'équipe se dit à la naissance.** Le brief de naissance d'un orchestrateur et celui d'un master portent les ids des titulaires et
 des recrues, sans les noms que `debussy board show` donne.
