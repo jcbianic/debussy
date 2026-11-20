@@ -46,7 +46,7 @@ export function homeGroups(cards: readonly Awaiting[], boards: readonly HomeBoar
     .sort((x, y) => at(x.cards[0]!) - at(y.cards[0]!));
 }
 
-/** What the Director does on a card that awaits: answer when it asks, rule when it awaits a verdict, look when its orchestrator was stopped for a missing tool. */
+/** What the Director does on a card that awaits: answer when it asks, rule when it awaits a verdict, look when its handler was stopped for a missing tool. */
 export const homeGesture = (a: Pick<Awaiting, "word">, { t }: Tongue = FRENCH): string => (a.word === "asks" ? t("shell.home.answer") : a.word === "failed" ? t("shell.home.look") : t("shell.home.decide"));
 
 export type HomeLevel = "ok" | "warn" | "bad" | "unknown";

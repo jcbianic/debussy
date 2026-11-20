@@ -1,0 +1,28 @@
+<script setup lang="ts">
+// The instance steward's pill, in the header on every page: its crown, then, once a subject has made it born, the face and name of the
+// persona on duty and what is at work (subjects running, messages waiting); « à démarrer », no face, no name, before. Its popover is
+// the StewardPanel. A presenter: the reads and the act are the shell's.
+import type { Persona } from "~/utils/persona";
+import type { InstanceSession } from "../../utils/instance";
+
+const props = defineProps<{ sessions: readonly InstanceSession[]; persona: Persona | null; busy: boolean; failure: string; now: number }>();
+const draft = defineModel<string>({ required: true });
+const emit = defineEmits<{ start: [] }>();
+const open = ref(false);
+const text = computed(() => stewardText(props.sessions));
+function start() { open.value = false; emit("start"); }
+</script>
+
+<template>
+  <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
+    <button type="button" class="instance-steward" data-test="steward-pill" :aria-label="`Instance : ${text}`">
+      <BasePersonaFace v-if="sessions.length" :persona="persona" small />
+      <UIcon v-else name="i-lucide-crown" class="icon-s instance-steward__crown" />
+      <span class="instance-steward__label" data-test="steward-name">{{ sessions.length ? personaName(persona ?? undefined) : "Instance" }}</span>
+      <small class="instance-steward__text" data-test="steward-text">{{ text }}</small>
+    </button>
+    <template #content>
+      <InstanceStewardPanel v-model="draft" :sessions="sessions" :busy="busy" :failure="failure" :now="now" @start="start" @close="open = false" />
+    </template>
+  </UPopover>
+</template>

@@ -3,6 +3,7 @@
 // as for an archived card), board, creation.
 import type { PlacedActivityWord } from "../../../../../app/utils/tile";
 import type { CardView } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ cards: CardView[]; activity?: Record<number, { word: PlacedActivityWord }> }>();
 const doing = (id: number) => (props.activity?.[id] ? tileActivity(props.activity[id].word) : undefined);

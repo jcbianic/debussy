@@ -33,21 +33,21 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   unarchive: (id: string, reason = "") => gateway<CardView>(`${at(id)}/unarchive`, { method: "POST", body: { reason } }),
   /** Put aside by the Director: nothing is started or told for it until it resumes; the journal says why. */
   pause: (id: string, reason = "") => gateway<CardView>(`${at(id)}/pause`, { method: "POST", body: { reason } }),
-  /** Its orchestrator relieved: a new one of its agent's file as it is now, told what waited; refused while it or a delegation works. */
+  /** Its handler relieved: a new one of its agent's file as it is now, told what waited; refused while it or a delegation works. */
   relieve: (id: string, reason: string) => gateway<Schemas["Told"]>(`${at(id)}/relieve`, { method: "POST", body: { reason } }),
-  /** Back at work: its orchestrator is told, in one message, what was kept for it. */
+  /** Back at work: its handler is told, in one message, what was kept for it. */
   resume: (id: string) => gateway<CardView>(`${at(id)}/resume`, { method: "POST" }),
-  /** A decision its board declares, told to its orchestrator. */
+  /** A decision its board declares, told to its handler. */
   decide: (id: string, body: CardChoice) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body }),
-  /** What the Director asks for a step ahead of it: artifacts, each required or optional; told to its orchestrator. */
+  /** What the Director asks for a step ahead of it: artifacts, each required or optional; told to its handler. */
   demand: (id: string, body: Schemas["Ask"]) => gateway<Schemas["Written"]>(`${at(id)}/demand`, { method: "POST", body }),
-  /** A line of a kind its type declares, written to its journal and told to its orchestrator. */
+  /** A line of a kind its type declares, written to its journal and told to its handler. */
   write: (id: string, body: CardWrite) => gateway<Schemas["Written"]>(`${at(id)}/journal`, { method: "POST", body }),
-  /** The answer, the answers in a list or with a closing word (one send, one message), to the questions of a questionnaire deposited on it, told to its orchestrator; it moves nothing. */
+  /** The answer, the answers in a list or with a closing word (one send, one message), to the questions of a questionnaire deposited on it, told to its handler; it moves nothing. */
   answer: (id: string, body: CardAnswer | CardAnswer[] | CardAnswers) => gateway<Schemas["Answered"]>(`${at(id)}/answers`, { method: "POST", body }),
-  /** Comments and verdicts on captures deposited on it, one or a batch, told once to its orchestrator; it moves nothing. */
+  /** Comments and verdicts on captures deposited on it, one or a batch, told once to its handler; it moves nothing. */
   comment: (id: string, body: CardComment | CardComment[]) => gateway<Schemas["Commented"]>(`${at(id)}/comments`, { method: "POST", body }),
-  /** Comments on lines of the diff, sent in one batch: a journal line each, one message to its orchestrator; it moves nothing. */
+  /** Comments on lines of the diff, sent in one batch: a journal line each, one message to its handler; it moves nothing. */
   review: (id: string, body: CardReviewComment[]) => gateway<Schemas["Reviewed"]>(`${at(id)}/review`, { method: "POST", body }),
 
   /** A deposit's file, as text (a framing, a patch). */
@@ -56,16 +56,16 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   source: (id: string, artifact: number) => gateway<Schemas["ArtifactSource"]>(`${at(id)}/artifacts/${artifact}/source`),
   /** What GitHub says now of the links deposited on it: read on demand, the detail never carries it. */
   links: (id: string) => gateway<Schemas["CardLinks"]>(`${at(id)}/links`),
-  /** A message to its orchestrator; the first one starts it when it has none. */
-  tell: (id: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/orchestrator`, { method: "POST", body: { text, files } }),
+  /** A message to its handler; the first one starts it when it has none. */
+  tell: (id: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/handler`, { method: "POST", body: { text, files } }),
   /** A message to the agent `agent`, in a conversation with it (ADR 0050) that opens on this card: its address is given first. */
   talkAbout: (id: string, agent: string, text: string) => gateway<Schemas["Told"]>(`${at(id)}/agents/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text } }),
   /** A message to a session by its id, archived or not (an archived one is woken): what the Director tells the author of a version. */
   tellSession: (session: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text, files } }),
-  /** Its orchestrator, by its session's id: its runs and its messages (light, read again while its tab is open). */
-  orchestrator: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
-  /** What its orchestrator's runs did (dearer: read while a run goes, and when one starts or ends). */
-  orchestratorTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
-  /** Its orchestrator's family: its root and every sub-session below, who said what to whom. */
-  orchestratorTree: (id: string) => gateway<Schemas["Tree"]>(`/api/sessions/${encodeURIComponent(id)}/tree`),
+  /** Its handler, by its session's id: its runs and its messages (light, read again while its tab is open). */
+  cardHandler: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
+  /** What its handler's runs did (dearer: read while a run goes, and when one starts or ends). */
+  cardHandlerTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
+  /** Its tree: its handler's family with the sessions of its delegations drawn under their owner, who said what to whom. */
+  cardTree: (card: string) => gateway<Schemas["Tree"]>(`/api/cards/${encodeURIComponent(card)}/tree`),
 });

@@ -13,6 +13,8 @@
       "requiredTitle": "Required"
     },
     "time": {
+      "today": "Today",
+      "yesterday": "Yesterday",
       "now": "just now",
       "agoMinutes": "{n} min ago",
       "agoHours": "{n} h ago",
@@ -165,7 +167,7 @@
     "columns": {
       "birth": "birth",
       "strays": "Off their path",
-      "straysText": "These cards are at a state their type does not go through (or that the board no longer declares), or their type is no longer declared: the board's master puts them back, or change their type from their page.",
+      "straysText": "These cards are at a state their type does not go through (or that the board no longer declares), or their type is no longer declared: the board's steward puts them back, or change their type from their page.",
       "noState": "no state"
     },
     "composer": {
@@ -188,7 +190,9 @@
       "zoomIn": "Zoom in"
     },
     "tile": {
-      "stalledTitle": "Its orchestrator has stopped without a word for longer than the board's watch allows.",
+      "stalledTitle": "Its handler has stopped without a word for longer than the board's watch allows.",
+      "stalledTold": "Reported to {keeper} at {hour}, try {n}/{tries}",
+      "stalledNotYet": "Not reported yet",
       "stalled": "silent",
       "late": "late",
       "see": "see {name}",
@@ -215,21 +219,21 @@
         "failed": "Failed",
         "running": "In progress",
         "queued": "Queued",
-        "unstarted": "No orchestrator",
+        "unstarted": "No handler",
         "idle": "Stopped",
         "manual": "By hand"
       },
       "say": {
         "pausedWhy": "Set aside: {why}",
         "paused": "Set aside by the Director: nothing starts for it.",
-        "failed": "Its orchestrator failed:",
+        "failed": "Its handler failed:",
         "queuedPaused": "Its state is paused: it waits, queued, for the resumption (no. {turn}).",
         "queuedFull": "Its state is full: it waits, queued, for the card that holds it to leave (no. {turn}).",
-        "queuedBoard": "The board is full: its orchestrator starts as soon as a place frees up (no. {turn}).",
-        "unstarted": "Its type gives it an orchestrator; it has not started."
+        "queuedBoard": "The board is full: its handler starts as soon as a place frees up (no. {turn}).",
+        "unstarted": "Its type gives it a handler; it has not started."
       },
       "wait": {
-        "orchestrator": "Its orchestrator must {on}",
+        "handler": "Its handler must {on}",
         "job": "Job {on}",
         "delegation": "Waiting for the {on}"
       },

@@ -2,7 +2,7 @@
 // (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, I18N_PENDING, SESSION_PATH_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, I18N_PENDING, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 /** What a template says that is text: its content, and the attributes that carry some. Punctuation, figures and symbols alone are not text. */
 const RAW_TEXT = {
@@ -58,6 +58,13 @@ export default withNuxt(
     ignores: [SESSION_PATH_HOME, "layers/session/nuxt.config.ts", "**/*.test.ts"],
     plugins: { debussy: plugin },
     rules: { "debussy/session-link": "error" },
+  },
+  {
+    name: "debussy/time-zone",
+    files: ["app/**/*.{ts,vue}", "layers/**/*.{ts,vue}"],
+    ignores: [TIME_ZONE_HOME],
+    plugins: { debussy: plugin },
+    rules: { "debussy/time-zone": "error" },
   },
   {
     name: "debussy/shell-names-no-brick",

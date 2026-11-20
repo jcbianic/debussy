@@ -13,6 +13,8 @@
       "requiredTitle": "Obligatoire"
     },
     "time": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
       "now": "à l'instant",
       "agoMinutes": "il y a {n} min",
       "agoHours": "il y a {n} h",
@@ -165,7 +167,7 @@
     "columns": {
       "birth": "naissance",
       "strays": "Hors de leur chemin",
-      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.",
+      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le Steward du board les replace, ou changez leur type depuis leur page.",
       "noState": "sans état"
     },
     "composer": {
@@ -188,7 +190,9 @@
       "zoomIn": "Zoomer"
     },
     "tile": {
-      "stalledTitle": "Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",
+      "stalledNotYet": "Pas encore signalée",
       "stalled": "sans un mot",
       "late": "en retard",
       "see": "voir {name}",
@@ -215,21 +219,21 @@
         "failed": "En échec",
         "running": "En cours",
         "queued": "En file",
-        "unstarted": "Sans orchestrateur",
+        "unstarted": "Sans handler",
         "idle": "À l'arrêt",
         "manual": "À la main"
       },
       "say": {
         "pausedWhy": "Mise de côté : {why}",
         "paused": "Mise de côté par le Directeur : rien ne démarre pour elle.",
-        "failed": "Son orchestrateur a échoué :",
+        "failed": "Son handler a échoué :",
         "queuedPaused": "Son état est en pause : elle attend, en file, la reprise (n° {turn}).",
         "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
-        "queuedBoard": "Le board est plein : son orchestrateur part dès qu'une place se libère (n° {turn}).",
-        "unstarted": "Son type lui donne un orchestrateur ; il n'a pas démarré."
+        "queuedBoard": "Le board est plein : son handler part dès qu'une place se libère (n° {turn}).",
+        "unstarted": "Son type lui donne un handler ; il n'a pas démarré."
       },
       "wait": {
-        "orchestrator": "Son orchestrateur doit {on}",
+        "handler": "Son handler doit {on}",
         "job": "Job {on}",
         "delegation": "Attend le {on}"
       },
