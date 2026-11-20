@@ -569,7 +569,7 @@ class AgentDetail(View):
 
 
 class NewAgent(BaseModel):
-    """What the Director asks for a new agent: its name, which is the persona's. Its id is not asked: the system emits it (ADR 0071)."""
+    """What the Director asks for a new agent: its name, which is the persona's. Its id is not asked: the system emits it (ADR 0073)."""
 
     name: str
 
@@ -587,7 +587,7 @@ class TemplateView(View):
 
     id: str
     state: Literal["to_pull", "pulled"]
-    agent: str = ""  # the agent that comes from it, by its id (ADR 0071): empty while none does
+    agent: str = ""  # the agent that comes from it, by its id (ADR 0073): empty while none does
 
 
 class Citation(View):
