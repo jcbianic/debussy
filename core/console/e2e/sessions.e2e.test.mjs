@@ -383,7 +383,7 @@ test("a message sent from the detail page is answered by a new run", async () =>
   await row("demo").locator("a").click();
   await atSession("demo");
   await page.fill("[data-test=message]", "deuxième message");
-  await page.click("button:has-text('Envoyer')");
+  await page.click("button[type=submit][aria-label='Envoyer']");
   await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
   assert.equal(await page.locator("[data-test=bubble]").count(), 6);   // each run: what was asked, what it answered (run 2: aide's end)
 });
@@ -467,7 +467,7 @@ test("the rail folds as a whole and section by section", async () => {
 test("a page opened while a run is live hydrates without error and shows the run going", async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.fill("[data-test=message]", "un run un peu long [lent]");
-  await page.click("button:has-text('Envoyer')");
+  await page.click("button[type=submit][aria-label='Envoyer']");
   await page.locator(".bubble__typing").waitFor();
   const before = errors.length;
   await page.reload();   // the duration of a live run is computed from the clock: server and browser must agree
@@ -491,7 +491,7 @@ test("an unknown session says so", async () => {
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.fill("[data-test=message]", "encore un [lent]");
-  await page.click("button:has-text('Envoyer')");
+  await page.click("button[type=submit][aria-label='Envoyer']");
   await page.click("button:has-text('Arrêter')");
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
@@ -508,7 +508,7 @@ test("an archived session is woken by a message, and stays archived", async () =
   await row("demo").locator("a").click();
   await atSession("demo");
   await page.fill("[data-test=message]", "réveille-toi");
-  await page.click("button:has-text('Envoyer')");
+  await page.click("button[type=submit][aria-label='Envoyer']");
   await said("Réponse à : réveille-toi").waitFor({ timeout: 20000 });
   assert.equal(await page.locator("button:has-text('Archiver')").count(), 0);
 });
@@ -521,7 +521,7 @@ test("a file joined to a message is drawn in the conversation, and the run is to
   assert.equal(await page.locator("[data-test=chip]").count(), 2);
   await page.fill("[data-test=message]", "regarde ceci");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "composer-files.png") });   // for a demo, not a check
-  await page.click("button:has-text('Envoyer')");
+  await page.click("button[type=submit][aria-label='Envoyer']");
   await said("Réponse à : regarde ceci").waitFor({ timeout: 20000 });
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "the files are sent, the chips gone");
   await page.locator("[data-test=file-image] img").waitFor();
@@ -1326,7 +1326,7 @@ test("the board's master, born with the board, is told in its panel opened from 
   await page.click("[data-test=board-conversation]:has-text('master-flux')");   // the conversation that wrote its file
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
-  await panel.locator("button:has-text('Dire au master')").click();
+  await panel.locator("button[type=submit][aria-label='Dire au master']").click();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
@@ -1344,7 +1344,7 @@ test("a board's master has its pill in its page's header, not the app's: its pan
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
   await panel.locator("[data-test=board-talk]").fill("Et la revue ?");
-  await panel.locator("button:has-text('Dire au master')").click();
+  await panel.locator("button[type=submit][aria-label='Dire au master']").click();
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   await panel.locator("[data-test=board-master-page]").waitFor();
   await page.keyboard.press("Escape");
@@ -1363,7 +1363,7 @@ test("a board's master has several conversations: a new one is begun, each is re
   const pick = (name) => row(name).locator("[data-test=board-talk-pick]");
   await panel.locator("[data-test=board-talk-new]").click();
   await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
-  await panel.locator("button:has-text('Dire au master')").click();
+  await panel.locator("button[type=submit][aria-label='Dire au master']").click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
   await row("master-flux.2").waitFor();
   await pick("master-flux").click();   // the first one keeps its own talk
@@ -1626,6 +1626,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator(`[data-test=rail-agent-card-orchestrator]`).waitFor();   // started with the card: among the agents that intervened
+  if (process.env.E2E_SHOTS) await page.locator("[data-test=page-rail]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-carte-rail-agents.png") });   // for a demo, not a check
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
   // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
@@ -1688,7 +1689,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await openFold("Réglages");
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
-  await page.click("button:has-text('Écrire : Réponse')");
+  await page.click("button[type=submit][aria-label='Écrire : Réponse']");
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await page.click("[data-test=card-tab-demo]");
@@ -2166,6 +2167,11 @@ test("an icon sent from the page and a definition changed are announced, and the
   assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
   assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo II");   // the brand: the instance's name and its icon
   assert.match(await page.locator("[data-test=brand-logo]").getAttribute("src"), /^\/api\/instance\/icon\?/);
+  const disc = await page.locator("[data-test=brand-logo]").evaluate((img) => {   // the logo fills a 42px disc, cut on the image itself (the dev badge overflows it)
+    const c = getComputedStyle(img);
+    return { w: c.width, h: c.height, fit: c.objectFit, radius: c.borderRadius, overflow: getComputedStyle(img.parentElement).overflow };
+  });
+  assert.deepEqual(disc, { w: "42px", h: "42px", fit: "cover", radius: "50%", overflow: "visible" });
   assert.equal(await page.title(), "Instance · Démo II");
   const favicon = await page.locator("link[rel=icon]").getAttribute("href");   // the favicon, drawn from the icon
   assert.match(favicon, /^\/api\/instance\/favicon\?/);
@@ -2356,7 +2362,8 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
   await text("Capacité : aucune").waitFor();
-  await page.locator("[data-test=board-line-none]").waitFor();   // the fold is there with no limit and nothing waiting
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // the fold is there with no limit and nothing waiting
+  assert.equal(await page.locator("[data-test=board-line]").count(), 0);   // the machine holds nothing: no part for it
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
   // A card holds a place only while its orchestrator works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
@@ -2371,7 +2378,8 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.match(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]").innerText(), /en file · n° 1/i);   // the band is drawn in capitals
   await gateway(`/cards/${first.id}/archive`, { method: "POST", headers: json, body: "{}" });   // a place frees up: the pass starts the next
   await text("1 / 1 actives").waitFor();
-  await page.locator("[data-test=board-line-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
 });
 
@@ -2390,13 +2398,16 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Reprendre le board");
   const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", board: "pause" }) }).then((r) => r.json());
   await text("En pause · 0 / 2 actives · 1 en file").waitFor();   // a place is free, but the pause holds the card
+  await page.locator("[data-test=board-awaiting-paused]").waitFor();   // what waits for him is not counted on a paused board: it never says « Rien ne vous attend. » then
+  assert.equal(await page.locator("[data-test=board-awaiting-none]").count(), 0);
   await page.locator("[data-test=board-line] li", { hasText: "Retenue" }).waitFor();
   assert.equal(await page.locator("[data-test=board-line] li .num").innerText(), "n° 1");
   assert.equal((await gateway(`/cards/${card.id}`).then((r) => r.json())).orchestrator, null);   // no session was started
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board-pause-1-paused-card-in-line.png") });   // for a demo, not a check
   await page.click("[data-test=board-capacity-pause]");
   await text("1 / 2 actives").waitFor();   // resumed: the pass starts the card, the capacity is the one before
-  await page.locator("[data-test=board-line-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Mettre le board en pause");
 });
 
@@ -3218,22 +3229,23 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
 });
 
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
-  // last of the file: the agent it plays stays listed on the Organisation page; only an agent whose file writes `conversation = true` is conversed with (ADR 0050)
+  // last of the file: the agent it plays stays listed on the Organisation page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\nconversation = true\n[persona]\nname = "AIR"\n');
+  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n[persona]\nname = "AIR"\n');
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
   await page.goto(`${BASE}/organisation/air`);
   const open = page.locator("[data-test=talk-open]");
   await open.waitFor();
   await hydrated();
   await shot("1-page.png");
+  if (process.env.E2E_SHOTS) await page.locator("[data-test=app-header], header").first().screenshot({ path: join(process.env.E2E_SHOTS, "card-23-agent-page-entete.png") });   // for a demo, not a check
   await open.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
   await shot("2-panneau-vide.png");
   await panel.locator("[data-test=talk]").fill("Que sais-tu de nos agents ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
-  await panel.locator("[data-test=chat]").getByText("Que sais-tu de nos agents ?").first().waitFor();
+  await panel.locator("[data-test=chat] [data-test=bubble]").getByText("Que sais-tu de nos agents ?", { exact: true }).waitFor();   // the Director's bubble: the folded preamble quotes the title too
   // the fake claude's answer: its last word stays, what it said on the way folds into « Travail » once the run ends
   await panel.locator("[data-test=chat]").getByText("Réponse à : Que sais-tu de nos agents ?").first().waitFor({ timeout: 20000 });
   await shot("3-message-et-reponse.png");
@@ -3241,7 +3253,7 @@ test("the Director converses with an agent from its page: a message and its answ
   await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
   await panel.locator("[data-test=talk]").fill("Un autre sujet.");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
-  await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
+  await panel.locator("[data-test=chat] [data-test=bubble]").getByText("Un autre sujet.", { exact: true }).waitFor();   // the Director's bubble: the folded preamble quotes the title too
   assert.equal(await pick.getByRole("button").count(), 3);   // two conversations and the new one to begin
   await shot("4-deux-conversations.png");
   // archiving has no button in the panel: it is the session's (its page); the panel then says the conversation is archived
@@ -3254,10 +3266,47 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
+test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", async () => {
+  // air.toml was written by the test above; instance-master's file says nothing about conversing: it does all the same
+  await page.goto(`${BASE}/organisation?view=tree`);
+  await hydrated();
+  const row = (id) => page.locator("[data-test=org-tree-row]", { has: page.locator(`a[href='/organisation/${id}']`) });
+  await row("air").waitFor();
+  const demo = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `card-23-${name}.png`) });   // for a demo, not a check
+  await demo("organisation-arbre");
+  for (const view of ["posts", "departments"]) {
+    await page.goto(`${BASE}/organisation?view=${view}`);
+    await page.locator("[data-test=talk-button]").first().waitFor();
+    await hydrated();
+    await demo(`organisation-${view}`);
+  }
+  await page.goto(`${BASE}/organisation?view=tree`);
+  await hydrated();
+  await row("air").waitFor();
+  assert.equal(await row("air").locator("a.agent-name").getAttribute("href"), "/organisation/air");   // the name keeps leading to the page
+  await row("air").locator("[data-test=talk-button]").click();
+  const panel = page.locator("[role=dialog]");
+  await panel.locator("[data-test=talk]").first().waitFor();
+  await panel.getByText("Conversation · AIR").waitFor();   // its title, once the agent is read
+  assert.match(page.url(), /\/organisation\?view=tree/);   // on the spot: no navigation
+  await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis l'arbre").first().waitFor({ timeout: 20000 });
+  await demo("organisation-arbre-conversation-ouverte");
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  // an agent whose file says nothing of it converses too
+  await row("instance-master").locator("[data-test=talk-button]").click();
+  await panel.locator("[data-test=talk]").fill("Y es-tu ?");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Réponse à : Y es-tu ?").first().waitFor({ timeout: 20000 });
+  await page.keyboard.press("Escape");
+});
+
 test("a board lists its recruits: the master and two pills in its header, +N for the others, all in the rail; a recruit is conversed with from its pill", async () => {
-  // the agents that hold its posts; only those whose file writes `conversation = true` are conversed with (ADR 0050), the others lead to their page
+  // the agents that hold its posts: each face leads to its page, « Converser » beside it opens its panel (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  const agent = (name) => `conversation = true\n[persona]\nname = "${name}"\n`;
+  const agent = (name) => `[persona]\nname = "${name}"\n`;
   writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
   writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
   for (const id of ["lucie", "faure"]) writeFileSync(join(instance, "agents", `${id}.toml`), "");
@@ -3273,21 +3322,34 @@ test("a board lists its recruits: the master and two pills in its header, +N for
   const pills = page.locator("[data-test=board-recruit-pills]");
   await pills.waitFor();
   // four recruits: the master's pill (the first), then the faces of two others, then « +1 »
-  assert.deepEqual(await pills.locator("> [data-test=board-recruit-pill]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Converser avec SATIE", "Voir lucie : sa page"]);
+  assert.deepEqual(await pills.locator("> [data-test=board-recruit-item] > [data-test=board-recruit-pill]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Voir SATIE : sa page", "Voir lucie : sa page"]);   // each face leads to its page, « Converser » beside it opens the panel
   assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
   assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
-  await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie may not converse: her face leads to her page
-  await pills.locator("[data-test=board-recruit-pill][aria-label='Converser avec SATIE']").click();
+  await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie's face leads to her page, as every face does
+  if (process.env.E2E_SHOTS) await page.locator("[data-test=board-recruit-pills]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-entete-pile.png") });   // for a demo, not a check
+  const satie = pills.locator("[data-test=board-recruit-item]").filter({ has: page.locator("[aria-label='Voir SATIE : sa page']") });
+  await satie.hover();   // its action shows on hover and focus
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-entete.png"), clip: { x: 330, y: 60, width: 520, height: 150 } });   // for a demo, not a check
+  if (process.env.E2E_SHOTS) {
+    await pills.locator("[data-test=board-recruit-more]").click();
+    await page.locator("[data-test=board-recruit-more-list]").waitFor();
+    await page.waitForTimeout(500);   // the popover has finished opening
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-plus-n.png"), clip: { x: 330, y: 60, width: 520, height: 260 } });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-test=board-master-pill]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-master-pill.png") });
+    await page.locator("[data-test=board-recruits]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-rail-recrues.png") });
+  }
+  await satie.locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
   await panel.locator("[data-test=talk]").fill("Où en sont tes états ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
-  await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
+  await panel.locator("[data-test=chat] [data-test=bubble]").getByText("Où en sont tes états ?", { exact: true }).waitFor();   // the Director's bubble: the folded preamble quotes the title too
   await panel.locator("[data-test=chat]").getByText("Réponse à : Où en sont tes états ?").first().waitFor({ timeout: 20000 });   // its answer, which stays
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   // the head, from the rail, opens the master's own panel
-  await page.locator("[data-test=board-recruit]", { hasText: "RAVEL" }).locator("[data-test=board-recruit-talk]").click();
+  await page.locator("[data-test=board-recruit]", { hasText: "RAVEL" }).locator("[data-test=talk-button]").click();
   await page.locator("[role=dialog] [data-test=board-talk-start], [role=dialog] [data-test=board-talk]").first().waitFor();
   await page.keyboard.press("Escape");
 });
@@ -3571,7 +3633,7 @@ test("on an 800 px window the composer's area grows with the lines typed", async
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
-test("a # in a composer opens the cards as a dropdown under the word, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
+test("a # in a composer opens the cards as a dropdown above the composer, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
   assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: "self" }) })).status, 201);
   await page.goto(`${BASE}/instance`);
   await hydrated();
@@ -3583,8 +3645,8 @@ test("a # in a composer opens the cards as a dropdown under the word, and choosi
   const list = page.locator("[data-test=mentions]");
   await list.waitFor();
   const [box, drop] = [await area.boundingBox(), await list.boundingBox()];
-  assert.ok(drop.y > box.y + 20, "under the line of the word, not under the field's top");
-  assert.ok(drop.x >= box.x + 4 && drop.x < box.x + box.width / 2, "at the word, at the start of its line");
+  assert.ok(drop.y + drop.height <= box.y, "it opens upward, above the composer's card");
+  assert.ok(drop.x >= box.x - 8 && drop.x < box.x + box.width / 2, "at the start of the card");
   await page.keyboard.press("Enter");
   assert.match(await area.inputValue(), /^une première ligne\nvoir carte .+ \(id: \d+\) $/);
   await list.waitFor({ state: "detached" });
