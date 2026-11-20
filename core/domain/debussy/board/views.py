@@ -494,6 +494,7 @@ class Recruit(View):
     missions: int
     reliefs: int
     working: bool
+    awaits: bool = False  # a conversation of the Director with it, at this board, has its last word: it waits for his answer (card 42)
     has_face: bool  # its file gives it an image to fetch
 
 

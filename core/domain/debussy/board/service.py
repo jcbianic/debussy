@@ -667,7 +667,9 @@ class Boards:
             x = _read(b)
         except DomainError:
             return []
-        live = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived and not _talk(b.id, a)]
+        owned = [a for a in self._agents.owned(f"board:{b.id}").assignments if not a.archived]
+        live = [a for a in owned if not _talk(b.id, a)]
+        asking = {a.role for a in owned if _talk(b.id, a) and a.current is not None and a.current.awaits}
         known = {a.id: a for a in self._agents.agents().agents}
         posts: dict[str, builtins.list[str]] = {}
         for label, post in x.posts():
@@ -685,6 +687,7 @@ class Boards:
                 missions=len(served.get(id, ((), False))[0]),
                 reliefs=sum(1 for r in live if r.role == id),
                 working=served.get(id, ((), False))[1] or any(_busy(r) for r in live if r.role == id),
+                awaits=id in asking,
                 has_face=bool(a and a.face),
             )
             for id, held in posts.items()

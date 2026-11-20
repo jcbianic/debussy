@@ -171,6 +171,8 @@ def test_a_conversation_at_a_place_leaves_the_directors_untouched(world):
     declare(world)
     world.assignments.converse("air", "ici", DIRECTOR)
     world.assignments.converse("air", "là", DIRECTOR, at=at_place())
-    assert [c.name for c in world.assignments.agent("air").conversations] == ["talk-air"]
+    detail = world.assignments.agent("air")
+    assert sorted(c.name for c in detail.conversations) == ["talk-air", "talk-b-air"]  # the page lists both, each at its owner
+    assert detail.conversation is not None and detail.conversation.name == "talk-air"  # the one to converse in is the instance's
     [talk] = world.assignments.owned("director").assignments
     assert (talk.name, talk.cwd) == ("talk-air", str(world.folder.parent))
