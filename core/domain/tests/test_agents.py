@@ -582,7 +582,11 @@ def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
     held = holding("lead", 2, 67)
     declare(world, "scout", "")
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: [held, holding("other", 1, 33)]
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        posts=lambda: [held, holding("other", 1, 33)],
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
 
@@ -591,7 +595,9 @@ def test_the_listing_boxes_each_post_with_its_agents_their_weights_and_shares_in
     given = [holding("lead", 2, 67), holding("scout", 1, 33), holding("lead", 1, 100, scope="ticket:8", label="Second")]
     declare(world, "lead", '[persona]\nname = "Ravel"\n')
     declare(world, "scout", "")
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: given)
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: given
+    )
     boxes = world.assignments.agents().posts
     assert [(b.scope, b.scope_name, b.post, b.function) for b in boxes] == [
         ("ticket:7", "Le ticket 7", "Chef", "chief"),

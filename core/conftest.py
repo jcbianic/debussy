@@ -18,12 +18,12 @@ import pytest
 
 from debussy import account, instance, runtime
 from debussy.agent import Assignments
+from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
-from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
 from debussy.kernel.errors import DomainError, not_found, refused
@@ -43,6 +43,7 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
 for _tests in ("cli", "gateway"):
     sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
 pytest_plugins = ["cli_harness", "gateway_harness"]
+
 
 class FixtureIds(Ids):
     """The registry of the suite's World. A fixture names its boards and agents by readable words (`ravel`, `lead`) that nothing emitted:
@@ -277,7 +278,9 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
-        self.registry = FixtureIds(ledger, self.folder.parent / "agents")  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
+        self.registry = FixtureIds(
+            ledger, self.folder.parent / "agents"
+        )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.assignments = Assignments(
             ledger,
             self.sessions,
@@ -530,7 +533,9 @@ class World:
                     return
                 agents.mkdir(parents=True, exist_ok=True)
                 (agents / f"{named[1]}.toml").write_text("")
-                self.registry.adopt([named[1]], "agent")  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
+                self.registry.adopt(
+                    [named[1]], "agent"
+                )  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
 
     def outdate(self, id, text):
         """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads

@@ -99,4 +99,3 @@ def takes_model(text: str) -> bool:
 def addressee_of(text: str) -> tuple[str, str] | None:
     """Whose requests the file `text` holds, by its `for`; None for a file that is no post's board or says nothing yet."""
     return addressed(_board_table(text).get("for")) if takes_model(text) else None
-

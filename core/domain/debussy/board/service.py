@@ -1203,9 +1203,7 @@ class Boards:
         return found
 
 
-NOT_EMITTED = (
-    "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at an id Debussy never emitted is left aside
-)
+NOT_EMITTED = "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at an id Debussy never emitted is left aside
 
 
 def _is_self(text: str) -> bool:

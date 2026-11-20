@@ -100,7 +100,9 @@ class Templates:
             return one
         if ref in self._ids_of_templates():
             return ref
-        raise invalid("BAD_AGENT", f"{ref!r} n'est ni l'id d'un agent ni le mot d'un template : un agent se désigne par son id (`debussy agent list`)")
+        raise invalid(
+            "BAD_AGENT", f"{ref!r} n'est ni l'id d'un agent ni le mot d'un template : un agent se désigne par son id (`debussy agent list`)"
+        )
 
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""

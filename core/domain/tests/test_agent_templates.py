@@ -187,7 +187,9 @@ def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_te
     def post(agent):
         return AgentPost(agent=agent, scope="b:1", scope_name="B", post="Poste", function="f", weight=1, share=100)
 
-    a = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("archivist")])
+    a = agent_brick.Assignments(
+        world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("archivist")]
+    )
     assert [u.agent for u in a.unfilled()] == ["archivist"]
     declare(world, "ravel2", 'template = "archivist"\n')
     assert a.unfilled() == []
