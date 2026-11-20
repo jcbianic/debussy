@@ -80,13 +80,13 @@ export function quotaSeen(q: AccountQuota, now: number = Date.now()): string {
   return `lu ${ago(r.seen_at, now)} ${by}${q.fresh ? "" : " (périmé)"}`;
 }
 
-/** When a window starts again, in words: « repart dans 4 h », « repart le 12/11 08:00 (UTC) » past a day; « — » when not said. */
+/** When a window starts again, in words: « repart dans 4 h », « repart le 12/11 08:00 » past a day; « — » when not said. */
 export function quotaResets(w: AccountQuotaWindow, now: number, zone: string): string {
   const t = Date.parse(w.resets_at);
   if (Number.isNaN(t)) return "—";
   if (t <= now) return "est reparti";
   const h = (t - now) / 3_600_000;
-  return h < 24 ? `repart dans ${h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h)} h`}` : `repart le ${shortTime(w.resets_at, zone)} (UTC)`;
+  return h < 24 ? `repart dans ${h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h)} h`}` : `repart le ${shortTime(w.resets_at, zone)}`;
 }
 
 /** The quota over a period (GET /account/quota/history): a series per window, at most a point per `step` seconds. */
@@ -116,5 +116,5 @@ export function quotaSeries(h: AccountQuotaHistory): { key: string; label: strin
 export function quotaHistoryStatus(h: AccountQuotaHistory, zone: string): string {
   if (!h.series.length || !h.since) return "Pas encore de relevé : chaque session qui tourne lit le quota, et la sonde quand on le regarde.";
   const step = h.step < 3600 ? `toutes les ${h.step / 60} min` : "toutes les heures";
-  return `Au plus un point ${step}, depuis le ${dayTime(h.since, zone)} (UTC).`;
+  return `Au plus un point ${step}, depuis le ${dayTime(h.since, zone)}.`;
 }

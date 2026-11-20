@@ -54,10 +54,10 @@ test("who read it and when, and when a window starts again", () => {
   assert.match(quotaSeen({ ...q, reading: null, fresh: false }, NOW), /^jamais lu/);
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T14:00:00Z" }), NOW, "UTC"), "repart dans 4 h");
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T10:20:00Z" }), NOW, "UTC"), "repart dans 20 min");
-  assert.equal(quotaResets(win({ resets_at: "2026-11-12T08:00:00Z" }), NOW, "UTC"), "repart le 12/11 08:00 (UTC)");
+  assert.equal(quotaResets(win({ resets_at: "2026-11-12T08:00:00Z" }), NOW, "UTC"), "repart le 12/11 08:00");
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T09:00:00Z" }), NOW, "UTC"), "est reparti");
   assert.equal(quotaResets(win({}), NOW, "UTC"), "—");
-  assert.equal(quotaResets(win({ resets_at: "2026-11-12T08:00:00Z" }), NOW, "Europe/Paris"), "repart le 12/11 09:00 (UTC)");
+  assert.equal(quotaResets(win({ resets_at: "2026-11-12T08:00:00Z" }), NOW, "Europe/Paris"), "repart le 12/11 09:00");
 });
 
 const history = (o: Partial<AccountQuotaHistory>): AccountQuotaHistory =>
@@ -80,8 +80,8 @@ test("the history draws a line per window, in %, broken where the window started
 test("the history says its step and since when, or that it holds nothing yet", () => {
   assert.match(quotaHistoryStatus(history({}), "UTC"), /^Pas encore de relevé/);
   const h = history({ period: "7d", step: 1800, since: "2026-11-09T08:12:00Z", series: [{ kind: "seven_day", points: [] }] });
-  assert.equal(quotaHistoryStatus(h, "UTC"), "Au plus un point toutes les 30 min, depuis le 9 nov., 08:12 (UTC).");
-  assert.equal(quotaHistoryStatus(h, "Europe/Paris"), "Au plus un point toutes les 30 min, depuis le 9 nov., 09:12 (UTC).");
+  assert.equal(quotaHistoryStatus(h, "UTC"), "Au plus un point toutes les 30 min, depuis le 9 nov., 08:12.");
+  assert.equal(quotaHistoryStatus(h, "Europe/Paris"), "Au plus un point toutes les 30 min, depuis le 9 nov., 09:12.");
   assert.match(quotaHistoryStatus({ ...h, step: 3600 }, "UTC"), /toutes les heures/);
 });
 

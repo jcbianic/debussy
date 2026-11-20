@@ -47,7 +47,7 @@ export function hostDetail(v: HostView, key: HostKey): string {
 export function hostHistoryStatus(h: HostHistoryView, zone: string): string {
   if (!h.points.length) return "Pas encore de relevé : la passe en prend un toutes les 5 minutes tant que Debussy tourne.";
   const step = h.step < 3600 ? `toutes les ${h.step / 60} min` : "toutes les heures";
-  return `Un point ${step}, depuis le ${dayTime(h.since ?? h.points[0]!.at, zone)} (UTC).`;
+  return `Un point ${step}, depuis le ${dayTime(h.since ?? h.points[0]!.at, zone)}.`;
 }
 
 /** The machine's history as the chart draws it: a series per measure, in pieces as (t in ms, % used); a piece stops at a gap and where
