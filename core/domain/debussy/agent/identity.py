@@ -34,7 +34,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from typing import Any
 
 from debussy.agent.model import KIND, checked_role
@@ -114,6 +114,31 @@ class Agent:
         and what it was."""
         return json.dumps(asdict(self), ensure_ascii=False)
 
+    @classmethod
+    def from_kept(cls, text: str) -> Agent:
+        """The agent `kept` wrote, read back. An assignment keeps the agent of its birth for good, whatever version wrote it: a key absent
+        takes its default, a key since removed (`FORMER_KEYS`) is history and is dropped, never refused. Its version is never computed
+        from this: the fingerprint is the one kept."""
+        data = json.loads(text)
+        names = {f.name for f in fields(cls)}
+        kept: dict[str, Any] = {
+            k: tuple(v) if isinstance(v, list) else v for k, v in data.items() if k in names and k not in ("persona", "owns")
+        }
+        if data.get("owns") is not None:
+            kept["owns"] = tuple(Kept(**{k: v for k, v in o.items() if k in ("path", "mode")}) for o in data["owns"])
+        return cls(
+            **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
+        )
+
+    def expects(self, denied: Sequence[str] = ()) -> tuple[str, ...]:
+        """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
+        first, a pattern (`Bash(debussy *)`) for its tool, then the tools a pattern bans in part (`disallowed_tools`, `denied`: a partial
+        ban supposes the tool); less every tool banned whole (`WebFetch`). `Grep` and `Glob` are not expected (this Claude Code gives them
+        through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all."""
+        banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
+        named = (*(self.allowed_tools or ()), *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
+        return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
+
     def args(self, denied: Sequence[str] = ()) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
         its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
@@ -145,6 +170,15 @@ class Agent:
         if prompt := self.prompt():
             args += ["--append-system-prompt", prompt]
         return args
+
+
+UNLISTED = ("Grep", "Glob")  # named by an agent, never in Claude Code's `init.tools` (measured on 2.1.328): its Bash gives them
+
+
+def _tool(name: str) -> str:
+    """The tool a name or a pattern speaks of, as Claude Code's `init` says it (`Bash(rm *)` is `Bash`, `Agent` is `Task`)."""
+    tool = name.split("(")[0].strip()
+    return "Task" if tool == "Agent" else tool
 
 
 COMMAND = re.compile(r"\bdebussy((?: [^`\n]*)?)")  # a command a text cites, up to the end of its line or its code span

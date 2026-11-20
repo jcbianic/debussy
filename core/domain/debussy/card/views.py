@@ -483,6 +483,7 @@ class CardActivity(View):
     turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
+    failure: str = ""  # word `failed`: why the engine stopped its orchestrator's run, a tool missing at launch; empty for any other failure
 
 
 class CardAgent(View):
@@ -641,18 +642,19 @@ class PlacedCard(View):
 
 
 class AwaitingCard(View):
-    """A card that waits for the Director: `word`, `asks` (an answer) or `awaits` (a verdict), since when (its activity's), and whether
-    it is late."""
+    """A card that waits for the Director: `word`, `asks` (an answer), `awaits` (a verdict) or `failed` (its orchestrator's run was
+    stopped for a tool it lacks: `why` says which; no other failure is listed), since when (its activity's), and whether it is late."""
 
     card: CardView
     word: str
     since: str
     late: bool = False
+    why: str = ""
 
 
 class AwaitingCards(View):
     """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
-    wait first in each."""
+    wait first in each, then those whose orchestrator was stopped for a missing tool."""
 
     cards: list[AwaitingCard]
 

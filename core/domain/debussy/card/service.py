@@ -1419,7 +1419,8 @@ class Cards:
 
     def awaiting(self) -> AwaitingCards:
         """The cards not archived that wait for the Director, on every board that has some: those that `asks` an answer first, then
-        those that `awaits` a verdict, the longest wait first in each, on a board that is not paused. Each board's own reading of its
+        those that `awaits` a verdict, the longest wait first in each, then the cards whose orchestrator's run was stopped for a tool it
+        lacks (`failed` with its reason: no other failure), on a board that is not paused. Each board's own reading of its
         cards (`on_board`), so what is listed, and counted by `counts`, is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
         with self._lock:
@@ -1434,11 +1435,12 @@ class Cards:
                 continue
             placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
             waits += [
-                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late)
+                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late, why=p.activity.failure)
                 for p in placed
-                if p.activity.word in ("asks", "awaits")
+                if p.activity.word in ("asks", "awaits") or (p.activity.word == "failed" and p.activity.failure)
             ]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
+        order = {"asks": 0, "awaits": 1}
+        return AwaitingCards(cards=sorted(waits, key=lambda a: (order.get(a.word, 2), a.since, a.card.id)))
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
@@ -1816,6 +1818,7 @@ class Cards:
             paused=paused,
             paused_since=pause[0] if pause else "",
             paused_reason=pause[1] if pause else "",
+            failure=orchestrator.failure if orchestrator is not None and doing.word == "failed" else "",
         )
 
     def _cycles(self, c: CardEntry) -> Cycles | None:
