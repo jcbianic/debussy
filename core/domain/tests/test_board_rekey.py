@@ -1,4 +1,4 @@
-"""The boards' files under emitted ids (ADR 0071, PR 5b): `grammar.translated` rewrites the ids a file cites and nothing else, and `Boards.rekey`
+"""The boards' files under emitted ids (ADR 0073, PR 5b): `grammar.translated` rewrites the ids a file cites and nothing else, and `Boards.rekey`
 renames each `boards/<old>.toml`, translates what the files cite, and designates the clone a board had at its old place."""
 
 from debussy.board import grammar

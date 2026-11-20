@@ -14,7 +14,7 @@ no version). A file of the template's word with no such line counts as pulled fr
     .resolve(ref)                 the agent a reference names: an id with a file, else the agent from that template, else the word itself
     .cited()                      the commands the instance's files cite (`Citation`), for the CLI to check against its own
     .unfilled(posts)              the references of `posts` that no agent fills and that name a template
-    .rekey(agents)                the files of `agents/` under the ids the ledger's migration drew (ADR 0071, once): renamed, an id emitted for a file
+    .rekey(agents)                the files of `agents/` under the ids the ledger's migration drew (ADR 0073, once): renamed, an id emitted for a file
                                   the ledger never cited, `template` said for a template's word; the map of the files that moved"""
 
 from __future__ import annotations

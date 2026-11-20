@@ -47,7 +47,7 @@ class Ids:
 
     def rekeyed(self) -> dict[str, dict[str, str]]:
         """The correspondence old id -> emitted id that the ledger's migration left (`id_rekey`), by kind: empty once settled. It is
-        what the step that rewrites the files reads (ADR 0071)."""
+        what the step that rewrites the files reads (ADR 0073)."""
         with self._lock:
             return self._store.rekeyed()
 

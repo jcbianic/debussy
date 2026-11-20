@@ -741,7 +741,7 @@ class Boards:
         return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
 
     def rekey(self, boards: Mapping[str, str], agents: Mapping[str, str]) -> builtins.list[str]:
-        """The boards' files under the ids the ledger's migration drew (ADR 0071, the one migration; `Ids.rekeyed`, new id by old id): each
+        """The boards' files under the ids the ledger's migration drew (ADR 0073, the one migration; `Ids.rekeyed`, new id by old id): each
         `boards/<old>.toml` becomes `boards/<new>.toml`, every file of the folder cites the new ids of its agents and of the board it is for
         (comments and free text as they were), the boards are read again, and a board that had no clone designated is given the one at its
         old place, `<runtime>/clones/<old>` (nothing is moved). The ids renamed now. Doing it twice changes nothing. A verb of that migration

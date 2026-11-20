@@ -387,7 +387,7 @@ def _toml(value: Any) -> str:
 
 
 def translated(text: str, boards: Mapping[str, str], agents: Mapping[str, str]) -> str:
-    """The file `text` with the ids it cites translated (ADR 0071): the agents its posts take (`[board]` and `[[states]]` `master`, `[[types]]`
+    """The file `text` with the ids it cites translated (ADR 0073): the agents its posts take (`[board]` and `[[states]]` `master`, `[[types]]`
     `orchestrator`, `[watch]` `master`, a word, a list, a table of weights or the long form), and the board a post's board is for (`for = "master:<id>"`).
     Nothing else is touched: a comment, a brief and every other line stay as they were. `boards`, `agents`: new id by old id."""
     posts = [("[board]", "master"), ("[[states]]", "master"), ("[[types]]", "orchestrator"), ("[watch]", "master")]
