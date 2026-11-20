@@ -33,6 +33,8 @@ from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 
+PROVISIONAL_MAX = 60  # a title derived from the brief is cut here, not at `TITLE_MAX`
+
 # what the core writes, by its verbs
 type EntryKind = Literal[
     "created",
@@ -116,6 +118,7 @@ class Choice:
 # ---------------------------------------------------------------------------------------------------------------- the rules
 
 TEXT_MAX = 300  # a comment's text
+ANCHOR_MAX = 2000  # the text of the line a comment is made on, kept to find it again
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
 REVIEW_MAX = 100  # comments of one review
@@ -306,7 +309,7 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     return "\n".join(lines)
 
 
-def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None) -> str:
+def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None, provisional: bool = False) -> str:
     """What a card's orchestrator is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `orchestration`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
@@ -318,6 +321,7 @@ def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry 
             *(["", repositories] if repositories else []),
             "",
             f"## Ta carte : {n} « {c.title} »",
+            *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
             *_armed(c),
             *_mothered(mother),
