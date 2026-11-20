@@ -131,6 +131,7 @@ class RunView(View):
     stop_reason: str = ""
     expects: list[str] = []  # the tools its owner expected of it when it was launched
     missing: list[str] = []  # those its `init` lacked: why the engine failed it
+    debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
     models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
 
     @field_validator("expects", "missing", mode="before")

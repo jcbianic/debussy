@@ -83,9 +83,10 @@ CAPTURES = (
 )
 
 
-def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = ()) -> str:
+def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests: str = "") -> str:
     """What a board's steward is told first, its opening message (ADR 0032, D7 bis): the board in a few lines (and its issue groups, which
-    the ledger keeps) and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
+    the ledger keeps), where to read it again and the board that holds the requests made of its steward (`requests`: its id, which says
+    nothing; empty when it has none yet). What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
     return "\n".join(
         [
             *_described(id, d),
@@ -93,6 +94,7 @@ def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = ()) -> str:
             *_team(d),
             "",
             f"Le board lui-même et son journal : `debussy board show --id {id}`.",
+            *([f"Les requêtes qu'on t'adresse sont les cartes du board `{requests}`."] if requests else []),
         ]
     )
 

@@ -100,9 +100,32 @@ SCHEMA_V8 = """
     CREATE TABLE assignment_ended (id INTEGER PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL);
 """
 
-# 9. Whether an assignment is read-only (ADR 0077): the mark of its birth, kept, so that each launch (which works its arguments and the
-# tools it expects out from the agent it keeps) goes on without the tools that write; 0 for every assignment born before.
+# 9. The thread an assignment was born with (ADR 0076, H6): what its owner gave it to hold (`steward`, `stage:<state>`, `task:<n>`,
+# `talk`, `about:<agent>`), opaque to the brick but for its own words. A name `<word>-<owner's ref>…` is read only of an owner that is
+# neither the Director nor an assignment: the brick names no other. An assignment born before has the one its name said: the last
+# time a name is read, frozen here. A name that says none (a subject, an handler) leaves '' .
 SCHEMA_V9 = """
+    ALTER TABLE assignments ADD COLUMN thread TEXT NOT NULL DEFAULT '';
+    UPDATE assignments SET thread = 'steward'
+      WHERE owner_kind NOT IN ('director', 'assignment', 'session') AND (name = 'steward-' || owner_ref OR (substr(name, 1, length('steward-' || owner_ref || '.')) = 'steward-' || owner_ref || '.'
+        AND substr(name, length('steward-' || owner_ref || '.') + 1) != '' AND substr(name, length('steward-' || owner_ref || '.') + 1) NOT GLOB '*[^0-9]*'));
+    UPDATE assignments SET thread = 'stage:' || substr(name, length('stage-' || owner_ref || '-') + 1)
+      WHERE owner_kind NOT IN ('director', 'assignment', 'session') AND substr(name, 1, length('stage-' || owner_ref || '-')) = 'stage-' || owner_ref || '-'
+        AND length(name) > length('stage-' || owner_ref || '-');
+    UPDATE assignments SET thread = 'task:' || substr(name, length('task-' || owner_ref || '-') + 1)
+      WHERE owner_kind NOT IN ('director', 'assignment', 'session') AND substr(name, 1, length('task-' || owner_ref || '-')) = 'task-' || owner_ref || '-'
+        AND substr(name, length('task-' || owner_ref || '-') + 1) != '' AND substr(name, length('task-' || owner_ref || '-') + 1) NOT GLOB '*[^0-9]*';
+    UPDATE assignments SET thread = 'talk'
+      WHERE owner_kind = 'director' AND (name = 'talk-' || role OR (substr(name, 1, length('talk-' || role || '.')) = 'talk-' || role || '.'
+        AND substr(name, length('talk-' || role || '.') + 1) != '' AND substr(name, length('talk-' || role || '.') + 1) NOT GLOB '*[^0-9]*'));
+    UPDATE assignments SET thread = 'about:' || CASE WHEN instr(name, '.') = 0 THEN substr(name, 7) ELSE substr(name, 7, instr(name, '.') - 7) END
+      WHERE owner_kind = 'assignment' AND substr(name, 1, 6) = 'agent-' AND length(name) > 6 AND (instr(name, '.') = 0
+        OR (instr(name, '.') > 7 AND substr(name, instr(name, '.') + 1) != '' AND substr(name, instr(name, '.') + 1) NOT GLOB '*[^0-9]*'));
+"""
+
+# 10. Whether an assignment is read-only (ADR 0077): the mark of its birth, kept, so that each launch (which works its arguments and the
+# tools it expects out from the agent it keeps) goes on without the tools that write; 0 for every assignment born before.
+SCHEMA_V10 = """
     ALTER TABLE assignments ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0;
 """
 
@@ -150,6 +173,7 @@ def _load(r: sqlite3.Row) -> Listed:
         agent=r["agent"],
         threshold=r["threshold"],
         relief=bool(r["relief"]),
+        thread=r["thread"],
         read_only=bool(r["read_only"]),
         id=r["id"],
     )
@@ -175,7 +199,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args, agent, threshold, relief, read_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, agent, threshold, relief, thread, read_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -193,6 +217,7 @@ class AssignmentStore:
                 a.agent,
                 a.threshold,
                 int(a.relief),
+                a.thread,
                 int(a.read_only),
             ),
         )
@@ -213,7 +238,7 @@ class AssignmentStore:
         *,
         id: int | None = None,
         name: str = "",
-        name_from: str = "",
+        thread: str = "",
         owner: Owner | None = None,
         owners: Sequence[Owner] = (),
         role: str = "",
@@ -221,7 +246,7 @@ class AssignmentStore:
         limit: int = 0,
         offset: int = 0,
     ) -> list[Listed]:
-        sql, args = self._where(id=id, name=name, name_from=name_from, owner=owner, owners=owners, role=role, archived=archived)
+        sql, args = self._where(id=id, name=name, thread=thread, owner=owner, owners=owners, role=role, archived=archived)
         sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
         if limit:
             sql += " LIMIT ? OFFSET ?"
@@ -299,7 +324,7 @@ class AssignmentStore:
         *,
         id: int | None = None,
         name: str = "",
-        name_from: str = "",
+        thread: str = "",
         owner: Owner | None = None,
         owners: Sequence[Owner] = (),
         role: str = "",
@@ -313,9 +338,9 @@ class AssignmentStore:
         if name:
             terms.append("x.name = ?")
             args.append(name)
-        if name_from:
-            terms.append("substr(x.name, 1, ?) = ?")  # the names that begin with it
-            args += [len(name_from), name_from]
+        if thread:
+            terms.append("x.thread = ?")
+            args.append(thread)
         if owner is not None:
             terms.append("x.owner_kind = ? AND x.owner_ref = ?")
             args += [owner.kind, owner.ref]

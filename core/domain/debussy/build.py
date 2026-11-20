@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, git, host, instance, queue, runtime, session
+from debussy import account, agent, board, card, git, host, ids, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -222,7 +222,14 @@ def build(settings: Settings | None = None) -> Debussy:
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
     keeper = instance.wire(
-        s, sessions, assignments, here, boards=boards, queue_held=lambda: line.held(), extensions=lambda: extensions.report
+        s,
+        sessions,
+        assignments,
+        here,
+        boards=boards,
+        ids=ids.wire(ledger),
+        queue_held=lambda: line.held(),
+        extensions=lambda: extensions.report,
     )  # the line is wired below
     cards = card.wire(
         ledger,
@@ -278,11 +285,13 @@ def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str
 
 @dataclass(frozen=True)
 class LedgerState:
-    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now)."""
+    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now), and whether the step that
+    rewrites the files under the ids it emitted (`Keeper.rekey`) is still to do."""
 
     path: Path
     version: int
     migrated_from: int
+    rekeying: bool = False  # the ledger holds the correspondence old id -> emitted id (ADR 0076): the files are not rewritten yet
 
     @property
     def what(self) -> str:
@@ -303,7 +312,10 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
             raise
         its_own_debussy(s, Path(__file__))
         ledger = open_ledger(s.ledger, migrate=True)
-    return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
+    runtime.wire(ledger, s).serve()  # this Debussy is the ledger's engine from now on: what a session's CLI is compared to
+    with ledger.lock:
+        waiting = bool(ledger.db.execute("SELECT EXISTS (SELECT 1 FROM id_rekey)").fetchone()[0])
+    return LedgerState(s.ledger, ledger.version, ledger.migrated_from, waiting)
 
 
 def its_own_debussy(s: Settings, code: Path) -> None:

@@ -2,6 +2,7 @@
 on its board through `/cards`."""
 
 from debussy.card import NewCard
+from debussy.ids import is_issued
 
 FLOW = (
     '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
@@ -10,18 +11,23 @@ FLOW = (
 
 
 def test_a_board_asked_for_starts_its_board_steward_and_is_listed_as_pending(client, world):
-    r = client.post("/boards", json={"id": "livraison", "name": "Livraison", "brief": "Trois états."})
-    assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "steward-livraison")
-    assert world.sessions.get("steward-livraison").messages[0].sender == "director"
-    assert [p["id"] for p in client.get("/boards").json()["pending"]] == ["livraison"]
+    r = client.post("/boards", json={"name": "Livraison", "brief": "Trois états."})
+    id = r.json()["board"]  # the id the system emitted, which the answer carries
+    assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", f"steward-{id}")
+    assert is_issued(id) and world.sessions.get(f"steward-{id}").messages[0].sender == "director"
+    assert [p["id"] for p in client.get("/boards").json()["pending"]] == [id]
 
 
 def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, world):
     world.define("livraison", FLOW)
     listing = client.get("/boards").json()
-    assert listing["total"] == 3 and listing["boards"][0]["id"] == "livraison"
-    assert [b["model"] for b in listing["boards"]] == ["", "poste", "poste"]
-    assert [b["post"] for b in listing["boards"]] == [False, True, True]
+    boards = {b["id"]: b for b in listing["boards"]}  # by id: the boards of post have emitted ids, which sort anywhere
+    assert (
+        listing["total"] == 3
+        and boards["livraison"]["model"] == ""
+        and sorted(b["model"] for b in boards.values()) == ["", "poste", "poste"]
+    )
+    assert [b["post"] for b in boards.values()].count(True) == 2 and boards["livraison"]["post"] is False
     d = client.get("/boards/livraison").json()
     assert "file" not in d and d["definition"] == FLOW  # polled: it reads no file
     assert client.get("/boards/livraison/file").json()["status"] == "same"  # its own route
@@ -110,7 +116,7 @@ def test_the_journal_is_read_with_the_board_and_the_director_writes_no_note_in_i
 
 
 def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client, world, tmp_path):
-    assert client.post("/boards", json={"id": "site", "repository": "acme/site", "clone": str(tmp_path / "site")}).status_code == 201
+    assert client.post("/boards", json={"name": "Site", "repository": "acme/site", "clone": str(tmp_path / "site")}).status_code == 201
     world.define("b", FLOW)
     designated = client.put("/boards/b/clone", json={"path": str(tmp_path / "b")})
     assert designated.status_code == 200 and designated.json()["designated"] is True
@@ -168,13 +174,12 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     assert client.get("/boards/absent").status_code == 404 and client.get("/boards/absent/file").status_code == 404
     assert client.post("/boards/absent/steward", json={"text": "x"}).status_code == 404
     assert client.put("/boards/z/clone", json={}).status_code == 404 and client.get("/cards/board/absent").status_code == 404
-    assert client.post("/boards", json={"id": "Pas Un Id"}).status_code == 422
+    assert client.post("/boards", json={"name": ""}).status_code == 422 and client.post("/boards", json={}).status_code == 422
+    assert client.post("/boards", json={"name": "  "}).json()["code"] == "NAME"
     bad = client.put("/boards/b/definition", json={"text": "[board]\nname = 'x'\n"})
     assert bad.status_code == 422 and bad.json()["code"] == "DEFINITION" and bad.json()["detail"]
     assert client.put("/boards/b/clone", json={"path": "relatif"}).status_code == 422
     assert client.post("/boards/b/steward", json={"text": "  "}).json()["code"] == "TEXT"
-    exists = client.post("/boards", json={"id": "b"})
-    assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
     world.outdate("b", FLOW + '[[artifacts]]\nid = "diff"\n')
     unreadable = client.get("/cards/board/b")
     assert unreadable.status_code == 409 and unreadable.json()["code"] == "UNREADABLE"

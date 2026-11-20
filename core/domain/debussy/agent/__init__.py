@@ -25,7 +25,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
-    free_conversation("steward", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads); is_conversation_of(name, "steward", id)
+    free_conversation("steward", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads)
                                   # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their launch arguments (worked out again each time)
@@ -35,8 +35,11 @@ Its interface is this package, and nothing else may be imported from outside the
     Birth(role="lead", over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
+    assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0076): the system emits its id (`AgentCreated.id`,
+                                  # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
-                                  .list(), .pull(id, caller) (copied into `agents/<id>.toml`: the Director's, refused where a file is), .diff(id), .cited()
+                                  .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
+                                  where an agent already comes from it), .diff(id), .cited()
     assignments.skills                the libraries of skills the instance plugs in, and what an agent has installed (ADR 0066): `.sources()`,
                                   `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`, `.show(name)`, `.installed(id)`,
                                   `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
@@ -62,11 +65,15 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # shown on lead's page (`agent(id).proposals`) against its file now
     assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
 
+    An agent is read from a file when its id was emitted (the registry holds it) or, until the ids are migrated, when it is a word; a file at the
+    form of an emitted id that nothing emitted is refused, with its reason, in `agents()`; on a ledger new on this machine the files at that form
+    are adopted (ADR 0076, D7).
+
     wire(ledger, settings, sessions, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V9       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V10      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -79,7 +86,6 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent.conversation import free as free_conversation
-from debussy.agent.conversation import is_of as is_conversation_of
 from debussy.agent.conversation import live as live_conversation
 from debussy.agent.conversation import pick as pick_conversation
 from debussy.agent.documents import DocumentList, DocumentRead
@@ -88,10 +94,11 @@ from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10
 from debussy.agent.views import (
     AgentComparisons,
     AgentCosts,
+    AgentCreated,
     AgentDetail,
     AgentListing,
     AgentPersona,
@@ -107,6 +114,7 @@ from debussy.agent.views import (
     Installed,
     Learning,
     LibrarySkill,
+    NewAgent,
     OwnerWork,
     PostHolder,
     PostWork,
@@ -157,6 +165,7 @@ def wire(
         skills=library,
         runtime=settings.runtime,
         repo=repo,
+        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the agents its repository carries are adopted (ADR 0076, D7)
     )
 
 
@@ -170,9 +179,11 @@ __all__ = [
     "SCHEMA_V7",
     "SCHEMA_V8",
     "SCHEMA_V9",
+    "SCHEMA_V10",
     "Agent",
     "AgentComparisons",
     "AgentCosts",
+    "AgentCreated",
     "AgentDetail",
     "AgentListing",
     "AgentPersona",
@@ -193,6 +204,7 @@ __all__ = [
     "Learning",
     "Library",
     "LibrarySkill",
+    "NewAgent",
     "OwnerWork",
     "Persona",
     "PostHolder",
@@ -206,7 +218,6 @@ __all__ = [
     "Unfilled",
     "agent_fiche",
     "free_conversation",
-    "is_conversation_of",
     "live_conversation",
     "parse_agent",
     "pick_conversation",
