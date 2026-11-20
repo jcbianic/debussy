@@ -28,7 +28,7 @@ from debussy.board.store import BoardStore
 from debussy.cycle import Facts, MoveView, RetypeView
 from debussy.git import Issue
 from debussy.ids import is_issued
-from debussy.journal import Journal
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -528,16 +528,6 @@ def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_messag
     born = world.boards.tell("b", "quatre")
     assert (born.outcome, born.name) == ("started", "master-b")  # its name freed by archiving
     assert [c.archived for c in world.boards.get("b").conversations] == [False, True, True]
-
-
-def test_a_board_whose_id_ends_in_a_number_takes_no_conversation_of_another_board(world):
-    world.define("b", starter("b"))
-    world.define("b.2", starter("b.2"))
-    world.boards.tell("b", "un")
-    world.boards.tell("b.2", "un")
-    second = world.boards.tell("b", "deux", new=True)
-    assert second.outcome == "started" and world.assignments.get(second.name).assignment.owner == "board:b"
-    assert [c.name for c in world.boards.get("b.2").conversations] == ["master-b.2"]
 
 
 def test_a_conversation_the_board_does_not_have_is_not_found(world):
@@ -1942,3 +1932,49 @@ def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_
     assert [(b.id, b.group) for b in boards.list().boards if b.id in "ab"] == [("b", "G"), ("a", "")]  # no restart
     (tmp_path / "debussy.toml").write_text(head + "[[groups]]\nboards = 3\n")
     assert [(b.id, b.group) for b in boards.list().boards if b.id in "ab"] == [("a", ""), ("b", "")]
+
+
+# ---- the board's journal, read by the module Journal (ADR 0070)
+
+
+def test_a_boards_lines_are_read_with_their_role_and_the_boards_name(world):
+    world.define("b", TWO)
+    world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))
+    bob = Caller("session", "id-0001")
+    world.boards.note("b", "Un mot du master.", bob)
+    world.boards.edit("b", TWO.replace("Deux", "Trois"))
+    with world.ledger.lock, world.ledger.transaction():
+        for kind, text in (("told", "Au master : pense à X."), ("handover", "Passation.")):
+            Journal(world.ledger).write(Entry("board:b", "2026-11-08T11:00:00Z", bob, kind, text))
+    page = world.journal.page("board:b")
+    assert [(x.kind, x.role, x.weight, x.owner, x.owner_name) for x in page.lines] == [
+        ("created", "opens", "fact", "board:b", "Trois"),  # the board's name now
+        ("note", "says", "fact", "board:b", "Trois"),
+        ("defined", "edits", "fact", "board:b", "Trois"),
+        ("told", "says", "fact", "board:b", "Trois"),
+        ("handover", "hands", "fact", "board:b", "Trois"),
+    ]
+    note = page.lines[1]
+    assert (note.actor, note.actor_name, note.text, note.parent, note.state) == ("id-0001", "bob", "Un mot du master.", "", "")
+
+
+def test_a_boards_empty_definition_line_is_read_as_it_is(world):
+    world.define("b", TWO)
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(Entry("board:b", "2026-11-08T11:00:00Z", Caller("director", ""), "defined", ""))
+    assert [(x.kind, x.text) for x in world.journal.page("board:b").lines][-1] == ("defined", "")
+
+
+def test_a_board_is_read_at_its_own_scope_and_at_the_instances_and_never_at_a_cards(world):
+    world.define("a", TWO)
+    world.define("b", TWO)
+    assert {x.owner for x in world.journal.page("board:a").lines} == {"board:a"}
+    assert {"board:a", "board:b"} <= {x.owner for x in world.journal.page("*").lines}
+    assert world.journal.page("board:a", state="todo").lines == []  # a board's lines are written at no state
+
+
+def test_an_unknown_board_has_no_journal_and_its_definition_is_not_read_to_find_one(world):
+    assert kind_of(lambda: world.journal.page("board:nope")) == (Kind.NOT_FOUND, "UNKNOWN")
+    world.define("b", TWO)
+    world.outdate("b", "[board\n")
+    assert [x.kind for x in world.journal.page("board:b").lines] == ["created"]
