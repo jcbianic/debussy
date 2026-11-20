@@ -35,17 +35,12 @@ def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_no
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('model = "haiku"\n')
     (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")
-    (world.folder.parent / "agents" / "satie.toml").write_text('department = "Tech"\nreports_to = "lead"\n')
+    (world.folder.parent / "agents" / "satie.toml").write_text('department = "Tech"\n')
     c = gateway(replace(world.debussy, assignments=assignments))
     lead, satie, scribe = c.get("/agents").json()["agents"]
     assert (lead["id"], lead["declared_by"], lead["model"], lead["error"]) == ("lead", ["instance"], "haiku", "")
     assert scribe["id"] == "scribe" and "clé inconnue" in scribe["error"]
-    assert (satie["department"], satie["reports_to"], satie["reports_to_name"], lead["reports"]) == (
-        "Tech",
-        "lead",
-        "lead",
-        [{"id": "satie", "name": "satie"}],
-    )
+    assert satie["department"] == "Tech" and "reports_to" not in satie and "reports" not in lead
 
 
 def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_served(world, client):
@@ -217,6 +212,27 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).status_code == 404
     assert client.post("/skills/sources/remove", json={"source": str(tmp_path / "lib")}).status_code == 204
     assert client.get("/skills/sources").json() == []
+
+
+def test_an_agents_documents_are_listed_read_edited_by_the_director_and_asked_about(world, client):
+    repository = world.folder.parent
+    (repository / "agents").mkdir(exist_ok=True)
+    (repository / "agents" / "architect.toml").write_text('owns = ["instance:notes/"]\n')
+    (repository / "notes").mkdir()
+    (repository / "notes" / "a.md").write_text("Un arbitrage\n")
+    listing = client.get("/agents/architect/documents").json()
+    assert [d["path"] for d in listing["documents"]] == ["instance:notes/a.md"] and listing["owns"][0]["present"] is True
+    assert client.get("/agents/architect").json()["agent"]["owns"] == [{"path": "instance:notes", "mode": "shared"}]
+    one = client.get("/agents/architect/documents/read", params={"path": "instance:notes/a.md"}).json()
+    assert one["text"] == "Un arbitrage\n" and one["edits"] == []
+    edited = client.put("/agents/architect/documents", json={"path": "instance:notes/a.md", "text": "Revu\n"}).json()
+    assert edited["text"] == "Revu\n" and edited["edits"][0]["by"] == "director"
+    assert (repository / "notes" / "a.md").read_text() == "Revu\n"
+    r = client.post("/agents/architect/conversations", json={"text": "Pourquoi ?", "document": "instance:notes/a.md"})
+    assert r.status_code == 201
+    assert client.get("/agents/architect/documents/read", params={"path": "repo:docs/x.md"}).status_code == 404
+    assert client.get("/agents/architect/documents/read", params={"path": "instance:notes/a.txt"}).status_code == 422
+    assert client.post("/agents/architect/conversations", json={"text": "?", "document": "instance:other/x.md"}).status_code == 404
 
 
 def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_shown_on_its_page(world, instance_of):

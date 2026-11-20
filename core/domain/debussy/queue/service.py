@@ -1,7 +1,7 @@
 """service: `Queue`, the deep module of the Queue brick: the long commands the instance's sessions and Director ask to run, in line
 (ADR 0052).
 
-  submit(argv, cwd, caller, timeout_s, env)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
+  submit(argv, cwd, caller, timeout_s, env, detached)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
                                          at once; its view. `env` is the caller's environment, kept by the ledger (never shown) and given back to the job whichever process starts it
   get(id) / list(history)                a job / the jobs that wait or run and the last `history` that ended (None: every one): its state, its place in line and why it waits. `list` reads the ledger alone (the console
                                          polls it) and says the capacity and what the last pass saw of the machine; `get` reads the machine now
@@ -12,8 +12,13 @@
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
   held()                                 why the machine holds the line now (what the last pass saw), empty when it holds none or nothing waits
+  report(tell)                           the engine's pass after `sweep`: each detached job that ended is handed once to `tell` (its owner's word); marked told only when it says yes
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
+
+A job is born with the memory limit in force (`mem_limit_mib`: the environment's `DEBUSSY_QUEUE_MEM`, else a quarter of the RAM; 0 none), which
+its supervisor guards over the job's whole tree (ADR 0052, D9). The pass reads what the supervisor wrote, the peak and, for a tree killed past its
+limit, `stopped_by` (`memory`, return code 137, the job `done`), and keeps them on the job; a cancelled or expired job keeps the peak it had.
 
 A job is claimed (`running`, no pid) in one transaction, started with the ledger's lock released, then given its pid: two passes never
 start the same job. A claimed job whose start never ended (the sweeper died there) is lost after `START_GRACE`. A job is marked ended
@@ -25,6 +30,7 @@ from __future__ import annotations
 
 import builtins
 import json
+import os
 import shlex
 import sqlite3
 import time
@@ -55,8 +61,14 @@ class Queue:
         clock: Callable[[], str] = now,
         sleep: Callable[[float], None] = time.sleep,
         poll: float = 0.5,
+        ram: int | None = None,
     ):
-        self._store, self._lock, self._executor, self._base = QueueStore(ledger), ledger.lock, executor, d.baseline(env or {})
+        self._store, self._lock, self._executor, self._base = (
+            QueueStore(ledger),
+            ledger.lock,
+            executor,
+            d.baseline(env or {}, os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") if ram is None else ram),
+        )
         self._paused, self._pressure, self._terms_for, self._clock, self._sleep, self._poll = (
             paused,
             pressure,
@@ -68,7 +80,13 @@ class Queue:
         self._seen = d.Pressure()  # what the last pass saw of the machine, which `list` says without reading it
 
     def submit(
-        self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None, env: Mapping[str, str] | None = None
+        self,
+        argv: Sequence[str],
+        cwd: str,
+        caller: Caller,
+        timeout_s: int | None = None,
+        env: Mapping[str, str] | None = None,
+        detached: bool = False,
     ) -> JobView:
         if not argv or not argv[0]:
             raise invalid("COMMAND", "aucune commande à lancer")
@@ -90,6 +108,8 @@ class Queue:
                 terms.group,
                 terms.share,
                 json.dumps(dict(env or {})),
+                now_.mem_mib,
+                detached,
             )
         self.sweep()
         return self.get(id)
@@ -137,6 +157,7 @@ class Queue:
         return verdict.why if isinstance(verdict, d.Held) and verdict.code == "MACHINE" else ""
 
     def cancel(self, id: int, caller: Caller = DIRECTOR) -> JobView:
+        peak = self._executor.ending(id).peak_mib  # read outside the lock: the supervisor's file; a job that does not run has none
         with self._lock, self._store.transaction():
             row = self._store.get(id)
             if row is None:
@@ -145,7 +166,7 @@ class Queue:
                 raise refused("NOT_YOURS", f"le job {id} n'est pas à cette session : seul son propriétaire, ou le Directeur, l'annule")
             if row["state"] not in ("queued", "running"):
                 raise refused("ENDED", f"le job {id} est déjà terminé")
-            self._store.end(id, "cancelled", self._clock(), None, was=row["state"])
+            self._store.end(id, "cancelled", self._clock(), None, was=row["state"], peak_mib=peak)
             pid = row["pid"]
         if pid is not None and not self._executor.stop(pid):
             raise refused("SURVIVORS", f"le groupe de processus du job {id} n'a pas disparu : arrêtez-le à la main (pid {pid})")
@@ -156,7 +177,7 @@ class Queue:
             return self._ceilings()
 
     def set_ceilings(self, req: SetQueueCeilings, caller: Caller = DIRECTOR) -> QueueCeilings:
-        """Set the cap, the default timeout, the holding level, and hand back what `reset` names. The Director's; nothing is written when
+        """Set the cap, the default timeout, the holding level, the memory limit, and hand back what `reset` names. The Director's; nothing is written when
         any part of the request is refused. Lowering the cap stops no job: it holds what would start (ADR 0034, D5)."""
         d.ceilings_director_only(caller)
         sets = {
@@ -165,6 +186,7 @@ class Queue:
                 ("cap", None if req.cap is None else d.checked_cap(req.cap)),
                 ("timeout", None if req.timeout_s is None else d.checked_timeout(req.timeout_s)),
                 ("hold_at", None if req.hold_at is None else d.checked_hold_at(req.hold_at)),
+                ("mem", None if req.mem_mib is None else d.checked_mem(req.mem_mib)),
             )
             if value is not None
         }
@@ -173,7 +195,7 @@ class Queue:
         if both := sorted(set(sets) & set(req.reset)):
             raise invalid("CEILINGS", f"un plafond se règle ou se rend, pas les deux : {', '.join(both)}")
         if not (sets or req.reset):
-            raise invalid("CEILINGS", "un plafond à régler : cap, timeout_s ou hold_at, ou à rendre avec reset")
+            raise invalid("CEILINGS", "un plafond à régler : cap, timeout_s, hold_at ou mem_mib, ou à rendre avec reset")
         with self._lock, self._store.transaction():
             for name, value in sets.items():
                 self._store.set_ceiling(name, value)
@@ -188,6 +210,21 @@ class Queue:
         expired = self._expire()
         return Swept(started=self._start(paused, machine), ended=ended, lost=lost, expired=expired)
 
+    def report(self, tell: Callable[[JobView], bool]) -> int:
+        """The pass, after `sweep`: each detached job that ended (`done`, lost, `expired`; a cancelled one's owner knows) and was not told is
+        handed to `tell`, which says whether it reached its owner (False: the pause, or no one to tell yet); it is marked told then only,
+        so that a later pass says it again. The ledger is released while `tell` runs. How many were told; a second pass tells none."""
+        with self._lock:
+            ids = [r["id"] for r in self._store.untold()]
+            views = {j.id: j for j in self._views()}
+        told = 0
+        for id in ids:
+            if not tell(views[id]):
+                continue
+            with self._lock, self._store.transaction():
+                told += self._store.told(id, self._clock())
+        return told
+
     # --------------------------------------------------------------- internal
 
     def _now(self) -> d.Baseline:
@@ -198,13 +235,14 @@ class Queue:
             cap=row["cap"] if row and row["cap"] is not None else b.cap,
             timeout_s=row["timeout_s"] if row and row["timeout_s"] is not None else b.timeout_s,
             hold_at=row["hold_at"] if row and row["hold_at"] is not None else b.hold_at,
+            mem_mib=row["mem_mib"] if row and row["mem_mib"] is not None else b.mem_mib,
         )
 
     def _ceilings(self) -> QueueCeilings:
         row, b = self._store.ceilings(), self._base
         said = {
             name: row is not None and row[column] is not None
-            for name, column in (("cap", "cap"), ("timeout", "timeout_s"), ("hold_at", "hold_at"))
+            for name, column in (("cap", "cap"), ("timeout", "timeout_s"), ("hold_at", "hold_at"), ("mem", "mem_mib"))
         }
         now_ = self._now()
         source = {name: "ledger" if said[name] else b.source(name) for name in d.CEILINGS}
@@ -212,6 +250,7 @@ class Queue:
             {
                 "cap": now_.cap, "cap_source": source["cap"], "timeout_s": now_.timeout_s, "timeout_source": source["timeout"],
                 "hold_at": now_.hold_at, "hold_at_source": source["hold_at"],
+                "mem_mib": now_.mem_mib, "mem_source": source["mem"],
             }
         )  # fmt: skip
 
@@ -266,12 +305,12 @@ class Queue:
             ended, lost = ended + 1, lost + 1
         for id, pid in running:
             alive = self._executor.alive(pid)
-            rc = self._executor.exit_code(id)
-            if alive and rc is None:
+            ending = self._executor.ending(id)
+            if alive and ending.rc is None:
                 continue
             with self._lock, self._store.transaction():
-                self._store.end(id, "done", self._clock(), rc)
-            ended, lost = ended + 1, lost + (rc is None)
+                self._store.end(id, "done", self._clock(), ending.rc, peak_mib=ending.peak_mib, stopped_by=ending.stopped_by)
+            ended, lost = ended + 1, lost + (ending.rc is None)
         return ended, lost
 
     def _expire(self) -> int:
@@ -285,8 +324,9 @@ class Queue:
             ]
         expired = 0
         for id, pid in due:
+            peak = self._executor.ending(id).peak_mib
             with self._lock, self._store.transaction():
-                marked = self._store.end(id, "expired", at, None)
+                marked = self._store.end(id, "expired", at, None, peak_mib=peak)
             if marked:
                 self._executor.stop(pid)
                 expired += 1
@@ -320,9 +360,15 @@ class Queue:
                         return started
                 if chosen is None or not self._store.claim(chosen["id"], self._clock()):
                     return started
-                id, command, cwd, env = chosen["id"], chosen["command"], chosen["cwd"], json.loads(chosen["env"]) or None
+                id, command, cwd, env, mem = (
+                    chosen["id"],
+                    chosen["command"],
+                    chosen["cwd"],
+                    json.loads(chosen["env"]) or None,
+                    chosen["mem_limit_mib"],
+                )
             try:
-                pid = self._executor.start(id, command, cwd, env)
+                pid = self._executor.start(id, command, cwd, env, mem)
             except OSError:
                 with self._lock, self._store.transaction():
                     self._store.end(id, "done", self._clock(), 127)

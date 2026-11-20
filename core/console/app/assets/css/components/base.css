@@ -121,6 +121,7 @@
 .md { color: var(--sk-ink); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
+.md [tabindex="-1"]:focus { outline: none; }   /* a heading takes the focus after a jump, to carry Tab on: it is not a control */
 .md p { margin: 0 0 .75em; }
 .md h3, .md h4, .md h5, .md h6 { margin: 1.15em 0 .35em; font-size: 1em; font-weight: 600; line-height: 1.3; }
 .md h3 { font-size: 1.2em; }
@@ -240,8 +241,8 @@
 
 /* BaseColumns: the columns side by side, sharing the whole width in equal parts (scrolling sideways only when they no longer fit), the
    states stacked in their column, the cards in their state. */
-.columns { display: flex; gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: flex-start; }
-.columns__column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.columns { display: grid; grid-template-columns: repeat(var(--sk-cols, 1), minmax(220px, 1fr)); gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: start; }
+.columns__column { display: flex; grid-row: var(--sk-rows, 1); min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .columns__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .columns__head-end { display: inline-flex; align-items: center; gap: 8px; }
 .columns__head .num { color: var(--sk-ink2); font-size: 12px; }
@@ -249,6 +250,45 @@
 .columns__state-head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
 .columns__state-head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
 .columns__state-empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
+/* BaseSplitBand: a parent card's band above the columns, from the first of its split to the last (--from, --to: columns, --row: its row, set by
+   the page's grid), in the colour of its row (--sk-family, then --sk-family-2) */
+.splitband { --sk-band: var(--sk-family); position: relative; grid-row: var(--sk-row); grid-column: var(--sk-from) / calc(var(--sk-to) + 1); min-width: 0; min-height: 46px; padding: 6px 8px 6px 12px; border: 2px solid var(--sk-band); border-radius: 10px; background: color-mix(in oklab, var(--sk-band) 13%, var(--sk-surface)); backdrop-filter: var(--sk-glass); }
+.splitband[data-tone="family-2"] { --sk-band: var(--sk-family-2); }
+.splitband__lead { position: sticky; left: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: calc(100vw - 72px); min-height: 30px; }
+.splitband__tag { color: var(--sk-band); font: 700 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.splitband__title { flex: 1 1 180px; min-width: 0; overflow: hidden; color: var(--sk-ink); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.splitband__title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.splitband__progress { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
+.splitband__pill { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
+/* BaseSplitBar: one box for each sub-card. */
+/* Mobile, a board with a split: a column almost as wide as the screen, snapped, so that a halo reads whole. */
+@media (width <= 720px) {
+  .columns[data-split] { grid-template-columns: repeat(var(--sk-cols, 1), minmax(84vw, 1fr)); scroll-snap-type: x mandatory; }
+  .columns[data-split] .columns__column { scroll-snap-align: start; }
+}
+
+/* A parent card's meta tile, at home: compact, the split's bar and counts under her title. */
+.cardtile[data-meta] .cardtile__band { color: var(--sk-band, var(--sk-family)); }
+.cardtile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
+.cardtile__meta-waiting { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
+
+/* The halo of a split in a column: frame, tinted ground, rail on the left, in the colour of its split's row; her ghost elsewhere. */
+.splitgroup { --sk-band: var(--sk-family); position: relative; display: flex; flex-direction: column; gap: 6px; margin: 0 -4px; padding: 6px 6px 8px 10px; border: 2px solid var(--sk-band); border-radius: 10px; background: color-mix(in oklab, var(--sk-band) 9%, var(--sk-sunk)); }
+.splitgroup[data-tone="family-2"] { --sk-band: var(--sk-family-2); }
+.splitgroup::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; border-radius: 8px 0 0 8px; background: var(--sk-band); }
+.splitgroup__head { display: flex; align-items: center; gap: 6px; min-height: 26px; color: var(--sk-band); font: 700 11px var(--sk-font-mono); }
+.splitgroup__here { color: var(--sk-ink2); font-weight: 600; }
+.splitgroup__ghost { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1.5px dashed var(--sk-band); border-radius: var(--sk-radius); color: var(--sk-ink2); font-size: 12.5px; text-decoration: none; }
+.splitgroup__ghost:hover { background: color-mix(in oklab, var(--sk-band) 10%, transparent); color: var(--sk-ink); }
+.splitgroup__ghost-label { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.splitgroup__ghost-label .icon-s { flex: none; color: var(--sk-band); }
+.splitgroup__ghost-count { flex: none; padding: 0 7px; border: 1.5px solid var(--sk-band); border-radius: 99px; color: var(--sk-band); font: 600 11px var(--sk-font-mono); }
+.splitbar { display: inline-flex; gap: 3px; }
+.splitbar i { width: 14px; height: 7px; border-radius: 2px; background: var(--sk-line2); }
+.splitbar i[data-kind="done"] { background: var(--sk-ok); }
+.splitbar i[data-kind="closed"] { background: var(--sk-ink3); }
+.splitbar i[data-kind="you"] { background: var(--sk-human); }
+.splitbar i[data-kind="bad"] { background: var(--sk-bad); }
 /* The cards at a state the board does not declare, apart under its columns. */
 .columns__strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }
 .columns__strays p { margin: 0; color: var(--sk-ink2); font-size: 13px; }
@@ -264,6 +304,12 @@
 .cardtile__since { margin-left: auto; font-size: 11.5px; white-space: nowrap; opacity: .85; }
 .cardtile__late { padding: 1px 6px; border-radius: var(--sk-round); background: var(--sk-human-on); color: var(--sk-human); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .cardtile__stalled { padding: 0 6px; border: 1px solid currentColor; border-radius: var(--sk-round); color: var(--sk-warn); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+/* The keeper names an agent: longer than the tile's band lets it be, it takes a line of its own below the band's others and is cut there
+   (its title says all), never drawn past the tile, where it could not be clicked. */
+.cardtile__keeper { min-width: 0; max-width: 100%; overflow: hidden; background: none; cursor: pointer; text-overflow: ellipsis; }
+.cardtile__band:has(.cardtile__keeper) { flex-wrap: wrap; }
+.cardtile__band .cardtile__keeper { order: 1; }
+.cardtile__keeper:hover, .cardtile__keeper:focus-visible { background: color-mix(in sRGB, currentColor 12%, transparent); }
 .cardtile[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
 .cardtile[data-late] .cardtile__since { font-weight: 700; opacity: 1; }
 .cardtile:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__band { border-bottom-color: transparent; background: var(--sk-human); color: var(--sk-human-on); }
@@ -316,7 +362,8 @@
 .viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .viewer__zoom { display: inline-flex; align-items: center; margin-left: auto; }
 .viewer__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
-.viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; }
+.viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; background: var(--sk-surface); }
+html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .viewer img { display: block; width: 100%; max-width: none; height: auto; }
 .viewer[data-zoom="150"] img { width: 150%; }
 .viewer[data-zoom="200"] img { width: 200%; }
@@ -331,17 +378,31 @@
 .clamp__toggle { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
 .clamp__toggle:hover { color: var(--sk-ink); }
 
-/* BaseComposer bound to files: the button and the chips of the files waiting. */
-/* The area grows to eight lines, but never past a fifth of a short window: the thread and the foot keep their room. */
-.composer__area textarea { max-height: max(6.5rem, 20dvh); }
-.composer__hint { color: var(--sk-ink3); font-size: 11.5px; }
-.composer__field { position: relative; z-index: 5; }   /* above the button that follows, which the dropdown covers */
-.composer__mentions { position: absolute; z-index: 30; width: max-content; min-width: 12rem; max-width: min(22rem, 100%); max-height: 14rem; overflow-y: auto; margin: 2px 0 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); font-size: 13px; }   /* a dropdown over what follows the field */
+/* BaseComposer: a card (raised, accent at focus) holding a row [paperclip] [area] [send]; the error above it, the keys' hint under. */
+.composer { position: relative; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.composer__card { position: relative; padding: 4px 4px 4px 8px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.composer__card:focus-within { border-color: var(--sk-accent); }
+.composer[data-drop] .composer__card { outline: 2px dashed var(--sk-accent); outline-offset: 2px; }   /* a file above a composer that takes files */
+.composer__row { display: flex; align-items: flex-end; gap: 4px; }
+.composer__area { flex: 1; min-width: 0; }
+/* The area grows to five lines, but never past a fifth of a short window: the thread and the foot keep their room. */
+.composer__area textarea { max-height: max(6.5rem, 20dvh); padding: 8px 4px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; }
+.composer__area textarea:focus, .composer__area textarea:focus-visible { border: 0; outline: 0; box-shadow: none; }   /* the card shows the focus, not the area */
+.composer__icon { flex: none; width: 36px; height: 36px; justify-content: center; }
+.composer__send:not(:disabled) { background: var(--sk-accent); color: var(--sk-on-accent); }
+.composer__send:disabled { background: var(--sk-sunk); color: var(--sk-ink3); opacity: 1; }
+.composer__hint { padding: 0 4px; color: var(--sk-ink3); font-size: 11.5px; }
+.composer__files { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 2px 0 6px; overflow-x: auto; }   /* one line, scrolling */
+.composer__files > * { flex: none; max-width: 16rem; }
+.composer__mentions { position: absolute; z-index: 30; left: 8px; bottom: calc(100% + 4px); width: max-content; min-width: 12rem; max-width: min(22rem, calc(100% - 16px)); max-height: 14rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); font-size: 13px; }   /* a dropdown that opens upward, over the thread */
 .composer__mentions li { padding: 6px 10px; border-radius: var(--sk-radius); cursor: pointer; }
 .composer__mentions li:hover { background: var(--sk-raised); }
 .composer__mentions li[data-active] { background: var(--sk-accent); color: var(--sk-on-accent); }
-.composer__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.form-stack[data-drop] { outline: 2px dashed var(--sk-accent); outline-offset: 6px; border-radius: var(--sk-radius); }   /* a file above a composer that takes files */
+@media (max-width: 700px) {
+  .composer__icon { width: 40px; height: 40px; }
+  .composer__area textarea { font-size: 16px; }   /* under 16px, iOS zooms the page at focus */
+  .composer__hint { display: none; }
+}
 
 /* BaseAsk: what the Director asks for a step of a card, folded to a line; unfolded, a chip per type of artifact (none / optional) and its padlock (required). */
 .ask { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); }
@@ -380,3 +441,8 @@
 .bars__track { flex: 1; width: 100%; display: flex; align-items: flex-end; }
 .bars__fill { display: block; width: 100%; height: calc(var(--sk-bar) * 100%); min-height: 1px; border-radius: 2px 2px 0 0; background: var(--sk-accent); }
 .bars__axis { display: flex; justify-content: space-between; color: var(--sk-ink3); font-size: 11.5px; }
+
+/* « Converser » with an agent: an icon beside its name (or with its word), the same everywhere the agent is shown */
+.talk-button { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.talk-button:hover, .talk-button:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); }
+.talk-button[data-labelled] { padding: 4px 10px; border: 1px solid var(--sk-line); }

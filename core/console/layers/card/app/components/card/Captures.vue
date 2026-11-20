@@ -7,6 +7,7 @@
 // not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
 // screen, the focus on opening, « n / N » and ← → from key to key). The brick pairs the sides and gives the commits: this only draws.
 import type { CardCaptureDraft as Draft, CardCaptureDrafts, CardComment, CardProof, CardShelf, CardVersion } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ shelf: CardShelf; card: number; busy: boolean; failure: string }>();
 const emit = defineEmits<{ comment: [batch: CardComment[]] }>();

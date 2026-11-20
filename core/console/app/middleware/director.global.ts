@@ -4,8 +4,9 @@
 // say so.
 import type { Schemas } from "~/utils/gateway.gen";
 
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware(async (to, from) => {
   if (to.path === "/login") return;
+  if (from.name && to.hash !== from.hash && to.path === from.path && JSON.stringify(to.query) === JSON.stringify(from.query)) return;   // only the #hash changed (a section of the page): same session
   const nuxtApp = useNuxtApp();
   if (import.meta.client && nuxtApp.isHydrating && nuxtApp.payload.serverRendered) return;   // the server asked already: hydrate at once
   const known = await useRequestFetch()<Schemas["Director"]>("/api/director").catch(() => null);
