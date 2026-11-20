@@ -6,7 +6,8 @@ import pytest
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Write
 from debussy.cycle import Facts
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.queue import SetQueueCeilings
 from debussy.session import Start, Tell
 
 WATCHED = """
@@ -147,6 +148,16 @@ def test_a_card_whose_orchestrator_waits_for_a_place_is_never_stalled(watched):
     assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
 
 
+def test_a_card_whose_resting_orchestrator_has_a_message_waiting_a_place_is_never_stalled(watched):
+    c = new(watched)
+    end_run(watched)
+    for name in "abcd":  # the capacity is full
+        watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    watched.cards.tell(c, "reprends")
+    tick(watched, 5)  # well beyond the minute the board allows
+    assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
+
+
 def test_a_board_without_a_watch_has_no_stalled_card(watched):
     watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\n', ""))
     c = new(watched, "libre")
@@ -242,7 +253,7 @@ def test_a_detached_job_of_one_of_the_card_s_sessions_keeps_it_from_being_stalle
     c = new(watched)
     submit(watched, "id-0001")  # the orchestrator's: it ends its run, the job goes on
     at_rest_for_a_minute(watched, c)
-    assert watched.cards.get(c).activity.word == "idle" and stalled(watched, c) is False
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
 
 
 def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
@@ -253,14 +264,13 @@ def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
     watched.sessions.sweep()
     submit(watched, watched.sessions.get("relecture").session.id)
     tick(watched, 1)
-    assert watched.cards.get(c).activity.word == "idle" and stalled(watched, c) is False
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
 
 
 def test_a_test_run_waiting_in_line_counts_as_well(watched):
     c = new(watched)
-    watched.executor.stay = True
-    for _ in range(4):  # the line is full: this one is queued
-        submit(watched, "director")
+    watched.queue.set_ceilings(SetQueueCeilings(cap=1), DIRECTOR)  # one place: the first job takes it, the next one waits
+    submit(watched, "director")
     job = submit(watched, "id-0001")
     assert job.state == "queued"
     at_rest_for_a_minute(watched, c)

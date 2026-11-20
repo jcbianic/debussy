@@ -53,8 +53,6 @@ export function boardWatchByCard(watch: BoardWatch | null | undefined): Record<n
   return out;
 }
 
-/** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
-export type BoardLine = Schemas["BoardLineView"];
 /** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
 export type BoardMaster = Schemas["SessionView"];
 
@@ -394,6 +392,19 @@ export function boardCapacityText(t: BoardTurns): string {
 export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
   (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
 
+/** What the Director has to do on a board's cards: the verdicts they await and the answers they ask (the same cards the sidebar's badge counts, in
+ * all: `boardAwaiting`). A card that is due its orchestrator's deposit is neither: it is idle, and says so. */
+export const boardToDecide = (cards: BoardCards | null | undefined): { verdicts: number; answers: number } => {
+  const of = (word: string) => boardPlaced(cards).filter((p) => p.activity.word === word).length;
+  return { verdicts: of("awaits"), answers: of("asks") };
+};
+
+const boardPlaced = (cards: BoardCards | null | undefined) => (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards)).concat(cards?.strays ?? []);
+
+/** The card of the board that has waited longest for a verdict (the one the header's pill leads to), as the brick lists them (`since`, then the number). */
+export const boardLongestAwaiting = (cards: BoardCards | null | undefined): BoardCards["strays"][number]["card"] | undefined =>
+  boardPlaced(cards).filter((p) => p.activity.word === "awaits").sort((a, b) => a.activity.since.localeCompare(b.activity.since) || a.card.id - b.card.id)[0]?.card;
+
 export type BoardWaiting = Schemas["WaitingCard"];
 export type BoardStats = Schemas["BoardStats"];
 
@@ -424,22 +435,13 @@ const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [
 export const boardWaitingGroups = (cards: BoardWaiting[]) =>
   BOARD_WAIT_REASONS.map(([reason, label]) => ({ reason, label, cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
 
-/** A journal line in words, after who signed it. */
-export function boardLineText(x: BoardLine): string {
-  if (x.kind === "created") return `a enregistré le board « ${x.text} »`;
-  if (x.kind === "defined") return x.text ? `a adopté une définition : états ${x.text}` : "a adopté une définition";
-  if (x.kind === "told") return `a dit au master : ${x.text}`;
-  if (x.kind === "handover") return `a passé la main à sa relève : ${x.text}`;   // a relief of a post that leaves (ADR 0042, D5)
-  return `a noté : ${x.text}`;
-}
-
 /** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
 export type BoardTab = "cards" | "journal";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
 export const BOARD_TABS: readonly { id: BoardTab; label: string; hint: string }[] = [
   { id: "cards", label: "Cartes", hint: "ses cartes, dans ses colonnes" },
-  { id: "journal", label: "Journal", hint: "ce qui est arrivé au board, ce que son master y note : chaque ligne signée" },
+  { id: "journal", label: "Journal", hint: "ce qui est arrivé au board et à ses cartes" },
 ];
 
 /** What the URL asks the page to show; an odd value is its cards. */

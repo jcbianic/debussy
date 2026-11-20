@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// The jobs that ended, the latest first (the gateway bounds them): how each ended, who asked, when, how long it ran. A row chosen shows its
+// The jobs that ended, the latest first (the gateway bounds them): how each ended, who asked, when, how long it ran, the most it weighed. A row chosen shows its
 // output. Presenter.
 import type { QueueJob } from "../../utils/queue";
+const { shortTime } = useFormat();
 
 defineProps<{ jobs: readonly QueueJob[]; chosen: number | null }>();
 const emit = defineEmits<{ choose: [id: number] }>();
 const COLUMNS: TableColumn[] = [
-  { id: "ended", label: "Issue" }, { id: "command", label: "Commande" }, { id: "owner", label: "Pour" }, { id: "asked", label: "Demandé" }, { id: "lasted", label: "Durée" },
+  { id: "ended", label: "Issue" }, { id: "command", label: "Commande" }, { id: "owner", label: "Pour" }, { id: "asked", label: "Demandé" }, { id: "lasted", label: "Durée" }, { id: "peak", label: "Pic" },
 ];
 </script>
 
@@ -20,6 +21,7 @@ const COLUMNS: TableColumn[] = [
       <template #cell-owner="{ row }">{{ row.owner_name }}</template>
       <template #cell-asked="{ row }">{{ shortTime(row.requested_at) }}</template>
       <template #cell-lasted="{ row }"><span class="num">{{ row.started_at ? duration(row.started_at, row.ended_at) : "—" }}</span></template>
+      <template #cell-peak="{ row }"><span class="num" data-test="queue-peak">{{ queuePeak(row) }}</span></template>
     </BaseTable>
     <BaseEmpty v-else data-test="queue-history-empty">Aucun job terminé pour l'instant.</BaseEmpty>
   </section>

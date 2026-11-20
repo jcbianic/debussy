@@ -2,14 +2,16 @@
 captures prove. Pure: what a view shows that is its owner's (the answers to a questionnaire's questions, the comments on an artifact:
 events of the owner's journal, ADR 0060 D2) is handed in as these views, built by the owner; the module never reads them itself.
 
-    ArtifactView.of(artifact, label, names, answers, comments)   an artifact, each question with its answer, its comments
+    ArtifactView.of(artifact, label, names, answers, comments, states, follow)   an artifact, each question with its answer, its comments; a
+                                                                  dag's boxes as `dag_states` reads them, by level then in the file's order,
+                                                                  each with its comments and how far its last send went
     proofs(version, deposits)                                     what a version's captures prove, key by key and config by config"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from debussy.artifact.model import Artifact, Shot, Version, applicable
+from debussy.artifact.model import NODE_STATES, Artifact, Node, NodeState, Question, Shot, Version, applicable
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 
@@ -44,6 +46,7 @@ class QuestionView(View):
     id: str
     text: str
     context: str = ""
+    background: str = ""
     options: list[QuestionOption]
     recommend: str = ""
     why: str = ""
@@ -63,6 +66,27 @@ class CommentView(View):
     at: str
     actor: str
     actor_name: str
+
+
+class NodeView(View):
+    """A box of a dag as its owner shows it: its id, label, the boxes it needs and those that need it (`unblocks`), what it decides
+    (`context`), its level (0 with no need), its state (`dashed`, `blocked`, `ready`, `done` or `reopened`), its questions each with the
+    answer kept on it, and the print of each question (`prints`: what makes it the same question from one version to the next). What its
+    owner says of it: the comments made on the box in every version (`comments`), how far its last send went (`progress`: empty never sent,
+    `sent`, `working` its owner has someone on it, `taken` a version came after) and that version's number (`taken`, 0: none)."""
+
+    id: str
+    label: str
+    needs: list[str] = []
+    unblocks: list[str] = []
+    context: str = ""
+    level: int = 0
+    state: str
+    questions: list[QuestionView] = []
+    prints: dict[str, str] = {}
+    comments: list[CommentView] = []
+    progress: str = ""
+    taken: int = 0
 
 
 class ArtifactView(View):
@@ -92,6 +116,8 @@ class ArtifactView(View):
     commit: str = ""
     commit_at: str = ""
     comments: list[CommentView] = []
+    nodes: list[NodeView] = []  # a dag's boxes, by level then in the file's order; those of its last version only
+    tally: dict[str, int] = {}  # a dag's boxes by state, every state counted; empty for the other forms
     pruned: bool = False  # its file was dropped by pruning (`Artifacts.prune`): its line stays, there is nothing to open
 
     @classmethod
@@ -102,26 +128,16 @@ class ArtifactView(View):
         names: Mapping[str, str],
         answers: Mapping[str, AnswerView],
         comments: Sequence[CommentView],
+        states: Mapping[str, NodeState] | None = None,
+        follow: Mapping[str, tuple[Sequence[CommentView], str, int]] | None = None,
     ) -> ArtifactView:
         """`a` as its owner shows it: `label`, its type's; `answers`, the last answer to each of its questions (by question id);
-        `comments`, those made on it; a question is asked as `applicable` says, given the options chosen in `answers`."""
+        `comments`, those made on it; a question is asked as `applicable` says, given the options chosen in `answers`; `states`, what
+        `dag_states` says of the boxes of a dag, which are shown by level and counted by state; `follow`, by box, the comments on it, its
+        progress and the version that took it."""
         d = a.deposit
-        chosen = {q.id: x.option for q in d.questions if (x := answers.get(q.id))}
-        asked = {q.id for q in applicable(d.questions, chosen)}
-        questions = [
-            QuestionView(
-                id=q.id,
-                text=q.text,
-                context=q.context,
-                options=[QuestionOption(id=o, label=label) for o, label in q.options],
-                recommend=q.recommend,
-                why=q.why,
-                after=QuestionAfter(question=q.after[0], option=q.after[1]) if q.after else None,
-                asked=q.id in asked,
-                answer=answers.get(q.id),
-            )
-            for q in d.questions
-        ]
+        questions = question_views(d.questions, answers)
+        nodes = node_views(d.nodes, states, follow or {}) if states else []
         shot = d.shot or Shot("", "", "")
         return cls(
             id=a.place,
@@ -144,8 +160,58 @@ class ArtifactView(View):
             commit=d.commit,
             commit_at=d.commit_at,
             comments=list(comments),
+            nodes=nodes,
+            tally={s: sum(n.state == s for n in nodes) for s in NODE_STATES} if nodes else {},
             pruned=bool(a.pruned),
         )
+
+
+def question_views(questions: Sequence[Question], answers: Mapping[str, AnswerView]) -> list[QuestionView]:
+    """`questions` each with its answer in `answers` (by question id); one is asked as `applicable` says, given the options chosen."""
+    chosen = {q.id: x.option for q in questions if (x := answers.get(q.id))}
+    asked = {q.id for q in applicable(questions, chosen)}
+    return [
+        QuestionView(
+            id=q.id,
+            text=q.text,
+            context=q.context,
+            background=q.background,
+            options=[QuestionOption(id=o, label=label) for o, label in q.options],
+            recommend=q.recommend,
+            why=q.why,
+            after=QuestionAfter(question=q.after[0], option=q.after[1]) if q.after else None,
+            asked=q.id in asked,
+            answer=answers.get(q.id),
+        )
+        for q in questions
+    ]
+
+
+def node_views(
+    nodes: Sequence[Node], states: Mapping[str, NodeState], follow: Mapping[str, tuple[Sequence[CommentView], str, int]]
+) -> list[NodeView]:
+    """The boxes of a dag as `dag_states` read them: by level, then in the order of the file; each question with the answer kept on it."""
+    return sorted(
+        (
+            NodeView(
+                id=n.id,
+                label=n.label,
+                needs=list(n.needs),
+                unblocks=list(s.unblocks),
+                context=n.context,
+                level=s.level,
+                state=s.state,
+                questions=question_views(n.questions, s.answers),
+                prints=dict(s.prints),
+                comments=list(follow.get(n.id, ((), "", 0))[0]),
+                progress=follow.get(n.id, ((), "", 0))[1],
+                taken=follow.get(n.id, ((), "", 0))[2],
+            )
+            for n in nodes
+            if (s := states.get(n.id))
+        ),
+        key=lambda v: v.level,
+    )
 
 
 class ProofView(View):

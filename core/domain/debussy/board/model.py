@@ -51,11 +51,13 @@ CORE_KINDS = (
     "created",
     "type",
     "renamed",
+    "split",
     "state",
     "archived",
     "unarchived",
     "paused",
     "resumed",
+    "relieved",
     "recap",
     "pruned",
     "artifact",
@@ -65,6 +67,7 @@ CORE_KINDS = (
     "closing",
     "comment",
     "progress",
+    "measured",
     "watch",
 )  # the kinds the Card brick writes itself
 

@@ -205,6 +205,29 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
     assert masters(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}
 
 
+def kept_on_board(w, card):
+    """The `kept_by` of the card's activity, as the board's page reads it."""
+    placed = [p for col in w.cards.on_board("veille").columns for at in col.states for p in at.cards]
+    return next(p.activity.kept_by for p in placed if str(p.card.id) == card)
+
+
+def test_a_stalled_card_says_who_keeps_it_once_told(watched):
+    (c,) = stall(watched)
+    assert watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""  # stalled, not told yet
+    watched.cards.sweep()
+    assert watched.cards.get(c).activity.kept_by == "task-veille-1"
+    assert kept_on_board(watched, c) == "task-veille-1"  # the same field, whoever reads the view
+
+
+def test_a_card_that_goes_on_loses_its_keeper_though_the_watch_still_keeps_it(watched):
+    (c,) = stall(watched)
+    watched.cards.sweep()
+    watched.cards.progress(c, "Je reprends.", ORCHESTRATOR)
+    assert not watched.cards.get(c).activity.stalled
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""
+
+
 @pytest.fixture
 def asking(tmp_path):
     w = World(cap=40, folder=tmp_path / "boards")
@@ -222,7 +245,7 @@ def stop_again(w, c, relaunch=True):
 
 
 def questions(w, c):
-    return [x for x in w.cards.journal(card=c).lines if x.kind == "question"]
+    return [x for x in w.journal.of(f"card:{c}") if x.kind == "question"]
 
 
 def test_the_first_try_tells_the_task_master_and_the_second_asks_the_director_too(asking):
@@ -233,7 +256,7 @@ def test_the_first_try_tells_the_task_master_and_the_second_asks_the_director_to
     stop_again(asking, c)
     asking.cards.sweep()
     (q,) = questions(asking, c)
-    assert q.actor == "engine:sweep"
+    assert (q.actor.kind, q.actor.ref) == ("engine", "sweep")
     assert asking.cards.get(c).activity.word == "asks"
     assert masters(asking) == {"task-veille-1": [int(c), int(c)]}
     assert not asking.cards.get(c).activity.late
@@ -296,14 +319,14 @@ def test_an_old_key_of_the_same_stop_tells_nothing_and_one_of_another_counts_for
 
 
 def watch_lines(w, c):
-    return [x for x in w.cards.journal(card=c).lines if x.kind == "watch"]
+    return [x for x in w.journal.lines(owners=[f"card:{c}"], limit=50)[0] if x.kind == "watch"]
 
 
 def test_every_signal_writes_a_watch_line_that_keeps_the_card_stalled(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     (line,) = watch_lines(asking, c)
-    assert line.actor == "engine:sweep"
+    assert (line.actor.kind, line.actor.ref) == ("engine", "sweep")
     assert "task-veille-1" in line.text and "essai 1/2" in line.text and "arrêtée depuis" in line.text
     assert asking.cards.get(c).activity.stalled  # the line is the core's, not an explanation
     stop_again(asking, c)
