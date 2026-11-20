@@ -111,11 +111,11 @@ export function cardDagSub(n: CardDagNode, nodes: readonly CardDagNode[], drafte
   if (n.progress === "taken") return `Prise en compte (v${n.taken})`;
   if (n.progress === "working") return "L'agent y travaille";
   if (n.progress === "sent" || n.state === "done") return sentWord(n);
-  const N = n.questions.length;
+  const N = n.questions.length, asked = `${N} question${N > 1 ? "s" : ""}`;
   const missing = cardDagMissing(n, nodes);
   if (n.state === "dashed") return missing.length ? `après : ${missing.join(", ")}` : "L'agent va la préciser";
-  if (n.state === "blocked") return `${N} questions${missing.length ? ` · après : ${missing.join(", ")}` : ""}`;
-  return drafted ? `${drafted}/${N} répondues · pas encore envoyée` : `${N} questions`;
+  if (n.state === "blocked") return `${asked}${missing.length ? ` · après : ${missing.join(", ")}` : ""}`;
+  return drafted ? `${drafted}/${N} répondues · pas encore envoyée` : asked;
 }
 
 /** The follow-up of a box's send, three steps (sent, the agent working on it, taken into account), each done, current or still to come; none for a box never sent. */

@@ -70,6 +70,7 @@ test("a box's line below says what it is waiting for, in the words of the framin
   assert.equal(cardDagSub(DAG[3]!, DAG, 0), "2 questions · après : B, C");
   assert.equal(cardDagSub(DAG[4]!, DAG, 0), "après : D");
   assert.equal(cardDagSub(node("z", "dashed", 0), DAG, 0), "L'agent va la préciser");
+  assert.equal(cardDagSub(node("o", "ready", 1, [], { questions: [q("o1")] }), DAG, 0), "1 question");   // not « 1 questions »
   const sent = node("a", "done", 0, [], { questions: [q("a1", true, "2026-11-20T09:12:00"), q("a2", true, "2026-11-20T09:13:00")] });
   assert.equal(cardDagSub(sent, DAG, 0), "Envoyée 09:13");
   assert.equal(cardDagSub({ ...sent, progress: "working" }, DAG, 0), "L'agent y travaille");
