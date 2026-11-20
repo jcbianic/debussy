@@ -179,3 +179,10 @@ test("`compact`: « ‹ Précédente » and « Suivante · i/N › » say where 
   await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-next]")!.textContent, "Revoir et envoyer ›");
 });
+
+test("`list`: the reason of the advice reads under the options, « Conseillée : » in bold, as the prototype has it", async () => {
+  const { find } = await mount(QuestionSteps, { ...base, list: true, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
+  const why = find("[data-test=card-question-mobile] .card-question__why")!;
+  assert.equal(why.textContent, "Conseillée : Elle sert à trier.");
+  assert.equal(why.querySelector("b")?.textContent, "Conseillée :");
+});
