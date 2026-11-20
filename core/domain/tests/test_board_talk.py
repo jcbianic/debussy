@@ -141,6 +141,7 @@ def test_the_agents_page_lists_all_its_conversations_each_with_its_place_and_con
         "board:b": "Deux"
     }  # what the owner of a conversation is called, from the brick above that names it; the Director's is no place
 
+
 def test_a_conversation_is_found_by_its_thread_not_by_its_name(board):
     board.boards.talk("b", "dev", "un", DIRECTOR)
     [talk] = board.assignments.owned("board:b").assignments
