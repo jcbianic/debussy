@@ -220,10 +220,11 @@ class Watch:
             return ""
         return shifted(since, self.stalled * 60)
 
-    def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
-        """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come."""
+    def stalls(self, word: str, since: str, spoke: str, now: str, active: int = 0) -> bool:
+        """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come. `active`: what still works
+        for the card (runs, delegations, waits, jobs): above 0, it is never stalled, whatever the word (`failed` comes before `running`)."""
         at = self.stalls_at(word, since, spoke)
-        return bool(at) and seconds(at, now) >= 0
+        return not active and bool(at) and seconds(at, now) >= 0
 
     def silences_at(self, word: str, last: str) -> str:
         """The instant a card doing `word` is silent (ADR 0046, D2 bis): `silent` minutes after `last`, the stamp of the last line of its

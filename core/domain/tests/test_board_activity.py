@@ -376,10 +376,10 @@ OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={
         (replace(DONE, waits=(JOB_IN_LINE,)), CALM, ("queued", "job", JOB_IN_LINE.what, SENT, False)),
         # a job that runs for longer than the watch's threshold: running since it started, never stalled
         (replace(DONE, waits=(JOB_RUNNING,)), CALM, ("running", "job", JOB_RUNNING.what, JOB_RUNNING.since, False)),
-        # a failed card is failed first, a job at work or not (Q2)
-        (replace(DONE, orchestrator_status="failed", waits=(JOB_RUNNING,)), CALM, ("failed", "", "", RAN[1], True)),
-        # a failed card is failed first (Q2): hole 1 of card 46, left to it
-        (replace(DONE, orchestrator_status="failed", waits=(WORKING,)), CALM, ("failed", "", "", RAN[1], True)),
+        # a failed card is failed first, a job at work or not (Q2); but something works for it: never stalled (card 46, T3)
+        (replace(DONE, orchestrator_status="failed", waits=(JOB_RUNNING,)), CALM, ("failed", "", "", RAN[1], False)),
+        # a failed card is failed first (Q2); its delegation at work keeps it from being stalled (hole 1 of card 46, closed by T3)
+        (replace(DONE, orchestrator_status="failed", waits=(WORKING,)), CALM, ("failed", "", "", RAN[1], False)),
         # an orchestrator in a run is the card's work: a wait is not shown, the date is that of the entry as before
         (replace(DONE, orchestrator_status="running", ended_at="", waits=(WORKING,)), CALM, ("running", "", "", ENTERED, False)),
         # the Director's turn comes before the work
