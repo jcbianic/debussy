@@ -496,7 +496,8 @@ _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at on
 **Job**:
 One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
 `expired`), when it was asked, started and ended, its return code. It is born with a memory limit (the instance's ceiling, copied), keeps the **peak** its tree weighed
-(the sum of the RSS of its processes, those that left its group included) and, when the queue killed the tree for passing the limit, `stopped_by` `memory` (return code 137). French: *travail*.
+(the sum of the RSS of its processes, those that left its group included) and, when the queue killed the tree for passing the limit, `stopped_by` `memory` (return code 137). A job asked with `--detach` is *detached*: its owner leaves, and the pass
+tells it, once, when the job ends (a session is woken by the message). French: *travail*.
 _Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
 
 ### Test step
@@ -963,9 +964,16 @@ it moves no card of itself and never holds one back (ADR 0040); it is relieved l
 _Avoid_: Station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
 
 **Task master**:
-The post a board gives its watch (`[watch]`: `master = …`, `stalled`, `pool`; the core gives none, the instance or the board does): its
+The post a board gives its watch (`[watch]`: `master = …`, `stalled`, `pool`, `tries`; the core gives none, the instance or the board does): its
 agents, owned by the board (`board:<id>`, `task-<board>-<n>`), each keep at most `pool` cards (5 by default) and are told, once per
 stop, of a card that is **stalled**. They ask the card's orchestrator to say why and move no card, nothing waits for them (ADR 0046).
 It is not a Stage master (that one watches a state and hears of each entry) nor a Board master (that one talks to the Director about the
 whole board). French: *task master*, *gardien de cartes*.
 _Avoid_: Taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
+
+**Try**:
+One telling of a **stalled** card to its **task master**, counted per entry into a state (`[watch] tries`, 1 to 5, 2 by default; the key of
+the proof is the entry, the try and the stop). At the last try the core itself writes the question to the Director, as `engine`, of the
+kind his answer answers (none, if the type has none: nothing is asked); past it, once he answered and the card stopped again, only the
+question is written. A new state starts the count again. ADR 0046, D5. French: *essai*.
+_Avoid_: Retry, attempt, escalation (the Director is asked by the core, nothing is passed up a chain)
