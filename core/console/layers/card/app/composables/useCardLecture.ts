@@ -1,5 +1,5 @@
 // The two things the talk tab keeps in the address: which view of it is shown (`?lecture=`, next to `?vue=`) and, in the Relations view, the
-// centre of the star (`?centre=`, an assignment's name; absent: the orchestrator). Reading is the address's, writing replaces the entry.
+// centre of the star (`?centre=`, an assignment's name; absent: the handler). Reading is the address's, writing replaces the entry.
 import type { CardLecture } from "../utils/cardRelations";
 
 export function useCardLecture() {

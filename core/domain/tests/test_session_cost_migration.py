@@ -13,7 +13,7 @@ BEFORE = MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V11)]
 
 
 def old_ledger(tmp_path):
-    return Ledger(tmp_path / "old.sqlite", BEFORE)
+    return Ledger(tmp_path / "old.sqlite", BEFORE, migrate=True)
 
 
 def add_session(db, id):
@@ -35,7 +35,7 @@ def add_run(db, session_id, n, cost, *, status="done", models=()):
 
 def migrated(tmp_path, old):
     old.db.close()
-    return open_ledger(tmp_path / "old.sqlite")
+    return open_ledger(tmp_path / "old.sqlite", migrate=True)
 
 
 def costs(ledger, id):
@@ -111,7 +111,7 @@ def test_a_ledger_with_costs_says_they_were_recomputed_and_a_new_one_does_not(tm
     add_run(old.db, "s", 1, 0.4)
     ledger = migrated(tmp_path, old)
     assert ledger.db.execute("SELECT recomputed, recomputed_at FROM session_ceilings WHERE id=1").fetchone()[:] == (1, None)
-    fresh = open_ledger(tmp_path / "fresh.sqlite")
+    fresh = open_ledger(tmp_path / "fresh.sqlite", migrate=True)
     assert fresh.db.execute("SELECT COUNT(*) FROM session_ceilings").fetchone()[0] == 0  # nothing to recompute: nothing to say
 
 

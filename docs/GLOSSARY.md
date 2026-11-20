@@ -182,8 +182,8 @@ _Avoid_: Prompt, mail
 Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external* (a
 session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as an assignment, a card or a board. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows and
 filters on, and never reads (ADR 0016). An assignment owns its sessions (ADR 0028, 0042); a session owns the sessions it
-starts unless it names another owner. An assignment has an owner too, in the same words: a card (its orchestrator), a board (its
-master), the instance, the Director, or another assignment. So has an artifact: what it is deposited on (`card:<id>`), opaque to
+starts unless it names another owner. An assignment has an owner too, in the same words: a card (its handler), a board (its
+steward), the instance, the Director, or another assignment. So has an artifact: what it is deposited on (`card:<id>`), opaque to
 the module Artefact (ADR 0060).
 _Avoid_: Parent, holder, creator, requester
 
@@ -260,15 +260,17 @@ _Avoid_: Guard, lock
 The hard gate the Director sets on a host to refuse every new run. A **board** can be paused too (ADR 0048): it starts no card in
 line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
 (ADR 0037): it places no card that was not there. A **card** can be put aside by the Director alone (ADR 0059, *paused*): Card starts
-and tells nothing for it, what is told to its orchestrator meanwhile is kept and told once, in one message, when it resumes; a run
+and tells nothing for it, what is told to its handler meanwhile is kept and told once, in one message, when it resumes; a run
 under way finishes, and Session, which knows no card, holds nothing back (the pause is soft). The four are independent and hold
 together; each is lifted on its own.
 _Avoid_: Freeze, maintenance mode
 
 **Stalled**:
-Said of a card whose orchestrator stopped without a word: its activity is *idle*, *failed* or *unstarted* for longer than its board's
+Said of a card whose handler stopped without a word: its activity is *idle*, *failed* or *unstarted* for longer than its board's
 `[watch] stalled`, and nothing explains it, no *progress* line (nor a line of a kind its type declares) written since it stopped. The
-core computes it as it computes *late*, with the Card brick's clock; it is never kept and takes no state's name (ADR 0046). French:
+core computes it as it computes *late*, with the Card brick's clock; it is never kept and takes no state's name (ADR 0046). It needs
+no work either: none while a run, a delegation, a message waiting for a place or a job (queued or running) of the card's sessions
+goes on. French:
 *arrêtée*.
 _Avoid_: Stuck, blocked (a gate holds a card), late (that is the Director's wait), dead
 
@@ -294,7 +296,7 @@ _Avoid_: Rank (what a brick above computes from it), preemption
 **Agent**:
 An identity the instance declares, one file each in its repository: a name, a face (an image of the repository) and a personality,
 its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its
-**department** and the agent it **reports to**. The core declares none: the instance writes them, copying the **templates** the core
+**department** (a label: no agent reports to another, ADR 0071). The core declares none: the instance writes them, copying the **templates** the core
 offers. The file is the whole of the agent: no board completes it, and it knows no template, no post and no board; a **post** names
 it, and what is particular to a post is that post's **brief** (ADR 0067). A post whose agent has no file is served by the **generic agent**. An agent plays **assignments**; it keeps no memory from
 one to another, and learns only when the Director asks it to read its assignments and to propose a new version of itself (ADR 0042).
@@ -308,7 +310,7 @@ its file), taken from the catalogue (ADR 0066). French: *bibliothèque de skills
 
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
-agent it makes (`hr`, `instance-master`, `instance`, `board-master`, `card-orchestrator`, `stage-master`,
+agent it makes (`hr`, `instance-steward`, `instance`, `board-steward`, `card-handler`, `stage-steward`,
 `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
 not an agent, is no layer of one and has no post: once copied, the agent keeps no link to it, no field and no resolution at loading
 (ADR 0032, 0042, 0067). French: *template d'agent*.
@@ -348,13 +350,14 @@ French: *grammaire poussée*.
 _Avoid_: Schema, format (the grammar's file)
 
 **Kind of post**:
-What a post is: Instance Master, Board Master, Stage Master, Task Master or Orchestrator. It is read from the key of the
-board's file (or of `debussy.toml`) that declares the post (`master`, `orchestrator`, a state's `master`, the watch's `master`), never written on
+What a post is: Instance Steward, Board Steward, Stage Steward, Task Steward or Handler. It is read from the key of the
+board's file (or of `debussy.toml`) that declares the post (`steward`, `handler`, a state's `steward`, the watch's `steward`), never written on
 an agent: any agent may be named by any post. French: *type de poste*. In the code the word is still `function` (`Post.function`, `function_name`); its
 rename is a follow-up.
-Its words, and what the console shows for each: `instance-master` (Instance Master), `board-master` (Board Master),
-`stage-master` (Stage Master), `task-master` (Task Master), `orchestrator` (Orchestrateur). Each brick that gives a word gives its label.
-_Avoid_: Function (the former word, ADR 0067), type (a card's), role
+Its words, and what the console shows for each: `instance-steward` (Instance Steward), `board-steward` (Board Steward),
+`stage-steward` (Stage Steward), `task-steward` (Task Steward), `handler` (Handler). Each brick that gives a word gives its label. The
+former words of the four stewards are read as theirs for one version, in `[priority] posts` (ADR 0074).
+_Avoid_: Function (the former word, ADR 0067), type (a card's), role, master (the stewards' former word)
 
 **Owns** (a path an agent *keeps*):
 A document the instance gives to one agent, its **keeper**, in `owns` of its file (`repo:<path>`, the Product's repository, by default,
@@ -371,32 +374,32 @@ _Avoid_: Artifact (an artifact is deposited on a card)
 _Avoid_: Owner (an owner is what an assignment is held for), lock
 
 **Department**:
-A label an agent bears, which groups the organisation for the Director; the agents of a department report to its head, and the line
-of who **reports to** whom says to whom an agent may delegate. French: *département*.
+A label an agent bears, which groups the organisation for the Director. It gives no rank and no right: any agent may delegate to any
+other (ADR 0071). French: *département*.
 _Avoid_: Team, division, board (a board is a line of work, a department a group of agents)
 
 **Post**:
-A kind of post held for a scope by one agent or more, each with its **weight**, and the **brief** of the post: the instance (its Instance Master), a board (its Board
-Master), a state (its Stage Master), a board's watch (its Task Master), a card type (its Orchestrator). Each assignment it gives draws its
+A kind of post held for a scope by one agent or more, each with its **weight**, and the **brief** of the post: the instance (its Instance Steward), a board (its Board
+Steward), a state (its Stage Steward), a board's watch (its Task Steward), a card type (its Handler). Each assignment it gives draws its
 agent among them at weighted random; it takes any agent the instance declares. The posts are the organisation of the work: a board's under
-its Board Master's, the Board Masters under the Instance Master's (ADR 0042). French: *poste*.
+its Board Steward's, the Board Stewards under the Instance Steward's (ADR 0042, 0074). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
 **Brief** (a post's):
-The work to do at a post, in the board's words: the text of the post's long form (`orchestrator = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
+The work to do at a post, in the board's words: the text of the post's long form (`handler = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
 _Avoid_: Complement (the former `[agents.<id>]` of a board), guide, instructions (the agent's)
 
 **Recruit**:
-An agent that holds a post of a board (its Board Master, a Stage Master, an Orchestrator, its Task Master), once, with
-every post it holds there. Its **head** is the holder of the Board Master's post, the first recruit. A recruit gives no right: the post does. French: *recruté*, *tête*.
+An agent that holds a post of a board (its Board Steward, a Stage Steward, a Handler, its Task Steward), once, with
+every post it holds there. Its **head** is the holder of the Board Steward's post, the first recruit. A recruit gives no right: the post does. French: *recruté*, *tête*.
 _Avoid_: Assigned, member
 
 **Assignment**:
-An agent given to an owner, played by sessions: a card's orchestrator, a **relief** of a master, a delegation. Every session is an
-assignment's. It works for one owner, given at its birth, and carries nothing from one owner to another: the orchestrators of card 12
+An agent given to an owner, played by sessions: a card's handler, a **relief** of a steward, a delegation. Every session is an
+assignment's. It works for one owner, given at its birth, and carries nothing from one owner to another: the handlers of card 12
 and of card 15 may be the same agent, never the same memory. One of its sessions is its **current session** (the newest not archived),
-the one that hears what is said to it; when that session's context reaches the **threshold**, an orchestrator's assignment starts a new
-session, a master's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
+the one that hears what is said to it; when that session's context reaches the **threshold**, a handler's assignment starts a new
+session, a steward's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
 it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
 _Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
 
@@ -408,24 +411,44 @@ the way its file is written make none (ADR 0042). French: *version d'un agent*.
 _Avoid_: Version alone (a card's artifacts have theirs), revision, release
 
 **Delegation**:
-An assignment whose owner is another assignment: a subject the Director opens under the Instance Master, a review an orchestrator asks
-for. A session of an assignment delegates only to an agent below its own in the line of who **reports to** whom, directly or further
-down (`debussy agent delegate`); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
-the Agent brick's pass tells its owner's current session, which goes on; an owner with no session (the Instance Master) is told
+An assignment whose owner is another assignment: a subject the Director opens under the Instance Steward, a review a handler asks
+for. A session of an assignment delegates to any agent declared that is not already in its chain of owners, itself included
+(`debussy agent delegate`, ADR 0071); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
+the Agent brick's pass tells its owner's current session, which goes on; an owner with no session (the Instance Steward) is told
 nothing. French: *délégation*.
 _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
 
 **Relief**:
-An assignment of a master's post: it holds the post until its session's context reaches the threshold, then the post hands over to a
+An assignment of a steward's post: it holds the post until its session's context reaches the threshold, then the post hands over to a
 new one, its agent drawn again. The one that leaves writes its **handover** in its owner's journal, the memory from one relief to the
-next. A conversation of a board's master is one (ADR 0039, 0042). French: *relève*, *passation*.
+next. A conversation of a board's steward is one (ADR 0039, 0042). French: *relève*, *passation*.
 _Avoid_: Shift, rotation (the whole of them), term
 
 **Recap**:
 What a finished card keeps of itself: the words its archivist wrote, then the figures Debussy computed (cost, time, runs, artifacts),
 a file of the runtime and of no repository; the last one written stands (ADR 0055). Not the **handover** of a relief, which is a
-master's memory for its successor. French: *récap*.
+steward's memory for its successor. French: *récap*.
 _Avoid_: Summary, report, post-mortem (what the archivist does, not what is kept)
+
+**Measurement**:
+The one `measured` line Debussy writes in a card's journal when `debussy test` passes whole in the session of that card: the figures it computed (lines by kind, concentration, durations), the commit, whether the tree was committed, the base, the files touched, and the **measurement report**'s numbers kept as given (ADR 0072). Neither an artifact nor a table; no agent declares a figure, a session measures its own card alone, and nothing is refused because of it. A metric the line does not hold is shown absent, never 0. French: *mesure*.
+_Avoid_: Score, grade, KPI, metric (alone: the seven are the measure's rows, the measure is the line)
+
+**Measurement report**:
+A flat object `name → number` that a step of the repository writes and the core records without reading it in any tool's format (no Cobertura, JUnit, ruff): coverage, complexity, declared debts, tests. A value that is not a finite number is ignored. For Debussy it is written by a script of its own repository, outside the three packages (ADR 0072). French: *rapport de mesure*.
+_Avoid_: Coverage report, JUnit file (those are what the script reads, not what the core does)
+
+**Baseline**:
+What a card's deltas are read against: the last measurement of the last card of the same board that ended in success, the measured card left out; none, and the delta is absent. Computed when the line is written and kept in it: a delta reads "against `next` as it was when measured" (ADR 0072). French: *référence*.
+_Avoid_: Target, threshold, benchmark
+
+**Hotspot**:
+A file heavy and often changed: its weight is the number of cards that touched it × its lines in the measured tree, over the last 50 cards of the board that ended in success; the first 5 and their share of the total are kept (ADR 0072). It says where the cost of change gathers, not that the file is wrong. French: *point chaud*.
+_Avoid_: Smell, god file, debt
+
+**Trend**:
+The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0072). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
+_Avoid_: History, score, evolution
 
 **Threshold**:
 How full a session's context may get before its assignment is relieved or starts a new session, as a share of its model's context
@@ -443,8 +466,10 @@ _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at on
 
 **Job**:
 One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
-`expired`), when it was asked, started and ended, its return code. French: *travail*.
-_Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
+`expired`), when it was asked, started and ended, its return code. It is born with a memory limit (the instance's ceiling, copied), keeps the **peak** its tree weighed
+(the sum of the RSS of its processes, those that left its group included) and, when the queue killed the tree for passing the limit, `stopped_by` `memory` (return code 137). A job asked with `--detach` is *detached*: its owner leaves, and the pass
+tells it, once, when the job ends (a session is woken by the message). French: *travail*.
+_Avoid_: Task (a card's task steward is another thing), process, run (Session's, a `claude -p`)
 
 ### Test step
 
@@ -474,20 +499,31 @@ _Avoid_: Gauge (what draws it), health
 ### Cards
 
 **Card**:
-A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its orchestrator may change, and a brief), the **board** it sits on and its
-**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
-levels at most), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
+A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its handler may change, and a brief), the **board** it sits on and its
+**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one **parent card** (fixed at its birth, one level: see *Split*), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its handler (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
-`card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its orchestrator makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
+`card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its handler makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
+**Parent card**:
+A card that was **split**: its sub-cards name it (`parent`, fixed at their birth, never changed), and nothing is stored on it (the sub-cards are read by their `parent`, in the order of their numbers). It has no mother of its own, and is split once. The core knows only that link: what a parent card does next (a type of its board that skips the build, `{ children = "ended" }` to validate once its sub-cards have ended) is the board's, declared in its file (ADR 0069). Not a lane (it has no branch, no destination, no common landing). French: *carte mère*.
+_Avoid_: Family (the former word of the legacy console; `CostFamily` is another thing), epic, parent (alone: an owner's parent is another thing), meta card
+
+**Sub-card**:
+A card born of a **split**, on the board of its **parent card**, whole in its own right: its own type, handler, branch and delivery. It carries its `parent`, fixed at birth, and cannot be split. It counts in its parent's progress while it is not archived, and **ended** when it reaches an end state, whatever its outcome. French: *sous-carte*.
+_Avoid_: Child, subtask, task, family member
+
+**Split**:
+The act, and its result, of cutting a card into 2 to 5 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its handler or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
+_Avoid_: Fork, breakdown, decomposition, subdivision
+
 **Own card**:
-The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
+The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its handler's or a
 delegate's (`--owner card:12`). A session writes on its own card alone: any other write verb (`state`, `type`, `archive`, `artifact`,
 `decide`, `write`, `answer`, `comment`, `review`, `tell`, `relaunch`, `progress`) is refused (`NOT_YOURS`, exit 3), and nothing is written in the
 refused card's journal. Reading any card, and creating or arming one, stay free; the Director, the engine and a session that belongs to
-no card (a master) are not held to one. Declared, never proven (ADR 0018, 0047): it guards against a mistake.
+no card (a steward) are not held to one. Declared, never proven (ADR 0018, 0047): it guards against a mistake.
 French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
 
@@ -503,12 +539,33 @@ kind it answers is a **waiting line**, until a line of a kind that answers it na
 A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
 that state of the board, the **instance's** every card's line. A board has lines of its own too (ADR 0017, A11), the only memory
-its assignments share, from one relief of its master to the next (ADR 0028, 0042): it registered, each definition adopted (the states it gained and lost), each message told to its master,
-and the **notes** its master writes in it. A runtime has a journal of its own: each start, restart and update that may
+its assignments share, from one relief of its steward to the next (ADR 0028, 0042): it registered, each definition adopted (the states it gained and lost), each message told to its steward,
+and the **notes** its steward writes in it. A runtime has a journal of its own: each start, restart and update that may
 break something, and each that failed.
 A card's journal is kept by the module Journal (ADR 0062): one table for the lines of any owner, known as `<kind>:<ref>`, one sequence
 of places for all, a line never rewritten nor removed; what a kind means and what its data says stay its owner's.
-_Avoid_: Log, history, card log
+The module reads at any **scope** (ADR 0070): `card:12`, `board:debussy` (the lines of its cards and its own) or `*` (the instance:
+every card's and every board's). What it gives back is a **page**: the lines of one UTC day at a scope, in the order of their places,
+at most 500; `before` a place goes back to the day of the line that precedes it, and `after` a place gives the lines written since, to
+refresh. Each line is read by the **reader** of its owner's kind (Card's, Board's): it says what its owner says of it, in a closed
+vocabulary the module defines, a **weight** (a *fact*, or a *trace*: a deposit, a word on where the card is), a **role** (what the line
+does: opens, moves, edits, holds, keeps, attaches, reports, judges, asks, answers, says, hands, closes, which gives its icon) and a
+**tone** (green or not for a decision). The sentence that says a line is the console's.
+The module also gives a **digest** of a scope (`debussy journal --digest`, `GET /journal/digest`): over 1 to 31 UTC days, the most recent
+first, per day its lines by hour, weight and role, the owners that **moved** (a line of the day whose state differs from the owner's
+previous line, even from before the day), were judged green or not, and **ended** (first passage in an end state that day), and the
+**waits** on the Director that began that day with the longest; per owner its course and its waits; and the waits open now. It ignores
+the filters of a page. See **Wait** below.
+_Avoid_: Log, history, card log, feed, event
+
+**Wait** (the Director's):
+The time a thing of Debussy waits on the Director, one definition for the timeline, the digest and the console. A card's is each stretch
+of its journal after which its board says it awaits a decision only he takes (the framing verdict included), from the line that opened
+it to the one after which it awaits none, or to the card's end (open while the card goes on); and each **waiting line** he may answer,
+from the line to its answer, open until it has one. A line only a session may answer waits on no one. The module Journal does not know
+it: a reader says it, Card's through `Wait`s the digest passes on as they are.
+French: *attente*.
+_Avoid_: Delay, blocked
 
 **Place**:
 The number of a line in its journal, which says what came before what: the order the board judges on (a decision is fresh when it
@@ -543,8 +600,9 @@ _Avoid_: Attachment, deliverable, proof
 
 **Optional artifact**:
 An artifact type its board declares with `optional = true`: a card may never carry it (screenshots, for a change with no screen). Its
-page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`) or
-a decision (`on`) asks for it, since it would be hidden and blocking at once. French: *artefact optionnel*.
+page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`)
+asks for it, since it would be hidden and blocking at once. A decision's `on` may name it: the decision covers it once deposited (a deposit
+after the verdict makes the verdict stale, the first one too) and ignores it while it is not. French: *artefact optionnel*.
 _Avoid_: Facultative artifact, hidden artifact
 
 **Link**:
@@ -572,7 +630,7 @@ declared by whoever deposits, never read: ADR 0063): two deposits at the same co
 a decision on the type closes it (a deposit that declares none is a version of its own). The brick pairs, in each version, the last shot of each (key, config, side) and
 says what is missing; the console compares the same key, config and side of two commits, or sweeps a curtain between a pair's two sides.
 A **feedback** (*retour*), a line of the journal of the core's kind `comment`, is made on one capture (so at its commit) and told to the
-orchestrator; it is a text, a verdict (`validated`, the Director's alone, for the capture's key and config at that commit), or both,
+handler; it is a text, a verdict (`validated`, the Director's alone, for the capture's key and config at that commit), or both,
 and the Director sends several at once, all or none, told in one message. It moves nothing. French: *captures*, *clé*, *config*,
 *côté*, *commentaire*, *retour*, *valider*.
 _Avoid_: Screenshot set, proof, evidence
@@ -581,18 +639,29 @@ _Avoid_: Screenshot set, proof, evidence
 A comment on one line of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
 (`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the line's text and the branch's last
 commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
-orchestrator in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
+handler in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
 activity. French: *commentaire de revue*, *revue*, *ancre*, *côté*.
 _Avoid_: Annotation, inline comment, code review (a verdict)
 
 **Questionnaire**:
-An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
+An artifact whose type's form is `questionnaire`: questions the handler puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
 both (a note alone is a free answer, valid for any question), alone or in a batch; an answer is a line of the journal, a batch told to the
-orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: a reply is due, and the verdict waits for the last one (ADR 0023, D15 and D16; ADR 0025). A
+handler once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: a reply is due, and the verdict waits for the last one (ADR 0023, D15 and D16; ADR 0025). A
 question may follow an option of an earlier one (`after`): it is **asked** only when that option was chosen; a question not asked is not
 open, and an answer to it is refused (ADR 0025, D2 bis). French: *questionnaire*.
 _Avoid_: Form, survey, poll
+
+**Box** (of a DAG):
+The unit of a **DAG**, an artifact whose type's form is `dag` (`node` in the file and the code; ADR 0025, D2 quater): a small group of
+questions (6 at most; the questionnaire's format) with a `label`, the boxes it **needs** (`needs`, 3 asked at most, not checked) and a
+`context`. A DAG has 16 boxes at most. The Director **sends** a box whole, one at a time (a note alone is an answer): it is **done**,
+and the handler, woken once, deposits the whole file again. A box's **print** is its questions' `(id, text, options, after)`,
+sorted by id: an answer counts only if given while the box had the same print, and a box whose print changes needs `reopen = true`
+(or `dropped = ["id"]`) on a done one. Its **state**, computed once by the core: `dashed` (no question; the console says "To clarify"),
+then `done`, then `blocked` (a need is not done), then `reopened` (sent already, not done any more), then `ready`. A done box stays done when a
+need is reopened: no cascade. French: *boîte*, *en pointillé*, *bloquée*, *prête*, *traitée*, *rouverte*, *envoi*, *besoin*.
+_Avoid_: Node (in prose), step, validated (said of a box: it is *done*)
 
 **Course**:
 A card's way through its board, read from its journal: by **column** (a big step), in the board's order, each with its states (small steps), and for each state the
@@ -614,7 +683,7 @@ _Avoid_: Log, history, activity
 Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its assignments' sessions received, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. French: *relations d'une carte*.
 
 **Party**:
-One who takes part in a card's relations: the Director, an **assignment** of the card (its orchestrator at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An assignment makes one party, whatever its number of sessions**; the sessions given to the card by hand and a session's sub-sessions are none. A party is shown by its key and its name in every view. French: *partie*.
+One who takes part in a card's relations: the Director, an **assignment** of the card (its handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An assignment makes one party, whatever its number of sessions**; the sessions given to the card by hand and a session's sub-sessions are none. A party is shown by its key and its name in every view. French: *partie*.
 
 **Exchange**:
 What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what went from `a` to `b`, `up` what came back. A line of the card's journal signed by a party's session counts as said by that party to the Director. A message between two sessions of one assignment (a relief) is no exchange. French: *échange*.
@@ -628,12 +697,12 @@ What the Director chooses about a card, among the **options** its card type decl
 for it, never takes it. The type names it ("Verdict de cadrage"), says which artifacts it is taken on,
 and which options are **green** (they open a condition) or ask for a note. The core knows its shape, never its meaning. A decision
 is **fresh** when it comes after the last deposit of each artifact it is taken on. An option that is not green moves nothing: the
-card tells its orchestrator, who reads it and moves the card. French: *décision*.
+card tells its handler, who reads it and moves the card. French: *décision*.
 _Avoid_: Verdict, go, approval, vote
 
 **Card type**:
 What a card carries and where it goes, declared by its board (`[[types]]`): its **path** among the board's states, its types of
-artifact, its decisions, the kinds of line of its journal and who writes them, its orchestrator. A board declares one or more; a board
+artifact, its decisions, the kinds of line of its journal and who writes them, its handler. A board declares one or more; a board
 that declares none takes no card. A card has one, the one named at its creation or the board's first, and framing may change it as long
 as the card's state is on the new type's path. A condition of the board concerns only the cards whose type declares what it reads.
 French: *type de carte*.
@@ -649,30 +718,43 @@ How a card at an end state finished: a *success* or a *failure*, as its board sa
 _Avoid_: Result, resolution, status
 _Avoid_: Template, kind (a journal line's), category, label
 
-**Orchestrator**:
+**Handler**:
 The assignment a card owns (`card:<id>`) to make it move forward, given by the post its card type declares, to an agent the post names: it delegates the work, deposits the artifacts, asks for the decisions, says the card's progress and moves the card.
 Started when the card is created, if its card type has such a post; each decision taken and each journal line written by another is told
 to it. It is never relieved: at its threshold, the same agent starts a new session (ADR 0042).
-French: *orchestrateur*.
-_Avoid_: Card session, worker, taskmaster
+French: *handler* (kept as is). Its former word is read for one version in a file (ADR 0073).
+_Avoid_: Orchestrator (the former word, ADR 0073), card session, worker, taskmaster
 
 **Progress**:
-A line of a card's journal, of a kind the core fixes, in which whoever works on it, its orchestrator first, says in a few words where
+A line of a card's journal, of a kind the core fixes, in which whoever works on it, its handler first, says in a few words where
 the card is; the last one is what is shown of a card at work. French: *avancement*.
 _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
 What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
 the decisions he alone takes) and its assignments' sessions: *done*, *paused* (the Director put the card aside, ADR 0059: it says so even when it asks or awaits, and leaves « À vous »), *asks* (an answer from the Director), *awaits* (his verdict;
-never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
-its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running* (one of its sessions runs, or a delegation is at work), *queued* (a gate holds
+its handler, a message waits a place, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. The cards that *await* the Director are those whose activity is *awaits* or
 *asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
+**Wait**:
+What moves for a card outside its handler's run, which the card tells its cycle (`cycle.Wait`, card 50): a delegation at work, a
+job of the queue one of its sessions asked for (running, or in line), or a message that waits a place for one of its sessions. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it
+says who is awaited (`waits_for`), what (`waits_on`) and since when. It does not outrank *failed*. French: *attente*.
+_Avoid_: Pending (a message's state), blocked
+
+**Due decision**:
+A decision asked by the board and not taken whose pieces the Director cannot judge yet: they are absent, or were deposited before his last
+answer (*stale*: an answer makes the pieces before it obsolete). It is the handler's to deposit them (again); a decision whose pieces are
+fresh is *awaited*, the Director's. There is no third case. A card that is due something stays *idle* and says so: `waits_for` is
+*handler*, `waits_on` « redéposer « Le cadrage » (antérieur aux réponses) ». It is not in « À vous », and `Cycle.due` lists it. French: *décision due*.
+_Avoid_: pending, blocked
+
 **Capacity**:
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
-orchestrator has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on
+handler has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
 cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0036): at most that many cards at it at once, the
 others stay at it in its line. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,
@@ -697,7 +779,7 @@ _Avoid_: Cron, schedule, job
 **Line**:
 The cards of a full board that wait their turn, in the order of their numbers; the first is the next to start when a place frees up,
 and a card shows its place in it (*en file*, n° 1). A state with a capacity has one too, in the order the cards entered it; the
-card's orchestrator is told its rank, then its turn (ADR 0036). Nothing moves a card past another. French: *file d'attente*, *en file*.
+card's handler is told its rank, then its turn (ADR 0036). Nothing moves a card past another. French: *file d'attente*, *en file*.
 _Avoid_: Queue (a session's messages), backlog
 
 **Late**:
@@ -706,7 +788,7 @@ French: *en retard*.
 _Avoid_: Overdue, stale
 
 **Relaunch**:
-Asking a card's orchestrator, in Debussy's words, where its card is: it wakes the orchestrator, or starts it when the card has none.
+Asking a card's handler, in Debussy's words, where its card is: it wakes the handler, or starts it when the card has none.
 French: *relancer*.
 _Avoid_: Retry, restart, nudge
 
@@ -716,12 +798,12 @@ _Avoid_: Retry, restart, nudge
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
 are grouped in **columns**, what it takes to enter each (its **conditions**), which are **end states**, its **card types** (what its
-cards carry: artifacts, decisions, journal kinds, an orchestrator), how long a
-card may await the Director before it is **late** and which comes first between that wait and a failed orchestrator, its look (an icon
-and a colour, each among those Debussy knows, to tell it apart at a glance), its **master**. A board has one or more **repositories**, its cards moving
+cards carry: artifacts, decisions, journal kinds, a handler), how long a
+card may await the Director before it is **late** and which comes first between that wait and a failed handler, its look (an icon
+and a colour, each among those Debussy knows, to tell it apart at a glance), its **steward**. A board has one or more **repositories**, its cards moving
 forward the **default** one first (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
-of boards, and a board exists in an instance only. A board is initiated by the **Instance Master**; its **Board Master** writes its
+of boards, and a board exists in an instance only. A board is initiated by the **Instance Steward**; its **Board Steward** writes its
 file in the instance's repository and keeps it; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
@@ -742,13 +824,13 @@ _Avoid_: Own board, main board, default board, home
 
 **Post board** (*Board de poste*):
 A board whose file says only `model = "poste"` (a name, and if it likes a description, an icon, a colour): its whole definition is the core's
-**post model**, the same for every post (three columns: framing, under way, and a last one that holds both end states, *fait* and *sans-suite*, which stay two states), and it has no **master** (`master = false`). Its cards are the **requests** made of a post (the
-Instance Master's, or a Board Master's). The model is not in the file: it evolves with the core, and the file never needs rewriting
+**post model**, the same for every post (three columns: framing, under way, and a last one that holds both end states, *fait* and *sans-suite*, which stay two states), and it has no **steward** (`steward = false`). Its cards are the **requests** made of a post (the
+Instance Steward's, or a Board Steward's). The model is not in the file: it evolves with the core, and the file never needs rewriting
 (ADR 0051). French: *board de poste*.
 _Avoid_: Inbox, queue, ticket board
 
 **Request** (*requête*):
-The card of a post's board, of its only type `requete`, which has no orchestrator: its title is what is asked of the post, its brief the
+The card of a post's board, of its only type `requete`, which has no handler: its title is what is asked of the post, its brief the
 detail, its journal what the post notes of it. It goes through four states, each one step from the next: *cadrage* (where it is born),
 *en-cours*, *fait* (an end state, success) and *sans-suite* (an end state, failure: declined, withdrawn or abandoned; the cause is in the
 journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a step ahead of a card. French: *requête*.
@@ -773,7 +855,7 @@ _Avoid_: Checkout, workspace (a session's), worktree
 A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),
 its `owner/name`, a **role** (what is found in it, one line, for the agents) and whether it is the board's default one. The **default
 repository** is the one a board's cards move forward first and the one meant when none is named: exactly one when the file declares
-any, else the instance's **Product**. The others are its **connected repositories**: a card's orchestrator is told where each one's clone is, and its diff reads the branch `card-<n>` in each clone that is there. The former `[board] repository = "owner/name"` is
+any, else the instance's **Product**. The others are its **connected repositories**: a card's handler is told where each one's clone is, and its diff reads the branch `card-<n>` in each clone that is there. The former `[board] repository = "owner/name"` is
 read as the default repository alone, and said to be migrated. French: *dépôt*, *dépôt par défaut*, *dépôt connecté*.
 _Avoid_: Project, module (a repository of the instance's Product is not a repository of a board's), source
 
@@ -781,7 +863,7 @@ _Avoid_: Project, module (a repository of the instance's Product is not a reposi
 The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active
 definition**, the last valid text of its file, so a file edited into a mistake leaves the board as it was. An active definition that
 no longer reads, once Debussy's grammar has changed, leaves the board shown with why; its cards wait (what they ask of it is
-refused) until its file reads again, and its **master**, told why, helps the Director repair it.
+refused) until its file reads again, and its **steward**, told why, helps the Director repair it.
 _Avoid_: Config, settings, schema
 
 **Cycle**:
@@ -812,7 +894,7 @@ demand), never lifts them. French: *demande*.
 _Avoid_: Request (a message, a `Tell`), requirement, order
 
 **Move**:
-A card's change of state, made by its orchestrator. Its board never refuses it: it admits it, or the card is **stray**. French:
+A card's change of state, made by its handler. Its board never refuses it: it admits it, or the card is **stray**. French:
 *déplacement*.
 _Avoid_: Target, transition
 
@@ -842,26 +924,39 @@ zone of the drawing that folds into one box, its links in or out then one per pa
 (its **path** is) nor a synonym of the **board**.
 _Avoid_: Flow, pipeline
 
-**Master**:
-The post a board gives to watch over it as a whole, its **Board Master**, held by the agents its file names (the core's:
-`board-master`): it writes and keeps the board's file, and acts on the board as a whole; its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;
-what they see or decide, they note in the board's journal. French: *master du board*.
-Its reliefs are its **conversations** (`master-<id>`, `master-<id>.2`…): a message goes to the one it names, to a new one, or by default
-to the newest not archived; archiving a conversation is archiving its session, and the threshold opens the next one in the place of the
-one that fills (ADR 0039, 0042). French: *conversation du master*.
-_Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word), author (the Board Master writes its file)
+**Instance Steward**:
+The post the instance gives to watch over it as a whole, held by the agents `[instance] steward` names (without it, the core's:
+`instance-steward`, the template the instance pulls). The Director's subjects are its delegations; a message of the Director about an agent
+is one of its conversations. French: *steward de l'instance*.
+_Avoid_: Master (the former word, ADR 0074), supervisor
 
-**Stage master**:
-The post a board gives one of its states, held by the agents that state names (`master = …`; the core gives none, the instance or the
+**Board Steward**:
+The post a board gives to watch over it as a whole, held by the agents its file names (`[board] steward`; the core's:
+`board-steward`): it writes and keeps the board's file, and acts on the board as a whole; its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;
+what they see or decide, they note in the board's journal. `steward = false` says a board has none. French: *steward du board*.
+Its reliefs are its **conversations** (`steward-<id>`, `steward-<id>.2`…, ADR 0074): a message goes to the one it names, to a new one, or by default
+to the newest not archived; archiving a conversation is archiving its session, and the threshold opens the next one in the place of the
+one that fills (ADR 0039, 0042). French: *conversation du steward*.
+_Avoid_: Master (the former word, ADR 0074), supervisor, taskmaster (a taskmaster watches a few cards), boardmaster, author (the Board Steward writes its file)
+
+**Stage Steward**:
+The post a board gives one of its states, held by the agents that state names (`steward = …`, and `steward_after`; the core gives none, the instance or the
 board does): its assignment, owned by the board (`board:<id>`) and born by the first card that enters the state, is told each card that
 enters it, with the cards already there, once per entry (the engine's pass tells a card the pause refused). A message, never a barrier:
-it moves no card of itself and never holds one back (ADR 0040); it is relieved like a master's (ADR 0042). What it does is its agent's. French: *stage master*, *maître d'étape*.
-_Avoid_: Station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
+it moves no card of itself and never holds one back (ADR 0040); it is relieved like a steward's (ADR 0042). What it does is its agent's. French: *stage steward*, *maître d'étape*.
+_Avoid_: Master (the former word, ADR 0074), station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
 
-**Task master**:
-The post a board gives its watch (`[watch]`: `master = …`, `stalled`, `pool`; the core gives none, the instance or the board does): its
+**Task Steward**:
+The post a board gives its watch (`[watch]`: `steward = …`, `stalled`, `pool`, `tries`; the core gives none, the instance or the board does): its
 agents, owned by the board (`board:<id>`, `task-<board>-<n>`), each keep at most `pool` cards (5 by default) and are told, once per
-stop, of a card that is **stalled**. They ask the card's orchestrator to say why and move no card, nothing waits for them (ADR 0046).
-It is not a Stage master (that one watches a state and hears of each entry) nor a Board master (that one talks to the Director about the
-whole board). French: *task master*, *gardien de cartes*.
-_Avoid_: Taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
+stop, of a card that is **stalled**. They ask the card's handler to say why and move no card, nothing waits for them (ADR 0046).
+It is not a Stage Steward (that one watches a state and hears of each entry) nor a Board Steward (that one talks to the Director about the
+whole board). French: *task steward*, *gardien de cartes*.
+_Avoid_: Master (the former word, ADR 0074), taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
+
+**Try**:
+One telling of a **stalled** card to its **task steward**, counted per entry into a state (`[watch] tries`, 1 to 5, 2 by default; the key of
+the proof is the entry, the try and the stop). At the last try the core itself writes the question to the Director, as `engine`, of the
+kind his answer answers (none, if the type has none: nothing is asked); past it, once he answered and the card stopped again, only the
+question is written. A new state starts the count again. ADR 0046, D5. French: *essai*.
+_Avoid_: Retry, attempt, escalation (the Director is asked by the core, nothing is passed up a chain)

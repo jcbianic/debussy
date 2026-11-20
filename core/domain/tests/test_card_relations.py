@@ -1,5 +1,5 @@
 """What a card's relations tell (`Cards.relations`): who worked on it, with whom, and what they said, from the registry alone. Through
-the interface, on an in-memory ledger; the orchestrator is the session `card-<n>`, its delegations are born of its assignment."""
+the interface, on an in-memory ledger; the handler is the session `card-<n>`, its delegations are born of its assignment."""
 
 import pytest
 
@@ -18,7 +18,7 @@ name = "Relations"
 [[types]]
 id = "work"
 label = "Travail"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "framing"
@@ -31,14 +31,14 @@ end = "success"
 
 @pytest.fixture
 def card(world):
-    """Card 1 and its orchestrator, `card-1`, which has one run."""
+    """Card 1 and its handler, `card-1`, which has one run."""
     world.define("relations", BOARD)
     world.at = "2026-11-08T10:00:00Z"
     return world.cards.create(NewCard(title="Une carte", board="relations")).id
 
 
 def delegate(world, card, name, role, text="Fais-le.", brief="", owner=None):
-    """A delegation `name` of agent `role`, told `text` by the orchestrator (or by `owner`, an assignment name)."""
+    """A delegation `name` of agent `role`, told `text` by the handler (or by `owner`, an assignment name)."""
     boss = owner or f"card-{card}"
     mine = world.assignments.get(boss).assignment
     sender = world.sessions.get(mine.current.id).session.id if mine.current else ""
@@ -48,7 +48,7 @@ def delegate(world, card, name, role, text="Fais-le.", brief="", owner=None):
     )
 
 
-def test_the_director_the_orchestrator_and_the_delegations_are_parties_with_their_depths(world, card):
+def test_the_director_the_handler_and_the_delegations_are_parties_with_their_depths(world, card):
     first = delegate(world, card, "archi-1", "architect")
     delegate(world, card, "dev-1", "developer")
     below = world.assignments.get("archi-1").assignment.key
@@ -82,7 +82,7 @@ def test_the_delegations_enter_in_the_order_of_their_first_exchange_and_the_othe
     delegate(world, card, "archi-1", "architect")
     got = world.cards.relations(str(card))
     assert [(p.name, p.entered, p.first_at) for p in got.parties] == [
-        ("Directeur", 0, "2026-11-08T10:00:00Z"),  # it told the card's orchestrator what the card is
+        ("Directeur", 0, "2026-11-08T10:00:00Z"),  # it told the card's handler what the card is
         (f"card-{card}", 0, "2026-11-08T10:00:00Z"),
         ("dev-1", 1, "2026-11-08T10:01:00Z"),
         ("archi-1", 2, "2026-11-08T10:02:00Z"),
@@ -114,7 +114,7 @@ def test_what_is_told_goes_down_with_its_brief_apart_and_the_report_comes_back_u
     assert exchange.messages == [down.id, up.id] and (exchange.first_at, exchange.last_at) == (down.at, up.at)
 
 
-def test_the_director_is_above_and_a_line_of_the_journal_the_orchestrator_signed_goes_up_to_him(world, card):
+def test_the_director_is_above_and_a_line_of_the_journal_the_handler_signed_goes_up_to_him(world, card):
     at(world, "10:01:00")
     world.cards.tell(str(card), "Où en es-tu ?")
     at(world, "10:02:00")
@@ -190,13 +190,13 @@ def test_relations_touch_no_file_and_start_no_process(world, card):
     assert touched == []
 
 
-def test_a_card_nobody_was_asked_has_the_director_and_the_orchestrator_alone(world, card):
+def test_a_card_nobody_was_asked_has_the_director_and_the_handler_alone(world, card):
     got = world.cards.relations(str(card))
     assert [(p.kind, p.name) for p in got.parties] == [("director", "Directeur"), ("assignment", f"card-{card}")]
     assert [(e.a, e.down, e.up) for e in got.exchanges] == [("director", 1, 0)] and got.root_name == f"card-{card}" and got.live is True
 
 
-def test_a_card_without_orchestrator_has_no_root_and_raises_nothing(world):
+def test_a_card_without_handler_has_no_root_and_raises_nothing(world):
     world.define("sans", '[board]\nname = "Sans"\n\n[[types]]\nid = "libre"\n\n[[states]]\nid = "a"\n')
     n = world.cards.create(NewCard(title="Rien", board="sans")).id
     got = world.cards.relations(str(n))
@@ -220,7 +220,7 @@ def end(world, run, time, **how):
     world.sessions.sweep()
 
 
-def test_an_orchestrator_is_idle_while_a_delegation_works_even_when_its_own_session_is_over_then_it_is_done(world, card):
+def test_an_handler_is_idle_while_a_delegation_works_even_when_its_own_session_is_over_then_it_is_done(world, card):
     at(world, "10:01:00")
     told = delegate(world, card, "archi-1", "architect")
     end(world, world.sessions.get(f"card-{card}").runs[0].id, "10:02:00")
@@ -272,7 +272,7 @@ def said(id, at, sender, to, text="x", **kw):
     return rel.Said(id, at, sender, sender, to, text, **kw)
 
 
-def test_with_no_message_nobody_spoke_and_the_orchestrator_is_still_the_root():
+def test_with_no_message_nobody_spoke_and_the_handler_is_still_the_root():
     got = rel.relations(1, "a", "b", True, [member("assignment:1", "card-1", depth=0, owner="card:1")])
     assert (got.messages, got.exchanges, got.root) == ([], [], "assignment:1")
     assert [p.first_at for p in got.parties] == ["", ""]

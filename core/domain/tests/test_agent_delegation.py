@@ -1,6 +1,6 @@
-"""A delegation through the line of the agents (ADR 0042, D2, D7; ADR 0028, « Ce qui suit », 2), through `Assignments`: a session of an
-assignment asks an agent below its own in the line for a piece of work, an assignment born of that agent and owned by its own. The
-owners are made up (`ticket:7`): Agent names no brick above it."""
+"""An open delegation, bounded by the chain (ADR 0071, D2; ADR 0028, « Ce qui suit », 2), through `Assignments`: a session of an
+assignment asks any agent declared, not already in its chain of owners, for a piece of work, an assignment born of that agent and
+owned by its own. The owners are made up (`ticket:7`): Agent names no brick above it."""
 
 import pytest
 
@@ -9,7 +9,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
-LINE = {"ravel": "", "satie": "ravel", "poulenc": "satie", "faure": ""}  # each agent and its chief
+AGENTS = ("ravel", "satie", "poulenc", "faure")  # files with no line between them
 
 
 def kind_of(fn):
@@ -22,8 +22,8 @@ def kind_of(fn):
 def line(world):
     folder = world.folder.parent / "agents"
     folder.mkdir()
-    for id, chief in LINE.items():
-        (folder / f"{id}.toml").write_text(f'reports_to = "{chief}"\n' if chief else "")
+    for id in AGENTS:
+        (folder / f"{id}.toml").write_text("")
     return world
 
 
@@ -45,7 +45,7 @@ def test_a_session_delegates_to_an_agent_under_its_own_born_owned_by_its_assignm
     assert s.messages[0].body == "Relis la PR 12.\n\n---\n\nDis-moi ce qui manque."
 
 
-def test_it_delegates_further_down_its_line_and_by_a_name_it_speaks_to_the_same_delegation_again(line):
+def test_it_delegates_down_a_chain_and_by_a_name_it_speaks_to_the_same_delegation_again(line):
     ravel = playing(line, "ravel")
     first = line.assignments.delegate(Delegation(to="poulenc", name="relecture", title="Relecture", text="Relis."), ravel)
     again = line.assignments.delegate(Delegation(to="poulenc", name="relecture", text="Et la suite ?"), ravel)
@@ -54,19 +54,31 @@ def test_it_delegates_further_down_its_line_and_by_a_name_it_speaks_to_the_same_
     assert line.assignments.get("relecture").assignment.title == "Relecture"
 
 
-def test_an_agent_out_of_its_line_is_refused_saying_whom_it_may_delegate_to(line):
-    satie = playing(line, "satie")
-    for agent in ("faure", "ravel", "nobody"):  # another line, its chief, no agent at all
-        kind, code, why = kind_of(lambda a=agent: line.assignments.delegate(Delegation(to=a, text="x"), satie))
-        assert (kind, code) == (Kind.REFUSED, "OUT_OF_LINE")
-        assert f"{agent} n'est pas sous satie" in why and "poulenc" in why
-    assert line.assignments.list(owner=line.assignments.get("satie-7").assignment.key).total == 0
+def test_an_agent_declared_nowhere_is_refused_saying_which_are_known(line):
+    ravel = playing(line, "ravel")
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="nobody", text="x"), ravel))
+    assert (kind, code) == (Kind.REFUSED, "UNKNOWN_AGENT")
+    assert "nobody" in why and all(known in why for known in ("faure", "hr", "poulenc", "ravel", "satie"))
+    assert line.assignments.list(owner=line.assignments.get("ravel-7").assignment.key).total == 0
 
 
-def test_an_agent_with_nobody_under_it_delegates_to_nobody(line):
-    for agent in ("poulenc", "faure"):
-        kind, code, why = kind_of(lambda a=agent: line.assignments.delegate(Delegation(to="ravel", text="x"), playing(line, a)))
-        assert (kind, code) == (Kind.REFUSED, "NO_LINE") and f"{agent} n'a personne sous lui" in why
+def test_an_agent_a_template_alone_gives_is_delegated_to(line):
+    told = line.assignments.delegate(Delegation(to="hr", text="x"), playing(line, "ravel"))  # no file for it: the package's template
+    assert told.outcome == "started" and line.assignments.get(told.name).assignment.role == "hr"
+
+
+def test_an_agent_already_in_the_chain_is_refused_showing_the_chain_itself_included(line):
+    ravel = playing(line, "ravel")
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="ravel", text="x"), ravel))
+    assert (kind, code) == (Kind.REFUSED, "IN_CHAIN") and "(ravel)" in why
+    satie = Caller("session", line.assignments.delegate(Delegation(to="satie", name="s", text="x"), ravel).session)
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="ravel", text="x"), satie))
+    assert (kind, code) == (Kind.REFUSED, "IN_CHAIN") and "ravel → satie" in why
+    poulenc = Caller("session", line.assignments.delegate(Delegation(to="poulenc", name="p", text="x"), satie).session)
+    for agent in ("ravel", "satie", "poulenc"):
+        kind, code, why = kind_of(lambda a=agent: line.assignments.delegate(Delegation(to=a, text="x"), poulenc))
+        assert (kind, code) == (Kind.REFUSED, "IN_CHAIN") and "ravel → satie → poulenc" in why
+    assert line.assignments.delegate(Delegation(to="faure", text="x"), poulenc).outcome == "started"  # a chain of four, no loop
 
 
 def test_only_the_session_of_an_assignment_delegates(line):

@@ -10,7 +10,7 @@ test("the centre's summary: its state, its runs, its cost and its sessions", asy
   const { find } = await mount(RelationsSummary, { relations: card(2), centre: "assignment:1" });
   assert.match(find("[data-test=relations-summary]")!.textContent!, /card-42/);
   assert.equal(find("[data-test=summary-state]")!.textContent, "fait");
-  assert.equal(find("[data-test=summary-runs]")!.textContent, "2 runs · 10:00–…");
+  assert.equal(find("[data-test=summary-runs]")!.textContent, "2 runs · 11:00–…");
   assert.equal(find("[data-test=summary-cost]")!.textContent, "$4.00");
   assert.equal(find("[data-test=summary-sessions]")!.textContent, "1");
 });

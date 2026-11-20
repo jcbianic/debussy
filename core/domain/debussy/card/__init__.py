@@ -1,5 +1,5 @@
 """card: the Card brick. A card carries a piece of work that will be delivered: what is asked, the board it sits on, a state (a word
-the core keeps without understanding it), an append-only journal, and the assignments it owns (its orchestrator). The core holds its shape; what its states
+the core keeps without understanding it), an append-only journal, and the assignments it owns (its handler). The core holds its shape; what its states
 mean is the board's, declared by the instance (the Board brick).
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
@@ -16,29 +16,33 @@ another brick, an extension):
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
     cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
-    cards.works("satie")                           # the work of each orchestrator post it holds: each card of the type, its outcome, the Director's interventions
+    cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board, by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
+    cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 5 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
-    cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
+    cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its handler
     cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
     cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
-    cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
-    cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
+    cards.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
+    cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
+    cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
-    cards.home("card-12")                          # where a session belongs: its card and board, or its board (a master), or nothing
+    cards.home("card-12")                          # where a session belongs: its card and board, or its board (a steward), or nothing
     cards.write("12", Write(kind="answer", text="…", to=9), caller)    # a kind that answers another names the line it answers
-    cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
-    cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
+    cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
+    cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
+    cards.stewards("self")                          # what watches a board: its task stewards and stage stewards, each with its post, its cards told and to tell, the next due (card 56)
+    cards.watch("self")                            # a board's task stewards and the cards each keeps: the try n of N, since when, the Director asked (ADR 0046, D6)
     cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
     cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
@@ -46,10 +50,10 @@ another brick, an extension):
     cards.recap("12", "Ce qui a été fait…", caller)    # a finished card's recap: those words, then the figures Debussy computes, kept in the runtime
     cards.recap_of("12")                           # the last recap written, or None
 
-    wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
+    wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's handler is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V16               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V20               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -63,11 +67,11 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
 from debussy.board import Boards
-from debussy.card.model import DENIED, ENTRY_KINDS
+from debussy.card.model import DENIED, ENTRY_KINDS, Job
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
     SCHEMA_V1,
@@ -86,6 +90,10 @@ from debussy.card.store import (
     SCHEMA_V14,
     SCHEMA_V15,
     SCHEMA_V16,
+    SCHEMA_V17,
+    SCHEMA_V18,
+    SCHEMA_V19,
+    SCHEMA_V20,
 )
 from debussy.card.views import (
     Answer,
@@ -97,6 +105,7 @@ from debussy.card.views import (
     Ask,
     AwaitingCards,
     BoardStats,
+    BoardWatch,
     CardActivity,
     CardCost,
     CardCounts,
@@ -107,14 +116,17 @@ from debussy.card.views import (
     CardListing,
     CardRelations,
     CardsOnBoard,
+    CardSplit,
     CardView,
     Comment,
     Commented,
     Decide,
     Decided,
-    JournalPage,
+    Deposited,
+    Stewards,
     NewCard,
     Pruned,
+    QualityTrend,
     RecapView,
     Released,
     ReviewComment,
@@ -122,7 +134,9 @@ from debussy.card.views import (
     Routines,
     RoutineState,
     SessionHome,
+    Split,
     StateLineView,
+    SubCard,
     Timeline,
     TimelineRow,
     TimeSplit,
@@ -149,13 +163,15 @@ def wire(
     cycle_for: Callable[[str], Cycles],
     quota: Callable[[str], bool] = lambda worst: True,
     wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
+    jobs: Callable[[], Sequence[Job]] = lambda: (),
 ) -> Cards:
-    """The brick on the ledger, its orchestrator an agent of the Agent brick, its boards read through the Board brick, the
+    """The brick on the ledger, its handler an agent of the Agent brick, its boards read through the Board brick, the
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
     at worst a level, what a board's routines ask (the composition root hands `Accounts.within`: Card names no Account). Debussy's pause
     is the settings'. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
     none). `cycle_for`: the cycles of a board, what its cards are judged by (the composition root hands `Boards.cycles`: ADR 0065,
-    D10). The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
+    D10). `jobs`: the live jobs of the queue (the composition root hands `card_jobs`: Card names no Queue), each a wait of the card its
+    session belongs to. The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
     gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     return Cards(
         ledger,
@@ -167,6 +183,7 @@ def wire(
         paused=settings.paused,
         quota=quota,
         wake=wake,
+        jobs=jobs,
         github=issues_by(gh),
         pulls=gh.pull,
     )
@@ -191,6 +208,10 @@ __all__ = [
     "SCHEMA_V14",
     "SCHEMA_V15",
     "SCHEMA_V16",
+    "SCHEMA_V17",
+    "SCHEMA_V18",
+    "SCHEMA_V19",
+    "SCHEMA_V20",
     "Answer",
     "Answered",
     "Answers",
@@ -200,6 +221,7 @@ __all__ = [
     "Ask",
     "AwaitingCards",
     "BoardStats",
+    "BoardWatch",
     "CardActivity",
     "CardCost",
     "CardCounts",
@@ -209,6 +231,7 @@ __all__ = [
     "CardLinks",
     "CardListing",
     "CardRelations",
+    "CardSplit",
     "CardView",
     "Cards",
     "CardsOnBoard",
@@ -216,9 +239,12 @@ __all__ = [
     "Commented",
     "Decide",
     "Decided",
-    "JournalPage",
+    "Deposited",
+    "Job",
+    "Stewards",
     "NewCard",
     "Pruned",
+    "QualityTrend",
     "RecapView",
     "Released",
     "ReviewComment",
@@ -226,7 +252,9 @@ __all__ = [
     "RoutineState",
     "Routines",
     "SessionHome",
+    "Split",
     "StateLineView",
+    "SubCard",
     "TimeSplit",
     "Timeline",
     "TimelineRow",

@@ -6,8 +6,8 @@ import type { QueueJob } from "../../utils/queue.ts";
 import Jobs from "./Jobs.vue";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
-  id: 1, owner: "ab12", owner_name: "orchestrateur", command: "pnpm e2e", cwd: "/w", state: "running", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:00Z", ended_at: null,
-  pid: 4000, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, ...over,
+  id: 1, owner: "ab12", owner_name: "handler", command: "pnpm e2e", cwd: "/w", state: "running", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:00Z", ended_at: null,
+  pid: 4000, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 const waiting = (id: number, place: number) => job({ id, state: "queued", started_at: null, place, held_by: "1 job en cours sur 1 : en attente d'une place", command: `make ${id}` });
 const now = Date.parse("2026-11-11T10:05:00Z");
@@ -16,7 +16,7 @@ const base = { working: [job()], waiting: [waiting(2, 1), waiting(3, 2)], now, c
 test("a job that runs says for whom, since when and what time it has left", async () => {
   const { find } = await mount(Jobs, base);
   const row = find("[data-test=queue-working] [data-test=queue-job-1]")!;
-  assert.match(row.textContent!, /pnpm e2e.*orchestrateur/);
+  assert.match(row.textContent!, /pnpm e2e.*handler/);
   assert.equal(find("[data-test=queue-since]")!.textContent, "5 min 00 s");
   assert.equal(find("[data-test=queue-left]")!.textContent, "reste 25 min");
   assert.equal(find("[data-test=queue-working-count]")!.textContent, "1");

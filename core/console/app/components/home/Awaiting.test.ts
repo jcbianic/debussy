@@ -57,3 +57,12 @@ test("while a read is not done, the page says it reads, soberly", async () => {
   const { find } = await mount(Awaiting, props({ groups: [], cards: "loading" }));
   assert.match(find("[data-test=home-loading]")!.textContent!, /Lecture en cours/);
 });
+
+test("a card whose handler was stopped for a missing tool says why on its line, and asks to look", async () => {
+  const stopped = { ...(wait(4, "debussy", "2026-11-17T08:00:00Z", { word: "failed" }) as object), why: "outils manquants : Bash" } as never;
+  const { find } = await mount(Awaiting, props({ groups: homeGroups([stopped], boards) }));
+  const line = find("[data-test=home-card-4]")!;
+  assert.match(line.querySelector("[data-test=home-card-why]")!.textContent!, /outils manquants : Bash/);
+  assert.match(line.querySelector("[data-test=home-card-gesture]")!.textContent!, /Voir pourquoi/);
+  assert.equal(find("[data-test=home-group-debussy] [data-test=home-group-count]")!.textContent, "1");
+});

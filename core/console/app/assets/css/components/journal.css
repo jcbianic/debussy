@@ -1,0 +1,153 @@
+/* BaseJournal, a frieze: by day, the newest first, a sticky header each; a day is made of episodes, each with a pastille for its kind; a
+   line per fact (its hour, its icon, who and what, the state the card was at), the Director's lines tinted as a person's, a decision's note
+   quoted; the traces folded in a summary. The states have a colour, a ramp of the accent from the first (light) to the last (dark), an end
+   and a failure apart: always beside the state's label. In a rail, the state goes under the line. */
+:root {
+  --sk-state-0: color-mix(in oklab, var(--sk-accent) 30%, var(--sk-surface));
+  --sk-state-1: color-mix(in oklab, var(--sk-accent) 45%, var(--sk-surface));
+  --sk-state-2: color-mix(in oklab, var(--sk-accent) 60%, var(--sk-surface));
+  --sk-state-3: color-mix(in oklab, var(--sk-accent) 75%, var(--sk-surface));
+  --sk-state-4: color-mix(in oklab, var(--sk-accent) 90%, var(--sk-surface));
+  --sk-state-5: var(--sk-accent);
+  --sk-state-end: color-mix(in oklab, var(--sk-accent) 55%, var(--sk-ink));
+  --sk-state-closed: color-mix(in oklab, var(--sk-ink3) 60%, var(--sk-surface));
+}
+html.dark {
+  --sk-state-0: color-mix(in oklab, var(--sk-accent) 40%, var(--sk-surface));
+  --sk-state-1: color-mix(in oklab, var(--sk-accent) 52%, var(--sk-surface));
+  --sk-state-2: color-mix(in oklab, var(--sk-accent) 64%, var(--sk-surface));
+  --sk-state-3: color-mix(in oklab, var(--sk-accent) 76%, var(--sk-surface));
+  --sk-state-4: color-mix(in oklab, var(--sk-accent) 88%, var(--sk-surface));
+  --sk-state-closed: color-mix(in oklab, var(--sk-ink3) 70%, var(--sk-surface));
+}
+.journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
+/* A day's header sticks under what the page already holds at its top (the bars: `--sk-journal-top`, the compact header by default); in a
+   rail, which scrolls by itself, under the rail's own head. */
+.page__rail .journal { --sk-journal-top: 45px; }   /* the rail head: 53px high, stuck 8px above the edge */
+.journal__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.journal__day { scroll-margin-top: var(--sk-journal-top, var(--sk-dock-compact)); }
+.journal__dayhead { position: sticky; top: var(--sk-journal-top, var(--sk-dock-compact)); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 4px; background: var(--sk-ground); }
+.journal__dayhead h3 { margin: 0; color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
+.journal__dayhead .journal-heat { width: 150px; height: 10px; }
+.journal-episode { display: grid; grid-template-columns: 46px 22px minmax(0, 1fr); gap: 0 8px; padding: 4px 0; }
+.journal-episode__time { display: flex; flex-direction: column; padding-top: 4px; color: var(--sk-ink2); font: 500 12px/1.25 var(--sk-font-mono); }
+.journal-episode__time small { color: var(--sk-ink3); font-size: 10.5px; }
+.journal-episode__pastille { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 3px; border: 2px solid var(--sk-line2); border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
+.journal-episode__pastille > * { width: 12px; height: 12px; }
+.journal-episode__pastille[data-tone="ok"] { border-color: var(--sk-ok); background: var(--sk-ok); color: var(--sk-ground); }
+.journal-episode__pastille[data-tone="bad"] { border-color: var(--sk-bad); background: var(--sk-bad); color: var(--sk-ground); }
+.journal-episode__pastille[data-tone="end"] { border-color: var(--sk-state-end); background: var(--sk-state-end); color: var(--sk-ground); }
+.journal-episode__pastille[data-tone="director"] { border-color: var(--sk-human); background: var(--sk-human-bg); color: var(--sk-human); }
+.journal-episode__pastille[data-tone="board"] { border-style: dashed; border-color: var(--sk-ink2); background: transparent; }
+.journal-episode__pastille[data-tone="state"] { border-color: var(--sk-line2); background: var(--sk-raised); }
+.journal-episode__pastille[data-tone="state"][data-step="0"] { border-color: var(--sk-state-0); }
+.journal-episode__pastille[data-tone="state"][data-step="1"] { border-color: var(--sk-state-1); }
+.journal-episode__pastille[data-tone="state"][data-step="2"] { border-color: var(--sk-state-2); }
+.journal-episode__pastille[data-tone="state"][data-step="3"] { border-color: var(--sk-state-3); }
+.journal-episode__pastille[data-tone="state"][data-step="4"] { border-color: var(--sk-state-4); }
+.journal-episode__pastille[data-tone="state"][data-step="5"] { border-color: var(--sk-state-5); }
+.journal-episode__pastille[data-tone="state"][data-step="end"] { border-color: var(--sk-state-end); }
+.journal-episode__pastille[data-tone="state"][data-step="closed"] { border-color: var(--sk-state-closed); }
+.journal-episode__body { display: flex; flex-direction: column; min-width: 0; }
+.journal-episode__owner { align-self: flex-start; padding-top: 5px; color: var(--sk-ink2); font-size: 12px; text-decoration: none; }
+a.journal-episode__owner:hover { color: var(--sk-ink); text-decoration: underline; text-underline-offset: 3px; }
+.journal-episode[data-thin] { padding: 0; }
+.journal-episode ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.journal-line__rest { padding: 4px 0 4px 72px; }
+.journal-line__rest button { border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
+.journal-line__rest button:hover { color: var(--sk-ink); text-decoration: underline; text-underline-offset: 3px; }
+.journal-fold__summary { min-width: 0; }
+.journal-fold__part { white-space: nowrap; }   /* a narrow line breaks between the parts, never inside one */
+.journal-fold__toggle { display: inline-flex; align-items: flex-start; gap: 6px; text-align: left; align-self: flex-start; padding: 5px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.journal-fold__toggle:hover { color: var(--sk-ink); }
+.journal-fold__open { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+.journal-fold__files { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0; padding: 0; list-style: none; }
+.journal-fold__files li { display: flex; flex-direction: column; gap: 3px; max-width: 160px; }
+.journal-fold__files img { width: 160px; max-width: 100%; height: 100px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; background: var(--sk-sunk); }
+.journal-fold__files small { color: var(--sk-ink2); font-size: 12px; }
+.journal-state-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--sk-line2); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sk-ink) 40%, transparent); }
+.journal-state-dot[data-step="0"] { background: var(--sk-state-0); }
+.journal-state-dot[data-step="1"] { background: var(--sk-state-1); }
+.journal-state-dot[data-step="2"] { background: var(--sk-state-2); }
+.journal-state-dot[data-step="3"] { background: var(--sk-state-3); }
+.journal-state-dot[data-step="4"] { background: var(--sk-state-4); }
+.journal-state-dot[data-step="5"] { background: var(--sk-state-5); }
+.journal-state-dot[data-step="end"] { background: var(--sk-state-end); }
+.journal-state-dot[data-step="closed"] { background: var(--sk-state-closed); }
+.journal-line { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; padding: 7px 0; border-bottom: 1px solid var(--sk-line); }
+.journal-line__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
+.journal-line__icon > * { width: 13px; height: 13px; }
+.journal-line[data-director] .journal-line__icon { background: var(--sk-human-bg); color: var(--sk-human); }
+.journal-line[data-green] .journal-line__icon { background: color-mix(in oklab, var(--sk-ok) 22%, transparent); color: var(--sk-ok); }
+.journal-line__what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.journal-line__what p { margin: 0; line-height: 22px; overflow-wrap: anywhere; }
+.journal-line__what small { color: var(--sk-ink2); font-size: 12px; }
+.journal-line__note { margin: 0; padding: 5px 10px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human-bg) 45%, transparent); color: var(--sk-ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+.journal-line__note::before { content: "« "; color: var(--sk-human); }
+.journal-line__note::after { content: " »"; color: var(--sk-human); }
+.journal-line__state { justify-self: end; margin-top: 2px; }
+@container (width < 420px) {
+  /* no room for the hour's column: the hour goes above the episode's body, beside its pastille */
+  .journal-episode { grid-template-columns: 22px minmax(0, 1fr); }
+  .journal-episode__pastille { grid-row: 1 / 3; }
+  .journal-episode__time { grid-column: 2; grid-row: 1; flex-direction: row; gap: 6px; padding-top: 2px; }
+  .journal-episode__body { grid-column: 2; grid-row: 2; }
+  .journal-line { grid-template-columns: 22px minmax(0, 1fr); }
+  .journal-line__state { grid-column: 2; justify-self: start; margin-top: 0; }
+}
+.journal__more { display: flex; justify-content: center; }
+
+/* A wait on the Director: the episode that opened it is ringed in pink while it lasts, and says since when (or for how long it did). */
+.journal-episode[data-wait="open"] .journal-episode__body { padding: 2px 10px; border-radius: var(--sk-radius); box-shadow: 0 0 0 2px var(--sk-human); background: color-mix(in oklab, var(--sk-human-bg) 35%, transparent); }
+.journal-wait { display: inline-flex; align-items: center; align-self: flex-start; gap: 5px; margin: 4px 0 2px; color: var(--sk-ink2); font-size: 12px; }
+.journal-wait > * { width: 13px; height: 13px; }
+.journal-wait[data-open] { color: var(--sk-human); font-weight: 600; }
+/* The hours of a day as 24 cells, darker with more lines (the accent over the sunk ground; an empty hour stays the ground). */
+.journal-heat { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; height: 16px; }
+.journal-heat i { border-radius: 2px; background: var(--sk-sunk); }
+.journal-heat i[data-level="1"] { background: color-mix(in oklab, var(--sk-accent) 25%, var(--sk-sunk)); }
+.journal-heat i[data-level="2"] { background: color-mix(in oklab, var(--sk-accent) 50%, var(--sk-sunk)); }
+.journal-heat i[data-level="3"] { background: color-mix(in oklab, var(--sk-accent) 75%, var(--sk-sunk)); }
+.journal-heat i[data-level="4"] { background: var(--sk-accent); }
+.journal-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--sk-ink2); font-size: 12px; }
+.journal-facts > span { display: inline-flex; align-items: center; gap: 3px; }
+.journal-facts > span > :first-child:not(:only-child) { width: 12px; height: 12px; }
+.journal-facts__ok { color: var(--sk-ok); font-weight: 600; }
+.journal-facts__bad { color: var(--sk-bad); font-weight: 600; }
+.journal-facts__wait { color: var(--sk-human); font-weight: 600; }
+/* « Aujourd'hui »: four boxes on one hairline grid; the last, pink, is what waits for the Director now. */
+.journal-today { container-type: inline-size; margin-bottom: 12px; }
+.journal-today__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-line); overflow: hidden; }
+.journal-today__grid > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 14px; background: var(--sk-surface); color: var(--sk-ink2); font-size: 12.5px; }
+.journal-today__title { color: var(--sk-ink); font: 600 11px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
+.journal-today__grid > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 14px; background: var(--sk-raised); }
+.journal-today b { font: 600 22px/1.15 var(--sk-font-ui); }
+.journal-today__grid > div > span { color: var(--sk-ink2); font-size: 12.5px; }
+.journal-today p { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.journal-today p > * { padding: 1px 7px; border: 1px solid var(--sk-line2); border-radius: 999px; color: var(--sk-ink); font-size: 12px; text-decoration: none; }
+.journal-today p > a:hover { border-color: var(--sk-ink2); }
+.journal-today p > [data-tone="ok"] { border-color: var(--sk-ok); color: var(--sk-ok); }
+.journal-today p > [data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
+.journal-today p > [data-tone="wait"] { border-color: var(--sk-human); color: var(--sk-human); }
+.journal-today p small { color: inherit; font-size: 11px; opacity: .85; }
+.journal-today__grid > .journal-today__wait { background: color-mix(in oklab, var(--sk-human-bg) 55%, var(--sk-raised)); }
+.journal-today__wait b { color: var(--sk-human); }
+.journal-today__grid > .journal-today__wait[data-empty] { background: var(--sk-raised); }
+.journal-today__wait[data-empty] b { color: var(--sk-ink3); }
+@container (width < 820px) { .journal-today__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The rhythm: a row per day (its label, its hours, its volume, its facts); a day with lines opens on a click. */
+.journal-rhythm { margin-bottom: 14px; padding: 6px 12px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); container-type: inline-size; }
+.journal-rhythm__legend { margin: 0 0 4px; color: var(--sk-ink3); font-size: 12px; }
+.journal-rhythm__day { display: grid; grid-template-columns: 118px minmax(150px, 240px) minmax(80px, 1fr) minmax(0, 1.6fr); gap: 12px; align-items: center; width: 100%; padding: 5px 6px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.journal-rhythm__day:hover:not(:disabled) { background: color-mix(in oklab, var(--sk-accent) 6%, transparent); }
+.journal-rhythm__day:disabled { opacity: .5; cursor: default; }
+.journal-rhythm__label { font-size: 13px; font-weight: 600; }
+.journal-rhythm__volume { display: flex; align-items: center; gap: 6px; color: var(--sk-ink2); font-size: 12px; }
+.journal-rhythm__bar { display: flex; height: 10px; gap: 2px; }
+.journal-rhythm__bar i { display: block; height: 100%; border-radius: 2px; background: var(--sk-accent); }
+.journal-rhythm__bar i[data-trace] { background: var(--sk-line2); }
+@container (width < 640px) {
+  .journal-rhythm__day { grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; }
+  .journal-rhythm__volume { display: none; }
+  .journal-rhythm__day .journal-facts { grid-column: 1 / -1; }
+}

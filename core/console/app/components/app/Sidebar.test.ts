@@ -68,3 +68,40 @@ test("folded, a header keeps its words for a screen reader (the rule is the styl
   assert.equal(find("[data-test=nav-section-boards]")!.textContent, "Boards");
   assert.equal(find("[data-test=brand-name]"), null);
 });
+
+test("a section without a label draws no header, and its entries come first", async () => {
+  const { findAll } = await mount(Sidebar, props(brand, { sections: [{ id: "home", items: [entry("home")] }, ...sections] }));
+  assert.equal(findAll("[data-test=nav-section-home]").length, 0);
+  assert.deepEqual(findAll("[data-test^=nav-section-], .rail__link").map((e) => e.getAttribute("data-test")), ["nav-home", "nav-section-boards", "nav-a", "nav-b", "nav-section-operation", "nav-c"]);
+});
+
+const click = (el: Element | null, init: MouseEventInit = {}) => el!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init }));
+const drawer = { narrow: true, open: true };
+
+test("in the drawer, choosing a link closes it, the current page's too, and the brand's", async () => {
+  const items = [entry("home", { to: "/", match: "/" }), entry("a")];
+  const { find, emitted } = await mount(Sidebar, props(brand, { sections: [{ id: "home", items }], path: "/", ...drawer }));
+  find("[data-test=nav-home]")!.addEventListener("click", (e) => e.preventDefault());   // the test document does not navigate
+  find("[data-test=brand]")!.addEventListener("click", (e) => e.preventDefault());
+  click(find("[data-test=nav-home]"));
+  assert.equal(emitted.close?.length, 1);
+  click(find("[data-test=brand]"));
+  assert.equal(emitted.close?.length, 2);
+});
+
+test("wide, a link closes nothing; nor does a modified click, a button, or a click outside a link", async () => {
+  const wide = await mount(Sidebar, props(brand, { sections, narrow: false, open: false }));
+  wide.find("[data-test=nav-a]")!.addEventListener("click", (e) => e.preventDefault());
+  click(wide.find("[data-test=nav-a]"));
+  assert.equal(wide.emitted.close, undefined);
+
+  const items = [entry("a"), entry("b", { paused: true })];
+  const { find, emitted } = await mount(Sidebar, props(brand, { sections: [{ id: "x", label: "X", items }], ...drawer }));
+  find("[data-test=nav-a]")!.addEventListener("click", (e) => e.preventDefault());
+  click(find("[data-test=nav-a]"), { metaKey: true });
+  click(find("[data-test=nav-a]"), { button: 1 });
+  click(find(".rail__nav"));
+  click(find("[data-test=nav-b-resume]"));
+  assert.equal(emitted.close, undefined);
+  assert.deepEqual(emitted.resume, [["b"]]);
+});

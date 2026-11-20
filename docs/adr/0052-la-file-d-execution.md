@@ -46,12 +46,12 @@ qu'**un** job par tour. Baisser la capacité n'interrompt rien (ADR 0034 D5). Qu
 par `get` ; `list`, que la console sonde, ne lit pas la machine : elle dit la capacité et **ce que la dernière passe en a vu** (celle de la passerelle, toutes les 2 s : « machine saturée : cpu 91 % : en attente »),
 et « en attente de la passe du moteur » sinon ; `run show` lit la machine à l'instant. Limite connue : les mesures de CPU de Host retardent d'un échantillon, d'où le job par tour à `warn`.
 
-**D5. Les réglages d'instance sont une ligne du grand livre** (livré, tranche 4). La table `queue_ceilings` (`id` = 1 ; `cap`, `timeout_s`, `hold_at`, nuls
+**D5. Les réglages d'instance sont une ligne du grand livre** (livré, tranche 4). La table `queue_ceilings` (`id` = 1 ; `cap`, `timeout_s`, `hold_at`, `mem_mib` (D9, tranche 2 de la carte 54), nuls
 tant que rien n'est réglé) est celle de la brique Queue. Précédence de l'ADR 0049 D2 : le grand livre, puis `DEBUSSY_QUEUE_CAP`, `DEBUSSY_QUEUE_TIMEOUT`,
-`DEBUSSY_QUEUE_HOLD_AT`, puis le code : **cap 1** (de 1 à 8), **délai 30 min** (de 1 min à 24 h, `45m` ou des secondes), **niveau qui retient `bad`**
+`DEBUSSY_QUEUE_HOLD_AT`, `DEBUSSY_QUEUE_MEM`, puis le code : **cap 1** (de 1 à 8), **délai 30 min** (de 1 min à 24 h, `45m` ou des secondes), **niveau qui retient `bad`**
 (`warn` ou `bad`). Une variable hors de ses bornes fait refuser le démarrage et se nomme. `Ceilings` dit d'où vient chaque valeur (`ledger`, `env`,
 `default`) et les bornes ; rendre la main (`reset`) remet une valeur à l'environnement. Le Directeur règle (`DIRECTOR_ONLY`, exit 3), tout le monde lit
-(ADR 0049 D3) : `debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME]`. Les bornes sont écrites deux fois, dans `model.py`
+(ADR 0049 D3) : `debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--mem SIZE] [--reset NAME]`. Les bornes sont écrites deux fois, dans `model.py`
 (le domaine, qui valide avant d'écrire) et dans les contraintes SQL de la migration (la borne dure). Baisser le plafond n'interrompt rien (ADR 0034 D5).
 `hold_at` n'est que stocké et lu : la porte du niveau de Host est la tranche 5. Ce que le board peut déclarer par-dessus (une part, un délai, un seuil)
 est la tranche 6 ; le délai d'un job reste borné par son seul `--timeout` (au moins une seconde), non par un plafond d'instance.
@@ -66,7 +66,7 @@ part, **en plus** du plafond d'instance (qui parle d'abord : une part au-dessus 
 
 **D6. Délai : celui du job** (`timeout_s`, que `--timeout` fixe ; à défaut, le réglage d'instance de D5, copié sur la ligne au dépôt : un job garde le sien). À l'échéance le job est `expired` ; à l'annulation comme à
 l'échéance, SIGTERM au groupe, puis SIGKILL après un répit de 5 s s'il reste des survivants, et la disparition du groupe est vérifiée. Un
-processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable. Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
+processus qui quitte le groupe (`setsid`) échappe au groupe, mais non à D9 : le superviseur, que le SIGTERM du groupe prévient, arrête l'arbre qu'il connaît (livré, carte 54, arrêt de l'arbre) ; un processus jamais vu échappe, la file n'est pas un bac à sable. Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
 en attente annulé ne démarre jamais ; un job marqué `cancelled` ou `expired` avant que son groupe soit arrêté (jamais lu comme perdu), sa place libre
 pendant le répit (chevauchement borné) ; un job réservé dont le démarrage n'aboutit pas est perdu après une minute.
 
@@ -113,8 +113,32 @@ passerelle) et le Directeur les règle ou rend la main à l'environnement ; une 
 sans acte) quand la machine retient la file, c'est-à-dire qu'un job attend et que la dernière passe a vu la machine au niveau qui retient (`Queue.held`, la mémoire et le grand livre, rien d'extérieur :
 la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'instance ne nomme pas Queue.
 
+**D9. Un plafond mémoire par job, gardé par son superviseur** (carte 54). *Livré, tranche 1 : le garde-fou, le pic et la cause. Livré, tranche 2 : le réglage au grand livre (`run ceilings --mem`) et la console. Livré, tranche 3 : l'arrêt de l'arbre à l'annulation et à l'expiration. Livré, tranche 4 : `nice 10`.*
+
+- **Le pourquoi.** Un test qui lisait la mémoire a fait plier la machine du Directeur. Une consigne ne suffit pas : une instance écrira un jour un test qui la contourne. macOS refuse `RLIMIT_AS` et
+  `RLIMIT_DATA` (EINVAL, vérifié sur la machine du Directeur) et n'a pas de cgroups : le suivi est la seule voie sans privilèges.
+- **L'arbre, et pourquoi pas le groupe.** Playwright lance Chromium avec `detached: true` : le groupe d'un job e2e ne contient que 3 à 4 de ses quelque 15 processus. Le superviseur tient pour
+  l'*arbre du job* : les descendants du superviseur (par `ppid`), son groupe, et chaque processus déjà vu (un pid et son instant de départ, qui écarte la réutilisation d'un pid), même rattaché
+  ensuite à `launchd` ou `init`. Un orphelin jamais vu avant d'être orphelin échappe, comme un `setsid` à D6 : une ligne, pas un bac à sable.
+- **La mesure.** Le superviseur lit `ps` toutes les secondes (`every`, 0,1 s dans les tests) et pèse l'arbre par la somme des RSS. Limites : un dépassement possible d'une seconde, les pages partagées
+  comptées deux fois, la mémoire compressée de macOS sous-comptée. Une lecture ratée (commande absente ou en échec) ne tue rien : le tour est sauté.
+- **L'arrêt.** Au-delà du plafond, SIGKILL immédiat à chaque pid de l'arbre (pas `killpg`, qui tuerait aussi le superviseur), code 137, `stopped_by = "memory"`. **Pas de nouvel état** : le job finit `done`
+  (un état de plus obligerait à reconstruire la table `jobs`, dont `state` porte une contrainte CHECK).
+- **Le pic.** Le plus grand poids lu, `peak_mib`, enregistré pour chaque job : par le superviseur dans `<job>.mem` (réécrit de façon atomique à chaque hausse), recopié au grand livre à la fin du job (`list`,
+  que la console sonde, ne lit toujours que le grand livre). Un job fini avant sa première lecture, ou d'avant la migration, n'a pas de pic (`null`). Le pic d'un job annulé ou expiré est celui que le
+  superviseur avait écrit quand la file l'a marqué.
+- **Le réglage.** Précédence : grand livre (livré, tranche 2 : `queue_ceilings.mem_mib`, `run ceilings --mem 8G`, le rail de la console, `--reset mem`), puis `DEBUSSY_QUEUE_MEM` (`8G`, `512M`, ou des Mio), puis le quart de la RAM. `0` désactive ; bornes de 64 Mio à 1 Tio, sans comparaison à la
+  RAM. Copié sur le job à son dépôt (`mem_limit_mib`, `SCHEMA_V5`). Pas de demande par job ni par board.
+- **L'annulation et l'expiration** (livré, tranche 3). `Local.stop` envoie SIGTERM au groupe ; le superviseur lève un drapeau que sa boucle lit, envoie SIGTERM à chaque membre de l'arbre, attend `grace`, relit l'arbre et SIGKILL les survivants, écrit `<job>.mem` puis `<job>.rc` (143) : la fin normale ne passe pas avant l'arrêt de l'arbre. `stop` attend jusqu'à `grace` + 2 s que le groupe disparaisse ; le SIGKILL du groupe n'est plus qu'un repli (superviseur mort ou bloqué). Un processus né et parti entre deux lectures, jamais vu, échappe : une limite assumée.
+- **Le CPU** (livré, tranche 4) : la commande du job, et tout ce qu'elle lance, tournent à `nice 10` (`os.nice` dans l'enfant, avant l'exec : `preexec_fn`, sûr, le superviseur n'ayant pas de fil) ; la priorité est celle de l'appelant plus 10, bornée par le système (19 sous Linux, 20 sous macOS). Le superviseur garde celle de son lanceur : en basse priorité, le garde serait affamé quand la machine sature, c'est-à-dire quand il sert. Sans arrêt, rien de réglable.
+- **Ce que la file ne garde pas** : une commande lancée hors de la file (ADR 0018).
+
 Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`
 et `SetCeilings`, les masquaient dans le contrat OpenAPI.
+
+## Amendement (2026-11-19, carte 46) : la fin d'un job détaché est dite à son propriétaire
+
+Un job lancé avec `--detach` (`debussy run --detach`, `debussy test --detach`) est marqué `detached` : son propriétaire est parti faire autre chose, ou a terminé son run. Quand il se termine (`done`, perdu, `expired` ; pas `cancelled`, que son propriétaire sait), la passe du moteur (`Debussy.sweep`, après celle de la file) le remet **une fois** à son propriétaire : `Queue.report(tell)`, sur le modèle de `assignments.report()` pour une délégation. Si le propriétaire est une session, elle reçoit un message (le code, la durée, où lire la sortie) et se réveille, même si son run était fini ; tout autre propriétaire (le Directeur, une entrée du moteur) est marqué prévenu sans message. `told_at` n'est écrit que si `tell` a dit oui (la pause le refuse) : une passe suivante le redit. Un job en ligne n'est jamais dit : son propriétaire l'attend. Un `run` en ligne que le timeout de Bash interrompt n'est pas détaché ; la surveillance (`[watch]`) reste le filet. Migration : `jobs.detached` et `jobs.told_at` (`SCHEMA_V5`).
 
 ## Le découpage
 
@@ -127,4 +151,4 @@ consignes, `debussy test` et l'e2e par la file.
 - Un outil sans état (verrou fichier, pidfile) : ni file visible, ni ordre garanti, ni historique.
 - Étendre Session : elle ne porte que les runs de Claude (ADR 0013).
 - Un outil restreint (`--disallowedTools`) : le hook suffit.
-- Hors périmètre : les priorités entre jobs, plusieurs files, plusieurs machines, des limites de CPU ou de mémoire par job.
+- Hors périmètre : les priorités entre jobs, plusieurs files, plusieurs machines ; l'arrêt sur le CPU ; un plafond global sur la somme des jobs ; les cgroups sous Linux ; la mesure par `phys_footprint`.
