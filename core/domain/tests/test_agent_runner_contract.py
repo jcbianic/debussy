@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from debussy.kernel.settings import Settings
+from debussy.kernel.work import Work
 from debussy.session import FakeAgent, RateWindowView
 from debussy.session.runner import AgentRunner, ClaudeLocal, Events, Launch, Ref
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
@@ -109,7 +111,12 @@ def adapter(request, tmp_path, monkeypatch):
     gates = tmp_path / "gates"
     gates.mkdir()
     monkeypatch.setenv("GATES", str(gates))
-    return Local(ClaudeLocal(tmp_path / "logs", claude=str(stub), claude_dir=tmp_path / "cd"), gates)
+    return Local(
+        ClaudeLocal(
+            tmp_path / "logs", work=Work.of(Settings(home=None, runtime=tmp_path / "data")), claude=str(stub), claude_dir=tmp_path / "cd"
+        ),
+        gates,
+    )
 
 
 def launch(run: str, session: str = "s-1") -> Launch:

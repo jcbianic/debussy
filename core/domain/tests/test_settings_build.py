@@ -86,8 +86,8 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
 def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
     d = _instance(tmp_path, "")
     shown = {b.function: b.function_name for b in d.assignments.agents().posts}
-    assert shown == {"board-master": "Board Master", "instance-master": "Instance Master"}
-    assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-master", "task-master"}  # the six words, each with its label
+    assert shown == {"board-steward": "Board Steward", "instance-steward": "Instance Steward"}
+    assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-steward", "task-steward"}  # the six words, each with its label
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
 
 
@@ -190,21 +190,46 @@ def test_without_a_priority_the_instance_orders_nothing(tmp_path):
 
 
 def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and_the_state_of_its_card(tmp_path):
-    d = _instance(tmp_path, '[priority]\nfunctions = ["board-master"]\nboards = ["b", "a"]\nstates = ["landing", "build"]\n')
+    d = _instance(tmp_path, '[priority]\nposts = ["board-steward"]\nboards = ["b", "a"]\nstates = ["landing", "build"]\n')
     rank = d.ranking()
     assert rank is not None
     a = d.cards.create(NewCard(title="x", board="a")).id
     b = d.cards.create(NewCard(title="y", board="b")).id
     d.cards.set_state(str(b), "landing")
-    on = {card: d.assignments.birth(f"agent-{card}", Birth(role="card-orchestrator", owner=f"card:{card}")).key for card in (a, b)}
-    assert rank("board:a", "board-master") == (0, 1, 2)  # a master: its board, no state
-    assert rank(on[b], "card-orchestrator") == (1, 0, 0)  # through its agent to its card: board b, at landing
-    assert rank(on[a], "card-orchestrator") == (1, 1, 1)
+    on = {card: d.assignments.birth(f"agent-{card}", Birth(role="card-handler", owner=f"card:{card}")).key for card in (a, b)}
+    assert rank("board:a", "board-steward") == (0, 1, 2)  # a steward: its board, no state
+    assert rank(on[b], "card-handler") == (1, 0, 0)  # through its agent to its card: board b, at landing
+    assert rank(on[a], "card-handler") == (1, 1, 1)
     assert rank("director", "x") == (1, 2, 2)  # a role no agent declares: no function
 
 
+def test_a_handlers_session_is_ranked_the_same_by_the_former_word_of_its_function(tmp_path):
+    ranks = []
+    for word in ("handler", "orchestrator"):
+        d = _instance(tmp_path / word, f'[priority]\nposts = ["board-steward", "{word}"]\n')
+        card = d.cards.create(NewCard(title="x", board="a")).id
+        key = d.assignments.birth("agent-1", Birth(role="card-handler", owner=f"card:{card}")).key
+        rank = d.ranking()
+        assert rank is not None
+        ranks.append(rank(key, "card-handler")[0])
+    assert ranks[0] == ranks[1]
+
+
+def test_a_priority_that_says_the_former_functions_and_master_words_ranks_the_same_as_its_posts(tmp_path):
+    ranks = []
+    for name, table in (
+        ("new", 'posts = ["instance-steward", "board-steward"]'),
+        ("old", 'functions = ["instance-master", "board-master"]'),
+    ):
+        d = _instance(tmp_path / name, f"[priority]\n{table}\n")
+        rank = d.ranking()
+        assert rank is not None
+        ranks.append((rank("board:a", "instance-steward"), rank("board:a", "board-steward"), rank("board:a", "ravel")))
+    assert ranks[0] == ranks[1] == ((0, 0, 0), (1, 0, 0), (2, 0, 0))
+
+
 def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_read_once_a_pass(tmp_path):
-    d = _instance(tmp_path, '[priority]\nfunctions = ["instance-master", "board-master"]\n')
+    d = _instance(tmp_path, '[priority]\nposts = ["instance-steward", "board-steward"]\n')
     reads = 0
     kinds = d.assignments.kinds
 
@@ -216,8 +241,8 @@ def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_r
     object.__setattr__(d.assignments, "kinds", counted)
     rank = d.ranking()
     assert rank is not None and reads == 0  # nothing read until something waits
-    assert rank("board:a", "instance-master") == (0, 0, 0)  # the post the instance gives
-    assert rank("board:a", "board-master") == (1, 0, 0)  # the post a board gives
+    assert rank("board:a", "instance-steward") == (0, 0, 0)  # the post the instance gives
+    assert rank("board:a", "board-steward") == (1, 0, 0)  # the post a board gives
     assert rank("board:a", "ravel") == (2, 0, 0)  # an agent holding no post comes after those the list names
     assert reads == 1  # the posts, read once for the pass
     assert d.ranking() is not None and reads == 1  # a new pass reads nothing until it ranks
@@ -227,7 +252,7 @@ def test_a_priority_that_names_no_kind_of_post_reads_no_post(tmp_path):
     d = _instance(tmp_path, '[priority]\nboards = ["b"]\n')
     object.__setattr__(d.assignments, "kinds", lambda: pytest.fail("the posts were read"))
     rank = d.ranking()
-    assert rank is not None and rank("board:b", "board-master") == (0, 0, 0)
+    assert rank is not None and rank("board:b", "board-steward") == (0, 0, 0)
 
 
 def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_root_wires_in(tmp_path):
@@ -242,12 +267,12 @@ def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_ro
 
 def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp_path):
     d = _instance(tmp_path, "")
-    held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-master").posts]
-    assert held == [("board:a", "Board Master", 100), ("board:b", "Board Master", 100)]
-    assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Master")]
+    held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-steward").posts]
+    assert held == [("board:a", "Board Steward", 100), ("board:b", "Board Steward", 100)]
+    assert [(p.scope, p.post) for p in d.assignments.agent("instance-steward").posts] == [("instance:acme", "Instance Steward")]
 
 
-def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):
+def test_a_request_of_the_instance_wakes_its_steward_and_one_of_a_board_its_own(tmp_path):
     d = _instance(tmp_path, "")
     d.boards.sync()  # the post's boards, written by the pass
     one = d.cards.create(NewCard(title="Une requête", board="poste-instance")).id
@@ -256,8 +281,8 @@ def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(t
     d.cards.sweep()
     told = [(s.name, m.body) for s in d.sessions.list().sessions for m in d.sessions.get(s.name).messages if "t'attend" in m.body]
     assert len(told) == 2
-    assert any(f"La requête {one}" in body and name != "master-a" for name, body in told)  # the instance's master, a new subject
-    assert any(f"La requête {two}" in body and name == "master-a" for name, body in told)
+    assert any(f"La requête {one}" in body and name != "steward-a" for name, body in told)  # the instance's steward, a new subject
+    assert any(f"La requête {two}" in body and name == "steward-a" for name, body in told)
 
 
 def _acme(tmp_path: Path, local: str | None = None, toml_extra: str = "") -> Path:
@@ -343,7 +368,7 @@ def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path,
     )
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
     first = d.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))
-    agent.finish(first.run)  # its run ended: the session is idle, as an orchestrator that ended its run
+    agent.finish(first.run)  # its run ended: the session is idle, as a handler that ended its run
     d.sweep()
     owner = d.sessions.get("alpha").session.id
     executor.stay = True

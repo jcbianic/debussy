@@ -169,6 +169,24 @@ test("arrows point from the sender to the recipient, a result goes up to its own
   assert.equal(by("m6").pair, 5);
 });
 
+test("a session drawn under another by a brick above sends its result to the session that carries it, not to its owner", () => {
+  const grafted: Tree = {
+    root: "lead", focus: "lead", partial: false, counts: { sessions: 2, runs: 2, running: 0, cost_usd: 0 },
+    sessions: [
+      node({ id: "lead", name: "lead", runs: [{ n: 1, status: "done", started_at: T(0), ended_at: T(9), cost_usd: 0, result: "" }] }),
+      node({ id: "dg", name: "relecture", owner: "assignment:7", owner_name: "assignment:7", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(8), cost_usd: 0, result: "relu" }] }),
+    ],
+    messages: [msg({ id: 1, sender: "lead", sender_name: "lead", session: "dg", body: "relis", at: T(2), link: 0 })],
+    links: [{ owner: "lead", owner_name: "lead", session: "dg", steps: [{ at: T(2), message: 1, run: null }, { at: T(8), message: null, run: 1 }], down: 1, up: 0, results: 1 }],
+  };
+  const l = sequence(grafted, buildPairs(grafted), "UTC", NOW);
+  const result = l.arrows.find((a) => a.kind === "result")!;
+  assert.deepEqual([result.from, result.to], ["dg", "lead"]);
+  assert.ok(result.x2 < result.x1, "up to the session that carries it");
+  assert.deepEqual(l.columns.map((c) => c.id), ["director", "lead", "dg"], "no column for its owner, nor « hors de l'arbre »");
+  assert.ok(!partiesOf(grafted).has("assignment:7"));
+});
+
 test("labels carry the first line of the message, the result is prefixed, the sub-label says the runs and the wait", () => {
   const l = sequence(tree, buildPairs(tree), "UTC", NOW);
   const by = (id: string) => l.arrows.find((a) => a.id === id)!;

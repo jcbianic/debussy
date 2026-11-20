@@ -37,7 +37,7 @@ defineEmits<{ save: []; reset: [] }>();
       <pre>[board]                       name (requis), description
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
                               self = true   (le board de l'instance, celui qui porte son dépôt ; un seul au plus)
-                              master = "…"   (le poste de Board Master ; sans : board-master, celui du core ; false : aucun)
+                              steward = "…"   (le poste de Board Steward ; sans : board-steward, celui du core ; false : aucun ; l'ancienne clé master se lit encore une version)
                               recruits = ["…"]   (les agents de l'équipe qui ne tiennent aucun poste ; les titulaires en font partie sans y être listés)
                               model = "poste"   (prend le modèle du core ; le fichier ne dit alors que name, description, icon, color)
 [[repositories]]              id (un mot), repository = "owner/name", role, default = true   (un seul par défaut ; sans : le Product)
@@ -46,12 +46,12 @@ defineEmits<{ save: []; reset: [] }>();
                               end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
                               fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
                               demandable = ["…"]   (les types d'artefact que le Directeur peut demander pour y entrer)
-                              master = "…"   (le poste de Stage Master, prévenu de chaque carte qui y entre)
-                              master_after = "7d"   (avec master : prévenu seulement après ce séjour, 1m à 7d)
+                              steward = "…"   (le poste de Stage Steward, prévenu de chaque carte qui y entre ; l'ancienne clé master se lit encore une version)
+                              steward_after = "7d"   (avec steward : prévenu seulement après ce séjour, 1m à 7d)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
-                              orchestrator = "…"   (le poste d'Orchestrateur de ses cartes ; sa forme longue : { agents = "…", brief = "…", threshold = 60 } : le brief est le travail à faire à ce poste)
+                              handler = "…"        (le poste de Handler de ses cartes ; l'ancienne clé orchestrator se lit encore une version ; sa forme longue : { agents = "…", brief = "…", threshold = 60 } : le brief est le travail à faire à ce poste)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
                               description = "…"   (ce qu'il doit contenir, 600 caractères au plus)
                               interactive = "optional"   (never, optional ou always : son dépôt suspend le verdict jusqu'à la réponse)
@@ -61,8 +61,8 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
-[watch]                       master = "…", stalled = "30m" (1m à 7d), silent = "45m" (facultatif), pool = 5 (1 à 20)   (les task masters : prévenus d'une carte dont l'orchestrateur
-                              s'est arrêté sans un mot, depuis plus de stalled, ou qui travaille sans écrire au journal depuis plus de silent ; chacun garde pool cartes au plus ; master : le poste de Task Master)
+[watch]                       steward = "…", stalled = "30m" (1m à 7d), silent = "45m" (facultatif), pool = 5 (1 à 20)   (les task stewards : prévenus d'une carte dont le handler
+                              s'est arrêté sans un mot, depuis plus de stalled, ou qui travaille sans écrire au journal depuis plus de silent ; chacun garde pool cartes au plus ; steward : le poste de Task Steward)
 [[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
 [routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
 [[presets]]                   id, label, capacity   (un réglage nommé du rythme du board, appliqué d'un coup)

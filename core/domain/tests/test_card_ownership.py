@@ -17,7 +17,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -77,7 +77,7 @@ name = "Livraison"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -98,7 +98,7 @@ def refusal(fn):
 
 
 def session_of(w, card):
-    return Caller("session", w.cards.get(str(card)).orchestrator.id)
+    return Caller("session", w.cards.get(str(card)).handler.id)
 
 
 @pytest.fixture
@@ -155,7 +155,7 @@ def test_a_session_of_no_card_is_not_held_to_one():
 
 
 @pytest.mark.parametrize("verb", WRITES)
-def test_every_write_is_refused_to_the_orchestrator_of_another_card_and_leaves_the_journal_as_it_was(two, verb):
+def test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was(two, verb):
     mine = session_of(two, 1)
     before = two.journal.page("card:2").model_dump()
     e = refusal(lambda: WRITES[verb](two, "2", mine))
@@ -179,7 +179,7 @@ def test_the_director_and_the_engine_write_on_any_card(two, verb):
         assert not held_to_its_card(two, "2", caller, verb)
 
 
-def test_the_orchestrator_of_a_card_reads_every_other(two):
+def test_the_handler_of_a_card_reads_every_other(two):
     assert two.cards.get("2").card.id == 2 and two.cards.timeline("2").card == 2 and two.cards.list().total == 2
     assert [x.kind for x in two.journal.page("card:2").lines] == ["created", "state"]  # reads take no caller: nothing to refuse
     assert not held_to_its_card(two, "2", DIRECTOR)
@@ -195,8 +195,8 @@ def test_a_session_given_to_a_card_by_hand_and_its_sub_sessions_write_on_that_ca
 
 def test_a_session_of_no_card_writes_on_any(two):
     free = two.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
-    master = two.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:auto", cwd="/w")))
-    for s in (free.session, master.session):
+    steward = two.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:auto", cwd="/w")))
+    for s in (free.session, steward.session):
         assert not held_to_its_card(two, "2", Caller("session", s), "progress")
 
 
@@ -206,9 +206,9 @@ def delegate(w, owner, role="impl"):
     return Caller("session", told.session)
 
 
-def test_an_agent_delegated_by_the_orchestrator_writes_on_its_card_alone_down_the_whole_chain_of_assignments(two):
-    orchestrator = two.cards.get("1").orchestrator.owner  # `assignment:<id>`
-    first = delegate(two, orchestrator, "impl")
+def test_an_agent_delegated_by_the_handler_writes_on_its_card_alone_down_the_whole_chain_of_assignments(two):
+    handler = two.cards.get("1").handler.owner  # `assignment:<id>`
+    first = delegate(two, handler, "impl")
     second = delegate(two, two.assignments.get("impl-1").assignment.key, "review")
     for caller in (first, second):
         assert two.cards.home(caller.ref).card == 1
@@ -223,7 +223,7 @@ def test_an_assignment_of_another_brick_is_no_card_and_writes_free(two):
 
 
 def test_a_chain_broken_above_the_caller_fails_and_does_not_open_the_guard(two):
-    caller = delegate(two, two.cards.get("1").orchestrator.owner, "impl")
+    caller = delegate(two, two.cards.get("1").handler.owner, "impl")
     two.ledger.db.execute("UPDATE assignments SET owner_kind = 'assignment', owner_ref = '9999' WHERE name = 'impl-1'")  # the owner is gone
     assert refusal(lambda: WRITES["progress"](two, "2", caller)).kind == Kind.NOT_FOUND
     assert refusal(lambda: WRITES["progress"](two, "1", caller)).kind == Kind.NOT_FOUND
@@ -241,7 +241,7 @@ def test_the_home_of_a_session_owned_by_another_brick_is_no_card_and_does_not_fa
         assert not held_to_its_card(two, "2", Caller("session", s), "progress")
 
 
-def test_an_orchestrator_creates_a_card_arms_and_runs_routines_without_being_held_to_its_own(two):
+def test_an_handler_creates_a_card_arms_and_runs_routines_without_being_held_to_its_own(two):
     mine = session_of(two, 1)
     made = two.cards.create(NewCard(title="Fille", board="auto"), mine)
     assert made.requester == mine.ref
@@ -249,7 +249,7 @@ def test_an_orchestrator_creates_a_card_arms_and_runs_routines_without_being_hel
     assert refusal(lambda: two.cards.switch("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
 
 
-def test_an_orchestrator_tells_its_own_card_and_not_another(two):
+def test_an_handler_tells_its_own_card_and_not_another(two):
     mine = session_of(two, 1)
     assert two.cards.tell("1", "Une note.", mine).outcome
     assert refusal(lambda: two.cards.tell("2", "Une note.", mine)).code == "NOT_YOURS"
@@ -261,12 +261,12 @@ def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_
     a, b = (world.cards.create(NewCard(title="C", board="land")).id for _ in range(2))
     world.cards.set_state(str(a), "landing")
     world.cards.set_state(str(b), "landing")  # in line behind a
-    world.cards.set_state(str(a), "done", session_of(world, a))  # a's own orchestrator frees the place
+    world.cards.set_state(str(a), "done", session_of(world, a))  # a's own handler frees the place
     world.cards.sweep()
     assert "À toi" in world.sessions.get(f"card-{b}").messages[-1].body
 
 
-# ---- a conversation of a board is read-only (ADR 0075, D7): it writes on no card, the board's steward keeps its rights
+# ---- a conversation of a board is read-only (ADR 0076, D7): it writes on no card, the board's steward keeps its rights
 
 
 def refused_as_read_only(w, card, caller, verb):
