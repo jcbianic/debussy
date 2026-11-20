@@ -53,12 +53,12 @@ const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, p
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
 // Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
-const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? boardCardPath(id.value, Number(journalOwner(l).ref)) : "");
+const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : "");
 /** Where a number of the glance leads: a card to its page on this board; a board, the page itself. */
-const ownerTo = (owner: string) => (owner.startsWith("card:") ? boardCardPath(id.value, Number(owner.slice(5))) : "");
+const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : "");
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
-const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
+const cardTo = (card: { board: string; id: number }) => cardPath(card);
 const sessionTo = (key: string) => sessionPath({ id: key });
 // Its master's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardMaster(data, b.refresh);

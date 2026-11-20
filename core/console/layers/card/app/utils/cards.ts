@@ -186,7 +186,7 @@ export function sessionHomeCrumbs(home: SessionHome | null | undefined, name: st
   if (!home?.board) return undefined;
   return [
     { label: home.board_name || home.board, to: cardHome(home) },
-    ...(home.card ? [{ label: home.card_title, to: cardPath({ id: home.card, board: home.board }) }] : []),
+    ...(home.card ? [{ label: home.card_title, to: cardPath({ id: home.card }) }] : []),
     { label: name },
   ];
 }
@@ -194,12 +194,20 @@ export function sessionHomeCrumbs(home: SessionHome | null | undefined, name: st
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
 export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : CARDS_LIST);
 
-/** A card's page: in its board, or among the cards when it has none. */
-export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
+/** A card's page: `/cards/<n>`, whatever its board (the number is the address; the board is only shown). */
+export const cardPath = (c: Pick<CardView, "id">) => `/cards/${c.id}`;
 
-/** A version of an artifact type has a page of its own: `/boards/<board>/cards/<id>/artifacts/<type>/<n>` (or `/cards/<id>/…`), `n`
+/** Where the old address of a card, `/boards/<any>/cards/<n>[/artifacts/<type>/<n>]`, leads: the canonical one. The board in the old
+ *  address is never read (it may be wrong, or the card may have moved). */
+export const cardRedirectPath = (params: { id?: string | string[]; type?: string | string[]; n?: string | string[] }) => {
+  const one = (v: string | string[] | undefined) => String(Array.isArray(v) ? v[0] : v);
+  const card = `/cards/${encodeURIComponent(one(params.id))}`;
+  return params.type === undefined ? card : `${card}/artifacts/${encodeURIComponent(one(params.type))}/${encodeURIComponent(one(params.n))}`;
+};
+
+/** A version of an artifact type has a page of its own: `/cards/<id>/artifacts/<type>/<n>`, `n`
  *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
-export const cardArtifactPath = (c: Pick<CardView, "id" | "board">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
+export const cardArtifactPath = (c: Pick<CardView, "id">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
 
 /** Whether a type's versions have a page that reads them: every form but a link, which is only a reference to somewhere else. */
 export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";

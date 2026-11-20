@@ -53,7 +53,7 @@ function choose(issue: number) { form.value = { ...form.value, issue }; }
                 <span class="num">#{{ x.issue.number }}</span><span class="board-arm__title">{{ x.issue.title }}</span>
                 <BasePill v-if="boardIssueStatus(x.issue)" outline data-test="board-arm-issue-status">{{ boardIssueStatus(x.issue) }}</BasePill>
               </button>
-              <NuxtLink v-if="x.card" :to="boardCardPath(board, x.card)" class="board-arm__card" data-test="board-arm-card">carte {{ x.card }}</NuxtLink>
+              <NuxtLink v-if="x.card" :to="cardPath({ id: x.card })" class="board-arm__card" data-test="board-arm-card">carte {{ x.card }}</NuxtLink>
             </li>
           </ul>
         </div>

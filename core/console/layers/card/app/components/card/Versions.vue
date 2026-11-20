@@ -28,7 +28,7 @@ function closeViewer(version: number) {
       <summary class="card-version__head">
         <b>Version {{ v.n }}</b>
         <span>{{ v.deposits.length }} {{ shelf.form === "link" ? "lien" : "fichier" }}{{ v.deposits.length > 1 ? "s" : "" }} · {{ shortTime(v.deposits[0]?.at) }} · {{ v.deposits[0]?.actor_name }}</span>
-        <UButton v-if="cardArtifactHasPage(shelf) && v.deposits.some((d) => !d.pruned)" :to="cardArtifactPath({ id: card, board: board ?? '' }, shelf.type, v.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" label="Ouvrir en pleine page" :data-test="`card-version-open-${v.n}`" />
+        <UButton v-if="cardArtifactHasPage(shelf) && v.deposits.some((d) => !d.pruned)" :to="cardArtifactPath({ id: card }, shelf.type, v.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" label="Ouvrir en pleine page" :data-test="`card-version-open-${v.n}`" />
         <BasePill v-if="v.decision" :tone="v.decision.green ? 'ok' : 'bad'" outline>{{ v.decision.text }}</BasePill>
         <BasePill v-else-if="i === 0 && shelf.awaited" tone="warn" outline>décision attendue</BasePill>
       </summary>

@@ -69,7 +69,7 @@ const facts = computed(() => {
           <h3 class="masters-panel__label">{{ group.title }}</h3>
           <ul class="masters-panel__list" :data-test="`masters-${group.id}`">
             <li v-for="c in group.cards" :key="c.card" :data-next="c.card === m.next_card || undefined" :data-lit="c.card === highlight || undefined">
-              <NuxtLink :to="boardCardPath(board.id, c.card)" class="board-link num">n° {{ c.card }}</NuxtLink>
+              <NuxtLink :to="cardPath({ id: c.card })" class="board-link num">n° {{ c.card }}</NuxtLink>
               <span class="masters-panel__what">{{ c.title }}<small>{{ since(c) }}<template v-if="c.kept_by"> · gardée par {{ c.kept_by }}</template></small></span>
               <span class="masters-panel__told" :data-told="c.told">{{ c.told ? "dite" : "pas encore dite" }}</span>
               <BasePill v-if="c.card === m.next_card && !c.told" tone="active" outline>{{ boardMasterNext(m, now) }}</BasePill>
