@@ -311,6 +311,7 @@
       "instance": "Instance"
     },
     "journal": {
+      "today": "Aujourd'hui",
       "line": {
         "boardCreated": "a enregistré le board « {text} »",
         "boardDefined": "a adopté une définition : états {text}",

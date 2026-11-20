@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { journalDayLabel, journalDuration, journalFold, journalLineText, type JournalEpisode, type JournalLine } from "./journal.ts";
+import { dayLabel } from "./format.ts";
+import { journalDuration, journalFold, journalLineText, type JournalEpisode, type JournalLine } from "./journal.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -22,9 +23,9 @@ test("a line is said in the reader's language, a board's too, a kind the card ty
 
 test("days and durations are said in the reader's language", () => {
   const now = Date.parse("2026-11-09T12:00:00Z");
-  assert.deepEqual([fr, en].map((t) => [journalDayLabel("2026-11-09", now, t), journalDayLabel("2026-11-08", now, t)]), [["Aujourd'hui", "Hier"], ["Today", "Yesterday"]]);
-  assert.equal(journalDayLabel("2026-11-07", now, fr), "samedi 7 novembre");
-  assert.equal(journalDayLabel("2026-11-07", now, en), "Saturday, November 7");
+  assert.deepEqual([fr, en].map((t) => [dayLabel("2026-11-09", now, "UTC", t), dayLabel("2026-11-08", now, "UTC", t)]), [["Aujourd'hui", "Hier"], ["Today", "Yesterday"]]);
+  assert.equal(dayLabel("2026-11-07", now, "UTC", fr), "samedi 7 novembre");
+  assert.equal(dayLabel("2026-11-07", now, "UTC", en), "Saturday, November 7");
   assert.deepEqual([20, 600, 7800, 93600].map((s) => journalDuration(s, fr)), ["moins d'une minute", "10 min", "2 h 10", "1 j 2 h"]);
   assert.deepEqual([20, 600, 7800, 93600].map((s) => journalDuration(s, en)), ["under a minute", "10 min", "2 h 10", "1 d 2 h"]);
 });
