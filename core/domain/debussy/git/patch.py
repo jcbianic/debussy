@@ -73,13 +73,23 @@ def parse(text: str) -> list[FilePatch]:
     return files
 
 
-def locate(files: list[FilePatch], path: str, side: Side, line: int) -> tuple[tuple[int, int], Row] | None:
-    """The row of `path` that is line `line` on `side` and its place (the file's, then the row's, in the diff's order), or None: the
-    new side holds what was added or kept, the old side what was removed."""
+def locate(files: list[FilePatch], path: str, side: Side, line: int, end: int | None = None) -> tuple[tuple[int, int], list[Row]] | None:
+    """The rows of `path` that are lines `line` to `end` (`line` alone by default) on `side` and the place of the first (the file's,
+    then the row's, in the diff's order), or None: `end` before `line`, or a line of the range that `side` does not hold. The new side
+    holds what was added or kept, the old side what was removed; that every line is there is the whole rule of a range: a gap, another
+    file or the other side leave one out."""
+    last = line if end is None else end
+    if last < line:
+        return None
     for i, f in enumerate(files):
         if f.path != path:
             continue
-        for k, r in enumerate(f.rows):
-            if (side == "new" and r.kind in ("add", "ctx") and r.new == line) or (side == "old" and r.kind == "del" and r.old == line):
-                return (i, k), r
+        held = {(r.new if side == "new" else r.old): k for k, r in enumerate(f.rows) if _on(r, side)}
+        if all(n in held for n in range(line, last + 1)):
+            return (i, held[line]), [f.rows[held[n]] for n in range(line, last + 1)]
     return None
+
+
+def _on(r: Row, side: Side) -> bool:
+    """Whether row `r` has a number on `side`: an addition or a kept line on the new side, a removal on the old."""
+    return r.kind in ("add", "ctx") if side == "new" else r.kind == "del"

@@ -38,7 +38,7 @@ from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 from debussy.runtime import Cycle
-from debussy_cli import checkout, instance, preflight, stack, wiring
+from debussy_cli import brand, checkout, instance, preflight, stack, wiring
 from debussy_cli.common import guarded
 
 
@@ -59,7 +59,7 @@ def start(
     ] = None,
 ) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`."""
-    preflight.banner()
+    brand.banner()
     settings = wiring.settings()
     if settings.instance is None:
         settings = _an_instance(settings)
