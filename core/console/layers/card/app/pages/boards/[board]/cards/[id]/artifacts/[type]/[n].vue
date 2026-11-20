@@ -8,7 +8,7 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, contexts, frame, proposal, dropPrototype, sendPrototype, talking, talk, review } = page;
+const { source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, contexts, box, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, review } = page;
 const now = useNow();
 /** The queue of the file's comments, as the rail's queue draws it: each with the file it is on. */
 const queued = computed(() => review.queue.value.map((c) => ({ ...c, path: deposit.value?.name ?? "" })));
@@ -29,7 +29,7 @@ useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version 
       </BaseMeta>
     </template>
     <CardArtifactPage
-      v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" v-model:contexts="contexts" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
+      v-model:source="source" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" v-model:contexts="contexts" v-model:box="box" v-model:box-drafts="boxDrafts" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="review.lines.value" :line-queue="review.queue.value"
       @file="select" @answer="answer" @comment="comment" @line-comment="review.enqueue" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
@@ -42,6 +42,9 @@ useHead({ title: computed(() => `${shelf.value?.label ?? type.value} · version 
     <template #rail>
       <BaseFold title="Retour" icon="i-lucide-arrow-left">
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" label="Retour à la carte" data-test="artifact-back" />
+      </BaseFold>
+      <BaseFold v-if="outline.length" title="Sommaire" icon="i-lucide-list-tree">
+        <CardOutline :entries="outline" />
       </BaseFold>
       <BaseFold v-if="review.lines.value" title="File d'envoi" icon="i-lucide-list-checks" :count="review.queue.value.length">
         <CardChangeQueue :queue="queued" :sending="review.sending.value" :failure="review.sendFailure.value" @send="review.send" @discard="review.discard" @amend="review.amend" />

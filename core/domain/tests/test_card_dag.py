@@ -1,11 +1,13 @@
 """A dag on a card, through `Cards`: deposited and checked whole, read as boxes each in its state (ADR 0025, D2 quater), sent a box at a
-time by the Director (`answer`) and followed from sent to taken."""
+time by the Director (`answer`), rewritten by its orchestrator under the rules of `reopen` and `dropped`, commented box by box."""
+
+from contextlib import contextmanager
 
 import pytest
 
 from debussy.artifact import Artifact
 from debussy.artifact.model import Deposit, dag
-from debussy.card import Answer, NewCard
+from debussy.card import Answer, Comment, NewCard
 from debussy.card import journal as j
 from debussy.card.model import Reply
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -306,6 +308,106 @@ def test_the_last_answer_to_a_box_written_on_the_current_version_counts_for_its_
     assert box(auto, "a").questions[0].answer.option == "y"
 
 
+# ---- the redeposit: `reopen` and `dropped`, checked under the lock against the current version
+
+
+def redeposit(w, tmp_path, text):
+    return put(w, "plan", tmp_path, "dag.toml", text)
+
+
+def test_a_done_box_whose_order_label_needs_or_helps_change_stays_done(auto, tmp_path):
+    a_done(auto, tmp_path)
+    swapped = V1.replace("Périmètre", "Cadre").replace(
+        "[[nodes.questions]]\nid = 'q1'\ntext = 'Quelle cible ?'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n",
+        "[[nodes.questions]]\nid = 'q1'\ntext = 'Quelle cible ?'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\nwhy = 'Parce que.'\n",
+    )
+    redeposit(auto, tmp_path, swapped)
+    assert box(auto, "a").state == "done" and box(auto, "a").label == "Cadre"
+
+
+def test_a_done_box_whose_questions_change_is_refused_without_reopen_and_accepted_with_it(auto, tmp_path):
+    a_done(auto, tmp_path)
+    changed = V1.replace("Quel délai ?", "Quel délai, enfin ?")
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, changed)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "REOPEN")
+    assert "`a` est traitée par le Directeur : la réécrire la rouvre ; ajoute `reopen = true` si c'est voulu" in e.value.why
+    assert [t.count for g in auto.cards.get("1").groups for t in g.types if t.type == "plan"] == [1]
+    redeposit(auto, tmp_path, changed.replace("needs = []\n", "needs = []\nreopen = true\n", 1))
+    a = box(auto, "a")
+    assert a.state == "reopened"
+    assert [(q.id, q.answer.option if q.answer else None) for q in a.questions] == [("q1", "x"), ("q2", None)]  # q1 did not change: kept
+
+
+def test_a_question_added_or_removed_on_a_done_box_reopens_it_too(auto, tmp_path):
+    a_done(auto, tmp_path)
+    more = V1.replace("[[nodes]]\nid = 'b'", Q.format("q9", "Autre ?") + "[[nodes]]\nid = 'b'")
+    assert kind_of(lambda: redeposit(auto, tmp_path, more)) == (Kind.REFUSED, "REOPEN")
+    fewer = V1.replace(Q.format("q2", "Quel délai ?"), "")
+    assert kind_of(lambda: redeposit(auto, tmp_path, fewer)) == (Kind.REFUSED, "REOPEN")
+
+
+def test_every_box_at_fault_is_named(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    both = V1.replace("Quel délai ?", "Quel délai, enfin ?").replace("Quel stockage ?", "Quel stockage, enfin ?")
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, both)
+    assert "`a`" in e.value.why and "`b`" in e.value.why
+
+
+def test_reopen_on_a_box_not_done_or_unchanged_is_refused_as_pointless(auto, tmp_path):
+    put(auto, "plan", tmp_path, "dag.toml", V1)  # nothing done yet
+    assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))) == (
+        Kind.REFUSED,
+        "REOPEN",
+    )
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))
+    assert "sans objet" in e.value.why
+    a_done(auto, tmp_path)
+    assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))) == (
+        Kind.REFUSED,
+        "REOPEN",
+    )
+
+
+def test_a_first_deposit_has_neither_reopen_nor_dropped_to_check(auto, tmp_path):
+    assert kind_of(lambda: put(auto, "plan", tmp_path, "dag.toml", V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))) == (
+        Kind.REFUSED,
+        "REOPEN",
+    )
+    assert kind_of(lambda: put(auto, "plan", tmp_path, "dag.toml", 'dropped = ["a"]\n' + V1)) == (Kind.REFUSED, "DROPPED")
+
+
+def test_a_done_box_that_disappears_needs_dropped_and_dropped_needs_a_done_box_gone(auto, tmp_path):
+    a_done(auto, tmp_path)
+    without_a = "[[nodes]]\nid = 'b'\nlabel = 'Données'\nneeds = []\n" + Q.format("q3", "Quel stockage ?")
+    with pytest.raises(DomainError) as e:
+        redeposit(auto, tmp_path, without_a)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DROPPED") and "`a`" in e.value.why
+    redeposit(auto, tmp_path, 'dropped = ["a"]\n' + without_a)
+    assert [n.id for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == ["b"]
+    # `dropped` that names a box still there, or one that was never done, is pointless
+    assert kind_of(lambda: redeposit(auto, tmp_path, 'dropped = ["b"]\n' + without_a)) == (Kind.REFUSED, "DROPPED")
+    assert kind_of(lambda: redeposit(auto, tmp_path, 'dropped = ["zz"]\n' + without_a)) == (Kind.REFUSED, "DROPPED")
+
+
+def test_a_send_landing_just_before_the_deposit_is_seen_by_the_check(auto, tmp_path, monkeypatch):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    real = auto.cards._artifacts.prepare
+
+    @contextmanager
+    def prepare(*a, **k):
+        with real(*a, **k) as ready:  # the file is checked with the lock released: the Director sends `a` meanwhile
+            auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+            yield ready
+
+    monkeypatch.setattr(auto.cards._artifacts, "prepare", prepare)
+    assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("Quel délai ?", "Quel délai, enfin ?"))) == (Kind.REFUSED, "REOPEN")
+
+
 # ---- the verdict and the wait, box by box
 
 
@@ -380,3 +482,36 @@ def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_t
     put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes."))
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("taken", 2)
     assert box(auto, "b").progress == ""
+
+
+# ---- commenting a box: said to the orchestrator, nothing else moves
+
+
+def test_a_comment_on_a_blocked_box_is_told_to_the_orchestrator_and_changes_no_state(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    before = [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes]
+    told = auto.cards.comment("1", Comment(artifact=place, box="b", text="Pense au cache."), DIRECTOR)
+    assert told.count == 1
+    assert mail(auto)[-1].startswith("Commentaire du Directeur sur la boîte `b` « Données » de ta carte 1 « Le DAG » : Pense au cache.")
+    assert [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == before
+    assert [c.text for c in box(auto, "b").comments] == ["Pense au cache."]
+    assert open_types(auto) == ["plan"]
+
+
+def test_the_comments_of_a_box_come_from_every_version(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    auto.cards.comment("1", Comment(artifact=place, box="b", text="Un."), DIRECTOR)
+    v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre")).id
+    auto.cards.comment("1", Comment(artifact=v2, box="b", text="Deux."), DIRECTOR)
+    assert [c.text for c in box(auto, "b").comments] == ["Un.", "Deux."]
+    assert box(auto, "a").comments == []
+
+
+def test_a_box_comment_is_refused_on_another_artifact_an_unknown_box_a_line_or_a_verdict(auto, tmp_path):
+    place = put(auto, "plan", tmp_path, "dag.toml", V1).id
+    note = put(auto, "notes", tmp_path, "n.md", "x").id
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=note, box="b", text="x"), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="zz", text="x"), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", line=3), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", validated=True), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text=" "), DIRECTOR))[0] == Kind.INVALID

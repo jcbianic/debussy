@@ -2820,6 +2820,51 @@ test("a text artifact opens on a page of its own, from its version's button or b
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", async () => {
+  const id = await prototypeCard("Un cadrage à parcourir");
+  const filler = (n) => Array.from({ length: 40 }, (_, i) => `Paragraphe ${n}-${i} de remplissage pour que la page défile.`).join("\n\n");
+  const doc = join(tmp, "cadrage.md");
+  writeFileSync(doc, ["# Cadrage", "## Problème", filler(1), "## Solution proposée", filler(2), "### Détail", filler(3), "## Périmètre", filler(4)].join("\n\n"));
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", doc).status, 0);
+  const before = errors.length;
+  await page.emulateMedia({ reducedMotion: "reduce" });   // an instant scroll: the heading is in place at once
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+  await page.locator("[data-test=card-version-1]").waitFor();
+  await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1#md-perimetre`);
+  const fold = page.locator("[data-test=aside-fold]");
+  await fold.waitFor();
+  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();   // the rail's state is remembered from a test to the next
+  const outline = page.locator("[data-test=outline]");
+  await outline.waitFor();
+  const placed = async (section) => {   // its heading is at the line under the header, and not hidden by it
+    await page.waitForFunction((sel) => {
+      const h = document.querySelector(sel);
+      const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+      if (!h || Math.abs(h.getBoundingClientRect().top - line) > 2) return false;
+      const r = h.getBoundingClientRect();
+      return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }, `#${section}`);
+  };
+  const current = async (label) => assert.equal(await outline.locator("[aria-current=location]").innerText(), label);
+  await placed("md-perimetre");
+  await page.waitForFunction(() => document.querySelector("[data-test=outline] [aria-current=location]")?.textContent === "Périmètre");
+  let directors = 0;
+  const counted = (r) => { if (r.url().includes("/api/director")) directors++; };
+  page.on("request", counted);
+  await outline.getByRole("link", { name: "Solution proposée" }).click();
+  await page.waitForURL("**/artifacts/notes/1#md-solution-proposee");
+  await placed("md-solution-proposee");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "md-solution-proposee");
+  await page.waitForFunction(() => document.querySelector("[data-test=outline] [aria-current=location]")?.textContent === "Solution proposée");
+  await current("Solution proposée");
+  page.off("request", counted);
+  assert.equal(directors, 0, "a click in the Sommaire asked the gateway for the session again");
+  await page.goBack();
+  await page.waitForURL(`**/boards/proto/cards/${id}?vue=notes`);
+  await page.emulateMedia({ reducedMotion: null });
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("a line of a text artifact is commented from the margin of its page, queued then sent in one batch, and u leads back to the card", async () => {
   const id = await prototypeCard("Un texte commenté ligne à ligne");
   const note = join(tmp, "lignes.txt");
@@ -3975,6 +4020,69 @@ test("a split is read on its board: its band above the columns, a halo with « k
   assert.ok(box.width > 390 * 0.7 && box.width <= 390, `a halo fits the phone's width: ${box.width}`);
   await shot("decoupe-2-mobile");
   await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+const DAG_BOARD = `[board]
+name = "Plan"
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
+interactive = "always"
+[[states]]
+id = "framing"
+`;
+const dagQuestion = (id, text) => `[[nodes.questions]]\nid = '${id}'\ntext = '${text}'\noptions = [{id = 'x', label = 'X'}, {id = 'y', label = 'Y'}]\n`;
+const dagFile = (title, boxQuestions = "") =>
+  `[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n${dagQuestion("q1", "Quelle cible ?")}${dagQuestion("q2", "Quel délai ?")}${dagQuestion("q3", "Quel stockage ?")}`
+  + `[[nodes]]\nid = 'b'\nlabel = '${title}'\nneeds = ['a']\n${boxQuestions}`;
+
+test("a dag: the Director enters a box, answers, finds the draft after a new deposit, sends the box whole, and the console tells the follow-up", async () => {
+  writeFileSync(join(instance, "boards", "plan.toml"), DAG_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/plan`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un DAG à parcourir", board: "plan" }) })).json();
+  const deposit = (name, text) => {
+    const path = join(tmp, name);
+    writeFileSync(path, text);
+    const done = debussy("card", "artifact", "--id", String(id), "--type", "plan", "--file", path);
+    assert.equal(done.status, 0, done.stderr);
+  };
+  deposit("plan1.toml", dagFile("Données"));   // A is ready with 3 questions; B, with none, is dashed and needs A
+  await page.goto(`${BASE}/boards/plan/cards/${id}?vue=plan`);
+  await page.locator("[data-test=card-dag-box-a][data-state=ready]").waitFor();
+  assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
+  assert.match(await page.locator("[data-test=card-dag-head]").innerText(), /1 prête.*1 à préciser/s);
+  // Into A: the DAG shrinks to its trail; Échap goes back, and into A again.
+  await page.click("[data-test=card-dag-box-a]");
+  await page.locator("[data-test=card-dag-trail]").waitFor();
+  assert.equal(await page.locator("[data-test=card-dag-graph]").count(), 0);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=card-dag-graph]").waitFor();
+  await page.click("[data-test=card-dag-box-a]");
+  await page.click("[data-test=card-answer-q1-x]");
+  await page.click("[data-test=card-answer-q2-y]");
+  await page.locator("[data-test=card-dag-box-head]", { hasText: "Brouillon 2/3" }).waitFor();
+  // The agent deposits the DAG again, B's title changed and A as it was: the console reads it, and A's draft is there.
+  deposit("plan2.toml", dagFile("Livraison"));
+  await page.locator("[data-test=card-dag-unblocks]", { hasText: "Livraison" }).waitFor();
+  assert.match(await page.locator("[data-test=card-dag-box-head]").innerText(), /Brouillon 2\/3/);
+  assert.equal(await page.locator("[data-test=card-progress]").innerText(), "Question 3 / 3");
+  await page.click("[data-test=card-answer-q3-x]");
+  await page.locator("[data-test=card-recap]").waitFor();
+  assert.equal(await page.locator("[data-test=card-send]").innerText(), "Envoyer la boîte");
+  await page.click("[data-test=card-send]");
+  // Back at the DAG: A is sent, and says so.
+  await page.locator("[data-test=card-dag-graph]").waitFor();
+  await page.locator("[data-test=card-dag-status]", { hasText: "« Périmètre » envoyée à" }).waitFor();
+  assert.match(await page.locator("[data-test=card-dag-box-a]").innerText(), /Envoyée|L'agent y travaille/);
+  // The agent deposits B with its questions: B is ready, and A was taken into account by version 3.
+  deposit("plan3.toml", dagFile("Livraison", dagQuestion("q4", "Quel rythme ?")));
+  await page.locator("[data-test=card-dag-box-b][data-state=ready]").waitFor();
+  await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
+  await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
 });
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
