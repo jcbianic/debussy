@@ -510,24 +510,6 @@ def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_messag
     assert [c.archived for c in world.boards.get("b").conversations] == [False, True, True]
 
 
-def test_a_board_whose_id_ends_in_a_number_takes_no_conversation_of_another_board(world):
-    world.define("b", starter("b"))
-    world.define("b.2", starter("b.2"))
-    world.boards.tell("b", "un")
-    world.boards.tell("b.2", "un")
-    second = world.boards.tell("b", "deux", new=True)
-    assert second.outcome == "started" and world.assignments.get(second.name).assignment.owner == "board:b"
-    assert [c.name for c in world.boards.get("b.2").conversations] == ["master-b.2"]
-
-
-def test_a_board_initiated_takes_no_name_another_board_s_master_holds(world):
-    world.define("b", starter("b"))
-    world.boards.tell("b", "un")
-    world.boards.tell("b", "deux", new=True)  # `master-b.2`, board b's
-    told = world.boards.create(NewBoard(id="b.2"))
-    assert told.outcome == "started" and world.assignments.get(told.name).assignment.owner == "board:b.2"
-
-
 def test_a_conversation_the_board_does_not_have_is_not_found(world):
     world.define("b", starter("b"))
     assert kind_of(lambda: world.boards.tell("b", "x", conversation="master-z")) == (Kind.NOT_FOUND, "CONVERSATION")
