@@ -47,6 +47,36 @@ export function cardRelationsAround(r: CardRelationsRead, centre: string): { top
   return { top, right };
 }
 
+/** The chain of owners from the card's handler down to the centre: the breadcrumb. Deduced from the centre alone, so it stays right
+ * after a reload. A centre nobody knows is the handler. */
+export function cardRelationsTrail(r: CardRelationsRead, centre: string): CardRelationParty[] {
+  const chain: CardRelationParty[] = [];
+  for (let p = party(r, centre); p && !chain.includes(p); p = party(r, p.owner)) { chain.unshift(p); if (p.key === r.root) break; }
+  const root = party(r, r.root);
+  return chain[0]?.key === r.root || !root ? chain : [root];
+}
+/** One step up: the owner of the centre; null at the handler (nothing above to go to). */
+export const cardRelationsUp = (r: CardRelationsRead, centre: string): string | null => {
+  const chain = cardRelationsTrail(r, centre);
+  return chain.length > 1 ? chain.at(-2)!.key : null;
+};
+/** The centre the address asks for (`?centre=`, an assignment's name): that delegation, else the handler, without a word. */
+export const cardRelationsCentre = (r: CardRelationsRead, name: string): string =>
+  (name && r.parties.find((p) => p.kind === "assignment" && p.name === name)?.key) || r.root;
+/** The sentence under a star that has no one on the right: the handler has asked no one yet; a delegation spoke only to its owner. */
+export function cardRelationsNote(r: CardRelationsRead, centre: string): string {
+  const { top, right } = cardRelationsAround(r, centre), name = party(r, centre)?.name ?? "";
+  if (right.length) return "";
+  if (centre === r.root) return `${name} n'a encore sollicité personne : les relations apparaîtront à sa première délégation.`;
+  return `${name} n'a parlé qu'à ${top?.name ?? "personne"} : aucune sous-délégation sur cette carte.`;
+}
+/** The legend of the colours: the roles present around the centre, once each (the Director's own). */
+export function cardRelationsLegend(r: CardRelationsRead, centre: string): { label: string; hue: string }[] {
+  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, string>();
+  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? "Directeur" : p.role, cardPartyHue(p));
+  return [...seen].map(([label, hue]) => ({ label, hue }));
+}
+
 // ---------------------------------------------------------------- the layout
 
 const RADIUS = 262, RADIUS_COMPACT = 215, ARC_FROM = -60, ARC_TO = 90, STEP_MAX = (ARC_TO - ARC_FROM) / 5, COMPACT_BELOW = 600;
@@ -57,11 +87,12 @@ export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: nu
 export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; step: number; compact: boolean; viewBox: [number, number, number, number] }
 
 /** How a label sits: beside the bubble on the right of the circle, under it past 4 o'clock; on as many lines (3 to 0) as the room allows. */
-function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number): CardRelationsNode["label"] {
+function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number, compact = false): CardRelationsNode["label"] {
   if (slot !== "right") return { side: slot, lines: 3 };
-  if (angle >= 45) return { side: "below", lines: step >= 15 || !step ? 2 : step >= 11 ? 1 : 0 };
+  if (angle >= 45) return { side: "below", lines: Math.min(compact ? 1 : 2, step >= 15 || !step ? 2 : step >= 11 ? 1 : 0) };
   const room = step ? RADIUS * rad(step) * Math.cos(rad(angle)) : 99;
-  return { side: "right", lines: room >= 46 ? 3 : room >= 30 ? 2 : room >= 15 ? 1 : 0 };
+  const lines = room >= 46 ? 3 : room >= 30 ? 2 : room >= 15 ? 1 : 0;
+  return { side: "right", lines: compact ? Math.min(1, lines) : lines };   // on a narrow stage the name alone, in a larger type
 }
 
 /** The star around `centre`, for a drawing `width` px wide (narrower than 600: the compact one). The step between two bubbles is 30° up to
@@ -80,7 +111,7 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
   if (top) nodes.push({ key: top.key, slot: "top", ...on(-90), r: radius(top), label: labelPlace("top", -90, 0) });
   right.forEach((p, i) => {
     const angle = ARC_FROM + i * step;
-    nodes.push({ key: p.key, slot: "right", ...on(angle), r: radius(p) * shrink, label: labelPlace("right", angle, step) });
+    nodes.push({ key: p.key, slot: "right", ...on(angle), r: radius(p) * shrink, label: labelPlace("right", angle, step, compact) });
   });
   const volume = (k: string) => { const c = cardExchangeCounts(r, centre, k); return c.down + c.up; };
   const busiest = Math.max(1, ...nodes.slice(1).map((p) => volume(p.key)));
@@ -112,6 +143,7 @@ export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: st
   const talk = `↓${down} ↑${up}`;
   if (key === centre) return [`${p.name}${p.persona ? ` · ${p.persona}` : ""}`, `${p.role} · ${plural(p.runs.length, "run")} · ${usd(p.cost_usd)}`];
   if (key === DIRECTOR) return ["Directeur", `crée la carte · ${hour(r.start, zone)}`, talk];
+  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${p.persona || p.role}`, `l'a déclenché · ${hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone)}`, talk];
   const first = p.runs[0], last = p.runs.at(-1);
   const span = first ? `${hour(first.started_at, zone)}–${last?.ended_at ? hour(last.ended_at, zone) : ""}` : "";
   return [p.name, p.persona || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];

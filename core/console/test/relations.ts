@@ -15,7 +15,7 @@ function card(n: number): CardRelationsRead {
   const delegates = Array.from({ length: n }, (_, i) => party(`assignment:${i + 2}`, { name: `d${i + 1}`, role: i % 2 ? "reviewer" : "architect", owner: "assignment:1", entered: i + 1, cost_usd: i + 1 }));
   return {
     card: 42, start: T(0), end: T(59), live: true, root: "assignment:1", root_name: "card-42",
-    parties: [DIRECTOR, ROOT, ...delegates],
+    parties: [structuredClone(DIRECTOR), structuredClone(ROOT), ...delegates],   // fresh each time: a test that changes a party must not change the next one's
     messages: [message("m0", "director", "assignment:1"), ...delegates.map((d, i) => message(`m${i + 1}`, "assignment:1", d.key))],
     exchanges: [exchange("director", "assignment:1", ["m0"]), ...delegates.map((d, i) => exchange("assignment:1", d.key, [`m${i + 1}`]))],
   } as unknown as CardRelationsRead;

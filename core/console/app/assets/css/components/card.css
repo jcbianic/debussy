@@ -589,8 +589,39 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__l3 { fill: var(--sk-ink3); font: 10.5px var(--sk-font-mono); }
 .card-rel__live { fill: var(--sk-accent); font-weight: 700; }
 .card-rel__lblbg { fill: var(--sk-raised); opacity: .88; }
+.card-rel__up rect { fill: var(--sk-surface); stroke: var(--sk-accent); }
+.card-rel__up text { fill: var(--sk-accent); font: 600 10.5px var(--sk-font-mono); text-anchor: middle; dominant-baseline: central; }
+.card-rel__up { cursor: pointer; }
+.card-rel__bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
+.card-rel__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.card-rel__crumbs li { display: flex; align-items: center; gap: 4px; }
+.card-rel__crumbs li + li::before { content: "›"; color: var(--sk-ink3); }
+.card-rel__crumbs button { border: 0; background: none; padding: 2px 6px; color: var(--sk-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.card-rel__crumbs [aria-current] { font-weight: 650; color: var(--sk-ink); padding: 2px 6px; }
+.card-rel__crumbs small { color: var(--sk-ink3); font-weight: 400; }
+.card-rel__keys { color: var(--sk-ink3); font-size: 12px; }
+.card-rel__keys kbd { font: 11px var(--sk-font-mono); border: 1px solid var(--sk-line2); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--sk-ink2); }
+.card-rel__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; border-top: var(--sk-stroke) solid var(--sk-line); font-size: 11.5px; color: var(--sk-ink2); }
+.card-rel__legend span { display: inline-flex; align-items: center; gap: 5px; }
+.card-rel__legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--sk-role); display: inline-block; }
+.card-rel__summary { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); overflow: hidden; }
+.card-rel__sumhead { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-bottom: var(--sk-stroke) solid var(--sk-line); border-left: 3px solid var(--sk-role); }
+.card-rel__sumhead span { font-size: 12px; color: var(--sk-ink3); }
+.card-rel__facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; padding: 10px 12px; font-size: 12.5px; }
+.card-rel__facts dt { color: var(--sk-ink3); }
+.card-rel__facts dd { margin: 0; }
+.card-rel__sumtitle { margin: 4px 12px 6px; font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sk-ink3); }
+.card-rel__none { margin: 0 12px 10px; font-size: 12.5px; color: var(--sk-ink3); }
+.card-rel__talks { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.card-rel__talks button { width: 100%; display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 12.5px; border: 0; border-left: 3px solid var(--sk-role); background: var(--sk-surface); padding: 5px 8px; color: var(--sk-ink); cursor: pointer; }
+.card-rel__talks b { font-weight: 500; }
+.card-rel__talks small { color: var(--sk-ink3); }
+.card-rel__talks span { color: var(--sk-ink2); font: 11.5px var(--sk-font-mono); white-space: nowrap; }
+.card-rel__stage[data-compact] :is(.card-rel__l1, .card-rel__l2, .card-rel__l3) { font-size: 17px; }
+.card-rel__stage[data-compact] .card-rel__keys { display: none; }
 @media (max-width: 1000px) {
   .card-rel { display: block; }
+  .card-rel__summary { margin-top: 12px; }
   .card-rel .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
   .card-rel[data-open] .linkpanel { display: flex; }
   .card-rel__hint { display: none; }

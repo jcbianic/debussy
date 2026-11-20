@@ -79,10 +79,7 @@ export function useCardPage(id: Ref<string>) {
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   const talk = useCardTalk(() => data.value?.handler?.id ?? "", () => tab.value === CARD_TALK_TAB, () => id.value);
   // The view of the talk tab (`?lecture=`, next to `?vue=`); its relations are read while it is the one shown, and again when the handler's runs change.
-  const lecture = computed({
-    get: () => cardLecture(route.query.lecture),
-    set: (l: CardLecture) => { void navigateTo({ query: { ...route.query, lecture: l === "chat" ? undefined : l } }, { replace: true }); },
-  });
+  const { lecture, centre } = useCardLecture();
   const related = useCardRelations(() => id.value, () => tab.value === CARD_TALK_TAB && lecture.value === "relations" && !!data.value?.handler,
     () => (data.value?.handler ? `${data.value.handler.runs}:${data.value.handler.status}` : null));
   /** Told to its handler, its conversation is read again (the first message makes it born: the card is read again, which names it). */
@@ -119,5 +116,5 @@ export function useCardPage(id: Ref<string>) {
     return done;
   };
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, lecture, relations: related.relations, others: waiting.others, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, lecture, centre, relations: related.relations, others: waiting.others, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

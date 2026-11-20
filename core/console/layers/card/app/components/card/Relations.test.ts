@@ -46,8 +46,83 @@ test("a bubble or a line asks for its exchange; the centre is named too; Escape 
   click(find("[data-test=relations-edge][data-key='assignment:3']"));
   click(nodes(find, "assignment:1"));
   assert.deepEqual(emitted.select!.map((a) => a[0]), ["assignment:2", "assignment:3", "assignment:1"]);
-  nodes(find, "assignment:2")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  assert.equal(emitted.select!.at(-1)![0], null);
+});
+
+const key = (el: Element | null, k: string, o: KeyboardEventInit = {}) => el!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...o }));
+
+test("a double-click or Enter on a delegation asks to make it the centre; the Director and the centre itself are not taken", async () => {
+  const { find, emitted } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  nodes(find, "assignment:3")!.dispatchEvent(new Event("dblclick", { bubbles: true }));
+  key(nodes(find, "assignment:2"), "Enter");
+  nodes(find, "director")!.dispatchEvent(new Event("dblclick", { bubbles: true }));
+  key(nodes(find, "director"), "Enter");
+  key(nodes(find, "assignment:1"), "Enter");
+  assert.deepEqual(emitted.recentre!.map((a) => a[0]), ["assignment:3", "assignment:2"]);
+});
+
+test("Backspace and Alt+← ask to go up; Escape lets go of a choice first, and goes up when nothing is chosen", async () => {
+  const { find, emitted, set } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: "assignment:2" });
+  key(nodes(find, "assignment:2"), "Escape");
+  assert.equal(emitted.select!.at(-1)![0], null, "a choice is let go first");
+  assert.equal(emitted.up, undefined);
+  await set({ selected: null });
+  key(nodes(find, "assignment:2"), "Escape");
+  key(nodes(find, "assignment:2"), "Backspace");
+  key(nodes(find, "assignment:2"), "ArrowLeft", { altKey: true });
+  key(nodes(find, "assignment:2"), "ArrowLeft");
+  assert.equal(emitted.up!.length, 3);
+});
+
+test("a delegation at the centre has on top its owner, who set it off, with the way back; the breadcrumb is the chain down to it", async () => {
+  const { find, findAll, emitted } = await mount(Relations, { relations: card(3), centre: "assignment:3", selected: null });
+  assert.equal(nodes(find, "assignment:3")!.getAttribute("data-center"), "true");
+  assert.equal(find("[data-slot=top]")!.getAttribute("data-key"), "assignment:1");
+  assert.equal(findAll("[data-slot=right]").length, 0);
+  assert.match(find("[data-slot=top]")!.textContent!, /l'a déclenché · 11:01/);
+  assert.match(find("[data-test=relations-note]")!.textContent!, /d2 n'a parlé qu'à card-42 : aucune sous-délégation sur cette carte/);
+  assert.equal(find("[data-test=relations-crumbs]")!.textContent!, "card-42d2");
+  assert.equal(find("[data-test=relations-crumb]")!.textContent, "card-42");
+  assert.equal(findAll("[data-test=relations-edge]").length, 1, "a single line, to card-42");
+  click(find("[data-test=relations-crumb]"));
+  assert.deepEqual(emitted.recentre!.at(-1), ["assignment:1"]);
+});
+
+test("a delegation at the centre has a « ↖ remonter » on its owner, which goes up and asks for nothing else; the handler has none", async () => {
+  const { find, emitted } = await mount(Relations, { relations: card(2), centre: "assignment:3", selected: null });
+  const up = find("[data-test=relations-up]")!;
+  assert.equal(up.closest("[data-slot=top]")!.getAttribute("data-key"), "assignment:1");
+  click(up);
+  assert.equal(emitted.up!.length, 1);
+  assert.equal(emitted.select, undefined, "the click on the badge is not a click on the bubble");
+  const root = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  assert.equal(root.find("[data-test=relations-up]"), null);
+});
+
+test("the handler's breadcrumb is itself alone, not a button", async () => {
+  const { find, findAll } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  assert.equal(findAll("[data-test=relations-crumb]").length, 0);
+  assert.equal(find("[aria-current=location]")!.textContent, "card-42");
+});
+
+test("the legend names the roles present and what the drawing means", async () => {
+  const { findAll, find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
+  assert.deepEqual(findAll("[data-test=relations-legend-role]").map((e) => e.textContent), ["card-handler", "Directeur", "architect", "reviewer"]);
+  assert.match(find("[data-test=relations-legend]")!.textContent!, /ordre d'entrée.*aire = coût.*trait = volume.*actif.*fait/);
+});
+
+test("the focus follows the centre when it moves from inside the view, and is not taken from elsewhere", async () => {
+  const { find, set, unmount } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  (nodes(find, "assignment:2") as unknown as HTMLElement).focus();
+  assert.equal(document.activeElement, nodes(find, "assignment:2"));
+  await set({ centre: "assignment:2" });
+  assert.equal(document.activeElement, nodes(find, "assignment:2"), "the new centre has the focus");
+  await set({ centre: "assignment:1" });
+  assert.equal(document.activeElement, nodes(find, "assignment:1"), "going up: the old centre's owner");
+  const outside = document.createElement("input");
+  document.body.append(outside); outside.focus();
+  await set({ centre: "assignment:3" });
+  assert.equal(document.activeElement, outside);
+  outside.remove(); unmount();
 });
 
 test("the keyboard walks the bubbles with Tab, and Space opens the exchange", async () => {
