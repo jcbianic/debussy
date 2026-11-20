@@ -342,7 +342,7 @@ const LIB_SEED = [
     ["grilling", "Stress-test a plan with relentless questions.", []],
     ["research", "Investigate against primary sources, write the findings down.", []],
   ]},
-  { ref: "./skills", kind: "path", commit: "—", fetched: 0, updates: "auto", skills: [
+  { ref: "~/skills/maison", kind: "path", commit: "—", fetched: 0, updates: "auto", skills: [
     ["adr", "Write an ADR in the instance's own form.", ["template.md"]],
     ["pr", "Write a pull request body the reviewer can read.", []],
   ]},
@@ -420,19 +420,19 @@ function pull(name) {
   const u = upstreamOf(name); if (!u || W.pulled[name]) return;
   const up = u.s.upstream;
   W.pulled[name] = { lib: u.lib.ref, commit: up.commit, date: D(0), body: up.body, desc: up.desc, files: [...up.files], ignored: null, history: [{ commit: up.commit, date: D(0), what: "tiré" }] };
-  toast(`${name} tiré de ${u.lib.ref} à ${up.commit} : il peut être installé sur un agent.`);
+  toast(`${name} tiré de ${u.lib.ref} à ${up.commit} : copié dans skills/${name}/ du dépôt de l'instance, à committer ; installable sur un agent.`);
 }
 function unpull(name) {
   const h = holders(name);
   if (h.length) return toast(`REFUSED · ${name} est installé sur ${h.map((a) => a.id).join(", ")} : désinstallez-le d'abord.`, true);
-  delete W.pulled[name]; toast(`${name} retiré du catalogue de l'instance.`);
+  delete W.pulled[name]; toast(`${name} retiré : skills/${name}/ supprimé du dépôt de l'instance, à committer.`);
 }
 function applyUpdate(name) {
   const p = W.pulled[name], u = upstreamOf(name).s.upstream;
   p.history.unshift({ commit: u.commit, date: D(0), what: `mis à jour depuis ${p.commit}` });
   Object.assign(p, { commit: u.commit, date: D(0), body: u.body, desc: u.desc, files: [...u.files], ignored: null });
   const h = holders(name);
-  toast(`${name} passe à ${u.commit}${h.length ? ` : ${h.length} agent${h.length > 1 ? "s" : ""} l'auront à leur prochaine affectation` : ""}.`);
+  toast(`skills/${name}/ réécrit à ${u.commit} (à committer)${h.length ? ` : ${h.length} agent${h.length > 1 ? "s" : ""} l'auront à leur prochaine affectation` : ""}.`);
 }
 function ignoreUpdate(name) { W.pulled[name].ignored = upstreamOf(name).s.upstream.commit; toast(`${name} reste à ${W.pulled[name].commit} ; cette version ne sera plus proposée.`); }
 function install(agent, name) {
@@ -523,7 +523,7 @@ function wizard() {
     ${z.error ? `<div class="notice notice--bad"><span class="notice__icon">×</span><span>${esc(z.error)}</span></div>` : ""}
     <div class="toolbar"><button class="btn btn--primary" data-act="wiz-read" ${z.ref.trim() ? "" : "disabled"}>Lire la bibliothèque</button><button class="btn btn--ghost" data-act="wiz-close">Annuler</button></div>`;
   if (z.step === 1) body = `<p class="toolbar"><span class="spinner"></span> Clone superficiel de <code>${esc(z.ref)}</code> dans <code>&lt;runtime&gt;/skills/sources/</code>…</p>`;
-  if (z.step === 2) body = `<p class="page__meta"><b>${z.found.length} skills</b> trouvés dans <code>${esc(z.ref)}</code> à <code>e04f6a2</code>. Tirer, c'est figer un skill à cette version dans le catalogue de l'instance ; vous pourrez en tirer d'autres plus tard.</p>
+  if (z.step === 2) body = `<p class="page__meta"><b>${z.found.length} skills</b> trouvés dans <code>${esc(z.ref)}</code> à <code>e04f6a2</code>. Tirer, c'est copier un skill à cette version dans <code>skills/&lt;nom&gt;/</code> du dépôt de l'instance. Aucun agent ne lit ce dossier : Debussy y prend les skills installés sur un agent pour lancer ses sessions.</p>
     <div class="list">${z.found.map(([n, d, f]) => `<label class="row"><span><span class="row__name">${esc(n)}</span><div class="row__desc">${esc(d)}</div><div class="row__meta">${["SKILL.md", ...f].map((x) => `<code>${esc(x)}</code>`).join(" · ")}</div></span><input type="checkbox" data-act="wiz-pick" data-name="${esc(n)}" ${z.pick.includes(n) ? "checked" : ""}></label>`).join("")}</div>
     <div class="toolbar"><span class="page__meta">Mises à jour :</span><div class="seg"><button class="${z.updates === "manual" ? "seg--on" : ""}" data-act="wiz-upd" data-v="manual">je les relis</button><button class="${z.updates === "auto" ? "seg--on" : ""}" data-act="wiz-upd" data-v="auto">appliquées d'office</button></div></div>
     <div class="toolbar"><button class="btn btn--primary" data-act="wiz-done">Brancher${z.pick.length ? ` et tirer ${z.pick.length} skill${z.pick.length > 1 ? "s" : ""}` : " sans rien tirer"}</button><button class="btn btn--ghost" data-act="wiz-back">Retour</button></div>`;
@@ -541,7 +541,7 @@ function wizRead() {
 }
 function wizDone() {
   const z = UI.wizard;
-  const kind = /^\.|^\//.test(z.ref) ? "path" : "remote";
+  const kind = /^[.\/~]/.test(z.ref) ? "path" : "remote";
   const lib = { ref: z.ref.trim(), kind, commit: kind === "path" ? "—" : "e04f6a2", fetched: 0, updates: z.updates, skills: z.found.map(([name, desc, files]) => ({ name, upstream: { commit: "e04f6a2", date: D(3), body: genBody(name, desc), desc, files: ["SKILL.md", ...files] } })) };
   W.libs.push(lib); UI.wizard = null;
   z.pick.forEach(pull);
@@ -551,15 +551,15 @@ function wizDone() {
 /* the « Fichiers » drawer: what Debussy would write */
 function filesDrawer() {
   if (!UI.files) return "";
-  const toml = [`# skills.toml — à la racine du dépôt de l'instance (proposition : les sources ET les skills tirés, figés)`, ""];
+  const toml = [`# skills.toml — à la racine du dépôt de l'instance, commité : les bibliothèques, et chaque skill tiré avec sa version`, ""];
   W.libs.forEach((l) => toml.push("[[source]]", `source = "${l.ref}"`, `updates = "${l.updates}"`, ""));
   Object.entries(W.pulled).sort().forEach(([n, p]) => toml.push("[[skill]]", `name = "${n}"`, `source = "${p.lib}"`, `version = "${p.commit}"${p.ignored ? `\nignored = "${p.ignored}"` : ""}`, ""));
   const agents = W.agents.map((a) => `# agents/${a.id}.toml (extrait)\nskills = [${a.skills.map((s) => `"${s}"`).join(", ")}]`).join("\n\n");
-  const rt = [`<runtime>/skills/`, `  sources/            clones des bibliothèques Git, relus par « Vérifier »`, ...W.libs.filter((l) => l.kind === "remote").map((l) => `    ${l.ref.replace("/", "--")}/   @ ${l.commit}`),
-    `  pulled/             une copie figée par skill tiré`, ...Object.entries(W.pulled).sort().map(([n, p]) => `    ${n}@${p.commit}/`),
-    `  plugins/            un plugin « debussy » par ensemble de skills d'agent (ADR 0066)`].join("\n");
+  const repo = [`skills/                 les skills tirés, une copie chacun ; aucun agent ne lit ce dossier`, ...Object.entries(W.pulled).sort().map(([n, p]) => `  ${n}/`.padEnd(24) + `SKILL.md${p.files.length > 1 ? ` + ${p.files.length - 1} fichier${p.files.length > 2 ? "s" : ""}` : ""}   ← ${p.lib} @ ${p.commit}`)].join("\n");
+  const rt = [`<runtime>/skills/`, `  sources/            clones des bibliothèques Git : ce que « Vérifier » relit et compare à skills/`, ...W.libs.filter((l) => l.kind === "remote").map((l) => `    ${l.ref.replace("/", "--")}/   @ ${l.commit}`),
+    `  plugins/            le plugin « debussy » d'un agent, assemblé depuis skills/ à son lancement (ADR 0066)`].join("\n");
   return `<button class="scrim" data-act="files" aria-label="Fermer"></button><aside class="drawer files"><div class="drawer__head"><h2>Fichiers</h2><span class="page__meta">ce que Debussy écrirait</span><button class="btn btn--ghost" style="margin-left:auto" data-act="files">Fermer</button></div>
-  <div class="drawer__body"><section><h3>skills.toml</h3><pre>${esc(toml.join("\n"))}</pre></section><section><h3>agents/</h3><pre>${esc(agents)}</pre></section><section><h3>runtime</h3><pre>${esc(rt)}</pre></section></div></aside>`;
+  <div class="drawer__body"><section><h3>skills.toml</h3><pre>${esc(toml.join("\n"))}</pre></section><section><h3>skills/</h3><pre>${esc(repo)}</pre></section><section><h3>agents/</h3><pre>${esc(agents)}</pre></section><section><h3>runtime (non commité)</h3><pre>${esc(rt)}</pre></section></div></aside>`;
 }
 
 /* the shell */
@@ -595,14 +595,14 @@ function variantA() {
       <div class="row__acts">${p ? (hasUpdate(s.name) ? `<button class="btn btn--xs" data-act="a-open" data-name="${esc(s.name)}">Voir la mise à jour</button>` : "") + `<button class="btn btn--xs" data-act="a-open" data-name="${esc(s.name)}">Installer…</button>` : `<button class="btn btn--xs btn--primary" data-act="pull" data-name="${esc(s.name)}">Tirer</button>`}</div></div>`; }).join("") || `<div class="empty">Aucun skill ne correspond.</div>`}</div>`;
   }
   if (a.tab === "libs") content = `<div class="list">${W.libs.map((l) => { const pulled = l.skills.filter((s) => W.pulled[s.name]).length, up = l.skills.filter((s) => hasUpdate(s.name)).length; return `<div class="row"><div><button class="row__name mono" data-act="a-lib" data-ref="${esc(l.ref)}">${esc(l.ref)}</button>
-      <div class="row__meta"><span class="chip">${l.kind === "remote" ? "dépôt Git" : "dossier de l'instance"}</span>${l.kind === "remote" ? `<span>@ ${l.commit} · lu ${ago(l.fetched)}</span>` : "<span>lu à chaque lecture</span>"}<span>· ${l.skills.length} skills, ${pulled} tirés</span>${up ? `<span class="chip chip--warn">${up} mise${up > 1 ? "s" : ""} à jour</span>` : ""}<span class="chip">${l.updates === "auto" ? "mises à jour d'office" : "mises à jour relues"}</span></div></div>
+      <div class="row__meta"><span class="chip">${l.kind === "remote" ? "dépôt Git" : "dossier local"}</span>${l.kind === "remote" ? `<span>@ ${l.commit} · lu ${ago(l.fetched)}</span>` : "<span>lu à chaque lecture</span>"}<span>· ${l.skills.length} skills, ${pulled} tirés</span>${up ? `<span class="chip chip--warn">${up} mise${up > 1 ? "s" : ""} à jour</span>` : ""}<span class="chip">${l.updates === "auto" ? "mises à jour d'office" : "mises à jour relues"}</span></div></div>
       <div class="row__acts"><button class="btn btn--xs" data-act="a-lib" data-ref="${esc(l.ref)}">Ouvrir</button></div></div>`; }).join("")}</div>
-      <div class="notice"><span class="notice__icon">i</span><span>Brancher une bibliothèque ne donne rien aux agents : on y <b>tire</b> les skills voulus, puis on les <b>installe</b> sur un agent.</span></div>`;
+      <div class="notice"><span class="notice__icon">i</span><span>Brancher une bibliothèque ne donne rien aux agents : on y <b>tire</b> les skills voulus, copiés dans <code>skills/</code> du dépôt de l'instance, que les agents ne lisent pas ; seule une <b>installation</b> donne un skill à un agent.</span></div>`;
   if (a.tab === "updates") content = n ? `<div class="toolbar"><span class="page__meta">${n} skill${n > 1 ? "s" : ""} tiré${n > 1 ? "s ont" : " a"} une version plus récente dans sa bibliothèque.</span><button class="btn btn--primary" data-act="apply-all" style="margin-left:auto">Tout mettre à jour</button></div>${updates().map((x) => updatePanel(x)).join("")}`
     : `<div class="empty">Tout est à jour. « Vérifier » relit les bibliothèques.</div>`;
   const rail = `<section><h4>L'instance</h4><dl class="kv"><dt>Bibliothèques</dt><dd>${W.libs.length}</dd><dt>Skills visibles</dt><dd>${all.length}</dd><dt>Skills tirés</dt><dd>${Object.keys(W.pulled).length}</dd><dt>Mises à jour</dt><dd>${n}</dd></dl></section>
     <section><h4>Agents</h4><dl class="kv">${W.agents.map((x) => `<dt>${esc(x.id)}</dt><dd>${x.skills.length} skill${x.skills.length > 1 ? "s" : ""}</dd>`).join("")}</dl></section>
-    <section><h4>Le chemin</h4><div class="page__meta">Brancher une bibliothèque → tirer un skill (figé à une version) → l'installer sur un agent → le mettre à jour quand sa bibliothèque bouge.</div></section>`;
+    <section><h4>Le chemin</h4><div class="page__meta">Brancher une bibliothèque → tirer un skill, copié à sa version dans <code>skills/</code> du dépôt de l'instance → l'installer sur un agent → le mettre à jour quand sa bibliothèque bouge.</div></section>`;
   return shell({ nav: "skills", crumbs: [{ label: "Skills" }], body: page({ title: "Skills", meta: "Les bibliothèques de l'instance, les skills qu'elle en a tirés, et à quels agents ils sont donnés",
     actions: `<button class="btn" data-act="check">Vérifier les mises à jour</button><button class="btn btn--primary" data-act="wiz-open">Brancher une bibliothèque</button>`, content: tabs + content, rail }) });
 }
@@ -622,7 +622,7 @@ function aLib(ref) {
   const l = libOf(ref); if (!l) { UI.a.lib = null; return ""; }
   const rows = l.skills.map((s) => `<div class="row"><div><button class="row__name" data-act="a-open" data-name="${esc(s.name)}">${esc(s.name)}</button><div class="row__desc">${esc(s.upstream.desc)}</div><div class="row__meta">${chipFor(s.name)}${W.pulled[s.name] ? `<span>${holders(s.name).length} agent(s)</span>` : ""}</div></div>
     <div class="row__acts">${W.pulled[s.name] ? `<button class="btn btn--xs" data-act="a-open" data-name="${esc(s.name)}">Ouvrir</button>` : `<button class="btn btn--xs btn--primary" data-act="pull" data-name="${esc(s.name)}">Tirer</button>`}</div></div>`).join("");
-  return page({ title: `<span class="mono" style="font-size:22px">${esc(ref)}</span>`, meta: `${l.kind === "remote" ? `dépôt Git @ ${l.commit}, lu ${ago(l.fetched)}` : "dossier du dépôt de l'instance"}`,
+  return page({ title: `<span class="mono" style="font-size:22px">${esc(ref)}</span>`, meta: `${l.kind === "remote" ? `dépôt Git @ ${l.commit}, lu ${ago(l.fetched)}` : "dossier local, relu à chaque vérification"}`,
     actions: `<button class="btn" data-act="check">Relire</button><button class="btn btn--danger" data-act="unplug" data-ref="${esc(ref)}">Débrancher</button>`,
     content: `<div class="toolbar"><span class="page__meta">Mises à jour de ses skills tirés :</span><div class="seg"><button class="${l.updates === "manual" ? "seg--on" : ""}" data-act="lib-upd" data-ref="${esc(ref)}" data-v="manual">je les relis</button><button class="${l.updates === "auto" ? "seg--on" : ""}" data-act="lib-upd" data-ref="${esc(ref)}" data-v="auto">appliquées d'office</button></div></div><div class="list">${rows}</div>` });
 }
