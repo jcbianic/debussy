@@ -57,6 +57,11 @@ class Ledger:
         with self.lock:
             return int(self.db.execute("PRAGMA user_version").fetchone()[0])
 
+    @property
+    def latest(self) -> int:
+        """The schema version this code reads up to: how many migrations it has."""
+        return len(self._migrations)
+
     @contextlib.contextmanager
     def transaction(self) -> Iterator[None]:
         """One write transaction: everything inside is kept or nothing is (an exception rolls it back)."""
@@ -70,20 +75,20 @@ class Ledger:
 
     def _migrate(self, asked: bool) -> None:
         have = self.migrated_from = self.version
-        if have > len(self._migrations):
-            raise RuntimeError(f"{self._path}: ledger schema v{have}, this code reads up to v{len(self._migrations)}")
-        if have == len(self._migrations):
+        if have > self.latest:
+            raise RuntimeError(f"{self._path}: ledger schema v{have}, this code reads up to v{self.latest}")
+        if have == self.latest:
             return
         if have and not asked:
             raise refused(
                 "LEDGER_BEHIND",
-                f"{self._path}: ledger schema v{have}, this code is at v{len(self._migrations)}; it migrates only when the instance "
+                f"{self._path}: ledger schema v{have}, this code is at v{self.latest}; it migrates only when the instance "
                 "starts or updates (`debussy start`, `debussy update`), with the Debussy it pins: this code is not that one, or the "
                 "instance runs. Run it on a ledger of its own (DEBUSSY_RUNTIME=$(mktemp -d))",
             )
         self.db.execute("PRAGMA foreign_keys=OFF")  # a no-op inside a transaction: set before, restored after
         try:
-            for v in range(have, len(self._migrations)):
+            for v in range(have, self.latest):
                 self.db.execute("BEGIN IMMEDIATE")
                 try:
                     if self.version > v:  # another process applied it while this one waited for the lock

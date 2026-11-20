@@ -301,6 +301,7 @@ WITHOUT_ID = {
     "card_told": "kind key",
     "card_watch": "watcher",  # emptied: the task stewards are born again at the next stop
     "cards": "state created_at updated_at requester_kind archived_at type state_at routine",
+    "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit (card 77)
     "events": "at actor_kind verb outcome",
     "host_samples": "at",
     "ids": "id kind at",
@@ -313,7 +314,7 @@ WITHOUT_ID = {
     "quota_probe": "reading probed_at problem",
     "quota_samples": "at kind resets_at",
     "run_models": "model",
-    "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing",  # expects, missing: tool names
+    "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing debussy",  # expects, missing: tool names; debussy: version@commit
     "session_ceilings": "budget_period recomputed_at",
     "session_model_base": "model",
     "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model",
