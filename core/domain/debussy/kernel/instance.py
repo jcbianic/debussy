@@ -12,11 +12,11 @@ owns it, and its definition is a versioned file of its repository, not a table o
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
     steward = { ravel = 2, satie = 1 }  # optional: its Instance Steward's post, in the grammar of a board's (an agent, a list, weights;
                                 # ADR 0042): agents of the post instance-steward; without it, the core's agent, instance-steward
-                                # (`master` is its former key, read for one more version and said: both at once are refused, ADR 0070)
+                                # (`master` is its former key, read for one more version and said: both at once are refused, ADR 0074)
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
     posts     = ["instance-steward", "board-steward", "handler"]   # the post of the agent a session plays (ADR 0042, D4); `functions` and
-                                # the former words (`*-master`, `orchestrator`) are read for one more version and said (ADR 0070)
+                                # the former words (`*-master`, `orchestrator`) are read for one more version and said (ADR 0074)
     boards    = ["self", "libon"]
     states    = ["landing", "build"]
 
@@ -80,7 +80,7 @@ FORMER_WORDS = {
     "stage-master": "stage-steward",
     "task-master": "task-steward",
     "instance-master": "instance-steward",
-}  # the former words of a post, read as the new ones for a version (ADR 0069, 0070): the posts are the bricks', written here only to read `[priority] posts`
+}  # the former words of a post, read as the new ones for a version (ADR 0073, 0074): the posts are the bricks', written here only to read `[priority] posts`
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -172,7 +172,7 @@ class Instance(View):
     archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
     former: tuple[
         Former, ...
-    ] = ()  # where its file still says a former form, read for a version (ADR 0069, 0070): `[instance] master`, `[priority] functions`
+    ] = ()  # where its file still says a former form, read for a version (ADR 0073, 0074): `[instance] master`, `[priority] functions`
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     steward: Any = Field(
         default=None, exclude=True
@@ -295,7 +295,7 @@ def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
 
 def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:
     """`[priority]` read, and where it still says a former form: the key `functions` reads as `posts`, a former word (`orchestrator`,
-    `board-master`…) as the one that replaces it (ADR 0069, 0070); both the new and the former, at once, are refused."""
+    `board-master`…) as the one that replaces it (ADR 0073, 0074); both the new and the former, at once, are refused."""
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
     if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042

@@ -10,7 +10,7 @@ NAME = "poste"
 INSTANCE = "poste-instance"  # the board of the Instance Steward's requests
 PREFIX = "poste-"  # what no board of the instance's own may begin with: the core's
 STORED = "master-"  # what follows the prefix in the id of a Board Steward's board, `poste-master-<board>`: a board's id is its key in the ledger, its file and its
-# owner (`board:<id>`), so it keeps the word it was born with (ADR 0070, the one exception to the word steward); read and written by `master_of` alone
+# owner (`board:<id>`), so it keeps the word it was born with (ADR 0074, the one exception to the word steward); read and written by `master_of` alone
 
 TEXT = """[board]
 name = "Requêtes"

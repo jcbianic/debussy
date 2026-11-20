@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Literal
 
 from debussy.artifact import ArtifactType
@@ -138,11 +139,12 @@ class DecisionView(View):
     options: list[OptionView]
 
     @classmethod
-    def of(cls, x: d.Decision) -> DecisionView:
+    def of(cls, x: d.Decision, on: Sequence[str] | None = None) -> DecisionView:
+        """`on`: the pieces it covers on a card (`model.pieces`), the types it is declared on by default."""
         return cls(
             id=x.id,
             label=x.label,
-            on=list(x.on),
+            on=list(x.on if on is None else on),
             options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note) for o in x.options],
         )
 
