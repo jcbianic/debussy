@@ -2,6 +2,7 @@
 // What a finished card keeps of itself: the archivist's words, then the figures Debussy computed, as the recap's file says them, drawn
 // as markdown (nothing in it can run), with who wrote it and when. The brick computed the figures; the page reads the file.
 import type { CardRecap } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 defineProps<{ recap: CardRecap }>();
 </script>

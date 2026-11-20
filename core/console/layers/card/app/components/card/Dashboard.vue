@@ -4,35 +4,48 @@
 // its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its orchestrator, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
-import type { CardAnswerDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { CardDagFreshness } from "../../utils/dag";
+import type { CardAnswerDrafts, CardBoxDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; tree?: Tree | null;
   telling?: boolean; told?: string; unread?: boolean;
-  lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
+  lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
-  deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
+  deciding?: boolean; decideFailure?: string; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   changes?: readonly CardChange[] | null; changesFile?: CardChange | null; changesBranch?: string | null; changesBusy?: boolean; changesFailure?: string;
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
 }>();
 // The description is folded to a line (the page remembers it for the viewer); its first line stands for it.
 const briefOpen = defineModel<boolean>("briefOpen", { default: false });
-const who = defineModel<CardJournalWho>("who", { default: "all" });
+const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default: () => ({}) });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
+const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
+const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
+const box = defineModel<string>("box", { default: "" });
+const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const briefLine = computed(() => props.detail.card.brief.split("\n").find((l) => l.trim())?.trim() ?? "");
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
+// The panel fills the window (card.css) on the talk and on a type the stage shows: a file, a capture-less form with something deposited.
+const FILLED_FORMS = new Set(["file", "prototype"]);
+const fills = computed(() => props.tab === CARD_TALK_TAB || (!!shelf.value && FILLED_FORMS.has(shelf.value.form) && shelf.value.versions.length > 0));
+/** The dag of the open tab: the last deposit of its last version, which holds the boxes as they are now. */
+const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1) : undefined);
 const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
 const pieces = computed(() => cardVerdictPieces(props.detail.awaited, props.detail.groups));
 // While an answer is awaited the verdict is held back: the Director chooses first.
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
+/** A box of the dag is open: the page is the answer being given, so the foot does not ask for it again. */
+const inBox = computed(() => !!dag.value && !!box.value);
 const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.waiting)));
 </script>
 
@@ -53,7 +66,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
     <CardPieces v-if="pieces.length && !expected.length" :pieces="pieces" :active="tab" @select="(t) => emit('tab', t)" />
-    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined">
+    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
       <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :unread="unread" :live="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" data-test="card-panel">
         <template v-if="shelf">
@@ -66,14 +79,19 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             />
           </header>
           <p v-if="shelf.description && !shelf.count" class="card-panel__description" data-test="card-description">{{ shelf.description }}</p>
-          <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+          <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" v-model:contexts="contexts" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+          <CardDag
+            v-else-if="shelf.form === 'dag' && dag" v-model:box="box" v-model:last="dagLast" v-model:drafts="boxDrafts" v-model:contexts="contexts" :fresh="dagFresh" :nodes="dag.nodes" :tally="dag.tally" :deposit="dag" :type="shelf.type" :version="{ n: shelf.versions.at(-1)!.n, at: dag.at }" :label="shelf.label"
+            :busy="answering ?? false" :failure="answerFailure ?? ''" :commenting="commenting ?? false" :comment-failure="commentFailure ?? ''" :working="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" shortcut
+            @answer="(a) => emit('answer', a)" @comment="(c) => emit('comment', [c])"
+          />
           <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
           <template v-else>
             <template v-if="shelf.form === 'prototype'">
               <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
               <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-prototype-failure">{{ prototypeFailure }}</BaseNotice>
             </template>
-            <CardVersions :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="texts" :links="links" @frame="(el, mounted) => emit('frame', el, mounted)" />
+            <CardVersions :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="texts" :links="links" :shown="shown" :fresh="fresh" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)" />
           </template>
         </template>
         <template v-else-if="tab === CARD_TALK_TAB">
@@ -89,13 +107,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </template>
           <SessionChat v-else-if="detail.orchestrator && chat" :chat="chat" :session="detail.orchestrator.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+              <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
             </template>
           </SessionChat>
           <div v-else class="card-talk__start" data-test="card-talk-start">
             <BaseEmpty v-if="detail.orchestrator">La conversation se lit…</BaseEmpty>
             <BaseEmpty v-else>Pas d'orchestrateur : si son board en donne un, le premier message le démarre.</BaseEmpty>
-            <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+            <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
           </div>
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">
@@ -125,15 +143,15 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             </span>
             <small v-else>Un état du parcours filtre le journal.</small>
           </header>
-          <CardJournal v-model:who="who" :lines="lines" :now="now" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
     </div>
-    <div v-if="(detail.awaited.length || detail.waiting.length || expected.length) && !detail.card.archived_at" class="card-foot">
+    <div v-if="(detail.awaited.length || detail.waiting.length || expected.length) && !(inBox && !detail.waiting.length) && !detail.card.archived_at" class="card-foot">
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
-      <CardExpected v-if="expected.length" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
+      <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
       <CardDecisions
-        v-else-if="detail.awaited.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+        v-else-if="detail.awaited.length && !expected.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
     </div>
