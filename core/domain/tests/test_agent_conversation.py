@@ -141,7 +141,7 @@ def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(wor
     assert "session annotate --help" in first and "qu'une fois" in first and "dérive" in first
 
 
-# ---- a conversation held somewhere other than the instance (ADR 0076): `at` gives its owner, its folder, its brief and its mark
+# ---- a conversation held somewhere other than the instance (ADR 0077): `at` gives its owner, its folder, its brief and its mark
 
 
 def at_place(place="b", **extra):
