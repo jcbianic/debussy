@@ -532,7 +532,7 @@ def test_a_mistake_is_refused_with_its_place(text, where):
 
 def sorting(sort):
     """The state of a minimal board that declares `sort` (TOML), as parsed."""
-    return grammar.parse(minimal(states=f"[[states]]\nid = \"todo\"\n{sort}\n")).cards.states[0].sort
+    return grammar.parse(minimal(states=f'[[states]]\nid = "todo"\n{sort}\n')).cards.states[0].sort
 
 
 def test_a_state_reads_its_sort():

@@ -798,7 +798,7 @@ class CardCounts(View):
 
 
 class CardsAtState(View):
-    """A state of the board, in its column, and the cards at it, newest first."""
+    """A state of the board, in its column, and the cards at it, in its state's sort (newest first when it declares none)."""
 
     state: str
     label: str

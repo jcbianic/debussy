@@ -4,7 +4,7 @@ Through the interface, on an in-memory ledger shared with `Boards`."""
 import random
 
 from debussy.card import NewCard
-from debussy.cycle import Sort
+from debussy.cycle import ActivityWord, Sort
 
 SORT = """
 [board]
@@ -48,7 +48,7 @@ def test_a_state_that_declares_no_sort_keeps_its_cards_newest_first(world):
 # ---- the rule, pure
 
 T1, T2, T3 = "2026-11-20T10:00:00Z", "2026-11-20T11:00:00Z", "2026-11-20T12:00:00Z"
-ALL = ("asks", "awaits", "running", "idle")
+ALL: tuple[ActivityWord, ...] = ("asks", "awaits", "running", "idle")
 
 
 def ordered(sort, cards):
@@ -72,7 +72,15 @@ def test_by_entered_breaks_a_tie_by_number_and_ends_with_the_cards_that_have_no_
 
 
 def test_the_words_named_come_first_in_that_order_and_the_others_after_in_one_group():
-    cards = [(7, "", "queued"), (6, "", "idle"), (5, "", "running"), (4, "", "failed"), (3, "", "awaits"), (2, "", "asks"), (1, "", "manual")]
+    cards = [
+        (7, "", "queued"),
+        (6, "", "idle"),
+        (5, "", "running"),
+        (4, "", "failed"),
+        (3, "", "awaits"),
+        (2, "", "asks"),
+        (1, "", "manual"),
+    ]
     assert ordered(Sort(activity=ALL), cards) == [2, 3, 5, 6, 7, 4, 1]
 
 
@@ -88,3 +96,81 @@ def test_the_order_does_not_depend_on_the_order_the_cards_come_in():
     for seed in range(5):
         shuffled = random.Random(seed).sample(cards, len(cards))
         assert ordered(sort, shuffled) == want
+
+
+# ---- the board's page
+
+
+WORK = """
+[board]
+name = "Work"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+label = "Idée"
+
+[[states]]
+id = "doing"
+{doing}
+
+[[states]]
+id = "done"
+end = "success"
+{done}
+"""
+
+
+def work(w, doing="", done=""):
+    w.define("work", WORK.format(doing=doing, done=done))
+
+
+def tick(w, minutes):
+    """The world's clock moves on: one second a reading."""
+    for _ in range(minutes * 60):
+        w.clock()
+
+
+def test_a_state_sorted_by_entered_shows_the_last_entry_first_whatever_the_number(world):
+    work(world)
+    c1, c2 = new(world, "work"), new(world, "work")
+    world.cards.set_state(str(c2), "done")
+    tick(world, 1)
+    world.cards.set_state(str(c1), "done")
+    assert numbers(world, "done", "work") == [c2, c1]
+    work(world, done='sort = { by = "entered" }')
+    assert numbers(world, "done", "work") == [c1, c2]
+
+
+def test_a_state_sorted_by_activity_groups_its_cards_by_what_they_do(world):
+    work(world)
+    c1, c2 = new(world, "work"), new(world, "work")
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    on = world.cards.on_board("work")
+    words = {p.card.id: p.activity.word for col in on.columns for s in col.states for p in s.cards}
+    assert words == {c1: "idle", c2: "running"}
+    assert numbers(world, "doing", "work") == [c2, c1]
+    work(world, doing='sort = { activity = ["idle"] }')
+    assert numbers(world, "doing", "work") == [c1, c2]
+
+
+def test_the_sort_changes_with_the_file_and_without_a_restart(world):
+    work(world, done='sort = { by = "entered" }')
+    c1, c2 = new(world, "work"), new(world, "work")
+    world.cards.set_state(str(c2), "done")
+    tick(world, 1)
+    world.cards.set_state(str(c1), "done")
+    assert numbers(world, "done", "work") == [c1, c2]
+    work(world)  # the file rewritten with no sort: the order as before
+    assert numbers(world, "done", "work") == [c2, c1]
+
+
+def test_a_sorted_column_does_not_move_while_nothing_changes(world):
+    work(world, doing='sort = { activity = ["running", "idle"], by = "entered" }', done='sort = { by = "entered" }')
+    cards = [new(world, "work") for _ in range(4)]
+    for c in cards[:2]:
+        world.cards.set_state(str(c), "done")
+    before = [numbers(world, s, "work") for s in ("doing", "done")]
+    tick(world, 60)
+    assert [numbers(world, s, "work") for s in ("doing", "done")] == before

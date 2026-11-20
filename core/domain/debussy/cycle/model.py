@@ -49,10 +49,11 @@ class Sort:
     def key(self, number: int, entered: str, word: str) -> tuple[int, bool, float, int]:
         """Where a card ranks, the smallest first: its group, then (by `entered`) no date last and the latest entry first, then its
         number, the highest first. Total: the numbers differ, so the order does not depend on the order the cards come in."""
-        group = self.activity.index(word) if word in self.activity else len(self.activity)  # type: ignore[arg-type]
+        group = self.activity.index(word) if word in self.activity else len(self.activity)
         if self.by != "entered":
             return group, False, 0.0, -number
         return (group, True, 0.0, -number) if not entered else (group, False, -instant(entered).timestamp(), -number)
+
 
 # ------------------------------------------------------------------------------------------------------------------ conditions
 

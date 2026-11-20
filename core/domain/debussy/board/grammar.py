@@ -210,7 +210,7 @@ import shlex
 import tomllib
 from collections.abc import Collection, Mapping
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, ArtifactType
 from debussy.board import poste
@@ -263,6 +263,7 @@ from debussy.cycle import (
     WATCH_POOL,
     WATCH_TRIES,
     Activity,
+    ActivityWord,
     CardType,
     ChildrenEnded,
     Column,
@@ -864,7 +865,7 @@ class _Reader:
         by = t.get("by", "newest")
         if by not in Sort.BY:
             raise self.bad(f"{at}.by", f"{by!r} n'est pas un départage (newest ou entered)")
-        return Sort(tuple(words), by)
+        return Sort(cast(tuple[ActivityWord, ...], tuple(words)), by)
 
     def demandable(self, value: Any, at: str) -> tuple[str, ...]:
         """The artifact types a state may be demanded: each one declared by a card type, once; a state with none is asked nothing."""
