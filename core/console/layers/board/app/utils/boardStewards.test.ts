@@ -9,7 +9,7 @@ const steward = (more: Partial<BoardStewardState> = {}): BoardStewardState => ({
 const NOW = Date.parse("2026-11-19T10:00:00Z");
 
 test("a duration is said in minutes under an hour, then in hours and minutes", () => {
-  assert.deepEqual([5, 60, 90, 240].map(boardMinutesText), ["5 min", "1 h", "1 h 30", "4 h"]);
+  assert.deepEqual([5, 60, 90, 240].map((m) => boardMinutesText(m)), ["5 min", "1 h", "1 h 30", "4 h"]);
 });
 
 test("an entry is found by its key, the post of a state being « stage:<state> »", () => {

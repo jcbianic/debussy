@@ -2,6 +2,8 @@
 // worded. The Card brick decides everything (who is in charge, which card is next, when): this words it. Without Vue or Nuxt: tested by
 // `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardUntilText } from "./boards.ts";
 
 /** A steward the board declares and where it is: its post, its status, the cards told to it (`kind` `task`: the guard; `stage`: a state's). */
@@ -20,34 +22,40 @@ export const boardStewardFor = (stewards: readonly BoardStewardState[] | undefin
   stewards?.find((m) => m.id === boardStageKey(state));
 
 /** A duration of minutes: « 5 min », « 1 h », « 1 h 30 ». */
-export const boardMinutesText = (m: number): string => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
+export const boardMinutesText = (m: number, { t }: Tongue = FRENCH): string =>
+  m < 60 ? t("board.minutes.minutes", { n: m }) : m % 60 ? t("board.minutes.hoursMinutes", { h: Math.floor(m / 60), m: m % 60 }) : t("board.minutes.hours", { n: m / 60 });
 
 /** What a task steward or a stage steward does, in a sentence turned from the fields of its entry (`stateLabel`: its state's label). */
-export function boardStewardDoes(m: BoardStewardState, stateLabel: string): string {
-  if (m.kind === "task") {
-    return `Prévenu de chaque carte arrêtée sans un mot depuis plus de ${boardMinutesText(m.stalled)} ; il demande à son handler de dire pourquoi. ${m.pool} carte${m.pool > 1 ? "s" : ""} au plus par agent.`;
-  }
-  if (m.archiving) return `Archiviste : prévenu de chaque carte qui atteint l'état de fin ${stateLabel}${m.after ? `, une fois qu'elle y est restée ${boardMinutesText(m.after)}` : ", à son entrée"} ; il écrit ce qu'elle garde d'elle-même.`;
-  return `Prévenu de chaque carte qui entre en ${stateLabel}${m.after ? `, une fois qu'elle y est restée ${boardMinutesText(m.after)}` : ", à son entrée"}, une fois par entrée.`;
+export function boardStewardDoes(m: BoardStewardState, stateLabel: string, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
+  if (m.kind === "task") return t("board.stewards.doesTask", { stalled: boardMinutesText(m.stalled, tongue), n: m.pool });
+  const when = m.after ? t("board.stewards.afterStay", { after: boardMinutesText(m.after, tongue) }) : t("board.stewards.atEntry");
+  if (m.archiving) return t("board.stewards.doesArchive", { state: stateLabel, when });
+  return t("board.stewards.doesStage", { state: stateLabel, when });
 }
 
 /** The next card to tell: « n° 57 dans 4 min », « n° 57 · due », or « à la prochaine entrée » when the brick knows none. */
-export function boardStewardNext(m: BoardStewardState, now: number): string {
-  if (!m.next_card) return "à la prochaine entrée";
-  return Date.parse(m.next_at) <= now ? `n° ${m.next_card} · due` : `n° ${m.next_card} ${boardUntilText(m.next_at, now)}`;
+export function boardStewardNext(m: BoardStewardState, now: number, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
+  if (!m.next_card) return t("board.stewards.nextEntry");
+  return Date.parse(m.next_at) <= now ? t("board.stewards.nextDue", { card: m.next_card }) : t("board.stewards.nextAt", { card: m.next_card, until: boardUntilText(m.next_at, now, tongue) });
 }
 
 /** A steward's status as a word (the brick's: `unborn`, `idle`, `running`, `failed`). */
-export const BOARD_STEWARD_STATUS: Record<string, string> = { running: "en cours", idle: "au repos", unborn: "pas encore né", failed: "en échec", off: "suspendu" };
+export const BOARD_STEWARD_STATUS: Record<string, MessageKey> = {
+  running: tk("board.stewards.status.running"), idle: tk("board.stewards.status.idle"), unborn: tk("board.stewards.status.unborn"), failed: tk("board.stewards.status.failed"), off: tk("board.stewards.status.off"),
+};
+/** A status said: the word of the table, or the brick's own when the console does not know it. */
+export const boardStewardStatus = (status: string, { label }: Tongue = FRENCH): string => (BOARD_STEWARD_STATUS[status] ? label(BOARD_STEWARD_STATUS[status]) : status);
 
 /** The minute an instant fell in, « 09:05 » (UTC, as the console's day times). */
 const clock = (at: string): string => new Date(at).toISOString().slice(11, 16);
 
 /** What a switched-off steward's mark says: « suspendu depuis 09:05 ». */
-export const boardOffText = (m: Pick<BoardStewardState, "off_since">): string => `suspendu depuis ${clock(m.off_since ?? "")}`;
+export const boardOffText = (m: Pick<BoardStewardState, "off_since">, { t }: Tongue = FRENCH): string => t("board.stewards.offText", { at: clock(m.off_since ?? "") });
 
 /** The banner of a steward switched off on this machine: the two effects, and, for the guard, that task stewards may be born (the brick's pool, no count). */
-export function boardOffBanner(m: BoardStewardState): string {
-  const back = m.kind === "task" ? `tout ce qui est dû part d'un coup, et de nouveaux task stewards peuvent naître, un par tranche de ${m.pool} cartes` : "tout ce qui est dû part d'un coup";
-  return `Suspendu sur cette machine depuis ${clock(m.off_since ?? "")} : rien ne lui est dit. Une session déjà au travail continue. À la reprise, ${back}.`;
+export function boardOffBanner(m: BoardStewardState, { t }: Tongue = FRENCH): string {
+  const back = m.kind === "task" ? t("board.stewards.backTask", { pool: m.pool }) : t("board.stewards.backAll");
+  return t("board.stewards.offBanner", { at: clock(m.off_since ?? ""), back });
 }

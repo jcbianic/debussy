@@ -472,8 +472,8 @@ export function boardSearch(query: RouteQuery): string {
 export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
 
 /** What a click on the steward's pill does, in words, for its tooltip. */
-export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null): string =>
-  steward ? `Parler au Steward du board ${b.name} (${steward.name})` : `Démarrer le Steward du board ${b.name}`;
+export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null, { t }: Tongue = FRENCH): string =>
+  steward ? t("board.stewards.talkTo", { board: b.name, steward: steward.name }) : t("board.stewards.start", { board: b.name });
 
 /** The board page's commands (ADR 0031): the previous and the next conversation with its steward, while its panel is open, and its deletion. */
 export const BOARD_COMMANDS: PageCommands = { page: tk("board.one"), list: [

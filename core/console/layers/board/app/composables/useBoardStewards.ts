@@ -10,6 +10,7 @@ const ROUTINE = "routine:";
 /** `board`: the board's id; `problem`: whether its definition is unreadable (it has no stewards to read then). */
 export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () => boolean) {
   const api = useBoardsApi();
+  const { t } = useI18n();
   const read = usePolledRead<BoardStewards | null>(() => `board-stewards-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.stewards(toValue(board))), { watch: [() => problem()] });
   const stewards = computed<BoardStewardState[]>(() => read.data.value?.stewards ?? []);
 
@@ -34,7 +35,7 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   // The conversation: with the session the post's most recent assignment holds now, read while it is open, said to by its id.
   const saying = useAct();
   const session = computed(() => (current.value?.agents.find((a) => a.name === keeper.value) ?? current.value?.agents[0])?.current ?? null);
-  const title = computed(() => `Conversation · ${session.value?.name ?? ""}`);
+  const title = computed(() => t("board.talk.title", { name: session.value?.name ?? "" }));
   const { read: conversation, chat } = useBoardSessionChat(computed(() => (talking.value ? session.value?.id ?? "" : "")), "board-stewards");
   const talk = () => { talking.value = true; };
   /** Say the message to the session of the post; false when it has none (not born) or nothing is written. */

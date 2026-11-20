@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import {
   boardCapacityText, boardCardWord, boardEveryText, boardRemovalText, boardRoutineAsks, boardRoutineNext, boardRoutineHeld, boardStateLineText,
-  boardStatsFacts, boardTabs, boardUnreadableText, boardUntilText, boardWaitingGroups, type BoardRoutine, type BoardStats, type BoardWaiting,
+  boardStatsFacts, boardStewardText, boardTabs, boardUnreadableText, boardUntilText, boardWaitingGroups, type BoardRoutine, type BoardStats, type BoardWaiting,
 } from "./boards.ts";
 import { boardQualityHot, boardQualitySeries, type BoardQuality } from "./boardQuality.ts";
+import { boardMinutesText, boardOffBanner, boardOffText, boardStewardDoes, boardStewardNext, boardStewardStatus, type BoardStewardState } from "./boardStewards.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -88,4 +89,37 @@ test("the quality trend is worded in English: the series, the numbers in its own
   assert.deepEqual([coverage!.label, coverage!.last, coverage!.gap], ["Coverage", "98.3%", "+0.8 pt"]);
   assert.deepEqual(boardQualityHot(t, en), { spots: [{ path: "a.py", weight: "16 × 1,704" }], share: "55%" });
   assert.deepEqual([boardQualitySeries(t, fr)[0]!.last, boardQualityHot(t, fr).spots[0]!.weight], ["1 100", "16 × 1 704"]);
+});
+
+const steward = (more: Partial<BoardStewardState> = {}): BoardStewardState => ({
+  id: "watch", kind: "task", state: "", post: { function: "board-steward", agents: [] }, brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
+  agents: [], status: "idle", in_charge: 0, cards: [], next_card: 0, next_at: "", off_since: "2026-11-19T09:05:30Z", ...more,
+} as unknown as BoardStewardState);
+
+test("what a steward does is turned in English from its fields, its pool agreeing at 0, 1 and 2", () => {
+  assert.deepEqual([0, 1, 2].map((pool) => boardStewardDoes(steward({ pool }), "", en)), [
+    "Told of every card stopped without a word for more than 15 min; it asks its handler to say why. 0 cards at most per agent.",
+    "Told of every card stopped without a word for more than 15 min; it asks its handler to say why. 1 card at most per agent.",
+    "Told of every card stopped without a word for more than 15 min; it asks its handler to say why. 2 cards at most per agent.",
+  ]);
+  const stage = steward({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0 });
+  assert.equal(boardStewardDoes(stage, "Landing", en), "Told of every card that enters Landing, on its entry, once per entry.");
+  assert.equal(boardStewardDoes({ ...stage, after: 240 }, "Build", en), "Told of every card that enters Build, once it has stayed there 4 h, once per entry.");
+  assert.match(boardStewardDoes({ ...stage, archiving: true }, "Done", en), /^Archivist: told of every card that reaches the end state Done, on its entry; it writes what the card keeps of itself\.$/);
+  assert.equal(boardStewardDoes(stage, "Atterrissage", fr), "Prévenu de chaque carte qui entre en Atterrissage, à son entrée, une fois par entrée.");
+});
+
+test("a steward's next card, its status, its pause and its durations are said in English", () => {
+  const NOW = Date.parse("2026-11-19T10:00:00Z");
+  assert.deepEqual([{ next_card: 57, next_at: "2026-11-19T10:04:00Z" }, { next_card: 57, next_at: "2026-11-19T09:59:00Z" }, { next_card: 0 }].map((m) => boardStewardNext(steward(m), NOW, en)), ["no. 57 in 4 min", "no. 57 · due", "at the next entry"]);
+  assert.deepEqual(["running", "idle", "unborn", "failed", "off", "inconnu"].map((s) => boardStewardStatus(s, en)), ["running", "at rest", "not born yet", "failed", "suspended", "inconnu"]);
+  assert.equal(boardOffText(steward(), en), "suspended since 09:05");
+  assert.match(boardOffBanner(steward({ pool: 5 }), en), /^Suspended on this machine since 09:05: nothing is told to it\. A session already at work goes on\. On resuming, everything due goes at once, and new task stewards may be born, one per slice of 5 cards\.$/);
+  assert.deepEqual([5, 60, 90, 240].map((m) => boardMinutesText(m, en)), ["5 min", "1 h", "1 h 30", "4 h"]);
+});
+
+test("a click on the steward's pill says what it does, in both languages", () => {
+  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }, en), "Talk to the Steward of the board Flux (steward-flux)");
+  assert.equal(boardStewardText({ name: "Flux" }, null, en), "Start the Steward of the board Flux");
+  assert.equal(boardStewardText({ name: "Flux" }, null, fr), "Démarrer le Steward du board Flux");
 });
