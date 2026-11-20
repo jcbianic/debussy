@@ -142,7 +142,7 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     )
     declare(world, "a", "")
     declare(world, "b", 'effort = "low"\n')
-    assert {"a", "b", "task-master"} <= set(world.assignments.declared())  # the files, and the templates of the package
+    assert {"a", "b", "task-steward"} <= set(world.assignments.declared())  # the files, and the templates of the package
     assert world.assignments.kinds() == {"a": "chief"}  # the first post it holds; none for the agent holding none
     [box, *_] = world.assignments.agents().posts
     assert (box.function, box.function_name) == ("chief", "Chef")  # the post's kind, labelled
@@ -543,7 +543,7 @@ def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_versio
 
 
 def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world):
-    for n in range(1001):  # an orchestrator's, one per owner: more owners than one expression of SQLite may name (1000)
+    for n in range(1001):  # a handler's, one per owner: more owners than one expression of SQLite may name (1000)
         world.assignments.birth(f"lead-{n}", Birth(role="lead", owner=f"ticket:{n}"))
     tell(world, "lead-1000", "x")
     d = world.assignments.agent("lead")

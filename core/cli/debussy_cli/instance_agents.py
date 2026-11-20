@@ -23,7 +23,7 @@ from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The agent templates Debussy carries, which the instance pulls into its agents/.", no_args_is_help=True)
 
-Template = Annotated[str, typer.Option("--template", help="The template's word (hr, board-master…).")]
+Template = Annotated[str, typer.Option("--template", help="The template's word (hr, board-steward…).")]
 
 
 @app.command("list")

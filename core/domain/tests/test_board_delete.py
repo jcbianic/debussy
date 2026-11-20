@@ -108,7 +108,7 @@ def test_a_board_that_does_not_exist_is_not_found(world):
         assert refusal(call) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_a_posts_board_is_refused_and_a_board_masters_goes_with_its_board(world):
+def test_a_posts_board_is_refused_and_a_board_stewards_goes_with_its_board(world):
     world.define("brd", '[board]\nname = "Brd"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
     world.boards.sync()
     assert poste.master_of("brd") in [b.id for b in world.boards.list().boards] and poste.INSTANCE in [
@@ -121,7 +121,7 @@ def test_a_posts_board_is_refused_and_a_board_masters_goes_with_its_board(world)
     ids = [b.id for b in world.boards.list().boards]
     assert (
         poste.master_of("brd") not in ids and not (world.folder / f"{poste.master_of('brd')}.toml").exists()
-    )  # its Board Master's requests go with it
+    )  # its Board Steward's requests go with it
     assert poste.INSTANCE in ids
     world.boards.sync()
     assert poste.master_of("brd") not in [b.id for b in world.boards.list().boards]  # and the pass does not write them again

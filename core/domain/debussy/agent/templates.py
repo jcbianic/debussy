@@ -1,6 +1,6 @@
 """templates: the agent templates the Debussy package carries and the instance pulls (ADR 0032, D6 bis; ADR 0042, D1 bis; ADR 0067). A
 template is only a model: an agent's file, complete (`templates/<word>.toml`). Pulling copies it into the instance's `agents/<word>.toml`
-under a first line `template = "<word>"` (ADR 0073): the Director's act, refused where an agent already comes from it, never done by
+under a first line `template = "<word>"` (ADR 0076): the Director's act, refused where an agent already comes from it, never done by
 `init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
 no version). A file of the template's word with no such line counts as pulled from it (transition, until the ids are issued).
 
@@ -67,7 +67,7 @@ class Templates:
         return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{made}.toml", "template")
 
     def resolve(self, ref: str) -> str:
-        """The agent a reference names (ADR 0073): an id that has a file is that agent; a template's word is the agent that comes from
+        """The agent a reference names (ADR 0076): an id that has a file is that agent; a template's word is the agent that comes from
         it, or, when none does, itself (the generic agent served under that word). INVALID when two agents come from the word."""
         if self._file(ref) is not None:
             return ref

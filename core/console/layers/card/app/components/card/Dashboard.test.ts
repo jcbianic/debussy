@@ -112,10 +112,10 @@ test("the lines that wait for an answer are drawn at the foot with the decisions
 
 // The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
 (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
-const ORCHESTRATOR = { id: "s1", name: "card-42", status: "idle" } as unknown as CardDetail["orchestrator"];
+const CARD_HANDLER = { id: "s1", name: "card-42", status: "idle" } as unknown as CardDetail["handler"];
 
-test("the talk tab draws the orchestrator's conversation, its page and what to tell it; a message goes up", async () => {
-  const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
+test("the talk tab draws the handler's conversation, its page and what to tell it; a message goes up", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /Échange/);
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
@@ -123,11 +123,11 @@ test("the talk tab draws the orchestrator's conversation, its page and what to t
   assert.deepEqual(emitted.tell, [[]]);
 });
 
-test("the talk tab of a card with no orchestrator says the first message starts it; while the conversation is read, it says so", async () => {
+test("the talk tab of a card with no handler says the first message starts it; while the conversation is read, it says so", async () => {
   const { find, set } = await mount(Dashboard, props({ tab: "echange" }));
   assert.match(find("[data-test=card-talk-start]")!.textContent!, /le premier message le démarre/);
   assert.equal(find("[data-test=card-talk-page]"), null);
-  await set({ detail: detail({ orchestrator: ORCHESTRATOR }) });
+  await set({ detail: detail({ handler: CARD_HANDLER }) });
   assert.match(find("[data-test=card-talk-start]")!.textContent!, /La conversation se lit/);
   assert.ok(find("[data-test=card-tell]"));
 });
@@ -138,8 +138,8 @@ const FAMILY = {
   messages: [], links: [],
 };
 
-test("the talk tab switches between the conversation and the tree of the orchestrator's family; its tabs stay in their column, as on every tab", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
+test("the talk tab switches between the conversation and the tree of the handler's family; its tabs stay in their column, as on every tab", async () => {
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
   assert.equal(find(".card-split")!.getAttribute("data-talk"), "true", "the talk is the one panel the page does not scroll (card.css)");
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=tree]"), null);
@@ -152,7 +152,7 @@ test("the talk tab switches between the conversation and the tree of the orchest
 });
 
 test("with no tree read yet, the tree view says so; another tab keeps its columns", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] } }));
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
   (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
   await nextTick();
   assert.match(find("[data-test=card-panel]")!.textContent!, /L'arbre se lit/);
@@ -165,7 +165,7 @@ test("the panel fills the window's height (data-fill) on the talk and on a type 
   assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
   const proto = { ...DEMO, form: "prototype" as const };
   assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
-  assert.equal(await fill({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
+  assert.equal(await fill({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
   for (const form of ["link", "questionnaire", "captures"] as const) {
     assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), null, form);
   }
