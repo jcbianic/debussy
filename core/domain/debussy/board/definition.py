@@ -125,6 +125,12 @@ class Definition:
         found += [("Task Master", self.watch.master)] if self.watch else []
         return found
 
+    def team(self) -> tuple[str, ...]:
+        """The board's team (ADR 0068): the agents that hold its posts, each once, in the order of the file, then those `[board] recruits`
+        lists that hold none. A file without the key has the holders alone."""
+        held = dict.fromkeys(id for _, p in self.posts() for id, _ in p.agents)
+        return tuple(dict.fromkeys([*held, *(self.recruits or ())]))
+
 
 def repositories_of(x: Definition, product: str) -> tuple[Repository, ...]:
     """The repositories of a board: its file's, or the instance's Product alone when its file names none (none without a Product)."""

@@ -63,6 +63,7 @@ def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = ()) -> str:
         [
             *_described(id, d),
             *_grouped(groups),
+            *_team(d),
             "",
             f"Le board lui-même et son journal : `debussy board show --id {id}`.",
         ]
@@ -84,6 +85,7 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
             "À lire pour t'orienter :",
             f"- `debussy board show --id {id} --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;",
             f"- `debussy board show --id {id} --card-type {t.id}` : le type de ta carte (`{t.id}`), ce qu'elle porte et ce que prend son journal.",
+            *_team(d),
             *(TESTING if d.tests else []),
         ]
     )
@@ -183,6 +185,12 @@ def _described(id: str, d: Definition) -> list[str]:
         own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
         lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
     return lines
+
+
+def _team(d: Definition) -> list[str]:
+    """The board's team as data, its agents' ids (`Definition.team`; their names are `debussy board show`'s): nothing for a board
+    that has none (card 42, D)."""
+    return ["", "L'équipe du board : " + ", ".join(f"`{a}`" for a in d.team()) + "."] if d.team() else []
 
 
 def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:

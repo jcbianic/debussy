@@ -403,7 +403,7 @@ class Boards:
             x = _read(b)
         except DomainError:
             x = None
-        team = {id for _, p in x.posts() for id, _ in p.agents} | set(x.recruits or ()) if x else set()
+        team = set(x.team()) if x else set()
         if agent not in team or x is None:
             raise refused(
                 "NOT_RECRUIT", f"{agent} n'est pas de l'équipe du board {b.id} : il se recrute, `board recruit`, avant qu'on lui parle"
@@ -702,7 +702,7 @@ class Boards:
             x = _read(b)
         except DomainError:
             return []
-        team = {id for _, p in x.posts() for id, _ in p.agents} | set(x.recruits or ())
+        team = set(x.team())
         return [
             Recruitable(agent=a.id, agent_name=a.name or a.id, has_face=bool(a.face))
             for a in self._agents.agents().agents
