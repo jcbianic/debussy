@@ -45,7 +45,7 @@ from __future__ import annotations
 import builtins
 import json
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -508,23 +508,28 @@ class Sessions:
         with self._lock:
             return self._store.names(ids)
 
-    def tree(self, key: str) -> Tree:
+    def tree(self, key: str, under: Mapping[str, str] = {}) -> Tree:
         """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below
-        it, depth first, with every message told to a session of it. A read: nothing is written."""
+        it, depth first, with every message told to a session of it. `under` draws sessions below others (session id to the id it hangs
+        from), for a brick above that owns them otherwise. A read: nothing is written."""
         with self._lock:
             focus = s = self._need(key)
             seen = {s.id}
             while s.owner.kind == "session" and (up := self._store.session(s.owner.ref)) is not None and up.id not in seen:
                 seen.add(up.id)
                 s = up
-            found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1)
+            found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1, under)
             partial = len(found) > tree.MAX_SESSIONS
             found = found[: tree.MAX_SESSIONS]
             ids = {x.id for x in found}
-            who = {x.owner.ref for x in found if x.owner.kind == "session"} | {m.by.ref for m in said if m.by.kind == "session"}
+            who = (
+                {x.owner.ref for x in found if x.owner.kind == "session"}
+                | set(under.values())
+                | {m.by.ref for m in said if m.by.kind == "session"}
+            )
             names = {**self._store.names(who), **{x.id: x.name for x in found}}
             kept = [m for m in said if m.session in ids]
-            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial)
+            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
