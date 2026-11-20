@@ -63,6 +63,7 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
                 model=str(ev.get("model") or ""),
                 tools=tuple(str(t) for t in ev.get("tools") or []),
                 servers=servers,
+                seen=True,
             )
         elif kind == "assistant":
             message = ev.get("message") or {}
