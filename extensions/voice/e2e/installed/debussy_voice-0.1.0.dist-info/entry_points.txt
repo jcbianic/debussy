@@ -1,8 +1,0 @@
-[debussy.extensions]
-voice = debussy_voice:wire
-
-[debussy.gateway]
-voice = debussy_voice.gateway
-
-[debussy.console]
-voice = debussy_voice
