@@ -449,7 +449,10 @@ def awaiting_since(
     deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
     answer it was given (`replies`). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
     last = max((at[n] for n in replies if n in at), default="")
-    return min((max(last, *(at[deposits[a]] for a in x)) if x else max(last, default) for x in on), default="")
+    return min(
+        (max(last, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) if x else max(last, default) for x in on),
+        default="",
+    )
 
 
 def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
@@ -461,6 +464,12 @@ def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
 def minutes(since: str, now: str) -> float:
     """The minutes from one of the ledger's stamps to another."""
     return seconds(since, now) / 60
+
+
+def pieces(t: CardType, x: Decision, f: Facts) -> tuple[str, ...]:
+    """What a decision covers on this card: the artifact types of its `on` that the card must carry, and those it may go without
+    once deposited; an optional one not deposited is ignored (ADR 0021, card 67)."""
+    return tuple(a for a in x.on if f.deposits.get(a) or not ((d := t.artifact(a)) and d.optional))
 
 
 def green(x: Decision, f: Facts) -> bool:

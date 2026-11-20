@@ -63,8 +63,9 @@ class CycleRules:
         return [MoveView(state=s.id, label=s.label, refused=why) for s, why in self._cycle.moves(facts)]
 
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the card awaits (`judge.Cycle.awaited`)."""
-        return [DecisionView.of(x) for x in self._cycle.awaited(facts)]
+        """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""
+        t = self._cycle.type_of(facts)
+        return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.awaited(facts)]
 
     def allow(self, facts: d.Facts, decision: str, option: str, note: str) -> Allowed:
         """A decision the card may be given, or refused (`judge.Cycle.allow`)."""
