@@ -63,8 +63,13 @@ class CycleRules:
         return [MoveView(state=s.id, label=s.label, refused=why) for s, why in self._cycle.moves(facts)]
 
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the card awaits (`judge.Cycle.awaited`)."""
-        return [DecisionView.of(x) for x in self._cycle.awaited(facts)]
+        """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""
+        t = self._cycle.type_of(facts)
+        return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.awaited(facts)]
+
+    def due(self, facts: d.Facts) -> list[DecisionView]:
+        """The decisions the card is due: its orchestrator must deposit their pieces first (`judge.Cycle.due`)."""
+        return [DecisionView.of(x) for x in self._cycle.due(facts)]
 
     def allow(self, facts: d.Facts, decision: str, option: str, note: str) -> Allowed:
         """A decision the card may be given, or refused (`judge.Cycle.allow`)."""
@@ -97,6 +102,7 @@ class CycleRules:
         now: str,
         spoke: str = "",
         opened: Sequence[int] = (),
+        session: str = "",
     ) -> d.Doing:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
@@ -118,8 +124,56 @@ class CycleRules:
             entered=entered,
             now=now,
         )
+        who, what = self._waits(doing.word, facts, awaited, asked, opened, session, works)
+        doing = replace(doing, waits_for=who, waits_on=what)
         watch = self._watch
-        return replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now)) if watch else doing
+        return (
+            replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits)))
+            if watch
+            else doing
+        )
+
+    def _waits(
+        self,
+        word: str,
+        facts: d.Facts,
+        awaited: Sequence[DecisionView],
+        asked: Sequence[WaitingView],
+        opened: Sequence[int],
+        session: str,
+        works: d.Works,
+    ) -> tuple[str, str]:
+        """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
+        line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
+        name, or what the card says of what waits (`works.wait`); its orchestrator, once it rests, for the pieces it still owes
+        (`judge.Cycle.owed`). A card in line by its rank (`works.turn`) waits for its own session's place."""
+        wait = works.wait
+        lines = [w.id for w in asked if w.answerable]
+        if word == "asks":
+            return "director", f"réponse à la question {lines[0]}" if lines else f"réponse au questionnaire {opened[0]}"
+        if word == "awaits" and awaited:
+            return "director", awaited[0].label
+        if word == "running":
+            return (wait.who, wait.what) if wait else ("", "")
+        if word == "queued":
+            if works.turn or not (wait or works.sub_waiting):
+                return "queue", f"session {session}"
+            return (wait.who, wait.what) if wait else ("queue", f"message à une sous-session de {session}, attend une place")
+        if word == "idle" and (owed := self._cycle.owed(facts)):
+            return "orchestrator", ", ".join(
+                f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed
+            )
+        return "", ""
+
+    def silences_at(self, word: str, last: str) -> str:
+        """The instant a card doing `word` is silent by the board's watch (`d.Watch.silences_at`); empty without a watch, or when it
+        is no candidate."""
+        return self._watch.silences_at(word, last) if self._watch else ""
+
+    def stalls_at(self, word: str, since: str, spoke: str) -> str:
+        """The instant a card doing `word` since `since` is stalled by the board's watch (`d.Watch.stalls_at`); empty without a watch,
+        or when it is no candidate."""
+        return self._watch.stalls_at(word, since, spoke) if self._watch else ""
 
     @property
     def watched(self) -> bool:
@@ -129,6 +183,11 @@ class CycleRules:
     def kinds(self, facts: d.Facts) -> tuple[str, ...]:
         """The kinds of line the card's own type declares: a line of one says where the card is, as `progress` does."""
         return tuple(k.id for k in self._cycle.type_of(facts).journal)
+
+    def question(self, facts: d.Facts) -> str:
+        """The kind of line the Director answers on the card's type (ADR 0046, D5), the one the core asks him with; empty: the type has none."""
+        q = self._cycle.type_of(facts).question()
+        return q.id if q else ""
 
     def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> Asked:
         """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`judge.Cycle.demand`)."""

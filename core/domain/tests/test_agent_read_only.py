@@ -1,4 +1,4 @@
-"""A birth may mark its agent read-only (ADR 0068): at its launch the agent loses the tools that write (Write, Edit,
+"""A birth may mark its agent read-only (ADR 0075): at its launch the agent loses the tools that write (Write, Edit,
 NotebookEdit) and delegate (Agent), and Bash is read as the patterns the bricks above hand over as reads. Declared, not proven: a Bash
 pattern does not bound Bash under `bypassPermissions` (measured). The agent stays the file's: no new version, and the same assignment
 without the mark is launched as before."""

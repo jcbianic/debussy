@@ -3,6 +3,7 @@
 import json
 
 from debussy.board import CloneView
+from debussy.card import NewCard
 from debussy_cli.board import clone_text
 
 LIVRAISON = """# Un board de la livraison
@@ -184,7 +185,7 @@ def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cl
     world.boards.tell("b", "Et ensuite ?")  # queued while it runs
     world.agent.usage(first.run, used=160_000, window=200_000)
     world.agent.finish(first.run, result="Deux cartes attendent.")
-    world.sessions.sweep(renew=world.debussy.renewal)
+    world.sessions.sweep()
     assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved master-b"
     out = cli("board", "show", "--id", "b").output
     assert "handover master-b : Deux cartes attendent." in out
@@ -640,3 +641,91 @@ def test_talk_says_something_to_a_recruit_in_a_conversation_of_the_board_and_ref
     assert cli("board", "talk", "--id", "livraison", "--agent", "debussy", "x").exit_code == 3  # NOT_RECRUIT
     assert cli("board", "talk", "--id", "livraison", "x").exit_code == 2  # no agent
     assert cli("agent", "talk", "--id", "debussy", "x").exit_code == 0  # its own page still talks to it
+
+
+def test_a_boards_masters_are_said(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nmaster = "lander"\nmaster_after = "4h"\n',
+    )
+    world.define("plain", LIVRAISON)
+    r = cli("board", "masters", "--id", "b")
+    assert r.exit_code == 0 and r.output.splitlines() == [
+        "watch: task master, post gardien (100%), stalled 15m, pool 5: unborn",
+        "stage:landing: stage master of landing, post lander (100%), after 4h: unborn",
+    ]
+    data = json.loads(cli("board", "masters", "--id", "b", "--json").output)
+    assert [m["id"] for m in data["masters"]] == ["watch", "stage:landing"]
+    assert cli("board", "masters", "--id", "plain").output.strip() == "plain: no master (no [watch], no stage master)"
+    assert cli("board", "masters", "--id", "zz").exit_code == 1
+    assert cli("board", "masters").exit_code == 2
+
+
+def test_the_masters_of_a_board_say_their_agents_and_their_cards(world, cli):
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n')
+    world.at = "2026-11-10T10:00:00Z"
+    card = world.cards.create(NewCard(title="Une", board="b")).id
+    world.agent.finish(world.sessions.get(world.cards.get(str(card)).orchestrator.name).runs[-1].id)
+    world.sessions.sweep()
+    out = cli("board", "masters", "--id", "b").output.splitlines()
+    assert f"  card {card} « Une » due at 2026-11-10T10:01:00Z, not told" in out and f"  next: card {card} at 2026-11-10T10:01:00Z" in out
+    world.at = "2026-11-10T10:02:00Z"
+    world.cards.sweep()
+    out = cli("board", "masters", "--id", "b").output.splitlines()
+    assert out[0].endswith(": running") and out[1].startswith("  agents: task-b-1 (session id-")
+    assert f"  card {card} « Une » stalled since 2026-11-10T10:00:00Z, told, kept by task-b-1" in out
+
+
+def test_a_master_is_switched_off_and_on_and_the_file_stays_the_same(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nmaster = "lander"\n',
+    )
+    r = cli("board", "master", "off", "--id", "b", "--post", "watch")
+    assert r.exit_code == 0 and r.output.splitlines()[0].startswith(
+        "watch: task master, post gardien (100%), stalled 15m, pool 5: off since "
+    )
+    assert cli("board", "master", "off", "--id", "b", "--post", "stage:landing", "--json").exit_code == 0
+    assert [m["status"] for m in json.loads(cli("board", "masters", "--id", "b", "--json").output)["masters"]] == ["off", "off"]
+    assert cli("board", "file", "--id", "b").output.strip().endswith(": same")
+    on = json.loads(cli("board", "master", "on", "--id", "b", "--post", "watch", "--json").output)
+    assert [m["status"] for m in on["masters"]] == ["unborn", "off"]
+    assert cli("board", "master", "on", "--id", "b", "--post", "stage:nowhere").exit_code == 1
+    assert cli("board", "master", "on", "--id", "b").exit_code == 2  # --post is asked for
+
+
+WATCHING = LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n'
+
+
+def stall_one(world, title="Une carte"):
+    """A card whose orchestrator rested a minute ago: stalled."""
+    c = world.cards.create(NewCard(title=title, board="b"))
+    world.agent.finish(world.sessions.get(world.cards.get(str(c.id)).orchestrator.name).runs[-1].id)
+    world.sessions.sweep()
+    for _ in range(60):
+        world.clock()
+    return c.id
+
+
+def test_a_boards_watch_says_who_keeps_which_card_and_at_which_try(world, cli):
+    world.define("b", WATCHING)
+    world.define("plain", LIVRAISON)
+    assert cli("board", "watch", "--id", "b").output.strip() == "b: no card kept"
+    c = stall_one(world)
+    assert cli("board", "watch", "--id", "b").output.splitlines()[-1] == f"not told yet: {c}"
+    world.cards.sweep()
+    r = cli("board", "watch", "--id", "b")
+    lines = r.output.splitlines()
+    assert r.exit_code == 0 and lines[0].startswith("task-b-1 (")
+    assert lines[1].startswith(f"  card {c} « Une carte » at todo: try 1/2, told ") and "stopped since" in lines[1]
+    assert "asks the Director" not in r.output and "not told yet" not in r.output
+    got = json.loads(cli("board", "watch", "--id", "b", "--json").output)
+    assert got["board"] == "b" and got["unsaid"] == []
+    assert (got["keepers"][0]["name"], got["keepers"][0]["cards"][0]["n"], got["keepers"][0]["cards"][0]["tries"]) == ("task-b-1", 1, 2)
+    assert cli("board", "watch", "--id", "plain").output.strip() == "plain: no card kept"
+    assert cli("board", "watch", "--id", "zz").exit_code == 1
+    assert cli("board", "watch").exit_code == 2
