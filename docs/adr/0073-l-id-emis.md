@@ -1,4 +1,4 @@
-# ADR 0071 — L'id est émis par le système, opaque et immuable ; seul le nom se renomme
+# ADR 0073 — L'id est émis par le système, opaque et immuable ; seul le nom se renomme
 
 **Statut** : proposé (2026-11-19), carte 58 de l'instance medicis, en attente de la confirmation du Directeur, qui vaut pour les
 choix H1 à H12 ci-dessous. **Amende** l'ADR 0062 (une migration peut changer la clé du propriétaire d'une ligne), l'ADR 0017 (D1 : le

@@ -296,14 +296,14 @@ What Debussy gives a board or an agent at its birth and keeps for ever: six char
 (`k7m2qx`), drawn by the module `ids` and recorded in the registry the moment it is made. Nobody chooses or types a new one; its value
 always comes from an output of Debussy, and the file `boards/<id>.toml` or `agents/<id>.toml` is named by it. It means nothing and never
 changes: only the **name** is renamed. The engine adopts only the files whose id it issued; the format alone proves nothing, as it can be
-imitated by hand (ADR 0071). Cards keep their integer, sessions their uuid, vocabulary its words: those are no issued ids. French: *id émis*.
+imitated by hand (ADR 0073). Cards keep their integer, sessions their uuid, vocabulary its words: those are no issued ids. French: *id émis*.
 _Avoid_: Slug, key (a **party**'s key is another thing), handle, uuid
 
 **Name** (*nom*):
 What a board or an agent is called for the Director to read: a board's `name`, an agent's `[persona] name`. The only thing renamed, shown
 beside the id in every list, deduced from by nothing; two boards may bear the same. The CLI never resolves one to an id. A session's or an
-assignment's name is a different thing: a label, and the address of an assignment, composed but never read back (ADR 0071). French: *nom*.
-_Avoid_: Id, label (a word of the schema's, ADR 0071, D3), title (a card's)
+assignment's name is a different thing: a label, and the address of an assignment, composed but never read back (ADR 0073). French: *nom*.
+_Avoid_: Id, label (a word of the schema's, ADR 0073, D3), title (a card's)
 
 ### Agents
 
@@ -327,7 +327,7 @@ A model: an agent's file, complete (instructions, tools, **brief**), that the De
 agent it makes (`hr`, `instance-master`, `instance`, `board-master`, `card-orchestrator`, `stage-master`,
 `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
 not an agent, is no layer of one and has no post: once copied, the agent keeps only its word, `template`, as a provenance with no version, and
-no resolution at loading (ADR 0032, 0042, 0067, amended by 0071). French: *template d'agent*.
+no resolution at loading (ADR 0032, 0042, 0067, amended by 0073). French: *template d'agent*.
 _Avoid_: Default agent, built-in agent, preset (a board's, ADR 0054), blueprint
 
 **Pull** (a template):
@@ -339,7 +339,7 @@ _Avoid_: Install, apply, import
 The word of the **agent template** an agent's file was copied from, written at the top of the file by the pull (`template = "hr"`): its
 provenance, no version, which the agent never receives and which is none of its version. It is how the core finds the agent a post of its own
 defaults to (`board-master`, `instance-master`, `hr`, `instance`, `card-orchestrator`): a reference that is a template's word means the agent
-whose `template` it is, or the generic agent if none is. `function` stays refused (ADR 0071, amending 0067, D4). French: *modèle (`template`)*.
+whose `template` it is, or the generic agent if none is. `function` stays refused (ADR 0073, amending 0067, D4). French: *modèle (`template`)*.
 _Avoid_: Function (refused), role, version
 
 **Generic agent**:
@@ -846,7 +846,7 @@ _Avoid_: Inbox, queue, ticket board
 The key of a post board's file that says whom its requests are made to: `"instance"` (the Instance Master) or `"master:<id of the board>"`
 (that board's Board Master). Written by the core alone, invalid in a file that does not take the post model; the address of a request, the
 deletion of a board (which takes the post board that names it) and what is asked of a post are read there, never in the board's id, which is
-neither composed nor prefixed (ADR 0071, amending 0051, D5). French: *`for` (board de poste)*.
+neither composed nor prefixed (ADR 0073, amending 0051, D5). French: *`for` (board de poste)*.
 _Avoid_: Owner (a card's, an assignment's), parent, target
 
 **Request** (*requête*):
