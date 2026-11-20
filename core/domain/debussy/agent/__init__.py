@@ -11,7 +11,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     assignments.delegate(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
-                                  # below its own in the line (ADR 0042, D7): a delegation, owned by its assignment; refused out of the line
+                                  # declared (ADR 0071, D2): a delegation, owned by its assignment; refused when it is in the chain
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
     assignments.agents()                                   # every agent declared (the instance's) or played, each completed, with its assignments
@@ -28,7 +28,7 @@ Its interface is this package, and nothing else may be imported from outside the
     free_conversation("master", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads); is_conversation_of(name, "master", id)
                                   # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
-    assignments.renewal("assignment:3", "lead")   # when its sessions give way to a new one: its threshold (ADR 0042, D6), the pass's word
+    assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their launch arguments (worked out again each time)
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
                                   # a relief relieved: a new assignment born, told the text and what waited; the former one archived
 
@@ -40,6 +40,9 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.skills                the libraries of skills the instance plugs in, and what an agent has installed (ADR 0066): `.sources()`,
                                   `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`, `.show(name)`, `.installed(id)`,
                                   `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
+
+    assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
+                                  `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
 
     assignments.skill_usage("lead")   what it did with its skills over all its sessions: calls, last use, never used (`SkillUsage`; reads their streams)
 
@@ -73,11 +76,13 @@ the package carries, what the instance pulls of them). Refusals are `kernel.erro
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 
 from debussy.agent.conversation import free as free_conversation
 from debussy.agent.conversation import is_of as is_conversation_of
 from debussy.agent.conversation import live as live_conversation
 from debussy.agent.conversation import pick as pick_conversation
+from debussy.agent.documents import DocumentList, DocumentRead
 from debussy.agent.fiche import brief as agent_fiche
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
@@ -125,6 +130,7 @@ def wire(
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
     denied: Sequence[str] = (),
+    repo: Callable[[], Path | None] = lambda: None,
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
@@ -143,6 +149,8 @@ def wire(
         relief=relief,
         denied=denied,
         skills=library,
+        runtime=settings.runtime,
+        repo=repo,
     )
 
 
@@ -172,6 +180,8 @@ __all__ = [
     "Birth",
     "Citation",
     "Delegation",
+    "DocumentList",
+    "DocumentRead",
     "Installed",
     "Learning",
     "Library",

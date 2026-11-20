@@ -172,7 +172,7 @@ class Instance(View):
     archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
     former: tuple[
         Former, ...
-    ] = ()  # where its file still says a former form, read for a version (ADR 0069, 0070): `[instance] master`, `[priority] functions`
+    ] = ()  # where its file still says a former form, read for a version (ADR 0073, 0074): `[instance] master`, `[priority] functions`
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     steward: Any = Field(
         default=None, exclude=True
@@ -295,7 +295,7 @@ def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
 
 def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:
     """`[priority]` read, and where it still says a former form: the key `functions` reads as `posts`, a former word (`orchestrator`,
-    `board-master`…) as the one that replaces it (ADR 0069, 0070); both the new and the former, at once, are refused."""
+    `board-master`…) as the one that replaces it (ADR 0073, 0074); both the new and the former, at once, are refused."""
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
     if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042

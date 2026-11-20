@@ -1,14 +1,36 @@
 <script setup lang="ts">
 // A markdown text (what an agent writes), drawn as elements from parseMarkdown's tree, never as HTML text: nothing in it can run. Its
-// headings start at h3, under the page's.
-const props = defineProps<{ text: string }>();
+// headings start at h3, under the page's (`under`: how many levels below h1 they start, 2 by default). `outlined` makes it a document of
+// sections: its headings carry their id, an internal link (`[voir](#section)`) is a link, and the section the address names (`#md-…`) is
+// brought up once the text is there (the router scrolls before it is, and the focus follows the scroll so that Tab goes on from the section).
+const props = withDefaults(defineProps<{ text: string; under?: number; outlined?: boolean }>(), { under: 2, outlined: false });
+const route = useRoute();
 const blocks = computed(() => parseMarkdown(props.text));
+provide("mdOutlined", toRef(props, "outlined"));
+let settling: ResizeObserver | undefined;
+function reach() {
+  settling?.disconnect();
+  if (!props.outlined) return;
+  const id = route.hash.slice(1);
+  if (!id || !blocks.value.some((b) => b.kind === "heading" && b.id === id)) return;
+  const heading = document.getElementById(id);
+  heading?.scrollIntoView({ block: "start" });
+  heading?.focus({ preventScroll: true });
+  // The page's header shrinks once the page is scrolled, and what is under it moves up: the heading is put back on its line while the page settles.
+  if (!heading || typeof ResizeObserver === "undefined") return;
+  settling = new ResizeObserver(() => heading.scrollIntoView({ block: "start", behavior: "instant" }));
+  settling.observe(document.documentElement);
+  setTimeout(() => settling?.disconnect(), 500);
+}
+onBeforeUnmount(() => settling?.disconnect());
+onMounted(reach);
+watch([() => route.hash, blocks], reach, { flush: "post" });
 </script>
 
 <template>
   <div class="md">
     <template v-for="(b, i) in blocks" :key="i">
-      <component :is="`h${Math.min(6, b.level + 2)}`" v-if="b.kind === 'heading'"><BaseMarkdownInline :nodes="b.inline" /></component>
+      <component :is="`h${Math.min(6, b.level + under)}`" v-if="b.kind === 'heading'" :id="outlined ? b.id : undefined" :tabindex="outlined ? -1 : undefined"><BaseMarkdownInline :nodes="b.inline" /></component>
       <p v-else-if="b.kind === 'paragraph'"><BaseMarkdownInline :nodes="b.inline" /></p>
       <pre v-else-if="b.kind === 'code'" :data-lang="b.lang || undefined"><code>{{ b.text }}</code></pre>
       <blockquote v-else-if="b.kind === 'quote'"><BaseMarkdownInline :nodes="b.inline" /></blockquote>
@@ -16,7 +38,7 @@ const blocks = computed(() => parseMarkdown(props.text));
         <li v-for="(item, j) in b.items" :key="j">
           <BaseMarkdownInline :nodes="item.inline" />
           <component :is="item.sub.ordered ? 'ol' : 'ul'" v-if="item.sub" :start="item.sub.start === 1 ? undefined : item.sub.start">
-            <li v-for="(under, k) in item.sub.items" :key="k"><BaseMarkdownInline :nodes="under.inline" /></li>
+            <li v-for="(sub, k) in item.sub.items" :key="k"><BaseMarkdownInline :nodes="sub.inline" /></li>
           </component>
         </li>
       </component>
