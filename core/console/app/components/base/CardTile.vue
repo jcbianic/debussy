@@ -31,13 +31,13 @@ const miss = computed(() => tileMiss(a.value, tongue.value));
   <article v-if="meta" class="cardtile" data-activity="meta" data-meta data-test="board-card">
     <div class="cardtile__band" data-test="board-card-band">
       <UIcon name="i-lucide-git-fork" class="icon-s" />
-      <b>Carte mère</b>
+      <b>{{ t('shell.split.motherLabel') }}</b>
     </div>
     <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
     <p class="cardtile__meta">
       <BaseSplitBar :cards="meta.cards" />
-      <span class="num" data-test="split-count">{{ meta.done }} {{ meta.done > 1 ? "terminées" : "terminée" }} sur {{ meta.total }}</span>
-      <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ meta.waiting }} {{ meta.waiting > 1 ? "vous attendent" : "vous attend" }}</span>
+      <span class="num" data-test="split-count">{{ t('shell.split.progress', { n: meta.done, total: meta.total }) }}</span>
+      <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ t('shell.split.waiting', { n: meta.waiting }) }}</span>
     </p>
   </article>
   <article v-else class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
