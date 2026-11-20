@@ -1,4 +1,4 @@
-// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, else the one it opens on: what a decision awaits, else the talk if its orchestrator said what is not read, `useCardSeen`), the state put forward
+// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: what a decision awaits, else the talk if its orchestrator said what is not read, `useCardSeen`), the state put forward
 // on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time) and the split of its cost, which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
@@ -20,7 +20,10 @@ export function useCardPage(id: Ref<string>) {
   watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = cardDefaultTab(data.value?.groups ?? [], seen.opened.value); });
   watch(tab, (t) => { talking.value = t === CARD_TALK_TAB; }, { immediate: true });
   /** Opens a tab; the address keeps it. */
-  const setTab = (t: string) => navigateTo({ query: { ...route.query, vue: t } }, { replace: true });
+  const setTab = (t: string) => {
+    const { v: _, ...rest } = route.query;   // a version is a tab's: the next tab opens on its newest
+    return navigateTo({ query: { ...rest, vue: t } }, { replace: true });
+  };
   /** Puts a state of the course forward (none: takes it back); its journal shows it. */
   const setFocus = (s: string | null) => {
     focus.value = s;
@@ -29,10 +32,11 @@ export function useCardPage(id: Ref<string>) {
   const moved = () => data.value && [data.value.activity.word, data.value.activity.active, data.value.activity.cost_usd, data.value.journal.length];
   const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
-  /** The page of the open tab's artifact, its last version: given when the tab holds a version that has a page. */
+  const version = useCardVersion(() => shelf.value, () => `${id.value}/${tab.value}`);
+  /** The page of the open tab's artifact, the version shown: given when the tab holds a version that has a page. */
   const openArtifact = () => {
-    const last = shelf.value?.versions.at(-1);
-    return data.value && shelf.value && last && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, last.n)) : undefined;
+    const n = version.shown.value;
+    return data.value && shelf.value && n && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, n)) : undefined;
   };
   const box = ref("");   // the box of a dag that is open (empty: the DAG in full); the page holds it, the dag draws it
   watch([id, tab], () => { box.value = ""; });
@@ -58,7 +62,8 @@ export function useCardPage(id: Ref<string>) {
     ),
     ...dag.acts(),
   }));
-  const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits.filter((d) => !d.pruned)) ?? []);
+  // The texts of the version shown; a dag is always read at its last version (the boxes as they are now), whatever the version pinned.
+  const texts = useCardTexts(() => id.value, () => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1) : shelf.value?.versions.find((v) => v.n === version.shown.value))?.deposits.filter((d) => !d.pruned) ?? []);
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();
@@ -107,5 +112,5 @@ export function useCardPage(id: Ref<string>) {
     return done;
   };
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

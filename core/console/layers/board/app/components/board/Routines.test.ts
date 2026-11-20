@@ -19,7 +19,7 @@ test("a routine says its interval, what it asks, when the next card is due and t
   assert.equal(text(find, `${r} [data-test=board-routine-asks]`), "Demande : quota « ok » au pire · 1 place libre");
   assert.equal(text(find, `${r} [data-test=board-routine-next]`), "prochaine dans 12 min");
   assert.equal(text(find, `${r} [data-test=board-routine-last]`), "Dernière carte : n° 12 · il y a 18 min");
-  assert.equal(find(`${r} [data-test=board-routine-last] a`)!.getAttribute("href"), "/boards/flux/cards/12");
+  assert.equal(find(`${r} [data-test=board-routine-last] a`)!.getAttribute("href"), "/cards/12");
 });
 
 test("a routine that never opened a card, and is switched off, says so, asks nothing, and offers to switch it on", async () => {

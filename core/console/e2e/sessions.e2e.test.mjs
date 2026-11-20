@@ -1005,7 +1005,7 @@ test("the sessions a card owns are in its rail", async () => {
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
   await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
-  assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\s+self/);
+  assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\t[^\t]+\tself/);   // its state, then what it is doing (any word: Table.test.ts says which), then its board
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/cards/1");
   await page.goto(`${BASE}/boards/self`);
@@ -1676,7 +1676,9 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   const { id } = await r.json();
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
-  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo);
+  const schema = join(tmp, "schema.svg");
+  writeFileSync(schema, '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="white"/></svg>');
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo, "--file", schema);
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator(`[data-test=rail-agent-card-orchestrator]`).waitFor();   // started with the card: among the agents that intervened
@@ -1684,8 +1686,13 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
   // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
-  await page.locator("[data-test=card-versions] img").waitFor();
-  assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  await page.locator("[data-test=card-versions] img").first().waitFor();
+  assert.ok(await page.locator("[data-test=card-versions] img[alt='demo.png']").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  // The console is dark by default: an SVG, drawn for a light page, is inverted there (hues kept); a raster never is.
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), true);
+  const filter = (alt) => page.locator(`[data-test=card-versions] img[alt='${alt}']`).evaluate((img) => getComputedStyle(img).filter);
+  assert.equal(await filter("schema.svg"), "invert(1) hue-rotate(180deg)");
+  assert.equal(await filter("demo.png"), "none");
   // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
   assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
@@ -1764,7 +1771,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.waitForFunction(() => /bg-primary/.test(document.querySelector("[data-test=card-option-validation-fix]")?.className ?? ""));   // a note: « Corriger » takes over
   if (process.env.E2E_SHOTS) { await page.mouse.move(0, 0); await page.waitForTimeout(500); await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-2-note.png") }); }   // for a demo, not a check
   await page.click("[data-test=card-option-validation-fix]");
-  await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
+  await page.locator("[data-test=card-version-1] [data-test=card-version-meta]", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
@@ -1884,7 +1891,7 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   assert.equal(await tile.getAttribute("data-activity"), "awaits");
   assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /attend : Validation/);
   await tile.locator("[data-test=board-decide]").click();
-  await page.waitForURL(`**/cards/${id}`);
+  await page.waitForURL(`**/boards/livraison?decide=${id}`);   // « Trancher » opens the verdict where the card is: a panel on the board
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
@@ -1984,9 +1991,49 @@ test("the header leads to the next card that awaits the Director, and so does a 
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
   assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
-  await page.locator("[data-test=journal], [data-test=card-version-1] summary", { hasText: /Validation : Validé/ }).first().waitFor();
+  await page.locator("[data-test=journal], [data-test=card-version-1] [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/cards/${first}`));
   assert.deepEqual(awaiting(), []);
+});
+
+test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivante », then nothing is left to decide", async () => {
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
+  for (const a of awaiting()) {   // a clean list, as above
+    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");
+    else debussy("card", "archive", "--id", String(a.card.id));
+  }
+  const open = async (title) => {
+    const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, board: "livraison" }) });
+    const { id } = await r.json();
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
+    return id;
+  };
+  const first = await open("Panneau, la première");
+  const second = await open("Panneau, la seconde");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(`${BASE}/boards/livraison`);
+  await boardCard("Panneau, la première").locator("[data-test=board-decide]").click();
+  const panel = page.locator("[data-test=card-decisions]");
+  await panel.waitFor();
+  await page.waitForURL(`**/boards/livraison?decide=${first}`);
+  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 restante)" }).waitFor();
+  await page.keyboard.press("Escape");   // Escape closes the panel
+  await panel.waitFor({ state: "detached" });
+  assert.ok(!page.url().includes("decide="));
+  await page.locator("[data-test=board-to-decide]").click();   // the header's pill opens it on the card that has waited longest
+  await panel.waitFor();
+  await page.waitForURL(`**/boards/livraison?decide=${first}`);
+  await page.click("[data-test=card-option-validation-ok]");   // Go: the panel stays on the card, which says so, and offers the next
+  await page.locator("[data-test=card-decide-nothing]", { hasText: "Déjà tranchée" }).waitFor();
+  await page.click("[data-test=card-decide-next]");
+  await page.waitForURL(`**/boards/livraison?decide=${second}`);
+  await page.click("[data-test=card-option-validation-ok]");   // the last one: nothing is left
+  await page.getByText("Plus rien à trancher sur ce board.").waitFor();   // said in a toast
+  await panel.waitFor({ state: "detached" });
+  assert.deepEqual(awaiting().filter((a) => a.word === "awaits"), []);
+  await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 // ---- captures (ADR 0033): a manifest and its images, consulted key by key, side by side or stacked, zoomed, commented
@@ -2745,6 +2792,56 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, closed 
   await page.locator("[data-test=card-image-open]").first().waitFor();
 });
 
+test("the version shown takes the window's height: its body alone scrolls from 700 px tall and 901 wide; under it the page does, and the Échange stays as it was", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une note longue à valider", board: "livraison" }) })).json();
+  const note = join(tmp, "longue.md");
+  writeFileSync(note, "# Une note longue\n\n" + Array.from({ length: 120 }, (_, i) => `Le paragraphe ${i + 1} de la note, assez long pour que le texte dépasse la hauteur de la fenêtre.`).join("\n\n"));
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", note).status, 0);
+  const before = errors.length;
+  const open = async (width, height, vue) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=${vue}`);
+    await hydrated();
+    await page.locator("[data-test=card-decisions]").waitFor();
+  };
+  // The scrolling elements of the card's panel: those taller than their box and set to scroll, vertically (the rail beside it is another column).
+  const scrollers = () => page.evaluate(() => [...document.querySelectorAll(".card-panel *")].filter((el) => {
+    const o = getComputedStyle(el).overflowY;
+    return (o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight + 1;
+  }).map((el) => el.dataset.test ?? el.className));
+  await open(1280, 900, "demo");
+  const tall = await page.evaluate(() => ({ page: document.scrollingElement.scrollHeight - innerHeight, gap: document.querySelector(".card-foot").getBoundingClientRect().top - document.querySelector(".card-version-stage").getBoundingClientRect().bottom }));
+  assert.ok(tall.page <= 0, `1280x900: the page does not scroll (${tall.page}px over)`);
+  assert.ok(tall.gap >= 0 && tall.gap <= 16, `1280x900: the stage ends ${tall.gap}px above the foot`);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".card-doc")).maxHeight), "none", "no frame of 480 px in the stage");
+  const body = await page.evaluate(() => { const f = document.querySelector(".card-version__files"); return f.scrollHeight > f.clientHeight + 1; });
+  assert.ok(body, "the long note scrolls in the body");
+  assert.deepEqual(await scrollers(), ["card-version__files"], "the body of the stage is the only scroller");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "version-1280x900.png") });   // for a demo, not a check
+  await open(1280, 650, "demo");
+  const short = await page.evaluate(() => ({
+    scrolls: document.scrollingElement.scrollHeight > innerHeight + 1,
+    own: getComputedStyle(document.querySelector(".card-version__files")).overflowY, doc: getComputedStyle(document.querySelector(".card-doc")).overflowY,
+    foot: document.querySelector(".card-foot").getBoundingClientRect().bottom - innerHeight,
+  }));
+  assert.ok(short.scrolls, "1280x650: the page scrolls");
+  assert.equal(short.doc, "visible", "1280x650: the text has no scroll of its own");
+  assert.ok(Math.abs(short.foot) <= 14, `1280x650: the foot sticks to the bottom (${short.foot}px)`);
+  await open(390, 844, "demo");
+  assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight > innerHeight + 1), "390x844: the page scrolls");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".card-doc")).overflowY), "visible");
+  // The Échange: its thread alone scrolls from 700 px tall, on 1440x900 and on the limit, 1280x700; nothing moves the page.
+  for (const [width, height] of [[1440, 900], [1280, 700]]) {
+    await open(width, height, "echange");
+    assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), `${width}x${height}: the Échange does not scroll the page`);
+    assert.equal(await page.evaluate(() => document.querySelector(".card-split").dataset.talk), "true");
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 // A page a session wrote: it tries what a hostile one would, and writes what happened in its body.
 const SNOOP = `<!doctype html><meta charset="utf-8"><body><p id="out">…</p><script>
   const out = [];
@@ -2802,6 +2899,52 @@ test("opened alone, the address of an artifact runs no script in the console's o
   blocked(before);
 });
 
+// An SVG that tries what a hostile one would: its handler, its script, and a request out. Drawn as an image, none of it runs or leaves.
+const PIEGE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" onload="fetch('/api/svg-a-couru')">
+  <script>fetch('/api/svg-a-couru')</script>
+  <image href="https://diagramme.invalid/x.png" width="10" height="10"/>
+  <rect width="40" height="20" fill="teal"/>
+</svg>`;
+
+test("a trapped SVG is drawn in the tab, the viewer and the page of its artifact, and opened alone: no script runs, no request leaves", async () => {
+  const id = await prototypeCard("Un SVG piégé");
+  const piege = join(tmp, "piege.svg");
+  writeFileSync(piege, PIEGE);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", piege).status, 0);
+  const { artifacts } = await (await gateway(`/cards/${id}`)).json();
+  const raw = `${BASE}/api/cards/${id}/artifacts/${artifacts.find((a) => a.type === "notes").id}`;
+  const before = errors.length;
+  // A request the CSP refuses is still announced by the browser, then fails: what must not happen is one that is answered.
+  const asked = [], left = [];
+  const trap = (req) => /svg-a-couru|diagramme\.invalid/.test(req.url());
+  const spy = (req) => { if (trap(req)) asked.push(req); };
+  const answered = (res) => { if (trap(res.request())) left.push(res.url()); };
+  page.on("request", spy);
+  page.on("response", answered);
+  const drawn = (selector) => page.locator(selector).evaluate((img) => img.complete && img.naturalWidth > 0);
+  try {
+    await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+    await page.locator("[data-test=card-versions] img[alt='piege.svg']").waitFor();
+    assert.ok(await page.waitForFunction(() => { const i = document.querySelector("[data-test=card-versions] img[alt='piege.svg']"); return i?.complete && i.naturalWidth > 0; }), "the thumbnail is drawn");
+    await page.click("[data-test=card-image-open]");
+    await page.locator("[data-test=card-viewer] img[alt='piege.svg']").waitFor();
+    await page.waitForFunction(() => { const i = document.querySelector("[data-test=card-viewer] img"); return i?.complete && i.naturalWidth > 0; });
+    assert.ok(await drawn("[data-test=card-viewer] img"), "the viewer draws it");
+    await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);
+    await page.locator("[data-test=artifact-page] img[alt='piege.svg']").waitFor();
+    await page.waitForFunction(() => { const i = document.querySelector("[data-test=artifact-page] img"); return i?.complete && i.naturalWidth > 0; });
+    assert.ok(await drawn("[data-test=artifact-page] img"), "its page draws it");
+    await page.goto(raw);   // alone, as a document: the root is the svg, and nothing of it ran
+    await page.waitForLoadState("load");
+    assert.equal(await page.evaluate(() => document.documentElement.localName), "svg");
+    await page.waitForTimeout(500);   // a script that ran would have asked by now
+  } finally { page.off("request", spy); page.off("response", answered); }
+  assert.deepEqual(left, [], "no request to svg-a-couru nor diagramme.invalid was answered");
+  for (const req of asked) assert.match(req.failure()?.errorText ?? "", /csp/i, `${req.url()} was stopped by the CSP`);
+  assert.ok(!asked.some((r) => /svg-a-couru/.test(r.url())), "the script and the handler never ran");
+  blocked(before);
+});
+
 test("a text artifact opens on a page of its own, from its version's button or by its address, and u leads back to its tab", async () => {
   const id = await prototypeCard("Une note à lire en pleine page");
   const note = join(tmp, "lecture.md");
@@ -2819,6 +2962,60 @@ test("a text artifact opens on a page of its own, from its version's button or b
   await page.goto(`${BASE}/cards/${id}/artifacts/notes/1`);   // with no board in the address: led to the one on its board
   await page.waitForURL(`**/cards/${id}/artifacts/notes/1`);
   await page.locator("[data-test=artifact-page]", { hasText: "Le corps de la note." }).waitFor();
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("a type with two versions shows one at a time: a chip chooses it, the address keeps it, and another tab comes back to the newest", async () => {
+  const id = await prototypeCard("Deux versions d'une note");
+  for (const [i, text] of ["Premier jet.", "Second jet."].entries()) {
+    const note = join(tmp, `deux-${i}.md`);
+    writeFileSync(note, `# Note\n\n${text}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  }
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+  await page.locator("[data-test=card-versions] .md", { hasText: "Second jet." }).waitFor();   // the newest, with no ?v=
+  assert.equal(await page.locator("[data-test=card-version-tab-2]").getAttribute("aria-selected"), "true");
+  assert.equal(await page.locator("details.card-version").count(), 0);
+  await page.click("[data-test=card-version-tab-1]");
+  await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).waitFor();
+  await page.waitForURL(/[?&]v=1/);
+  await page.reload();
+  await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).waitFor();   // kept on a reload, server render included
+  await page.click("[data-test=card-tab-journal]");
+  await page.click("[data-test=card-tab-notes]");
+  await page.locator("[data-test=card-versions] .md", { hasText: "Second jet." }).waitFor();
+  assert.ok(!page.url().includes("v="));
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("a version that arrives while one is read is told new and moves nothing: the older one warns, and « Voir la dernière » shows the newest", async () => {
+  const id = await prototypeCard("Une version arrive pendant la lecture");
+  const deposit = (name, text) => {
+    const note = join(tmp, name);
+    writeFileSync(note, `# Note\n\n${text}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  };
+  deposit("arrive-1.md", "Premier jet.");
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
+  await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-version-old]").count(), 0);
+  const shot = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `demo-65-${name}-nouvelle-1440x900.png`) });   // for a demo, not a check
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shot("avant");
+  deposit("arrive-2.md", "Second jet.");
+  await page.locator("[data-test=card-version-tab-2]", { hasText: "nouvelle" }).waitFor({ timeout: 30_000 });   // the next read of the card
+  await page.locator("[data-test=card-version-old]", { hasText: "Ancienne version : une plus récente a été déposée" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-version-tab-1]").getAttribute("aria-selected"), "true");
+  assert.ok(await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).count(), "the text of the first stays");
+  await shot("apres");
+  await page.click("[data-test=card-version-latest]");
+  await page.locator("[data-test=card-versions] .md", { hasText: "Second jet." }).waitFor();
+  await shot("derniere");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  assert.equal(await page.locator("[data-test=card-version-old]").count(), 0);
+  assert.doesNotMatch(await page.locator("[data-test=card-version-tab-2]").innerText(), /nouvelle/);
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
@@ -4037,7 +4234,7 @@ interactive = "always"
 [[states]]
 id = "framing"
 `;
-const dagQuestion = (id, text) => `[[nodes.questions]]\nid = '${id}'\ntext = '${text}'\noptions = [{id = 'x', label = 'X'}, {id = 'y', label = 'Y'}]\n`;
+const dagQuestion = (id, text) => `[[nodes.questions]]\nid = '${id}'\ntext = '${text}'\ncontext = 'Ce qui est demandé.'\noptions = [{id = 'x', label = 'X'}, {id = 'y', label = 'Y'}]\n`;
 const dagFile = (title, boxQuestions = "") =>
   `[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n${dagQuestion("q1", "Quelle cible ?")}${dagQuestion("q2", "Quel délai ?")}${dagQuestion("q3", "Quel stockage ?")}`
   + `[[nodes]]\nid = 'b'\nlabel = '${title}'\nneeds = ['a']\n${boxQuestions}`;
