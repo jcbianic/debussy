@@ -86,3 +86,25 @@ test("a master not yet born has no session to talk to: nothing is said", async (
   assert.equal(gateway.calls.filter((c) => c.method === "POST").length, 0);
   await unmount();
 });
+
+test("opening on a card's keeper shows the task master on its Cartes tab, the card lit, and Converser reaches the keeper's session", async () => {
+  const two = { ...masters, masters: [entry("watch", { agents: [seat("s1"), seat("s2")] }), masters[ "masters" ][1]] };
+  gateway.on("GET /api/boards/flux/masters", two);
+  gateway.on("GET /api/sessions/s2", session("s2"));
+  gateway.on("GET /api/sessions/s2/runs", []);
+  gateway.on("POST /api/sessions/s2/messages", {});
+  const { result, unmount } = await mountComposable(() => useBoardMasters("flux", () => false));
+  await tick(2000);
+  result.keeper(57, "task-flux-s2");
+  assert.equal(result.current.value?.id, "watch");
+  assert.equal(result.tab.value, "cards");
+  assert.equal(result.highlight.value, 57);
+  assert.equal(result.session.value?.id, "s2");   // the keeper's
+  result.message.value = "Où en es-tu ?";
+  await result.say();
+  assert.equal(gateway.to("POST /api/sessions/s2/messages").length, 1);
+  result.open.value = false;
+  result.show("watch");
+  assert.equal(result.session.value?.id, "s1");   // a plain opening forgets the keeper
+  await unmount();
+});

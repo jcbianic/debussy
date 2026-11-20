@@ -9,7 +9,7 @@ import Columns from "./Columns.vue";
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const move = (state: string, why = ""): PlacedMove => ({ state, label: LABELS[state] ?? state, refused: why });
-const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "" };
+const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "" };
 const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity }, moves, awaited, waiting: [], outcome: "",
@@ -124,6 +124,14 @@ test("the page draws what holds a state's cards back in the head of a column tha
   assert.ok(find("[data-test=board-column-todo] header .slot-limit"));   // one state: in the column's head
   assert.equal(find("[data-test=board-column-work] header .slot-limit"), null);
   assert.ok(find("[data-test=board-state-doing] .columns__state-head .slot-limit"));   // several: in each state's head
+});
+
+test("a card's keeper is told by its tile, and the page is told by the columns", async () => {
+  const kept = placed(2, "doing", [move("todo")], [], { word: "idle", stalled: true, kept_by: "task-flux-1", orchestrator: "id-2", orchestrator_name: "card-2" });
+  const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [kept] }] }];
+  const { find, emitted } = await mount(Columns, props({ columns }));
+  (find("[data-test=board-card-keeper]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.keeper, [[2, "task-flux-1"]]);
 });
 
 /** A split of the board's columns `todo` and `work` (the first and the last), as the brick reads it. */
