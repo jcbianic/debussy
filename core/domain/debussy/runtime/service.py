@@ -3,7 +3,8 @@ instance's mode on this machine, and its restart and update asked of the `debuss
 
     about()               what runs: Debussy's version, the checkout it runs from and its commit, the version the instance pins (read
                           once: what runs does not change under a process), and the instance's mode here (`dev`, read each time from the
-                          ledger)
+                          ledger), and the ledger's schema version (`ledger`, read each time, another Debussy may have migrated the file) beside
+                          the one this code reads up to (`reads`)
     serve()               the Debussy that runs says so in the ledger (its root, version, commit, the time): `build.init_ledger` calls it,
                           at each start and restart, so a session's CLI can tell whether it is this one (`debussy.runtime.own`)
     set_dev(dev, caller, checkout=)
@@ -59,6 +60,10 @@ class RuntimeView(View):
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     dev: Path | None = None  # the instance runs here as a dev instance, from this checkout of Debussy; None: in production
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag); None: no tag, or no instance
+    ledger: int = (
+        0  # the schema version of the ledger's file now: above `reads`, a newer Debussy migrated it; below, an older copy replaced it
+    )
+    reads: int = 0  # the schema version this code reads up to
 
 
 class Restart(View):
@@ -101,8 +106,9 @@ class Runtime:
                 checkout=self._checkout,
                 commit=head(self._checkout),
                 pinned=pinned(self._pin_file()),
+                reads=self._ledger.latest,
             )
-        return self._about.model_copy(update={"dev": self._dev()})
+        return self._about.model_copy(update={"dev": self._dev(), "ledger": self._ledger.version})
 
     def serve(self) -> None:
         """Inscribe this Debussy as the ledger's engine: its code's root (the checkout, or the environment it is installed in), its
