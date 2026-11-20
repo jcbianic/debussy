@@ -156,10 +156,10 @@ def test_a_session_of_no_card_is_not_held_to_one():
 @pytest.mark.parametrize("verb", WRITES)
 def test_every_write_is_refused_to_the_orchestrator_of_another_card_and_leaves_the_journal_as_it_was(two, verb):
     mine = session_of(two, 1)
-    before = two.cards.journal(card="2").model_dump()
+    before = two.journal.page("card:2").model_dump()
     e = refusal(lambda: WRITES[verb](two, "2", mine))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
-    assert two.cards.journal(card="2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
+    assert two.journal.page("card:2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
 
 
 @pytest.mark.parametrize("verb", WRITES)
@@ -180,7 +180,7 @@ def test_the_director_and_the_engine_write_on_any_card(two, verb):
 
 def test_the_orchestrator_of_a_card_reads_every_other(two):
     assert two.cards.get("2").card.id == 2 and two.cards.timeline("2").card == 2 and two.cards.list().total == 2
-    assert [x.kind for x in two.cards.journal(card="2").lines] == ["created", "state"]  # reads take no caller: nothing to refuse
+    assert [x.kind for x in two.journal.page("card:2").lines] == ["created", "state"]  # reads take no caller: nothing to refuse
     assert not held_to_its_card(two, "2", DIRECTOR)
 
 

@@ -14,8 +14,7 @@ GET    /cards/board/{board}/waiting              what waits on a board, by reaso
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
-                                                 a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
-                                                 (board and state), or every card's; actor: only the lines that party wrote
+                                                 BRIDGE, removed in T1b of the card 45: an alias of `GET /journal` for the console, the cards' lines only
 GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
@@ -92,7 +91,9 @@ from debussy.card import (
     Write,
     Written,
 )
+from debussy.journal import JOURNAL_MAX, Line
 from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.errors import invalid
 from debussy.session import Told
 from debussy_gateway.session import Upload
 
@@ -134,6 +135,27 @@ class CardTalk(BaseModel):
     text: str
     conversation: str = ""
     new: bool = False
+
+
+def _legacy(x: Line) -> dict[str, object]:
+    """A line of the module Journal as the old read gave it (a card's): bridge, removed in T1b of the card 45."""
+    return dict(  # noqa: C408
+        id=x.id,
+        at=x.at,
+        actor=x.actor,
+        actor_name=x.actor_name,
+        kind=x.kind,
+        text=x.text,
+        card=int(x.owner.removeprefix("card:")),
+        card_title=x.owner_name,
+        board=x.parent.removeprefix("board:"),
+        state=x.state,
+        state_label=x.state_label,
+        label=x.label,
+        green=x.tone == "green",
+        note=x.note,
+        to=x.to,
+    )
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -181,7 +203,27 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/journal", response_model=JournalPage)
     def card_journal(card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100) -> JournalPage:
-        return bricks().cards.journal(card=card, board=board, state=state, actor=actor, before=before, limit=limit)
+        """BRIDGE, removed in T1b of the card 45: the console reads this still. An alias of `GET /journal` (the module Journal), the cards'
+        lines only, the last `limit` of them as the old read gave them."""
+        if not 0 < limit <= JOURNAL_MAX or before < 0:
+            raise invalid(
+                "PAGE", f"page invalide : limit compte des lignes (1 à {JOURNAL_MAX}), before en désigne une, pas {limit}, {before}"
+            )
+        scope = f"card:{card.strip()}" if card.strip() else f"board:{board.strip()}" if board.strip() else "*"
+        journal, more = bricks().journal, True
+        found: list[Line] = []
+        while more and len(found) < limit:  # the module gives a day a page: older days until `limit` lines are there
+            page = journal.page(scope, actor=actor, state=state, before=before)
+            found = [
+                *(
+                    x
+                    for x in page.lines
+                    if x.owner.startswith("card:") and (not (card.strip() and board.strip()) or x.parent == f"board:{board.strip()}")
+                ),
+                *found,
+            ]
+            more, before = page.more and bool(page.lines), page.lines[0].id if page.lines else 0
+        return JournalPage.model_validate({"lines": [_legacy(x) for x in found[-limit:]], "more": more or len(found) > limit})
 
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "") -> ArmableIssues:

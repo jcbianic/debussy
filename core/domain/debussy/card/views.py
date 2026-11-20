@@ -210,8 +210,8 @@ class JournalLine(View):
 
 
 class JournalPage(View):
-    """A journal read at a scope: a page of its lines, in the journal's order (oldest first), and whether older ones remain (`more`: the
-    next page is `before` the first line's id)."""
+    """A page of a card's journal for the console's old read, `GET /cards/journal` (a bridge, removed in T1b of the card 45 once the console
+    reads `/journal`): the last lines, oldest first, and whether older ones remain."""
 
     lines: list[JournalLine]
     more: bool = False

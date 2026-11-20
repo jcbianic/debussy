@@ -23,6 +23,7 @@ from debussy.build import Debussy, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
+from debussy.journal import Journal
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
@@ -304,6 +305,7 @@ class World:
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
         )
+        self.journal = Journal(ledger, readers=(self.cards.reader(), self.boards.reader()))  # the journal read at any scope (ADR 0070)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
@@ -336,6 +338,7 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
+            journal=self.journal,
             host=self.host,
             queue=self.queue,
             instance=self.instance,
@@ -409,6 +412,7 @@ class World:
             assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
+            journal=self.journal,
             host=self.host,
             queue=self.queue,
             instance=self.keeper(settings, lambda: extensions.report),
