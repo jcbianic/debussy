@@ -144,7 +144,7 @@ def test_the_purity_guard_bites():
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
 # per thing"): `x`, its key, what a link follows and a filter matches, and `x_name`, what a person reads (`kernel.caller.key`, `shown`).
-PARTIES = {"owner", "requester", "sender", "actor", "reports_to"}
+PARTIES = {"owner", "requester", "sender", "actor"}
 
 
 def views() -> list[type[BaseModel]]:
@@ -428,7 +428,10 @@ def test_the_interface_guard_bites():
 # names its package exports (`__all__`) and the public verbs of its service, and pinned here. A count that moves fails: lower the pin
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
-    "session": (39, 22),  # + SCHEMA_V12: messages.lead, so a message shows its instructions apart from its text (card 32)
+    "session": (
+        40,
+        22,
+    ),  # + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -436,39 +439,44 @@ INTERFACE = {
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
-    # - free_conversation, live_conversation, pick_conversation, + conversations: a thread found and named in the brick, which alone
-    # sees the names another owner holds (a board `b.2`'s first thread is a board `b`'s second)
     # ADR 0071 (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
     # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
-    "agent": (46, 29),
+    "agent": (49, 28),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         64,
-        39,
-    ),  # + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
+        40,
+    ),  # + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
-        64,
-        48,
-    ),  # + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it
+        66,
+        51,
+    ),  # + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it
     "host": (8, 3),
-    "queue": (16, 10),
+    "queue": (
+        19,
+        10,
+    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54)
     "account": (12, 10),
     "instance": (
         13,
         17,
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
-    "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
-    "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
+    "artifact": (
+        21,
+        8,
+    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61)
+    "journal": (
+        16,
+        8,
+    ),  # + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
         18,
         0,
     ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
-    "cycle": (
-        42,
-        0,
-    ),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12); + DIRECTOR_WORDS: one definition of what waits for the Director, used by card (card 49)
+    "cycle": (42, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
 }
 
 
@@ -655,7 +663,7 @@ def test_the_artifact_names_no_brick():
 OUTSIDE_THE_JOURNAL = re.compile(
     r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
 )
-JOURNAL_TESTS = ["test_journal_store.py"]
+JOURNAL_TESTS = ["test_journal_store.py", "test_journal_read.py", "test_journal_digest.py"]
 
 
 def journal_files() -> list[Path]:
@@ -670,7 +678,15 @@ def test_the_journal_names_no_brick():
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := OUTSIDE_THE_JOURNAL.search(line))
     ]
-    assert {p.name for p in journal_files()} >= {"__init__.py", "model.py", "store.py", "service.py", "test_journal_store.py"}
+    assert {p.name for p in journal_files()} >= {
+        "__init__.py",
+        "model.py",
+        "store.py",
+        "service.py",
+        "views.py",
+        "test_journal_store.py",
+        "test_journal_read.py",
+    }
     assert not named, "Journal names what is outside it (ADR 0062):\n" + "\n".join(named)
     assert OUTSIDE_THE_JOURNAL.search("une Carte") and OUTSIDE_THE_JOURNAL.search("an artifact") and OUTSIDE_THE_JOURNAL.search("decision")
 
