@@ -794,3 +794,15 @@ def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_too
     assert "failure outils manquants : Bash" in cli("card", "show", "--id", "1").output
     out = cli("card", "awaiting").output
     assert "failed since" in out and "outils manquants : Bash" in out and out.splitlines()[-1] == "-- 1 card(s) await the Director"
+
+
+def test_relieve_hands_a_card_to_a_new_orchestrator_and_says_so_in_the_journal(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its orchestrator is at work: stop it first
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    r = cli("card", "relieve", "--id", "1", "--reason", "new agent")
+    assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
+    assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
+    assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card

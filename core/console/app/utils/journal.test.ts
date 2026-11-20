@@ -23,6 +23,7 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("paused", "le temps de réfléchir"), "a mis la carte en pause : le temps de réfléchir");
   assert.equal(says("paused", ""), "a mis la carte en pause");
   assert.equal(says("resumed", ""), "a repris la carte");
+  assert.equal(says("relieved", "une version plus claire"), "a relevé l'orchestrateur : une version plus claire");
   assert.equal(says("recap", "Ce qui a été fait."), "a écrit le récap : Ce qui a été fait.");
   assert.equal(says("pruned", "2 fichiers retirés"), "a élagué les anciennes versions : 2 fichiers retirés");
   assert.equal(says("artifact", "demo.gif"), "a déposé « demo.gif »");

@@ -542,6 +542,14 @@ def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the jo
 
 @app.command()
 @guarded
+def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
+    """Relieve a card's orchestrator, the Director's alone: a new one of its agent's file as it is now, told what waited; refused while it works."""
+    debussy = wiring.debussy()
+    output(debussy.cards.relieve(_needed(id), reason, caller_of(debussy)), as_json, lambda t: f"relieved {t.name} (session {t.session})")
+
+
+@app.command()
+@guarded
 def resume(id: Id = "", as_json: Json = False) -> None:
     """Resume a card put aside: its orchestrator is told, in one message, what was kept for it; the Director's alone."""
     debussy = wiring.debussy()

@@ -553,6 +553,17 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
 
 
+def test_an_orchestrator_is_relieved_as_the_director_and_refused_while_it_works(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
+    last = client.get("/cards/1").json()["journal"][-1]
+    assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
+
+
 def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Regrouper", "board": "self"})
