@@ -149,7 +149,8 @@ def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_master_with_a_pla
     out = d.watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
     assert [(s.card.id, s.master.name) for s in out if s.master] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
     assert [s.card.id for s in out] == [1, 2, 4, 5]  # 3 was told this stop
-    assert out[0].proof == d.Proof("watch", ("2026-11-10T09:01:00Z",), "task-b-1") and "il y a 59 min" in out[0].text
+    assert out[0].proof == d.Proof("watch", (card(1).state_at, "1", "2026-11-10T09:01:00Z"), "task-b-1")
+    assert "il y a 59 min" in out[0].text and "Essai 1/2" in out[0].text
     assert out[0].master is not None and out[0].master.title == "Task master 1 du board b"
     assert [(s.master.name, s.master.thread) for s in out if s.master] == [
         ("task-b-1", "task:1"),

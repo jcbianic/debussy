@@ -12,12 +12,13 @@ import type { JournalDigest, JournalEpisode, JournalLine, JournalWho } from "~/u
 const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
   owner: true, digest: undefined, lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: "Rien n'est écrit.",
 });
+const { zone, hour } = useFormat();
 const who = defineModel<JournalWho>("who", { default: "all" });
 defineEmits<{ older: [] }>();
 const WHO: { id: JournalWho; label: string }[] = [{ id: "all", label: "Tout" }, { id: "director", label: "Le Directeur" }];
 const waitsOf = computed(() => (props.digest ? journalWaits(props.digest) : new Map()));
 const maxHour = computed(() => Math.max(0, ...(props.digest?.days.flatMap((x) => x.hours) ?? [])));
-const days = computed(() => journalDays(props.lines, props.now).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
+const days = computed(() => journalDays(props.lines, props.now, zone.value).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
 const folded = computed(() => days.value.flatMap((d) => d.episodes).filter((x) => x.fold.summary));
 const opened = reactive(new Set<number>());   // the folds open, by their episode
 const repliesOpen = reactive(new Set<number>());   // the episodes whose replies are all shown
@@ -45,7 +46,7 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
         <template v-if="d.stats"><BaseJournalHeat :hours="d.stats.hours" :max="maxHour" /><BaseJournalFacts :day="d.stats" /></template>
       </header>
       <article v-for="{ e, fold, tone, icon, step, span, waits } in d.episodes" :key="e.id" class="journal-episode" data-test="journal-episode" :data-tone="tone || undefined" :data-thin="fold.thin || undefined" :data-wait="waits.length ? (waits.some((w) => w.open) ? 'open' : 'past') : undefined">
-        <time class="journal-episode__time num" :datetime="e.lines[e.lines.length - 1]!.at">{{ journalLineHour(e.lines[e.lines.length - 1]!.at) }}<small v-if="span >= 120_000">dès {{ journalLineHour(e.lines[0]!.at) }}</small></time>
+        <time class="journal-episode__time num" :datetime="e.lines[e.lines.length - 1]!.at">{{ hour(e.lines[e.lines.length - 1]!.at) }}<small v-if="span >= 120_000">dès {{ hour(e.lines[0]!.at) }}</small></time>
         <span class="journal-episode__pastille" :data-tone="tone || undefined" :data-step="step ?? undefined" aria-hidden="true"><UIcon :name="icon" /></span>
         <div class="journal-episode__body">
           <template v-if="named(e)">
