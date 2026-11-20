@@ -161,10 +161,19 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
     card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
+<<<<<<< HEAD
     agent.SCHEMA_V9,  # 74. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0073, H6)
     ids.SCHEMA_V1,  # 75. ids: the ids the system emitted, each with its kind (ADR 0073, D5)
     ids.SCHEMA_V2,  # 76. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0073, H8)
     REKEYED,  # 77. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0073, H7; ADR 0062 amended)
+||||||| bdc29133
+    agent.SCHEMA_V9,  # 74. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0073, H6)
+    ids.SCHEMA_V1,  # 75. ids: the ids the system emitted, each with its kind (ADR 0073, D5)
+=======
+    queue.SCHEMA_V7,  # 74. jobs.detached and jobs.told_at: a detached job's end is told to its owner, once (ADR 0052)
+    agent.SCHEMA_V9,  # 75. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0073, H6)
+    ids.SCHEMA_V1,  # 76. ids: the ids the system emitted, each with its kind (ADR 0073, D5)
+>>>>>>> card-58-ids-agents
 )
 
 
