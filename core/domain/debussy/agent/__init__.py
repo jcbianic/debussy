@@ -136,7 +136,7 @@ def wire(
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
-    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0075), which they give too."""
+    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0076), which they give too."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
     library = Library(folder, settings.runtime) if settings.instance else None

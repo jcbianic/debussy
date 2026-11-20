@@ -95,7 +95,7 @@ class AssignmentEntry:
     agent: str = ""  # the agent it was born of, whole (`Agent.kept`), a JSON object; '' when born before it was kept
     threshold: int = 0  # its post's threshold, in percent of its sessions' window, as its birth gave it; 0: none (ADR 0042, D6)
     relief: bool = False  # its post relieves it at its threshold (ADR 0042, D5): what waits on its full session is held for that
-    read_only: bool = False  # born read-only (`Birth.read_only`, ADR 0075): every launch of its sessions loses the tools that write
+    read_only: bool = False  # born read-only (`Birth.read_only`, ADR 0076): every launch of its sessions loses the tools that write
     id: int | None = None  # the ledger's, None before it is added
 
 

@@ -439,14 +439,14 @@ INTERFACE = {
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
-    # + SCHEMA_V9: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0075)
+    # + SCHEMA_V9: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0076)
     "agent": (50, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         65,
         43,
-    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + reader: what the module Journal reads its lines with (ADR 0070); Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0075)
+    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0076); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0076)
     "card": (
         70,
         56,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The team of a board in its rail: its recruits, all of them in the brick's order, the head (the master's holder, crowned) first,
+// The team of a board in its rail: its recruits, all of them in the brick's order, the head (the steward's holder, crowned) first,
 // each a face (its image, or its initial) with the posts it holds (or its department), a dot while it is at work (a session of its cards or reliefs runs here) and the number of its cards in progress, the reliefs in the number's tip (the number is a button: it filters the board's cards to that agent's, pressed while it does); its face leads to its page and « Converser » (BaseTalkButton) beside it to the panel of its conversation on this board
-// (the head's is the master's). Its number is in the gutter. The « + » opens the agents to recruit: one
+// (the head's is the steward's). Its number is in the gutter. The « + » opens the agents to recruit: one
 // click recruits. Each line has a « ⋯ » menu: its page, and « Renvoyer du board », confirmed in the menu, greyed with its reason for a holder.
 // After an edit, one line says where it was written (`written`, the brick's path), and `warned` says a first recruitment bounded the team. Presenter: it emits what is asked.
 import type { BoardRecruit, BoardRecruitable } from "../../utils/boards";

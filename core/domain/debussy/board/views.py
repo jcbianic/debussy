@@ -320,7 +320,7 @@ class BoardView(View):
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
-    bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0075)
+    bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0076)
     file: str = (
         ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
     )
@@ -485,9 +485,9 @@ class BoardLineView(View):
 
 
 class Recruit(View):
-    """An agent of a board's team (card 75, ADR 0075), once: a holder of its posts, with every post it holds there in the order the file
+    """An agent of a board's team (card 75, ADR 0076), once: a holder of its posts, with every post it holds there in the order the file
     says them, or an agent `[board] recruits` lists that holds none (`posts` empty, its `department` says where it sits). The team
-    runs in the file's order: the first is the head, the Board Master's holder. `missions`: the cards it serves on this board (Card's
+    runs in the file's order: the first is the head, the Board Steward's holder. `missions`: the cards it serves on this board (Card's
     `served`); `reliefs`: those of its posts that live; `working`: a session of either runs."""
 
     agent: str
