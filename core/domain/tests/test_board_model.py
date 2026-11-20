@@ -10,7 +10,7 @@ from debussy.artifact import ArtifactType
 from debussy.board import grammar, prompts
 from debussy.board import model as m
 from debussy.board.definition import Repository
-from debussy.cycle import Facts, fold
+from debussy.cycle import Cycles, Facts, fold
 from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
 
@@ -536,7 +536,7 @@ def test_a_mistake_is_refused_with_its_place(text, where):
     ("when", "where"),
     [
         ('{ verdict = "go", by = "director" }', "states[1].when : une condition est"),
-        ('{ children = "a" }', "states[1].when : une condition est"),
+        ('{ parent = "a" }', "states[1].when : une condition est"),
         ('{ event = "state" }', "states[1].when : une condition est"),
         ('{ artifact = "diff", decision = "d" }', "states[1].when : une condition est"),
         ("[]", "states[1].when : au moins une condition"),
@@ -1385,3 +1385,75 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes.device" in bad('{ device = ["a", "a"] }')  # unique values
     assert "axes.device" in bad('{ device = ["A b"] }')  # values are words
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
+
+
+def test_the_questionnaire_grammar_describes_the_background_and_cites_its_bound():
+    from debussy.artifact import BACKGROUND_MAX
+
+    assert "`background`" in prompts.QUESTIONNAIRE and str(BACKGROUND_MAX) in prompts.QUESTIONNAIRE
+
+
+def test_the_questionnaire_grammar_asks_for_a_context_of_about_250_characters_and_cites_its_bound():
+    from debussy.artifact import CONTEXT_MAX
+
+    assert (
+        "`context`" in prompts.QUESTIONNAIRE
+        and str(CONTEXT_MAX) in prompts.QUESTIONNAIRE
+        and "environ 250 caractères" in prompts.QUESTIONNAIRE
+    )
+
+
+def test_the_questionnaire_grammar_says_the_title_and_the_context_read_alone():
+    text = prompts.QUESTIONNAIRE
+    assert "se suffisent" in text and "ne renvoie pas à `background`" in text and "ne commence pas par un numéro" in text
+    assert "Aucun renvoi" in text and "ta relecture" in text
+
+
+# ---- { children = "ended" } (ADR 0069, D7)
+
+SPLIT = minimal(
+    TYPE + '[[types.artifacts]]\nid = "framing"\n',
+    states='[[states]]\nid = "framing"\n[[states]]\nid = "validation"\nwhen = { children = "ended" }\n[[states]]\nid = "done"\nend = "success"\n',
+)
+
+
+def mother(*children):
+    return Facts("framing", type="t", children=tuple(children))
+
+
+def test_the_children_condition_is_read_from_the_file():
+    by_id = {x.id: x for x in grammar.parse(SPLIT).cards.states}
+    assert by_id["validation"].when == (c.ChildrenEnded(),)
+
+
+def test_a_card_enters_a_state_that_asks_its_sub_cards_ended_when_each_is_at_an_end_state_whatever_its_outcome():
+    d = grammar.parse(SPLIT)
+    d.cards.admit(mother((2, "success"), (3, "failure")), "validation")
+
+
+def test_a_card_with_no_sub_card_holds_the_children_condition():
+    grammar.parse(SPLIT).cards.admit(mother(), "validation")
+
+
+def test_a_sub_card_still_at_work_stops_its_parent_and_the_refusal_names_it():
+    d = grammar.parse(SPLIT)
+    with pytest.raises(DomainError) as e:
+        d.cards.admit(mother((2, "success"), (3, ""), (4, "")), "validation")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
+    assert e.value.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 3, 4 sont en cours"
+
+
+def test_the_children_condition_is_described_in_words():
+    assert {s.id: s.when for s in Cycles.of(grammar.parse(SPLIT).cards).cards.states}["validation"] == "toutes ses sous-cartes terminées"
+
+
+@pytest.mark.parametrize(
+    ("when", "where"),
+    [
+        ('{ children = "all" }', 'states[1].when.children : "ended"'),
+        ("{ children = true }", 'states[1].when.children : "ended"'),
+        ('{ children = "ended", demanded = true }', "states[1].when : une condition est"),
+    ],
+)
+def test_the_children_condition_has_one_form(when, where):
+    assert where in refused(minimal(TYPE, states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n'))

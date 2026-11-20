@@ -110,8 +110,8 @@ def test_a_page_of_the_last_lines_at_a_scope_and_whether_older_ones_remain(ledge
     assert j.lines(before=lines[2].id or 0, limit=10) == (lines[:2], False)
     assert j.lines(owners=["ticket:1"], limit=10) == ([lines[0], lines[3]], False)
     assert j.lines(owners=[], limit=10) == ([], False)  # none named is none, not all
-    assert j.lines(of_kind="ticket", limit=10) == ([lines[0], lines[1], lines[3]], False)
-    assert j.lines(of_kind="ticket", state="new", actor=BOT, limit=10) == ([lines[1]], False)
+    assert j.lines(of_kinds=["ticket"], limit=10) == ([lines[0], lines[1], lines[3]], False)
+    assert j.lines(of_kinds=["ticket"], state="new", actor=BOT, limit=10) == ([lines[1]], False)
 
 
 @pytest.mark.parametrize("owner", ["12", "ticket", ":12", "Ticket:12", "ticket:"])
