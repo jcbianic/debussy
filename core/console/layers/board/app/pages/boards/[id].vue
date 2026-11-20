@@ -29,7 +29,7 @@ await limitsReady;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
-const journal = useCardJournal(() => ({ board: id.value, state: at.value }), { poll: true });
+const journal = useJournal(() => ({ board: id.value, state: at.value }), { poll: true });
 const { who, lines, more, older } = journal;
 const now = useNow();
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
@@ -111,7 +111,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BoardRail :detail="data" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
-        <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
+        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :line-to="(l) => boardCardPath(l.board, l.card)" :file-to="(l) => cardArtifactUrl(l.card, l.id)"
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
       </BaseFold>
     </template>
