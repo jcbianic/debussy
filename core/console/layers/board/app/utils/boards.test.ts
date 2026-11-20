@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardConversationTitle, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
+import { boardConversationTitle, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -443,6 +443,15 @@ test("what a deletion takes is said in words, in the plural when there are sever
   assert.equal(boardRemovalText({ cards: 1 }), "1 carte");
   assert.equal(boardRemovalText({ cards: 0 }), "aucune carte");
   assert.equal(BOARD_LIST_PATH, "/instance/boards");
+});
+
+test("a card is put on a board with a title or with what is asked, and not with neither", () => {
+  const form = emptyNewBoardCard();
+  assert.equal(canCreateBoardCard(form), false);
+  assert.equal(canCreateBoardCard({ ...form, title: "  ", brief: " \n " }), false);
+  assert.equal(canCreateBoardCard({ ...form, title: "Le tableau" }), true);
+  assert.equal(canCreateBoardCard({ ...form, brief: "Une page." }), true);
+  assert.deepEqual(toBoardCardRequest("self", { ...form, brief: " Une page. " }), { title: "", brief: "Une page.", board: "self", type: "" });   // no title: the card derives its own
 });
 
 test("a conversation is shown by its current session's title, or by its own when the session is not read", () => {

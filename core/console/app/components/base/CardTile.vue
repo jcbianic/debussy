@@ -20,7 +20,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
 </script>
 
 <template>
-  <article class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
+  <article class="cardtile" :data-activity="a.word" :data-provisional="placed.title_provisional || undefined" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
