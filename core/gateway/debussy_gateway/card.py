@@ -83,6 +83,7 @@ from debussy.card import (
     JournalPage,
     NewCard,
     Pruned,
+    QualityTrend,
     RecapView,
     ReviewComment,
     Reviewed,
@@ -174,6 +175,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:
         return bricks().cards.stats(board)
+
+    @r.get("/board/{board}/quality", response_model=QualityTrend)
+    def board_quality(board: str) -> QualityTrend:
+        return bricks().cards.trend(board)
 
     @r.get("/board/{board}/waiting", response_model=WaitingCards)
     def waiting_cards(board: str) -> WaitingCards:

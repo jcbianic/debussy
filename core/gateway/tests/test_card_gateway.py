@@ -104,6 +104,18 @@ def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     assert client.get("/cards/board/ghost/stats").status_code == 404
 
 
+def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/quality").json() == {
+        "board": "auto",
+        "points": [],
+        "hot": [],
+        "hot_share": 0,
+        "time_median_s": None,
+    }
+    assert client.get("/cards/board/ghost/quality").status_code == 404
+
+
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})
