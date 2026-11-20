@@ -26,6 +26,7 @@ from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
 from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
+from debussy.kernel import director
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
@@ -34,6 +35,9 @@ from debussy.kernel.sqlite import Ledger
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
+
+# The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
+director.SCRYPT = (2**10, 8, 1)
 
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):

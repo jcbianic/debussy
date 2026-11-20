@@ -561,10 +561,16 @@ def test_sources() -> dict[str, str]:
     return {str(p.relative_to(CORE.parent)): p.read_text(encoding="utf-8") for p in files if "node_modules" not in p.parts}
 
 
+@functools.cache
+def imports_of(source: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
+    """The imports of `source`, parsed once for every module the guard asks about."""
+    return tuple(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Import | ast.ImportFrom))
+
+
 def reached(module: str, source: str, files: set[str]) -> set[str]:
     """The files of `module` (among `files`) that `source` imports past its package."""
     found = set()
-    for n in ast.walk(ast.parse(source)):
+    for n in imports_of(source):
         if isinstance(n, ast.ImportFrom) and n.module and n.module.startswith(f"debussy.{module}."):
             found.add(n.module.split(".")[2])
         elif isinstance(n, ast.ImportFrom) and n.module == f"debussy.{module}":
